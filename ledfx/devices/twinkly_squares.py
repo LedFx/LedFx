@@ -19,7 +19,7 @@ from xled.auth import AUTH_HEADER_NAME
 
 from ledfx.configuration.fields import X_REQUIRED
 from ledfx.configuration.plugin import TypedConfig
-from ledfx.devices import NetworkedDevice, Preparation
+from ledfx.devices import MatrixShape, NetworkedDevice, Preparation
 from ledfx.devices.context import DeviceContext
 from ledfx.devices.native_packet import ConnectionlessOutput
 from ledfx.devices.output_supervisor import (
@@ -281,6 +281,16 @@ class TwinklySquaresDevice(NetworkedDevice[ConnectionlessOutput[TwinklyOutput]])
         self.matrix_width = 0
         self.matrix_height = 0
         self._set_config_values(pixel_count=self._expected_pixel_count())
+
+    @property
+    @override
+    def matrix_shape(self) -> MatrixShape | None:
+        """The grid of squares the device reported, once probed."""
+        with self.device_lock:
+            layout = self._layout
+        if layout is None:
+            return None
+        return MatrixShape(rows=layout.height, columns=layout.width)
 
     def _expected_pixel_count(self) -> int:
         """The LED count the device reported, or 64 a panel until then."""

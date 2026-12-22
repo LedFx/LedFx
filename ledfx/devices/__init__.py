@@ -141,6 +141,14 @@ class Preparation:
         return self.attempt.is_current() and self.probe.is_current()
 
 
+@dataclass(frozen=True)
+class MatrixShape:
+    """The grid that a device's LEDs form, as the device reports it."""
+
+    rows: int
+    columns: int
+
+
 # One segment's pixels, as a virtual hands them to Device.update_pixels:
 # (pixels, first device pixel, last device pixel) for a run of pixels, or
 # (pixels, device pixel indices) for a scatter (complex segments).
@@ -432,6 +440,14 @@ class Device(BaseRegistry, Generic[OutputT]):
         """pixel_count, or None while LedFx has yet to read it from the device
         (a WLED's LEDs, a Hue zone's lights)."""
         return getattr(self.config, "pixel_count", None)
+
+    @property
+    def matrix_shape(self) -> MatrixShape | None:
+        """The grid the device's LEDs form, as the device itself reports it
+        (a WLED set up as a matrix, a LIFX tile, Twinkly Squares). None when
+        it reports none, or LedFx has yet to read it. Its own virtual's rows
+        are the user's to change, and may differ."""
+        return None
 
     @property
     def address(self) -> str | None:

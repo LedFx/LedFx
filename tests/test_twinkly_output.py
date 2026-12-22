@@ -12,6 +12,7 @@ from ledfx_senders.encoders import RGBGather
 from numpy.typing import NDArray
 from xled.control import REALTIME_UDP_PORT_NUMBER
 
+from ledfx.devices import MatrixShape
 from ledfx.devices.context import DeviceContext
 from ledfx.devices.twinkly_squares import (
     FRAME_PORT,
@@ -266,9 +267,11 @@ async def test_a_layout_changed_while_output_was_off_is_read_when_it_resumes(
         "ledfx.devices.twinkly_squares.read_led_coordinates", layout.read
     )
     device = squares(monkeypatch)
+    assert device.matrix_shape is None
     device.activate()
     await settle(device)
     assert (device.pixel_count, device.matrix_height) == (4, 2)
+    assert device.matrix_shape == MatrixShape(rows=2, columns=2)
     device.deactivate()
     await settle(device)
 
@@ -276,6 +279,7 @@ async def test_a_layout_changed_while_output_was_off_is_read_when_it_resumes(
     device.activate()
     await settle(device)
     assert (device.pixel_count, device.matrix_height) == (8, 4)
+    assert device.matrix_shape == MatrixShape(rows=4, columns=2)
     # Its frames are gathered for the new layout.
     device.flush(np.zeros((8, 3), dtype=np.uint8))
     assert device.online and udp_clients.made[-1].sent

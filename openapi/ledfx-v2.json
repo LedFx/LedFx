@@ -6807,6 +6807,18 @@
             "description": "Where the device is, for people to read: an IP address or host name, a serial port, or the universes it listens to. Null when there is nothing to tell.",
             "title": "Address"
           },
+          "columns": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The columns of that grid. Null exactly when rows is.",
+            "title": "Columns"
+          },
           "config": {
             "$ref": "#/components/schemas/DeviceConfigView_adalight"
           },
@@ -6846,6 +6858,18 @@
             ],
             "description": "Null while LedFx has yet to read it from the device",
             "title": "Pixel Count"
+          },
+          "rows": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The rows of the grid the device's LEDs form, as the device reports it: a WLED set up as a matrix, a LIFX tile, Twinkly Squares. Null when it reports none, or LedFx has yet to read it. The rows of its own virtual are the user's choice, and can differ.",
+            "title": "Rows"
           },
           "secrets_set": {
             "description": "The names of the secret settings that have a value. config never has a secret: to change one, send it; to clear it, send null.",
@@ -6887,6 +6911,8 @@
           "trouble",
           "address",
           "pixel_count",
+          "rows",
+          "columns",
           "virtuals",
           "active_virtuals",
           "own_virtual_id",
@@ -6918,6 +6944,18 @@
             ],
             "description": "Where the device is, for people to read: an IP address or host name, a serial port, or the universes it listens to. Null when there is nothing to tell.",
             "title": "Address"
+          },
+          "columns": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The columns of that grid. Null exactly when rows is.",
+            "title": "Columns"
           },
           "config": {
             "$ref": "#/components/schemas/DeviceConfigView_artnet"
@@ -6959,6 +6997,18 @@
             "description": "Null while LedFx has yet to read it from the device",
             "title": "Pixel Count"
           },
+          "rows": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The rows of the grid the device's LEDs form, as the device reports it: a WLED set up as a matrix, a LIFX tile, Twinkly Squares. Null when it reports none, or LedFx has yet to read it. The rows of its own virtual are the user's choice, and can differ.",
+            "title": "Rows"
+          },
           "secrets_set": {
             "description": "The names of the secret settings that have a value. config never has a secret: to change one, send it; to clear it, send null.",
             "items": {
@@ -6999,6 +7049,8 @@
           "trouble",
           "address",
           "pixel_count",
+          "rows",
+          "columns",
           "virtuals",
           "active_virtuals",
           "own_virtual_id",
@@ -7030,6 +7082,18 @@
             ],
             "description": "Where the device is, for people to read: an IP address or host name, a serial port, or the universes it listens to. Null when there is nothing to tell.",
             "title": "Address"
+          },
+          "columns": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The columns of that grid. Null exactly when rows is.",
+            "title": "Columns"
           },
           "config": {
             "$ref": "#/components/schemas/DeviceConfigView_ddp"
@@ -7071,6 +7135,18 @@
             "description": "Null while LedFx has yet to read it from the device",
             "title": "Pixel Count"
           },
+          "rows": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The rows of the grid the device's LEDs form, as the device reports it: a WLED set up as a matrix, a LIFX tile, Twinkly Squares. Null when it reports none, or LedFx has yet to read it. The rows of its own virtual are the user's choice, and can differ.",
+            "title": "Rows"
+          },
           "secrets_set": {
             "description": "The names of the secret settings that have a value. config never has a secret: to change one, send it; to clear it, send null.",
             "items": {
@@ -7111,6 +7187,8 @@
           "trouble",
           "address",
           "pixel_count",
+          "rows",
+          "columns",
           "virtuals",
           "active_virtuals",
           "own_virtual_id",
@@ -7142,6 +7220,18 @@
             ],
             "description": "Where the device is, for people to read: an IP address or host name, a serial port, or the universes it listens to. Null when there is nothing to tell.",
             "title": "Address"
+          },
+          "columns": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The columns of that grid. Null exactly when rows is.",
+            "title": "Columns"
           },
           "config": {
             "$ref": "#/components/schemas/DeviceConfigView_dummy"
@@ -7183,6 +7273,18 @@
             "description": "Null while LedFx has yet to read it from the device",
             "title": "Pixel Count"
           },
+          "rows": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The rows of the grid the device's LEDs form, as the device reports it: a WLED set up as a matrix, a LIFX tile, Twinkly Squares. Null when it reports none, or LedFx has yet to read it. The rows of its own virtual are the user's choice, and can differ.",
+            "title": "Rows"
+          },
           "secrets_set": {
             "description": "The names of the secret settings that have a value. config never has a secret: to change one, send it; to clear it, send null.",
             "items": {
@@ -7223,6 +7325,8 @@
           "trouble",
           "address",
           "pixel_count",
+          "rows",
+          "columns",
           "virtuals",
           "active_virtuals",
           "own_virtual_id",
@@ -7254,6 +7358,18 @@
             ],
             "description": "Where the device is, for people to read: an IP address or host name, a serial port, or the universes it listens to. Null when there is nothing to tell.",
             "title": "Address"
+          },
+          "columns": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The columns of that grid. Null exactly when rows is.",
+            "title": "Columns"
           },
           "config": {
             "$ref": "#/components/schemas/DeviceConfigView_e131"
@@ -7295,6 +7411,18 @@
             "description": "Null while LedFx has yet to read it from the device",
             "title": "Pixel Count"
           },
+          "rows": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The rows of the grid the device's LEDs form, as the device reports it: a WLED set up as a matrix, a LIFX tile, Twinkly Squares. Null when it reports none, or LedFx has yet to read it. The rows of its own virtual are the user's choice, and can differ.",
+            "title": "Rows"
+          },
           "secrets_set": {
             "description": "The names of the secret settings that have a value. config never has a secret: to change one, send it; to clear it, send null.",
             "items": {
@@ -7335,6 +7463,8 @@
           "trouble",
           "address",
           "pixel_count",
+          "rows",
+          "columns",
           "virtuals",
           "active_virtuals",
           "own_virtual_id",
@@ -7366,6 +7496,18 @@
             ],
             "description": "Where the device is, for people to read: an IP address or host name, a serial port, or the universes it listens to. Null when there is nothing to tell.",
             "title": "Address"
+          },
+          "columns": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The columns of that grid. Null exactly when rows is.",
+            "title": "Columns"
           },
           "config": {
             "$ref": "#/components/schemas/DeviceConfigView_govee"
@@ -7407,6 +7549,18 @@
             "description": "Null while LedFx has yet to read it from the device",
             "title": "Pixel Count"
           },
+          "rows": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The rows of the grid the device's LEDs form, as the device reports it: a WLED set up as a matrix, a LIFX tile, Twinkly Squares. Null when it reports none, or LedFx has yet to read it. The rows of its own virtual are the user's choice, and can differ.",
+            "title": "Rows"
+          },
           "secrets_set": {
             "description": "The names of the secret settings that have a value. config never has a secret: to change one, send it; to clear it, send null.",
             "items": {
@@ -7447,6 +7601,8 @@
           "trouble",
           "address",
           "pixel_count",
+          "rows",
+          "columns",
           "virtuals",
           "active_virtuals",
           "own_virtual_id",
@@ -7478,6 +7634,18 @@
             ],
             "description": "Where the device is, for people to read: an IP address or host name, a serial port, or the universes it listens to. Null when there is nothing to tell.",
             "title": "Address"
+          },
+          "columns": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The columns of that grid. Null exactly when rows is.",
+            "title": "Columns"
           },
           "config": {
             "$ref": "#/components/schemas/DeviceConfigView_hue"
@@ -7519,6 +7687,18 @@
             "description": "Null while LedFx has yet to read it from the device",
             "title": "Pixel Count"
           },
+          "rows": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The rows of the grid the device's LEDs form, as the device reports it: a WLED set up as a matrix, a LIFX tile, Twinkly Squares. Null when it reports none, or LedFx has yet to read it. The rows of its own virtual are the user's choice, and can differ.",
+            "title": "Rows"
+          },
           "secrets_set": {
             "description": "The names of the secret settings that have a value. config never has a secret: to change one, send it; to clear it, send null.",
             "items": {
@@ -7559,6 +7739,8 @@
           "trouble",
           "address",
           "pixel_count",
+          "rows",
+          "columns",
           "virtuals",
           "active_virtuals",
           "own_virtual_id",
@@ -7590,6 +7772,18 @@
             ],
             "description": "Where the device is, for people to read: an IP address or host name, a serial port, or the universes it listens to. Null when there is nothing to tell.",
             "title": "Address"
+          },
+          "columns": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The columns of that grid. Null exactly when rows is.",
+            "title": "Columns"
           },
           "config": {
             "$ref": "#/components/schemas/DeviceConfigView_launchpad"
@@ -7631,6 +7825,18 @@
             "description": "Null while LedFx has yet to read it from the device",
             "title": "Pixel Count"
           },
+          "rows": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The rows of the grid the device's LEDs form, as the device reports it: a WLED set up as a matrix, a LIFX tile, Twinkly Squares. Null when it reports none, or LedFx has yet to read it. The rows of its own virtual are the user's choice, and can differ.",
+            "title": "Rows"
+          },
           "secrets_set": {
             "description": "The names of the secret settings that have a value. config never has a secret: to change one, send it; to clear it, send null.",
             "items": {
@@ -7671,6 +7877,8 @@
           "trouble",
           "address",
           "pixel_count",
+          "rows",
+          "columns",
           "virtuals",
           "active_virtuals",
           "own_virtual_id",
@@ -7702,6 +7910,18 @@
             ],
             "description": "Where the device is, for people to read: an IP address or host name, a serial port, or the universes it listens to. Null when there is nothing to tell.",
             "title": "Address"
+          },
+          "columns": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The columns of that grid. Null exactly when rows is.",
+            "title": "Columns"
           },
           "config": {
             "$ref": "#/components/schemas/DeviceConfigView_lifx"
@@ -7743,6 +7963,18 @@
             "description": "Null while LedFx has yet to read it from the device",
             "title": "Pixel Count"
           },
+          "rows": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The rows of the grid the device's LEDs form, as the device reports it: a WLED set up as a matrix, a LIFX tile, Twinkly Squares. Null when it reports none, or LedFx has yet to read it. The rows of its own virtual are the user's choice, and can differ.",
+            "title": "Rows"
+          },
           "secrets_set": {
             "description": "The names of the secret settings that have a value. config never has a secret: to change one, send it; to clear it, send null.",
             "items": {
@@ -7783,6 +8015,8 @@
           "trouble",
           "address",
           "pixel_count",
+          "rows",
+          "columns",
           "virtuals",
           "active_virtuals",
           "own_virtual_id",
@@ -7814,6 +8048,18 @@
             ],
             "description": "Where the device is, for people to read: an IP address or host name, a serial port, or the universes it listens to. Null when there is nothing to tell.",
             "title": "Address"
+          },
+          "columns": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The columns of that grid. Null exactly when rows is.",
+            "title": "Columns"
           },
           "config": {
             "$ref": "#/components/schemas/DeviceConfigView_nanoleaf"
@@ -7855,6 +8101,18 @@
             "description": "Null while LedFx has yet to read it from the device",
             "title": "Pixel Count"
           },
+          "rows": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The rows of the grid the device's LEDs form, as the device reports it: a WLED set up as a matrix, a LIFX tile, Twinkly Squares. Null when it reports none, or LedFx has yet to read it. The rows of its own virtual are the user's choice, and can differ.",
+            "title": "Rows"
+          },
           "secrets_set": {
             "description": "The names of the secret settings that have a value. config never has a secret: to change one, send it; to clear it, send null.",
             "items": {
@@ -7895,6 +8153,8 @@
           "trouble",
           "address",
           "pixel_count",
+          "rows",
+          "columns",
           "virtuals",
           "active_virtuals",
           "own_virtual_id",
@@ -7926,6 +8186,18 @@
             ],
             "description": "Where the device is, for people to read: an IP address or host name, a serial port, or the universes it listens to. Null when there is nothing to tell.",
             "title": "Address"
+          },
+          "columns": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The columns of that grid. Null exactly when rows is.",
+            "title": "Columns"
           },
           "config": {
             "$ref": "#/components/schemas/DeviceConfigView_open_pixel_control"
@@ -7967,6 +8239,18 @@
             "description": "Null while LedFx has yet to read it from the device",
             "title": "Pixel Count"
           },
+          "rows": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The rows of the grid the device's LEDs form, as the device reports it: a WLED set up as a matrix, a LIFX tile, Twinkly Squares. Null when it reports none, or LedFx has yet to read it. The rows of its own virtual are the user's choice, and can differ.",
+            "title": "Rows"
+          },
           "secrets_set": {
             "description": "The names of the secret settings that have a value. config never has a secret: to change one, send it; to clear it, send null.",
             "items": {
@@ -8007,6 +8291,8 @@
           "trouble",
           "address",
           "pixel_count",
+          "rows",
+          "columns",
           "virtuals",
           "active_virtuals",
           "own_virtual_id",
@@ -8038,6 +8324,18 @@
             ],
             "description": "Where the device is, for people to read: an IP address or host name, a serial port, or the universes it listens to. Null when there is nothing to tell.",
             "title": "Address"
+          },
+          "columns": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The columns of that grid. Null exactly when rows is.",
+            "title": "Columns"
           },
           "config": {
             "$ref": "#/components/schemas/DeviceConfigView_openrgb"
@@ -8079,6 +8377,18 @@
             "description": "Null while LedFx has yet to read it from the device",
             "title": "Pixel Count"
           },
+          "rows": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The rows of the grid the device's LEDs form, as the device reports it: a WLED set up as a matrix, a LIFX tile, Twinkly Squares. Null when it reports none, or LedFx has yet to read it. The rows of its own virtual are the user's choice, and can differ.",
+            "title": "Rows"
+          },
           "secrets_set": {
             "description": "The names of the secret settings that have a value. config never has a secret: to change one, send it; to clear it, send null.",
             "items": {
@@ -8119,6 +8429,8 @@
           "trouble",
           "address",
           "pixel_count",
+          "rows",
+          "columns",
           "virtuals",
           "active_virtuals",
           "own_virtual_id",
@@ -8150,6 +8462,18 @@
             ],
             "description": "Where the device is, for people to read: an IP address or host name, a serial port, or the universes it listens to. Null when there is nothing to tell.",
             "title": "Address"
+          },
+          "columns": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The columns of that grid. Null exactly when rows is.",
+            "title": "Columns"
           },
           "config": {
             "$ref": "#/components/schemas/DeviceConfigView_osc"
@@ -8191,6 +8515,18 @@
             "description": "Null while LedFx has yet to read it from the device",
             "title": "Pixel Count"
           },
+          "rows": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The rows of the grid the device's LEDs form, as the device reports it: a WLED set up as a matrix, a LIFX tile, Twinkly Squares. Null when it reports none, or LedFx has yet to read it. The rows of its own virtual are the user's choice, and can differ.",
+            "title": "Rows"
+          },
           "secrets_set": {
             "description": "The names of the secret settings that have a value. config never has a secret: to change one, send it; to clear it, send null.",
             "items": {
@@ -8231,6 +8567,8 @@
           "trouble",
           "address",
           "pixel_count",
+          "rows",
+          "columns",
           "virtuals",
           "active_virtuals",
           "own_virtual_id",
@@ -8262,6 +8600,18 @@
             ],
             "description": "Where the device is, for people to read: an IP address or host name, a serial port, or the universes it listens to. Null when there is nothing to tell.",
             "title": "Address"
+          },
+          "columns": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The columns of that grid. Null exactly when rows is.",
+            "title": "Columns"
           },
           "config": {
             "$ref": "#/components/schemas/DeviceConfigView_rpi_ws281x"
@@ -8303,6 +8653,18 @@
             "description": "Null while LedFx has yet to read it from the device",
             "title": "Pixel Count"
           },
+          "rows": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The rows of the grid the device's LEDs form, as the device reports it: a WLED set up as a matrix, a LIFX tile, Twinkly Squares. Null when it reports none, or LedFx has yet to read it. The rows of its own virtual are the user's choice, and can differ.",
+            "title": "Rows"
+          },
           "secrets_set": {
             "description": "The names of the secret settings that have a value. config never has a secret: to change one, send it; to clear it, send null.",
             "items": {
@@ -8343,6 +8705,8 @@
           "trouble",
           "address",
           "pixel_count",
+          "rows",
+          "columns",
           "virtuals",
           "active_virtuals",
           "own_virtual_id",
@@ -8374,6 +8738,18 @@
             ],
             "description": "Where the device is, for people to read: an IP address or host name, a serial port, or the universes it listens to. Null when there is nothing to tell.",
             "title": "Address"
+          },
+          "columns": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The columns of that grid. Null exactly when rows is.",
+            "title": "Columns"
           },
           "config": {
             "$ref": "#/components/schemas/DeviceConfigView_spi_ws281x"
@@ -8415,6 +8791,18 @@
             "description": "Null while LedFx has yet to read it from the device",
             "title": "Pixel Count"
           },
+          "rows": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The rows of the grid the device's LEDs form, as the device reports it: a WLED set up as a matrix, a LIFX tile, Twinkly Squares. Null when it reports none, or LedFx has yet to read it. The rows of its own virtual are the user's choice, and can differ.",
+            "title": "Rows"
+          },
           "secrets_set": {
             "description": "The names of the secret settings that have a value. config never has a secret: to change one, send it; to clear it, send null.",
             "items": {
@@ -8455,6 +8843,8 @@
           "trouble",
           "address",
           "pixel_count",
+          "rows",
+          "columns",
           "virtuals",
           "active_virtuals",
           "own_virtual_id",
@@ -8486,6 +8876,18 @@
             ],
             "description": "Where the device is, for people to read: an IP address or host name, a serial port, or the universes it listens to. Null when there is nothing to tell.",
             "title": "Address"
+          },
+          "columns": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The columns of that grid. Null exactly when rows is.",
+            "title": "Columns"
           },
           "config": {
             "$ref": "#/components/schemas/DeviceConfigView_twinkly_squares"
@@ -8527,6 +8929,18 @@
             "description": "Null while LedFx has yet to read it from the device",
             "title": "Pixel Count"
           },
+          "rows": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The rows of the grid the device's LEDs form, as the device reports it: a WLED set up as a matrix, a LIFX tile, Twinkly Squares. Null when it reports none, or LedFx has yet to read it. The rows of its own virtual are the user's choice, and can differ.",
+            "title": "Rows"
+          },
           "secrets_set": {
             "description": "The names of the secret settings that have a value. config never has a secret: to change one, send it; to clear it, send null.",
             "items": {
@@ -8567,6 +8981,8 @@
           "trouble",
           "address",
           "pixel_count",
+          "rows",
+          "columns",
           "virtuals",
           "active_virtuals",
           "own_virtual_id",
@@ -8598,6 +9014,18 @@
             ],
             "description": "Where the device is, for people to read: an IP address or host name, a serial port, or the universes it listens to. Null when there is nothing to tell.",
             "title": "Address"
+          },
+          "columns": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The columns of that grid. Null exactly when rows is.",
+            "title": "Columns"
           },
           "config": {
             "$ref": "#/components/schemas/DeviceConfigView_udp"
@@ -8639,6 +9067,18 @@
             "description": "Null while LedFx has yet to read it from the device",
             "title": "Pixel Count"
           },
+          "rows": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The rows of the grid the device's LEDs form, as the device reports it: a WLED set up as a matrix, a LIFX tile, Twinkly Squares. Null when it reports none, or LedFx has yet to read it. The rows of its own virtual are the user's choice, and can differ.",
+            "title": "Rows"
+          },
           "secrets_set": {
             "description": "The names of the secret settings that have a value. config never has a secret: to change one, send it; to clear it, send null.",
             "items": {
@@ -8679,6 +9119,8 @@
           "trouble",
           "address",
           "pixel_count",
+          "rows",
+          "columns",
           "virtuals",
           "active_virtuals",
           "own_virtual_id",
@@ -8710,6 +9152,18 @@
             ],
             "description": "Where the device is, for people to read: an IP address or host name, a serial port, or the universes it listens to. Null when there is nothing to tell.",
             "title": "Address"
+          },
+          "columns": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The columns of that grid. Null exactly when rows is.",
+            "title": "Columns"
           },
           "config": {
             "$ref": "#/components/schemas/DeviceConfigView_wled"
@@ -8751,6 +9205,18 @@
             "description": "Null while LedFx has yet to read it from the device",
             "title": "Pixel Count"
           },
+          "rows": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The rows of the grid the device's LEDs form, as the device reports it: a WLED set up as a matrix, a LIFX tile, Twinkly Squares. Null when it reports none, or LedFx has yet to read it. The rows of its own virtual are the user's choice, and can differ.",
+            "title": "Rows"
+          },
           "secrets_set": {
             "description": "The names of the secret settings that have a value. config never has a secret: to change one, send it; to clear it, send null.",
             "items": {
@@ -8791,6 +9257,8 @@
           "trouble",
           "address",
           "pixel_count",
+          "rows",
+          "columns",
           "virtuals",
           "active_virtuals",
           "own_virtual_id",
@@ -8822,6 +9290,18 @@
             ],
             "description": "Where the device is, for people to read: an IP address or host name, a serial port, or the universes it listens to. Null when there is nothing to tell.",
             "title": "Address"
+          },
+          "columns": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The columns of that grid. Null exactly when rows is.",
+            "title": "Columns"
           },
           "config": {
             "$ref": "#/components/schemas/DeviceConfigView_zengee"
@@ -8863,6 +9343,18 @@
             "description": "Null while LedFx has yet to read it from the device",
             "title": "Pixel Count"
           },
+          "rows": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The rows of the grid the device's LEDs form, as the device reports it: a WLED set up as a matrix, a LIFX tile, Twinkly Squares. Null when it reports none, or LedFx has yet to read it. The rows of its own virtual are the user's choice, and can differ.",
+            "title": "Rows"
+          },
           "secrets_set": {
             "description": "The names of the secret settings that have a value. config never has a secret: to change one, send it; to clear it, send null.",
             "items": {
@@ -8903,6 +9395,8 @@
           "trouble",
           "address",
           "pixel_count",
+          "rows",
+          "columns",
           "virtuals",
           "active_virtuals",
           "own_virtual_id",

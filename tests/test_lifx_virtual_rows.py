@@ -11,6 +11,7 @@ from lifx import TileInfo
 from pydantic import ValidationError
 
 from ledfx.configuration.models import VirtualConfig
+from ledfx.devices import MatrixShape
 from ledfx.devices.lifx import LifxDevice
 from ledfx.events import DeviceGeometryChangedEvent
 from tests.test_utilities.device_context import device_context_parts
@@ -70,3 +71,21 @@ async def test_a_matrix_with_no_tiles_yet_is_detected_again_later() -> None:
 async def test_a_detected_height_is_reported_as_rows() -> None:
     (event,) = await detect_matrix([tile(0.0), tile(8.0)])
     assert event.rows == 16
+
+
+@pytest.mark.parametrize(
+    ("tiles", "shape"),
+    [([], None), ([tile(0.0), tile(8.0)], MatrixShape(rows=16, columns=8))],
+)
+async def test_a_detected_matrix_is_the_devices_shape(
+    tiles: list[TileInfo], shape: MatrixShape | None
+) -> None:
+    config = LifxDevice.Config.model_validate(
+        {"name": "ceiling", "ip_address": "192.0.2.1"}
+    )
+    device = LifxDevice(device_context_parts().context, config)
+    assert device.matrix_shape is None
+    with a_matrix_on_the_network(tiles):
+        await device.async_initialize()
+    assert device.matrix_shape == shape
+    await device.async_shutdown()

@@ -83,6 +83,15 @@ class _LoadedDevice(BaseModel):
     pixel_count: int | None = Field(
         description="Null while LedFx has yet to read it from the device"
     )
+    rows: int | None = Field(
+        description="The rows of the grid the device's LEDs form, as the device "
+        "reports it: a WLED set up as a matrix, a LIFX tile, Twinkly Squares. "
+        "Null when it reports none, or LedFx has yet to read it. The rows of "
+        "its own virtual are the user's choice, and can differ."
+    )
+    columns: int | None = Field(
+        description="The columns of that grid. Null exactly when rows is."
+    )
     virtuals: list[str] = Field(
         description="The ids of the virtuals with pixels on the device"
     )
@@ -119,6 +128,7 @@ def shown_device(
 ) -> Device:
     # Read once: another thread can take the device offline meanwhile.
     trouble = device.trouble
+    matrix = device.matrix_shape
     return loaded_models("device", _LoadedDevice)[device.type].model_construct(
         id=device.id,
         name=device.name,
@@ -128,6 +138,8 @@ def shown_device(
         trouble=Trouble.of(trouble),
         address=device.address,
         pixel_count=device.known_pixel_count,
+        rows=matrix.rows if matrix is not None else None,
+        columns=matrix.columns if matrix is not None else None,
         virtuals=[virtual.id for virtual in virtuals],
         active_virtuals=[virtual.id for virtual in virtuals if virtual.active],
         own_virtual_id=own_virtual.id if own_virtual is not None else None,

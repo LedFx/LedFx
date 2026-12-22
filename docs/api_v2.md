@@ -351,6 +351,14 @@ Behaviour worth knowing:
   and `reason` is the latest one. A failure with new settings starts a new
   `since`. The trouble can be old: a device keeps it while nothing uses it, until
   LedFx reaches the device again or restarts.
+- A device whose LEDs form a grid says so in `rows` and `columns`, as the
+  device itself reports it: a WLED set up as a matrix, a LIFX tile, Twinkly
+  Squares. Both are null when it reports none, or until LedFx has read it. LedFx
+  reads a WLED's when LedFx starts, when the WLED is added, and every half minute
+  while it streams. The grid of a WLED with several panels spans all of them,
+  with any gaps between them, and its `pixel_count` counts the gaps too. The rows
+  of the device's own virtual are the user's setting, and LedFx doesn't change
+  them when a WLED reports a matrix.
 - Adding a device whose address or name another one has is a 409 that names the
   other device. One that does not answer is a 503. A Hue bridge or a Nanoleaf
   added without credentials is paired first: until its button is pressed, that
