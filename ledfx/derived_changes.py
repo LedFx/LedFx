@@ -100,20 +100,25 @@ class DerivedChanges:
 
         return stop
 
-    def look(self) -> None:
-        """Compare with the last look now. For whoever is about to show these
-        values: a change back from what it shows is then a change too."""
+    def look_at(self, resource: Resource) -> None:
+        """Compare the values of one resource with the last look now. For
+        whoever is about to show them: a change back from what it shows is then
+        a change too."""
         assert_loop_thread(self._ledfx.loop)
-        if self._timer is not None:
-            self._timer.cancel()
-            self._timer = None
+        if resource not in self._known:  # nobody watches it
+            return
+        before = self._known[resource]
+        now = self._known[resource] = self._work_out[resource]()
+        for id, value in now.items():
+            # A new one was said by whoever made it.
+            if id in before and before[id] != value:
+                self._ledfx.events.fire_event(_DerivedChangedEvent(resource, id))
+
+    def _look(self) -> None:
+        self._timer = None
         self._looked_at = self._ledfx.loop.time()
-        for resource, before in list(self._known.items()):
-            now = self._known[resource] = self._work_out[resource]()
-            for id, value in now.items():
-                # A new one was said by whoever made it.
-                if id in before and before[id] != value:
-                    self._ledfx.events.fire_event(_DerivedChangedEvent(resource, id))
+        for resource in tuple(self._known):
+            self.look_at(resource)
         self._changed_virtuals.clear()
 
     def _unwatch(self, resource: Resource) -> None:
@@ -140,7 +145,7 @@ class DerivedChanges:
             self._changed_virtuals.add(virtual_id)
         if self._timer is None:
             self._timer = self._ledfx.loop.call_at(
-                self._looked_at + LOOK_EVERY_S, self.look
+                self._looked_at + LOOK_EVERY_S, self._look
             )
 
     def _scenes(self) -> _Values:

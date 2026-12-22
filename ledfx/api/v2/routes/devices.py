@@ -26,12 +26,13 @@ from ledfx.configuration.models import PatternPart
 from ledfx.core import LedFxCore
 from ledfx.devices import Device as DeviceObject
 from ledfx.errors import NeedsPairing, NotReady, Unavailable, ensure_writable
+from ledfx.events import Resource
 
 router = Router(tag="devices")
 
 
 def _shown(ledfx: LedFxCore, device: DeviceObject) -> Device:
-    ledfx.derived_changes.look()  # it shows its virtuals
+    ledfx.derived_changes.look_at(Resource.DEVICE)  # it shows its virtuals
     return _with_its_virtuals(ledfx, device)
 
 
@@ -49,7 +50,7 @@ async def list_devices(ledfx: LedFxDep) -> list[Device]:
 
     Those that LedFx could not load come last, with available: false.
     """
-    ledfx.derived_changes.look()  # they show their virtuals
+    ledfx.derived_changes.look_at(Resource.DEVICE)  # they show their virtuals
     return [
         *(_with_its_virtuals(ledfx, device) for device in ledfx.devices.values()),
         *(DeviceNotLoaded.of(entry) for entry in ledfx.devices.not_loaded()),
