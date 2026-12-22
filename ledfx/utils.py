@@ -22,7 +22,6 @@ from collections.abc import Callable
 from contextlib import suppress
 from functools import lru_cache
 from importlib import metadata
-from pathlib import Path
 from platform import (
     processor,
     python_build,
@@ -409,13 +408,16 @@ def currently_frozen():
 
 
 # The files that Docker and Podman put into each container.
-CONTAINER_MARKERS = (Path("/.dockerenv"), Path("/run/.containerenv"))
+CONTAINER_MARKERS = ("/.dockerenv", "/run/.containerenv")
 
 
 def runs_in_container() -> bool:
     """Whether LedFx runs in a container of Docker, Podman or Kubernetes."""
     return "KUBERNETES_SERVICE_HOST" in os.environ or any(
-        marker.exists() for marker in CONTAINER_MARKERS
+        # A marker that can't be looked at (os.path.exists is False then)
+        # doesn't make the answer fail.
+        os.path.exists(marker)
+        for marker in CONTAINER_MARKERS
     )
 
 

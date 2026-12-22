@@ -7,7 +7,8 @@ import numpy as np
 from pydantic import Field
 from typing_extensions import override
 
-from ledfx.color import RGB, parse_gradient
+from ledfx.color import RGB, parse_color, parse_gradient
+from ledfx.color import Gradient as ParsedGradient
 from ledfx.configuration.fields import CoercedFloat, Gradient
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.effects import Effect
@@ -18,6 +19,22 @@ if TYPE_CHECKING:
     from ledfx.effects.audio import AudioAnalysisSource
 
 _LOGGER = logging.getLogger(__name__)
+
+
+def stops_from_0_to_1(gradient: ParsedGradient) -> list[tuple[RGB, float]]:
+    """The gradient's colour stops between 0 and 1, where the curve is drawn.
+    CSS allows stops outside 0-100%: they shape the part that shows, so one
+    outside gives way to the colour the gradient has at that end."""
+    stops = list(gradient.colors)
+    if all(0.0 <= position <= 1.0 for _, position in stops):
+        return stops
+    inside = [(color, position) for color, position in stops if 0.0 < position < 1.0]
+    return [
+        (parse_color(gradient.sample(0.0)), 0.0),
+        *inside,
+        (parse_color(gradient.sample(1.0)), 1.0),
+    ]
+
 
 # After this long without a block of audio, the last bass level says nothing
 # about now.
@@ -104,7 +121,7 @@ class GradientEffect(Effect):
             )
             return
 
-        gradient_colors = gradient.colors
+        gradient_colors = stops_from_0_to_1(gradient)
 
         # fill in start and end colors if not explicitly given
         if gradient_colors[0][1] != 0.0:

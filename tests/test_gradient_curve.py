@@ -1,0 +1,45 @@
+"""The curve a gradient effect draws from a gradient's CSS."""
+
+import numpy as np
+import pytest
+
+from ledfx.effects.gradient import GradientEffect
+
+
+def drawn(css: str, length: int = 5) -> list[list[int]]:
+    effect = GradientEffect.__new__(GradientEffect)
+    effect._generate_gradient_curve(css, length)
+    curve = effect._gradient_curve
+    assert curve is not None
+    return np.round(curve.T).astype(int).tolist()
+
+
+@pytest.mark.parametrize(
+    ("outside", "inside"),
+    [
+        (
+            "linear-gradient(90deg, #ff0000 -100%, #0000ff 0%, #00ff00 100%)",
+            "linear-gradient(90deg, #0000ff 0%, #00ff00 100%)",
+        ),
+        (
+            "linear-gradient(90deg, #0000ff -100%, #00ff00 100%)",
+            "linear-gradient(90deg, #008080 0%, #00ff00 100%)",
+        ),
+        (
+            "linear-gradient(90deg, #0000ff 0%, #00ff00 50%, #ff0000 150%)",
+            "linear-gradient(90deg, #0000ff 0%, #00ff00 50%, #808000 100%)",
+        ),
+    ],
+    ids=["a stop before 0", "the first stop before 0", "the last stop after 100"],
+)
+def test_a_stop_outside_shapes_what_shows(outside: str, inside: str) -> None:
+    """As in CSS: the part between 0 and 100% is drawn."""
+    assert drawn(outside) == drawn(inside)
+
+
+def test_stops_between_0_and_100_are_drawn_as_before() -> None:
+    assert drawn("linear-gradient(90deg, #0000ff 0%, #00ff00 100%)", 3) == [
+        [0, 0, 255],
+        [0, 128, 128],
+        [0, 255, 0],
+    ]
