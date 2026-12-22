@@ -133,8 +133,8 @@ jobs:
           REPO: ${{ github.repository }}
           RUN: ${{ github.event.workflow_run.html_url }}
         run: |
-          gh pr comment "$PR" --repo "$REPO" --body "🚫 **Build and test jobs were skipped: linting must pass first, and this finding has no autofix.**
+          gh pr comment "$PR" --repo "$REPO" --body "🚫 **Build and test jobs were skipped: linting must pass first.**
 
-          The [Lint (prek)]($RUN) job failed. The [autofix workflow](https://github.com/$REPO/actions/workflows/autofix.yml) did not push a fix for this one, so it needs a human: open the run log for the exact rule and line, fix it, and push.
+          The [Lint (prek)]($RUN) job failed. The [autofix workflow](https://github.com/$REPO/actions/workflows/autofix.yml) did not push a fix: it runs for forks and Renovate only, and can't fix every finding. Open the run log for the exact rule and line, fix it, and push.
 
-          Local check: \`uv run prek run --all-files\`."
+          Local check, which also fixes what it can: \`uv run prek run --all-files\`."

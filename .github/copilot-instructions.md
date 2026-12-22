@@ -73,7 +73,7 @@ All devices inherit from `BaseRegistry`. Implement `flush()` for data transmissi
 - **Paths**: Use `os.path` only — `os.path.join()`, `os.path.exists()`, `os.makedirs()`, `os.remove()`. **Never use `pathlib`.**
 - **Logging**: `_LOGGER.warning()` for client errors; `_LOGGER.error()` for system errors only (avoid Sentry noise).
 - **NumPy**: Vectorized operations for pixel manipulation; protect shared state with `self.lock`.
-- **Formatting**: ruff defaults (format + default rule set, 88 columns) plus G004, run through prek. Existing violations carry `# noqa`; PRs are auto-fixed by autofix.ci.
+- **Formatting**: ruff defaults (format + default rule set, 88 columns) plus G004, run through prek. Existing violations carry `# noqa`; PRs from forks and from Renovate are auto-fixed by autofix.ci.
 
 ## Security Testing
 
