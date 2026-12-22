@@ -55,9 +55,9 @@ def _spelling(text: str, *, other_letters: bool) -> str:
         if (char.isascii() and char.isalnum())
         or (other_letters and _is_other_letter(char))
         else " "
-        for char in text.lower()
+        for char in text
     ]
-    return "-".join("".join(counted).split())
+    return "-".join("".join(counted).lower().split())
 
 
 def _refused_settings(err: ValidationError) -> str:

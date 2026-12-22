@@ -127,6 +127,15 @@ async def test_a_name_without_latin_letters_or_a_blank_one_is_not_guessed(
     assert await scene(ledfx, "GET", "夜") == NIGHT
 
 
+async def test_the_id_of_2_2_1_fits_a_name_with_a_dotted_capital_i(
+    ledfx: MagicMock,
+) -> None:
+    """In lower case it is an "i" and a dot, but 2.2.1 took the letter out first."""
+    ledfx.config.scenes[CALM].name = "İstanbul"
+    assert await scene(ledfx, "GET", "stanbul") == CALM
+    assert await scene(ledfx, "GET", " İSTANBUL!") == CALM
+
+
 @pytest.mark.parametrize("sent", ["Movie—Night", "Movie\u00a0Night", "🎬 movie night"])
 async def test_what_is_no_letter_stands_between_words(
     ledfx: MagicMock, sent: str
