@@ -319,12 +319,14 @@ sequenceDiagram
 
 ## Examples (cURL)
 
-**Create / replace**
+**Create**
+
+The answer has the new playlist's `id`, which the other requests need. To replace
+a playlist, send the same with its `"id"`.
 ```bash
 curl -X POST http://localhost:8888/api/playlists \
   -H "Content-Type: application/json" \
   -d '{
-    "id":"pls_4h8n2vq6ya",
     "name":"Evening Cycle",
     "items":[
       { "scene_id":"scn_0b5k7n1tqd",   "duration_ms":30000 },

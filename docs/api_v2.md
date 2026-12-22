@@ -20,7 +20,7 @@ in the other pages of this section. v1 keeps working, and new work goes into v2.
 - Errors are RFC 9457 problems (`application/problem+json`) with a stable
   `type` such as `urn:ledfx:problem:not-found`. A 409 for something that is in
   use, such as a name or an address, says what uses it in `in_use_by`:
-  `{"kind": "device", "id": "strip"}`. A preset's id is one of the effect type
+  `{"kind": "device", "id": "dev_0c3r8t5hzn"}`. A preset's id is one of the effect type
   in the path, or for `save-preset` of the type that the virtual runs.
 
 ## Using v2
@@ -28,8 +28,13 @@ in the other pages of this section. v1 keeps working, and new work goes into v2.
 Every v2 path starts with `/api/v2`. LedFx makes the id of what it stores: a
 kind and ten random characters, such as `vrt_7k2m9x4qwe` for a virtual or
 `dev_0c3r8t5hzn` for a device. An id never changes and says nothing about the
-name. Only a Sendspin or Snapcast server has an id made from its name. An id of
-another form in a path is a 422.
+name. For a virtual, device, scene, playlist, integration, venue or DMX mapping,
+an id of another form in a path is a 422.
+
+Other ids have forms of their own. A built-in preset, color or gradient has a
+word, such as `reset`, and a Sendspin or Snapcast server an id made from its
+name. Those of now-playing triggers, event listeners and jobs look different
+again. Take an id as LedFx gives it, and don't build or check one yourself.
 
 Request bodies are JSON and are checked strictly: unknown keys, wrong types
 (`"0.5"` for a number) and out-of-range values are refused with a 422 problem whose `errors` name each
