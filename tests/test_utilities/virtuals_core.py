@@ -6,6 +6,7 @@ thread (``no_render``) so nothing races the responses they record, and call
 """
 
 import asyncio
+import sys
 import threading
 from collections.abc import Iterator, Mapping, Sequence
 from unittest.mock import MagicMock
@@ -241,6 +242,15 @@ def saves_and_removals(ledfx: MagicMock) -> list[str]:
 
 def enter_safe_mode(ledfx: MagicMock) -> None:
     ledfx.config_store.error = "config.json is not valid JSON"
+
+
+def draw_segments(monkeypatch: pytest.MonkeyPatch, *, at_once: bool) -> None:
+    """Have every virtual whose segments are set from here on send its frames
+    the one way or the other, however many segments it has. Call it first."""
+    monkeypatch.setattr(
+        "ledfx.virtuals.AT_ONCE_FROM_SEGMENTS", 1 if at_once else sys.maxsize
+    )
+    monkeypatch.setattr("ledfx.virtuals.AT_ONCE_BELOW_PIXELS_A_SEGMENT", sys.maxsize)
 
 
 def no_render(virtual: Virtual) -> None:

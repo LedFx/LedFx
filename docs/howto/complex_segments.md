@@ -1,92 +1,37 @@
 # How To: Complex Segments
 
-## Overview
+LedFx has two ways to send a frame from a virtual to its devices, and chooses the
+quicker one for each virtual itself. You don't have to set anything.
 
-Complex Segments is an advanced performance optimization mode for virtuals that significantly improves pixel mapping speed when using a high number of segments with span mapping. When enabled, it precompiles segment-to-device mapping data structures and uses efficient numpy scatter operations to achieve up to 13x faster frame rendering compared to the standard segment processing approach with thousands of segments configured.
+- **Segment by segment.** Each segment costs a little time, however short it is.
+  This is the quicker way for most virtuals.
+- **All pixels of a device at once**, through a list that says where each pixel goes,
+  made when the segments change. Each pixel costs a little more, but the number of
+  segments no longer matters. This is the quicker way for a hand-made map with many
+  short segments.
 
-## What is Complex Segments?
+LedFx takes the second way for a virtual with 16 segments or more that hold fewer than
+40 pixels each on average (gaps don't count), if its mapping is *span*. The lights and
+the preview show the same either way.
 
-Complex Segments mode changes how LedFx maps virtual pixels to physical device pixels. Instead of processing each segment individually during every frame render, it:
+Measured with one frame of 4,096 pixels on one device (Python 3.14):
 
-1. **Precompiles mapping data** - At configuration time, it builds numpy index arrays that define exactly where each virtual pixel should go on each device
-2. **Groups by device** - It consolidates all segments targeting the same device into a single operation
-3. **Uses scatter indexing** - It leverages numpy's advanced indexing (fancy indexing) to update multiple non-contiguous pixel ranges in a single operation
+| Segments | Segment by segment | At once |
+| --- | --- | --- |
+| 4 | 0.1 ms | 0.2 ms |
+| 256 | 0.3 ms | 0.1 ms |
+| 4,096 | 5.2 ms | 0.2 ms |
 
-This approach trades a small amount of memory for significant CPU time savings during frame rendering, which is critical for maintaining high frame rates.
+## The Complex Segments setting
 
-## When to Use Complex Segments
+Before LedFx 3.0 you chose the second way yourself, with **Complex Segments** in the
+settings of a virtual. The setting is still there and is kept, but it no longer changes
+how frames are sent.
 
-Complex Segments mode is beneficial when:
+While you calibrate a virtual, each segment now always shows its moving pattern. With
+the setting on, it used to be one plain colour.
 
-- **Many segments** - Your virtual has numerous segments (e.g., 10+ segments across multiple devices)
-- **Complex layouts** - You have intricate LED installations with reversed segments, gaps, or non-contiguous mappings
-- **Span mapping** - You're using span mode to spread an effect across multiple segments
+## See how long it takes
 
-Complex Segments have been developed and tested against virtuals with ~10 thousand segments, to support some of the more extreme physical setups out in the community.
-
-## When NOT to Use Complex Segments
-
-Complex Segments may not provide benefits when:
-
-- **Simple configurations** - Simple virtuals with a handful of segments. Simple virtuals will run slightly slower if set as complex_segments.
-
-## How It Works
-
-### Compilation Phase
-
-When Complex Segments mode is enabled, LedFx performs a one-time compilation:
-
-1. **Builds device buffers** - Groups segments by target device_id
-2. **Creates index arrays** - For each device, builds two numpy arrays:
-   - `src`: Virtual pixel indices to read from the effect output
-   - `dst`: Device pixel indices to write to on the physical device
-3. **Handles reversals** - Segments marked as reversed have their source indices flipped
-4. **Filters invalid devices** - Removes references to non-existent devices
-
-The compiled data structure looks like:
-
-```python
-_device_remap = {
-    "device_1": {
-        "src": np.array([0, 1, 2, ..., 50]),  # Virtual pixels
-        "dst": np.array([10, 11, 12, ..., 60]),  # Device pixels
-    },
-    "device_2": {
-        "src": np.array([51, 52, 53, ..., 100]),
-        "dst": np.array([0, 1, 2, ..., 49]),
-    },
-}
-```
-
-### Render Phase
-
-During each frame render, the optimized flush path:
-
-1. **Extracts pixels** - Uses `pixels[src_indices]` to gather the relevant pixels in one operation
-2. **Applies oneshots** - Processes any oneshot effects on the extracted segment
-3. **Sends scatter data** - Transmits pixels with target indices to the device using scatter mode: `(pixels, dst_indices)`
-4. **Device updates** - The device uses fancy indexing to scatter pixels to the correct locations: `self._pixels[dst_indices] = pixels`
-
-This eliminates the overhead of iterating through segments and performing individual range assignments.
-
-### Diagnostic
-
-If an effect is set to advanced / diag True, then LedFx will emit diagnostic to Teleplot.
-
-This now includes a 1-second average of time to flush a virtual.
-
-This can be used to monitor the performance of the complex_segments implementation and compare against the not complex_segments behaviour.
-
-For example using virtuals from test config virtuals_remapping_hell.json
-
-For the truly extreme complex virtual of 4096 segments into 2 target devices in a chess board pattern called **mapping** ( or **mapping2** ) the following performance graph shows the difference between running initially in complex which is fast, followed by the legacy simple segments mode.
-
-In this arbitrary capture, shows a complex performance of 0.4 ms vs 4 ms for the legacy implementation.
-
-![This is actually very impressive](/_static/howto/segments/4096_segments.png)
-
-Conversely using complex_segments with relatively simple segment configurations such as the example **stripey** in the same example config file, that only has 5 segments across 2 devices.
-
-![Not so bad in the end](/_static/howto/segments/5_segments.png)
-
-It can be seen that complex segments in this case is running at approx 0.6 vs 0.3 ms. So complex segments in this simple case is not an advantage, though not terrible...
+If an effect has *diag* on under its advanced settings, LedFx sends the average time of
+sending a frame, once a second, to Teleplot.
