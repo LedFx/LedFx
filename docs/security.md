@@ -133,7 +133,7 @@ A web page served from a name that the page's owner controls can make that name 
 
 - any IP address (IPv4 or IPv6),
 - `localhost`, a name without dots (`raspberrypi`), or a name ending in `.local`, `.localhost`, `.home.arpa`, `.internal`, `.lan`, `.home`, `.localdomain` or `.fritz.box`,
-- this machine's host name (as reported by the operating system, short and fully qualified),
+- this machine's host name (as reported by the operating system, short and fully qualified). The fully qualified name is looked up while LedFx starts, and refused until the answer is there,
 - the `host` LedFx is configured to listen on,
 - a name listed in `allowed_hosts`.
 

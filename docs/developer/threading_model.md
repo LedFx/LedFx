@@ -306,6 +306,9 @@ a name up (`ledfx/name_lookup.py`):
   (`address_text`), never to the host name: the library would look it up again.
 - **A library that looks names up itself**, as `requests` does for the update
   check, runs in `on_a_daemon_thread`.
+- **The machine's own full name**, which requests may be addressed to, has the
+  daemon thread `own name lookup` (`ledfx/api/origin_policy.py`). The start
+  doesn't wait for it either.
 
 ### Shutdown order
 
