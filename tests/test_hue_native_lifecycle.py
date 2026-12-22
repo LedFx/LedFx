@@ -1957,6 +1957,11 @@ def test_position_order_applies_to_legacy_configs_without_channel_ids() -> None:
     assert device._channel_ids() == (1, 3, 2, 0)
 
 
+def test_without_channels_and_positions_there_is_nothing_to_stream_to() -> None:
+    with pytest.raises(ValueError):
+        channel_order(channel_ids=None, pixel_lights=None)
+
+
 def test_unknown_pixel_order_is_rejected() -> None:
     with pytest.raises(ValueError):
         config(pixel_order="random")
