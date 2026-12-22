@@ -1,8 +1,8 @@
 # Re-runs a CI run's jobs that GitHub cancelled because no hosted runner took
 # them ("The job was not acquired by Runner of type hosted even after multiple
 # attempts"). macOS arm64 runners have been short since November 2026. Such a
-# job fails the "CI passed" gate of a release (a tag, a manual run, the release
-# PR), so a tag run would stop before publishing. Other PRs can merge without it.
+# job fails the "CI passed" gate, so a tag run would stop before publishing.
+# PRs other than the release PR can merge without the macOS jobs.
 #
 # It re-runs only when every failed job is such a cancellation, apart from
 # the "CI passed" gate that fails because of them, so a real failure is never
