@@ -99,27 +99,27 @@ def test_presets_of_changes_no_stored_or_built_in_preset(
 def test_matching_finds_the_first_preset_with_these_settings(
     ledfx: MagicMock, presets: PresetManager
 ) -> None:
-    ledfx.config.user_presets["singleColor"] = {
+    ledfx.config.user_presets["single_color"] = {
         "mine": Preset(name="Mine", config={"color": "#123456"})
     }
-    presets.apply(BIRD, "singleColor", "red")
+    presets.apply(BIRD, "single_color", "red")
     _, red = ledfx.virtuals.running_effect(BIRD)
 
-    built_in = presets.matching("singleColor", red.as_dict())
-    users = presets.matching("singleColor", {"color": "#123456"})
+    built_in = presets.matching("single_color", red.as_dict())
+    users = presets.matching("single_color", {"color": "#123456"})
 
     assert built_in is not None
     assert (built_in.id, built_in.builtin) == ("red", True)
     assert users is not None
     assert (users.id, users.builtin) == ("mine", False)
-    assert presets.matching("singleColor", {"color": "#654321"}) is None
+    assert presets.matching("single_color", {"color": "#654321"}) is None
 
 
 def test_a_preset_of_a_single_colour_shows_the_colour_it_is_named_after() -> None:
     """Orange was yellow, so nobody could tell which of the two a light had."""
     shown = {
         preset_id: preset["config"]["color"]
-        for preset_id, preset in ledfx_presets["singleColor"].items()
+        for preset_id, preset in ledfx_presets["single_color"].items()
         if preset_id in LEDFX_COLORS
     }
     assert "orange" in shown
@@ -183,11 +183,11 @@ def test_apply_starts_the_effect_with_the_presets_settings(
 def test_apply_takes_the_preset_from_the_category_asked_for(
     ledfx: MagicMock, presets: PresetManager
 ) -> None:
-    ledfx.config.user_presets["singleColor"] = {
+    ledfx.config.user_presets["single_color"] = {
         "red": Preset(name="Red", config={"color": "#aa0000"})
     }
 
-    presets.apply(BIRD, "singleColor", "red", "user_presets")
+    presets.apply(BIRD, "single_color", "red", "user_presets")
 
     assert ledfx.virtuals.running_effect(BIRD)[1].as_dict()["color"] == "#aa0000"
 
@@ -272,7 +272,7 @@ def test_delete_keeps_the_effects_empty_entry(
 
 
 @pytest.mark.parametrize(
-    ("effect_type", "preset_id"), [("rainbow", "fast"), ("singleColor", "slow")]
+    ("effect_type", "preset_id"), [("rainbow", "fast"), ("single_color", "slow")]
 )
 def test_rename_and_delete_raise_not_found_for_a_missing_preset(
     ledfx: MagicMock, presets: PresetManager, effect_type: str, preset_id: str

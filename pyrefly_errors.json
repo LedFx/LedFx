@@ -6533,42 +6533,42 @@
     },
     {
       "column": 27,
-      "path": "ledfx/effects/multiBar.py",
+      "path": "ledfx/effects/multi_bar.py",
       "name": "implicit-any-parameter",
       "concise_description": "`on_activate` is missing an annotation for parameter `pixel_count`",
       "severity": "error"
     },
     {
       "column": 9,
-      "path": "ledfx/effects/multiBar.py",
+      "path": "ledfx/effects/multi_bar.py",
       "name": "missing-override-decorator",
       "concise_description": "Class member `MultiBarAudioEffect.audio_data_updated` overrides a member in a parent class but is missing an `@override` decorator",
       "severity": "error"
     },
     {
       "column": 34,
-      "path": "ledfx/effects/multiBar.py",
+      "path": "ledfx/effects/multi_bar.py",
       "name": "implicit-any-parameter",
       "concise_description": "`audio_data_updated` is missing an annotation for parameter `data`",
       "severity": "error"
     },
     {
       "column": 9,
-      "path": "ledfx/effects/multiBar.py",
+      "path": "ledfx/effects/multi_bar.py",
       "name": "missing-override-decorator",
       "concise_description": "Class member `MultiBarAudioEffect.render` overrides a member in a parent class but is missing an `@override` decorator",
       "severity": "error"
     },
     {
       "column": 9,
-      "path": "ledfx/effects/multiBar.py",
+      "path": "ledfx/effects/multi_bar.py",
       "name": "unsupported-operation",
       "concise_description": "Cannot set item in `None`",
       "severity": "error"
     },
     {
       "column": 9,
-      "path": "ledfx/effects/multiBar.py",
+      "path": "ledfx/effects/multi_bar.py",
       "name": "unsupported-operation",
       "concise_description": "Cannot set item in `None`",
       "severity": "error"
@@ -6855,84 +6855,84 @@
     },
     {
       "column": 27,
-      "path": "ledfx/effects/pitchSpectrum.py",
+      "path": "ledfx/effects/pitch_spectrum.py",
       "name": "implicit-any-parameter",
       "concise_description": "`on_activate` is missing an annotation for parameter `pixel_count`",
       "severity": "error"
     },
     {
       "column": 25,
-      "path": "ledfx/effects/pitchSpectrum.py",
+      "path": "ledfx/effects/pitch_spectrum.py",
       "name": "implicit-any-attribute",
       "concise_description": "This expression is implicitly inferred to be `Any | None`. Please provide an explicit type annotation.",
       "severity": "error"
     },
     {
       "column": 33,
-      "path": "ledfx/effects/pitchSpectrum.py",
+      "path": "ledfx/effects/pitch_spectrum.py",
       "name": "implicit-any-attribute",
       "concise_description": "This expression is implicitly inferred to be `Any | None`. Please provide an explicit type annotation.",
       "severity": "error"
     },
     {
       "column": 9,
-      "path": "ledfx/effects/pitchSpectrum.py",
+      "path": "ledfx/effects/pitch_spectrum.py",
       "name": "missing-override-decorator",
       "concise_description": "Class member `PitchSpectrumAudioEffect.config_updated` overrides a member in a parent class but is missing an `@override` decorator",
       "severity": "error"
     },
     {
       "column": 30,
-      "path": "ledfx/effects/pitchSpectrum.py",
+      "path": "ledfx/effects/pitch_spectrum.py",
       "name": "implicit-any-parameter",
       "concise_description": "`config_updated` is missing an annotation for parameter `config`",
       "severity": "error"
     },
     {
       "column": 25,
-      "path": "ledfx/effects/pitchSpectrum.py",
+      "path": "ledfx/effects/pitch_spectrum.py",
       "name": "implicit-any-attribute",
       "concise_description": "This expression is implicitly inferred to be `Any | None`. Please provide an explicit type annotation.",
       "severity": "error"
     },
     {
       "column": 33,
-      "path": "ledfx/effects/pitchSpectrum.py",
+      "path": "ledfx/effects/pitch_spectrum.py",
       "name": "implicit-any-attribute",
       "concise_description": "This expression is implicitly inferred to be `Any | None`. Please provide an explicit type annotation.",
       "severity": "error"
     },
     {
       "column": 9,
-      "path": "ledfx/effects/pitchSpectrum.py",
+      "path": "ledfx/effects/pitch_spectrum.py",
       "name": "missing-override-decorator",
       "concise_description": "Class member `PitchSpectrumAudioEffect.audio_data_updated` overrides a member in a parent class but is missing an `@override` decorator",
       "severity": "error"
     },
     {
       "column": 34,
-      "path": "ledfx/effects/pitchSpectrum.py",
+      "path": "ledfx/effects/pitch_spectrum.py",
       "name": "implicit-any-parameter",
       "concise_description": "`audio_data_updated` is missing an annotation for parameter `data`",
       "severity": "error"
     },
     {
       "column": 9,
-      "path": "ledfx/effects/pitchSpectrum.py",
+      "path": "ledfx/effects/pitch_spectrum.py",
       "name": "missing-override-decorator",
       "concise_description": "Class member `PitchSpectrumAudioEffect.render` overrides a member in a parent class but is missing an `@override` decorator",
       "severity": "error"
     },
     {
       "column": 12,
-      "path": "ledfx/effects/pitchSpectrum.py",
+      "path": "ledfx/effects/pitch_spectrum.py",
       "name": "unsupported-operation",
       "concise_description": "`>=` is not supported between `None` and `Literal[21]`",
       "severity": "error"
     },
     {
       "column": 28,
-      "path": "ledfx/effects/pitchSpectrum.py",
+      "path": "ledfx/effects/pitch_spectrum.py",
       "name": "unsupported-operation",
       "concise_description": "`-` is not supported between `None` and `Literal[21]`",
       "severity": "error"
@@ -7975,35 +7975,35 @@
     },
     {
       "column": 9,
-      "path": "ledfx/effects/singleColor.py",
+      "path": "ledfx/effects/single_color.py",
       "name": "missing-override-decorator",
       "concise_description": "Class member `SingleColorEffect.config_updated` overrides a member in a parent class but is missing an `@override` decorator",
       "severity": "error"
     },
     {
       "column": 30,
-      "path": "ledfx/effects/singleColor.py",
+      "path": "ledfx/effects/single_color.py",
       "name": "implicit-any-parameter",
       "concise_description": "`config_updated` is missing an annotation for parameter `config`",
       "severity": "error"
     },
     {
       "column": 9,
-      "path": "ledfx/effects/singleColor.py",
+      "path": "ledfx/effects/single_color.py",
       "name": "missing-override-decorator",
       "concise_description": "Class member `SingleColorEffect.on_activate` overrides a member in a parent class but is missing an `@override` decorator",
       "severity": "error"
     },
     {
       "column": 27,
-      "path": "ledfx/effects/singleColor.py",
+      "path": "ledfx/effects/single_color.py",
       "name": "implicit-any-parameter",
       "concise_description": "`on_activate` is missing an annotation for parameter `pixel_count`",
       "severity": "error"
     },
     {
       "column": 9,
-      "path": "ledfx/effects/singleColor.py",
+      "path": "ledfx/effects/single_color.py",
       "name": "missing-override-decorator",
       "concise_description": "Class member `SingleColorEffect.effect_loop` overrides a member in a parent class but is missing an `@override` decorator",
       "severity": "error"

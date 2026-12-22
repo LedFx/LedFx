@@ -16,7 +16,7 @@ from tests.test_utilities.virtuals_core import cfg, running_core
 
 GREEN_TO_MAGENTA = "linear-gradient(90deg, #00ff00 0%, #ff00ff 100%)"
 GRADIENT_EFFECT = "bands"
-OTHER_EFFECT = "singleColor"
+OTHER_EFFECT = "single_color"
 
 RED = [255.0, 0.0, 0.0]
 HALF_RED = [127.5, 0.0, 0.0]

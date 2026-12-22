@@ -35,9 +35,9 @@ config. It is `null` when none did:
 
 ``` json
 {
-  "file": "config_migration_10_11_20261221-101500.json",
+  "file": "config_migration_10_12_20261221-101500.json",
   "from": 10,
-  "to": 11,
+  "to": 12,
   "created": "2026-12-21T10:15:00+10:00",
   "acknowledged": false
 }
@@ -74,7 +74,7 @@ the reports apart.
   "status": "success",
   "migration_report": {
     "from": 10,
-    "to": 11,
+    "to": 12,
     "created": "2026-12-21T10:15:00+10:00",
     "backup": "config_backup_VERSION_20261221-101500.json",
     "ids": {
@@ -899,13 +899,13 @@ configs) with the matching *virtual_id* as JSON
 
 Get preset effect configs for active effect of a virtual. The response includes an `active` flag for each preset that returns `true` if the preset's configuration exactly matches the virtual's currently active effect configuration. This allows clients to easily identify which preset (if any) is currently being displayed on the virtual.
 
-Example response for a virtual running the `singleColor` effect with the "Blue" preset active:
+Example response for a virtual running the `single_color` effect with the "Blue" preset active:
 
 ``` json
 {
   "status": "success",
   "virtual": "my-virtual",
-  "effect": "singleColor",
+  "effect": "single_color",
   "ledfx_presets": {
     "blue": {
       "name": "Blue",

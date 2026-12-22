@@ -56,7 +56,7 @@ ENDPOINTS: tuple[type[RestEndpoint], ...] = (
 
 V = "/api/virtuals"
 BIRD = "/api/virtuals/dj%20bird"
-SINGLE = {"type": "singleColor"}
+SINGLE = {"type": "single_color"}
 
 SCENARIOS: dict[str, list[Step]] = {
     "virtuals": [
@@ -182,8 +182,8 @@ SCENARIOS: dict[str, list[Step]] = {
         ("POST", f"{BIRD}/effects", {"type": "nope"}),
         ("POST", f"{BIRD}/effects", {"type": 5}),
         ("POST", f"{BIRD}/effects", {}),
-        ("POST", f"{BIRD}/effects", {"type": "singleColor", "config": 5}),
-        ("POST", f"{BIRD}/effects", {"type": "singleColor", "config": {"speed": "x"}}),
+        ("POST", f"{BIRD}/effects", {"type": "single_color", "config": 5}),
+        ("POST", f"{BIRD}/effects", {"type": "single_color", "config": {"speed": "x"}}),
         (
             "POST",
             BIRD,
@@ -214,7 +214,7 @@ SCENARIOS: dict[str, list[Step]] = {
         ("POST", f"{BIRD}/effects", {"type": "rainbow"}),
         ("POST", f"{BIRD}/effects", SINGLE),
         ("POST", f"{BIRD}/effects/delete", {"type": "rainbow"}),
-        ("POST", f"{BIRD}/effects/delete", {"type": "singleColor"}),
+        ("POST", f"{BIRD}/effects/delete", {"type": "single_color"}),
         ("POST", f"{BIRD}/effects/delete", {"type": "never-set"}),
         ("POST", f"{BIRD}/effects/delete", {"type": {}}),
         ("POST", f"{BIRD}/effects/delete", Raw("not json")),
@@ -308,7 +308,7 @@ SCENARIOS: dict[str, list[Step]] = {
             "/api/effects",
             {
                 "action": "apply_global_effect",
-                "type": "singleColor",
+                "type": "single_color",
                 "virtuals": ["dj bird", "ghost", "mirror"],
                 "fallback": True,
             },
@@ -670,7 +670,7 @@ SCENARIOS: dict[str, list[Step]] = {
         (
             "PUT",
             f"{BIRD}/effects",
-            {"type": "singleColor", "config": {"color": "red"}, "fallback": 30},
+            {"type": "single_color", "config": {"color": "red"}, "fallback": 30},
         ),
         ("PUT", f"{BIRD}/effects", {"config": {"color": "nocolour"}}),
         ("GET", f"{BIRD}/effects", None),
@@ -806,8 +806,8 @@ SCENARIOS: dict[str, list[Step]] = {
             for c in ([1, 2, 3], [1, 2], [1, 2, 300], 7, dict[str, object]())
         ],
         ("POST", f"{BIRD}/effects/delete", {"type": "never-set"}),
-        ("POST", f"{BIRD}/effects/delete", {"type": "singleColor"}),
-        ("POST", f"{BIRD}/effects/delete", {"type": "singleColor"}),
+        ("POST", f"{BIRD}/effects/delete", {"type": "single_color"}),
+        ("POST", f"{BIRD}/effects/delete", {"type": "single_color"}),
         ("GET", f"{BIRD}/effects", None),
     ],
     # A virtual runs at most MAX_ONESHOTS_PER_VIRTUAL flashes (2 here); the
@@ -839,7 +839,7 @@ SCENARIOS: dict[str, list[Step]] = {
         (
             "PUT",
             f"{BIRD}/effects",
-            {"type": "singleColor", "config": {"color": "#00ff00"}},
+            {"type": "single_color", "config": {"color": "#00ff00"}},
         ),
         ("GET", BIRD, None),
         ("PUT", f"{BIRD}/effects", {"config": "RANDOMIZE"}),
@@ -873,7 +873,7 @@ async def test_v1_virtuals_family_is_unchanged(
 ) -> None:
     if name == "safe_mode_running":
         ledfx.virtuals.set_effect(
-            VirtualIdStr("dj bird"), "singleColor", PluginConfig.model_validate({})
+            VirtualIdStr("dj bird"), "single_color", PluginConfig.model_validate({})
         )
     if name.startswith("safe_mode"):
         enter_safe_mode(ledfx)

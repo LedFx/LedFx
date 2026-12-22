@@ -414,7 +414,7 @@ class TestActiveSurvivesRestart:
             "id": "v-1",
             "config": {"name": "V1"},
             "segments": [["dev-1", 0, 9, False]],
-            "effect": {"type": "singleColor", "config": {"color": "#ff0000"}},
+            "effect": {"type": "single_color", "config": {"color": "#ff0000"}},
             **extra,
         }
         (tmp_path / "config.json").write_text(
@@ -455,7 +455,7 @@ class TestStartupRestoreWithPoisonedConfig:
                 "is_device": False,
                 "auto_generated": False,
                 "effect": {
-                    "type": "singleColor",
+                    "type": "single_color",
                     "config": {"color": "#ff0000"},
                 },
             },
@@ -480,7 +480,7 @@ class TestStartupRestoreWithPoisonedConfig:
                 "is_device": False,
                 "auto_generated": False,
                 "effect": {
-                    "type": "singleColor",
+                    "type": "single_color",
                     "config": {},
                 },
             },
@@ -512,7 +512,7 @@ class TestMixedValidInvalidStartup:
                 "is_device": False,
                 "auto_generated": False,
                 "effect": {
-                    "type": "singleColor",
+                    "type": "single_color",
                     "config": {},
                 },
             },
@@ -524,7 +524,7 @@ class TestMixedValidInvalidStartup:
                 "is_device": False,
                 "auto_generated": False,
                 "effect": {
-                    "type": "singleColor",
+                    "type": "single_color",
                     "config": {},
                 },
             },
@@ -557,7 +557,7 @@ class TestSceneCleanupOnVirtualRemoval:
                 "scene-1": {
                     "name": "Test Scene",
                     "virtuals": {
-                        "v-del": {"type": "singleColor", "config": {}},
+                        "v-del": {"type": "single_color", "config": {}},
                         "v-keep": {"type": "bars", "config": {}},
                     },
                 }
@@ -691,7 +691,7 @@ class TestEmptySegmentDefensiveBehavior:
                 "is_device": False,
                 "auto_generated": False,
                 "effect": {
-                    "type": "singleColor",
+                    "type": "single_color",
                     "config": {},
                 },
             },
@@ -759,7 +759,7 @@ class TestLogging:
                 "is_device": False,
                 "auto_generated": False,
                 "effect": {
-                    "type": "singleColor",
+                    "type": "single_color",
                     "config": {},
                 },
             },
@@ -786,7 +786,7 @@ class TestRestoreRepairsEffectHistory:
 
         ledfx = _make_ledfx(devices=[_DummyDevice("dev-1", pixel_count=50)])
         ledfx.effects = EffectRegistry(ledfx)
-        bad = {"type": "singleColor", "config": {"brightness": 7}}
+        bad = {"type": "single_color", "config": {"brightness": 7}}
         ledfx.config.virtuals.append(
             VirtualEntry.model_validate(
                 {
@@ -794,16 +794,16 @@ class TestRestoreRepairsEffectHistory:
                     "config": {"name": "V1"},
                     "segments": [["dev-1", 0, 9, False]],
                     "effect": bad,
-                    "effects": {"singleColor": bad},
+                    "effects": {"single_color": bad},
                 }
             )
         )
         request = MagicMock()
-        request.json = AsyncMock(return_value={"type": "singleColor"})
+        request.json = AsyncMock(return_value={"type": "single_color"})
         try:
             ledfx.virtuals.create_from_config(ledfx.config.virtuals)
             entry = ledfx.config.virtuals[0]
-            assert entry.effects["singleColor"].config["brightness"] == 1.0
+            assert entry.effects["single_color"].config["brightness"] == 1.0
             response = await EffectsEndpoint(ledfx).post("v-1", request)
             assert response.status == 200
             assert json.loads(response.text or "")["status"] == "success"

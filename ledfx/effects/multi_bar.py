@@ -1,4 +1,4 @@
-from typing import ClassVar, Literal  # noqa: N999
+from typing import ClassVar, Literal
 
 import numpy as np
 from pydantic import Field

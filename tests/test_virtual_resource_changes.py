@@ -21,7 +21,7 @@ EMPTY = VirtualIdStr("empty")
 MATRIX = VirtualIdStr("matrix")  # the matrix device's own
 OVER_MATRIX = VirtualIdStr("over")
 SINGLE_COLOR: Mapping[str, Mapping[str, object]] = {
-    "singleColor": {"type": "singleColor", "config": {}}
+    "single_color": {"type": "single_color", "config": {}}
 }
 
 
@@ -56,7 +56,7 @@ def test_a_virtual_changes_as_another_takes_its_device_and_leaves_it(
 ) -> None:
     matrix = ledfx.virtuals.get_or_raise(MATRIX)
     add_virtual(ledfx, OVER_MATRIX, "Over", [["matrix", 0, 63, False]])
-    ledfx.virtuals.set_effect(OVER_MATRIX, "singleColor", None)
+    ledfx.virtuals.set_effect(OVER_MATRIX, "single_color", None)
     assert (matrix.streaming, told_of_matrix(ledfx)) == (True, True)
     ledfx.virtuals.set_active(OVER_MATRIX, False)
     assert (matrix.streaming, told_of_matrix(ledfx)) == (False, True)
@@ -71,7 +71,7 @@ def test_a_virtual_changes_as_another_takes_its_device_and_leaves_it(
 def test_clearing_the_effect_of_a_virtual_that_is_off_changes_it(
     ledfx: MagicMock,
 ) -> None:
-    ledfx.virtuals.set_effect(MATRIX, "singleColor", None)
+    ledfx.virtuals.set_effect(MATRIX, "single_color", None)
     ledfx.virtuals.set_active(MATRIX, False)
     ledfx.events.fire_event.reset_mock()
     ledfx.virtuals.clear_all_effects([MATRIX])
@@ -122,13 +122,13 @@ def test_a_virtual_that_has_the_shared_transition_already_did_not_change(
 def test_a_forgotten_effect_changes_the_virtual(ledfx: MagicMock) -> None:
     add_virtual(ledfx, "old", "Old", [], effects=SINGLE_COLOR)
     ledfx.events.fire_event.reset_mock()
-    ledfx.virtuals.delete_effect_history(VirtualIdStr("old"), "singleColor")
+    ledfx.virtuals.delete_effect_history(VirtualIdStr("old"), "single_color")
     assert resource_changes(ledfx) == [("virtual", "old", "changed")]
 
 
 def test_a_refused_change_says_nothing(ledfx: MagicMock) -> None:
     with pytest.raises(NotFound):
-        ledfx.virtuals.delete_effect_history(BIRD, "singleColor")
+        ledfx.virtuals.delete_effect_history(BIRD, "single_color")
     enter_safe_mode(ledfx)
     with pytest.raises(SafeMode):
         ledfx.virtuals.set_segments(EMPTY, [Segment("strip", 0, 9, False)])

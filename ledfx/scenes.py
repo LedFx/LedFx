@@ -403,7 +403,7 @@ class SceneManager:
 
         elif action == "forceblack":
             self._start(
-                virtual_id, "singleColor", {"color": "#000000"}, persist=persist
+                virtual_id, "single_color", {"color": "#000000"}, persist=persist
             )
 
         elif action == "activate":
@@ -670,10 +670,10 @@ class SceneManager:
                     return False
 
             elif action == "forceblack":
-                # Virtual should have singleColor effect with #000000
+                # Virtual should have single_color effect with #000000
                 if current_effect is None:
                     return False
-                if getattr(current_effect, "type", None) != "singleColor":
+                if getattr(current_effect, "type", None) != "single_color":
                     return False
                 current_config = getattr(current_effect, "config", None)
                 if (

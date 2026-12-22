@@ -2,15 +2,20 @@
 
 import json
 import os
+import re
+from pathlib import Path
 
 import pytest
 
+from ledfx.configuration.migrations import run_migrations
 from ledfx.configuration.migrations.effect_type_names import (
     NEW_NAMES,
     recovery_with_new_type_names,
     rename_effect_types,
 )
 from ledfx.configuration.migrations.report import MigrationReport, no_such
+from ledfx.configuration.store import SILENCE_RECOVERY_FILE_NAME, ConfigStore
+from tests.configuration.model_schema import _registry_by_kind
 
 RED = {"color": "#ff0000"}
 BLUE = {"color": "#0000ff"}
@@ -174,6 +179,29 @@ def test_what_the_silence_scene_puts_back_gets_the_new_name() -> None:
     assert recovery_with_new_type_names(snapshot(None)) == snapshot(None)
     for unreadable in (None, "text", {"virtuals": "text"}):
         assert recovery_with_new_type_names(unreadable) == unreadable
+
+
+def test_a_file_of_the_version_before_gets_the_step(tmp_path: Path) -> None:
+    raw = {"schema_version": 11, **stored("singleColor")}
+    assert run_migrations(raw)["scenes"] == stored("single_color")["scenes"]
+
+    (tmp_path / "config.json").write_text(json.dumps(raw))
+    recovery = tmp_path / SILENCE_RECOVERY_FILE_NAME
+    recovery.write_text(
+        json.dumps({"virtuals": {"strip": {"effect_type": "singleColor"}}})
+    )
+    ConfigStore.load(str(tmp_path))
+    assert json.loads(recovery.read_text()) == {
+        "virtuals": {"strip": {"effect_type": "single_color"}}
+    }
+
+
+def test_every_effect_type_is_in_snake_case() -> None:
+    """The type is the name of the module, and files hold it: a new effect with
+    an odd one would need a step of its own to lose it."""
+    types = [effect_type for effect_type, _effect in _registry_by_kind()["effects"]]
+    assert set(NEW_NAMES.values()) <= set(types)
+    assert [name for name in types if not re.fullmatch(r"[a-z][a-z0-9_]*", name)] == []
 
 
 CONFIGS = os.path.join(os.path.dirname(__file__), "..", "configs")

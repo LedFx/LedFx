@@ -46,7 +46,7 @@ async def test_the_effect_that_faded_out_stops_on_the_loop(
         stop()
 
     monkeypatch.setattr(old, "deactivate", note_and_stop)
-    new = set_effect(ledfx, "singleColor")
+    new = set_effect(ledfx, "single_color")
     assert set(ledfx.effects.values()) == {old, new}
 
     await asyncio.to_thread(draw_the_transition, ledfx.virtuals.get_or_raise(STRIP))
@@ -63,7 +63,7 @@ async def test_an_effect_set_before_the_old_one_is_gone_keeps_its_own_entry(
     loop has stopped it, so the new one of the same type gets another."""
     ledfx.loop = asyncio.get_running_loop()
     old = set_effect(ledfx, "rainbow")
-    set_effect(ledfx, "singleColor")
+    set_effect(ledfx, "single_color")
     drawing = asyncio.to_thread(draw_the_transition, ledfx.virtuals.get_or_raise(STRIP))
     await drawing
     new = set_effect(ledfx, "rainbow")

@@ -1,4 +1,4 @@
-import numpy as np  # noqa: N999
+import numpy as np
 from pydantic import Field
 
 from ledfx.color import parse_color

@@ -34,7 +34,7 @@ LOST = VirtualIdStr("lost light")
 
 DUSK = "linear-gradient(90deg, #0000ff 0%, #800080 100%)"
 DAWN = "linear-gradient(90deg, #ff0000 0%, #ffff00 100%)"
-RED = {"type": "singleColor", "config": {"color": "#ff0000"}}
+RED = {"type": "single_color", "config": {"color": "#ff0000"}}
 
 
 class PresetRefJson(TypedDict):
@@ -68,7 +68,7 @@ EVERY_ENTRY: dict[str, dict[str, object]] = {
     IDS.matrix: {"type": "rainbow", "config": {"speed": 3.0}},
     IDS.mirror: {"action": "activate", "type": "nosuchtype", "config": {"x": 1}},
     IDS.empty: NO_SETTINGS,
-    LOST: {"action": "activate", "type": "singleColor", "config": NO_SETTINGS},
+    LOST: {"action": "activate", "type": "single_color", "config": NO_SETTINGS},
 }
 
 

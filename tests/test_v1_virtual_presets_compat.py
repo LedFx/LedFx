@@ -15,7 +15,7 @@ from ledfx.configuration.fields import VirtualIdStr
 from tests.test_utilities.virtuals_core import enter_safe_mode, running_core
 from tests.v1_golden.harness import build_app
 
-RESET = {"category": "ledfx_presets", "effect_id": "singleColor", "preset_id": "reset"}
+RESET = {"category": "ledfx_presets", "effect_id": "single_color", "preset_id": "reset"}
 
 
 @pytest.fixture
@@ -75,7 +75,7 @@ async def test_apply_and_clear_use_the_manager(
         await http.delete("/api/virtuals/dj%20bird/presets")
 
     assert [c.args[:2] for c in set_effect.call_args_list] == [
-        (VirtualIdStr("dj bird"), "singleColor")
+        (VirtualIdStr("dj bird"), "single_color")
     ]
     assert [c.args for c in clear_effect.call_args_list] == [(VirtualIdStr("dj bird"),)]
 

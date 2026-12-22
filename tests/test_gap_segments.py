@@ -65,7 +65,7 @@ def test_a_gap_takes_pixels_and_lights_nothing(
             Segment("strip", 5, 9, True),
         ],
     )
-    ledfx.virtuals.set_effect(SIGN, "singleColor", cfg({}))
+    ledfx.virtuals.set_effect(SIGN, "single_color", cfg({}))
     sign = ledfx.virtuals.get_or_raise(SIGN)
     assert sign.pixel_count == 20
 
@@ -101,7 +101,7 @@ async def test_a_device_named_gap_is_a_device(ledfx: MagicMock) -> None:
         "dummy", {"name": "Gap", "pixel_count": 10}
     )
     own_virtual = ledfx.virtuals.own_virtual(device.id)
-    ledfx.virtuals.set_effect(own_virtual.id, "singleColor", cfg({}))
+    ledfx.virtuals.set_effect(own_virtual.id, "single_color", cfg({}))
     assert device.is_active()
 
 

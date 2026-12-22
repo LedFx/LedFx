@@ -175,7 +175,7 @@ def drawn(ledfx: MagicMock, virtual: Virtual) -> dict[str, object]:
 
 def test_a_virtual_says_when_its_frames_go_nowhere(ledfx: MagicMock) -> None:
     bird = ledfx.virtuals.get_or_raise(VirtualIdStr("dj bird"))
-    ledfx.virtuals.set_effect(bird.id, "singleColor", cfg({}))
+    ledfx.virtuals.set_effect(bird.id, "single_color", cfg({}))
     assert drawn(ledfx, bird)["target_fps"] == bird.refresh_rate
     assert drawn(ledfx, bird)["sends_frames"] is True
     bird._paused = True
@@ -187,7 +187,7 @@ def test_a_virtual_says_when_its_frames_go_nowhere(ledfx: MagicMock) -> None:
 
 def test_a_virtual_says_how_the_drawing_keeps_up_with_it(ledfx: MagicMock) -> None:
     bird = ledfx.virtuals.get_or_raise(VirtualIdStr("dj bird"))
-    ledfx.virtuals.set_effect(bird.id, "singleColor", cfg({}))
+    ledfx.virtuals.set_effect(bird.id, "single_color", cfg({}))
     late = Standing(is_late_work=True, late_by_s=SLOW)
     # Only this: the real drawing has to end the effect's steps.
     ledfx.drawing.standing = MagicMock(return_value=late)

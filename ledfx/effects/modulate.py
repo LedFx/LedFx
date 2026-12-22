@@ -17,7 +17,7 @@ class ModulateEffect(Effect):
     """
     Extension of TemporalEffect that applies brightness modulation
     over the strip. This is intended to allow more static effects like
-    Gradient or singleColor to have some visual movement.
+    Gradient or single_color to have some visual movement.
     """
 
     # _thread_active = False

@@ -324,7 +324,7 @@ async def test_apply_starts_the_presets_effect(v2_client: Client) -> None:
 async def test_apply_takes_reset_of_the_type_asked_for(v2_client: Client) -> None:
     """Every effect type has a preset called reset."""
     await _apply(v2_client, "rainbow", SLOW)
-    assert (await _apply(v2_client, "singleColor", "reset"))["type"] == "singleColor"
+    assert (await _apply(v2_client, "single_color", "reset"))["type"] == "single_color"
 
 
 async def test_the_active_preset_is_marked(v2_client: Client) -> None:

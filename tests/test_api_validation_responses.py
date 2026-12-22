@@ -104,7 +104,7 @@ class _Virtual:
         self._fail_activate = fail_activate
         self._active_effect: object = None
         self.active_effect = MagicMock()
-        self.active_effect.type = "singleColor"
+        self.active_effect.type = "single_color"
         self.active_effect.config.as_dict.return_value = dict[str, object]()
         self.entry: object = None
         self.update_segments = MagicMock()
@@ -131,7 +131,7 @@ class _Virtual:
 
 def _entry() -> VirtualEntry:
     return VirtualEntry.model_validate(
-        {"id": "v1", "config": {"name": "v1"}, "last_effect": "singleColor"}
+        {"id": "v1", "config": {"name": "v1"}, "last_effect": "single_color"}
     )
 
 
@@ -141,7 +141,7 @@ def _with_virtual(virtual: _Virtual | None = None) -> tuple[MagicMock, _Virtual]
     virtual = virtual or _Virtual()
     ledfx.virtuals = VirtualManager(ledfx, core_device_frames(ledfx))
     ledfx.virtuals._virtuals["v1"] = virtual
-    ledfx.effects.types.return_value = ["singleColor"]
+    ledfx.effects.types.return_value = ["single_color"]
     return ledfx, virtual
 
 
@@ -787,7 +787,7 @@ async def test_new_virtual_is_validated_before_its_id_is_made() -> None:
     [
         ({"type": 5}, "Unknown effect type: 5"),
         ({"type": "nope"}, "Unknown effect type: nope"),
-        ({"type": "singleColor", "config": 5}, "'config' must be an object"),
+        ({"type": "single_color", "config": 5}, "'config' must be an object"),
     ],
 )
 async def test_bad_effect_posts_are_named(body: object, reason: str) -> None:
@@ -831,7 +831,7 @@ async def test_effect_set_failure_is_not_a_500() -> None:
     ledfx, virtual = _with_virtual()
     virtual.set_effect.side_effect = ValueError("no segments")
     status, response = await _call(
-        VirtualEffectsEndpoint(ledfx), "POST", {"type": "singleColor"}, virtual_id="v1"
+        VirtualEffectsEndpoint(ledfx), "POST", {"type": "single_color"}, virtual_id="v1"
     )
     assert status == 200 and "no segments" in _reason(response)
 

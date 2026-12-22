@@ -2071,7 +2071,7 @@ ledfx_presets: dict[str, dict[str, BuiltinPreset]] = {
             "name": "Warm Bass",
         },
     },
-    "multiBar": {
+    "multi_bar": {
         "bright-cascade": {
             "config": {
                 "background_brightness": 1,
@@ -2553,7 +2553,7 @@ ledfx_presets: dict[str, dict[str, BuiltinPreset]] = {
             "name": "Warmth",
         },
     },
-    "singleColor": {
+    "single_color": {
         "black": {
             "config": {
                 "background_brightness": 1.0,

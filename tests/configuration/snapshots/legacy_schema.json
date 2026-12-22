@@ -7100,7 +7100,7 @@
     "diag"
    ]
   },
-  "multiBar": {
+  "multi_bar": {
    "schema": {
     "properties": {
      "blur": {
@@ -7223,7 +7223,7 @@
      }
     }
    },
-   "id": "multiBar",
+   "id": "multi_bar",
    "name": "Multicolor Bar",
    "category": "BPM",
    "uses_melbank_range": false,
@@ -8075,7 +8075,7 @@
     "background_color"
    ]
   },
-  "pitchSpectrum": {
+  "pitch_spectrum": {
    "schema": {
     "properties": {
      "flip": {
@@ -8184,7 +8184,7 @@
      }
     }
    },
-   "id": "pitchSpectrum",
+   "id": "pitch_spectrum",
    "name": "Pitch Spectrum",
    "category": "Classic",
    "uses_melbank_range": true,
@@ -10406,7 +10406,7 @@
     "diag"
    ]
   },
-  "singleColor": {
+  "single_color": {
    "schema": {
     "properties": {
      "blur": {
@@ -10504,7 +10504,7 @@
      }
     }
    },
-   "id": "singleColor",
+   "id": "single_color",
    "name": "Single Color",
    "category": "Non-Reactive",
    "uses_melbank_range": false,

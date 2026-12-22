@@ -67,7 +67,7 @@
       "POST",
       "/api/virtuals/dj%20bird/effects",
       {
-        "type": "singleColor"
+        "type": "single_color"
       }
     ],
     "status": 200,

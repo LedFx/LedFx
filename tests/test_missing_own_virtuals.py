@@ -128,7 +128,7 @@ def test_a_new_own_virtual_is_streamed_to_by_a_running_virtual(
         "config": {"name": "Span"},
         "segments": [["strip", 0, 9, False]],
         "active": True,
-        "effect": {"type": "singleColor", "config": {"color": "#ff0000"}},
+        "effect": {"type": "single_color", "config": {"color": "#ff0000"}},
     }
     write_config(starts.config_dir, {"devices": [STRIP], "virtuals": [span]})
     core = starts.start()
@@ -315,7 +315,7 @@ def test_a_virtual_on_a_hue_whose_zone_was_never_found_loads(starts: Starts) -> 
         "config": {"name": "Hue"},
         "segments": [["hue", 0, 3, False]],
         "active": True,
-        "effect": {"type": "singleColor", "config": {"color": "#ff0000"}},
+        "effect": {"type": "single_color", "config": {"color": "#ff0000"}},
     }
     write_config(starts.config_dir, {"devices": [HUE], "virtuals": [own]})
     core = starts.start()

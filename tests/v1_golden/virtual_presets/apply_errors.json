@@ -18,12 +18,12 @@
       "/api/virtuals/dj%20bird/presets",
       {
         "category": "ledfx_presets",
-        "effect_id": "singleColor",
+        "effect_id": "single_color",
         "preset_id": "no-such-preset"
       }
     ],
     "status": 200,
-    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Preset no-such-preset does not exist for effect singleColor in category ledfx_presets\"}}"
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Preset no-such-preset does not exist for effect single_color in category ledfx_presets\"}}"
   },
   {
     "request": [
@@ -31,7 +31,7 @@
       "/api/virtuals/dj%20bird/presets",
       {
         "category": "elsewhere",
-        "effect_id": "singleColor",
+        "effect_id": "single_color",
         "preset_id": "reset"
       }
     ],

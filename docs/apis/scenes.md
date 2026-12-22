@@ -735,7 +735,7 @@ curl -X POST http://localhost:8888/api/scenes \
       },
       "strip2":{
         "action":"activate",
-        "type":"singleColor",
+        "type":"single_color",
         "preset":"bass-pulse"
       },
       "strip3":{

@@ -47,7 +47,7 @@ def apply(effect_id: str, preset_id: str, category: str = "ledfx_presets") -> St
 
 SCENARIOS: dict[str, list[Step]] = {
     "apply": [
-        apply("singleColor", "reset"),
+        apply("single_color", "reset"),
         ("GET", BIRD, None),
         ("GET", PRESETS, None),
         apply("rainbow", "reset"),
@@ -55,7 +55,7 @@ SCENARIOS: dict[str, list[Step]] = {
         ("POST", PRESETS, {"name": "My Rainbow"}),
         apply("rainbow", "pst_0000000001", "user_presets"),
         ("GET", PRESETS, None),
-        apply("singleColor", "reset"),
+        apply("single_color", "reset"),
         apply("rainbow", "pst_0000000001", "user_presets"),
         ("GET", BIRD, None),
     ],
@@ -92,17 +92,17 @@ SCENARIOS: dict[str, list[Step]] = {
     ],
     "apply_errors": [
         apply("nosuchtype", "reset"),
-        apply("singleColor", "no-such-preset"),
-        apply("singleColor", "reset", "elsewhere"),
+        apply("single_color", "no-such-preset"),
+        apply("single_color", "reset", "elsewhere"),
         ("PUT", "/api/virtuals/ghost/presets", {}),
         ("PUT", PRESETS, {"category": "ledfx_presets"}),
         ("GET", BIRD, None),
     ],
     # A virtual with no segments refuses every effect.
     "refused": [
-        ("PUT", "/api/virtuals/empty/presets", apply("singleColor", "reset")[2]),
+        ("PUT", "/api/virtuals/empty/presets", apply("single_color", "reset")[2]),
         ("GET", "/api/virtuals/empty", None),
-        apply("singleColor", "reset"),
+        apply("single_color", "reset"),
         ("PUT", "/api/virtuals/empty/presets", apply("rainbow", "reset")[2]),
         ("GET", "/api/virtuals/empty", None),
         ("GET", BIRD, None),
@@ -116,14 +116,14 @@ SCENARIOS: dict[str, list[Step]] = {
         ("GET", BIRD, None),
     ],
     "clear": [
-        apply("singleColor", "reset"),
+        apply("single_color", "reset"),
         ("DELETE", PRESETS, None),
         ("GET", BIRD, None),
         ("DELETE", PRESETS, None),
         ("DELETE", "/api/virtuals/ghost/presets", None),
     ],
     "safe_mode": [
-        apply("singleColor", "reset"),
+        apply("single_color", "reset"),
         ("GET", BIRD, None),
         ("DELETE", PRESETS, None),
         ("GET", BIRD, None),

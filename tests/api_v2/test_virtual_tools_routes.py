@@ -98,7 +98,7 @@ async def test_apply_config_counts_a_refusing_effect_as_failed(
     v2_client: Client, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     await _start(v2_client, IDS.bird)
-    await _start(v2_client, IDS.matrix, "singleColor")
+    await _start(v2_client, IDS.matrix, "single_color")
     effect = (
         core_of(v2_client).virtuals.get_or_raise(VirtualIdStr(IDS.matrix)).active_effect
     )
@@ -444,11 +444,11 @@ async def test_safe_mode(v2_client: Client) -> None:
     before = core.config.model_dump()
     saved: list[tuple[str, dict[str, object]]] = [
         (f"{V}/apply-config", {"brightness": 0.5}),
-        (f"{V}/set-effect", {"type": "singleColor"}),
+        (f"{V}/set-effect", {"type": "single_color"}),
         (f"{BIRD}/copy-effect", {"targets": [IDS.mirror]}),
         # Before an unknown id, too.
         (f"{V}/apply-config", {"brightness": 0.5, "virtual_ids": [NO_VIRTUAL]}),
-        (f"{V}/set-effect", {"type": "singleColor", "virtual_ids": [NO_VIRTUAL]}),
+        (f"{V}/set-effect", {"type": "single_color", "virtual_ids": [NO_VIRTUAL]}),
         (f"{BIRD}/copy-effect", {"targets": [NO_VIRTUAL]}),
     ]
     for path, body in saved:

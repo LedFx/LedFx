@@ -300,7 +300,7 @@ CALLS: Mapping[str, Call] = {
     ),
     "DELETE /virtuals/{virtual_id}": Call(BIRD),
     "PUT /virtuals/{virtual_id}/effect": Call(
-        f"{BIRD}/effect", {"type": "singleColor"}
+        f"{BIRD}/effect", {"type": "single_color"}
     ),
     "PATCH /virtuals/{virtual_id}/effect": Call(
         f"{BIRD}/effect", {"config": {"speed": 2.5}}
@@ -309,12 +309,12 @@ CALLS: Mapping[str, Call] = {
     "POST /virtuals/{virtual_id}/effect/randomize": Call(f"{BIRD}/effect/randomize"),
     "POST /virtuals/{virtual_id}/effect/reset": Call(f"{BIRD}/effect/reset"),
     "DELETE /virtuals/{virtual_id}/effects/{effect_type}": Call(
-        f"/virtuals/{IDS.empty}/effects/singleColor"
+        f"/virtuals/{IDS.empty}/effects/single_color"
     ),
     "POST /virtuals/{virtual_id}/fallback": Call(f"{BIRD}/fallback"),
     "POST /virtuals/clear-effects": Call("/virtuals/clear-effects", {}),
     "POST /virtuals/apply-config": Call("/virtuals/apply-config", {"brightness": 0.3}),
-    "POST /virtuals/set-effect": Call("/virtuals/set-effect", {"type": "singleColor"}),
+    "POST /virtuals/set-effect": Call("/virtuals/set-effect", {"type": "single_color"}),
     "POST /virtuals/oneshot": Call("/virtuals/oneshot", WHITE),
     "DELETE /virtuals/oneshot": Call("/virtuals/oneshot"),
     "POST /virtuals/{virtual_id}/oneshot": Call(f"{BIRD}/oneshot", WHITE),
@@ -420,7 +420,7 @@ CONFIG: dict[str, object] = {
             "config": {"name": "Empty"},
             "segments": [],
             "effects": {
-                "singleColor": {"type": "singleColor", "config": {"color": CORAL}}
+                "single_color": {"type": "single_color", "config": {"color": CORAL}}
             },
         },
         {
@@ -438,7 +438,7 @@ CONFIG: dict[str, object] = {
         "scn_party00000": {
             "name": "Party",
             "virtuals": {
-                IDS.bird: {"action": "activate", "type": "singleColor", "config": {}}
+                IDS.bird: {"action": "activate", "type": "single_color", "config": {}}
             },
         },
         "scn_ca1m000000": {
@@ -530,7 +530,7 @@ async def v2_ledfx(
         core.venues.activate_override("ven_stage00000", 0)
         assert await core.playlists.start("pls_n1ght00000")
         await asyncio.sleep(0)  # it plays its scene
-        core.virtuals.set_effect(bird, "singleColor", None)
+        core.virtuals.set_effect(bird, "single_color", None)
         core.virtuals.set_effect(bird, "rainbow", cfg({"speed": 9.0}), fallback=600)
         core.virtuals.set_calibration(bird, True)  # a highlight needs it
         core.config.migration_report = write_report(
@@ -549,7 +549,7 @@ async def _shown(client: Client) -> Shown:
     ids = {
         Resource.VIRTUAL: ("{virtual_id}", core.virtuals.ids()),
         Resource.DEVICE: ("{device_id}", list(core.devices)),
-        Resource.PRESET: ("{effect_type}", ["rainbow", "singleColor", "texter2d"]),
+        Resource.PRESET: ("{effect_type}", ["rainbow", "single_color", "texter2d"]),
         Resource.PLAYLIST: ("{playlist_id}", core.playlists.ids()),
         Resource.SCENE: ("{scene_id}", core.scenes.ids()),
         Resource.SENDSPIN_SERVER: ("{server_id}", list(core.sendspin_servers.all())),

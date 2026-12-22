@@ -842,9 +842,9 @@
             }
           },
           {
-            "multiBar": {
+            "multi_bar": {
               "schema": "9ad3a477f36ceff95a027b25831383afcf1413720b4e095025159dc22526d563",
-              "id": "multiBar",
+              "id": "multi_bar",
               "name": "Multicolor Bar",
               "category": "BPM",
               "uses_melbank_range": false,
@@ -933,9 +933,9 @@
             }
           },
           {
-            "pitchSpectrum": {
+            "pitch_spectrum": {
               "schema": "0b2b5f08b1566d82cb937fcdd21e2991b5f9494a9007d04e8f14afcc1e0d01bf",
-              "id": "pitchSpectrum",
+              "id": "pitch_spectrum",
               "name": "Pitch Spectrum",
               "category": "Classic",
               "uses_melbank_range": true,
@@ -1194,9 +1194,9 @@
             }
           },
           {
-            "singleColor": {
+            "single_color": {
               "schema": "95ec84400331dbf7945108685db767ac1efa907ab10c9c770ab4eb8ceaa6a875",
-              "id": "singleColor",
+              "id": "single_color",
               "name": "Single Color",
               "category": "Non-Reactive",
               "uses_melbank_range": false,

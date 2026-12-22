@@ -15,7 +15,7 @@ from ledfx.effects.energy import EnergyAudioEffect
 from ledfx.effects.fire import Fire
 from ledfx.effects.hsv_effect import HSVEffect
 from ledfx.effects.melt_and_sparkle import MeltSparkle
-from ledfx.effects.pitchSpectrum import PitchSpectrumAudioEffect
+from ledfx.effects.pitch_spectrum import PitchSpectrumAudioEffect
 from ledfx.effects.rain import RainAudioEffect
 from ledfx.effects.real_strobe import Strobe
 from ledfx.effects.scan_and_flare import ScanAndFlareAudioEffect, Sparkle

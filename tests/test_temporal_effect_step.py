@@ -12,7 +12,7 @@ from ledfx.effects.fade import FadeEffect
 from ledfx.effects.gradient import TemporalGradientEffect
 from ledfx.effects.rainbow import RainbowEffect
 from ledfx.effects.random_flash import RandomFlashEffect
-from ledfx.effects.singleColor import SingleColorEffect
+from ledfx.effects.single_color import SingleColorEffect
 from ledfx.effects.temporal import DEFAULT_RATE, TemporalEffect
 from tests.test_utilities.fake_ledfx import fake_ledfx
 

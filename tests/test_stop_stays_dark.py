@@ -31,7 +31,7 @@ from tests.test_utilities.virtuals_core import cfg
 from tests.v1_golden.harness import build_app, replay
 
 STRIP = VirtualIdStr("strip")
-RED = {"action": "activate", "type": "singleColor", "config": {"color": "#ff0000"}}
+RED = {"action": "activate", "type": "single_color", "config": {"color": "#ff0000"}}
 DEFAULTS: dict[str, object] = {}
 RAINBOW = {"action": "activate", "type": "rainbow", "config": DEFAULTS}
 CONFIG = {

@@ -61,7 +61,7 @@ def test_an_effect_draws_the_value_and_stores_the_id(ledfx: MagicMock) -> None:
 
 
 def test_an_effect_that_uses_a_color_draws_its_value(ledfx: MagicMock) -> None:
-    bird = ledfx.virtuals.set_effect(BIRD, "singleColor", cfg({"color": MINE}))
+    bird = ledfx.virtuals.set_effect(BIRD, "single_color", cfg({"color": MINE}))
     assert shown(bird).as_dict()["color"] == "#010203"
 
 

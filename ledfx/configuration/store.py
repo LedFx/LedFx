@@ -23,6 +23,9 @@ from ledfx.configuration.migrations import (
     schema_version_on_disk,
     where_it_failed,
 )
+from ledfx.configuration.migrations.effect_type_names import (
+    recovery_with_new_type_names,
+)
 from ledfx.configuration.migrations.new_ids import recovery_with_new_ids
 from ledfx.configuration.migrations.real_strobe import recovery_with_saved_trigger
 from ledfx.configuration.migrations.report import MigrationReport
@@ -331,8 +334,8 @@ class ConfigStore:
                 snapshot = json.load(file)
         except (FileNotFoundError, ValueError):
             return
-        migrated = recovery_with_saved_trigger(
-            recovery_with_new_ids(snapshot, report.ids)
+        migrated = recovery_with_new_type_names(
+            recovery_with_saved_trigger(recovery_with_new_ids(snapshot, report.ids))
         )
         if migrated != snapshot:
             write_atomically(path, json.dumps(migrated, separators=(",", ":")))

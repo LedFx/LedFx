@@ -46,8 +46,8 @@ def scenes(ledfx: MagicMock) -> SceneManager:
         {
             "name": "Refused",
             "virtuals": {
-                "empty": {"type": "singleColor", "config": RED},
-                "dj bird": {"type": "singleColor", "config": RED},
+                "empty": {"type": "single_color", "config": RED},
+                "dj bird": {"type": "single_color", "config": RED},
                 "matrix": {"type": "rainbow", "config": {}},
             },
         }
@@ -55,7 +55,7 @@ def scenes(ledfx: MagicMock) -> SceneManager:
     ledfx.config.scenes["plain"] = Scene.model_validate(
         {
             "name": "Plain",
-            "virtuals": {"dj bird": {"type": "singleColor", "config": RED}},
+            "virtuals": {"dj bird": {"type": "single_color", "config": RED}},
         }
     )
     ledfx.config.scenes["stopper"] = Scene.model_validate(
@@ -84,7 +84,7 @@ def test_a_refusing_virtual_leaks_nothing_and_the_scene_completes(
 
     assert scenes.activate("refused") is True
 
-    assert running(ledfx, "dj bird") == "singleColor"
+    assert running(ledfx, "dj bird") == "single_color"
     assert running(ledfx, "matrix") == "rainbow"
     assert running(ledfx, "empty") is None
     # Two effects run; the refused one was not left registered.
@@ -143,7 +143,7 @@ async def test_safe_mode_refuses_the_whole_call_and_changes_nothing(
     with pytest.raises(SafeMode):
         await scenes.destroy("plain")
 
-    assert running(ledfx, "dj bird") == "singleColor"
+    assert running(ledfx, "dj bird") == "single_color"
     assert running(ledfx, "matrix") is None
     assert entry.effect == stored
     assert ledfx.config.scenes["plain"].name == "Plain"
@@ -236,7 +236,7 @@ def test_a_snapshot_holds_what_each_virtual_runs(
 
     assert list(snapshot) == ["dj bird", "mirror", "empty", "matrix"]
     bird = snapshot["dj bird"]
-    assert bird.type == "singleColor"
+    assert bird.type == "single_color"
     assert bird.config is not None
     assert bird.config["color"] == "#ff0000"
     assert snapshot["mirror"] == SceneVirtual()
@@ -259,7 +259,7 @@ def test_a_stop_scene_is_active_when_the_virtual_is_switched_off(
     ledfx.virtuals.set_active(BIRD, False)
 
     # Switching off keeps the effect, for the next switching on.
-    assert running(ledfx, BIRD) == "singleColor"
+    assert running(ledfx, BIRD) == "single_color"
     assert scenes.is_active("stopper") is True
 
     ledfx.virtuals.set_active(BIRD, True)
@@ -295,7 +295,7 @@ def test_a_scene_is_not_active_once_its_virtual_is_switched_off(
     scenes.activate("plain")
     ledfx.virtuals.set_active(BIRD, False)
 
-    assert running(ledfx, BIRD) == "singleColor"
+    assert running(ledfx, BIRD) == "single_color"
     assert scenes.is_active("plain") is False
 
     ledfx.virtuals.set_active(BIRD, True)
@@ -501,7 +501,7 @@ def test_stop_and_deactivate_clear_the_stored_effect(
     scenes.deactivate("plain")
     assert entry.effect is None
     # The history keeps the type for the next start.
-    assert "singleColor" in entry.effects
+    assert "single_color" in entry.effects
 
 
 @pytest.mark.parametrize(
@@ -535,8 +535,8 @@ def test_scenes_only_use_the_manager(
     scenes.deactivate("plain")
 
     assert [c.args[:2] for c in set_effect.call_args_list] == [
-        (BIRD, "singleColor"),
-        (BIRD, "singleColor"),
+        (BIRD, "single_color"),
+        (BIRD, "single_color"),
     ]
     assert [c.args for c in clear_effect.call_args_list] == [(BIRD,)] * 2
     assert all(
@@ -601,7 +601,7 @@ async def test_playlists_advance_when_a_scene_partly_fails(
     advanced = await run_one_item(playlist_core(ledfx, scenes, tmp_path))
 
     assert len(advanced) == 1
-    assert running(ledfx, "dj bird") == "singleColor"
+    assert running(ledfx, "dj bird") == "single_color"
     assert running(ledfx, "matrix") == "rainbow"
 
 
@@ -631,7 +631,7 @@ def test_the_log_names_the_scene_and_the_virtual(
     bird = ledfx.virtuals.get_or_raise(BIRD)
     ledfx.virtuals.set_config(BIRD, replace_model(bird.config, name="Dance floor"))
     ledfx.config.scenes["odd"] = Scene.model_validate(
-        {"name": "Odd one", "virtuals": {"dj bird": {"type": "singleColor"}}}
+        {"name": "Odd one", "virtuals": {"dj bird": {"type": "single_color"}}}
     )
     with caplog.at_level(logging.WARNING, logger="ledfx.scenes"):
         scenes.activate("odd")
@@ -725,7 +725,7 @@ def test_an_unknown_effect_type_is_skipped(
             "name": "Odd",
             "virtuals": {
                 "mirror": entry,
-                "dj bird": {"type": "singleColor", "config": RED},
+                "dj bird": {"type": "single_color", "config": RED},
             },
         }
     )
@@ -733,7 +733,7 @@ def test_an_unknown_effect_type_is_skipped(
         assert scenes.activate("odd") is True
 
     assert running(ledfx, "mirror") is None
-    assert running(ledfx, "dj bird") == "singleColor"
+    assert running(ledfx, "dj bird") == "single_color"
     # One warning, no traceback.
     assert [(r.levelno, r.exc_info) for r in caplog.records] == [
         (logging.WARNING, None)
@@ -751,7 +751,7 @@ def test_a_config_the_model_refuses_is_skipped(
             "name": "Odd",
             "virtuals": {
                 "matrix": {"type": "rainbow", "config": {"speed": "x"}},
-                "dj bird": {"type": "singleColor", "config": RED},
+                "dj bird": {"type": "single_color", "config": RED},
             },
         }
     )
@@ -759,7 +759,7 @@ def test_a_config_the_model_refuses_is_skipped(
         assert scenes.activate("odd") is True
 
     assert running(ledfx, "matrix") is None
-    assert running(ledfx, "dj bird") == "singleColor"
+    assert running(ledfx, "dj bird") == "single_color"
     assert "speed" in caplog.text
     assert len(ledfx.effects.values()) == before + 1
 

@@ -22,14 +22,14 @@
       "POST",
       "/api/virtuals/dj%20bird/effects",
       {
-        "type": "singleColor",
+        "type": "single_color",
         "config": {
           "flip": false
         }
       }
     ],
     "status": 200,
-    "body": "{\"status\": \"success\", \"effect\": {\"config\": {\"blur\": 0.0, \"flip\": false, \"mirror\": false, \"brightness\": 1.0, \"background_color\": \"#000000\", \"background_brightness\": 1.0, \"diag\": false, \"modulate\": false, \"modulation_effect\": \"sine\", \"modulation_speed\": 0.5, \"speed\": 1.0, \"color\": \"#ff0000\"}, \"name\": \"Single Color\", \"type\": \"singleColor\"}}"
+    "body": "{\"status\": \"success\", \"effect\": {\"config\": {\"blur\": 0.0, \"flip\": false, \"mirror\": false, \"brightness\": 1.0, \"background_color\": \"#000000\", \"background_brightness\": 1.0, \"diag\": false, \"modulate\": false, \"modulation_effect\": \"sine\", \"modulation_speed\": 0.5, \"speed\": 1.0, \"color\": \"#ff0000\"}, \"name\": \"Single Color\", \"type\": \"single_color\"}}"
   },
   {
     "request": [
@@ -65,7 +65,7 @@
       null
     ],
     "status": 200,
-    "body": "{\"status\": \"success\", \"effects\": {\"dj bird\": {\"effect_type\": \"singleColor\", \"effect_config\": {\"blur\": 0.0, \"flip\": true, \"mirror\": false, \"brightness\": 1.0, \"background_color\": \"#000000\", \"background_brightness\": 1.0, \"diag\": false, \"modulate\": false, \"modulation_effect\": \"sine\", \"modulation_speed\": 0.5, \"speed\": 1.0, \"color\": \"#ff0000\"}}, \"matrix\": {\"effect_type\": \"rainbow\", \"effect_config\": {\"blur\": 0.0, \"flip\": false, \"mirror\": false, \"brightness\": 1.0, \"background_color\": \"#000000\", \"background_brightness\": 1.0, \"diag\": false, \"speed\": 1.0, \"frequency\": 1.0}}}}"
+    "body": "{\"status\": \"success\", \"effects\": {\"dj bird\": {\"effect_type\": \"single_color\", \"effect_config\": {\"blur\": 0.0, \"flip\": true, \"mirror\": false, \"brightness\": 1.0, \"background_color\": \"#000000\", \"background_brightness\": 1.0, \"diag\": false, \"modulate\": false, \"modulation_effect\": \"sine\", \"modulation_speed\": 0.5, \"speed\": 1.0, \"color\": \"#ff0000\"}}, \"matrix\": {\"effect_type\": \"rainbow\", \"effect_config\": {\"blur\": 0.0, \"flip\": false, \"mirror\": false, \"brightness\": 1.0, \"background_color\": \"#000000\", \"background_brightness\": 1.0, \"diag\": false, \"speed\": 1.0, \"frequency\": 1.0}}}}"
   },
   {
     "request": [
@@ -90,7 +90,7 @@
       null
     ],
     "status": 200,
-    "body": "{\"status\": \"success\", \"effects\": {\"dj bird\": {\"effect_type\": \"singleColor\", \"effect_config\": {\"blur\": 0.0, \"flip\": true, \"mirror\": false, \"brightness\": 1.0, \"background_color\": \"#000000\", \"background_brightness\": 1.0, \"diag\": false, \"modulate\": false, \"modulation_effect\": \"sine\", \"modulation_speed\": 0.5, \"speed\": 1.0, \"color\": \"#ff0000\"}}, \"matrix\": {\"effect_type\": \"rainbow\", \"effect_config\": {\"blur\": 0.0, \"flip\": true, \"mirror\": true, \"brightness\": 1.0, \"background_color\": \"#000000\", \"background_brightness\": 1.0, \"diag\": false, \"speed\": 1.0, \"frequency\": 1.0}}}}"
+    "body": "{\"status\": \"success\", \"effects\": {\"dj bird\": {\"effect_type\": \"single_color\", \"effect_config\": {\"blur\": 0.0, \"flip\": true, \"mirror\": false, \"brightness\": 1.0, \"background_color\": \"#000000\", \"background_brightness\": 1.0, \"diag\": false, \"modulate\": false, \"modulation_effect\": \"sine\", \"modulation_speed\": 0.5, \"speed\": 1.0, \"color\": \"#ff0000\"}}, \"matrix\": {\"effect_type\": \"rainbow\", \"effect_config\": {\"blur\": 0.0, \"flip\": true, \"mirror\": true, \"brightness\": 1.0, \"background_color\": \"#000000\", \"background_brightness\": 1.0, \"diag\": false, \"speed\": 1.0, \"frequency\": 1.0}}}}"
   },
   {
     "request": [
@@ -153,6 +153,6 @@
       null
     ],
     "status": 200,
-    "body": "{\"status\": \"success\", \"effects\": {\"dj bird\": {\"effect_type\": \"singleColor\", \"effect_config\": {\"blur\": 0.0, \"flip\": false, \"mirror\": false, \"brightness\": 1.0, \"background_color\": \"#000000\", \"background_brightness\": 1.0, \"diag\": false, \"modulate\": false, \"modulation_effect\": \"sine\", \"modulation_speed\": 0.5, \"speed\": 1.0, \"color\": \"#ff0000\"}}, \"matrix\": {\"effect_type\": \"rainbow\", \"effect_config\": {\"blur\": 0.0, \"flip\": false, \"mirror\": true, \"brightness\": 1.0, \"background_color\": \"#000000\", \"background_brightness\": 1.0, \"diag\": false, \"speed\": 1.0, \"frequency\": 1.0}}}}"
+    "body": "{\"status\": \"success\", \"effects\": {\"dj bird\": {\"effect_type\": \"single_color\", \"effect_config\": {\"blur\": 0.0, \"flip\": false, \"mirror\": false, \"brightness\": 1.0, \"background_color\": \"#000000\", \"background_brightness\": 1.0, \"diag\": false, \"modulate\": false, \"modulation_effect\": \"sine\", \"modulation_speed\": 0.5, \"speed\": 1.0, \"color\": \"#ff0000\"}}, \"matrix\": {\"effect_type\": \"rainbow\", \"effect_config\": {\"blur\": 0.0, \"flip\": false, \"mirror\": true, \"brightness\": 1.0, \"background_color\": \"#000000\", \"background_brightness\": 1.0, \"diag\": false, \"speed\": 1.0, \"frequency\": 1.0}}}}"
   }
 ]

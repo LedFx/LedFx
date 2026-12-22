@@ -99,7 +99,7 @@ def test_variant_is_strict_closed_and_complete(kind: PluginKind, type_id: str) -
 
 
 def test_type_coercions_are_dropped_and_checks_kept() -> None:
-    single = variants("effect")["singleColor"]
+    single = variants("effect")["single_color"]
     with pytest.raises(ValidationError):
         single.model_validate_json('{"brightness": "1"}', strict=True)
     # validate_color still runs, after strict str validation.

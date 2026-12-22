@@ -34,7 +34,7 @@ from ledfx.configuration.models import replace_model
 from ledfx.configuration.plugin import PluginConfig, TypedConfig
 from ledfx.consts import PROJECT_VERSION
 from ledfx.effects.audio import AudioInputSource
-from ledfx.effects.singleColor import SingleColorEffect
+from ledfx.effects.single_color import SingleColorEffect
 from ledfx.errors import Conflict, Invalid, NotFound, SafeMode
 from ledfx.events import (
     EffectClearedEvent,
@@ -895,7 +895,7 @@ class MQTT_HASS(Integration):
                     if settings is not None:
                         with self._refusals(what):
                             self._ledfx.virtuals.set_effect(
-                                VirtualIdStr(virtualid), "singleColor", settings
+                                VirtualIdStr(virtualid), "single_color", settings
                             )
                 else:
                     _LOGGER.debug("COLOR: %s", color)

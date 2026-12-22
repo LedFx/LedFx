@@ -107,7 +107,7 @@ async def test_a_subscriber_hears_which_resources_change(
 
     v2_ledfx.events.fire_event(VirtualPauseEvent("strip", True))
     v2_ledfx.events.fire_event(VirtualPauseEvent("strip", False))
-    v2_ledfx.events.fire_event(ResourceChangedEvent(Resource.PRESET, "singleColor"))
+    v2_ledfx.events.fire_event(ResourceChangedEvent(Resource.PRESET, "single_color"))
     v2_ledfx.events.fire_event(VirtualRemovedEvent("old"))
     v2_ledfx.events.fire_event(AudioDeviceListChangedEvent())
 
@@ -117,7 +117,7 @@ async def test_a_subscriber_hears_which_resources_change(
         "id": 5,
         "changes": [
             {"resource": "virtual", "id": "strip", "change": "changed"},
-            {"resource": "preset", "id": "singleColor", "change": "changed"},
+            {"resource": "preset", "id": "single_color", "change": "changed"},
             {"resource": "virtual", "id": "old", "change": "removed"},
             {"resource": "audio_device", "id": None, "change": "changed"},
         ],

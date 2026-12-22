@@ -19,7 +19,7 @@ def ledfx(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
 
 
 def diagnostics(ledfx: MagicMock) -> LogSecHelper:
-    ledfx.virtuals.set_effect(STRIP, "singleColor", cfg({"diag": True}), fallback=None)
+    ledfx.virtuals.set_effect(STRIP, "single_color", cfg({"diag": True}), fallback=None)
     return ledfx.virtuals.get_or_raise(STRIP).active_effect.logsec
 
 
