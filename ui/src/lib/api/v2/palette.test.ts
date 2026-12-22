@@ -26,6 +26,7 @@ test('the saved effects that draw with it are among what uses it', async () => {
 	vi.mocked(v2.GET).mockResolvedValue({
 		virtual_ids: [],
 		scene_ids: [],
+		playlist_ids: [],
 		presets: [],
 		definition_ids: ['eff_1']
 	} as never);

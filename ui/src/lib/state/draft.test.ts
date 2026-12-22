@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { ApiError } from '$lib/api/errors';
 import type { Settings } from '$lib/api/types';
+import { connection } from './connection.svelte';
 import { Draft, PAUSE_MS } from './draft.svelte';
 
 /** A LedFx that answers when told to. */
@@ -104,6 +105,27 @@ test('a refusal is also told to whoever has no place to show it, with the value'
 	await requests[0]!.refuse(new ApiError(503, 'The device is offline.'));
 	expect(told).toEqual([['on', true, 'The device is offline.']]);
 	expect(draft.over({ on: false })).toEqual({ on: false });
+});
+
+test('that LedFx did not answer goes once it is back, and a refusal stays', async () => {
+	const { requests, send } = makeServer();
+	const draft = new Draft(send);
+	draft.set('speed', 5);
+	await requests[0]!.refuse(new ApiError(0, 'LedFx doesn’t answer.'));
+	draft.set('blur', -1);
+	await requests[1]!.refuse(new ApiError(422, 'No', { blur: 'At least 0.' }));
+	expect(draft.errors).toEqual({ speed: 'LedFx doesn’t answer.', blur: 'At least 0.' });
+	connection.times++;
+	expect(draft.errors).toEqual({ blur: 'At least 0.' });
+	draft.set('speed', 5);
+	await requests[2]!.refuse(new ApiError(0, 'LedFx doesn’t answer.'));
+	expect(draft.errors).toHaveProperty('speed');
+
+	// It was back before the request had failed.
+	draft.set('speed', 6);
+	connection.times++;
+	await requests[3]!.refuse(new ApiError(0, 'LedFx doesn’t answer.'));
+	expect(draft.errors).not.toHaveProperty('speed');
 });
 
 test('an edit can be waited for, also one that waits for another', async () => {

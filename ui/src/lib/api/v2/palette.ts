@@ -3,7 +3,7 @@
 import { renaming } from '../errors';
 import type { components } from '../generated/v2';
 import { answer, v2 } from '../http';
-import type { SceneId, VirtualId } from '../types';
+import { useOf, type Use } from './usage';
 
 /** A gradient has the same fields. */
 type Entry = components['schemas']['Color'];
@@ -58,28 +58,14 @@ export async function updateSwatch(
 }
 
 /** What follows a colour or gradient. None of it lets it be removed. */
-export interface SwatchUse {
-	/** Those that are off count too. */
-	lights: VirtualId[];
-	scenes: SceneId[];
-	/** Of the user. */
-	presets: { effect: string; name: string }[];
-	/** Saved effects that draw with it, by their type. */
-	effects: string[];
-}
-
-export async function getSwatchUse(kind: SwatchKind, id: string): Promise<SwatchUse> {
-	const { virtual_ids, scene_ids, presets, definition_ids } = await (kind === 'colors'
-		? answer(v2.GET('/api/v2/colors/{color_id}/usage', { params: { path: { color_id: id } } }))
-		: answer(
-				v2.GET('/api/v2/gradients/{gradient_id}/usage', { params: { path: { gradient_id: id } } })
-			));
-	return {
-		lights: virtual_ids as VirtualId[],
-		scenes: scene_ids as SceneId[],
-		effects: definition_ids,
-		presets: presets.map(({ effect_type: effect, name }) => ({ effect, name }))
-	};
+export async function getSwatchUse(kind: SwatchKind, id: string): Promise<Use> {
+	return useOf(
+		await (kind === 'colors'
+			? answer(v2.GET('/api/v2/colors/{color_id}/usage', { params: { path: { color_id: id } } }))
+			: answer(
+					v2.GET('/api/v2/gradients/{gradient_id}/usage', { params: { path: { gradient_id: id } } })
+				))
+	);
 }
 
 /** Refused while a light, a scene or a preset uses it. */

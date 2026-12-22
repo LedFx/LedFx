@@ -1,9 +1,11 @@
 // The pictures that LedFx has, for the effects that show one.
 import { answer, v2 } from '../http';
+import { useOf, type Use } from './usage';
 
 export interface Picture {
 	/** What a setting takes. */
 	path: string;
+	/** For people. Of your own it is the file's. */
 	name: string;
 	/** Added by someone. The others came with LedFx. */
 	isMine: boolean;
@@ -12,10 +14,16 @@ export interface Picture {
 	version: string;
 }
 
-/** What a picture is called: its file, without the folder and the ending. */
+/** What to call one that LedFx doesn't list: its file. Of an address, without what comes after it. */
 export function nameOfPicture(path: string): string {
-	const file = path.split(/[?#]/)[0]!.split(/[\\/]/).filter(Boolean).at(-1) ?? path;
-	return file.replace(/\.\w{2,4}$/, '').replace(/[_-]+/g, ' ');
+	const last = (from: string) => from.split(/[\\/]/).filter(Boolean).at(-1);
+	if (!isFromWeb(path)) return last(path) ?? path;
+	const file = last(path.split(/[?#]/)[0]!)!;
+	try {
+		return decodeURIComponent(file);
+	} catch {
+		return file; // a % that begins no character
+	}
 }
 
 /** A setting can hold the address of one instead: LedFx takes them, this page gives none. */
@@ -23,9 +31,9 @@ export const isFromWeb = (path: string) => /^https?:\/\//i.test(path);
 
 export async function getPictures(): Promise<Picture[]> {
 	const assets = await answer(v2.GET('/api/v2/assets'));
-	return assets.map(({ src, source, animated, modified_at }) => ({
+	return assets.map(({ src, name, source, animated, modified_at }) => ({
 		path: src,
-		name: nameOfPicture(src),
+		name,
 		isMine: source === 'user',
 		isMoving: animated,
 		version: modified_at
@@ -35,12 +43,17 @@ export async function getPictures(): Promise<Picture[]> {
 export interface AcceptedPictures {
 	/** How the name of a file may end: ".gif". */
 	endings: string[];
+	bytes: number;
 	megabytes: number;
 }
 
 export async function getAcceptedPictures(): Promise<AcceptedPictures> {
 	const { extensions, max_size_bytes } = await answer(v2.GET('/api/v2/assets/accepted'));
-	return { endings: extensions, megabytes: Math.floor(max_size_bytes / 1_000_000) };
+	return {
+		endings: extensions,
+		bytes: max_size_bytes,
+		megabytes: Math.floor(max_size_bytes / 1_000_000)
+	};
 }
 
 /** One of your own that has the name of this file. Capitals don't tell two files apart everywhere. */
@@ -66,6 +79,11 @@ async function upload(file: File, path: string, overwrite = false): Promise<stri
 		v2.POST('/api/v2/assets', { body: {} as never, bodySerializer: () => form })
 	);
 	return src;
+}
+
+/** What shows one of your own. LedFx removes it all the same. */
+export async function getPictureUse(path: string): Promise<Use> {
+	return useOf(await answer(v2.GET('/api/v2/assets/usage', { params: { query: { path } } })));
 }
 
 export async function removePicture(path: string): Promise<void> {

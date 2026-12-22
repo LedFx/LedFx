@@ -1,10 +1,10 @@
 <!-- Asks before a saved colour or gradient is removed, with what uses it. -->
 <script lang="ts">
-	import type { Swatch, SwatchKind, SwatchUse } from '$lib/api/types';
+	import type { Swatch, SwatchKind, Use } from '$lib/api/types';
 	import { m } from '$lib/paraglide/messages.js';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
 	import ConfirmDialog from './confirm-dialog.svelte';
-	import SwatchUseList from './swatch-use.svelte';
+	import UseList from './use-list.svelte';
 
 	interface Props {
 		open: boolean;
@@ -18,7 +18,7 @@
 	// Not the swatch itself: each reading of the store would ask again.
 	const id = $derived(swatch.id);
 
-	let use = $state.raw<SwatchUse>();
+	let use = $state.raw<Use>();
 	let asking = $state(false);
 	$effect(() => {
 		if (!open) return;
@@ -65,5 +65,5 @@
 	canConfirm={!asking && !isUsed}
 	confirm={remove}
 >
-	{#if use && isUsed}<SwatchUseList {use} />{/if}
+	{#if use && isUsed}<UseList {use} />{/if}
 </ConfirmDialog>

@@ -7,7 +7,7 @@ export async function focusTitle(): Promise<void> {
 }
 
 /** After a dialog, for when the button that opened it is gone. What is in it goes just after it closes. */
-export async function keepFocus(): Promise<void> {
+export async function keepFocus(goOn: () => unknown = focusTitle): Promise<void> {
 	await new Promise(requestAnimationFrame);
-	if (document.activeElement === document.body) await focusTitle();
+	if (document.activeElement === document.body) goOn();
 }

@@ -66,7 +66,9 @@ export class Live {
 			onLost: () => onStatus('reconnecting')
 		});
 		this.#notices = new Notices(this.#socket, {
-			resources: [...new Set<Resource>([...Object.values(TOPIC_OF).flat(), 'job', 'schema'])],
+			resources: [
+				...new Set<Resource>([...Object.values(TOPIC_OF).flat(), 'job', 'schema', 'asset'])
+			],
 			onReady: () => {
 				onStatus('ready');
 				onReady();
@@ -92,6 +94,11 @@ export class Live {
 				else if (kind === 'effect' && type) listener(type);
 			}
 		});
+	}
+
+	/** One was added, replaced or removed. */
+	onPicturesChanged(listener: () => void): () => void {
+		return this.#notices.on(['asset'], listener);
 	}
 
 	/** The presets of a type of effect. */

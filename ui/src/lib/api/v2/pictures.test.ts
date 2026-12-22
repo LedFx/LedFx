@@ -7,6 +7,7 @@ vi.mock('../http');
 const asset = (path: string, source = 'user') => ({
 	src: source === 'user' ? path : `builtin://${path}`,
 	path,
+	name: `The ${path}`,
 	source,
 	animated: false,
 	modified_at: '2026-12-22T10:00:00Z'
@@ -32,11 +33,11 @@ beforeEach(() => {
 		] as never);
 });
 
-test('the list says which are your own', async () => {
+test('the list says which are your own, under the names that LedFx gives', async () => {
 	const pictures = await getPictures();
-	expect(pictures.map(({ path, isMine }) => [path, isMine])).toEqual([
-		['Cat.gif', true],
-		['builtin://skull.gif', false]
+	expect(pictures.map(({ path, name, isMine }) => [path, name, isMine])).toEqual([
+		['Cat.gif', 'The Cat.gif', true],
+		['builtin://skull.gif', 'The skull.gif', false]
 	]);
 });
 
@@ -57,12 +58,12 @@ test('finds the one of your own with the same name, whatever the capitals', asyn
 });
 
 test.each([
-	['builtin://pixelart/dj_bird.gif', 'dj bird'],
-	['party.PNG', 'party'],
-	['https://example.org/pictures/moon-landing.webp?size=2', 'moon landing'],
-	['C:\\Pictures\\cat.gif', 'cat'],
-	['https://example.org/', 'example'],
-	['v1.2 final', 'v1.2 final']
+	['party_mix #1.PNG', 'party_mix #1.PNG'],
+	['icons/-_-.png', '-_-.png'],
+	['C:\\Pictures\\cat.gif', 'cat.gif'],
+	['https://example.org/pictures/moon%20landing.webp?size=2', 'moon landing.webp'],
+	['https://example.org/100%.gif#top', '100%.gif'],
+	['https://example.org/', 'example.org']
 ])('%s is called "%s"', (path, name) => {
 	expect(nameOfPicture(path)).toBe(name);
 });
