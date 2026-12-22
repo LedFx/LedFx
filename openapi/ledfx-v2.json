@@ -22482,6 +22482,42 @@
         "title": "EffectPut",
         "type": "object"
       },
+      "EffectRecipe": {
+        "description": "A ready-made effect to start from. Save a copy of its definition to use\nit.",
+        "properties": {
+          "definition": {
+            "$ref": "#/components/schemas/EffectDescription-Output",
+            "title": "Definition"
+          },
+          "help": {
+            "description": "One line about it",
+            "title": "Help",
+            "type": "string"
+          },
+          "id": {
+            "description": "Stays the same in every version of LedFx",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "suits": {
+            "$ref": "#/components/schemas/Suits",
+            "description": "The lights it looks best on"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "help",
+          "suits",
+          "definition"
+        ],
+        "title": "EffectRecipe",
+        "type": "object"
+      },
       "EffectSchema": {
         "properties": {
           "advanced": {
@@ -35593,6 +35629,15 @@
         "title": "StopRequest",
         "type": "object"
       },
+      "Suits": {
+        "enum": [
+          "strip",
+          "matrix",
+          "both"
+        ],
+        "title": "Suits",
+        "type": "string"
+      },
       "SystemInfo": {
         "description": "LedFx itself: what it is, and how it runs.",
         "properties": {
@@ -41894,6 +41939,51 @@
           }
         },
         "summary": "Get what uses a saved effect, before it is changed or deleted.",
+        "tags": [
+          "effects"
+        ]
+      }
+    },
+    "/api/v2/effect-recipes": {
+      "get": {
+        "description": "They are no effect types: save a copy of a definition, changed or as it is\n(POST /effect-definitions), and lights can run that.",
+        "operationId": "list_effect_recipes",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/EffectRecipe"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "List the ready-made effects to start from.",
         "tags": [
           "effects"
         ]

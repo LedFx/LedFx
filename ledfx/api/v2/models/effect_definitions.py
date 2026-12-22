@@ -1,12 +1,14 @@
 """v2 models of the effects that people build and save."""
 
-from typing import TYPE_CHECKING, Annotated, Literal
+from typing import TYPE_CHECKING, Annotated, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from ledfx.api.v2.models.effect_nodes import EffectDescription
 from ledfx.api.v2.models.palette import EntryName
 from ledfx.api.v2.models.plugins import ObjectDocumentedAs
+from ledfx.effect_builder.node_types import Suits
+from ledfx.effect_builder.recipes import Recipe
 from ledfx.saved_effects import HolderKind, SavedChange, SavedEntry
 
 _CLOSED = ConfigDict(extra="forbid", frozen=True)
@@ -106,6 +108,29 @@ def shown_change(
         available=True,
         adjusted=adjusted,
     )
+
+
+class EffectRecipe(BaseModel):
+    """A ready-made effect to start from. Save a copy of its definition to use
+    it."""
+
+    model_config = _CLOSED
+
+    id: str = Field(description="Stays the same in every version of LedFx")
+    name: str
+    help: str = Field(description="One line about it")
+    suits: Suits = Field(description="The lights it looks best on")
+    definition: DescriptionDocument
+
+    @classmethod
+    def of(cls, recipe: Recipe) -> Self:
+        return cls(
+            id=recipe.id,
+            name=recipe.name,
+            help=recipe.help,
+            suits=recipe.suits,
+            definition=dict(recipe.definition),
+        )
 
 
 class EffectDefinitionBody(BaseModel):

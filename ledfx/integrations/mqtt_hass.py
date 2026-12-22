@@ -47,6 +47,7 @@ from ledfx.events import (
 )
 from ledfx.integrations import Integration
 from ledfx.integrations.mqtt import MqttClient, payload_text
+from ledfx.names import first_free_name
 from ledfx.old_effect_types import current_effect_type
 from ledfx.presets import ledfx_presets
 from ledfx.utilities.security_utils import host_for_people
@@ -59,6 +60,9 @@ _LOGGER = logging.getLogger(__name__)
 # Home Assistant's MQTT guide asks a device to answer its "online" after a
 # random wait, so that the broker isn't flooded by every device at once.
 ANSWER_DELAY_MAX_SECONDS = 10
+
+# The first choice while a light offers the presets of an effect.
+_BACK = "back"
 
 
 def answer_delay() -> float:
@@ -95,7 +99,8 @@ class _AnnouncedLight(NamedTuple):
 
     name: str
     icon_name: str
-    effect_list: list[str]
+    # The effect type whose presets it offers, or None when it offers the effects.
+    presets_of: str | None
 
 
 class _LightState(TypedDict):
@@ -362,22 +367,41 @@ class MQTT_HASS(Integration):
 
     def _offered_user_presets(self, effect_type: str) -> dict[str, str]:
         """What a light offers for each of the user's presets, with its id: the
-        name, or "<name> (preset)" when the name means something else there."""
-        offered: dict[str, str] = {}
+        name, or "<name> (preset)" when the name means something else there. No two
+        are the same: a preset that is really called that keeps its name."""
         user_presets = self._ledfx.config.user_presets.get(effect_type, {})
-        for preset_id, preset in user_presets.items():
-            name = preset.name
+        names = {preset_id: preset.name for preset_id, preset in user_presets.items()}
+        taken = [*self._effect_types_by_name(), *names.values()]
+        for preset_id, name in names.items():
             if self._is_other_choice(effect_type, name):
-                name = f"{name} (preset)"
-            offered[name] = preset_id
-        return offered
+                names[preset_id] = first_free_name(f"{name} (preset)", taken)
+                taken.append(names[preset_id])
+        return {name: preset_id for preset_id, name in names.items()}
+
+    def _offered_presets(self, effect_type: str) -> dict[str, str]:
+        """What a light offers once an effect is chosen: the presets of that, each
+        with its id."""
+        built_in = {
+            preset_id: preset_id for preset_id in ledfx_presets.get(effect_type, {})
+        }
+        return built_in | self._offered_user_presets(effect_type)
+
+    def _preset_shown(self, virtual_id: str, choice: str) -> str | None:
+        """The effect type whose preset choice is, if Home Assistant shows the light
+        with the presets of one. That goes by what was announced last: LedFx can have
+        changed the effect since."""
+        announced = self._announced_lights.get(virtual_id)
+        if announced is None or announced.presets_of is None:
+            return None
+        offered = self._offered_presets(announced.presets_of)
+        return announced.presets_of if choice in offered else None
 
     def _is_other_choice(self, effect_type: str, text: str) -> bool:
         """Whether text chooses an effect type, a built-in preset of this one,
         or the way back to the effect types."""
         return (
-            text == "back"
-            or current_effect_type(text) in self._ledfx.effects.classes()
+            text == _BACK
+            or self._effect_type_of(text) is not None
             or self._ledfx.presets.resolve(effect_type, text, "ledfx_presets")
             is not None
         )
@@ -466,6 +490,8 @@ class MQTT_HASS(Integration):
             # The virtuals of a new device say no more than this.
             if event.resource == Resource.VIRTUAL and event.id is not None:
                 self._keep_light_up_to_date(client, event.id)
+            elif event.resource == Resource.EFFECT_DEFINITION:
+                self._offer_effects_again(client)
 
         self._listeners.append(
             self._ledfx.events.add_listener(resource_changed, Event.RESOURCE_CHANGED)
@@ -641,11 +667,44 @@ class MQTT_HASS(Integration):
         )
 
         # Create Virtuals as Light in HomeAssistant
-        effect_types = list(self._ledfx.effects.classes().keys())
         for virtual in self._ledfx.virtuals.values():
             if self._has_light(virtual):
-                self._announce_light(client, virtual, effect_types, hass_device)
+                self._announce_light(client, virtual, None, hass_device)
         self._publish_states(client)
+
+    def _effect_types_by_name(self) -> dict[str, str]:
+        """What a light can be told to run: a built-in effect by its type, one
+        that somebody saved by its name."""
+        built_in = {type_id: type_id for type_id in self._ledfx.effects.classes()}
+        saved = {
+            effect.NAME: type_id
+            for type_id, effect in self._ledfx.effects.saved_types().items()
+        }
+        return {**saved, **built_in}
+
+    def _effect_type_of(self, choice: str) -> str | None:
+        """The effect type that a choice means, if any. A script may still send the
+        old name of one, unless somebody saved an effect with that name."""
+        effect_types = self._effect_types_by_name()
+        return effect_types.get(choice) or effect_types.get(current_effect_type(choice))
+
+    def _effect_list(self) -> list[str]:
+        """The effects that Home Assistant offers for a light. It puts the one
+        chosen into command_template as it is, so a quote in a name is escaped
+        here."""
+        built_in = list(self._ledfx.effects.classes())
+        saved = self._effect_types_by_name().keys() - built_in
+        return built_in + sorted(
+            json.dumps(name, ensure_ascii=False)[1:-1] for name in saved
+        )
+
+    def _offer_effects_again(self, client: mqtt.Client) -> None:
+        """An effect was saved, renamed or deleted: tell Home Assistant, but for a
+        light that shows the presets of an effect."""
+        for virtual_id, announced in list(self._announced_lights.items()):
+            virtual = self._ledfx.virtuals.get(virtual_id)
+            if virtual is not None and announced.presets_of is None:
+                self._announce_light(client, virtual, None, self._hass_device())
 
     def _keep_light_up_to_date(self, client: mqtt.Client, virtual_id: str) -> None:
         """Announce a virtual's light when the virtual is new, and again when
@@ -660,12 +719,12 @@ class MQTT_HASS(Integration):
             return
         config = virtual.config
         if announced is None:
-            effect_list = list(self._ledfx.effects.classes().keys())
+            presets_of = None
         elif (announced.name, announced.icon_name) != (config.name, config.icon_name):
-            effect_list = announced.effect_list
+            presets_of = announced.presets_of
         else:
             return
-        self._announce_light(client, virtual, effect_list, self._hass_device())
+        self._announce_light(client, virtual, presets_of, self._hass_device())
         if announced is None:
             self.publish_virtual_config(virtual_id, client)
             self.publish_light_state(virtual_id, client)
@@ -679,14 +738,18 @@ class MQTT_HASS(Integration):
         self,
         client: mqtt.Client,
         virtual: "Virtual",
-        effect_list: list[str],
+        presets_of: str | None,
         hass_device: _HassDevice,
     ) -> None:
-        """effect_list is what Home Assistant offers as the light's effects:
-        the effect types, or the presets of the one chosen."""
+        """What Home Assistant offers as the light's effects are the presets of the
+        effect type presets_of, or the effects when that is None."""
+        if presets_of is None:
+            effect_list = self._effect_list()
+        else:
+            effect_list = [_BACK, *self._offered_presets(presets_of)]
         self._subscribe(client, f"{self.config.topic}/light/{virtual.id}/set")
         self._announced_lights[virtual.id] = _AnnouncedLight(
-            virtual.config.name, virtual.config.icon_name, effect_list
+            virtual.config.name, virtual.config.icon_name, presets_of
         )
         icon = virtual.config.icon_name
         if not icon.startswith("mdi:"):
@@ -901,10 +964,10 @@ class MQTT_HASS(Integration):
                 else:
                     _LOGGER.debug("COLOR: %s", color)
 
-                # Handle effect selection. effect_list stays None when HA's
-                # light config is not to be republished (a preset).
-                effect_list: list[str] | None = None
-                selected_effect_or_preset = current_effect_type(payload.get("effect"))
+                # Handle effect selection. A preset leaves what HA offers as it is.
+                offers_others = False
+                presets_of: str | None = None
+                selected_effect_or_preset = payload.get("effect")
                 if selected_effect_or_preset is not None and not isinstance(
                     selected_effect_or_preset, str
                 ):
@@ -916,18 +979,16 @@ class MQTT_HASS(Integration):
                     )
                     selected_effect_or_preset = None
                 if selected_effect_or_preset:
-                    if selected_effect_or_preset == "back":
-                        effect_list = list(self._ledfx.effects.classes().keys())
-                    elif selected_effect_or_preset in self._ledfx.effects.classes():
+                    type_of_preset = self._preset_shown(
+                        virtualid, selected_effect_or_preset
+                    )
+                    selected_type = self._effect_type_of(selected_effect_or_preset)
+                    if selected_effect_or_preset == _BACK:
+                        offers_others = True
+                    elif type_of_preset is None and selected_type is not None:
                         # If an effect is selected, show its presets
-                        system_presets = ledfx_presets.get(
-                            selected_effect_or_preset, {}
-                        )
-                        effect_list = [
-                            "back",
-                            *system_presets,
-                            *self._offered_user_presets(selected_effect_or_preset),
-                        ]
+                        offers_others = True
+                        presets_of = selected_type
                         what = f"effect of virtual {virtualid}"
                         settings = self._settings(
                             what, lambda: payload.get("effect_config", {})
@@ -936,12 +997,14 @@ class MQTT_HASS(Integration):
                             with self._refusals(what):
                                 self._ledfx.virtuals.set_effect(
                                     virtualid,
-                                    selected_effect_or_preset,
+                                    selected_type,
                                     settings,
                                 )
                     else:
                         # If a preset is selected, apply it
-                        effect_type = getattr(virtual.active_effect, "type", "")
+                        effect_type = type_of_preset or getattr(
+                            virtual.active_effect, "type", ""
+                        )
                         preset_config = self._chosen_preset(
                             effect_type, selected_effect_or_preset
                         )
@@ -964,11 +1027,9 @@ class MQTT_HASS(Integration):
                             virtualid, payload["state"] == "on"
                         )
 
-                if effect_list is None:
-                    return
-                if self._has_light(virtual):
+                if offers_others and self._has_light(virtual):
                     self._announce_light(
-                        client, virtual, effect_list, self._hass_device()
+                        client, virtual, presets_of, self._hass_device()
                     )
 
         # client.publish(

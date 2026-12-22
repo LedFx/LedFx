@@ -11,6 +11,7 @@ from ledfx.api.v2.models.effect_definitions import (
     ChangedEffectDefinition,
     DefinitionToCheck,
     EffectDefinitionBody,
+    EffectRecipe,
     UnavailableEffectDefinition,
     shown_change,
     shown_definition,
@@ -23,6 +24,7 @@ from ledfx.effect_builder.description import (
     DescriptionRefused,
     read_description,
 )
+from ledfx.effect_builder.recipes import RECIPES
 from ledfx.errors import Invalid, ensure_writable
 
 router = Router(tag="effects")
@@ -58,6 +60,16 @@ async def list_effect_definitions(ledfx: LedFxDep) -> list[AnyEffectDefinition]:
     are its settings (GET /schemas/effect/{effect_id}).
     """
     return [shown_definition(entry) for entry in ledfx.saved_effects.entries()]
+
+
+@router.get("/effect-recipes")
+async def list_effect_recipes() -> list[EffectRecipe]:
+    """List the ready-made effects to start from.
+
+    They are no effect types: save a copy of a definition, changed or as it is
+    (POST /effect-definitions), and lights can run that.
+    """
+    return [EffectRecipe.of(recipe) for recipe in RECIPES]
 
 
 @router.post("/effect-definitions", status=201)
