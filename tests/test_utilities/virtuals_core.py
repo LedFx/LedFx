@@ -29,6 +29,7 @@ from ledfx.devices import MatrixShape
 from ledfx.effects import EffectRegistry
 from ledfx.effects.audio import AudioAnalysisSource
 from ledfx.effects.oneshots.oneshot import Flash
+from ledfx.errors import NotFound
 from ledfx.events import Event, Events, VirtualRemovedEvent
 from ledfx.names import name_and_id
 from ledfx.preset_manager import PresetManager
@@ -117,6 +118,12 @@ class FakeDeviceManager:
 
     def get(self, device_id: str) -> FakeDevice | None:
         return self._objects.get(device_id)
+
+    def get_or_raise(self, device_id: str) -> FakeDevice:
+        """All its devices are loaded."""
+        if device_id not in self._objects:
+            raise NotFound("Device", device_id)
+        return self._objects[device_id]
 
     def values(self) -> list[FakeDevice]:
         return list(self._objects.values())

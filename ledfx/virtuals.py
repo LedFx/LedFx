@@ -2837,12 +2837,10 @@ class VirtualManager:
         part (part_of): a part that has a virtual is found by that link,
         never by name. add_for_device calls this once the device and its own
         virtual exist; like the rest of device creation it runs in safe
-        mode, where the save is not written. Raises NotFound for an unknown
-        device."""
+        mode, where the save is not written. Raises what get_or_raise of the
+        devices raises."""
         assert_loop_thread(self._ledfx.loop)
-        device = self._ledfx.devices.get(device_id)
-        if device is None:
-            raise NotFound("Device", device_id)
+        device = self._ledfx.devices.get_or_raise(device_id)
         for sub_virtual in sub_virtuals:
             if self.part_virtual(device_id, sub_virtual.part) is None:
                 self._add_sub_virtual(device, sub_virtual)
