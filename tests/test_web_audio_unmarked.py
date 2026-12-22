@@ -2,6 +2,7 @@
 nothing marks as audio. UIs from 2.0.110 to 2.2.0-b16 send it."""
 
 import asyncio
+import logging
 import struct
 from collections.abc import AsyncIterator, Iterator
 from contextlib import asynccontextmanager
@@ -176,3 +177,28 @@ async def test_the_audio_of_a_client_that_is_not_the_audio_device_is_ignored(
         await browser.send(bytes(2048))
 
     callback.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        pytest.param(b"\x07 nothing LedFx knows", id="unknown type"),
+        pytest.param(b"\x01\x01", id="cut off"),
+        pytest.param(picture("v", "c", 2, 2)[:-1], id="a pixel is not whole"),
+        pytest.param(b"\x01\x01\x00\x01\x00\x01\xff\x00\x00\x00\x00", id="bad id"),
+    ],
+)
+async def test_bad_frames_are_logged_once(
+    bad: bytes, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A client can send them without end. After a good one, the next is news."""
+
+    def warnings() -> int:
+        return sum(record.levelno == logging.WARNING for record in caplog.records)
+
+    async with open_browser() as browser:
+        await browser.send(bad, bad, bad)
+        assert warnings() == 1
+        await browser.send(picture("v", "c", 2, 2), bad)
+        assert len(browser.pictures) == 1
+        assert warnings() == 2
