@@ -17,12 +17,10 @@ on:
 
 permissions: {}
 
-concurrency:
-  group: unanswered-questions-${{ github.event.issue.number || 'all' }}
-  cancel-in-progress: false
-
 jobs:
-  # Without this, an answer that nobody has read yet would be closed too.
+  # Without this, an answer that nobody has read yet would be closed too. It has
+  # no concurrency group: GitHub keeps only one run waiting in a group, so of
+  # three comments in a row the reporter's could be the one it drops.
   answered:
     name: Take the label off when the reporter answers
     if: >-
@@ -47,6 +45,9 @@ jobs:
     if: github.event_name != 'issue_comment'
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    concurrency:
+      group: unanswered-questions
+      cancel-in-progress: false
     permissions:
       issues: write # comments, labels and closes
     steps:
