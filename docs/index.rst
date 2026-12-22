@@ -9,6 +9,7 @@
    /launch
    /privacy
    /security
+   /code-signing-policy
    /developer/developer
    /developer/releasing_a_patch
    /developer/crash_reports

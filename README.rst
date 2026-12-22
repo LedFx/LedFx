@@ -30,6 +30,8 @@ Visit and join our `Discord`_ where community members show off their projects. C
 
 Head over to `releases`_ to get the latest releases for Windows and Mac. For linux, use pip.
 
+Who builds the Windows downloads, and how they will be signed: `Code signing policy`_
+
 **Bleeding edge (Experimental)**
 
 If you want the absolute bleeding edge and are not afraid of using the terminal, take a look at the detailed installation instructions here: `Installation documentation`_.
@@ -129,6 +131,7 @@ License
 .. _`WLED`: https://kno.wled.ge
 .. _`releases`: https://github.com/LedFx/LedFx/releases/latest
 .. _`Installation documentation`: https://ledfx.readthedocs.io/en/latest/installing.html
+.. _`Code signing policy`: https://docs.ledfx.app/en/latest/code-signing-policy.html
 .. _`Stable documentation`: https://ledfx.readthedocs.io/en/stable/
 .. _`Latest documentation`: https://ledfx.readthedocs.io/en/latest/
 .. _`our website`: https://ledfx.app
