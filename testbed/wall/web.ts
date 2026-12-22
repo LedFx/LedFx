@@ -1,8 +1,11 @@
-// The wall's page, and its answers for tests.
+// The wall's page, and its answers for tests. This is no part of LedFx, nor of its web page: it is what
+// somebody could do to the lights by hand, such as pulling a plug or pressing a button, and what they
+// see on them. LedFx must not know about it.
 import { readFileSync } from 'node:fs';
 import { createServer, type ServerResponse } from 'node:http';
 import { join } from 'node:path';
 import type { Lights } from './lights.ts';
+import type { Bridge } from './protocols/hue.ts';
 import type { WledDevice } from './wled-device.ts';
 
 /** What may wait for someone who records but reads too slowly, in bytes. */
@@ -18,11 +21,25 @@ const MOST_WAITING = 50_000_000;
  * is back. PUT /pixels/off: the other way round, and it forgets what it showed. PUT /pixels/on. Each
  * says when it was done, as "atMs".
  *
+ * PUT /hue/locked: the Hue bridge pairs only after its button was pressed. PUT /hue/press: somebody
+ * presses it. PUT /hue/forget: it knows nobody any more. PUT /hue/open: everyone can pair again.
+ *
  * GET /requests: what the WLED's web server was asked, and when.
  *
  * "?at=<address>" after these is for the WLED at that address. Without it they are for every WLED.
  */
-export function serveWall(lights: Lights, wleds: WledDevice[], port: number): void {
+export function serveWall(
+	lights: Lights,
+	wleds: WledDevice[],
+	port: number,
+	bridge?: Bridge
+): void {
+	const toBridge: Record<string, ((bridge: Bridge) => void) | undefined> = {
+		locked: (bridge) => bridge.setLocked(true),
+		open: (bridge) => bridge.setLocked(false),
+		press: (bridge) => bridge.press(),
+		forget: (bridge) => bridge.forget()
+	};
 	createServer((request, response) => {
 		const json = (value: unknown, status = 200) => {
 			response.writeHead(status, { 'content-type': 'application/json' });
@@ -55,6 +72,9 @@ export function serveWall(lights: Lights, wleds: WledDevice[], port: number): vo
 			void turn((wled) => wled.setWeb(name === 'on'));
 		} else if (asked === 'PUT /pixels' && (name === 'on' || name === 'off')) {
 			void turn((wled) => wled.setPixels(name === 'on'));
+		} else if (asked === 'PUT /hue' && bridge && toBridge[name ?? '']) {
+			toBridge[name!]!(bridge);
+			json({});
 		} else if (asked === 'GET /requests') {
 			json(chosen.flatMap(({ at, requests }) => requests.map((each) => ({ at, ...each }))));
 		} else {

@@ -64,7 +64,7 @@ The music is made when it starts, so it isn't anybody's recording.
 - **Nanoleaf's first panels** (Light Panels), which LedFx addresses in another way.
 - **A search that finds WLED's own firmware.** The emulated network card lets no multicast in, so the firmware never hears the question. The wall answers it.
 - **Open Pixel Control over TCP**, which its usual servers want. LedFx only sends UDP.
-- **A Hue bridge that asks for its button, or a lamp's own limits.** The stand-ins let everyone pair, and show any number of pixels.
+- **A lamp's own limits.** The stand-ins show any number of pixels.
 - **How it looks on real LEDs**, and how long they take. Only a camera can tell. Nor is there Wi-Fi that drops packets.
 - **WLED's firmware at full speed.** The emulated chip takes 60 frames a second, and it answers web requests, but both at once lock it up. The test sends 20. That is the emulation or this unmerged branch ([WLED-MM#303](https://github.com/MoonModules/WLED-MM/pull/303)): it says nothing about a real WLED.
 
@@ -95,14 +95,16 @@ A picture in several packets that nothing ends (WLED's DNRGB, Art-Net, sACN with
 
 ## Break things
 
-| To see what LedFx does when                               | Do                                                                                                        |
-| --------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| all lights lose their power                               | `docker kill ledfx-testbed-wall-1`, and `docker start` to bring them back                                 |
-| a WLED's web server refuses, while its pixels still work  | `curl -X PUT http://localhost:18080/wled/off`, and `/wled/on`                                             |
-| a WLED gets no pixels, while its web server still answers | `curl -X PUT http://localhost:18080/pixels/off`, and `/pixels/on`                                         |
-| one of several WLEDs is off                               | the same two, with `?at=127.0.0.20`                                                                       |
-| a WLED is a matrix                                        | POST its 2D settings to its `/json/cfg`: `{"hw":{"led":{"matrix":{"mpc":1,"panels":[{"w":16,"h":16}]}}}}` |
-| a WLED gets another number of LEDs                        | tell it as WLED's own settings page does, with a POST to its `/json/cfg`: see `e2e/away.spec.ts`          |
+| To see what LedFx does when                               | Do                                                                                                                          |
+| --------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| all lights lose their power                               | `docker kill ledfx-testbed-wall-1`, and `docker start` to bring them back                                                   |
+| a WLED's web server refuses, while its pixels still work  | `curl -X PUT http://localhost:18080/wled/off`, and `/wled/on`                                                               |
+| a WLED gets no pixels, while its web server still answers | `curl -X PUT http://localhost:18080/pixels/off`, and `/pixels/on`                                                           |
+| one of several WLEDs is off                               | the same two, with `?at=127.0.0.20`                                                                                         |
+| a Hue bridge asks for its button before it pairs          | `curl -X PUT http://localhost:18080/hue/locked`, then `/hue/press` to press it. `/hue/open`: everyone can pair, as at first |
+| a Hue bridge was reset, and knows nobody                  | `curl -X PUT http://localhost:18080/hue/forget`                                                                             |
+| a WLED is a matrix                                        | POST its 2D settings to its `/json/cfg`: `{"hw":{"led":{"matrix":{"mpc":1,"panels":[{"w":16,"h":16}]}}}}`                   |
+| a WLED gets another number of LEDs                        | tell it as WLED's own settings page does, with a POST to its `/json/cfg`: see `e2e/away.spec.ts`                            |
 
 `curl http://localhost:18080/requests` gives what the WLED's web server was asked, and when.
 

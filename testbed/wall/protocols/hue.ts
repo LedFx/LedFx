@@ -2,15 +2,35 @@
 // https://developers.meethue.com/develop/hue-entertainment/hue-entertainment-api/ (needs an account).
 // The same without one: https://iotech.blog/posts/philips-hue-entertainment-api/ and the code of
 // https://github.com/music-assistant/hue-entertainment
+// Its id, its refusal until somebody presses its button, and what an area says of its lights:
+// https://github.com/home-assistant-libs/aiohue. How it announces itself:
+// https://github.com/home-assistant/core/tree/dev/homeassistant/components/hue
 import { spawn } from 'node:child_process';
 import { randomBytes, randomUUID } from 'node:crypto';
 import type { Answer, Asked } from '../json-server.ts';
 import { type Lights } from '../lights.ts';
+import { announce } from '../mdns.ts';
+import { OWN_ADDRESS } from '../network.ts';
 import { pictures } from '../stream.ts';
 
 const NAME = 'hue';
 const ZONE = 'Testbed';
-const CHANNELS = [-1, 0, 1].map((x, channel_id) => ({ channel_id, position: { x, y: 1, z: 0 } }));
+/** Three lamps in a row, each a channel of its own. */
+const LAMPS = [-1, 0, 1].map((x) => ({
+	position: { x, y: 1, z: 0 },
+	light: { rid: randomUUID(), rtype: 'light' },
+	service: { rid: randomUUID(), rtype: 'entertainment' }
+}));
+const CHANNELS = LAMPS.map(({ position, service }, channel_id) => ({
+	channel_id,
+	position,
+	members: [{ service, index: 0 }]
+}));
+/** Its MAC address with "fffe" in the middle, as a bridge makes it. */
+const BRIDGE_ID = '02C0FFFFFEEE0001';
+const MODEL = 'BSB002';
+/** How long a press of its button counts. */
+const PRESSED_MS = 30_000;
 /** "HueStream", version (2), a number, two zeros, how colours are given, a zero, and the zone's id (36). */
 const HEADER = 52;
 const VERSION = 2;
@@ -48,11 +68,32 @@ export const pairing = () => ({
 	zoneId: randomUUID()
 });
 
-/** As if its button was just pressed: everyone can pair. */
+export const announceHue = (): void =>
+	announce({
+		type: '_hue._tcp.local',
+		name: 'Wall Hue',
+		host: 'wall-hue',
+		ip: OWN_ADDRESS,
+		port: 443,
+		says: [`bridgeid=${BRIDGE_ID.toLowerCase()}`, `modelid=${MODEL}`]
+	});
+
+export interface Bridge {
+	answer: (asked: Asked) => Answer | undefined;
+	/** Whether somebody has to press its button before it pairs. At first everyone can. */
+	setLocked(locked: boolean): void;
+	press(): void;
+	/** As after a reset: it knows nobody. */
+	forget(): void;
+}
+
 export function hue(
 	lights: Lights,
 	{ username, clientkey, applicationId, zoneId }: ReturnType<typeof pairing>
-): (asked: Asked) => Answer | undefined {
+): Bridge {
+	let isLocked = false;
+	let pressedAt = -Infinity;
+	let isKnown = true;
 	const zone = {
 		id: zoneId,
 		type: 'entertainment_configuration',
@@ -60,23 +101,44 @@ export function hue(
 		metadata: { name: ZONE },
 		name: ZONE,
 		status: 'inactive',
-		channels: CHANNELS
+		channels: CHANNELS,
+		configuration_type: 'music',
+		light_services: LAMPS.map(({ light }) => light),
+		locations: {
+			service_locations: LAMPS.map(({ service, position }) => ({
+				service,
+				position,
+				positions: [position]
+			}))
+		}
 	};
 	receiveEncrypted(applicationId, clientkey, hueStream(lights, zone));
 
 	const zones = '/clip/v2/resource/entertainment_configuration';
-	return ({ method, path, headers, body }) => {
+	const answer = ({ method, path, headers, body }: Asked): Answer | undefined => {
 		switch (`${method} ${path}`) {
 			case 'POST /api':
+				if (isLocked && performance.now() - pressedAt > PRESSED_MS) {
+					const error = { type: 101, address: '', description: 'link button not pressed' };
+					return { body: [{ error }] };
+				}
+				isKnown = true;
 				return {
 					body: [{ success: { username, ...(body?.generateclientkey && { clientkey }) } }]
 				};
 			case 'GET /api/config':
-				return { body: { name: 'Wall Hue', modelid: 'BSB002', swversion: '1965053040' } };
+				return {
+					body: {
+						name: 'Wall Hue',
+						modelid: MODEL,
+						bridgeid: BRIDGE_ID,
+						swversion: '1965053040'
+					}
+				};
 			case `GET /api/${username}`:
 				return { body: {} };
 		}
-		if (headers['hue-application-key'] !== username) return { status: 403 };
+		if (!isKnown || headers['hue-application-key'] !== username) return { status: 403 };
 		switch (`${method} ${path}`) {
 			case 'GET /auth/v1':
 				return { headers: { 'hue-application-id': applicationId }, body: {} };
@@ -88,6 +150,15 @@ export function hue(
 				return { body: { errors: [], data: [{ rid: zone.id, rtype: zone.type }] } };
 		}
 		return undefined;
+	};
+	return {
+		answer,
+		setLocked: (locked) => {
+			isLocked = locked;
+			pressedAt = -Infinity;
+		},
+		press: () => (pressedAt = performance.now()),
+		forget: () => (isKnown = false)
 	};
 }
 

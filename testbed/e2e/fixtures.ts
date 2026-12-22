@@ -25,6 +25,13 @@ export const inside = (service: string, command: string[]): string =>
 		stdio: 'pipe'
 	});
 
+/** What OpenRGB shows on its keyboard, a colour for each key. */
+export function keyboard(): string[] {
+	const script = `import json; from openrgb import OpenRGBClient
+print(json.dumps(['#%02x%02x%02x' % (c.red, c.green, c.blue) for c in OpenRGBClient('openrgb').devices[0].colors]))`;
+	return JSON.parse(inside('ledfx', ['/env/bin/python', '-c', script]));
+}
+
 /** What a service wrote since a time. */
 export const logged = (service: string, since: Date): string => {
 	const args = ['logs', '--since', since.toISOString(), `ledfx-testbed-${service}-1`];
@@ -142,7 +149,8 @@ export class LedFx {
 			'snapcast-servers',
 			'venues',
 			'scenes',
-			'devices'
+			'devices',
+			'hubs'
 		];
 		for (const kind of kinds) {
 			for (const { id } of await this.call('GET', `/api/v2/${kind}`)) {
@@ -205,6 +213,11 @@ export class Wall {
 	tellWled(path: string, data: unknown) {
 		const script = `fetch('http://127.0.0.1${path}', { method: 'POST', body: process.argv[1] })`;
 		inside('wall', ['node', '-e', script, JSON.stringify(data)]);
+	}
+
+	/** The Hue bridge: needs its button pressed or not, has it pressed, or forgets everyone. */
+	bridge(what: 'locked' | 'open' | 'press' | 'forget') {
+		return this.#request.put(`${WALL}/hue/${what}`);
 	}
 
 	/** Whether the WLED's web server takes anyone. Its pixels work either way. */

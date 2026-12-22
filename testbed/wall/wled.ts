@@ -3,11 +3,9 @@
 // of a matrix is in serializeInfo and serializeSegment: https://github.com/wled/WLED/blob/main/wled00/json.cpp
 // Its pixels come over DDP, UDP or sACN, which wled-device.ts receives.
 import { hostname } from 'node:os';
-import multicastDns from 'multicast-dns';
 import type { Answer, Asked } from './json-server.ts';
+import { announce } from './mdns.ts';
 import { OWN_ADDRESS } from './network.ts';
-
-const SERVICE = '_wled._tcp.local';
 
 /** How one WLED is told from another. */
 export interface Identity {
@@ -128,25 +126,5 @@ export function wledApi({ name, mac, host, ip }: Identity): (asked: Asked) => An
 	};
 }
 
-export function announceWled({ name, mac, host, ip }: Identity): void {
-	const target = `${host}.local`;
-	const instance = `${name}.${SERVICE}`;
-	const records = [
-		{ name: SERVICE, type: 'PTR' as const, ttl: 120, data: instance },
-		{ name: instance, type: 'SRV' as const, ttl: 120, data: { target, port: 80 } },
-		{ name: instance, type: 'TXT' as const, ttl: 120, data: [`mac=${mac}`] },
-		{ name: target, type: 'A' as const, ttl: 120, data: ip }
-	];
-	// Bound to its own address, it would get no multicast.
-	const mdns = multicastDns({ interface: OWN_ADDRESS, bind: '0.0.0.0' });
-	mdns.on('query', ({ questions }) => {
-		const isAsked = questions.some(({ name, type }) =>
-			records.some(
-				(record) =>
-					record.name.toLowerCase() === name.toLowerCase() &&
-					((type as string) === 'ANY' || type === record.type)
-			)
-		);
-		if (isAsked) mdns.respond(records);
-	});
-}
+export const announceWled = ({ name, mac, host, ip }: Identity): void =>
+	announce({ type: '_wled._tcp.local', name, host, ip, port: 80, says: [`mac=${mac}`] });

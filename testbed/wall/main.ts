@@ -46,11 +46,12 @@ receive(nanoleaf.PORT, panels.take);
 
 // The Dockerfile makes its certificate. Outside of Docker there is no bridge.
 const file = (name: string) => `/srv/bridge/${name}.pem`;
+let bridge: hue.Bridge | undefined;
 if (existsSync(file('key'))) {
 	const [key, cert] = ['key', 'cert'].map((name) => readFileSync(file(name)));
-	serveJson(443, hue.hue(lights, remembered('hue', hue.pairing)), {
-		secure: { key: key!, cert: cert! }
-	});
+	bridge = hue.hue(lights, remembered('hue', hue.pairing));
+	serveJson(443, bridge.answer, { secure: { key: key!, cert: cert! } });
+	hue.announceHue();
 }
 
 const strip = govee.govee(lights);
@@ -65,4 +66,4 @@ createServer((bulb) => {
 	bulb.on('error', () => bulb.destroy()); // LedFx has gone
 }).listen(zengge.PORT);
 
-serveWall(lights, wleds, 8080);
+serveWall(lights, wleds, 8080, bridge);

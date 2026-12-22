@@ -1,5 +1,5 @@
 import { COUNT, DEVICES } from './devices.ts';
-import { COLOUR, expect, inside, isRunning, test } from './fixtures.ts';
+import { COLOUR, expect, inside, isRunning, test, keyboard } from './fixtures.ts';
 
 for (const { light, type, config, how, count = COUNT, saysCount } of DEVICES) {
 	test(`${type}${how ? `, ${how}` : ''}: each pixel gets its colour, until the light is off`, async ({
@@ -77,12 +77,7 @@ test('LIFX: a strip shows the colour', async ({ ledfx }) => {
 });
 
 test('OpenRGB: a keyboard shows the colour', async ({ ledfx }) => {
-	const keys = (): string[] => {
-		const script = `import json; from openrgb import OpenRGBClient
-print(json.dumps(['#%02x%02x%02x' % (c.red, c.green, c.blue) for c in OpenRGBClient('openrgb').devices[0].colors]))`;
-		return JSON.parse(inside('ledfx', ['/env/bin/python', '-c', script]));
-	};
-	const pixel_count = keys().length;
+	const pixel_count = keyboard().length;
 	expect(pixel_count).toBeGreaterThan(1);
 	const id = await ledfx.addDevice('openrgb', {
 		name: 'Keyboard',
@@ -91,7 +86,7 @@ print(json.dumps(['#%02x%02x%02x' % (c.red, c.green, c.blue) for c in OpenRGBCli
 	});
 	for (const color of ['#ff0000', '#0000ff']) {
 		await ledfx.setEffect(id, 'single_color', { ...COLOUR, color });
-		await expect.poll(() => [...new Set(keys())]).toEqual([color]);
+		await expect.poll(() => [...new Set(keyboard())]).toEqual([color]);
 	}
 });
 
