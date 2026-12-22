@@ -1,4 +1,4 @@
-import type { APIRequestContext } from '@playwright/test';
+import type { APIRequestContext, Page } from '@playwright/test';
 import { DESK, PANEL, read, ROOM, SHELF } from './ledfx';
 import { addScene, removeScene } from './scenes';
 
@@ -54,3 +54,7 @@ export async function everyPage(request: APIRequestContext, named = (name: strin
 		}
 	};
 }
+
+/** By how many pixels the page is wider than the screen. */
+export const wider = (page: Page) =>
+	page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);

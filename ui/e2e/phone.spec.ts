@@ -1,12 +1,8 @@
 // A page wider than the screen has its navigation out of sight.
-import { type Page } from '@playwright/test';
 import { expect, lights, read, test } from './fixtures/ledfx';
-import { everyPage } from './fixtures/pages';
+import { everyPage, wider } from './fixtures/pages';
 
 test.use({ viewport: { width: 320, height: 640 }, hasTouch: true, isMobile: true });
-
-const wider = (page: Page) =>
-	page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
 test('no page is wider than a phone, whatever things are called', async ({ page, request }) => {
 	test.setTimeout(120_000);

@@ -1,5 +1,6 @@
 import { faults } from './fixtures/faults';
 import { DESK, expect, ROOM, test, read } from './fixtures/ledfx';
+import { wider } from './fixtures/pages';
 import { answerSearches } from './fixtures/searches';
 
 test('add a device, see its light, rename it, remove it', async ({ page, request }) => {
@@ -294,13 +295,11 @@ test.describe('the search for devices', () => {
 				await page.goto('/#/add-device');
 				await page.getByRole('button', { name: 'Search' }).click();
 				await expect(page.getByRole('button', { name: 'Add Launchpad X' })).toBeVisible();
-				const wider = () =>
-					page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-				expect(await wider()).toBeLessThanOrEqual(0);
+				expect(await wider(page)).toBeLessThanOrEqual(0);
 				expect(await faults(page)).toEqual([]);
 				await page.goto('/#/add-device/openrgb');
 				await expect(page.getByRole('region', { name: 'Find what OpenRGB sees' })).toBeVisible();
-				expect(await wider()).toBeLessThanOrEqual(0);
+				expect(await wider(page)).toBeLessThanOrEqual(0);
 				expect(await faults(page)).toEqual([]);
 			});
 		}

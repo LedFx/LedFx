@@ -85,12 +85,7 @@ test('a preview that is opened while LedFx is paused has the picture that the li
 		await page.goto(`/#/lights/${SHELF}`);
 		const picture = page.getByTestId('preview');
 		await expect(picture).toBeVisible();
-		const isLit = (canvas: HTMLCanvasElement) =>
-			canvas
-				.getContext('2d')!
-				.getImageData(0, 0, canvas.width, canvas.height)
-				.data.some((value, i) => i % 4 < 3 && value > 0);
-		expect(await picture.evaluate(isLit)).toBe(true);
+		expect(await isLit(picture)).toBe(true);
 	} finally {
 		await request.patch('/api/v2/system', { data: { paused: false } });
 	}
