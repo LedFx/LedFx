@@ -263,7 +263,7 @@ export interface components {
          * @description What can change, as API v2 names it.
          * @enum {string}
          */
-        Resource: "virtual" | "device" | "scene" | "preset" | "playlist" | "playlist_player" | "color" | "gradient" | "effect_definition" | "schema" | "integration" | "config" | "audio_device" | "system" | "now_playing" | "client" | "asset" | "sendspin_server" | "snapcast_server" | "venue" | "migration_report" | "job" | "found";
+        Resource: "virtual" | "device" | "scene" | "preset" | "playlist" | "playlist_player" | "color" | "gradient" | "effect_definition" | "effect_draft" | "schema" | "integration" | "config" | "audio_device" | "system" | "now_playing" | "client" | "asset" | "sendspin_server" | "snapcast_server" | "venue" | "migration_report" | "job" | "found";
         /**
          * ResourceNotice
          * @description One thing to read again.

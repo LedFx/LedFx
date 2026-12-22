@@ -26,6 +26,7 @@ from ledfx.configuration.fields import (
 from ledfx.configuration.models import Venue, VirtualEntry
 from ledfx.configuration.plugin import PluginConfig
 from ledfx.devices import MatrixShape
+from ledfx.drafts import Drafts
 from ledfx.effects import EffectRegistry
 from ledfx.effects.audio import AudioAnalysisSource
 from ledfx.effects.oneshots.oneshot import Flash
@@ -180,6 +181,7 @@ def install_virtuals(ledfx: MagicMock, ids: CoreIds = PLAIN_IDS) -> MagicMock:
     give_audio_source(ledfx, source)
     ledfx.presets = PresetManager(ledfx)
     ledfx.saved_effects = SavedEffects(ledfx)
+    ledfx.drafts = Drafts(ledfx)
     ledfx.virtuals = VirtualManager(ledfx, core_device_frames(ledfx))
     return ledfx
 

@@ -28,7 +28,7 @@ from ledfx.effect_builder.parameters import (
     number_of,
 )
 from ledfx.effect_builder.sources import SOURCES, SourceName
-from ledfx.ids import IdKind, is_id
+from ledfx.palette import palette_ids_in
 
 # In float32 the time of a whole day moves in steps of 8 ms, and what it moves
 # gets rough.
@@ -224,14 +224,11 @@ def _new_hits(seen: Mapping[SourceName, int], signals: Signals) -> set[SourceNam
 
 def palette_ids(description: Description) -> set[str]:
     """The saved colours and gradients that a description uses."""
-    values = {
-        value
+    return {
+        entry_id
         for node in description.drawn_nodes
-        for _name, value in node.params
-        if isinstance(value, str)
+        for entry_id in palette_ids_in(node.params).values()
     }
-    kinds = (IdKind.COLOR, IdKind.GRADIENT)
-    return {value for value in values if any(is_id(kind, value) for kind in kinds)}
 
 
 def compile_program(

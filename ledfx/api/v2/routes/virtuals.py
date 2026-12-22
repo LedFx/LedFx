@@ -35,6 +35,7 @@ def _shown(ledfx: "LedFxCore", virtual: "VirtualObject") -> Virtual:
         ledfx.effects,
         matching_preset_id=preset.id if preset else None,
         dmx_mapped=virtual.id in mapped_virtuals,
+        draft=ledfx.drafts.on_light(virtual.id),
     )
 
 

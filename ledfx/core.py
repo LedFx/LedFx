@@ -33,6 +33,7 @@ from ledfx.derived_changes import DerivedChanges
 from ledfx.devices import DeviceManager
 from ledfx.devices.context import CoreSettings, DeviceContext
 from ledfx.devices.wled_reports import WledReports
+from ledfx.drafts import Drafts
 from ledfx.drawing import SWITCH_INTERVAL_S, Drawing
 from ledfx.effects import EffectRegistry
 from ledfx.effects.audio import SENDSPIN_ONLY
@@ -643,6 +644,7 @@ class LedFxCore:
         register_enum_source("gradients", self.palette.gradients.enum_source())
         # Before the virtuals, which may run one of them.
         self.saved_effects = SavedEffects(self)
+        self.drafts = Drafts(self)
         # Generated on the loop, the settings schemas held up the first GET
         # /api/schema. Pydantic builds a model on first use; a build here and
         # one on the loop at the same moment is a case it allows for.

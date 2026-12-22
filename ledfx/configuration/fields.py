@@ -423,7 +423,7 @@ def palette_settings(model: type[BaseModel]) -> dict[str, PaletteSetting]:
             name: item.func
             for name, field in model.model_fields.items()
             for item in field.metadata
-            if isinstance(item, BeforeValidator)
+            if isinstance(item, BeforeValidator | AfterValidator)
             and isinstance(item.func, PaletteSetting)
         }
     return settings

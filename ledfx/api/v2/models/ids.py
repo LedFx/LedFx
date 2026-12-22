@@ -74,6 +74,7 @@ ListenerIdParam = Annotated[
 SavedEffectIdParam = Annotated[
     str, StringConstraints(pattern=id_pattern(IdKind.SAVED_EFFECT))
 ]
+DraftIdParam = Annotated[str, StringConstraints(pattern=id_pattern(IdKind.DRAFT))]
 MappingIdParam = Annotated[
     str, StringConstraints(pattern=id_pattern(IdKind.DMX_MAPPING))
 ]

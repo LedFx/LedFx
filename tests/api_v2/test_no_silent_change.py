@@ -21,8 +21,10 @@ from ledfx.configuration.fields import VirtualIdStr
 from ledfx.configuration.migration_report import write_report
 from ledfx.configuration.migrations.report import MigrationReport
 from ledfx.derived_changes import DerivedChanges
+from ledfx.effect_builder.description import read_description
 from ledfx.events import Event, Resource
 from ledfx.finding import Seen
+from ledfx.ids import ids_from
 from ledfx.integrations import IntegrationManager
 from ledfx.nowplaying.service import NowPlayingService
 from ledfx.playlists import PlaylistManager
@@ -34,6 +36,7 @@ from tests.api_v2.test_images_routes import png, upload
 from tests.api_v2.virtuals_client import IDS, Client, core_of
 from tests.test_audio_input_choice import list_devices
 from tests.test_utilities.device_core import core_on_a_fake_network
+from tests.test_utilities.listed_ids import ListedIdSource
 from tests.test_utilities.palette import color_id, gradient_id
 from tests.test_utilities.virtuals_core import add_venue, cfg
 
@@ -49,6 +52,8 @@ SHOWS: Mapping[str, Resource] = {
     "/devices/{device_id}": Resource.DEVICE,
     "/effect-definitions": Resource.EFFECT_DEFINITION,
     "/effect-definitions/{effect_id}": Resource.EFFECT_DEFINITION,
+    "/effect-drafts": Resource.EFFECT_DRAFT,
+    "/effect-drafts/{draft_id}": Resource.EFFECT_DRAFT,
     "/effects/{effect_type}/presets": Resource.PRESET,
     "/found": Resource.FOUND,
     "/gradients": Resource.GRADIENT,
@@ -158,6 +163,7 @@ RAINBOW_LISTENER = "lst_0000000001"
 MIXER = "/integrations/int_m1xer00000"
 MATRIX_MAPPING = "dmx_0000000001"
 WAVE = "eff_0000000001"
+DRAFT = "drf_0000000001"
 NOTHING: Json = {"version": 1, "nodes": [], "output": None}
 
 # One for each route that is not a GET.
@@ -197,6 +203,19 @@ CALLS: Mapping[str, Call] = {
         f"/effect-definitions/{WAVE}", {"name": "Our wave", "definition": NOTHING}
     ),
     "DELETE /effect-definitions/{effect_id}": Call(f"/effect-definitions/{WAVE}"),
+    "POST /effect-drafts": Call(
+        "/effect-drafts", {"definition": NOTHING, "virtual_id": IDS.matrix}
+    ),
+    "PUT /effect-drafts/{draft_id}": Call(
+        f"/effect-drafts/{DRAFT}", {"definition": NOTHING}
+    ),
+    "DELETE /effect-drafts/{draft_id}": Call(f"/effect-drafts/{DRAFT}"),
+    "PUT /effect-drafts/{draft_id}/output": Call(
+        f"/effect-drafts/{DRAFT}/output", {"virtual_id": None}
+    ),
+    "POST /effect-drafts/{draft_id}/save": Call(
+        f"/effect-drafts/{DRAFT}/save", {"name": "New"}
+    ),
     "POST /effects/{effect_type}/presets": Call(
         "/effects/rainbow/presets", {"name": "New", "config": {"speed": 1.0}}
     ),
@@ -570,6 +589,12 @@ async def v2_ledfx(
         core.virtuals.set_effect(bird, "single_color", None)
         core.virtuals.set_effect(bird, "rainbow", cfg({"speed": 9.0}), fallback=600)
         core.virtuals.set_calibration(bird, True)  # a highlight needs it
+        with ids_from(ListedIdSource([1])):
+            await core.drafts.create(
+                read_description(NOTHING),
+                duration_s=60,
+                virtual_id=VirtualIdStr(IDS.matrix),
+            )
         core.config.migration_report = write_report(
             str(tmp_path), MigrationReport(), 0, None
         )
@@ -596,6 +621,7 @@ async def _shown(client: Client) -> Shown:
         Resource.JOB: ("{job_id}", []),  # test_jobs.py has its notices
         Resource.COLOR: ("{color_id}", core.palette.colors.ids()),
         Resource.GRADIENT: ("{gradient_id}", core.palette.gradients.ids()),
+        Resource.EFFECT_DRAFT: ("{draft_id}", [d.id for d in core.drafts.all()]),
         Resource.EFFECT_DEFINITION: (
             "{effect_id}",
             [entry.id for entry in core.saved_effects.entries()],

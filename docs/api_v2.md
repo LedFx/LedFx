@@ -165,6 +165,10 @@ Effects that people build:
 | `POST /effect-definitions/validate` | Check a definition without saving it |
 | `GET /effect-nodes` | What a definition can be made of: the types of node with their settings and defaults, and what a setting can follow in the sound |
 | `GET /effect-recipes` | Ready-made definitions to start from. Save a copy to use one |
+| `GET`, `POST /effect-drafts` | List the effects that are being made, or start one, on a light: `{"definition": {…}, "virtual_id": "vrt_7k2m9x4qwe"}` |
+| `GET`, `PUT`, `DELETE /effect-drafts/{draft_id}` | Read a draft and how it runs, change or renew it, or end it |
+| `PUT /effect-drafts/{draft_id}/output` | Show a draft on another light, or on none (`{"virtual_id": null}`) |
+| `POST /effect-drafts/{draft_id}/save` | Save a draft as a new effect (`{"name": "My bass wave"}`) or in place of a saved one (`{"effect_id": "eff_8k3q2m9xwz"}`), and end it |
 
 - **A saved effect is an effect type.** Its id (`eff_8k3q2m9xwz`) works wherever a
   type does: on a virtual, in a scene and for presets. Its dials are its
@@ -182,6 +186,26 @@ Effects that people build:
   part is the character, counted from 0.
 - **`"available": false`** means that no light can run it, as when a newer LedFx
   made it. `problems` says why.
+- **A draft shows in place of the light's effect,** which goes on when the draft
+  leaves. Everybody else sees the light as before; only `draft` on the virtual says
+  that there is one. Nothing of a draft is stored.
+- **A draft ends** `duration_s` seconds after the last `PUT` that was accepted (5 to
+  300, or 60), so none stays when its client is gone. `PUT` with `{}` only renews
+  it. A refused `PUT` changes nothing, and so doesn't renew it either.
+- **Who operates the light gets it:** the draft leaves, and `light_lost` says why.
+  A light that is switched off stays dark (`"off"`): switch it on first. Then
+  `PUT …/output` with the same light shows the draft there again.
+- **A definition that fails while it is drawn** gives way to the one before:
+  `running_revision` is lower than `revision`, and `problem` says why. If there is
+  none before, or it takes too long, the light shows its own effect again. One that
+  had worked for a while first starts afresh: when that works, `problem` is set, and
+  `running_revision` stays the same.
+- **After saving,** the light runs the saved effect from where the draft was. If it
+  has its own settings for that effect, it uses them: with a brightness of 0.2, it
+  is darker than the draft was.
+- **While a draft shows,** an effect with `fallback_s` is refused (409, "is being
+  streamed to") on the light of a whole device that the draft's light uses, as it is
+  while an effect runs there.
 
 System:
 

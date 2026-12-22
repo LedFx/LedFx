@@ -45,6 +45,7 @@ from ledfx.errors import Conflict
 from ledfx.ids import IdKind
 
 if TYPE_CHECKING:
+    from ledfx.drafts import Draft
     from ledfx.effects import EffectRegistry
     from ledfx.virtuals import Virtual as VirtualObject
 
@@ -300,6 +301,15 @@ def shown_effect(virtual: "VirtualObject", effects: "EffectRegistry") -> BaseMod
     return state
 
 
+class DraftOnLight(BaseModel):
+    """The draft that a virtual shows in place of its effect."""
+
+    model_config = _LAZY
+
+    id: str
+    name: str | None
+
+
 class Virtual(BaseModel):
     """A virtual: its settings, where its pixels go and what it shows."""
 
@@ -340,6 +350,11 @@ class Virtual(BaseModel):
     dmx_mapped: bool = Field(
         description="Whether a DMX input controls this virtual, itself or by its venue"
     )
+    draft: DraftOnLight | None = Field(
+        description="An effect that somebody makes at this moment and that shows in "
+        "place of this virtual's (GET /effect-drafts/{draft_id}), also while it is not "
+        "active. Everything else here is as without it."
+    )
     dmx_paused: bool = Field(
         description="Whether the DMX input is kept off this virtual. A pause of its "
         "venue or of the DMX input does not show here."
@@ -353,6 +368,7 @@ class Virtual(BaseModel):
         *,
         dmx_mapped: bool,
         matching_preset_id: str | None,
+        draft: "Draft | None" = None,
     ) -> Self:
         entry = virtual.entry
         return cls.model_construct(
@@ -372,6 +388,9 @@ class Virtual(BaseModel):
             matching_preset_id=matching_preset_id,
             color_override=virtual.color_override,
             dmx_mapped=dmx_mapped,
+            draft=DraftOnLight.model_construct(id=draft.id, name=draft.name)
+            if draft is not None
+            else None,
             dmx_paused=virtual.is_dmx_paused(),
         )
 

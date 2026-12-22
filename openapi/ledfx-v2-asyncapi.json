@@ -811,6 +811,7 @@
           "color",
           "gradient",
           "effect_definition",
+          "effect_draft",
           "schema",
           "integration",
           "config",
@@ -946,7 +947,7 @@
                 "items": {
                   "$ref": "#/components/schemas/Resource"
                 },
-                "maxItems": 23,
+                "maxItems": 24,
                 "minItems": 1,
                 "type": "array"
               },

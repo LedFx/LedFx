@@ -21,6 +21,7 @@ from ledfx.effect_builder.node_types import (
     Params,
 )
 from ledfx.effect_builder.parameters import CLOSED, ByFormula, Follow
+from ledfx.palette import palette_ids_in
 
 VERSION = 1
 MAX_NODES = 64
@@ -330,3 +331,26 @@ def read_description(
     (ledfx.configuration.fields) the id of a saved colour or gradient must be
     one that exists."""
     return _Reader(document, context).read()
+
+
+def has_palette_id(description: Description, palette_id: str) -> bool:
+    """Whether any node, drawn or not, has this saved colour or gradient."""
+    return any(
+        palette_id in palette_ids_in(node.params).values() for node in description.nodes
+    )
+
+
+def with_palette_id_replaced(
+    description: Description, palette_id: str, value: str
+) -> Description:
+    """The description with value in each setting that has this saved colour or
+    gradient."""
+    used_by = {node.id: palette_ids_in(node.params) for node in description.nodes}
+    nodes: list[object] = []
+    for sent in _Whole.model_validate(description.document).nodes:
+        node = _AnyNode.model_validate(sent)
+        for name, used in used_by[node.id].items():
+            if used == palette_id:
+                node.params[name] = value
+        nodes.append(node.model_dump(exclude_unset=True))
+    return read_description({**description.document, "nodes": nodes})
