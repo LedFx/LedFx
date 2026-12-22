@@ -1,0 +1,65 @@
+"""A matrix effect, running on a virtual with rows, fed and drawn by hand."""
+
+from collections.abc import Callable, Iterator
+from typing import TypeVar
+from unittest.mock import MagicMock
+
+import numpy as np
+
+from ledfx.configuration.models import VirtualConfig
+from ledfx.effects.audio import AudioAnalysisSource
+from ledfx.effects.twod import Twod
+from tests.test_utilities.fake_ledfx import fake_ledfx, give_audio_source
+
+MatrixEffect = TypeVar("MatrixEffect", bound=Twod)
+
+
+class MatrixVirtual:
+    """What a matrix effect reads from the virtual it runs on."""
+
+    def __init__(self, rows: int, columns: int) -> None:
+        self.id = "matrix"
+        self.name = "matrix"
+        self.is_device = False
+        self.config = VirtualConfig.model_validate({"name": "matrix", "rows": rows})
+        self.effective_pixel_count = rows * columns
+
+
+class MatrixEffects:
+    """Starts matrix effects, and stops them at the end of the test."""
+
+    def __init__(self) -> None:
+        self._started: list[Twod] = []
+
+    def start(
+        self,
+        effect_class: Callable[[MagicMock, dict[str, object]], MatrixEffect],
+        rows: int,
+        columns: int,
+        **settings: object,
+    ) -> MatrixEffect:
+        core = fake_ledfx()
+        # A stand-in source: audio effects must not open a real stream.
+        give_audio_source(core, MagicMock(spec=AudioAnalysisSource))
+        effect = effect_class(core, settings)
+        effect.activate(MatrixVirtual(rows, columns))
+        self._started.append(effect)
+        return effect
+
+    def stop(self) -> None:
+        for effect in self._started:
+            effect._deactivate()
+
+
+def matrix_effects() -> Iterator[MatrixEffects]:
+    """Fixture body: use as ``yield from matrix_effects()``."""
+    effects = MatrixEffects()
+    yield effects
+    effects.stop()
+
+
+def drawn(effect: Twod) -> np.ndarray:
+    """The next frame, as rows x columns x RGB."""
+    effect._render()
+    assert effect.pixels is not None
+    return effect.pixels.reshape(effect.t_height, effect.t_width, 3).copy()
