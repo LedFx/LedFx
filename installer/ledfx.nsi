@@ -7,11 +7,8 @@ Unicode true
 
 ; HM NIS Edit Wizard helper defines
 !define PRODUCT_NAME "LedFx"
-; /DPRODUCT_VERSION=X.X.X parameter
-!ifndef PRODUCT_VERSION
-!define PRODUCT_VERSION "x.x.x"
-!endif
-!define PRODUCT_PUBLISHER "LedFx"
+; Version and publisher, written by windows-binary.spec
+!include "..\dist\version.nsh"
 !define PRODUCT_WEB_SITE "https://ledfx.app"
 !define PRODUCT_DIR_REGKEY "Software\Microsoft\Windows\CurrentVersion\App Paths\LedFx.exe"
 !define PRODUCT_UNINST_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\${PRODUCT_NAME}"
@@ -49,6 +46,16 @@ Unicode true
 !insertmacro MUI_LANGUAGE "English"
 
 ; MUI end ------
+
+; What Windows shows about the setup and the uninstaller, the same as LedFx.exe
+VIProductVersion "${VERSION_NUMBER}"
+VIFileVersion "${VERSION_NUMBER}"
+VIAddVersionKey "ProductName" "${PRODUCT_NAME}"
+VIAddVersionKey "ProductVersion" "${VERSION_SHOWN}"
+VIAddVersionKey "CompanyName" "${PRODUCT_PUBLISHER}"
+VIAddVersionKey "FileDescription" "${PRODUCT_NAME} Setup${VERSION_LABEL}"
+VIAddVersionKey "FileVersion" "${VERSION_NUMBER}"
+VIAddVersionKey "LegalCopyright" "${PRODUCT_COPYRIGHT}"
 
 ; The setup runs as admin. Start LedFx through Explorer so it runs as the
 ; signed-in user, with their config, instead of inheriting admin rights.

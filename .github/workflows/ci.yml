@@ -453,7 +453,7 @@ jobs:
       - name: Swap in WASAPI loopback portaudio
         run: mv -f loopback/libportaudio64bit.dll dist/LedFx/_internal/_sounddevice_data/portaudio-binaries/libportaudio64bit.dll
       - name: Build installer # ledfx.nsi packs dist\LedFx, so package after this
-        run: cd installer && makensis //DPRODUCT_VERSION="$VERSION" ledfx.nsi
+        run: cd installer && makensis ledfx.nsi
       - name: Package release archives
         run: |
           mv dist/LedFx "dist/LedFx-$VERSION"
@@ -549,6 +549,18 @@ jobs:
           kill -0 "$pid" || { echo "::error::LedFx exited before the upgrade"; cat ledfx-running.log; exit 1; }
           "./LedFx-$VERSION-setup.exe" //S
           "$dir/LedFx.exe" -vv --ci-smoke-test --offline
+      - name: Check what Windows shows about the files
+        shell: pwsh
+        env:
+          RELEASE: ${{ needs.plan.outputs.release }}
+        run: |
+          $shown = @("C:\Program Files\LedFx\LedFx.exe", "C:\Program Files\LedFx\uninst.exe", ".\LedFx-$env:VERSION-setup.exe") |
+            ForEach-Object { (Get-Item $_).VersionInfo }
+          $shown | Format-List FileName, FileDescription, ProductName, ProductVersion, FileVersion, CompanyName
+          $versions = @($shown.ProductVersion | Sort-Object -Unique)
+          $expected = if ($env:RELEASE -eq "true") { $env:VERSION } else { "$env:VERSION (test build *)" }
+          if ($versions.Count -ne 1 -or $versions[0] -notlike $expected) { throw "Wrong product version: $versions" }
+          if (@($shown | Where-Object ProductName -ne "LedFx")) { throw "Wrong product name" }
       # _?= makes the uninstaller run in place, so -Wait waits for it. It must be
       # last and unquoted, which Git Bash can't pass.
       - name: Uninstall
