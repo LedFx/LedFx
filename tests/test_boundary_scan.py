@@ -142,6 +142,8 @@ def test_writes_through(source: str, expected: int) -> None:
     ("body", "expected"),
     [
         ("cfg.clear()", 1),
+        ("cfg = cfg; (cfg := {}); cfg.clear()", 0),
+        ("d = core.config; cfg = d; cfg.clear()", 1),
         ("cfg = cfg.virtuals; cfg.clear()", 1),
         ("cfg = other; cfg.clear()", 0),
         ("del cfg; cfg.clear()", 0),
@@ -183,6 +185,16 @@ def test_comprehension_walrus_binds_in_enclosing_scope() -> None:
     ("source", "expected"),
     [
         ("def f():\n c = core.config\n def g():\n  global c\n  c.x = 1", 0),
+        (
+            "def f():\n global c\n c = core.config\n def g(): global c; c.clear()\n g()",
+            1,
+        ),
+        ("def f():\n c = core.config\n def g(): global c; c.clear()", 0),
+        (
+            "c = core.config\ndef f():\n global c\n c = {}\n def g(): global c; c.clear()",
+            0,
+        ),
+        ("(c := core.config); c.clear()", 0),
         ("def f():\n c = other\n def g(c): c.x = 1", 0),
         (
             (
@@ -204,3 +216,44 @@ def test_comprehension_walrus_binds_in_enclosing_scope() -> None:
 )
 def test_nested_bindings(source: str, expected: int) -> None:
     assert writes_through(ast.parse(source), through_core_config) == expected
+
+
+@pytest.mark.parametrize(
+    "binding",
+    [
+        "(c := {})",
+        "[(c := {}) for x in items]",
+        "[[(c := {}) for x in xs] for xs in items]",
+        "del c",
+        "c, _ = pair",
+        "[_, *c] = items",
+        "import pkg as c",
+        "try: pass\n except E as c: pass",
+        "def c(): pass",
+        "class c: pass",
+        "match item:\n  case [c]: pass",
+        "with manager as c: pass",
+        "c += other",
+    ],
+)
+def test_every_declared_binding_must_preserve_the_alias(binding: str) -> None:
+    tree = ast.parse(
+        f"c = core.config\ndef f():\n global c\n c = c\n {binding}\n c.clear()"
+    )
+    assert writes_through(tree, through_core_config) == 0
+
+
+@pytest.mark.parametrize(
+    ("body", "expected"),
+    [
+        ("(c := c.items); c.clear()", 1),
+        ("[(c := c) for x in items]; c.clear()", 1),
+        ("d = core.config; c = d; c.clear()", 1),
+        ("a = b; b = a; a.clear()", 1),
+        ("b = {}; a = b; a.clear()", 0),
+        ("c = {}; d = c; b = d; a = b; a.clear()", 0),
+    ],
+)
+def test_declared_sources_use_resolved_aliases(body: str, expected: int) -> None:
+    tree = ast.parse(f"a = b = c = core.config\ndef f():\n global a, b, c\n {body}")
+    assert writes_through(tree, through_core_config) == expected

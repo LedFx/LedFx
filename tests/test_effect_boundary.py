@@ -76,6 +76,8 @@ from tests.test_utilities.boundary_scan import (
     V2_PREFIX,
     Through,
     count_violations,
+    declared_globals,
+    declared_nonlocals,
     is_private,
     is_virtual,
     last_name,
@@ -244,11 +246,29 @@ def _count_rules(
     def through(node: ast.expr, aliases: frozenset[str]) -> bool:
         return _through_entry(node, aliases, virtuals)
 
+    scope_globals = declared_globals(scope)
+    dropped_virtuals = (
+        (module_virtuals & scope_globals)
+        | (inherited_virtuals & declared_nonlocals(scope))
+    ) - virtuals
+
+    def entry_source(node: ast.expr, aliases: frozenset[str]) -> bool:
+        # Only a rebinding source can read the old virtual in v = v.entry.
+        return _through_entry(node, aliases, virtuals | dropped_virtuals)
+
     entries = scope_aliases(
-        scope, through, inherited_entries, module_entries, outer_entries
+        scope,
+        through,
+        inherited_entries,
+        module_entries,
+        outer_entries,
+        rebind_from=(dropped_virtuals, entry_source),
     )
     if isinstance(scope, ast.Module):
         module_virtuals, module_entries = virtuals, entries
+    else:
+        module_virtuals = (module_virtuals - scope_globals) | (virtuals & scope_globals)
+        module_entries = (module_entries - scope_globals) | (entries & scope_globals)
     if writes := writes_in_scope(scope, through, entries):
         found["entry-write"] += writes
 
@@ -587,6 +607,53 @@ def scan() -> dict[str, int]:
     ],
 )
 def test_rules(source: str, expected: dict[str, int]) -> None:
+    assert dict(violations(source)) == expected
+
+
+@pytest.mark.parametrize(
+    ("body", "expected"),
+    [
+        ("v = v.entry; v['x'] = 1", {"entry-write": 1}),
+        ("v = v.entry.effects; x = v; x.clear(); v.activate()", {"entry-write": 1}),
+        ("v = devices.get(j); v.entry['x'] = 1", {}),
+        ("v = v.entry; v = other; v['x'] = 1", {}),
+        ("v = v.entry; del v; v['x'] = 1", {}),
+        ("v = v.entry; (v := other); v['x'] = 1", {}),
+        ("v = other; x = v.entry; x.clear()", {}),
+    ],
+)
+def test_declared_virtual_rebinding(body: str, expected: dict[str, int]) -> None:
+    nonlocal_source = "def f():\n v = virtuals.get(i)\n def g():\n  nonlocal v\n"
+    global_source = (
+        "v = virtuals.get(i)\ndef f():\n v = devices.get(j)\n def g():\n  global v\n"
+    )
+    for source in (nonlocal_source, global_source):
+        assert dict(violations(f"{source}  {body}")) == expected
+
+
+@pytest.mark.parametrize(
+    ("source", "expected"),
+    [
+        (
+            "def f():\n global v\n v = virtuals.get(i)\n def g(): global v; v.entry.effect = e",
+            {"entry-write": 1},
+        ),
+        ("def f():\n v = virtuals.get(i)\n def g(): global v; v.entry.effect = e", {}),
+        (
+            "v = virtuals.get(i)\ndef f():\n global v\n v = other\n def g(): global v; v.entry.effect = e",
+            {},
+        ),
+        (
+            "def f():\n global x\n x = virtual.entry\n def g(): global x; x.clear()",
+            {"entry-write": 1},
+        ),
+        (
+            "x = virtual.entry\ndef f():\n global x\n x = other\n def g(): global x; x.clear()",
+            {},
+        ),
+    ],
+)
+def test_nested_globals(source: str, expected: dict[str, int]) -> None:
     assert dict(violations(source)) == expected
 
 
