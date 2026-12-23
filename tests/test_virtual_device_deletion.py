@@ -20,6 +20,7 @@ import json
 import logging
 import threading
 from collections.abc import Mapping, Sequence
+from contextlib import AbstractContextManager, nullcontext
 from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock
 
@@ -54,6 +55,9 @@ class _DummyEvents:
 
     def add_listener(self, callback, event_type):
         self._listeners[event_type] = callback
+
+    def automated(self) -> AbstractContextManager[None]:
+        return nullcontext()
 
 
 class _DummyDevice:

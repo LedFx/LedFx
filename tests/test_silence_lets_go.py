@@ -390,6 +390,44 @@ async def test_what_shows_nothing_new_leaves_the_other_lights_let_go(
     controller.stop_monitoring()
 
 
+@pytest.mark.parametrize("delete", [delete_a_virtual, delete_a_device])
+async def test_deleting_a_light_that_another_one_shows_takes_nothing_back(
+    ledfx: MagicMock, delete: Callable[[MagicMock], Awaitable[None]]
+) -> None:
+    """The effect on the light that stays forgets the deleted one by itself: nobody
+    asked for light, so the playlist still waits for the sound."""
+    ledfx.devices.create(
+        id="other",
+        type="dummy",
+        config={"name": "other", "pixel_count": 4},
+        context=context_of_core(ledfx),
+    )
+    rainbow: Mapping[str, object] = {"type": "rainbow", "config": {}}
+    add_virtual(ledfx, OTHER, "Other", [["other", 0, 3, False]], effect=rainbow)
+    ledfx.config.scenes["party"] = Scene.model_validate(
+        {
+            "name": "party",
+            "virtuals": {"strip": {"type": "blender", "config": {"mask": OTHER}}},
+        }
+    )
+    await start_playlist(ledfx)
+    blender = ledfx.virtuals.get_or_raise(STRIP).active_effect
+    assert blender.config.mask == OTHER
+    controller = await the_music_stops(ledfx)
+    assert controller.shown.lights_let_go
+
+    await delete(ledfx)
+    await settle()
+
+    assert blender.config.mask == ""
+    assert controller.shown.lights_let_go
+    assert not is_sent_to(ledfx)
+    await sound(controller)
+    assert is_sent_to(ledfx)
+    assert (await ledfx.playlists.get_state())["paused"] is False
+    controller.stop_monitoring()
+
+
 @pytest.mark.parametrize("by", ["its time", "its cycle"])
 @pytest.mark.parametrize("let_go", [True, False])
 async def test_a_temporary_effect_that_ends_does_not_end_the_silence(
