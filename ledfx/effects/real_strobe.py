@@ -39,6 +39,23 @@ TRIGGER_HELP = (
     "kick (filtered): kick hits only, ignoring bass notes (about 33 ms later "
     "than kick)"
 )
+# The same for people, in v2's forms.
+_TRIGGER_LABELS = {
+    "volume beat": "Jump in the bass",
+    "tempo beat": "Each beat",
+    "onset": "Any hit",
+    "kick": "Kick",
+    "kick (filtered)": "Kick, without the bass",
+    "snare": "Snare",
+    "hi-hat": "Hi-hat",
+}
+_TRIGGER_LINES = {
+    "volume beat": "When the deepest sounds suddenly get louder.",
+    "tempo beat": "Steady, as LedFx counts it.",
+    "onset": "Each new sound, a note too.",
+    "kick": "In dense music the bassline sets it off too.",
+    "kick (filtered)": "Leaves bass notes out, and comes about 33 ms later.",
+}
 
 
 class Strobe(AudioReactiveEffect, GradientEffect):
@@ -91,11 +108,25 @@ class Strobe(AudioReactiveEffect, GradientEffect):
         )
         # Effects saved before this setting existed keep "volume beat"
         # (the config migration in migrations/real_strobe.py).
-        bass_strobe_trigger: Trigger = Field(
+        bass_strobe_trigger: Annotated[
+            Trigger,
+            InForms(
+                help="What sets off the flash of the whole light.",
+                labels=_TRIGGER_LABELS,
+                choice_help=_TRIGGER_LINES,
+            ),
+        ] = Field(
             "tempo beat",
             description="What fires the bass strobe. " + TRIGGER_HELP,
         )
-        strobe_trigger: Trigger = Field(
+        strobe_trigger: Annotated[
+            Trigger,
+            InForms(
+                help="What sets off the small flashes.",
+                labels=_TRIGGER_LABELS,
+                choice_help=_TRIGGER_LINES,
+            ),
+        ] = Field(
             "onset",
             description="What fires the percussive strobe. " + TRIGGER_HELP,
         )

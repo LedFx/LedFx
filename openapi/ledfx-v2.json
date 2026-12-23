@@ -770,7 +770,19 @@
               "superflux"
             ],
             "title": "Onset method",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-labels": {
+              "complex": "Complex domain",
+              "energy": "Energy",
+              "hfc": "High-frequency content (hfc)",
+              "kl": "Kullback-Leibler",
+              "mkl": "Kullback-Leibler, modified",
+              "phase": "Phase",
+              "specdiff": "Spectral difference",
+              "specflux": "Spectral flux",
+              "superflux": "SuperFlux",
+              "wphase": "Weighted phase (wphase)"
+            }
           },
           "pitch_method": {
             "default": "pyinfft",
@@ -943,7 +955,19 @@
               "superflux"
             ],
             "title": "Onset method",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-labels": {
+              "complex": "Complex domain",
+              "energy": "Energy",
+              "hfc": "High-frequency content (hfc)",
+              "kl": "Kullback-Leibler",
+              "mkl": "Kullback-Leibler, modified",
+              "phase": "Phase",
+              "specdiff": "Spectral difference",
+              "specflux": "Spectral flux",
+              "superflux": "SuperFlux",
+              "wphase": "Weighted phase (wphase)"
+            }
           },
           "pitch_method": {
             "default": "pyinfft",
@@ -1108,7 +1132,19 @@
               "superflux"
             ],
             "title": "Onset method",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-labels": {
+              "complex": "Complex domain",
+              "energy": "Energy",
+              "hfc": "High-frequency content (hfc)",
+              "kl": "Kullback-Leibler",
+              "mkl": "Kullback-Leibler, modified",
+              "phase": "Phase",
+              "specdiff": "Spectral difference",
+              "specflux": "Spectral flux",
+              "superflux": "SuperFlux",
+              "wphase": "Weighted phase (wphase)"
+            }
           },
           "pitch_method": {
             "description": "For effects that show the note that plays. pyinfft is steady, but takes a moment to follow a big jump in the melody. yinfft follows at once, but jumps about more.",
@@ -3138,7 +3174,7 @@
           },
           "white_mode": {
             "default": "None",
-            "description": "White channel handling mode, if RGB leave as None. Commonly written as RGBW or RGBA",
+            "description": "What the white LEDs of an RGBW strip do.",
             "enum": [
               "None",
               "Zero",
@@ -3146,7 +3182,13 @@
               "Accurate"
             ],
             "title": "White mode",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-labels": {
+              "Accurate": "White in place of mixed white",
+              "Brighter": "White on top of the colors",
+              "None": "The strip has no white",
+              "Zero": "White stays off"
+            }
           }
         },
         "required": [
@@ -4073,7 +4115,11 @@
               "UDP"
             ],
             "title": "How LedFx sends to Nanoleaf",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-labels": {
+              "TCP": "TCP",
+              "UDP": "UDP"
+            }
           },
           "udp_port": {
             "default": 60222,
@@ -4393,7 +4439,7 @@
           },
           "send_type": {
             "default": "One_Argument",
-            "description": "One_Argument -> <addr> [R, G, B]; Three_Arguments -> <addr> R G B; Three_Addresses -> <addr> R, <addr+1> G, <addr+2> B; All_To_One -> <addr> [[R, G, B], [R, G, B], [R, G, B]]",
+            "description": "How LedFx packs the colors into OSC messages.",
             "enum": [
               "One_Argument",
               "Three_Arguments",
@@ -4401,7 +4447,19 @@
               "All_To_One"
             ],
             "title": "Send type",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-choice-help": {
+              "All_To_One": "It holds a list of lists: [[R, G, B], [R, G, B], \u2026].",
+              "One_Argument": "The argument is a list: [R, G, B].",
+              "Three_Addresses": "R, G and B go to addresses that follow each other.",
+              "Three_Arguments": "They are R, G and B."
+            },
+            "x-ledfx-labels": {
+              "All_To_One": "One message for all LEDs",
+              "One_Argument": "A message for each LED, one argument",
+              "Three_Addresses": "A message for each color of an LED",
+              "Three_Arguments": "A message for each LED, three arguments"
+            }
           },
           "starting_addr": {
             "default": 0,
@@ -4527,7 +4585,7 @@
           },
           "white_mode": {
             "default": "None",
-            "description": "White channel handling mode, if RGB leave as None. Commonly written as RGBW or RGBA",
+            "description": "What the white LEDs of an RGBW strip do.",
             "enum": [
               "None",
               "Zero",
@@ -4535,7 +4593,13 @@
               "Accurate"
             ],
             "title": "White mode",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-labels": {
+              "Accurate": "White in place of mixed white",
+              "Brighter": "White on top of the colors",
+              "None": "The strip has no white",
+              "Zero": "White stays off"
+            }
           }
         },
         "required": [
@@ -4650,7 +4714,7 @@
           },
           "white_mode": {
             "default": "None",
-            "description": "None for an RGB strip (WS2812B). For an RGBW strip (SK6812), how its white LED is used: Zero leaves it off, Brighter adds it to the colors, Accurate replaces the white in them",
+            "description": "What the white LEDs of an RGBW strip (SK6812) do. A WS2812B strip has none.",
             "enum": [
               "None",
               "Zero",
@@ -4658,7 +4722,13 @@
               "Accurate"
             ],
             "title": "White mode",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-labels": {
+              "Accurate": "White in place of mixed white",
+              "Brighter": "White on top of the colors",
+              "None": "The strip has no white",
+              "Zero": "White stays off"
+            }
           }
         },
         "required": [
@@ -4881,7 +4951,15 @@
               "RGB (HyperHDR)"
             ],
             "title": "UDP packet type",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-labels": {
+              "DNRGB": "DNRGB",
+              "DRGB": "DRGB",
+              "DRGBW": "DRGBW",
+              "RGB (HyperHDR)": "RGB (HyperHDR)",
+              "WARLS": "WARLS",
+              "adaptive_smallest": "Whichever is smallest"
+            }
           }
         },
         "required": [
@@ -4985,7 +5063,12 @@
               "E131"
             ],
             "title": "How LedFx sends to WLED",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-labels": {
+              "DDP": "DDP",
+              "E131": "E1.31",
+              "UDP": "UDP"
+            }
           },
           "timeout": {
             "default": 1,
@@ -5371,7 +5454,7 @@
             "type": "integer"
           },
           "white_mode": {
-            "description": "White channel handling mode, if RGB leave as None. Commonly written as RGBW or RGBA",
+            "description": "What the white LEDs of an RGBW strip do.",
             "enum": [
               "None",
               "Zero",
@@ -5379,7 +5462,13 @@
               "Accurate"
             ],
             "title": "White mode",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-labels": {
+              "Accurate": "White in place of mixed white",
+              "Brighter": "White on top of the colors",
+              "None": "The strip has no white",
+              "Zero": "White stays off"
+            }
           }
         },
         "title": "DeviceConfig_artnet_Partial",
@@ -6333,7 +6422,11 @@
               "UDP"
             ],
             "title": "How LedFx sends to Nanoleaf",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-labels": {
+              "TCP": "TCP",
+              "UDP": "UDP"
+            }
           },
           "udp_port": {
             "description": "port",
@@ -6656,7 +6749,7 @@
             "type": "integer"
           },
           "send_type": {
-            "description": "One_Argument -> <addr> [R, G, B]; Three_Arguments -> <addr> R G B; Three_Addresses -> <addr> R, <addr+1> G, <addr+2> B; All_To_One -> <addr> [[R, G, B], [R, G, B], [R, G, B]]",
+            "description": "How LedFx packs the colors into OSC messages.",
             "enum": [
               "One_Argument",
               "Three_Arguments",
@@ -6664,7 +6757,19 @@
               "All_To_One"
             ],
             "title": "Send type",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-choice-help": {
+              "All_To_One": "It holds a list of lists: [[R, G, B], [R, G, B], \u2026].",
+              "One_Argument": "The argument is a list: [R, G, B].",
+              "Three_Addresses": "R, G and B go to addresses that follow each other.",
+              "Three_Arguments": "They are R, G and B."
+            },
+            "x-ledfx-labels": {
+              "All_To_One": "One message for all LEDs",
+              "One_Argument": "A message for each LED, one argument",
+              "Three_Addresses": "A message for each color of an LED",
+              "Three_Arguments": "A message for each LED, three arguments"
+            }
           },
           "starting_addr": {
             "description": "Starting address/id of the OSC device",
@@ -6788,7 +6893,7 @@
             "type": "integer"
           },
           "white_mode": {
-            "description": "White channel handling mode, if RGB leave as None. Commonly written as RGBW or RGBA",
+            "description": "What the white LEDs of an RGBW strip do.",
             "enum": [
               "None",
               "Zero",
@@ -6796,7 +6901,13 @@
               "Accurate"
             ],
             "title": "White mode",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-labels": {
+              "Accurate": "White in place of mixed white",
+              "Brighter": "White on top of the colors",
+              "None": "The strip has no white",
+              "Zero": "White stays off"
+            }
           }
         },
         "title": "DeviceConfig_rpi_ws281x_Partial",
@@ -6910,7 +7021,7 @@
             "type": "integer"
           },
           "white_mode": {
-            "description": "None for an RGB strip (WS2812B). For an RGBW strip (SK6812), how its white LED is used: Zero leaves it off, Brighter adds it to the colors, Accurate replaces the white in them",
+            "description": "What the white LEDs of an RGBW strip (SK6812) do. A WS2812B strip has none.",
             "enum": [
               "None",
               "Zero",
@@ -6918,7 +7029,13 @@
               "Accurate"
             ],
             "title": "White mode",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-labels": {
+              "Accurate": "White in place of mixed white",
+              "Brighter": "White on top of the colors",
+              "None": "The strip has no white",
+              "Zero": "White stays off"
+            }
           }
         },
         "title": "DeviceConfig_spi_ws281x_Partial",
@@ -7142,7 +7259,15 @@
               "RGB (HyperHDR)"
             ],
             "title": "UDP packet type",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-labels": {
+              "DNRGB": "DNRGB",
+              "DRGB": "DRGB",
+              "DRGBW": "DRGBW",
+              "RGB (HyperHDR)": "RGB (HyperHDR)",
+              "WARLS": "WARLS",
+              "adaptive_smallest": "Whichever is smallest"
+            }
           }
         },
         "title": "DeviceConfig_udp_Partial",
@@ -7246,7 +7371,12 @@
               "E131"
             ],
             "title": "How LedFx sends to WLED",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-labels": {
+              "DDP": "DDP",
+              "E131": "E1.31",
+              "UDP": "UDP"
+            }
           },
           "timeout": {
             "description": "Time between LedFx effect off and WLED effect activate",
@@ -8449,7 +8579,13 @@
               "center"
             ],
             "title": "Align",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-labels": {
+              "center": "From the middle",
+              "invert": "From both ends",
+              "left": "From the start",
+              "right": "From the end"
+            }
           },
           "background_brightness": {
             "description": "How bright the background color is. You see no change while that is black.",
@@ -8693,7 +8829,12 @@
               "even"
             ],
             "title": "Beat skip",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-labels": {
+              "even": "Even beats",
+              "none": "None",
+              "odds": "Odd beats"
+            }
           },
           "blur": {
             "description": "Amount to blur the effect",
@@ -8730,7 +8871,13 @@
               "linear"
             ],
             "title": "Ease method",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-labels": {
+              "ease_in": "Slow at the start",
+              "ease_in_out": "Slow at both ends",
+              "ease_out": "Slow at the end",
+              "linear": "Same speed all the way"
+            }
           },
           "flip": {
             "description": "The effect starts at the other end of the light.",
@@ -8790,7 +8937,12 @@
               "in-out"
             ],
             "title": "Mode",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-labels": {
+              "bounce": "Back and forth",
+              "in-out": "In and out",
+              "wipe": "Wipe"
+            }
           },
           "skip_every": {
             "description": "If skipping beats, skip every",
@@ -8878,7 +9030,14 @@
               "High"
             ],
             "title": "Frequency range",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-labels": {
+              "Bass": "Upper bass",
+              "Beat": "Deep bass",
+              "High": "Highs",
+              "Lows (beat+bass)": "All of the bass",
+              "Mids": "Mids"
+            }
           },
           "gradient": {
             "description": "Color gradient to display",
@@ -8959,13 +9118,21 @@
             "type": "string"
           },
           "background_mode": {
-            "description": "Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black.",
+            "description": "Where the background color shows. You see no change while it is black.",
             "enum": [
               "additive",
               "overwrite"
             ],
             "title": "Background mode",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-choice-help": {
+              "additive": "Mixed into the whole picture.",
+              "overwrite": "Only where the effect draws nothing."
+            },
+            "x-ledfx-labels": {
+              "additive": "Added to the picture",
+              "overwrite": "Behind the picture"
+            }
           },
           "blur": {
             "description": "Amount to blur the effect",
@@ -8994,7 +9161,12 @@
               "Fill"
             ],
             "title": "Draw",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-labels": {
+              "Fill": "Filled",
+              "Lines": "Lines",
+              "Points": "Points"
+            }
           },
           "dump": {
             "description": "dump image",
@@ -9026,7 +9198,14 @@
               "High"
             ],
             "title": "Frequency range",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-labels": {
+              "Bass": "Upper bass",
+              "Beat": "Deep bass",
+              "High": "Highs",
+              "Lows (beat+bass)": "All of the bass",
+              "Mids": "Mids"
+            }
           },
           "grad_power": {
             "description": "Use gradient in power dimension instead of time",
@@ -9156,7 +9335,11 @@
               "2d tile"
             ],
             "title": "Background stretch",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-labels": {
+              "2d full": "Stretched to fit",
+              "2d tile": "Repeated as tiles"
+            }
           },
           "blur": {
             "description": "Amount to blur the effect",
@@ -9196,7 +9379,11 @@
               "2d tile"
             ],
             "title": "Foreground stretch",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-labels": {
+              "2d full": "Stretched to fit",
+              "2d tile": "Repeated as tiles"
+            }
           },
           "invert_mask": {
             "description": "Switch Foreground and Background",
@@ -9224,7 +9411,11 @@
               "2d tile"
             ],
             "title": "Mask stretch",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-labels": {
+              "2d full": "Stretched to fit",
+              "2d tile": "Repeated as tiles"
+            }
           },
           "mirror": {
             "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle.",
@@ -9486,13 +9677,21 @@
             "type": "string"
           },
           "background_mode": {
-            "description": "Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black.",
+            "description": "Where the background color shows. You see no change while it is black.",
             "enum": [
               "additive",
               "overwrite"
             ],
             "title": "Background mode",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-choice-help": {
+              "additive": "Mixed into the whole picture.",
+              "overwrite": "Only where the effect draws nothing."
+            },
+            "x-ledfx-labels": {
+              "additive": "Added to the picture",
+              "overwrite": "Behind the picture"
+            }
           },
           "blur": {
             "description": "Amount to blur the effect",
@@ -9701,7 +9900,11 @@
               "overwrite"
             ],
             "title": "Background mode",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-labels": {
+              "additive": "Added to the picture",
+              "overwrite": "Behind the picture"
+            }
           },
           "blur": {
             "description": "Amount to blur the effect",
@@ -9759,7 +9962,14 @@
               "High"
             ],
             "title": "Frequency range",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-labels": {
+              "Bass": "Upper bass",
+              "Beat": "Deep bass",
+              "High": "Highs",
+              "Lows (beat+bass)": "All of the bass",
+              "Mids": "Mids"
+            }
           },
           "gradient": {
             "description": "Color gradient to display",
@@ -10020,13 +10230,21 @@
             "type": "string"
           },
           "background_mode": {
-            "description": "Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black.",
+            "description": "Where the background color shows. You see no change while it is black.",
             "enum": [
               "additive",
               "overwrite"
             ],
             "title": "Background mode",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-choice-help": {
+              "additive": "Mixed into the whole picture.",
+              "overwrite": "Only where the effect draws nothing."
+            },
+            "x-ledfx-labels": {
+              "additive": "Added to the picture",
+              "overwrite": "Behind the picture"
+            }
           },
           "blur": {
             "description": "Amount to blur the effect",
@@ -10339,7 +10557,11 @@
               "overlap"
             ],
             "title": "Mixing mode",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-labels": {
+              "additive": "The colors add up",
+              "overlap": "The higher covers the lower"
+            }
           },
           "sensitivity": {
             "description": "Responsiveness to changes in sound",
@@ -10489,7 +10711,13 @@
               "center"
             ],
             "title": "Align",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-labels": {
+              "center": "From the middle",
+              "invert": "From both ends",
+              "left": "From the start",
+              "right": "From the end"
+            }
           },
           "background_brightness": {
             "description": "How bright the background color is. You see no change while that is black.",
@@ -10607,13 +10835,21 @@
             "type": "string"
           },
           "background_mode": {
-            "description": "Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black.",
+            "description": "Where the background color shows. You see no change while it is black.",
             "enum": [
               "additive",
               "overwrite"
             ],
             "title": "Background mode",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-choice-help": {
+              "additive": "Mixed into the whole picture.",
+              "overwrite": "Only where the effect draws nothing."
+            },
+            "x-ledfx-labels": {
+              "additive": "Added to the picture",
+              "overwrite": "Behind the picture"
+            }
           },
           "bands": {
             "description": "Number of freq bands",
@@ -10681,7 +10917,14 @@
               "High"
             ],
             "title": "Frequency range",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-labels": {
+              "Bass": "Upper bass",
+              "Beat": "Deep bass",
+              "High": "Highs",
+              "Lows (beat+bass)": "All of the bass",
+              "Mids": "Mids"
+            }
           },
           "gradient": {
             "description": "Color gradient to display",
@@ -10754,7 +10997,7 @@
             "type": "integer"
           },
           "power_gradient": {
-            "description": "Color bars by power level: various algorithms",
+            "description": "How each bar gets its color from the gradient.",
             "enum": [
               "Off",
               "Solid",
@@ -10762,7 +11005,13 @@
               "Stretch"
             ],
             "title": "Power gradient",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-labels": {
+              "Off": "By its place",
+              "Progressive": "Along the whole height",
+              "Solid": "By how loud the bar is",
+              "Stretch": "Along each bar"
+            }
           },
           "ring": {
             "description": "Why be so square?",
@@ -10980,7 +11229,14 @@
               "High"
             ],
             "title": "Frequency range",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-labels": {
+              "Bass": "Upper bass",
+              "Beat": "Deep bass",
+              "High": "Highs",
+              "Lows (beat+bass)": "All of the bass",
+              "Mids": "Mids"
+            }
           },
           "gradient": {
             "description": "Color gradient to display",
@@ -11194,13 +11450,21 @@
             "type": "string"
           },
           "background_mode": {
-            "description": "Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black.",
+            "description": "Where the background color shows. You see no change while it is black.",
             "enum": [
               "additive",
               "overwrite"
             ],
             "title": "Background mode",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-choice-help": {
+              "additive": "Mixed into the whole picture.",
+              "overwrite": "Only where the effect draws nothing."
+            },
+            "x-ledfx-labels": {
+              "additive": "Added to the picture",
+              "overwrite": "Behind the picture"
+            }
           },
           "blur": {
             "description": "Amount to blur the effect",
@@ -11336,13 +11600,21 @@
             "type": "string"
           },
           "background_mode": {
-            "description": "Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black.",
+            "description": "Where the background color shows. You see no change while it is black.",
             "enum": [
               "additive",
               "overwrite"
             ],
             "title": "Background mode",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-choice-help": {
+              "additive": "Mixed into the whole picture.",
+              "overwrite": "Only where the effect draws nothing."
+            },
+            "x-ledfx-labels": {
+              "additive": "Added to the picture",
+              "overwrite": "Behind the picture"
+            }
           },
           "blur": {
             "description": "Amount to blur the effect",
@@ -11432,13 +11704,21 @@
             "type": "string"
           },
           "background_mode": {
-            "description": "Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black.",
+            "description": "Where the background color shows. You see no change while it is black.",
             "enum": [
               "additive",
               "overwrite"
             ],
             "title": "Background mode",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-choice-help": {
+              "additive": "Mixed into the whole picture.",
+              "overwrite": "Only where the effect draws nothing."
+            },
+            "x-ledfx-labels": {
+              "additive": "Added to the picture",
+              "overwrite": "Behind the picture"
+            }
           },
           "base_game_speed": {
             "description": "Base number of steps per second to run",
@@ -11501,7 +11781,14 @@
               "High"
             ],
             "title": "Frequency range",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-labels": {
+              "Bass": "Upper bass",
+              "Beat": "Deep bass",
+              "High": "Highs",
+              "Lows (beat+bass)": "All of the bass",
+              "Mids": "Mids"
+            }
           },
           "health_check_interval": {
             "description": "Number of seconds between health checks",
@@ -11519,7 +11806,13 @@
               "None"
             ],
             "title": "Health checks",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-labels": {
+              "All": "Both",
+              "Dead": "When nothing moves any more",
+              "None": "None",
+              "Oscillating": "When it repeats itself"
+            }
           },
           "impulse_decay": {
             "description": "Decay filter applied to the life generation impulse",
@@ -11577,13 +11870,21 @@
             "type": "string"
           },
           "background_mode": {
-            "description": "Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black.",
+            "description": "Where the background color shows. You see no change while it is black.",
             "enum": [
               "additive",
               "overwrite"
             ],
             "title": "Background mode",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-choice-help": {
+              "additive": "Mixed into the whole picture.",
+              "overwrite": "Only where the effect draws nothing."
+            },
+            "x-ledfx-labels": {
+              "additive": "Added to the picture",
+              "overwrite": "Behind the picture"
+            }
           },
           "blur": {
             "description": "Amount to blur the effect",
@@ -11649,7 +11950,7 @@
             "type": "boolean"
           },
           "resize_method": {
-            "description": "What strategy to use when resizing GIF",
+            "description": "How the picture is fitted to the light. The slower ones look smoother.",
             "enum": [
               "Fastest",
               "Fast",
@@ -11657,7 +11958,13 @@
               "Slowest"
             ],
             "title": "Resize method",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-labels": {
+              "Fast": "Fast",
+              "Fastest": "Fastest",
+              "Slow": "Slow",
+              "Slowest": "Slowest"
+            }
           },
           "rotate": {
             "description": "90 Degree rotations",
@@ -11899,7 +12206,11 @@
               "breath"
             ],
             "title": "Modulation effect",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-labels": {
+              "breath": "Longer and shorter",
+              "sine": "Wave"
+            }
           },
           "modulation_speed": {
             "description": "Animation speed",
@@ -12058,13 +12369,21 @@
             "type": "string"
           },
           "background_mode": {
-            "description": "Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black.",
+            "description": "Where the background color shows. You see no change while it is black.",
             "enum": [
               "additive",
               "overwrite"
             ],
             "title": "Background mode",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-choice-help": {
+              "additive": "Mixed into the whole picture.",
+              "overwrite": "Only where the effect draws nothing."
+            },
+            "x-ledfx-labels": {
+              "additive": "Added to the picture",
+              "overwrite": "Behind the picture"
+            }
           },
           "bilinear": {
             "description": "default NEAREST, use BILINEAR for smoother scaling, expensive on runtime takes a few ms",
@@ -12125,7 +12444,14 @@
               "High"
             ],
             "title": "Frequency range",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-labels": {
+              "Bass": "Upper bass",
+              "Beat": "Deep bass",
+              "High": "Highs",
+              "Lows (beat+bass)": "All of the bass",
+              "Mids": "Mids"
+            }
           },
           "image_source": {
             "description": "What the light shows.",
@@ -12207,13 +12533,21 @@
             "type": "string"
           },
           "background_mode": {
-            "description": "Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black.",
+            "description": "Where the background color shows. You see no change while it is black.",
             "enum": [
               "additive",
               "overwrite"
             ],
             "title": "Background mode",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-choice-help": {
+              "additive": "Mixed into the whole picture.",
+              "overwrite": "Only where the effect draws nothing."
+            },
+            "x-ledfx-labels": {
+              "additive": "Added to the picture",
+              "overwrite": "Behind the picture"
+            }
           },
           "beat_frames": {
             "description": "Frame index to interpolate beats between",
@@ -12329,7 +12663,7 @@
             "type": "boolean"
           },
           "resize_method": {
-            "description": "What strategy to use when resizing GIF",
+            "description": "How the picture is fitted to the light. The slower ones look smoother.",
             "enum": [
               "Fastest",
               "Fast",
@@ -12337,7 +12671,13 @@
               "Slowest"
             ],
             "title": "Resize method",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-labels": {
+              "Fast": "Fast",
+              "Fastest": "Fastest",
+              "Slow": "Slow",
+              "Slowest": "Slowest"
+            }
           },
           "rotate": {
             "description": "90 Degree rotations",
@@ -12557,7 +12897,14 @@
               "High"
             ],
             "title": "Frequency range",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-labels": {
+              "Bass": "Upper bass",
+              "Beat": "Deep bass",
+              "High": "Highs",
+              "Lows (beat+bass)": "All of the bass",
+              "Mids": "Mids"
+            }
           },
           "gradient": {
             "description": "Color gradient to display",
@@ -13155,7 +13502,13 @@
               "linear"
             ],
             "title": "Ease method",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-labels": {
+              "ease_in": "Slow at the start",
+              "ease_in_out": "Slow at both ends",
+              "ease_out": "Slow at the end",
+              "linear": "Same speed all the way"
+            }
           },
           "flip": {
             "description": "The effect starts at the other end of the light.",
@@ -13203,13 +13556,17 @@
             "type": "boolean"
           },
           "mode": {
-            "description": "Choose from different animations",
+            "description": "Where each new color comes in.",
             "enum": [
               "cascade",
               "wipe"
             ],
             "title": "Mode",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-labels": {
+              "cascade": "Always from the start",
+              "wipe": "From each end in turn"
+            }
           }
         },
         "title": "EffectConfig_multi_bar",
@@ -13243,13 +13600,21 @@
             "type": "string"
           },
           "background_mode": {
-            "description": "Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black.",
+            "description": "Where the background color shows. You see no change while it is black.",
             "enum": [
               "additive",
               "overwrite"
             ],
             "title": "Background mode",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-choice-help": {
+              "additive": "Mixed into the whole picture.",
+              "overwrite": "Only where the effect draws nothing."
+            },
+            "x-ledfx-labels": {
+              "additive": "Added to the picture",
+              "overwrite": "Behind the picture"
+            }
           },
           "blur": {
             "description": "Amount to blur the effect",
@@ -13421,13 +13786,21 @@
             "type": "string"
           },
           "background_mode": {
-            "description": "Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black.",
+            "description": "Where the background color shows. You see no change while it is black.",
             "enum": [
               "additive",
               "overwrite"
             ],
             "title": "Background mode",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-choice-help": {
+              "additive": "Mixed into the whole picture.",
+              "overwrite": "Only where the effect draws nothing."
+            },
+            "x-ledfx-labels": {
+              "additive": "Added to the picture",
+              "overwrite": "Behind the picture"
+            }
           },
           "blur": {
             "description": "Amount to blur the effect",
@@ -13572,14 +13945,19 @@
             "type": "boolean"
           },
           "resize_method": {
-            "description": "What aliasing strategy to use when manipulating text elements",
+            "description": "How the words are turned and sized. The slower ones look smoother.",
             "enum": [
               "Fastest",
               "Fast",
               "Slow"
             ],
             "title": "Resize method",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-labels": {
+              "Fast": "Fast",
+              "Fastest": "Fastest",
+              "Slow": "Slow"
+            }
           },
           "rotate": {
             "description": "90 Degree rotations",
@@ -13589,13 +13967,17 @@
             "type": "integer"
           },
           "scroll_direction": {
-            "description": "Which way Side Scroll moves the text",
+            "description": "Which way Side scroll moves the text.",
             "enum": [
               "Right to Left",
               "Left to Right"
             ],
             "title": "Scroll direction",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-labels": {
+              "Left to Right": "Left to right",
+              "Right to Left": "Right to left"
+            }
           },
           "speed_option_1": {
             "description": "general speed slider for text effects",
@@ -13622,7 +14004,7 @@
             "type": "string"
           },
           "text_effect": {
-            "description": "Text effect to apply to configuration",
+            "description": "How the words move.",
             "enum": [
               "Side Scroll",
               "Spokes",
@@ -13632,7 +14014,21 @@
               "Fade"
             ],
             "title": "Text effect",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-choice-help": {
+              "Carousel": "The same as Wave for now.",
+              "Fade": "The same as Wave for now.",
+              "Pulse": "The same as Wave for now.",
+              "Wave": "Each word drifts, and turns and grows with the sound."
+            },
+            "x-ledfx-labels": {
+              "Carousel": "Carousel",
+              "Fade": "Fade",
+              "Pulse": "Pulse",
+              "Side Scroll": "Side scroll",
+              "Spokes": "Spokes",
+              "Wave": "Wave"
+            }
           },
           "use_gradient": {
             "description": "Use gradient for word colors",
@@ -13655,7 +14051,13 @@
               "Time (HH:MM:SS)"
             ],
             "title": "Value source",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-labels": {
+              "BPM": "BPM",
+              "BPM Confidence": "How sure LedFx is of the BPM",
+              "Time (HH:MM)": "Time (hours, minutes)",
+              "Time (HH:MM:SS)": "Time (hours, minutes, seconds)"
+            }
           },
           "whole_digits": {
             "description": "Number of digits to reserve before decimal point (for stable text size)",
@@ -13902,13 +14304,21 @@
             "type": "string"
           },
           "background_mode": {
-            "description": "Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black.",
+            "description": "Where the background color shows. You see no change while it is black.",
             "enum": [
               "additive",
               "overwrite"
             ],
             "title": "Background mode",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-choice-help": {
+              "additive": "Mixed into the whole picture.",
+              "overwrite": "Only where the effect draws nothing."
+            },
+            "x-ledfx-labels": {
+              "additive": "Added to the picture",
+              "overwrite": "Behind the picture"
+            }
           },
           "blur": {
             "description": "Amount to blur the effect",
@@ -13973,7 +14383,14 @@
               "High"
             ],
             "title": "Frequency range",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-labels": {
+              "Bass": "Upper bass",
+              "Beat": "Deep bass",
+              "High": "Highs",
+              "Lows (beat+bass)": "All of the bass",
+              "Mids": "Mids"
+            }
           },
           "gradient": {
             "description": "Color gradient to display",
@@ -14080,13 +14497,21 @@
             "type": "string"
           },
           "background_mode": {
-            "description": "Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black.",
+            "description": "Where the background color shows. You see no change while it is black.",
             "enum": [
               "additive",
               "overwrite"
             ],
             "title": "Background mode",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-choice-help": {
+              "additive": "Mixed into the whole picture.",
+              "overwrite": "Only where the effect draws nothing."
+            },
+            "x-ledfx-labels": {
+              "additive": "Added to the picture",
+              "overwrite": "Behind the picture"
+            }
           },
           "blur": {
             "description": "Amount to blur the effect",
@@ -14137,7 +14562,14 @@
               "High"
             ],
             "title": "Frequency range",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-labels": {
+              "Bass": "Upper bass",
+              "Beat": "Deep bass",
+              "High": "Highs",
+              "Lows (beat+bass)": "All of the bass",
+              "Mids": "Mids"
+            }
           },
           "gradient": {
             "description": "Color gradient to display",
@@ -14373,13 +14805,21 @@
             "type": "string"
           },
           "background_mode": {
-            "description": "Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black.",
+            "description": "Where the background color shows. You see no change while it is black.",
             "enum": [
               "additive",
               "overwrite"
             ],
             "title": "Background mode",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-choice-help": {
+              "additive": "Mixed into the whole picture.",
+              "overwrite": "Only where the effect draws nothing."
+            },
+            "x-ledfx-labels": {
+              "additive": "Added to the picture",
+              "overwrite": "Behind the picture"
+            }
           },
           "blur": {
             "description": "Amount to blur the effect",
@@ -14437,7 +14877,14 @@
               "High"
             ],
             "title": "Frequency range",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-labels": {
+              "Bass": "Upper bass",
+              "Beat": "Deep bass",
+              "High": "Highs",
+              "Lows (beat+bass)": "All of the bass",
+              "Mids": "Mids"
+            }
           },
           "mirror": {
             "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle.",
@@ -14618,7 +15065,13 @@
               "Highs"
             ],
             "title": "Pulse strip",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-labels": {
+              "Highs": "Highs",
+              "Lows": "Lows",
+              "Mids": "Mids",
+              "Off": "Off"
+            }
           },
           "raindrop_animation": {
             "description": "Droplet animation style",
@@ -14628,7 +15081,12 @@
               "Ripple"
             ],
             "title": "Raindrop animation",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-labels": {
+              "Blob": "Blob",
+              "Laser": "Laser",
+              "Ripple": "Ripple"
+            }
           }
         },
         "title": "EffectConfig_rain",
@@ -14837,7 +15295,7 @@
             "type": "number"
           },
           "bass_strobe_trigger": {
-            "description": "What fires the bass strobe. volume beat: a jump in the loudness of the lowest melbank bands; tempo beat: the beat tracker's beats, steady on the tempo; onset: any new note or hit; kick, snare, hi-hat: that drum's hits (on dense music the bassline also fires kick); kick (filtered): kick hits only, ignoring bass notes (about 33 ms later than kick)",
+            "description": "What sets off the flash of the whole light.",
             "enum": [
               "volume beat",
               "tempo beat",
@@ -14848,7 +15306,23 @@
               "hi-hat"
             ],
             "title": "Bass strobe trigger",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-choice-help": {
+              "kick": "In dense music the bassline sets it off too.",
+              "kick (filtered)": "Leaves bass notes out, and comes about 33 ms later.",
+              "onset": "Each new sound, a note too.",
+              "tempo beat": "Steady, as LedFx counts it.",
+              "volume beat": "When the deepest sounds suddenly get louder."
+            },
+            "x-ledfx-labels": {
+              "hi-hat": "Hi-hat",
+              "kick": "Kick",
+              "kick (filtered)": "Kick, without the bass",
+              "onset": "Any hit",
+              "snare": "Snare",
+              "tempo beat": "Each beat",
+              "volume beat": "Jump in the bass"
+            }
           },
           "blur": {
             "description": "Amount to blur the effect",
@@ -14942,7 +15416,7 @@
             "type": "number"
           },
           "strobe_trigger": {
-            "description": "What fires the percussive strobe. volume beat: a jump in the loudness of the lowest melbank bands; tempo beat: the beat tracker's beats, steady on the tempo; onset: any new note or hit; kick, snare, hi-hat: that drum's hits (on dense music the bassline also fires kick); kick (filtered): kick hits only, ignoring bass notes (about 33 ms later than kick)",
+            "description": "What sets off the small flashes.",
             "enum": [
               "volume beat",
               "tempo beat",
@@ -14953,7 +15427,23 @@
               "hi-hat"
             ],
             "title": "Strobe trigger",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-choice-help": {
+              "kick": "In dense music the bassline sets it off too.",
+              "kick (filtered)": "Leaves bass notes out, and comes about 33 ms later.",
+              "onset": "Each new sound, a note too.",
+              "tempo beat": "Steady, as LedFx counts it.",
+              "volume beat": "When the deepest sounds suddenly get louder."
+            },
+            "x-ledfx-labels": {
+              "hi-hat": "Hi-hat",
+              "kick": "Kick",
+              "kick (filtered)": "Kick, without the bass",
+              "onset": "Any hit",
+              "snare": "Snare",
+              "tempo beat": "Each beat",
+              "volume beat": "Jump in the bass"
+            }
           },
           "strobe_width": {
             "description": "Percussive strobe width, in pixels",
@@ -15050,7 +15540,14 @@
               "High"
             ],
             "title": "Frequency range",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-labels": {
+              "Bass": "Upper bass",
+              "Beat": "Deep bass",
+              "High": "Highs",
+              "Lows (beat+bass)": "All of the bass",
+              "Mids": "Mids"
+            }
           },
           "full_grad": {
             "description": "spread the gradient colors across the scan",
@@ -15109,7 +15606,11 @@
               "breath"
             ],
             "title": "Modulation effect",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-labels": {
+              "breath": "Longer and shorter",
+              "sine": "Wave"
+            }
           },
           "modulation_speed": {
             "description": "Animation speed",
@@ -15225,7 +15726,14 @@
               "High"
             ],
             "title": "Frequency range",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-labels": {
+              "Bass": "Upper bass",
+              "Beat": "Deep bass",
+              "High": "Highs",
+              "Lows (beat+bass)": "All of the bass",
+              "Mids": "Mids"
+            }
           },
           "gradient": {
             "description": "Color gradient to display",
@@ -15465,7 +15973,11 @@
               "Melbank"
             ],
             "title": "Input source",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-labels": {
+              "Melbank": "Average of each third of the bands",
+              "Power": "Power of the lows, mids and highs"
+            }
           },
           "mirror": {
             "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle.",
@@ -15774,7 +16286,11 @@
               "breath"
             ],
             "title": "Modulation effect",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-labels": {
+              "breath": "Longer and shorter",
+              "sine": "Wave"
+            }
           },
           "modulation_speed": {
             "description": "Animation speed",
@@ -15822,13 +16338,21 @@
             "type": "string"
           },
           "background_mode": {
-            "description": "Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black.",
+            "description": "Where the background color shows. You see no change while it is black.",
             "enum": [
               "additive",
               "overwrite"
             ],
             "title": "Background mode",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-choice-help": {
+              "additive": "Mixed into the whole picture.",
+              "overwrite": "Only where the effect draws nothing."
+            },
+            "x-ledfx-labels": {
+              "additive": "Added to the picture",
+              "overwrite": "Behind the picture"
+            }
           },
           "blur": {
             "description": "Amount to blur the effect",
@@ -15988,13 +16512,21 @@
             "type": "string"
           },
           "background_mode": {
-            "description": "Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black.",
+            "description": "Where the background color shows. You see no change while it is black.",
             "enum": [
               "additive",
               "overwrite"
             ],
             "title": "Background mode",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-choice-help": {
+              "additive": "Mixed into the whole picture.",
+              "overwrite": "Only where the effect draws nothing."
+            },
+            "x-ledfx-labels": {
+              "additive": "Added to the picture",
+              "overwrite": "Behind the picture"
+            }
           },
           "blur": {
             "description": "Amount to blur the effect",
@@ -16052,7 +16584,14 @@
               "High"
             ],
             "title": "Frequency range",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-labels": {
+              "Bass": "Upper bass",
+              "Beat": "Deep bass",
+              "High": "Highs",
+              "Lows (beat+bass)": "All of the bass",
+              "Mids": "Mids"
+            }
           },
           "gradient": {
             "description": "Color gradient to display",
@@ -16454,10 +16993,18 @@
               "1/32 (\u2299\u2583\u2299 )"
             ],
             "title": "Strobe frequency",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-labels": {
+              "1/1 (.,. )": "1",
+              "1/16 (\u25c9\ufe4f\u25c9 )": "16",
+              "1/2 (.-. )": "2",
+              "1/32 (\u2299\u2583\u2299 )": "32",
+              "1/4 (.o. )": "4",
+              "1/8 (\u25c9\u25e1\u25c9 )": "8"
+            }
           },
           "strobe_pattern": {
-            "description": "When to fire (*) or skip (.) the strobe (Note that beat 1 is arbitrary)",
+            "description": "On which beats of four it flashes. LedFx can't hear which beat is the first of a bar, so try another if it is off.",
             "enum": [
               "****",
               "*.*.",
@@ -16466,7 +17013,14 @@
               "...*"
             ],
             "title": "Strobe pattern",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-labels": {
+              "****": "Every beat",
+              "*.*.": "The first and the third",
+              "*...": "The first",
+              ".*.*": "The second and the fourth",
+              "...*": "The fourth"
+            }
           }
         },
         "title": "EffectConfig_strobe",
@@ -16505,13 +17059,21 @@
             "type": "string"
           },
           "background_mode": {
-            "description": "Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black.",
+            "description": "Where the background color shows. You see no change while it is black.",
             "enum": [
               "additive",
               "overwrite"
             ],
             "title": "Background mode",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-choice-help": {
+              "additive": "Mixed into the whole picture.",
+              "overwrite": "Only where the effect draws nothing."
+            },
+            "x-ledfx-labels": {
+              "additive": "Added to the picture",
+              "overwrite": "Behind the picture"
+            }
           },
           "blur": {
             "description": "Amount to blur the effect",
@@ -16644,14 +17206,19 @@
             "type": "boolean"
           },
           "resize_method": {
-            "description": "What aliasing strategy to use when manipulating text elements",
+            "description": "How the words are turned and sized. The slower ones look smoother.",
             "enum": [
               "Fastest",
               "Fast",
               "Slow"
             ],
             "title": "Resize method",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-labels": {
+              "Fast": "Fast",
+              "Fastest": "Fastest",
+              "Slow": "Slow"
+            }
           },
           "rotate": {
             "description": "90 Degree rotations",
@@ -16661,13 +17228,17 @@
             "type": "integer"
           },
           "scroll_direction": {
-            "description": "Which way Side Scroll moves the text",
+            "description": "Which way Side scroll moves the text.",
             "enum": [
               "Right to Left",
               "Left to Right"
             ],
             "title": "Scroll direction",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-labels": {
+              "Left to Right": "Left to right",
+              "Right to Left": "Right to left"
+            }
           },
           "speed_option_1": {
             "description": "general speed slider for text effects",
@@ -16694,7 +17265,7 @@
             "type": "string"
           },
           "text_effect": {
-            "description": "Text effect to apply to configuration",
+            "description": "How the words move.",
             "enum": [
               "Side Scroll",
               "Spokes",
@@ -16704,7 +17275,21 @@
               "Fade"
             ],
             "title": "Text effect",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-choice-help": {
+              "Carousel": "The same as Wave for now.",
+              "Fade": "The same as Wave for now.",
+              "Pulse": "The same as Wave for now.",
+              "Wave": "Each word drifts, and turns and grows with the sound."
+            },
+            "x-ledfx-labels": {
+              "Carousel": "Carousel",
+              "Fade": "Fade",
+              "Pulse": "Pulse",
+              "Side Scroll": "Side scroll",
+              "Spokes": "Spokes",
+              "Wave": "Wave"
+            }
           },
           "use_gradient": {
             "description": "Use gradient for word colors",
@@ -16802,7 +17387,14 @@
               "High"
             ],
             "title": "Frequency range",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-labels": {
+              "Bass": "Upper bass",
+              "Beat": "Deep bass",
+              "High": "Highs",
+              "Lows (beat+bass)": "All of the bass",
+              "Mids": "Mids"
+            }
           },
           "gradient": {
             "description": "Color gradient to display",
@@ -17144,13 +17736,21 @@
             "type": "string"
           },
           "background_mode": {
-            "description": "Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black.",
+            "description": "Where the background color shows. You see no change while it is black.",
             "enum": [
               "additive",
               "overwrite"
             ],
             "title": "Background mode",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-choice-help": {
+              "additive": "Mixed into the whole picture.",
+              "overwrite": "Only where the effect draws nothing."
+            },
+            "x-ledfx-labels": {
+              "additive": "Added to the picture",
+              "overwrite": "Behind the picture"
+            }
           },
           "bands": {
             "description": "Number of frequency bands",
@@ -29136,7 +29736,16 @@
               "scott_mel"
             ],
             "title": "Spacing of the bands",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-labels": {
+              "bark": "Bark scale",
+              "htk": "Mel scale (HTK)",
+              "matt_mel": "Mel scale (Matt)",
+              "mel": "Mel scale (Slaney)",
+              "scott": "Mel matrix (Scott)",
+              "scott_mel": "Mel scale (Scott)",
+              "triangle": "Mel scale (triangles)"
+            }
           },
           "max_frequencies": {
             "default": [
@@ -29224,7 +29833,16 @@
               "scott_mel"
             ],
             "title": "Spacing of the bands",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-labels": {
+              "bark": "Bark scale",
+              "htk": "Mel scale (HTK)",
+              "matt_mel": "Mel scale (Matt)",
+              "mel": "Mel scale (Slaney)",
+              "scott": "Mel matrix (Scott)",
+              "scott_mel": "Mel scale (Scott)",
+              "triangle": "Mel scale (triangles)"
+            }
           },
           "max_frequencies": {
             "items": {
@@ -29309,7 +29927,16 @@
               "scott_mel"
             ],
             "title": "Spacing of the bands",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-labels": {
+              "bark": "Bark scale",
+              "htk": "Mel scale (HTK)",
+              "matt_mel": "Mel scale (Matt)",
+              "mel": "Mel scale (Slaney)",
+              "scott": "Mel matrix (Scott)",
+              "scott_mel": "Mel scale (Scott)",
+              "triangle": "Mel scale (triangles)"
+            }
           },
           "max_frequencies": {
             "items": {
@@ -29797,7 +30424,12 @@
               "led_max"
             ],
             "title": "Variant",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-labels": {
+              "led_max": "Strongest",
+              "led_punchy": "Stronger",
+              "led_safe": "As on the cover"
+            }
           },
           "virtual_ids": {
             "anyOf": [
@@ -30887,7 +31519,11 @@
               "shuffle"
             ],
             "title": "Mode",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-labels": {
+              "sequence": "In order",
+              "shuffle": "Shuffled"
+            }
           },
           "name": {
             "title": "Name",
@@ -30969,7 +31605,11 @@
               "shuffle"
             ],
             "title": "Mode",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-labels": {
+              "sequence": "In order",
+              "shuffle": "Shuffled"
+            }
           },
           "name": {
             "maxLength": 128,
@@ -31351,7 +31991,11 @@
               "shuffle"
             ],
             "title": "Mode",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-labels": {
+              "sequence": "In order",
+              "shuffle": "Shuffled"
+            }
           },
           "name": {
             "maxLength": 128,
@@ -31423,7 +32067,11 @@
               "shuffle"
             ],
             "title": "Mode",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-labels": {
+              "sequence": "In order",
+              "shuffle": "Shuffled"
+            }
           },
           "name": {
             "maxLength": 128,
@@ -38321,7 +38969,24 @@
               "None"
             ],
             "title": "Transition mode",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-choice-help": {
+              "Dissolve": "LED by LED, in random order.",
+              "Iris": "Opens from the middle.",
+              "None": "The new one is there at once.",
+              "Push": "The old one moves out as the new one moves in.",
+              "Slide": "The new one covers the old one from one end."
+            },
+            "x-ledfx-labels": {
+              "Add": "Crossfade",
+              "Dissolve": "Dissolve",
+              "Iris": "Iris",
+              "None": "None",
+              "Push": "Push",
+              "Slide": "Slide",
+              "Through Black": "Through black",
+              "Through White": "Through white"
+            }
           },
           "transition_time": {
             "description": "How many seconds the change from one effect to the next takes.",
@@ -38434,7 +39099,24 @@
               "None"
             ],
             "title": "Transition mode",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-choice-help": {
+              "Dissolve": "LED by LED, in random order.",
+              "Iris": "Opens from the middle.",
+              "None": "The new one is there at once.",
+              "Push": "The old one moves out as the new one moves in.",
+              "Slide": "The new one covers the old one from one end."
+            },
+            "x-ledfx-labels": {
+              "Add": "Crossfade",
+              "Dissolve": "Dissolve",
+              "Iris": "Iris",
+              "None": "None",
+              "Push": "Push",
+              "Slide": "Slide",
+              "Through Black": "Through black",
+              "Through White": "Through white"
+            }
           },
           "transition_time": {
             "description": "How many seconds the change from one effect to the next takes.",
@@ -38548,7 +39230,24 @@
               "None"
             ],
             "title": "Transition mode",
-            "type": "string"
+            "type": "string",
+            "x-ledfx-choice-help": {
+              "Dissolve": "LED by LED, in random order.",
+              "Iris": "Opens from the middle.",
+              "None": "The new one is there at once.",
+              "Push": "The old one moves out as the new one moves in.",
+              "Slide": "The new one covers the old one from one end."
+            },
+            "x-ledfx-labels": {
+              "Add": "Crossfade",
+              "Dissolve": "Dissolve",
+              "Iris": "Iris",
+              "None": "None",
+              "Push": "Push",
+              "Slide": "Slide",
+              "Through Black": "Through black",
+              "Through White": "Through white"
+            }
           },
           "transition_time": {
             "default": 0.4,

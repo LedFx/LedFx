@@ -1,9 +1,9 @@
-from typing import ClassVar, Literal
+from typing import Annotated, ClassVar, Literal
 
 import numpy as np
 from pydantic import Field
 
-from ledfx.configuration.fields import CoercedFloat
+from ledfx.configuration.fields import CoercedFloat, InForms
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.effects.audio import AudioReactiveEffect
 from ledfx.effects.gradient import GradientEffect
@@ -17,9 +17,16 @@ class MultiBarAudioEffect(AudioReactiveEffect, GradientEffect):
     HIDDEN_KEYS: ClassVar[list[str]] = ["gradient_roll", "gradient_roll_bass"]
 
     class Config(GradientEffect.Config):
-        mode: Literal["cascade", "wipe"] = Field(
-            "wipe", description="Choose from different animations"
-        )
+        mode: Annotated[
+            Literal["cascade", "wipe"],
+            InForms(
+                help="Where each new color comes in.",
+                labels={
+                    "cascade": "Always from the start",
+                    "wipe": "From each end in turn",
+                },
+            ),
+        ] = Field("wipe", description="Choose from different animations")
         ease_method: Literal["ease_in_out", "ease_in", "ease_out", "linear"] = Field(
             "linear", description="Acceleration profile of bar"
         )

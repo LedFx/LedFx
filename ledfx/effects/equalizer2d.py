@@ -6,7 +6,13 @@ from PIL import Image, ImageDraw
 from pydantic import Field
 
 from ledfx.color import parse_color
-from ledfx.configuration.fields import CoercedFloat, CoercedInt, Color, OneOf
+from ledfx.configuration.fields import (
+    CoercedFloat,
+    CoercedInt,
+    Color,
+    InForms,
+    OneOf,
+)
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.effects.audio import AudioReactiveEffect
 from ledfx.effects.gradient import GradientEffect
@@ -72,9 +78,10 @@ class Equalizer2d(Twod, GradientEffect):
         spin_decay: CoercedFloat = Field(
             0.1, description="Decay filter applied to the spin impulse", ge=0.01, le=0.3
         )
-        power_gradient: Literal["Off", "Solid", "Progressive", "Stretch"] = Field(
-            "Off", description="Color bars by power level: various algorithms"
-        )
+        power_gradient: Annotated[
+            Literal["Off", "Solid", "Progressive", "Stretch"],
+            InForms(help="How each bar gets its color from the gradient."),
+        ] = Field("Off", description="Color bars by power level: various algorithms")
         filtered: bool = Field(
             True, description="Enable default melbank pipeline filtering"
         )

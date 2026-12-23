@@ -15,6 +15,7 @@ from ledfx.configuration.fields import (
     CoercedFloat,
     CoercedInt,
     Color,
+    InForms,
     OneOf,
 )
 from ledfx.configuration.plugin import TypedConfig
@@ -85,14 +86,29 @@ class Texter2d(Twod, GradientEffect):
         )
         text_color: Color = Field("#FFFFFF", description="Color of text")
         resize_method: Annotated[
-            str, OneOf([resize_method.value for resize_method in ResizeMethods])
+            str,
+            OneOf([resize_method.value for resize_method in ResizeMethods]),
+            InForms(
+                help="How the words are turned and sized. The slower ones look smoother."
+            ),
         ] = Field(
             ResizeMethods.BILINEAR.value,
             description="What aliasing strategy to use when manipulating text elements",
         )
-        text_effect: Annotated[str, OneOf(list(TEXT_EFFECT_MAPPING.keys()))] = Field(
-            "Side Scroll", description="Text effect to apply to configuration"
-        )
+        text_effect: Annotated[
+            str,
+            OneOf(list(TEXT_EFFECT_MAPPING.keys())),
+            InForms(
+                help="How the words move.",
+                choice_help={
+                    "Wave": "Each word drifts, and turns and grows with the sound.",
+                    # They have no movement of their own yet.
+                    "Carousel": "The same as Wave for now.",
+                    "Pulse": "The same as Wave for now.",
+                    "Fade": "The same as Wave for now.",
+                },
+            ),
+        ] = Field("Side Scroll", description="Text effect to apply to configuration")
         deep_diag: bool = Field(False, description="Diagnostic overlayed on matrix")
         use_gradient: bool = Field(False, description="Use gradient for word colors")
         impulse_decay: CoercedFloat = Field(
@@ -107,9 +123,10 @@ class Texter2d(Twod, GradientEffect):
         speed_option_1: CoercedFloat = Field(
             1, description="general speed slider for text effects", ge=0.0, le=3
         )
-        scroll_direction: Literal["Right to Left", "Left to Right"] = Field(
-            "Right to Left", description="Which way Side Scroll moves the text"
-        )
+        scroll_direction: Annotated[
+            Literal["Right to Left", "Left to Right"],
+            InForms(help="Which way Side scroll moves the text."),
+        ] = Field("Right to Left", description="Which way Side Scroll moves the text")
 
     config = TypedConfig(Config)
 

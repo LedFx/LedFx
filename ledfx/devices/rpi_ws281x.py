@@ -10,7 +10,7 @@ from numpy.typing import NDArray
 from pydantic import Field
 from typing_extensions import override
 
-from ledfx.configuration.fields import X_REQUIRED, OneOf, OutputSetting
+from ledfx.configuration.fields import X_REQUIRED, InForms, OneOf, OutputSetting
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.devices import LED_COUNT, Device
 from ledfx.devices.context import DeviceContext
@@ -220,7 +220,10 @@ class RPI_WS281X(Device[Ws281xOutput]):
             description="RGB data order mode, supported for physical hardware that just doesn't play by the rules",
         )
         white_mode: Annotated[
-            str, OneOf(WHITE_FUNCS_MAPPING.keys()), OutputSetting()
+            str,
+            OneOf(WHITE_FUNCS_MAPPING.keys()),
+            OutputSetting(),
+            InForms(help="What the white LEDs of an RGBW strip do."),
         ] = Field(
             "None",
             description="White channel handling mode, if RGB leave as None. Commonly written as RGBW or RGBA",

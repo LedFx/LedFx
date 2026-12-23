@@ -165,10 +165,18 @@ def _setting(name: str, setting: object, within: tuple[str, ...], say: Say) -> o
     for keyword, what in _OF_A_CHOICE.items():
         if isinstance(texts := said.get(keyword), Mapping):
             said[keyword] = {
-                value: say(keys(f"{what}_{value}"), str(text))
+                value: say(keys(f"{what}_{_in_key(value)}"), str(text))
                 for value, text in texts.items()
             }
     return said
+
+
+def _in_key(value: str) -> str:
+    """The value of a choice, for a key. One without any letter or digit, such as the
+    strobe's "*.*.", as the codes of its characters."""
+    if re.search("[a-z0-9]", value.lower()):
+        return value
+    return "_".join(f"{ord(character):x}" for character in value)
 
 
 def _key(*parts: str) -> str:

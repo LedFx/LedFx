@@ -71,7 +71,10 @@ class ArtNetDevice(NativePacketDevice[ArtNetSender]):
             description="RGB data order mode, supported for physical hardware that just doesn't play by the rules",
         )
         white_mode: Annotated[
-            str, OneOf(WHITE_FUNCS_MAPPING.keys()), OutputSetting()
+            str,
+            OneOf(WHITE_FUNCS_MAPPING.keys()),
+            OutputSetting(),
+            InForms(help="What the white LEDs of an RGBW strip do."),
         ] = Field(
             "None",
             description="White channel handling mode, if RGB leave as None. Commonly written as RGBW or RGBA",

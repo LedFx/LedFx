@@ -5,7 +5,7 @@ from typing import Annotated, ClassVar
 from PIL import Image
 from pydantic import Field
 
-from ledfx.configuration.fields import OneOf
+from ledfx.configuration.fields import InForms, OneOf
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.effects import Effect
 
@@ -35,7 +35,11 @@ class GifBase(Effect):
 
     class Config(Effect.Config):
         resize_method: Annotated[
-            str, OneOf([resize_method.value for resize_method in GIFResizeMethods])
+            str,
+            OneOf([resize_method.value for resize_method in GIFResizeMethods]),
+            InForms(
+                help="How the picture is fitted to the light. The slower ones look smoother."
+            ),
         ] = Field(
             GIFResizeMethods.BICUBIC.value,
             description="What strategy to use when resizing GIF",

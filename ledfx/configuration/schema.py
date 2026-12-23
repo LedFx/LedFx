@@ -11,6 +11,7 @@ from typing_extensions import override
 
 from ledfx.configuration.fields import (
     BACKEND_ONLY_KEYS,
+    X_LABELS,
     X_LEGACY,
     X_LEGACY_SOURCE,
     X_OMIT_DEFAULT,
@@ -22,6 +23,7 @@ from ledfx.configuration.fields import (
 )
 from ledfx.configuration.jsonshape import as_dict as _obj
 from ledfx.configuration.jsonshape import as_list as _items
+from ledfx.configuration.labels import labels_for
 from ledfx.configuration.models import (
     AudioConfig,
     LedFxConfig,
@@ -139,22 +141,26 @@ class MarksMadeTitles(GenerateJsonSchema):
         return MadeTitle(super().get_title_from_name(name))
 
 
-def _with_plain_title(name: str, setting: object) -> object:
-    if isinstance(setting, dict) and isinstance(setting.get("title"), MadeTitle):
-        return {**setting, "title": plain_title(name)}
-    return setting
+def _in_words(name: str, setting: object) -> object:
+    """setting with a plain title and with labels for its choices, if it has none."""
+    if not isinstance(setting, dict):
+        return setting
+    words: dict[str, object] = {}
+    if isinstance(setting.get("title"), MadeTitle):
+        words["title"] = plain_title(name)
+    if X_LABELS not in setting and (labels := labels_for(name, setting.get("enum"))):
+        words[X_LABELS] = labels
+    return {**setting, **words}
 
 
 def _with_v2_keywords(node: object) -> object:
-    """node with the keywords under X_V2 in their place, and a plain title for each
-    setting that has none of its own, at any depth."""
+    """node with the keywords under X_V2 in their place, and with words for
+    each setting that has none of its own, at any depth."""
     if isinstance(node, dict):
         own = {k: _with_v2_keywords(v) for k, v in node.items() if k != X_V2}
         settings = own.get("properties")
         if isinstance(settings, dict):
-            own["properties"] = {
-                k: _with_plain_title(k, v) for k, v in settings.items()
-            }
+            own["properties"] = {k: _in_words(k, v) for k, v in settings.items()}
         return {**own, **_obj(node.get(X_V2))}
     if isinstance(node, list):
         return [_with_v2_keywords(v) for v in node]

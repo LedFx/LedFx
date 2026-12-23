@@ -2,7 +2,7 @@ from typing import Annotated, ClassVar, Literal
 
 from pydantic import Field
 
-from ledfx.configuration.fields import CoercedFloat, OneOf
+from ledfx.configuration.fields import CoercedFloat, InForms, OneOf
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.effects.audio import AudioReactiveEffect
 from ledfx.effects.gradient import GradientEffect
@@ -42,7 +42,20 @@ class Strobe(AudioReactiveEffect, GradientEffect):
             ge=0,
             le=10,
         )
-        strobe_pattern: Literal["****", "*.*.", ".*.*", "*...", "...*"] = Field(
+        strobe_pattern: Annotated[
+            Literal["****", "*.*.", ".*.*", "*...", "...*"],
+            InForms(
+                help="On which beats of four it flashes. LedFx can't hear which beat "
+                "is the first of a bar, so try another if it is off.",
+                labels={
+                    "****": "Every beat",
+                    "*.*.": "The first and the third",
+                    ".*.*": "The second and the fourth",
+                    "*...": "The first",
+                    "...*": "The fourth",
+                },
+            ),
+        ] = Field(
             "****",
             description="When to fire (*) or skip (.) the strobe (Note that beat 1 is arbitrary)",
         )

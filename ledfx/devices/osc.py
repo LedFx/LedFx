@@ -44,6 +44,21 @@ class OSCServerDevice(NativePacketDevice[PacedOutput[OSCSender]]):
         send_type: Annotated[
             Literal["One_Argument", "Three_Arguments", "Three_Addresses", "All_To_One"],
             OutputSetting(),
+            InForms(
+                help="How LedFx packs the colors into OSC messages.",
+                labels={
+                    "One_Argument": "A message for each LED, one argument",
+                    "Three_Arguments": "A message for each LED, three arguments",
+                    "Three_Addresses": "A message for each color of an LED",
+                    "All_To_One": "One message for all LEDs",
+                },
+                choice_help={
+                    "One_Argument": "The argument is a list: [R, G, B].",
+                    "Three_Arguments": "They are R, G and B.",
+                    "Three_Addresses": "R, G and B go to addresses that follow each other.",
+                    "All_To_One": "It holds a list of lists: [[R, G, B], [R, G, B], …].",
+                },
+            ),
         ] = Field(
             "One_Argument",
             description="One_Argument -> <addr> [R, G, B]; Three_Arguments -> <addr> R G B; Three_Addresses -> <addr> R, <addr+1> G, <addr+2> B; All_To_One -> <addr> [[R, G, B], [R, G, B], [R, G, B]]",
