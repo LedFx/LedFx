@@ -10,7 +10,6 @@
 	import SettingsForm from '$lib/components/settings-form.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import VenuePads from '$lib/components/venue-pads.svelte';
-	import { resized } from '$lib/pads';
 	import { href } from '$lib/router.svelte';
 	import { parseFields } from '$lib/schema/fields';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
@@ -31,12 +30,8 @@
 	const venue = $derived(ledfx.venue(id));
 	const lights = $derived(venue?.lights.flatMap((light) => ledfx.virtual(light) ?? []) ?? []);
 
-	async function save(changes: Settings) {
-		const { name, ...size } = changes as Partial<Venue>;
-		const { rows, columns } = { ...venue!, ...size };
-		const isResized = 'rows' in size || 'columns' in size;
-		await ledfx.api.updateVenue(id, { name, ...(isResized && resized(venue!, { rows, columns })) });
-	}
+	const save = (changes: Settings) =>
+		ledfx.api.updateVenue(id, changes as Partial<Pick<Venue, 'name' | 'rows' | 'columns'>>);
 
 	let choosing = $state(false);
 	let picked = $state<Record<VirtualId, boolean>>({});

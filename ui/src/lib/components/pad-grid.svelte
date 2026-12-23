@@ -1,7 +1,7 @@
 <!-- The pads of a venue, to choose one of or to press. -->
 <script lang="ts">
 	import { m } from '$lib/paraglide/messages.js';
-	import type { Grid } from '$lib/pads';
+	import type { Grid } from '$lib/api/v2/venues';
 	import { backgroundOf } from './schema-form/palette';
 
 	interface Props {

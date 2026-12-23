@@ -124,6 +124,86 @@ test('make a set of pads, colour its lights, change its pads, size and lights, a
 	await expect(page.getByText('No colour pads yet')).toBeVisible();
 });
 
+test('a pad or a size that is saved leaves a pad that somebody else has just changed', async ({
+	page,
+	request
+}) => {
+	const { id } = await (await request.post('/api/v2/pad-sets', { data: { name: 'Bar' } })).json();
+	const at = `/api/v2/pad-sets/${id}`;
+	const colorOf = async (pad: number) =>
+		(await (await request.get(at)).json()).grid.pads[pad].color;
+	// Theirs arrives while the page's change is on its way, so the page can't know of it.
+	let theirs = '';
+	await page.route(`**${at}`, async (route) => {
+		const data = { changed_pads: [{ pad_index: 0, color: theirs }] };
+		if (theirs) expect((await request.patch(at, { data })).ok()).toBe(true);
+		theirs = '';
+		await route.continue();
+	});
+
+	await page.goto(`/#/pads/${id}`);
+	await page.getByRole('button', { name: 'Change', exact: true }).click();
+	await page.getByRole('group', { name: 'Pads' }).getByRole('button', { name: 'Pad 2' }).click();
+	const editor = page.getByRole('region', { name: 'Pad 2' });
+	await editor.getByRole('button', { name: 'Colour', exact: true }).click();
+	theirs = '#010203';
+	await page.getByLabel('Any colour').fill('#00ff00');
+	await expect.poll(() => colorOf(1)).toBe('#00ff00');
+	expect(await colorOf(0)).toBe('#010203');
+	await page.keyboard.press('Escape');
+
+	const settings = page.getByRole('form', { name: 'Name and size of the set' });
+	const rows = settings.getByRole('spinbutton', { name: 'Rows of pads' });
+	await rows.fill('2');
+	await rows.press('Tab');
+	theirs = '#040506';
+	await settings.getByRole('button', { name: 'Save' }).click();
+	await expect.poll(async () => (await (await request.get(at)).json()).grid.rows).toBe(2);
+	expect(await colorOf(0)).toBe('#040506');
+	expect(await colorOf(1)).toBe('#00ff00');
+	await request.delete(at);
+});
+
+test('a pad that waits to be saved is not mistaken for another when the rows get shorter', async ({
+	page,
+	request
+}) => {
+	const { id } = await (await request.post('/api/v2/pad-sets', { data: { name: 'Bar' } })).json();
+	const at = `/api/v2/pad-sets/${id}`;
+	const grid = async () => (await (await request.get(at)).json()).grid;
+	let goOn = () => {};
+	const held = new Promise<void>((resolve) => (goOn = resolve));
+	let sent = 0;
+	await page.route(`**${at}`, async (route) => {
+		if (++sent === 1) await held;
+		await route.continue();
+	});
+
+	await page.goto(`/#/pads/${id}`);
+	await page.getByRole('button', { name: 'Change', exact: true }).click();
+	const pads = page.getByRole('group', { name: 'Pads' }).getByRole('button');
+	await expect(pads).toHaveCount(16);
+	for (const [pad, color] of [
+		[1, '#010203'],
+		[5, '#040506']
+	] as const) {
+		await pads.nth(pad - 1).click();
+		const editor = page.getByRole('region', { name: `Pad ${pad}`, exact: true });
+		await editor.getByRole('button', { name: 'Colour', exact: true }).click();
+		await page.getByLabel('Any colour').fill(color);
+		await page.keyboard.press('Escape');
+	}
+	// Pad 5 waits for pad 1. In rows of two it is the first pad of the third row, and not of the second.
+	await request.patch(at, { data: { grid: { columns: 2 } } });
+	await expect(pads).toHaveCount(8);
+	const before = await grid();
+	goOn();
+	await expect.poll(async () => (await grid()).pads[0].color).toBe('#010203');
+	await page.waitForTimeout(300); // for what must not come
+	expect((await grid()).pads.slice(1)).toEqual(before.pads.slice(1));
+	await request.delete(at);
+});
+
 test('a pad lights a light that has no effect too', async ({ page, request }) => {
 	const venue = await (await request.post('/api/v2/pad-sets', { data: { name: 'Bar' } })).json();
 	const green = { rows: 1, columns: 1, pads: [{ color: '#00ff00' }] };

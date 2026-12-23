@@ -40,7 +40,7 @@ export class ApiError extends Error {
 			for (const [theirs, ours] of Object.entries(names)) {
 				const steps = theirs.split('.');
 				const fits = (step: string, at: number) =>
-					at < path.length && (step === '*' || step === path[at]);
+					at < path.length && (step === '*' || step === String(path[at]));
 				if (steps.every(fits)) return ours.replace('*', String(path[steps.indexOf('*')]));
 			}
 		};

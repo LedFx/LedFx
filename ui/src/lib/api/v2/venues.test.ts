@@ -2,7 +2,7 @@ import { beforeEach, expect, test, vi } from 'vitest';
 import { ApiError } from '../errors';
 import { v2 } from '../http';
 import type { VenueId, VirtualId } from '../types';
-import { addVenue, setVenueLights, updateVenue } from './venues';
+import { addVenue, changePads, setVenueLights, updateVenue } from './venues';
 
 vi.mock('../http');
 
@@ -34,8 +34,24 @@ test('a venue is made with its lights, in one request', async () => {
 test('a refused size of the grid is named as the form names it', async () => {
 	const errors = [{ loc: ['body', 'grid', 'columns'], msg: 'Too many', type: 'validation' }];
 	vi.mocked(v2.PATCH).mockRejectedValueOnce(new ApiError(422, 'Too many', {}, errors));
-	const grid = { rows: 1, columns: 99, pads: [] };
-	await expect(updateVenue('hall' as VenueId, grid)).rejects.toMatchObject({
+	await expect(updateVenue('hall' as VenueId, { columns: 99 })).rejects.toMatchObject({
 		fields: { columns: 'Too many' }
+	});
+});
+
+test('only the changed pads are sent, and a refusal is at the pad', async () => {
+	const errors = [{ loc: ['body', 'changed_pads', 1, 'gradient'], msg: 'No', type: 'validation' }];
+	vi.mocked(v2.PATCH).mockRejectedValueOnce(new ApiError(422, 'No', {}, errors));
+	const gradient = 'linear-gradient(90deg, #ff0000 0%, #0000ff 100%)';
+	const call = changePads('hall' as VenueId, { 7: gradient, 3: '#ff0000' });
+	await expect(call).rejects.toMatchObject({ fields: { 7: 'No' } });
+	expect(vi.mocked(v2.PATCH).mock.calls[0]![1]).toEqual({
+		params: { path: { pad_set_id: 'hall' } },
+		body: {
+			changed_pads: [
+				{ pad_index: 3, color: '#ff0000' },
+				{ pad_index: 7, gradient }
+			]
+		}
 	});
 });
