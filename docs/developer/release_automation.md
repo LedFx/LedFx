@@ -40,7 +40,10 @@ out as well:
 | Tag, manual run, release PR marked ready | Everything |
 
 If the nightly run fails, an issue named "The nightly CI run on main fails" is
-opened or updated. The next nightly run that passes closes it.
+opened or updated. The next nightly run that passes closes it. A run that failed
+only because GitHub had no machine for some jobs opens no issue: the summary of
+its **Runner retry** run lists them. The third nightly run in a row that fails
+opens one all the same.
 
 So a fault on macOS can be up to a day old when you want to release. Run the full
 CI on main first, and merge the release PR only once it passes:
