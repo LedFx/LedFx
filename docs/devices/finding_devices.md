@@ -73,9 +73,10 @@ off. MagicHome lights that use only Bluetooth can't be found.
 
 Your router can give a light another IP address. LedFx finds that out for WLED, LIFX,
 Govee, Twinkly Squares and Zengge / MagicHome when it searches, which is every ten
-minutes, or when the light announces itself. It looks a second time, and asks the old
-address too. If the light answers only at the new one, LedFx takes that into the
-device's settings and connects again. The log says so.
+minutes, or when the light announces itself. It looks a second time. It also asks the
+old address of a WLED or a LIFX up to three times within some ten seconds, as the light
+may only be starting. If the light answers only at the new one, LedFx takes that into
+the device's settings and connects again. The log says so.
 
 When another WLED got the old address, LedFx doesn't send it what was meant for the
 first. The device is offline until its own WLED is found. If that is nowhere on the
