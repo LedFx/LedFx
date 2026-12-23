@@ -17,25 +17,18 @@ import time
 from collections.abc import Coroutine, Iterator
 from contextlib import contextmanager
 from typing import TypeVar
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, patch
 
 import numpy as np
 import pytest
 import requests
-from lifx.animation import AnimatorStats
 from lifx.exceptions import LifxError, LifxTimeoutError
 from lifx_emulator import EmulatedLifxServer
 from lifx_emulator.devices import EmulatedLifxDevice
 from lifx_emulator.factories import create_device
 from lifx_emulator.protocol.protocol_types import LightHsbk
 
-from ledfx.devices.lifx import (
-    LifxAnimatorOutput,
-    LifxDevice,
-    mirror_positions,
-    numpy_rgb_to_hsbk,
-)
-from ledfx.devices.output_supervisor import OutputLost
+from ledfx.devices.lifx import LedOrder, LifxDevice, mirror_positions
 from tests import conftest
 from tests.test_utilities.consts import SERVER_PATH
 from tests.test_utilities.device_context import device_context
@@ -183,57 +176,15 @@ def test_mirror_end_to_end(emulated_mirror: EmulatedLifxDevice) -> None:
         time.sleep(0.1)
 
 
-def _mirror_output() -> tuple[LifxAnimatorOutput, MagicMock]:
-    """A Mirror's output, with a mocked Animator."""
-    animator = MagicMock()
-    animator.pixel_count = BUFFER_SIZE
-    animator.send_frame.return_value = AnimatorStats(packets_sent=1, total_time_ms=0.1)
-    output = LifxAnimatorOutput(
-        MagicMock(), animator, DEVICE_NAME, mirror_positions(MIRROR_LAYOUT)
-    )
-    return output, animator
+BUFFER_ORDER = LedOrder(tile_size=(4, 13), places=tuple(range(BUFFER_SIZE)))
 
 
-def _distinct_zones() -> np.ndarray:
-    """A distinct colour per zone, so any misplaced zone shows up."""
-    return np.array(
-        [[(z * 5) % 256, (z * 11 + 7) % 256, (255 - z * 3) % 256] for z in range(50)],
-        dtype=float,
-    )
-
-
-def _scattered(zones: np.ndarray) -> list[tuple[int, int, int, int]]:
-    """What the Mirror's buffer should get for zones, front ring then back
-    ring reversed."""
-    expected = np.zeros((BUFFER_SIZE, 3), dtype=np.uint8)
+def test_each_buffer_position_shows_its_zone_and_the_unused_ones_stay_dark():
+    pixels = BUFFER_ORDER.mirror_pixels(MIRROR_LAYOUT)
     for zone, position in enumerate(mirror_positions(MIRROR_LAYOUT)):
-        expected[position] = zones[zone]
-    return numpy_rgb_to_hsbk(expected)
-
-
-def test_mirror_flush_scatters_each_zone_to_its_buffer_position():
-    output, animator = _mirror_output()
-    zones = _distinct_zones()
-
-    output.send(zones)
-
-    sent = animator.send_frame.call_args.args[0]
-    assert len(sent) == BUFFER_SIZE
-    assert sent == _scattered(zones)
-    for position in UNUSED_POSITIONS:
-        assert sent[position][2] == 0  # brightness
-
-
-def test_mirror_flush_with_a_short_frame_leaves_the_rest_black():
-    output, animator = _mirror_output()
-    front_only = np.full((25, 3), 255.0)
-
-    output.send(front_only)
-
-    sent = animator.send_frame.call_args.args[0]
-    assert len(sent) == BUFFER_SIZE
-    lit = {p for p, (_, _, brightness, _) in enumerate(sent) if brightness > 0}
-    assert lit == set(MIRROR_LAYOUT.front_positions)
+        assert pixels[position] == zone
+    dark = [position for position, pixel in enumerate(pixels) if pixel is None]
+    assert dark == UNUSED_POSITIONS
 
 
 def test_a_mirror_maps_each_zone_to_its_buffer_position():
@@ -254,11 +205,11 @@ def test_a_mirror_runs_both_rings_in_the_same_direction():
 
 
 @contextmanager
-def a_mirror_and_an_animator(for_matrix: AsyncMock) -> Iterator[None]:
-    """A FakeMirror on the network, whose Animator is for_matrix's."""
+def a_mirror_whose_layout(read: AsyncMock) -> Iterator[None]:
+    """A FakeMirror on the network, whose LedOrder read reads."""
     with (
         a_mirror_on_the_network(),
-        patch("ledfx.devices.lifx.Animator.for_matrix", for_matrix),
+        patch("ledfx.devices.lifx.read_led_order", read),
     ):
         yield
 
@@ -270,33 +221,27 @@ def mirror_device() -> LifxDevice:
     return LifxDevice(device_context(), config)
 
 
-async def test_connecting_a_mirror_streams_each_zone_to_its_buffer_position():
-    animator = MagicMock(canvas_width=4, canvas_height=13, pixel_count=BUFFER_SIZE)
-    animator.send_frame.return_value = AnimatorStats(packets_sent=1, total_time_ms=0.1)
-    with a_mirror_and_an_animator(AsyncMock(return_value=animator)):
+async def test_a_mirror_is_powered_on_and_off_with_its_stream():
+    with a_mirror_whose_layout(AsyncMock(return_value=BUFFER_ORDER)):
         device = mirror_device()
         await device.async_initialize()
         device.activate()
         await settle(device)
-        zones = _distinct_zones()
-        device.flush(zones)
         assert device.online
         assert device.config.pixel_count == MIRROR_LAYOUT.zone_count
         assert MIRRORS.powered == [True]
-        assert animator.send_frame.call_args.args[0] == _scattered(zones)
         await device.async_shutdown()
-    animator.close.assert_called_once()
     assert MIRRORS.powered == [True, False]
     assert MIRRORS.closed == 1
 
 
 async def test_a_failed_mirror_connection_closes_the_mirror_and_sends_nothing():
-    for_matrix = AsyncMock(side_effect=LifxError("no reply"))
-    with a_mirror_and_an_animator(for_matrix):
+    read = AsyncMock(side_effect=LifxError("no reply"))
+    with a_mirror_whose_layout(read):
         device = mirror_device()
         device.activate()
         await settle(device)
-        device.flush(_distinct_zones())
+        device.flush(np.full((device.pixel_count, 3), 255.0))
         assert not device.online
         assert MIRRORS.closed == 1
         await device.async_shutdown()
@@ -314,10 +259,10 @@ def _connect_warning(caplog: pytest.LogCaptureFixture) -> logging.LogRecord:
 async def test_an_unreachable_device_logs_one_line_without_a_traceback(
     caplog: pytest.LogCaptureFixture,
 ):
-    for_matrix = AsyncMock(side_effect=LifxTimeoutError("no response"))
+    read = AsyncMock(side_effect=LifxTimeoutError("no response"))
     with (
         caplog.at_level(logging.WARNING),
-        a_mirror_and_an_animator(for_matrix),
+        a_mirror_whose_layout(read),
     ):
         device = mirror_device()
         device.activate()
@@ -325,17 +270,17 @@ async def test_an_unreachable_device_logs_one_line_without_a_traceback(
         await device.async_shutdown()
 
     record = _connect_warning(caplog)
-    assert "Animator creation failed: no response" in record.getMessage()
+    assert "could not read its layout: no response" in record.getMessage()
     assert not record.exc_info
 
 
 async def test_an_unexpected_connection_error_keeps_its_traceback(
     caplog: pytest.LogCaptureFixture,
 ):
-    for_matrix = AsyncMock(side_effect=LifxError("no reply"))
+    read = AsyncMock(side_effect=LifxError("no reply"))
     with (
         caplog.at_level(logging.WARNING),
-        a_mirror_and_an_animator(for_matrix),
+        a_mirror_whose_layout(read),
     ):
         device = mirror_device()
         device.activate()
@@ -343,19 +288,3 @@ async def test_an_unexpected_connection_error_keeps_its_traceback(
         await device.async_shutdown()
 
     assert _connect_warning(caplog).exc_info
-
-
-def test_a_frame_send_timeout_loses_the_output_without_a_log_per_frame(
-    caplog: pytest.LogCaptureFixture,
-):
-    output, animator = _mirror_output()
-    animator.send_frame.side_effect = LifxTimeoutError("no response")
-
-    with (
-        caplog.at_level(logging.WARNING, logger="ledfx.devices.lifx"),
-        pytest.raises(OutputLost, match="no response"),
-    ):
-        output.send(np.full((50, 3), 255.0))
-
-    # The supervisor warns about the loss, once.
-    assert [r for r in caplog.records if r.name == "ledfx.devices.lifx"] == []
