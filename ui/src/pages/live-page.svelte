@@ -5,6 +5,7 @@
 	import EmptyState from '$lib/components/empty-state.svelte';
 	import IconButton from '$lib/components/icon-button.svelte';
 	import LightsOffButton from '$lib/components/lights-off-button.svelte';
+	import LivePads from '$lib/components/live-pads.svelte';
 	import LiveTile from '$lib/components/live-tile.svelte';
 	import Player from '$lib/components/player.svelte';
 	import ScenePicture from '$lib/components/scene-picture.svelte';
@@ -20,6 +21,8 @@
 	const ledfx = useLedFx();
 	const scenes = $derived(ledfx.scenes.toSorted(byName));
 	const playlists = $derived(ledfx.playlists.toSorted(byName));
+
+	const venues = $derived(ledfx.venues.toSorted(byName));
 
 	const draft = new Draft((changes) => ledfx.api.updateConfig(changes));
 	const values = $derived(draft.over(ledfx.config));
@@ -56,6 +59,7 @@
 		{:else}
 			<EmptyState title={m.scenes_page_no_scenes()}>{m.scenes_page_no_scenes_about()}</EmptyState>
 		{/if}
+		{#each venues as venue (venue.id)}<LivePads {venue} />{/each}
 		{#if playlists.length > 0}
 			<h2 class="mt-6 mb-3 font-medium">{m.scenes_page_playlists()}</h2>
 			<ul class="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">

@@ -1,4 +1,4 @@
-import { DESK, expect, SHELF, test } from './fixtures/ledfx';
+import { DESK, expect, read, SHELF, test } from './fixtures/ledfx';
 import { addScene, removeScene } from './fixtures/scenes';
 
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
@@ -55,6 +55,35 @@ test('play live: scenes, a playlist, brightness and lights off, also on a second
 	for (const id of [dinner, dance]) await removeScene(request, id);
 	await request.delete(`/api/v2/virtuals/${DESK}/effect`);
 	await request.put(`/api/v2/virtuals/${SHELF}/effect`, { data: { type: 'rainbow' } });
+});
+
+test('play live: a press on a pad colours its lights, and another gives them back', async ({
+	page,
+	request
+}) => {
+	const scene = await addScene(request, 'Dinner', SHELF, 'gradient');
+	const grid = { rows: 1, columns: 2, pads: [{ color: '#00ff00' }, { color: '#0000ff' }] };
+	const made = await request.post('/api/v2/pad-sets', {
+		data: { name: 'Bar', virtual_ids: [SHELF, DESK] }
+	});
+	const set = `/api/v2/pad-sets/${(await made.json()).id}`;
+	await request.patch(set, { data: { grid } });
+	const colour = async () => (await read(request, `/api/v2/virtuals/${SHELF}`)).color_override;
+
+	await page.goto('/#/live');
+	const pads = page.getByRole('group', { name: 'Bar' });
+	const blue = pads.getByRole('button', { name: 'Pad 2' });
+	await pads.getByRole('button', { name: 'Pad 1' }).tap();
+	await expect.poll(colour).toBe('#00ff00');
+	await blue.tap();
+	await expect.poll(colour).toBe('#0000ff');
+	await expect(blue).toHaveAttribute('aria-pressed', 'true');
+	await blue.tap();
+	await expect.poll(colour).toBe(null);
+	await expect(blue).toHaveAttribute('aria-pressed', 'false');
+
+	await request.delete(set);
+	await removeScene(request, scene);
 });
 
 test('without scenes it says what to do first', async ({ page }) => {

@@ -8,9 +8,9 @@
 	import { attempt } from '$lib/state/attempt';
 	import { Draft } from '$lib/state/draft.svelte';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
-	import { inWords } from '$lib/text';
 	import ErrorText from './error-text.svelte';
 	import PadGrid from './pad-grid.svelte';
+	import PadsNotShown from './pads-not-shown.svelte';
 	import { cssOf } from './schema-form/palette';
 	import SchemaForm from './schema-form/schema-form.svelte';
 	import Switcher from './switcher.svelte';
@@ -58,25 +58,6 @@
 		if (mode === 'change') selected = i;
 		else void attempt(m.venue_pads_colour_failed(), () => ledfx.api.pressPad(venue.id, i));
 	}
-	const WHY_NOT = {
-		switched_off: m.venue_pads_switched_off,
-		pixels_in_use: m.venue_pads_in_use,
-		no_pixels: m.venue_pads_no_leds,
-		dmx_paused: m.venue_pads_desk_paused,
-		silence: m.venue_pads_silence,
-		dmx_color: m.venue_pads_desk_colour,
-		draft: m.venue_pads_draft
-	} satisfies Record<Venue['notShownOn'][number]['reason'], unknown>;
-	/** The lights that don't show the pad that is on, by the reason. */
-	const missing = $derived(
-		Object.entries(Object.groupBy(venue.notShownOn, ({ reason }) => reason)).map(
-			([reason, lights]) => ({
-				reason: reason as keyof typeof WHY_NOT,
-				count: lights.length,
-				names: inWords(lights.map(({ light }) => ledfx.nameOf(light) ?? m.shared_removed_light()))
-			})
-		)
-	);
 	const release = () =>
 		attempt(m.venue_pads_release_failed(), () => ledfx.api.releasePads(venue.id));
 </script>
@@ -93,9 +74,7 @@
 		pressed={mode === 'change' ? place : venue.pressed}
 		onpress={press}
 	/>
-	<div role="status" class="grid gap-1 text-sm text-muted-foreground empty:hidden">
-		{#each missing as { reason, ...lights } (reason)}<p>{WHY_NOT[reason](lights)}</p>{/each}
-	</div>
+	<PadsNotShown {venue} />
 	{#if mode === 'change'}
 		<section class="grid gap-3 border-t pt-4" aria-label={m.shared_pad({ number: place + 1 })}>
 			<div class="flex flex-wrap items-center justify-between gap-3">
