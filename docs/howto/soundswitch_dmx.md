@@ -58,7 +58,8 @@ USB-DMX interface, and mirror the universe(s) you want LedFx to see:
 ## Step 3 &mdash; Choose what the desk does
 
 On the page of the integration, add something for the desk to do. Choose one of these, and
-then move that button or fader on the desk: its numbers fill in by themselves.
+then press that button on the desk, or move the first of its faders up: the one for red, or
+for a lamp the dimmer. The numbers fill in by themselves.
 
 | What it does | On the desk | In LedFx |
 |---|---|---|
@@ -73,9 +74,10 @@ them. If nothing comes from the desk yet, you can type the numbers.
 
 - You can go on using the page beside the desk. A pad that you press by hand stays on
   when the button on the desk is let go.
-- To keep your lights for a moment without the desk, switch **Lighting desk** off: for
-  everything, for one set of pads or for one light. SoundSwitch stays connected. For a set
-  of pads that also ends the colour of its pad; for a light, a pad that you pressed by hand
+- To keep your lights for a moment without the desk, switch **The desk has the lights** off
+  on the page of the integration. SoundSwitch stays connected.
+- For one set of pads or one light, switch **Lighting desk** off on its page. For a set of
+  pads that also ends the colour of its pad; for a light, a pad that you pressed by hand
   stays.
 - If a channel is already high when LedFx starts, it will **not** auto-fire;
   LedFx waits for a fresh low&rarr;high edge. A mapping that you save or switch
