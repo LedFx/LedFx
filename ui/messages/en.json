@@ -173,7 +173,7 @@
 	"broker_search_use_name": "Use {name}",
 	"choose_light_choose": "Choose a light",
 	"choose_light_label": "Light",
-	"classic_link_about": "Spotify, MIDI controllers and gamepads are only on the page before this one. It stays until LedFx 3.0.0: {#link}Classic page{/link}",
+	"classic_link_about": "Spotify, MIDI controllers and gamepads are only on the page before this one. It stays until shortly before LedFx 3.0.0: {#link}Classic page{/link}",
 	"color_control_any": "Any colour",
 	"color_control_saved": "{label}: saved colours",
 	"colors_page_about": "Colours and gradients that you can use by name.",
