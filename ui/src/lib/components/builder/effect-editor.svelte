@@ -151,13 +151,14 @@
 	let use = $state.raw<Partial<Use>>({});
 	const isUsed = $derived(!!use.lights?.length || !!use.scenes?.length);
 	/** Whether saving takes the place of a version that somebody else saved. */
-	let replaces = $state(false);
+	let didReplace = $state(false);
+	const replaces = $derived(didReplace || isNewer);
 
 	async function save(name?: string) {
-		const shows = session.draft?.light;
+		let shows: VirtualId | null;
 		isSaving = true;
 		try {
-			await session.save(name);
+			shows = await session.save(name);
 		} catch (error) {
 			isSaving = false;
 			throw error;
@@ -174,9 +175,9 @@
 				ledfx.api.savedEffects(),
 				ledfx.api.savedEffectUse(id)
 			]);
-			replaces = isOther(effects.find((each) => each.id === id));
+			didReplace = isOther(effects.find((each) => each.id === id));
 			use = { lights: lights.filter((each) => each !== session.draft?.light), scenes };
-			if (replaces || isUsed) dialog = 'save';
+			if (didReplace || isUsed) dialog = 'save';
 			else await save();
 		});
 	const taken = $derived([...ledfx.effectTypes, ...ledfx.savedEffects].map(({ name }) => name));
@@ -229,7 +230,7 @@
 <ChooseLight
 	bind:open={() => dialog === 'light', (open) => opens('light', open)}
 	title={m.effect_editor_light_title()}
-	description={m.effect_editor_light_about()}
+	description={draft.isOn ? m.effect_editor_light_about() : m.effect_editor_light_only()}
 	action={m.effect_editor_light_action()}
 	choose={async (light) => {
 		await show(light);

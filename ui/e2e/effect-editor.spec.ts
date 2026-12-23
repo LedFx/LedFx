@@ -12,6 +12,14 @@ async function open(page: Page, light = 'Shelf strip', id = SHELF) {
 	await page.getByRole('button', { name: `Show it on ${light}` }).click();
 	await expect(page.getByText(`${light} is trying this out`)).toBeVisible();
 }
+/** Saves it from somewhere else, with this for the width of the waves. */
+async function saveElsewhere(request: APIRequestContext, width: number) {
+	const { name, definition } = await read(request, `/api/v2/effect-definitions/${mine}`);
+	const node = definition.nodes.find(({ type }: { type: string }) => type === 'waves');
+	node.params.width = width;
+	const data = { name, definition };
+	expect(await request.put(`/api/v2/effect-definitions/${mine}`, { data })).toBeOK();
+}
 const undo = (page: Page) => page.getByRole('button', { name: /^Undo/ });
 
 let mine: string;
@@ -148,7 +156,10 @@ test('the light is somebody else’s too: it is taken, given back, and left', as
 	const [draft] = await drafts(request);
 	await request.delete(`/api/v2/effect-drafts/${draft.id}`);
 	await expect(page.getByText('LedFx stopped trying this out')).toBeVisible();
-	await page.getByRole('button', { name: 'Put it on Shelf strip again' }).click();
+	const again = page.getByRole('button', { name: 'Put it on Shelf strip again' });
+	await again.focus();
+	await page.keyboard.press('Enter');
+	await expect(page.getByRole('button', { name: 'Put back Rainbow' })).toBeFocused();
 	await expect(isTrying).toBeVisible();
 
 	await page.getByRole('button', { name: 'Other light' }).click();
@@ -226,28 +237,20 @@ test('from an address, it opens without touching the light', async ({ page, requ
 });
 
 test('what somebody else saved meanwhile is not lost without a word', async ({ page, request }) => {
-	/** Saves it from somewhere else, with this for the width of the waves. */
-	async function saveElsewhere(width: number) {
-		const { name, definition } = await read(request, `/api/v2/effect-definitions/${mine}`);
-		const node = definition.nodes.find(({ type }: { type: string }) => type === 'waves');
-		node.params.width = width;
-		const data = { name, definition };
-		expect(await request.put(`/api/v2/effect-definitions/${mine}`, { data })).toBeOK();
-	}
 	await open(page);
 	await page.getByRole('button', { name: 'Show the layers' }).click();
 	const width = page.getByRole('spinbutton', { name: 'Width' });
 	await expect(width).toHaveValue('0.4');
 
 	// Nothing was changed here, so the page goes on from the new one.
-	await saveElsewhere(0.6);
+	await saveElsewhere(request, 0.6);
 	await expect(page.getByText('This is the new version.')).toBeVisible();
 	await expect(width).toHaveValue('0.6');
 	await expect(page.getByText('Saved', { exact: true })).toBeVisible();
 
 	await width.fill('0.2');
 	await width.press('Tab');
-	await saveElsewhere(0.8);
+	await saveElsewhere(request, 0.8);
 	const newer = page.getByText('“Mine” was changed elsewhere meanwhile.');
 	await expect(newer).toBeVisible();
 	await expect(width).toHaveValue('0.2');
@@ -269,4 +272,48 @@ test('what somebody else saved meanwhile is not lost without a word', async ({ p
 	await page.getByRole('button', { name: 'Save', exact: true }).click();
 	await expect(page).toHaveURL(new RegExp(`lights/${SHELF}`));
 	expect((await saved(request)).waves).toMatchObject({ width: 0.2 });
+});
+
+test('a version that is saved elsewhere while the page asks is not lost either', async ({
+	page,
+	request
+}) => {
+	await run(request, DESK, mine);
+	await open(page);
+	await page.getByRole('button', { name: 'Show the layers' }).click();
+	await page.getByRole('button', { name: 'Hide Waves' }).click();
+	await page.getByRole('button', { name: 'Save', exact: true }).click();
+	const dialog = page.getByRole('dialog', { name: 'Save “Mine”?' });
+	await expect(dialog).toContainText('It changes here too:');
+	await expect(dialog).not.toContainText('Somebody saved another version meanwhile.');
+	await saveElsewhere(request, 0.7);
+	await expect(dialog).toContainText('Somebody saved another version meanwhile.');
+	await expect(dialog.getByRole('button', { name: 'Save as new…' })).toBeVisible();
+});
+
+test('opened in a new tab, neither tab touches the light', async ({ page, context, request }) => {
+	await page.goto(`/#/lights/${SHELF}`);
+	const opened = context.waitForEvent('page');
+	const link = page.getByRole('link', { name: 'Change its layers' });
+	await link.click({ modifiers: ['ControlOrMeta'] });
+	const waits = 'Not tried out on Shelf strip yet.';
+	await expect((await opened).getByText(waits)).toBeVisible();
+	await page.goto(`/#/effect-editor/${SHELF}/${mine}`);
+	await expect(page.getByText(waits)).toBeVisible();
+	expect(await drafts(request)).toEqual([]);
+});
+
+test('a page that goes before LedFx answers leaves the light only for a moment', async ({
+	page,
+	request
+}) => {
+	const durations: number[] = [];
+	page.on('request', (sent) => {
+		if (sent.url().includes('/effect-drafts') && sent.postData()) {
+			durations.push(sent.postDataJSON().duration_s);
+		}
+	});
+	await open(page);
+	expect(durations.slice(0, 2)).toEqual([5, 150]);
+	expect((await drafts(request))[0].duration_s).toBe(150);
 });

@@ -79,18 +79,18 @@ export class DraftSession {
 		if (this.#startedOn !== light) this.#take(await this.#ledfx.api.moveDraft(draft.id, light));
 	}
 
-	/** In place of the effect, or as a new one under a name. Gives its id. */
-	async save(name?: string): Promise<string> {
+	/** In place of the effect, or as a new one under a name. Gives the light that runs it now. */
+	async save(name?: string): Promise<VirtualId | null> {
 		// LedFx can end the draft at any moment. The second time it goes on no light, and is saved.
-		const id = (await this.#saved(name)) ?? (await this.#saved(name));
-		if (!id) throw new Error(m.effect_editor_interrupted());
+		const saved = (await this.#saved(name)) ?? (await this.#saved(name));
+		if (!saved) throw new Error(m.effect_editor_interrupted());
 		this.draft = undefined;
 		this.#stop();
-		return id;
+		return saved.light;
 	}
 
 	/** undefined: the draft ended before it was saved. */
-	async #saved(name?: string): Promise<string | undefined> {
+	async #saved(name?: string): Promise<{ light: VirtualId | null } | undefined> {
 		if (this.hasEnded) {
 			this.#light = null;
 			this.hasEnded = false;
@@ -104,10 +104,8 @@ export class DraftSession {
 		// Saving ends it, which is no news.
 		this.#stopHearing?.();
 		try {
-			return await api.saveDraft(
-				draft.id,
-				name === undefined ? { effect: this.#effect } : { name }
-			);
+			await api.saveDraft(draft.id, name === undefined ? { effect: this.#effect } : { name });
+			return { light: draft.light };
 		} catch (error) {
 			this.#hear(draft.id);
 			await this.#read((id) => api.draft(id));

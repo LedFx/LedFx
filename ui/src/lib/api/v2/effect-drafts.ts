@@ -23,6 +23,8 @@ export interface EffectDraft {
 
 /** Longer than the minute after which a browser wakes a page that nobody looks at. */
 const DURATION_S = 150;
+/** Until the page has the draft's id. A page that goes before that can't end it. */
+const START_S = 5;
 
 const at = (id: string) => ({ params: { path: { draft_id: id } } });
 
@@ -46,9 +48,10 @@ export async function startDraft(
 		definition: definition as never,
 		effect_id: effect,
 		virtual_id: light,
-		duration_s: DURATION_S
+		duration_s: START_S
 	};
-	return draftOf(await answer(v2.POST('/api/v2/effect-drafts', { body })));
+	const { id } = await answer(v2.POST('/api/v2/effect-drafts', { body }));
+	return changeDraft(id);
 }
 
 export const getDraft = async (id: string): Promise<EffectDraft> =>
@@ -56,7 +59,7 @@ export const getDraft = async (id: string): Promise<EffectDraft> =>
 
 /** Without a definition it only goes on for longer. */
 export async function changeDraft(id: string, definition?: object): Promise<EffectDraft> {
-	const body = { definition: definition as never };
+	const body = { definition: definition as never, duration_s: DURATION_S };
 	return draftOf(await answer(v2.PUT('/api/v2/effect-drafts/{draft_id}', { ...at(id), body })));
 }
 

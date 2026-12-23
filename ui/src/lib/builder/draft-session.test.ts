@@ -29,7 +29,7 @@ function pretend(on: VirtualId | null = SHELF) {
 		startDraft: vi.fn(async (_: object, _effect: string | null, light: VirtualId | null) =>
 			answer(light)
 		),
-		changeDraft: vi.fn(async () => answer()),
+		changeDraft: vi.fn(async () => answer(session.draft?.light)),
 		moveDraft: vi.fn(async (_: string, light: VirtualId | null) => answer(light)),
 		draft: vi.fn(async () => answer()),
 		saveDraft: vi.fn(async () => 'eff_1'),
@@ -92,7 +92,7 @@ test('a refusal is at its setting, and goes with the next change', async () => {
 	]);
 	const saving = session.save(); // it is taken when asked again
 	await later();
-	await expect(saving).resolves.toBe('eff_1');
+	await expect(saving).resolves.toBe(SHELF);
 	expect(session.reasons).toEqual([]);
 });
 const mix = { id: 'b', type: 'layer', inputs: { image: 'a' } };
@@ -239,7 +239,7 @@ test('one that ends just before it is saved is saved, and no light takes it', as
 		if (ends === 'saveDraft') api.draft.mockImplementationOnce(gone);
 		const saving = session.save();
 		await later(400);
-		await expect(saving).resolves.toBe('eff_1');
+		await expect(saving).resolves.toBe(null);
 		expect(api.startDraft).toHaveBeenLastCalledWith(numbered(1), 'eff_1', null);
 	}
 });

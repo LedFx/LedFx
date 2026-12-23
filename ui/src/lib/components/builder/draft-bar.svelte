@@ -35,6 +35,15 @@
 					? m.draft_bar_given_back
 					: m.draft_bar_not_shown)(light)
 	);
+	const action = $derived.by(() => {
+		if (draft.isOn) {
+			if (!draft.before) return m.draft_bar_turn_off(light);
+			if (draft.isSameEffect) return m.draft_bar_saved_version();
+			return m.draft_bar_put_back({ name: draft.before });
+		}
+		if (draft.lost === 'off') return m.draft_bar_turn_on(light);
+		return draft.wasShown ? m.draft_bar_return(light) : m.draft_bar_show(light);
+	});
 	const notes = $derived(
 		draft.isOn
 			? [
@@ -57,27 +66,14 @@
 		<span class="min-w-0 wrap-anywhere">{headline}</span>
 	</p>
 	<div class="flex max-w-full flex-wrap items-center gap-2">
-		{#if draft.isOn}
-			<Button variant="outline" class="h-10 max-w-full md:h-8" onclick={onputback}>
-				<span class="truncate">
-					{#if !draft.before}
-						{m.draft_bar_turn_off(light)}
-					{:else if draft.isSameEffect}
-						{m.draft_bar_saved_version()}
-					{:else}
-						{m.draft_bar_put_back({ name: draft.before })}
-					{/if}
-				</span>
-			</Button>
-		{:else if draft.lost !== 'gone'}
-			<Button variant="outline" class="h-10 max-w-full md:h-8" onclick={onshow}>
-				<span class="truncate">
-					{(draft.lost === 'off'
-						? m.draft_bar_turn_on
-						: draft.wasShown
-							? m.draft_bar_return
-							: m.draft_bar_show)(light)}
-				</span>
+		{#if draft.isOn || draft.lost !== 'gone'}
+			<!-- One button, so that the focus stays on it. -->
+			<Button
+				variant="outline"
+				class="h-10 max-w-full md:h-8"
+				onclick={draft.isOn ? onputback : onshow}
+			>
+				<span class="truncate">{action}</span>
 			</Button>
 		{/if}
 		{#if onotherlight}

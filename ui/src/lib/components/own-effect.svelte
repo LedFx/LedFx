@@ -41,7 +41,10 @@
 		<Button
 			variant="outline"
 			href={href({ name: 'effect-editor', id: light.id, effect: effect.id })}
-			onclick={() => askFor(light.id, effect.id)}
+			onclick={({ ctrlKey, metaKey, shiftKey, altKey }: MouseEvent) => {
+				// With one of these it opens elsewhere.
+				if (!ctrlKey && !metaKey && !shiftKey && !altKey) askFor(light.id, effect.id);
+			}}
 		>
 			<LayersIcon />{m.own_effect_layers()}
 		</Button>
