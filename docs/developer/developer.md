@@ -148,6 +148,8 @@ What runs where is in [the release docs](release_automation.md#before-merging-th
 
 ### The v2 OpenAPI spec
 
+Before you add or rename a route, read [how API v2 is designed](api_design.md).
+
 `openapi/ledfx-v2.json` is the committed contract of `/api/v2`, built from the
 route table. Regenerate it whenever you change a v2 route or model, on Linux
 with Python 3.12 and every extra installed. That is the environment the CI

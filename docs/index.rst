@@ -15,6 +15,7 @@
    /developer/release_automation
    /developer/crash_reports
    /developer/architecture
+   /developer/api_design
    /developer/guides
    /README
 
