@@ -324,7 +324,7 @@ LedFx's own settings:
 | `GET /config` | Read the settings, or with `?key=audio&key=port` only those |
 | `PATCH /config` | Change only what you send: `{"audio": {"min_volume": 0.3}}` keeps the rest of `audio`. What LedFx does in silence is replaced as a whole: `{"silence_scene": {"action": {"type": "scene", "scene_id": "scn_5h2k9w7qxc"}}}`, `{"type": "dark"}`, or `{"type": "let_go"}`, which stops sending to the lights |
 | `GET /config/export` | The whole config as a file, without passwords, tokens and keys; `?include_secrets=true` puts them in |
-| `POST /config/import` | Replace the whole config with an exported file, and restart LedFx |
+| `POST /config/import` | Replace the whole config with an exported file, and restart LedFx. A file that is not a LedFx config is a 422, and nothing changes |
 | `POST /config/reset` | Back to the defaults, without devices, virtuals or scenes, and restart LedFx |
 
 Pictures:

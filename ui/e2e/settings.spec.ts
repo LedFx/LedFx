@@ -130,6 +130,18 @@ test('export everything, start over, and get it back from the file', async ({ pa
 	await expect(page.getByText('This file is not a LedFx config.')).toBeVisible();
 	await expect(page.getByRole('dialog')).toBeHidden();
 
+	// JSON of another program: LedFx refuses it, and goes on as it is.
+	await picker.setInputFiles({
+		name: 'package.json',
+		mimeType: 'application/json',
+		buffer: Buffer.from('{"name": "x", "version": "1.0.0"}')
+	});
+	const dialog = page.getByRole('dialog');
+	await dialog.getByRole('button', { name: 'Import', exact: true }).click();
+	await expect(dialog.getByText('This is not a LedFx configuration.')).toBeVisible();
+	await dialog.getByRole('button', { name: 'Cancel' }).click();
+	await expect(dialog).toBeHidden();
+
 	await picker.setInputFiles(file);
 	await confirm('Import');
 	await expect.poll(lights, { timeout: 20_000 }).toBe(4);

@@ -235,7 +235,7 @@
 	"hue_login_not_accepted": "The Hue bridge does not accept LedFx's login.",
 	"hue_pairing_lost": "The Hue bridge no longer accepts LedFx. Pair it again.",
 	"hue_pairing_refused": "The Hue bridge refused to pair with LedFx.",
-	"imported_file_not_of_ledfx": "Imported config is not a LedFx config.",
+	"imported_file_not_of_ledfx": "This is not a LedFx configuration. Choose a file that LedFx exported, or a config.json.",
 	"imported_file_not_upgraded": "The config could not be migrated to this version of LedFx.",
 	"imported_file_too_new": "This config is from a newer version of LedFx; update LedFx to import it.",
 	"int_from_float": "Input should be a valid integer, got a number with a fractional part",

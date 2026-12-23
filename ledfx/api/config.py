@@ -125,14 +125,16 @@ class ConfigEndpoint(RestEndpoint):
         except JSONDecodeError:
             return await self.json_decode_error()
         try:
-            await self._ledfx.settings.import_config(raw, take_access_settings=True)
+            await self._ledfx.settings.import_config(
+                raw, take_access_settings=True, any_object=True
+            )
         except MigrationFailed as e:
             return await self.internal_error(
                 f"Failed to migrate import config to the new standard: {e.__cause__}",
                 "error",
             )
         except Invalid as e:
-            return await self.invalid_request(e.detail)
+            return await self.invalid_request(str(e))
         except ConfigNotWritten as e:
             return await self.internal_error(e.detail)
         return await self.request_success()

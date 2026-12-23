@@ -19,7 +19,7 @@ from ledfx.configuration.migrations import (
 )
 from ledfx.configuration.migrations.hubs import give_devices_hubs
 from ledfx.configuration.migrations.report import MigrationReport
-from ledfx.configuration.migrations.v2 import strip_envelope
+from ledfx.configuration.migrations.v2 import RUNTIME_ONLY_KEYS, strip_envelope
 from ledfx.configuration.models import (
     RESTART_FIELDS,
     AudioConfig,
@@ -46,12 +46,45 @@ if TYPE_CHECKING:
 
 _LOGGER = logging.getLogger(__name__)
 
-NOT_A_CONFIG = Message(
-    "imported_file_not_of_ledfx", "Imported config is not a LedFx config."
+# Every name at the top of a config.json, of any version. The last ones are from before
+# 2.0.58, when it had no version in it.
+_CONFIG_NAMES = frozenset(
+    {
+        *LedFxConfig.model_fields,
+        "schema_version",
+        "configuration_version",
+        *RUNTIME_ONLY_KEYS,
+        "crossfade",
+        "custom_presets",
+        "default_presets",
+        "displays",
+        "fade",
+    }
 )
+# Those that say little, as the files of many programs have them.
+_COMMON_NAMES = frozenset({"audio", "host", "port"})
 WRITE_FAILED = Message(
     "settings_not_written", "Could not write config.json; nothing was changed."
 )
+
+
+def _not_a_config() -> Invalid:
+    return Invalid(
+        Message(
+            "imported_file_not_of_ledfx",
+            "This is not a LedFx configuration. Choose a file that LedFx exported, or"
+            " a config.json.",
+        ),
+        with_ids="Imported config is not a LedFx config.",
+    )
+
+
+def _is_of_ledfx(file: Mapping[str, object]) -> bool:
+    """Whether file is a config of LedFx, of whatever version. LedFx has always
+    written all its settings, also those that nobody changed, so most names in the
+    file are its own. Others can be there: from a later version, or by hand."""
+    known = _CONFIG_NAMES & file.keys()
+    return bool(known - _COMMON_NAMES) and len(known) > len(file) / 2
 
 
 class ConfigNotWritten(LedFxError):
@@ -283,7 +316,7 @@ class Settings:
         return self._ledfx.audio_service.device_id(audio.audio_device)
 
     async def import_config(
-        self, raw: object, *, take_access_settings: bool
+        self, raw: object, *, take_access_settings: bool, any_object: bool = False
     ) -> Imported:
         """Replace the whole config with raw, a config LedFx exported, and
         restart LedFx. A config of an older version is migrated; a value that
@@ -296,10 +329,13 @@ class Settings:
         takes the file's settings, and no secret comes back: a website that the
         file lets in could read it.
 
+        any_object is for v1, which has always taken any JSON object: what is not a
+        config gives the defaults.
+
         Raises Invalid for what is not a config, or one of a newer version;
         MigrationFailed; ConfigNotWritten."""
-        if not isinstance(raw, dict):
-            raise Invalid(NOT_A_CONFIG)
+        if not isinstance(raw, dict) or not (any_object or _is_of_ledfx(raw)):
+            raise _not_a_config()
         # Lenient validation would drop a newer release's fields yet succeed.
         if schema_version_of(raw) > CURRENT_SCHEMA_VERSION:
             raise Invalid(
@@ -343,7 +379,7 @@ class Settings:
             LedFxConfig, migrated, "import", self._ledfx.config_store.quarantine
         )
         if config is None:
-            raise Invalid(NOT_A_CONFIG)
+            raise _not_a_config()
         config.migration_report = report_file
         # A file, maybe someone else's, is no answer to whether to send them.
         config.crash_reports = own.crash_reports
