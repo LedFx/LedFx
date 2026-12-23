@@ -1250,6 +1250,32 @@ async def test_a_light_that_the_draft_has_left_refuses_nothing(
     assert (draft.virtual_id, draft.description) == (MATRIX, blue)
 
 
+async def test_a_renewal_that_waits_for_its_turn_comes_in_time(core: MagicMock) -> None:
+    draft = await _start(core)
+    async with draft.turn:
+        renewal = asyncio.create_task(core.drafts.change(draft.id))
+        await asyncio.sleep(0)
+        core.drafts._time_is_up(draft)
+        busy_until = draft.end_timer
+    assert await renewal is draft
+    assert busy_until is not None and busy_until.cancelled()
+    core.drafts._time_is_up(draft)
+    assert core.drafts.all() == []
+
+
+async def test_a_definition_is_tried_where_the_draft_is_drawn(
+    core: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """On the screen, from where it is now, and not on another one from the start."""
+    draft = await core.drafts.create(_solid("#ff0000"), duration_s=60, shape=STRIP)
+    where_it_is, from_the_start = MagicMock(return_value=Pace.FULL), MagicMock()
+    monkeypatch.setattr("ledfx.effect_builder.effect.try_out", where_it_is)
+    monkeypatch.setattr(drafts, "try_out", from_the_start)
+    await core.drafts.change(draft.id, description=_solid("#0000ff"))
+    where_it_is.assert_called_once()
+    from_the_start.assert_not_called()
+
+
 async def test_a_definition_is_tried_though_the_one_before_was_stopped_meanwhile(
     core: MagicMock, assets: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
