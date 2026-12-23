@@ -13,32 +13,34 @@ minute. It adds nothing by itself: it only lists what it found.
 |---|---|---|---|
 | Launchpad | LedFx asks for it |  | Add it |
 | LIFX | It announces itself, and LedFx asks for it |  | Add it |
+| Nanoleaf | It announces itself |  | Pair with it: its button has to be pressed |
 | OpenRGB | LedFx asks for it | Start the SDK server in OpenRGB, on the computer that runs LedFx | Choose from its devices |
 | Philips Hue | It announces itself |  | Pair with it: its button has to be pressed |
 | WLED | It announces itself |  | Add it |
 
-LedFx can't find these by itself, so add them by hand: Adalight, Art-Net, DDP, Dummy, E1.31 (sACN), Govee, Nanoleaf, Open Pixel Control, OSC, Raspberry Pi (WS281x), Raspberry Pi SPI (WS281x), Twinkly Squares, UDP Realtime, Zengge / MagicHome.
+LedFx can't find these by itself, so add them by hand: Adalight, Art-Net, DDP, Dummy, E1.31 (sACN), Govee, Open Pixel Control, OSC, Raspberry Pi (WS281x), Raspberry Pi SPI (WS281x), Twinkly Squares, UDP Realtime, Zengge / MagicHome.
 
 <!-- found: end -->
 
-Finding a Hue bridge is new in LedFx 3.0.0, and nobody has tried it with a real
-bridge yet, only with a program that announces itself as one does. Please tell us
-if yours isn't found.
+Finding Hue bridges and Nanoleaf controllers is new in LedFx 3.0.0, and nobody has
+tried it with real ones yet, only with programs that announce themselves as those
+do. Please tell us if yours isn't found.
 
 ## When it isn't found
 
 - LedFx and the device have to be in the same network. Guest networks, and some
   routers with "client isolation" on, keep devices from hearing each other.
-- WLED and Hue bridges announce themselves by mDNS. If mDNS is turned off in the
-  WLED's settings, or your router doesn't pass it on between Wi-Fi and cable, add
-  the device by its IP address.
+- WLED, Nanoleaf controllers and Hue bridges announce themselves by mDNS. If mDNS
+  is turned off in the WLED's settings, or your router doesn't pass it on between
+  Wi-Fi and cable, add the device by its IP address.
 - In a container, LedFx hears your network only if the container uses the network of
   its host (`network_mode: host`).
 - Windows may ask once whether LedFx may use the network. Allow it in private
   networks, or its firewall keeps the answers from LedFx.
-- A device that LedFx has already isn't listed. When LedFx finds a WLED or a LIFX
-  device at another address, and doesn't take that by itself, the list says so. A Hue
-  bridge is then listed as a new one.
+- A device that LedFx has already isn't listed. When LedFx finds one at another address,
+  and doesn't take that by itself, the list says so. A Hue bridge is then listed as a
+  new one. So is a Nanoleaf that LedFx has from before 3.0.0 and hasn't connected to
+  since: change the address of its device by hand.
 - Apart from OpenRGB and a Launchpad, LedFx doesn't list what runs on its own
   computer. Add that by hand.
 
@@ -58,8 +60,9 @@ uses that one, and lists the first as new once it is back: change the device by 
 LedFx leaves the address alone, and only lists the new one, when:
 
 - somebody typed a name in place of the address,
-- two devices on the network answer as the same one, or
-- the light announces the old address too, by cable and by Wi-Fi, say.
+- two devices on the network answer as the same one,
+- the light announces the old address too, by cable and by Wi-Fi, say, or
+- it is another kind of light, such as a Nanoleaf: change its address by hand.
 
 LedFx follows a Hue bridge too, with all its devices, when it is sure that it is the
 same one, and somebody typed no name in place of its address. If it isn't sure, the

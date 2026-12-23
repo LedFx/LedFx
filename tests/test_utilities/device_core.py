@@ -5,12 +5,14 @@ import json
 import socket
 from collections.abc import AsyncIterator, Iterator
 from contextlib import asynccontextmanager, contextmanager
+from ipaddress import IPv4Address
 from unittest.mock import MagicMock
 
 import pytest
 import requests
 from icmplib import Host, SocketPermissionError
 
+from ledfx import finding
 from ledfx.configuration.fields import DeviceIdStr, VirtualIdStr
 from ledfx.devices import Device, DeviceManager
 from ledfx.virtuals import Virtual
@@ -84,6 +86,16 @@ def load_room(
     return add_virtual(
         ledfx, ROOM, "Room", segments, effect={"type": "rainbow", "config": {}}
     )
+
+
+def find_stand_ins_here(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Have LedFx list what answers from this computer, where the tests' lights
+    are. Else that is LedFx itself, or nobody."""
+
+    def nobody(address: IPv4Address) -> bool:
+        return False
+
+    monkeypatch.setattr(finding, "is_this_computer", nobody)
 
 
 @asynccontextmanager

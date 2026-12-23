@@ -13506,7 +13506,7 @@
       "auth_token"
     ],
     "discoverable": false,
-    "found_by_itself": false,
+    "found_by_itself": true,
     "has_to_be_on": null,
     "ask_when_adding": [],
     "hub_type": null

@@ -535,22 +535,24 @@ Behaviour worth knowing:
   `POST /discovery/{type}`: what that finds comes into the list too, also with
   the setting off. MQTT brokers and Sendspin servers are only in the job's `result`.
 - An entry's `next_step` says what a client does with it. `add`: create a device
-  with its `type`, and `add` as the `config`. `pair`: a hub whose button has to
-  be pressed, a Hue bridge: send its `type`, and the address and port in `add`, to
-  `POST /pairing`. `choose`: a hub
+  with its `type`, and `add` as the `config`. `pair`: its button has to be
+  pressed. That is a hub, a Hue bridge, or a device, a Nanoleaf: send its `type`, and
+  the address and port in `add`, to `POST /pairing`. `choose`: a hub
   that needs nothing, an OpenRGB server: send the same to `POST /hubs`, and let the
   user pick from its devices (`GET /hubs/{hub_id}/behind`).
   `change_address`: LedFx has this light, but at an address where it doesn't answer.
   Offer to give the device in `device_id` the entry's `address` as its `ip_address`.
 - `GET /found` leaves out all else that LedFx has already. It knows a WLED by its MAC
-  address and a LIFX device by its serial number, so also at a new address. When LedFx
-  has two devices for one light, neither is listed, as it can't tell which one moved.
+  address, a LIFX device by its serial number and a Nanoleaf by the name printed on it,
+  so also at a new address. When LedFx has two devices for one light, neither is
+  listed, as it can't tell which one moved.
 - LedFx gives a WLED or a LIFX device its new address by itself, once a further search
   finds the light at that one address only, and the old one doesn't answer as that light.
   Whether the device is `online` doesn't count: LedFx doesn't notice of every kind that
   it is gone. The device then changes as with a `PATCH`, notice included. So
-  `change_address` stays only where LedFx doesn't: when the device's `ip_address` is a
-  name, when two lights answer as one, in safe mode, and with `find_devices` off.
+  `change_address` stays only where LedFx doesn't: for the other kinds, when the device's
+  `ip_address` is a name, when two lights answer as one, in safe mode, and with
+  `find_devices` off.
 - A WLED with another MAC address at a device's address isn't that device, if LedFx has a
   device for it, or finds the device's own WLED elsewhere. The device is then offline.
 - What says goodbye leaves the list at once, and what is silent for three searches

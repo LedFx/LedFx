@@ -16,6 +16,8 @@ Please appreciate LedFx Dev don't have access to the Nanoleaf variants, so if yo
 
 You will need your Nanoleaf device IP address. Check your router's DHCP client list for devices with "Nanoleaf" in the name.
 
+LedFx also [finds Nanoleaf controllers](finding_devices.md) that announce themselves on your network, and lists them with their address and the name printed on the controller, such as "Canvas ADF9". You still have to hold its button, as in step 8. Nanoleaf lights that use only Bluetooth or Thread can't be found.
+
 ![Nanoleaf Config](/_static/devices/nanoleaf.png)
 
 1. In LedFx, click on the big (+) icon and select **Add Device**.
