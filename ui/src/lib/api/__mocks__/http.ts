@@ -4,4 +4,4 @@ import { vi } from 'vitest';
 export const v2 = { GET: vi.fn(), POST: vi.fn(), PATCH: vi.fn(), DELETE: vi.fn() };
 export const answer = async (sent: Promise<unknown>) => sent;
 export const inPageLanguage = () => undefined;
-export const textOf = async () => undefined;
+export const textOf = vi.fn(async (): Promise<string | undefined> => undefined);

@@ -93,8 +93,8 @@
 							onclick={() => make(kind, swatch.css)}
 						>
 							<span class="block h-10" style:background={backgroundOf(swatch.css)}></span>
-							<span class="block truncate border-t px-2.5 py-1.5 text-sm" title={swatch.name}>
-								{swatch.name}
+							<span class="block truncate border-t px-2.5 py-1.5 text-sm" title={swatch.label}>
+								{swatch.label}
 							</span>
 						</button>
 					</li>

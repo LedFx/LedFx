@@ -3,8 +3,8 @@ import type { Virtual } from '$lib/api/types';
 import { backgroundOf, cssGradient, cssOf, lightsWith, swatchOf } from './palette';
 
 const SAVED = [
-	{ id: 'col_1', name: 'Dusk', css: '#4B0082', builtin: false },
-	{ id: 'col_2', name: 'indigo', css: '#4b0082', builtin: true }
+	{ id: 'col_1', name: 'Dusk', label: 'Dusk', css: '#4B0082', builtin: false },
+	{ id: 'col_2', name: 'indigo', label: 'Indigo', css: '#4b0082', builtin: true }
 ];
 
 test('finds a saved colour by its id, or else by its look', () => {
