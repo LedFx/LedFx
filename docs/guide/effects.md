@@ -73,7 +73,8 @@ can tell them what it hears, so the WLED needs no microphone.
    **Restart it**.
 4. Switch all lights that use this WLED off in LedFx, or it shows what LedFx draws. Then
    press **Choose its effect**. The list has the effects that follow the sound, and with
-   **All** the others too.
+   **All** the others too. An effect comes with its own speed and settings, as in WLED: what
+   you had set there before is gone.
 
 **Set it up** and **Restart it** restart the WLED. That takes some seconds, or a few minutes
 until it is back in the Wi-Fi, and you can leave the page meanwhile. After that it shows what
