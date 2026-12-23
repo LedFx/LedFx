@@ -39,8 +39,9 @@ _BAND_CENTRES_HZ = np.sqrt(_BAND_EDGES_HZ[:-1] * _BAND_EDGES_HZ[1:])
 
 # WLED's effects take volumes and bands up to 255, and draw nothing for a strongest
 # frequency below 80 Hz. They divide its strength by up to 16 to get a brightness.
-_LOUDEST = 255.0
-_LOUDEST_BAND = 254  # the most that WLED sends
+# Not 255: from that volume Gravimeter makes 256, which is 0 in a byte, black. 254 is
+# also the most that WLED sends for a band.
+_LOUDEST = 254.0
 _STRONGEST = 16 * _LOUDEST
 _LOWEST_PEAK_HZ = 80
 _HIGHEST_PEAK_HZ = _BAND_EDGES_HZ[-1]
@@ -129,7 +130,7 @@ def _bands(audio: AudioAnalysisSource) -> bytes:
         melbanks.melbanks[highest],
     )
     # The square root is what WLED shows of its own bands, if nobody chose otherwise.
-    return (np.sqrt(np.clip(levels, 0, 1)) * _LOUDEST_BAND).astype(np.uint8).tobytes()
+    return (np.sqrt(np.clip(levels, 0, 1)) * _LOUDEST).astype(np.uint8).tobytes()
 
 
 def _strongest_hz(audio: AudioAnalysisSource) -> float:

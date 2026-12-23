@@ -95,6 +95,15 @@ def test_the_volume_fills_wleds_range_at_any_level(hear: Hear, level: float) -> 
     assert last.magnitude == pytest.approx(16 * 255, rel=0.05)
 
 
+def test_the_loudest_sound_is_not_black_in_gravimeter(hear: Hear) -> None:
+    """At the sensitivity that it comes with, 128, in mode_gravcenter_base of WLED 16.0.1.
+    It takes 256 for 0, as it keeps the amount of colour in one byte."""
+    loudest = hear(tone(440))[-1].volume_smooth
+    segment_sample_avg = loudest * 128 / 255 * 0.25
+    amount_of_colour = int(segment_sample_avg * 8)
+    assert 250 <= amount_of_colour <= 255
+
+
 def test_the_volume_follows_the_music(hear: Hear) -> None:
     hear(tone(440, 0.5))
     quieter = hear(tone(440, 0.1, length=0.5))[-1]
