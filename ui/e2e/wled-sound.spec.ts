@@ -192,10 +192,12 @@ test('chooses one of WLED’s own effects, for one of its segments', async ({ pa
 	await expect(dialog.getByText('Now: Aurora')).toBeVisible();
 	expect(stairs.effects()).toEqual(['Gravimeter', 'Aurora']);
 
-	// On a low screen the whole dialog scrolls.
+	// On a low screen the whole dialog scrolls, once it has shrunk to it.
 	await page.setViewportSize({ width: 700, height: 360 });
-	await effects.scrollIntoViewIfNeeded();
-	await expect(effects).toBeInViewport({ ratio: 1 });
+	await expect(async () => {
+		await effects.scrollIntoViewIfNeeded();
+		await expect(effects).toBeInViewport({ ratio: 1, timeout: 500 });
+	}).toPass();
 
 	// Only the answer is lost: the WLED shows it.
 	stairs.loseAnswer();

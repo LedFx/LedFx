@@ -1701,7 +1701,7 @@
 	"wiring_choice_top": "Top",
 	"wiring_choice_way": "Which way does the wire go from there?",
 	"wiring_choice_zigzag": "Where the last one ended: zigzag (serpentine)",
-	"wled_effects_about": "WLED draws these effects itself. It doesn’t save the one you choose: after a restart it shows what it is set to show then.",
+	"wled_effects_about": "WLED draws these effects itself. Each comes with its own speed and settings. WLED doesn’t save the one you choose: after a restart it shows what it is set to show then.",
 	"wled_effects_asking": "Asking the WLED…",
 	"wled_effects_both": "Volume and frequencies",
 	"wled_effects_follows": "Follows the sound",
