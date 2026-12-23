@@ -8,6 +8,7 @@ from ledfx.configuration.plugin import TypedConfig
 from ledfx.effects import Mirror
 from ledfx.effects.audio import AudioReactiveEffect
 from ledfx.effects.gradient import GradientEffect
+from ledfx.effects.utils.few_leds import bars_on, covered, has_few_leds
 
 
 class BandsMatrixAudioEffect(AudioReactiveEffect, GradientEffect):
@@ -41,32 +42,43 @@ class BandsMatrixAudioEffect(AudioReactiveEffect, GradientEffect):
     def config_updated(self, config):
         super().config_updated(config)
         # Create the filters used for the effect
-        self.bkg_color = np.array((0, 0, 0), dtype=float)
         self.flip_gradient = self.config.flip_gradient
         self.flip_horizontal = self.config.flip_horizontal
         self.band_count = self.config.band_count
 
     def audio_data_updated(self, data):
+        size = self.pixel_count
+        if has_few_leds(size, self.band_count):
+            # So few points would miss most of the sound.
+            size = max(size, self._input_mel_length)
         # Grab the filtered melbank
-        self.r = self.melbank(filtered=True, size=self.pixel_count)
+        self.r = self.melbank(filtered=True, size=size)
 
     def render(self):
         bands_active = min(self.band_count, self.pixel_count)
-        out = np.tile(self.r, (3, 1)).T
-        np.clip(out, 0, 1, out=out)
-        out_split = np.array_split(out, bands_active, axis=0)
+        heard = np.clip(self.r, 0, 1)
+        levels = np.maximum.reduceat(heard, bars_on(len(heard), bands_active).first)
 
         # Pre-calculate gradient direction multiplier (avoid conditional in loop)
         grad_sign = -1.0 if self.flip_gradient else 1.0
         grad_offset = 1.0 if self.flip_gradient else 0.0
 
+        few_leds = has_few_leds(self.pixel_count, bands_active)
+        if few_leds:
+            # A band's last lit LED is as bright as the band covers it
+            bars = bars_on(self.pixel_count, bands_active)
+            colors = self.get_gradient_color_vectorized1d(
+                grad_offset + grad_sign * (bars.place / bars.width)
+            )
+            out = colors * covered(levels, bars, "left")[:, np.newaxis]
+        else:
+            out = np.zeros((self.pixel_count, 3))
+        out_split = np.array_split(out, bands_active, axis=0)
+
         # Process all bands using vectorized operations
         for i in range(bands_active):
             band_width = len(out_split[i])
-            volume = int(out_split[i].max() * band_width)
-
-            # Fill entire band with background color first (avoids conditional)
-            out_split[i][:] = self.bkg_color
+            volume = 0 if few_leds else int(levels[i] * band_width)
 
             # Vectorized gradient calculation for active pixels
             if volume > 0:

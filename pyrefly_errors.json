@@ -3263,13 +3263,6 @@
       "severity": "error"
     },
     {
-      "column": 30,
-      "path": "ledfx/effects/bands.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`config_updated` is missing an annotation for parameter `config`",
-      "severity": "error"
-    },
-    {
       "column": 9,
       "path": "ledfx/effects/bands.py",
       "name": "missing-override-decorator",
