@@ -726,20 +726,31 @@ def test_a_lost_job_is_run_again_only_when_ci_passed_wants_it(
 
 @on_linux
 @pytest.mark.parametrize(
-    ("conclusion", "open_issues", "command"),
+    ("conclusion", "open_issues", "runner", "nights_before", "command"),
     [
-        ("failure", [], "issue create"),
-        ("failure", [7], "issue edit 7"),
-        ("success", [7], "issue close 7"),
-        ("success", [], None),
+        ("failure", [], "GitHub Actions 1", ["success"], "issue create"),
+        ("failure", [7], "GitHub Actions 1", ["success"], "issue edit 7"),
+        ("success", [7], "", ["failure"], "issue close 7"),
+        ("success", [], "", ["success"], None),
+        # The job got no machine: an issue on the third night in a row.
+        ("failure", [], "", [], None),
+        ("failure", [], "", ["failure", "success", "failure"], None),
+        ("failure", [], "", ["failure", "failure"], "issue create"),
+        ("failure", [7], "", ["failure"], "issue edit 7"),
     ],
 )
 def test_a_nightly_run_that_fails_has_one_issue(
-    tmp_path: Path, conclusion: str, open_issues: list[int], command: str | None
+    tmp_path: Path,
+    conclusion: str,
+    open_issues: list[int],
+    runner: str,
+    nights_before: list[str],
+    command: str | None,
 ) -> None:
     steps = steps_for(path(workflow("runner-retry.yml"), "jobs", "nightly-issue"))
     script = text(next(step for step in steps if step.get("id") == "issue")["run"])
-    # One answer for both questions: the open issues, and the run's jobs.
+    # One answer for every question: the open issues, the run's jobs, and the
+    # nightly runs, newest first.
     script = script.replace(
         ".[] | select(.pull_request", ".issues[] | select(.pull_request"
     )
@@ -747,17 +758,29 @@ def test_a_nightly_run_that_fails_has_one_issue(
     issues = [{"title": "Another one", "number": 3}]
     issues += [{"title": title, "number": number} for number in open_issues]
     jobs = [
-        {"name": "Smoke test (macOS arm64, py3.14)", "conclusion": "cancelled"},
-        {"name": "Lint (prek)", "conclusion": "success"},
-        {"name": "CI passed", "conclusion": "failure"},
+        {
+            "name": "Smoke test (macOS arm64, py3.14)",
+            "conclusion": "cancelled",
+            "runner_name": runner,
+        },
+        {"name": "Lint (prek)", "conclusion": "success", "runner_name": "A"},
+        {"name": "CI passed", "conclusion": "failure", "runner_name": "A"},
     ]
+    runs = [
+        {"id": 9 - night, "conclusion": ended}
+        for night, ended in enumerate([conclusion, *nights_before])
+    ]
+    summary = tmp_path / "summary"
 
     subprocess.run(
         ["bash", "-e", "-c", script],
-        env=github_answers(tmp_path, {"issues": issues, "jobs": jobs})
+        env=github_answers(
+            tmp_path, {"issues": issues, "jobs": jobs, "workflow_runs": runs}
+        )
         | {
             "REPO": "LedFx/LedFx",
-            "RUN_ID": "1",
+            "RUN_ID": "9",
+            "GITHUB_STEP_SUMMARY": str(summary),
             "RUN_URL": "https://example.com/run/1",
             "SHA": "abc",
             "CONCLUSION": conclusion,
@@ -768,6 +791,9 @@ def test_a_nightly_run_that_fails_has_one_issue(
     log = tmp_path / "gh.log"
     if command is None:
         assert not log.exists()
+        assert summary.exists() is (conclusion == "failure")
+        if conclusion == "failure":
+            assert "- Smoke test (macOS arm64, py3.14)" in summary.read_text()
         return
     said = log.read_text()
     assert said.startswith(command)

@@ -17,7 +17,9 @@
 # A run of the merge queue isn't retried: its PR has left the queue by then.
 #
 # When the nightly run fails and isn't run again, it opens an issue, or updates
-# the one that is open. The next nightly run that passes closes it.
+# the one that is open. The next nightly run that passes closes it. If all that
+# failed is jobs that got no runner, that is only in the summary of this
+# workflow's run, until it is the third nightly run in a row that fails.
 #
 # workflow_run, so the default-branch version of this file runs. It checks
 # out nothing and sends only run and job ids to the API. workflow_dispatch
@@ -150,6 +152,18 @@ jobs:
           fi
           jobs="$(gh api --paginate "repos/$REPO/actions/runs/$RUN_ID/jobs" \
             --jq '.jobs[] | select(.conclusion | IN("success", "skipped") | not) | select(.name != "CI passed") | "- \(.name): \(.conclusion)"')"
+          failed="$(gh api --paginate "repos/$REPO/actions/runs/$RUN_ID/jobs" \
+            --jq '.jobs[] | select(.conclusion | IN("success", "skipped") | not) | select(.name != "CI passed")
+              | select(.conclusion == "cancelled" and (.runner_name // "") == "" | not) | .name')"
+          if [ -z "$issue" ] && [ -n "$jobs" ] && [ -z "$failed" ]; then
+            nights="$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?event=schedule&per_page=20" \
+              --jq "[.workflow_runs[] | select(.id < $RUN_ID)][:2] | map(select(.conclusion == \"failure\")) | length")"
+            if [ "$nights" != 2 ]; then
+              printf '%s\n' "[The nightly run]($RUN_URL) lacks only jobs that got no machine from GitHub in three tries. No issue: that takes three such nights in a row." \
+                "" "$jobs" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+          fi
           body="$(printf '%s\n' \
             "[The last nightly run]($RUN_URL) failed on $SHA. It runs the tests and builds that a merge to main leaves out." \
             "" "${jobs:-No single job failed: see the run.}" "" \
