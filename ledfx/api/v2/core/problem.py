@@ -164,11 +164,18 @@ MAX_PROBLEM_ERRORS = 100  # a big body must not make a bigger response
 
 
 def validation_problem(errors: list[ProblemDetailError]) -> ProblemError:
-    detail = f"{len(errors)} invalid value(s)"
-    if len(errors) > MAX_PROBLEM_ERRORS:
-        detail += f" (first {MAX_PROBLEM_ERRORS} of {len(errors)} errors)"
-        errors = errors[:MAX_PROBLEM_ERRORS]
-    return ProblemError(422, "validation", detail, errors)
+    if len(errors) <= MAX_PROBLEM_ERRORS:
+        detail = Message(
+            "values_not_valid", "{count} invalid value(s)", count=len(errors)
+        )
+    else:
+        detail = Message(
+            "too_many_values_not_valid",
+            "{count} invalid value(s) (first {shown} of {count} errors)",
+            count=len(errors),
+            shown=MAX_PROBLEM_ERRORS,
+        )
+    return ProblemError(422, "validation", detail, errors[:MAX_PROBLEM_ERRORS])
 
 
 def refused_at(loc: list[str | int], told: Message) -> ProblemError:
@@ -176,14 +183,17 @@ def refused_at(loc: list[str | int], told: Message) -> ProblemError:
     return validation_problem([_error_at(loc, told, told.key)])
 
 
-def json_body(raw: bytes, what: str = "The request body") -> object:
+_BODY_NOT_JSON = Message("body_not_json", "The request body is not valid JSON")
+
+
+def json_body(raw: bytes, not_json: Message = _BODY_NOT_JSON) -> object:
     """Parse a request body, or a websocket message. Invalid JSON, absurd nesting
     and NaN or Infinity (which the JSON standard lacks and a typed contract cannot
     hold) are a 400."""
     try:
         return from_json(raw, allow_inf_nan=False)
     except ValueError:
-        raise ProblemError(400, "malformed", f"{what} is not valid JSON") from None
+        raise ProblemError(400, "malformed", not_json) from None
 
 
 def _problem(
@@ -245,7 +255,8 @@ def problem_for(exc: BaseException, instance: str) -> Problem:
             suffix = "malformed" if exc.status < 500 else "internal"
             title = HTTPStatus(exc.status).phrase
         return _problem(exc.status, suffix, title, exc.reason, instance)
-    return _problem(500, "internal", _TITLES["internal"], "Internal error", instance)
+    internal = Message("internal_error", "Internal error")
+    return _problem(500, "internal", _TITLES["internal"], internal, instance)
 
 
 def logged_problem(exc: BaseException, what: str) -> Problem:

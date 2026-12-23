@@ -12,11 +12,12 @@ from ledfx.api.v2.core.problem import (
     refused_at,
     validation_problem,
 )
-from ledfx.messages import Message
+from ledfx.messages import Message, Sentence
 
 FORM_MEDIA_TYPE = "multipart/form-data"
 
 
+_FILE_TOO_LARGE = Sentence("file_too_large", "This file is larger than {most_mb} MB.")
 _SENT_TWICE = Message("form_part_sent_twice", "Send this once")
 
 
@@ -27,7 +28,7 @@ class UploadFile:
     place of JSON, with a part for each field."""
 
     max_bytes: int
-    kind: str = "file"  # what people call it
+    too_large: Sentence = _FILE_TOO_LARGE  # with most_mb
 
 
 def largest_file(body: object) -> UploadFile | None:
@@ -74,7 +75,7 @@ async def read_form(
         raise ProblemError(
             413,
             "too-large",
-            f"This {largest.kind} is larger than {largest.max_bytes // 1024**2} MB.",
+            largest.too_large(most_mb=largest.max_bytes // 1024**2),
         ) from None
     except (ValueError, RuntimeError, AssertionError, HttpProcessingError):
         # What aiohttp's reader raises for a form that is broken off or has no
@@ -82,6 +83,10 @@ async def read_form(
         raise ProblemError(
             400,
             "malformed",
-            f"The request body is not valid {FORM_MEDIA_TYPE}",
+            Message(
+                "body_not_a_form",
+                "The request body is not valid {media_type}",
+                media_type=FORM_MEDIA_TYPE,
+            ),
         ) from None
     return parts

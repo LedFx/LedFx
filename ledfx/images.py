@@ -22,6 +22,7 @@ from ledfx import assets
 from ledfx.configuration.fields import picture_settings
 from ledfx.errors import Invalid, NotFound, NotReady, Unavailable
 from ledfx.libraries.cache import CachedImage, ImageCache
+from ledfx.messages import Message, Sentence
 from ledfx.usage import UsedBy
 from ledfx.utilities.gradient_extraction import (
     PictureGradients,
@@ -33,6 +34,7 @@ from ledfx.utilities.security_utils import (
     validate_pil_image,
 )
 from ledfx.utils import (
+    PICTURE_NOT_STORED,
     download_into_cache,
     get_image_cache,
     image_from_url,
@@ -80,7 +82,7 @@ def find_or_download_picture(config_dir: str, src: str) -> str:
     image_from_url(src).close()
     path = cache.get(src)
     if path is None:
-        raise NotReady(f"LedFx could not store {url_for_log(src)}")
+        raise NotReady(PICTURE_NOT_STORED(address=url_for_log(src)))
     return path
 
 
@@ -150,6 +152,8 @@ class Frames(NamedTuple):
     jpegs: list[str]  # in base64
 
 
+_DAMAGED = Sentence("picture_damaged", "LedFx can't read this picture: {picture}")
+
 # What Pillow raises for a file that is broken or no picture
 _BROKEN_PICTURE = (
     OSError,
@@ -169,7 +173,12 @@ async def _time_limit(src: str) -> AsyncIterator[None]:
             yield
     except TimeoutError as e:
         raise NotReady(
-            f"{url_for_log(src)} took longer than {TIME_LIMIT_S} seconds"
+            Message(
+                "picture_too_slow",
+                "{picture} took longer than {seconds} seconds",
+                picture=url_for_log(src),
+                seconds=TIME_LIMIT_S,
+            )
         ) from e
 
 
@@ -182,11 +191,16 @@ def _saying_what_is_wrong(src: str) -> Iterator[None]:
     except FileNotFoundError:
         raise NotFound("Asset", src) from None
     except AnimationTooLarge:
-        raise Invalid("The picture has too many frames, or too large ones") from None
+        raise Invalid(
+            Message(
+                "picture_has_too_many_frames",
+                "The picture has too many frames, or too large ones",
+            )
+        ) from None
     except _BROKEN_PICTURE as e:
         shown = url_for_log(src)
         _LOGGER.warning("Can't read %s: %s", shown, error_for_log(e))
-        raise Invalid(f"LedFx can't read this picture: {shown}") from e
+        raise Invalid(_DAMAGED(picture=shown)) from e
 
 
 async def picture(ledfx: "LedFxCore", src: str) -> PictureFile:
@@ -239,7 +253,7 @@ async def gradients(ledfx: "LedFxCore", src: str) -> PictureGradients:
                 _gradients, ledfx.config_dir, src, path
             )
     if found["metadata"]["pattern"] == "fallback":  # it can't be decoded
-        raise Invalid(f"LedFx can't read this picture: {url_for_log(src)}")
+        raise Invalid(_DAMAGED(picture=url_for_log(src)))
     return found
 
 
@@ -360,7 +374,7 @@ def _download(url: str) -> CachedImage:
         cache.delete_all_for_url(url, thumbnails_only=True)
     entry = _cache_entry(cache, url)
     if entry is None:  # dropped at once to keep the cache within its limits
-        raise NotReady(f"LedFx could not store {url_for_log(url)}")
+        raise NotReady(PICTURE_NOT_STORED(address=url_for_log(url)))
     return entry
 
 

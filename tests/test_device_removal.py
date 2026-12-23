@@ -309,7 +309,9 @@ class FirstActivationRefused:
 
 
 def test_a_virtual_that_refuses_its_kept_segments_stops_the_removal(
-    ledfx: MagicMock, monkeypatch: pytest.MonkeyPatch
+    ledfx: MagicMock,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     """Nothing changes: the virtuals shrunk before it get their segments
     back, nothing is removed and nothing is saved."""
@@ -329,9 +331,11 @@ def test_a_virtual_that_refuses_its_kept_segments_stops_the_removal(
     with pytest.raises(Conflict) as refused:
         ledfx.virtuals.remove_device(DeviceIdStr("strip"))
     assert refused.value.detail == (
-        f'The device cannot be removed: "{span.name}" refused its remaining '
-        "segments: too few pixels"
+        f'The device cannot be removed: "{span.name}" does not work with the '
+        "segments it would have left. The log has the details"
     )
+    assert "refused its remaining segments: too few pixels" in str(refused.value)
+    assert "refused its remaining segments: too few pixels" in caplog.text
 
     matrix = ledfx.virtuals.get_or_raise(VirtualIdStr("matrix"))
     assert matrix.segments == both_devices

@@ -163,7 +163,12 @@ async def update_mapping(
     integration = ledfx.integrations.loaded_of_type(integration_id, DMXInput)
     mapping = integration.stored_mapping(mapping_id)
     if mapping.settings is None:
-        raise Conflict("LedFx can't use this mapping. Put another in its place.")
+        raise Conflict(
+            Message(
+                "dmx_mapping_not_usable",
+                "LedFx can't use this mapping. Put another in its place.",
+            )
+        )
     before = mapping_view(mapping.settings)
     update = _updated(before, body)
     # The rest stays as v1 stored it, with what only its editor reads.

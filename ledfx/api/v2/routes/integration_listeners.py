@@ -142,7 +142,12 @@ def _check_nobody_listens(
         # A stored event without a filter has null or {}.
         if (event.event_type, event.event_filter or {}) == (event_type, event_filter):
             raise InUse(
-                "Another listener already listens to this event", "listener", event.id
+                Message(
+                    "qlc_event_has_a_listener",
+                    "Another listener already listens to this event",
+                ),
+                "listener",
+                event.id,
             )
 
 

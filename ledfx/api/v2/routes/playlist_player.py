@@ -13,6 +13,7 @@ from ledfx.api.v2.models.playlist_player import (
     PlaylistStart,
 )
 from ledfx.errors import Conflict
+from ledfx.messages import Message
 
 if TYPE_CHECKING:
     from ledfx.core import LedFxCore
@@ -34,7 +35,12 @@ async def _shown_once_it_begins(ledfx: "LedFxCore") -> PlaylistPlayer:
 
 
 def _nothing_plays() -> Conflict:
-    return Conflict("No playlist is playing")
+    return Conflict(
+        Message(
+            "no_playlist_playing",
+            "No playlist is playing",
+        )
+    )
 
 
 @router.post("/playlists/{playlist_id}/start")

@@ -27,6 +27,8 @@ from urllib.parse import urlsplit
 
 from aiohttp import hdrs, web
 
+from ledfx.messages import Message
+
 _LOGGER = logging.getLogger(__name__)
 
 HOSTED_ORIGINS = frozenset({"https://ledfx.stream", "https://yeonv.github.io"})
@@ -206,14 +208,14 @@ def _name_from(lookup: Callable[[], str]) -> frozenset[str]:
 
 # Set by mount_v2: answers a refusal on a /api/v2 path with a Problem, or
 # returns None to leave the v1 JSON. A hook, so this module never imports v2.
-ORIGIN_REFUSAL: Callable[[web.Request, str], web.Response | None] | None = None
+ORIGIN_REFUSAL: Callable[[web.Request, Message], web.Response | None] | None = None
 
 
-def _forbidden(request: web.Request, reason: str) -> web.Response:
+def _forbidden(request: web.Request, reason: Message) -> web.Response:
     if ORIGIN_REFUSAL is not None and (response := ORIGIN_REFUSAL(request, reason)):
         return response
     return web.json_response(
-        {"status": "failed", "payload": {"type": "error", "reason": reason}},
+        {"status": "failed", "payload": {"type": "error", "reason": str(reason)}},
         status=403,
     )
 
@@ -262,8 +264,12 @@ def origin_middleware(ledfx, listens_on: str = ""):
             )
             return _forbidden(
                 request,
-                f"Host not allowed: {name}. "
-                "Add it to allowed_hosts in the LedFx config.",
+                Message(
+                    "host_not_allowed",
+                    "Host not allowed: {host}. "
+                    "Add it to allowed_hosts in the LedFx config.",
+                    host=name,
+                ),
             )
 
         route = getattr(request.match_info.route.resource, "canonical", None)
@@ -281,7 +287,12 @@ def origin_middleware(ledfx, listens_on: str = ""):
                 and headers.get("Sec-Fetch-Mode") != "cors"
             ):
                 return _forbidden(
-                    request, f"Cross-site request not allowed: {request.path}"
+                    request,
+                    Message(
+                        "cross_site_request_not_allowed",
+                        "Cross-site request not allowed: {path}",
+                        path=request.path,
+                    ),
                 )
             return await handler(request)
 
@@ -311,8 +322,12 @@ def origin_middleware(ledfx, listens_on: str = ""):
             )
             return _forbidden(
                 request,
-                f"Origin not allowed: {origin}. "
-                "Add it to allowed_origins in the LedFx config.",
+                Message(
+                    "origin_not_allowed",
+                    "Origin not allowed: {origin}. "
+                    "Add it to allowed_origins in the LedFx config.",
+                    origin=origin,
+                ),
             )
 
         if allow_null and origin.strip().lower() == "null":

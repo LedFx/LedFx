@@ -183,7 +183,7 @@ def test_an_entry_a_light_or_a_scene_uses_stays(ledfx: MagicMock) -> None:
     with pytest.raises(Conflict) as refused:
         ledfx.palette.gradients.delete(DAWN_ID)
     assert refused.value.detail == (
-        'The gradient "Dawn" is used by light "dj bird", scene "Evening"'
+        'The gradient "Dawn" is used by "dj bird", "Evening"'
     )
     del ledfx.config.scenes[scene_id]
     ledfx.virtuals.clear_effect(BIRD)

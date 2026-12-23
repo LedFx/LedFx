@@ -13,6 +13,7 @@ from ledfx.assets import (
     BUILTIN_NAMES,
     BUILTIN_PREFIX,
     DEFAULT_MAX_ASSET_SIZE_BYTES,
+    PICTURE_FILE_TOO_LARGE,
     AssetSource,
     ListedAsset,
 )
@@ -130,7 +131,10 @@ class AssetUpload(BaseModel):
 
     path: AssetPath
     file: Annotated[
-        bytes, UploadFile(max_bytes=DEFAULT_MAX_ASSET_SIZE_BYTES, kind="picture")
+        bytes,
+        UploadFile(
+            max_bytes=DEFAULT_MAX_ASSET_SIZE_BYTES, too_large=PICTURE_FILE_TOO_LARGE
+        ),
     ] = Field(description="The picture, up to 10 MB.")
     overwrite: bool = Field(
         default=False,

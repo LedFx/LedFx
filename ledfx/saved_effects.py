@@ -33,7 +33,7 @@ from ledfx.errors import Conflict, NotFound, ensure_writable
 from ledfx.events import Resource, ResourceChangedEvent
 from ledfx.ids import IdKind, is_id, new_id
 from ledfx.loop_thread import assert_loop_thread
-from ledfx.messages import Message
+from ledfx.messages import Message, Sentence
 from ledfx.names import (
     NAME_IN_BODY,
     ensure_unique_name,
@@ -48,6 +48,8 @@ if TYPE_CHECKING:
     from ledfx.events import ResourceChange
 
 _LOGGER = logging.getLogger(__name__)
+
+_IN_USE = Sentence("effect_in_use", 'The effect "{name}" is used by {users}')
 
 # In Home Assistant it leads from the presets of an effect back to the effects.
 _BACK = "back"
@@ -204,7 +206,7 @@ class SavedEffects:
         name = self.get_or_raise(effect_id).name
         usage = self.usage(effect_id)
         in_the_way = UsedBy(usage.virtuals, usage.scenes)  # its presets go with it
-        if refusal := in_the_way.refusal(f'The effect "{name}"'):
+        if refusal := in_the_way.refusal(_IN_USE, name):
             raise refusal
         self._ledfx.virtuals.forget_type(effect_id)
         self._ledfx.presets.forget_type(effect_id)

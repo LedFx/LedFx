@@ -11,6 +11,7 @@ from ledfx.api.v2.models.migration_report import (
 from ledfx.configuration.models import MigrationReportFile
 from ledfx.core import LedFxCore
 from ledfx.errors import Conflict, Unavailable, ensure_writable
+from ledfx.messages import Message
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -57,7 +58,12 @@ async def update_migration_report(
     ensure_writable(ledfx)
     report_file = ledfx.migration_reports.newest()
     if report_file is None:
-        raise Conflict("There is no migration report")
+        raise Conflict(
+            Message(
+                "migration_report_missing",
+                "There is no migration report",
+            )
+        )
     report = await _read(ledfx, report_file)
     ledfx.migration_reports.acknowledge(report_file)
     return report.model_copy(update={"acknowledged": body.acknowledged})
