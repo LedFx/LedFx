@@ -8,7 +8,7 @@
 	};
 </script>
 
-<p class={['flex items-center gap-2 text-sm', COLORS[tone]]}>
-	<span class="size-2 rounded-full bg-current" aria-hidden="true"></span>
+<p class={['flex items-start gap-2 text-sm', COLORS[tone]]}>
+	<span class="mt-1.5 size-2 shrink-0 rounded-full bg-current" aria-hidden="true"></span>
 	{text}
 </p>

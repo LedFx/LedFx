@@ -42,7 +42,8 @@ export function removalSentences(
 		...about(removal.scenes, nameOf, m.removal_scenes),
 		...about(removal.venues, nameOf, m.removal_venues),
 		...removal.nowPlaying.map((part) => NOW_PLAYING[part]()),
-		...(dmxLinks > 0 ? [m.removal_dmx_links({ count: dmxLinks })] : [])
+		...(dmxLinks > 0 ? [m.removal_dmx_links({ count: dmxLinks })] : []),
+		...about(removal.integrations, nameOf, m.removal_integrations)
 	];
 }
 

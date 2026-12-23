@@ -1,16 +1,21 @@
 // What people need to know to set up an integration, by its type. LedFx only has its settings. The facts
 // are from the makers' own pages; each guide names them.
 import type { Component } from 'svelte';
+import AudioLinesIcon from '@lucide/svelte/icons/audio-lines';
 import HouseIcon from '@lucide/svelte/icons/house';
 import MessageSquareIcon from '@lucide/svelte/icons/message-square';
 import LampIcon from '@lucide/svelte/icons/lamp-desk';
 import SlidersIcon from '@lucide/svelte/icons/sliders-vertical';
-import type { Integration } from '$lib/api/types';
+import type { Integration, Settings } from '$lib/api/types';
 import DmxLinks from '$lib/components/dmx-links.svelte';
 import HomeAssistantEntities from '$lib/components/home-assistant-entities.svelte';
 import MqttMessages from '$lib/components/mqtt-messages.svelte';
 import QlcLinks from '$lib/components/qlc-links.svelte';
+import WledSound from '$lib/components/wled-sound.svelte';
 import { m } from '$lib/paraglide/messages.js';
+import type { Field } from '$lib/schema/fields';
+import type { LedFx } from '$lib/state/ledfx.svelte';
+import { startOf } from '$lib/wled-sound';
 
 /** A text, asked for where it is shown. */
 type Text = () => string;
@@ -35,6 +40,10 @@ export interface Guide {
 	checks: Text[];
 	/** What to do with it: this is on its page. */
 	use: { title: Text; part: Component<{ of: Integration }> };
+	/** The settings that are changed there, and in no form. */
+	settings?: string[];
+	/** What a new one starts with. */
+	start?: (ledfx: LedFx) => Settings;
 }
 
 const IN_DOCKER = m.integration_guides_check_docker;
@@ -142,5 +151,36 @@ export const GUIDES: Partial<Record<string, Guide>> = {
 		],
 		checks: [m.integration_guides_desk_check_port, m.integration_guides_desk_check_docker],
 		use: { title: m.integration_guides_desk_use, part: DmxLinks }
+	},
+	// https://kno.wled.ge/advanced/audio-reactive/
+	wled_audio_sync: {
+		icon: AudioLinesIcon,
+		gives: [
+			m.integration_guides_wled_gives_effects,
+			m.integration_guides_wled_gives_no_microphone,
+			m.integration_guides_wled_gives_set_up
+		],
+		needs: [
+			{
+				title: m.integration_guides_wled_version_title,
+				text: m.integration_guides_wled_version_text,
+				link: {
+					label: m.integration_guides_wled_version_link,
+					url: 'https://kno.wled.ge/advanced/audio-reactive/'
+				}
+			},
+			{
+				title: m.integration_guides_wled_effect_title,
+				text: m.integration_guides_wled_effect_text
+			}
+		],
+		checks: [m.integration_guides_wled_check_docker],
+		use: { title: m.integration_guides_wled_use, part: WledSound },
+		settings: ['send_to', 'device_ids'],
+		start: startOf
 	}
 };
+
+/** The settings that a form shows: the others are changed in the integration's own part of its page. */
+export const formFields = (fields: Field[], guide: Guide | undefined) =>
+	fields.filter(({ key }) => !guide?.settings?.includes(key));

@@ -12,7 +12,8 @@ const nothing = {
 	scenes: [],
 	venues: [],
 	nowPlaying: [],
-	dmxLinks: 0
+	dmxLinks: 0,
+	integrations: []
 } as Removal;
 
 test('says nothing when nothing else is touched', () => {
@@ -28,7 +29,8 @@ test('names what goes and what changes, one line for each', () => {
 		scenes: ['calm'],
 		venues: ['hall'],
 		nowPlaying: ['gradient', 'album_art'],
-		dmxLinks: 2
+		dmxLinks: 2,
+		integrations: ['wled']
 	} as unknown as Removal;
 	expect(removalSentences(removal, nameOf)).toEqual([
 		'“DESK” and “SHELF” are removed with it.',
@@ -38,7 +40,8 @@ test('names what goes and what changes, one line for each', () => {
 		'The set of pads “HALL” loses a light.',
 		'Now playing no longer shows colours from the cover there.',
 		'Now playing no longer shows the cover there.',
-		'2 DMX links stay, and do nothing until they get another light.'
+		'2 DMX links stay, and do nothing until they get another light.',
+		'“WLED” no longer sends to it.'
 	]);
 });
 

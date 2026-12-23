@@ -19,10 +19,12 @@ import type {
 } from './types';
 import {
 	addIntegration,
+	endOfSetUp,
 	findBrokers,
 	getIntegrations,
 	removeIntegration,
 	setDeskPaused,
+	setUpWled,
 	setIntegrationActive,
 	updateIntegration
 } from './v2/integrations';
@@ -242,6 +244,8 @@ export const api = {
 	saveDmxLink,
 	setDmxLinkActive,
 	removeDmxLink,
+	setUpWled,
+	endOfSetUp,
 	setDeskPaused,
 	setVenueDeskPaused,
 	/** It goes on with its effect, whatever the desk does. */

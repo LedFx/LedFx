@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { DeviceId, Settings } from '$lib/api/types';
+	import DeviceIntegrations from '$lib/components/device-integrations.svelte';
 	import DeviceStatus from '$lib/components/device-status.svelte';
 	import HubStatus from '$lib/components/hub-status.svelte';
 	import LightChip from '$lib/components/light-chip.svelte';
@@ -65,6 +66,7 @@
 				</div>
 			</section>
 		{/if}
+		<DeviceIntegrations {device} />
 		{#if type && device.isLoaded}
 			<SettingsForm
 				label={m.shared_device_settings()}

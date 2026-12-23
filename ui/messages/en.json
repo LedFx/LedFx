@@ -234,6 +234,7 @@
 	"desk_switch_label": "Lighting desk",
 	"desk_switch_name": "The lighting desk has a say in {name}",
 	"desk_switch_paused": "The desk is paused here: it does nothing to it.",
+	"device_integrations_set_up": "Set this up",
 	"device_lights_heading": "Lights on this device",
 	"device_no_lights": "None",
 	"device_status_offline": "Offline",
@@ -702,6 +703,16 @@
 	"integration_guides_qlc_use": "What starts what",
 	"integration_guides_qlc_web_text": "The web interface is off until you start QLC+ like this:",
 	"integration_guides_qlc_web_title": "QLC+ 5.2 or newer, with its web interface",
+	"integration_guides_wled_check_docker": "In Docker, LedFx only reaches all WLEDs at once in the network of the computer (network_mode: host). It reaches the ones that you choose without that.",
+	"integration_guides_wled_effect_text": "Choose one with ♪ or ♫ beside its name. While LedFx lights the same WLED, it shows what LedFx draws instead.",
+	"integration_guides_wled_effect_title": "An effect in WLED that follows sound",
+	"integration_guides_wled_gives_effects": "The sound effects in WLED itself, those with ♪ or ♫, follow your music.",
+	"integration_guides_wled_gives_no_microphone": "That also works on a WLED without a microphone.",
+	"integration_guides_wled_gives_set_up": "You choose your WLEDs from a list, and LedFx can set them up for it.",
+	"integration_guides_wled_use": "Which WLEDs get it",
+	"integration_guides_wled_version_link": "Sound effects in WLED’s documentation",
+	"integration_guides_wled_version_text": "An ESP32 needs WLED 0.15 or newer. An ESP8266 or an ESP32-C3 needs WLED 16 or newer.",
+	"integration_guides_wled_version_title": "A WLED that can do it",
 	"integration_list_empty": "None yet. LedFx can work with Home Assistant, MQTT, QLC+ and a lighting desk.",
 	"integration_page_fixed": "This UI can only turn it on and off, or remove it. Its settings are kept.",
 	"integration_page_remove_about": "LedFx forgets its settings, and what it does.",
@@ -1228,6 +1239,16 @@
 		}
 	],
 	"removal_for_silence": "It plays when the sound goes silent, which is then switched off.",
+	"removal_integrations": [
+		{
+			"declarations": ["input count", "input names", "local many = count: plural"],
+			"selectors": ["many"],
+			"match": {
+				"many=one": "{names} no longer sends to it.",
+				"many=other": "{names} no longer send to it."
+			}
+		}
+	],
 	"removal_now_playing_artwork": "Now playing no longer shows the cover there.",
 	"removal_now_playing_gradient": "Now playing no longer shows colours from the cover there.",
 	"removal_now_playing_track": "Now playing no longer shows artist and title there.",
@@ -1679,5 +1700,18 @@
 	"wiring_choice_same_side": "On the same side",
 	"wiring_choice_top": "Top",
 	"wiring_choice_way": "Which way does the wire go from there?",
-	"wiring_choice_zigzag": "Where the last one ended: zigzag (serpentine)"
+	"wiring_choice_zigzag": "Where the last one ended: zigzag (serpentine)",
+	"wled_sound_all": "LedFx can’t see which WLEDs get it then. Choose them yourself, and it says so for each, and can set them up.",
+	"wled_sound_missing": "Is a WLED missing? Add it as a device",
+	"wled_sound_none": "LedFx has no WLED yet.",
+	"wled_with_sound_also": "These settings of the WLED are not as they were before, so have a look at them in WLED: {settings}.",
+	"wled_with_sound_busy": "Setting it up. You can leave this page meanwhile.",
+	"wled_with_sound_change_enabled": "AudioReactive: on",
+	"wled_with_sound_change_mode": "Sync mode: Receive",
+	"wled_with_sound_change_port": "Sync port: {port}",
+	"wled_with_sound_changes": "Setting it up changes this in the WLED:",
+	"wled_with_sound_device": "Its page",
+	"wled_with_sound_restart": "Restart it",
+	"wled_with_sound_restarts": "The WLED then restarts and shows what it shows when you switch it on. An effect or a colour that isn’t saved in it is gone.",
+	"wled_with_sound_set_up": "Set it up"
 }

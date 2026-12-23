@@ -212,3 +212,134 @@ export async function startNanoleaf(host: string) {
 		}
 	};
 }
+
+/** What WLED's AudioReactive calls these in its settings. */
+export const SYNC = { OFF: 0, SEND: 1, RECEIVE: 2 } as const;
+
+/** Fills in the page of usermods: a WLED where nobody has chosen any pins. */
+const PINS_SCRIPT = ['SDA', 'SCL', 'MOSI', 'MISO', 'SCLK']
+	.map((pin) => `d.Sf.${pin}.value=-1;`)
+	.join('');
+
+/**
+ * What WLED makes of that page's fields. They are called usermod:setting or usermod:group:setting,
+ * and the first of a name says its type.
+ */
+function usermodsOf(form: URLSearchParams) {
+	const usermods: Record<string, Record<string, unknown>> = {};
+	for (const [field, text] of form) {
+		const [usermod, ...path] = field.split(':');
+		const name = path.pop();
+		if (!usermod || name === undefined) continue;
+		let place = (usermods[usermod] ??= {});
+		for (const group of path) place = (place[group] ??= {}) as Record<string, unknown>;
+		const before = place[name];
+		if (before === undefined) place[name] = text === 'false' ? false : text;
+		else if (typeof before === 'boolean') place[name] = true;
+		else place[name] = before === 'number' ? Number(text) : text;
+	}
+	return usermods;
+}
+
+/**
+ * A WLED, as https://kno.wled.ge/interfaces/json-api describes it, with the settings of its AudioReactive.
+ * Its page of usermods is as in WLED's own source (wled00/xml.cpp and set.cpp of 0.15.0).
+ * At the port that a WLED has, so only in a network of its own: see isolated.sh.
+ * host: an address on loopback.
+ */
+export async function startWled(host: string, name: string) {
+	const mac = host
+		.split('.')
+		.map(Number)
+		.concat(0, 0)
+		.map((part) => part.toString(16).padStart(2, '0'));
+	const settings = {
+		id: { name },
+		hw: { led: { total: 30, fps: 42 } },
+		light: { gc: { bri: 1, col: 2.8 } },
+		um: { AudioReactive: { enabled: true, sync: { port: 11_988, mode: SYNC.OFF as number } } }
+	};
+	let startedAt = Date.now() - 3_600_000;
+	let isAway = false;
+	let isLocked = false;
+	let gammaAfter: number | undefined;
+	const info = () => ({
+		ver: '0.15.0',
+		vid: 2_412_100,
+		leds: {
+			count: 30,
+			pwr: 0,
+			fps: 0,
+			maxpwr: 850,
+			maxseg: 32,
+			rgbw: false,
+			wv: false,
+			cct: false
+		},
+		name,
+		udpport: 21_324,
+		live: false,
+		lm: '',
+		lip: '',
+		uptime: Math.floor((Date.now() - startedAt) / 1000),
+		brand: 'WLED',
+		product: 'FOSS',
+		mac: mac.join(''),
+		ip: host
+	});
+	const state = { on: true, bri: 128, transition: 7, ps: -1, pl: -1, lor: 0, mainseg: 0, seg: [] };
+	const answers: Record<string, () => unknown> = {
+		'/json': () => ({ state, info: info(), effects: ['Solid'], palettes: ['Default'] }),
+		'/json/info': info,
+		'/json/state': () => state,
+		'/json/cfg': () => settings
+	};
+	const restart = () => {
+		isAway = true;
+		setTimeout(() => {
+			isAway = false;
+			startedAt = Date.now();
+			settings.light.gc.col = gammaAfter ?? settings.light.gc.col;
+		}, 500);
+	};
+	const server = createHttpServer(async (incoming, response) => {
+		if (isAway) return void incoming.socket.destroy();
+		const path = incoming.url!.split('?')[0]!.replace(/(.)\/$/, '$1');
+		const reply = (status: number, json: unknown) => {
+			response.writeHead(status, { 'content-type': 'application/json' });
+			response.end(JSON.stringify(json));
+		};
+		if (path.startsWith('/settings') && isLocked) return reply(401, 'PIN incorrect.');
+		if (incoming.method === 'GET') {
+			if (path === '/settings/s.js') {
+				response.writeHead(200, { 'content-type': 'application/javascript' });
+				return void response.end(`function GetV(){var d=document;${PINS_SCRIPT}}`);
+			}
+			return path in answers ? reply(200, answers[path]!()) : reply(404, { error: 4 });
+		}
+		const chunks: Buffer[] = [];
+		for await (const chunk of incoming) chunks.push(chunk as Buffer);
+		const sent = Buffer.concat(chunks).toString();
+		if (path === '/settings/um') {
+			const form = new URLSearchParams(sent);
+			settings.um = usermodsOf(form) as typeof settings.um;
+			reply(200, 'Usermods settings saved.');
+			if (form.has('RBT')) restart();
+			return;
+		}
+		reply(200, { success: true });
+		if (JSON.parse(sent).rb === true) restart();
+	});
+	await new Promise<void>((done) => server.listen(80, host, done));
+	return {
+		sync: () => settings.um.AudioReactive.sync,
+		/** With a PIN, as nobody has entered it. */
+		lock: (locked: boolean) => (isLocked = locked),
+		/** It has this for the gamma of its colours when it starts again. */
+		startWithGamma: (gamma: number) => (gammaAfter = gamma),
+		stop() {
+			server.closeAllConnections();
+			server.close();
+		}
+	};
+}

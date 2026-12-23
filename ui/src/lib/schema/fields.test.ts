@@ -60,6 +60,14 @@ describe('kinds', () => {
 			{ kind: 'secret', default: undefined }
 		],
 		['a list of numbers', { type: 'array', items: { type: 'integer' } }, { kind: 'numbers' }],
+		[
+			'several of a source, of some types only',
+			{
+				type: 'array',
+				items: { 'x-ledfx-enum-source': 'devices', 'x-ledfx-enum-types': ['wled'] }
+			},
+			{ kind: 'references', source: 'devices', types: ['wled'] }
+		],
 		['another list', { type: 'array', items: {} }, { kind: 'unsupported' }],
 		['nothing it knows', {}, { kind: 'unsupported' }]
 	])('%s', (_, property, expected) => {
@@ -198,16 +206,11 @@ describe("every schema in LedFx's snapshot", () => {
 		.filter(({ kind }) => ['effect', 'device', 'integration'].includes(kind))
 		.map(({ kind, type, schema }) => [`${kind} ${type}`, schema] as const);
 
-	// Its page is still to come.
-	const WITHOUT_A_CONTROL: Record<string, string[]> = {
-		'integration wled_audio_sync': ['device_ids']
-	};
-
-	test.each(plugins)('%s has a control for every setting', (name, schema) => {
+	test.each(plugins)('%s has a control for every setting', (_, schema) => {
 		const fields = parseFields(schema);
 		expect(fields).toHaveLength(Object.keys(schema.properties).length);
 		const without = fields.filter((field) => field.kind === 'unsupported').map(({ key }) => key);
-		expect(without).toEqual(WITHOUT_A_CONTROL[name] ?? []);
+		expect(without).toEqual([]);
 	});
 
 	test('a default always lies on its slider', () => {

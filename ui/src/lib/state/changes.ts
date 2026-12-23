@@ -57,6 +57,7 @@ export const CHANGES = {
 	savePreset: ['lights'],
 	setDeskPaused: ['integrations'],
 	setIntegrationActive: ['integrations'],
+	setUpWled: ['integrations'],
 	setLightDeskPaused: ['lights'],
 	setLightsOff: ['lights'],
 	setPaused: ['lights'],

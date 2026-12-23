@@ -126,6 +126,7 @@ LedFx publishes standard JSON Schema for every effect, device type, integration,
 | number | any other number | number box |
 | choice | `enum`, with LedFx's `x-ledfx-labels` where its values say little | select |
 | reference | `x-ledfx-enum-source` (virtuals, scenes, audio devices...) | select of names that sends ids |
+| references | a list of those; `x-ledfx-enum-types` says which types fit | none: whoever uses it draws a list, such as `wled-sound.svelte` |
 | variant | a `discriminator`: one of several things, each with settings of its own | select, and below it the settings of the chosen one. It is sent once it has what it needs |
 | color, gradient | `format` | colour picker; rows of saved gradients. A saved one is stored by its id, and the light follows it when it changes; the editor can put its result in the place of one of your own |
 | picture | `x-ledfx-picture` | the chosen picture, which opens all of LedFx's and your own; add one. There is no field for a web address: one that is stored stays, and says so, until another picture is chosen. A name that is taken asks: replace, or keep both. Removing one says what uses it; where it was, the control says that it is gone |

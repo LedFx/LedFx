@@ -6,7 +6,7 @@
 	import { searchEach } from '$lib/api/v2/jobs';
 	import { pairingOf } from '$lib/api/v2/pairing';
 	import type { HubTypeId } from '$lib/api/v2/schemas';
-	import type { Offer } from '$lib/api/types';
+	import type { DeviceId, Offer } from '$lib/api/types';
 	import { Button } from '$lib/components/ui/button';
 	import { focusTitle } from '$lib/focus';
 	import { m } from '$lib/paraglide/messages.js';
@@ -24,9 +24,11 @@
 		onlyOffers?: boolean;
 		/** Only what is of this type. */
 		type?: string;
+		/** Told of each device that was added here. */
+		onadded?: (id: DeviceId) => void;
 		class?: string;
 	}
-	let { onlyOffers = false, type, class: className }: Props = $props();
+	let { onlyOffers = false, type, onadded, class: className }: Props = $props();
 	const ledfx = useLedFx();
 	const { state: looking, reason, isSearching } = $derived(ledfx.onNetwork);
 
@@ -153,6 +155,7 @@
 						device={offer}
 						facts={place(offer)}
 						showsKind
+						{onadded}
 						ignore={() => ignore(offer)}
 						keep={(is) => (is ? kept.set(offer.key, offer) : kept.delete(offer.key))}
 					/>
