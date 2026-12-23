@@ -38,7 +38,7 @@ Wide screens have a side bar; phones have a bar at the bottom with the same item
 
 ### Main flows
 
-- **First steps:** on top of *Lights*, four steps: add a device, choose the sound, choose an effect, save it as a scene. Each ticks itself off from what LedFx has (`src/lib/first-steps.ts`), each that can be done now has a button, and they go once all are done or somebody closes them, which this browser remembers. Without a sound input the others are enough.
+- **First steps:** on top of *Lights*, four steps: add a device, choose the sound, choose an effect, save it as a scene. Each ticks itself off from what LedFx has (`src/lib/first-steps.ts`), each that can be done now has a button, and they go once all are done or somebody closes them, which this browser remembers. Without a sound input the others are enough. *Try it on the screen* adds a light on a device that sends nothing and starts an effect on it; its page says whether LedFx hears any sound, and leads to real LEDs. For the first step it doesn't count, and doesn't hold up the others.
 - **Find out what there is:** *Explore* lists each feature with a sentence on what you get, and *You use this* when LedFx has one. While there is no light, it says on top that most of it needs one. The list is `src/lib/features.ts`; the integrations are LedFx's, with its summaries. A test fails for a page that neither the menu (`src/lib/sections.ts`) nor Explore reaches.
 - **Set an effect:** Lights → a light → choose an effect by its picture (search, or filter by category). It starts at once, with the settings this light
   last used for that effect. The settings appear beside the preview and apply as they change.

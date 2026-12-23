@@ -9,6 +9,7 @@
 	import PageHeader from '$lib/components/page-header.svelte';
 	import Player from '$lib/components/player.svelte';
 	import SaveScene from '$lib/components/save-scene.svelte';
+	import TryOnScreen from '$lib/components/try-on-screen.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import { keepFocus } from '$lib/focus';
 	import { m } from '$lib/paraglide/messages.js';
@@ -67,6 +68,7 @@
 	<EmptyState title={m.lights_none()}>
 		{m.lights_none_about()}
 		<a href={href({ name: 'add-device' })} class="text-link">{m.page_add_device()}</a>
+		{#if ledfx.devices.length === 0}<div class="mt-4"><TryOnScreen /></div>{/if}
 	</EmptyState>
 {/if}
 

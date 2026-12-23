@@ -10,10 +10,12 @@
 	import LightSwitch from '$lib/components/light-switch.svelte';
 	import DraftNote from '$lib/components/draft-note.svelte';
 	import DeskSwitch from '$lib/components/desk-switch.svelte';
+	import OnScreenNote from '$lib/components/on-screen-note.svelte';
 	import PageHeader from '$lib/components/page-header.svelte';
 	import RemoveLight from '$lib/components/remove-light.svelte';
 	import Switcher from '$lib/components/switcher.svelte';
 	import { Button } from '$lib/components/ui/button';
+	import { onScreenOnly } from '$lib/on-screen';
 	import { m } from '$lib/paraglide/messages.js';
 	import { href } from '$lib/router.svelte';
 	import { attempt } from '$lib/state/attempt';
@@ -37,6 +39,8 @@
 		const names = listed(devices);
 		return names ? m.light_page_pixels_on({ count, devices: names }) : m.shared_pixels({ count });
 	});
+
+	const onScreen = $derived(light && onScreenOnly(ledfx, light));
 
 	let starting = $state<string>();
 	/** On a phone, one of the two shows at a time. */
@@ -96,6 +100,7 @@
 		<LightSwitch {light} />
 		<RemoveLight {light} inMenu />
 	</PageHeader>
+	{#if onScreen}<OnScreenNote device={onScreen} />{/if}
 	{#if other}
 		<p class="mb-4 max-w-prose text-sm">
 			{whyOff(light.off_because!.reason, other.name)}

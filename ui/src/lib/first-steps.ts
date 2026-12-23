@@ -2,10 +2,12 @@
 import { m } from '$lib/paraglide/messages.js';
 import type { Address } from '$lib/router.svelte';
 import type { LedFx } from '$lib/state/ledfx.svelte';
+import { isReal } from './on-screen';
 import { inWords } from '$lib/text';
 
-export const hasInput = ({ audio }: LedFx) =>
-	audio.chosen !== undefined && audio.state !== 'failed';
+/** One is chosen, is there, and can be listened to. */
+export const hasInput = ({ audio }: LedFx): boolean =>
+	!!audio.chosen?.available && audio.state !== 'failed';
 export const hasEffect = ({ virtuals }: LedFx) => virtuals.some(({ effect }) => effect);
 
 /** As many as are named. The rest is counted. */
@@ -40,7 +42,9 @@ export function firstSteps(ledfx: LedFx): Step[] {
 			title: m.first_steps_device(),
 			about: foundOnes(ledfx) ?? m.first_steps_device_about(),
 			isReady: true,
-			isDone: ledfx.devices.length > 0,
+			// One on the screen is enough to go on with.
+			canWait: ledfx.devices.length > 0,
+			isDone: ledfx.devices.some(isReal),
 			action: m.page_add_device(),
 			to: { name: 'add-device' }
 		},
