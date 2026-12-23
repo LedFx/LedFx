@@ -5,14 +5,6 @@ ledfx/configuration/store.py:reason:8
 ledfx/effects/audio.py:reason:3
 ledfx/errors.py:reason:4
 ledfx/errors.py:refusal:3
-ledfx/integrations/__init__.py:reason:3
-ledfx/integrations/__init__.py:refusal:1
-ledfx/integrations/dmx_input.py:reason:4
-ledfx/integrations/mqtt.py:reason:11
-ledfx/integrations/mqtt_hass.py:reason:1
-ledfx/integrations/qlc.py:reason:3
-ledfx/integrations/qlc.py:refusal:3
-ledfx/integrations/spotify.py:refusal:1
 ledfx/network_audio_servers.py:refusal:1
 ledfx/sendspin/config.py:reason:1
 ledfx/settings.py:refusal:11

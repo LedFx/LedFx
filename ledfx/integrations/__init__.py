@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, ClassVar, TypeVar
 
 from ledfx.configuration.models import IntegrationEntry
 from ledfx.configuration.plugin import PluginConfig, TypedConfig
+from ledfx.devices.addresses import ADDRESS_NOT_USABLE
 from ledfx.errors import Conflict, Invalid, NotFound, ensure_writable
 from ledfx.events import Event, Resource, ResourceChange, ResourceChangedEvent
 from ledfx.ids import IdKind, new_id
@@ -19,9 +20,15 @@ from ledfx.loop_thread import (
     assert_loop_thread,
     start_on_loop,
 )
-from ledfx.messages import Told
+from ledfx.messages import Message, Sentence, Told
 from ledfx.names import ensure_unique_name, name_and_id, stored_name_and_id
-from ledfx.trouble import Trouble, TroubleCode, trouble_after_failure
+from ledfx.trouble import (
+    CONNECTION_LOST,
+    NOT_CONNECTED,
+    Trouble,
+    TroubleCode,
+    trouble_after_failure,
+)
 from ledfx.utils import BaseRegistry, RegistryLoader
 
 if TYPE_CHECKING:
@@ -45,8 +52,20 @@ class Status(IntEnum):
     CONNECTING = 3
 
 
-# For a sentence that can't name the host (see Integration.address).
+# For the log, when it can't name the host (see Integration.address).
 HOST_NOT_SHOWN = "the address in its settings"
+_NOT_A_HOST_NAME = Sentence(
+    "address_not_a_host_name", "{address} is not the name of a host."
+)
+
+
+def told_of(address: str | None, sentence: Sentence) -> Message:
+    """sentence about the address of an integration. Without an address to show,
+    as a login may be in it, it is a sentence that names none: nothing answers at
+    such an address."""
+    if address is None:
+        return ADDRESS_NOT_USABLE
+    return sentence(address=address)
 
 
 class NotAHostName(Exception):
@@ -130,15 +149,11 @@ class Integration(BaseRegistry):
             )
             if activation.is_current():
                 self._give_up(
-                    TroubleCode.UNKNOWN_HOST,
-                    f"{self._shown_address()} is not the name of a host",
+                    TroubleCode.UNKNOWN_HOST, told_of(self.address, _NOT_A_HOST_NAME)
                 )
         except Exception:
             if activation.is_current():  # else a newer one may be connected
-                self._give_up(
-                    TroubleCode.OTHER,
-                    f"LedFx could not connect to {self._shown_address()}",
-                )
+                self._give_up(TroubleCode.OTHER, told_of(self.address, NOT_CONNECTED))
             raise
 
     async def deactivate(self):
@@ -184,7 +199,7 @@ class Integration(BaseRegistry):
         if connected and self._status == Status.CONNECTING:
             self._set_state(Status.CONNECTED, None)
         elif not connected and self._status == Status.CONNECTED:
-            reason: Told = f"The connection to {self._shown_address()} was lost"
+            reason = told_of(self.address, CONNECTION_LOST)
             self._set_state(
                 Status.CONNECTING,
                 trouble_after_failure(self._trouble, reason, TroubleCode.LOST),
@@ -207,7 +222,7 @@ class Integration(BaseRegistry):
             )
 
     def _shown_address(self) -> str:
-        """The address in a sentence for people."""
+        """The address in the log."""
         return self.address or HOST_NOT_SHOWN
 
     def retire(self) -> None:
@@ -626,7 +641,9 @@ class IntegrationManager(RegistryLoader[Integration]):
         if integration is not None:
             return integration
         if self._entry(integration_id) is not None:
-            raise Conflict("The integration could not be loaded")
+            raise Conflict(
+                Message("integration_not_loaded", "The integration could not be loaded")
+            )
         raise NotFound("Integration", integration_id)
 
     def not_loaded(self) -> list[IntegrationEntry]:

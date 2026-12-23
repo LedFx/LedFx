@@ -1266,4 +1266,4 @@ class MQTT_HASS(Integration):
             )
         except TlsSettingsError as error:
             _LOGGER.warning("Home Assistant %s: %s", self.name, error)
-            self._give_up(TroubleCode.SETTINGS, str(error))
+            self._give_up(TroubleCode.SETTINGS, error.told)

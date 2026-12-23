@@ -28,7 +28,7 @@ from ledfx.configuration.plugin import PluginConfig, TypedConfig
 from ledfx.errors import Conflict, SafeMode
 
 # from ledfx.events import Event
-from ledfx.integrations import HOST_NOT_SHOWN, Integration, check_host_name
+from ledfx.integrations import Integration, check_host_name, told_of
 from ledfx.loop_thread import (
     Generation,
     GenerationTicket,
@@ -36,7 +36,7 @@ from ledfx.loop_thread import (
     start_on_a_daemon_thread,
 )
 from ledfx.messages import Told
-from ledfx.trouble import TroubleCode
+from ledfx.trouble import NO_ANSWER, TroubleCode
 from ledfx.utilities.security_utils import host_for_people
 
 if TYPE_CHECKING:
@@ -95,8 +95,11 @@ class TlsSettings:
 
 
 class TlsSettingsError(Exception):
-    """The TLS settings of an MQTT integration cannot be used. Its message
-    is a sentence for people, written by LedFx."""
+    """The TLS settings of an MQTT integration cannot be used, and told says why."""
+
+    def __init__(self, told: Told) -> None:
+        super().__init__(str(told))
+        self.told = told
 
 
 def _tls_context(settings: TlsSettings) -> ssl.SSLContext:
@@ -111,7 +114,11 @@ def _tls_context(settings: TlsSettings) -> ssl.SSLContext:
         return ssl.create_default_context()
     if _is_network_or_device_path(authority):
         raise TlsSettingsError(
-            "The certificate authority has to be a file on the computer LedFx runs on"
+            messages.Message(
+                "certificate_authority_not_on_this_computer",
+                "The certificate authority has to be a file on the computer LedFx "
+                "runs on.",
+            )
         )
     path = os.path.expanduser(authority)
     try:
@@ -123,8 +130,11 @@ def _tls_context(settings: TlsSettings) -> ssl.SSLContext:
         context = None
     if context is None:
         raise TlsSettingsError(
-            "LedFx found no PEM certificate at the path of the certificate "
-            "authority in the settings"
+            messages.Message(
+                "certificate_authority_not_found",
+                "LedFx found no PEM certificate at the path of the certificate "
+                "authority in the settings.",
+            )
         )
     # Python 3.13 and newer also refuse certificates that lack some extensions,
     # as home-made ones often do. The signature, the dates and the host name are
@@ -139,30 +149,70 @@ def _is_network_or_device_path(path: str) -> bool:
     return path.replace("\\", "/").startswith(("//", "/??/"))
 
 
-def tls_failure_reason(shown_host: str, error: TlsFailure, own_authority: bool) -> Told:
-    """A sentence for people about a connection whose TLS handshake failed.
+_TLS_NOT_ACCEPTED = messages.Sentence(
+    "mqtt_tls_not_accepted", "The MQTT broker at {address} did not accept TLS."
+)
+_SIGNED_BY_ITSELF = messages.Sentence(
+    "certificate_signed_by_itself",
+    "The MQTT broker at {address} presented a certificate signed by itself.",
+)
+_EXPIRED = messages.Sentence(
+    "certificate_expired",
+    "The MQTT broker at {address} presented a certificate that has expired.",
+)
+_NOT_YET_VALID = messages.Sentence(
+    "certificate_not_yet_valid",
+    "The MQTT broker at {address} presented a certificate that is not valid yet.",
+)
+_FOR_ANOTHER_ADDRESS = messages.Sentence(
+    "certificate_for_another_address",
+    "The MQTT broker at {address} presented a certificate for another address.",
+)
+_NOT_TRUSTED_BY_AUTHORITY = messages.Sentence(
+    "certificate_not_trusted_by_authority",
+    "The MQTT broker at {address} presented a certificate that is not trusted by the "
+    "certificate authority in its settings.",
+)
+_NOT_TRUSTED_BY_COMPUTER = messages.Sentence(
+    "certificate_not_trusted_by_computer",
+    "The MQTT broker at {address} presented a certificate that is not trusted by this "
+    "computer.",
+)
+_CERTIFICATE_REFUSED = messages.Sentence(
+    "certificate_not_accepted",
+    "LedFx did not accept the certificate presented by the MQTT broker at {address}.",
+)
+_LOGIN_NOT_ACCEPTED = messages.Sentence(
+    "mqtt_login_not_accepted",
+    "The MQTT broker at {address} did not accept the user name or password.",
+)
+_CONNECTION_REFUSED = messages.Sentence(
+    "mqtt_connection_refused", "The MQTT broker at {address} refused the connection."
+)
+_NOT_A_BROKER = messages.Sentence(
+    "mqtt_broker_not_recognised",
+    "{address} did not answer as an MQTT broker does.",
+)
+
+
+def why_tls_failed(error: TlsFailure, own_authority: bool) -> messages.Sentence:
+    """What to tell people about a connection whose TLS handshake failed.
     own_authority: whether the certificate is checked against a certificate
     authority in the settings rather than against this computer's."""
-    broker = f"The MQTT broker at {shown_host}"
     if not isinstance(error, ssl.SSLCertVerificationError):
-        return f"{broker} did not accept TLS"
+        return _TLS_NOT_ACCEPTED
     code = getattr(error, "verify_code", None)
     if code == _CERTIFICATE_SIGNED_BY_ITSELF:
-        return f"{broker} presented a certificate signed by itself"
+        return _SIGNED_BY_ITSELF
     if code == _CERTIFICATE_EXPIRED:
-        return f"{broker} presented a certificate that has expired"
+        return _EXPIRED
     if code == _CERTIFICATE_NOT_YET_VALID:
-        return f"{broker} presented a certificate that is not valid yet"
+        return _NOT_YET_VALID
     if code in _CERTIFICATE_FOR_ANOTHER_ADDRESS:
-        return f"{broker} presented a certificate for another address"
+        return _FOR_ANOTHER_ADDRESS
     if code in _CERTIFICATE_NOT_TRUSTED:
-        trusted_by = (
-            "the certificate authority in its settings"
-            if own_authority
-            else "this computer"
-        )
-        return f"{broker} presented a certificate that is not trusted by {trusted_by}"
-    return f"LedFx did not accept the certificate presented by the MQTT broker at {shown_host}"
+        return _NOT_TRUSTED_BY_AUTHORITY if own_authority else _NOT_TRUSTED_BY_COMPUTER
+    return _CERTIFICATE_REFUSED
 
 
 class Message(NamedTuple):
@@ -184,8 +234,8 @@ class StartedClient:
         own_authority: bool = False,
     ) -> None:
         self.client = client
-        # For a sentence to people.
-        self.shown_host = host_for_people(host) or HOST_NOT_SHOWN
+        # For a sentence to people. None if it can't be shown.
+        self.shown_host = host_for_people(host)
         # Whether the broker's certificate is checked against a certificate
         # authority in the settings, rather than against this computer's.
         self.own_authority = own_authority
@@ -466,14 +516,9 @@ class MqttClient:
         if reason_code.is_failure:
             _LOGGER.warning("The MQTT broker refused the connection: %s", reason_code)
             if reason_code.getName() in WRONG_LOGIN:
-                code = TroubleCode.WRONG_LOGIN
-                refusal = "did not accept the user name or password"
+                self._tell_failed(started, TroubleCode.WRONG_LOGIN, _LOGIN_NOT_ACCEPTED)
             else:
-                code = TroubleCode.REFUSED
-                refusal = "refused the connection"
-            self._tell_failed(
-                started, code, f"The MQTT broker at {started.shown_host} {refusal}"
-            )
+                self._tell_failed(started, TroubleCode.REFUSED, _CONNECTION_REFUSED)
             return
         self.has_connected = True
         started.accepted.set()
@@ -487,34 +532,24 @@ class MqttClient:
             return  # stopped or replaced: it was meant to end
         had_answer, started.has_answer = started.has_answer, False
         if not had_answer:
-            self._tell_failed(
-                started,
-                TroubleCode.NOT_THIS_SERVICE,
-                f"{started.shown_host} did not answer as an MQTT broker does",
-            )
+            self._tell_failed(started, TroubleCode.NOT_THIS_SERVICE, _NOT_A_BROKER)
         if started.hands_over_to_integration:
             self._show_connected(False)
 
-    def _not_reached(self, client: mqtt.Client, tls_failure: TlsFailure | None) -> None:
+    def _not_reached(self, client: mqtt.Client, error: TlsFailure | None) -> None:
         started = self._started_as_current(client)
         if started is None:
             return
-        if tls_failure is not None:
-            self._tell_failed(
-                started,
-                TroubleCode.SETTINGS,
-                tls_failure_reason(
-                    started.shown_host, tls_failure, started.own_authority
-                ),
-            )
+        if error is not None:
+            why = why_tls_failed(error, started.own_authority)
+            self._tell_failed(started, TroubleCode.SETTINGS, why)
             return
-        self._tell_failed(
-            started, TroubleCode.NO_ANSWER, f"No answer from {started.shown_host}"
-        )
+        self._tell_failed(started, TroubleCode.NO_ANSWER, NO_ANSWER)
 
     def _tell_failed(
-        self, started: StartedClient, code: TroubleCode, reason: Told
+        self, started: StartedClient, code: TroubleCode, sentence: messages.Sentence
     ) -> None:
+        reason = told_of(started.shown_host, sentence)
         started.latest_failure = reason
         if started.hands_over_to_integration:
             self._failed(code, reason)
@@ -786,7 +821,7 @@ class MQTT(Integration):
             )
         except TlsSettingsError as error:
             _LOGGER.warning("MQTT %s: %s", self.name, error)
-            self._give_up(TroubleCode.SETTINGS, str(error))
+            self._give_up(TroubleCode.SETTINGS, error.told)
 
     async def disconnect(self, msg: str | None = None) -> None:
         no_newer_activation = await self._mqtt.stop()

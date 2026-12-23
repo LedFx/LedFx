@@ -13,6 +13,7 @@ from ledfx.configuration.fields import HIDDEN, X_REQUIRED, InForms
 from ledfx.configuration.plugin import PluginConfig, TypedConfig
 from ledfx.errors import Conflict, NotFound, ensure_writable
 from ledfx.integrations import Integration
+from ledfx.messages import Message
 from ledfx.utils import finite_number
 
 # import numpy as np
@@ -158,8 +159,14 @@ class Spotify(Integration):
         trigger_id = trigger_id_of(song_id, song_position)
         for other_scene, triggers in self._data.items():
             if other_scene != scene_id and trigger_id in triggers:
+                names = self._ledfx.scenes.names_by_id()
                 raise Conflict(
-                    f"Trigger {trigger_id} already belongs to scene {other_scene}"
+                    Message(
+                        "spotify_trigger_taken",
+                        'This moment of the song activates the scene "{scene}" already',
+                        scene=names.get(other_scene, other_scene),
+                    ),
+                    with_ids=f"Trigger {trigger_id} already belongs to scene {other_scene}",
                 )
         ensure_writable(self._ledfx)
         self.add_trigger(scene_id, song_id, song_name, song_position)
