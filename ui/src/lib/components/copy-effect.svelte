@@ -3,6 +3,7 @@
 	import { toast } from 'svelte-sonner';
 	import type { Effect, Virtual, VirtualId } from '$lib/api/types';
 	import { m } from '$lib/paraglide/messages.js';
+	import { tellSwitchedOff } from '$lib/switched-off';
 	import { listed, whyNot } from '$lib/text';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
 	import Checklist from './checklist.svelte';
@@ -23,10 +24,11 @@
 
 	async function copy() {
 		const chosen = targets;
-		const missed = await ledfx.api.copyEffect(
+		const { missed, switchedOff } = await ledfx.api.copyEffect(
 			light.id,
 			chosen.map(({ id }) => id)
 		);
+		tellSwitchedOff(ledfx, switchedOff);
 		if (missed.length === 0)
 			return void toast.success(m.copy_effect_done({ names: names(chosen) }));
 		const refused = chosen.filter(({ id }) => missed.some((each) => each.virtual_id === id));

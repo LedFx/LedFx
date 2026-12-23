@@ -10,6 +10,7 @@
 	import { m } from '$lib/paraglide/messages.js';
 	import { LedPointer } from '$lib/state/led-pointer.svelte';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
+	import { tellSwitchedOff } from '$lib/switched-off';
 	import { ListDraft } from '$lib/state/list-draft.svelte';
 	import { Submission } from '$lib/state/submission.svelte';
 	import LightPart from './light-part.svelte';
@@ -46,7 +47,9 @@
 			end,
 			invert
 		}));
-		const saved = await submission.run(() => ledfx.api.updateVirtual(light.id, { segments }));
+		const saved = await submission.run(async () =>
+			tellSwitchedOff(ledfx, await ledfx.api.updateVirtual(light.id, { segments }))
+		);
 		if (saved) {
 			discard();
 			toast.success(m.shared_saved());

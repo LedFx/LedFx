@@ -5,6 +5,7 @@
 	import * as DropdownMenu from '$lib/components/ui/dropdown-menu';
 	import { m } from '$lib/paraglide/messages.js';
 	import { sceneRemovalSentences } from '$lib/removal';
+	import { tellSwitchedOff } from '$lib/switched-off';
 	import { listed, whyNot } from '$lib/text';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
 	import NameDialog from './name-dialog.svelte';
@@ -34,7 +35,8 @@
 	);
 
 	async function start() {
-		const missed = await ledfx.api.startScene(scene.id);
+		const { missed, switchedOff } = await ledfx.api.startScene(scene.id);
+		tellSwitchedOff(ledfx, switchedOff);
 		if (missed.length > 0) {
 			toast.warning(m.scene_card_missed({ name: scene.name }), {
 				description: whyNot(missed, nameOf)

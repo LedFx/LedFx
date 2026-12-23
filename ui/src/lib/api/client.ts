@@ -7,7 +7,16 @@ import {
 	removeSoundServer,
 	updateSoundServer
 } from './sound-servers';
-import type { Effect, NotSet, Segment, Settings, Virtual, VirtualId } from './types';
+import type {
+	Effect,
+	NotSet,
+	Segment,
+	Settings,
+	Started,
+	SwitchedOff,
+	Virtual,
+	VirtualId
+} from './types';
 import {
 	addIntegration,
 	findBrokers,
@@ -112,12 +121,13 @@ import {
 /** All or nothing. Settings that aren't in config stay as they are; segments replace the old ones. */
 async function updateVirtual(
 	id: VirtualId,
-	changes: { active?: boolean; config?: Settings; segments?: Segment[] }
-): Promise<void> {
-	await answer(
+	changes: { config?: Settings; segments?: Segment[] }
+): Promise<SwitchedOff[]> {
+	const { switched_off } = await answer(
 		// Which settings there are is known at run time only, from the schema.
 		v2.PATCH('/api/v2/virtuals/{virtual_id}', { ...at(id), body: changes as never })
 	);
+	return switched_off as SwitchedOff[];
 }
 
 const at = (id: VirtualId) => ({ params: { path: { virtual_id: id } } });
@@ -137,19 +147,20 @@ export const api = {
 	/** All of them, or none. */
 	addVirtuals,
 
-	/** On or off. Off keeps the effect. */
-	turn: async (id: VirtualId, active: boolean) => {
-		await answer(
+	/** On or off. Off keeps the effect. Gives the lights that went off by it. */
+	turn: async (id: VirtualId, active: boolean): Promise<SwitchedOff[]> => {
+		const { switched_off } = await answer(
 			v2.PATCH('/api/v2/virtuals/{virtual_id}', { ...at(id), body: { active }, keepalive: true })
 		);
+		return switched_off as SwitchedOff[];
 	},
 
-	/** Starts an effect with the settings this virtual last used for it. */
-	startEffect: async (id: VirtualId, type: string) => {
-		const { effect } = await answer(
+	/** With the settings this virtual last used for it. Gives the lights that went off by it. */
+	startEffect: async (id: VirtualId, type: string): Promise<SwitchedOff[]> => {
+		const { switched_off } = await answer(
 			v2.PUT('/api/v2/virtuals/{virtual_id}/effect', { ...at(id), body: { type } })
 		);
-		return effect as Effect;
+		return switched_off as SwitchedOff[];
 	},
 
 	/** Of this type of effect. LedFx refuses it (409) when another one, or none, runs by now. */
@@ -162,12 +173,12 @@ export const api = {
 			})
 		)) as Effect,
 
-	/** Starts what a virtual does on others too. Gives those that couldn't, which are passed over. */
-	copyEffect: async (id: VirtualId, targets: VirtualId[]) => {
-		const { not_set } = await answer(
+	/** Starts what a virtual does on others too. Those that couldn't are passed over. */
+	copyEffect: async (id: VirtualId, targets: VirtualId[]): Promise<Started> => {
+		const { not_set, switched_off } = await answer(
 			v2.POST('/api/v2/virtuals/{virtual_id}/copy-effect', { ...at(id), body: { targets } })
 		);
-		return not_set as NotSet[];
+		return { missed: not_set as NotSet[], switchedOff: switched_off as SwitchedOff[] };
 	},
 
 	devices: getDevices,

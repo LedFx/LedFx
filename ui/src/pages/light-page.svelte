@@ -18,12 +18,14 @@
 	import { attempt } from '$lib/state/attempt';
 	import { listed } from '$lib/text';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
+	import { tellSwitchedOff, tookOver, whyOff } from '$lib/switched-off';
 	import NotFoundPage from './not-found-page.svelte';
 
 	let { id }: { id: VirtualId } = $props();
 	const ledfx = useLedFx();
 
 	const light = $derived(ledfx.virtual(id));
+	const other = $derived(light && tookOver(light, ledfx.virtuals));
 	const summary = $derived.by(() => {
 		if (!light) return '';
 		const devices = ledfx
@@ -52,7 +54,9 @@
 
 	async function start(type: string) {
 		starting = type;
-		const started = await attempt(m.light_page_failed(), () => ledfx.api.startEffect(id, type));
+		const started = await attempt(m.light_page_failed(), async () =>
+			tellSwitchedOff(ledfx, await ledfx.api.startEffect(id, type))
+		);
 		starting = undefined;
 		if (started) panel = 'settings';
 	}
@@ -91,6 +95,12 @@
 		<LightSwitch {light} />
 		<RemoveLight {light} inMenu />
 	</PageHeader>
+	{#if other}
+		<p class="mb-4 max-w-prose text-sm">
+			{whyOff(light.off_because!.reason, other.name)}
+			{m.light_page_switch_on({ name: other.name })}
+		</p>
+	{/if}
 
 	<div
 		class="grid gap-2 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-6 xl:grid-cols-[minmax(0,1fr)_25rem]"

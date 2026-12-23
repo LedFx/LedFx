@@ -27,7 +27,7 @@ export const GAP = 'gap';
 
 export type Virtual = Omit<
 	V2['schemas']['Virtual'],
-	'id' | 'device_id' | 'segments' | 'effect' | 'matching_preset_id'
+	'id' | 'device_id' | 'segments' | 'effect' | 'matching_preset_id' | 'off_because'
 > & {
 	id: VirtualId;
 	/** The first preset with the settings that its effect has now. */
@@ -36,6 +36,17 @@ export type Virtual = Omit<
 	device_id: DeviceId | null;
 	segments: Segment[];
 	effect: Effect | null;
+	/** Which light took its place. Null while it is on, and when somebody switched it off. */
+	off_because: SwitchedOff | null;
+};
+
+/** A light that LedFx switched off, as another took its place. It keeps its effect. */
+export type SwitchedOff = Omit<
+	V2['schemas']['SwitchedOff'],
+	'virtual_id' | 'by_virtual_id'
+> & {
+	virtual_id: VirtualId;
+	by_virtual_id: VirtualId;
 };
 
 export type { Device, FoundDevice } from './v2/devices';
@@ -52,7 +63,7 @@ export type { AcceptedPictures, Picture } from './v2/pictures';
 export type { Preset } from './v2/presets';
 export type { EffectRecipe, SavedEffect } from './v2/effect-definitions';
 export type { Player, Playlist, PlaylistItem } from './v2/playlists';
-export type { NotSet, Scene } from './v2/scenes';
+export type { NotSet, Scene, Started } from './v2/scenes';
 export type { Palette, Swatch, SwatchKind } from './v2/palette';
 export type { Use } from './v2/usage';
 export type {

@@ -25,6 +25,7 @@
 	import { LayoutDraft } from '$lib/state/layout-draft.svelte';
 	import { LedPointer } from '$lib/state/led-pointer.svelte';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
+	import { tellSwitchedOff } from '$lib/switched-off';
 	import { Submission } from '$lib/state/submission.svelte';
 	import NotFoundPage from './not-found-page.svelte';
 
@@ -171,7 +172,7 @@
 	async function save() {
 		const saved = await submission.run(async () => {
 			const config = { rows: layout.down, mapping: 'span' };
-			await ledfx.api.updateVirtual(id, { segments, config });
+			tellSwitchedOff(ledfx, await ledfx.api.updateVirtual(id, { segments, config }));
 		});
 		if (!saved) return;
 		draft.discard();

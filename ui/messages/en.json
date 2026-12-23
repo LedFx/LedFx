@@ -598,6 +598,7 @@
 			}
 		}
 	],
+	"light_card_taken_over": "Off, as “{name}” is on",
 	"light_chip_off": "off",
 	"light_chip_on": "on",
 	"light_layout_add": "Add LEDs",
@@ -673,6 +674,7 @@
 	"light_page_settings": "Settings",
 	"light_page_show": "Show",
 	"light_page_skip": "Go to its settings",
+	"light_page_switch_on": "If you switch this light on, “{name}” goes off.",
 	"light_part_backwards": "From last to first",
 	"light_part_device": "{name}: device",
 	"light_part_first": "{name}: first pixel",
@@ -1190,6 +1192,20 @@
 	"swatch_remove_gone": "It can’t be brought back.",
 	"swatch_remove_in_use": "It can be removed once none of these use it:",
 	"swatch_remove_kept": "This setting keeps its look. The saved one can’t be brought back.",
+	"switched_off_back": "Switch back on",
+	"switched_off_by_others": "Other lights show in their place now.",
+	"switched_off_same_device": "“{name}” uses the same device now. A device shows either its own light, or lights made of its parts.",
+	"switched_off_same_leds": "“{name}” uses the same LEDs now, and they can only show one light at a time.",
+	"switched_off_title": [
+		{
+			"declarations": ["input count", "local many = count: plural", "input names"],
+			"selectors": ["many"],
+			"match": {
+				"many=one": "{names} is off now",
+				"many=*": "{names} are off now"
+			}
+		}
+	],
 	"track_nothing": "Nothing that LedFx knows the name of. A Sendspin server says what it plays. LedFx can also ask the players on its own computer, once you allow it.",
 	"trouble_text_since": "{reason}, since {#time}{when}{/time}.",
 	"update_check_button": "Check for updates",
