@@ -15,8 +15,9 @@ from tests.test_utilities.audio_core import an_effect_callback, no_stream_is_ope
 class FakeStream:
     """A PortAudio stream: open until it is closed or PortAudio restarts."""
 
-    def __init__(self, device_name: str) -> None:
+    def __init__(self, device_name: str, index: int = 0) -> None:
         self.device_name = device_name
+        self.index = index
         self.is_open = True
         # Stays True when a sound server dies, as PortAudio's does.
         self.active = True
@@ -64,7 +65,9 @@ class FakePortAudio:
         self.failing_starts = 0
         self.runs = True
         self.refused_opens = 0
-        self.busy: dict[str, int] = {}  # how many opens of a device fail yet
+        # How many opens of a device fail yet, by name, or by index for one of two
+        # with the same name.
+        self.busy: dict[str | int, int] = {}
 
     def query_hostapis(self) -> tuple[HostApi, ...]:
         return ({"name": "ALSA"},)
@@ -91,10 +94,11 @@ class FakePortAudio:
             self.refused_opens += 1
             raise self.PortAudioError("PortAudio not initialized")
         name = self.listed[device]
-        if self.busy.get(name):
-            self.busy[name] -= 1
-            raise self.PortAudioError("Device unavailable")
-        stream = FakeStream(name)
+        for key in (name, device):
+            if self.busy.get(key):
+                self.busy[key] -= 1
+                raise self.PortAudioError("Device unavailable")
+        stream = FakeStream(name, device)
         stream.callback = callback
         self.streams.append(stream)
         return stream

@@ -16,8 +16,14 @@ import pytest
 
 from ledfx import pipewire_route
 from ledfx.api import websocket
+from ledfx.audio_inputs import input_id
 from ledfx.configuration.models import AudioConfig
-from ledfx.effects.audio import AudioAnalysisSource, AudioInputSource
+from ledfx.effects import audio as audio_module
+from ledfx.effects.audio import (
+    AudioAnalysisSource,
+    AudioInputSource,
+    PortAudioDevices,
+)
 from ledfx.events import Event
 from ledfx.pipewire_route import is_stalled_when_quiet
 from tests.test_utilities.audio_core import (
@@ -1099,6 +1105,433 @@ def test_an_input_chosen_while_a_reopening_waits_its_turn_wins(
 
     assert [stream.device_name for stream in portaudio.streams] == ["mic", "usb"]
     assert open_devices(portaudio) == ["usb"]
+
+
+def listening_to(
+    portaudio: FakePortAudio, plugged_in: list[str], chosen: AudioConfig
+) -> MagicMock:
+    portaudio.plugged_in = plugged_in
+    core = a_core(always_on=False, audio=chosen)
+    assert AudioInputSource.restart_portaudio(core)
+    listen(core)
+    core.loop.run_ready()
+    return core
+
+
+def open_indexes(portaudio: FakePortAudio) -> list[int]:
+    return [stream.index for stream in portaudio.streams if stream.is_open]
+
+
+@pytest.fixture
+def twins_core(portaudio: FakePortAudio) -> MagicMock:
+    """One that listens to the first of two inputs with the same name. The line
+    input is the default one."""
+    first = AudioConfig(audio_device=1, audio_device_name="ALSA: usb")
+    core = listening_to(portaudio, ["line", "usb", "usb"], first)
+    assert open_indexes(portaudio) == [1]
+    return core
+
+
+CARD_1, CARD_2 = "USB Audio: - (hw:1,0)", "USB Audio: - (hw:2,0)"
+CARD_3 = "USB Audio: - (hw:3,0)"
+
+
+@pytest.mark.parametrize("names", [[CARD_1, CARD_2], ["usb", "usb"]])
+@pytest.mark.parametrize("chosen", [1, 2])
+def test_a_twin_does_not_take_the_place_of_one_that_drops_off_the_list(
+    portaudio: FakePortAudio, names: list[str], chosen: int
+) -> None:
+    """PortAudio leaves out a card that it can't open for a moment, and no hotplug
+    event tells of that."""
+    listed = ["line", *names]
+    name = listed[chosen]
+    choice = AudioConfig(audio_device=chosen, audio_device_name=f"ALSA: {name}")
+    core = listening_to(portaudio, listed, choice)
+    stored = core.config.audio
+    portaudio.busy[chosen] = 1
+    portaudio.plugged_in = [n for i, n in enumerate(listed) if i != chosen]
+
+    core.loop.advance(60.0)
+    change_the_delay(core)
+    start_another_effect(core)
+    core.loop.advance(60.0)
+
+    assert len(portaudio.streams) == 1
+    changed = {"audio_device": None, "delay_ms": 40}
+    assert core.config.audio == stored.model_copy(update=changed)
+
+    portaudio.plugged_in = listed
+    core.loop.advance(60.0)
+    assert open_indexes(portaudio) == [chosen]
+    assert core.config.audio == stored.model_copy(update={"delay_ms": 40})
+
+
+@pytest.mark.parametrize("hotplug", [False, True])
+def test_a_card_whose_id_changed_is_opened_when_it_is_no_longer_busy(
+    portaudio: FakePortAudio, hotplug: bool
+) -> None:
+    """The first of three equal ones goes, and the third gets the second's id."""
+    second = AudioConfig(audio_device=1, audio_device_name=f"ALSA: {CARD_2}")
+    core = listening_to(portaudio, [CARD_1, CARD_2, CARD_3], second)
+    portaudio.plugged_in = [CARD_2, CARD_3]
+    portaudio.busy[CARD_2] = 2
+
+    core.loop.advance(5.0)
+    assert open_devices(portaudio) == []
+    if hotplug:
+        core.audio_service.handle_device_list_change()
+    core.loop.advance(60.0)
+
+    assert opened(portaudio) == {CARD_2}
+    assert open_indexes(portaudio) == [0]
+    assert core.config.audio.audio_device_name == f"ALSA: {CARD_2}"
+    assert core.config.audio.audio_device_id == input_id(f"ALSA: {CARD_2}")
+
+
+def test_a_hotplug_refresh_finds_a_card_that_dropped_off_the_list(
+    portaudio: FakePortAudio,
+) -> None:
+    second = AudioConfig(audio_device=2, audio_device_name=f"ALSA: {CARD_2}")
+    core = listening_to(portaudio, ["line", CARD_1, CARD_2], second)
+    stored = core.config.audio
+    portaudio.busy[CARD_2] = 1
+    portaudio.plugged_in = ["line", CARD_1]
+    core.loop.advance(20.0)
+
+    portaudio.plugged_in = ["line", CARD_1, CARD_2]
+    core.audio_service.handle_device_list_change()
+
+    assert open_indexes(portaudio) == [2]
+    assert core.config.audio == stored
+
+
+@pytest.mark.parametrize("is_busy", [False, True])
+def test_a_hotplug_refresh_takes_a_card_with_a_new_number(
+    portaudio: FakePortAudio, is_busy: bool
+) -> None:
+    """It was plugged in again. It can need a moment until it opens."""
+    second = AudioConfig(audio_device=2, audio_device_name=f"ALSA: {CARD_2}")
+    core = listening_to(portaudio, ["line", CARD_1, CARD_2], second)
+    portaudio.busy = {CARD_2: 1, CARD_3: 2 if is_busy else 0, "line": 1000}
+    portaudio.plugged_in = ["line", CARD_1, CARD_3]
+    core.loop.advance(20.0)
+    assert open_devices(portaudio) == []
+
+    core.audio_service.handle_device_list_change()
+    assert open_devices(portaudio) == ([] if is_busy else [CARD_3])
+    core.loop.advance(5.0 if is_busy else 0.0)
+    core.loop.advance(60.0 if is_busy else 0.0)
+
+    assert open_devices(portaudio) == [CARD_3]
+
+
+def test_a_twin_does_not_take_the_place_of_one_that_opened_without_a_choice(
+    portaudio: FakePortAudio,
+) -> None:
+    core = listening_to(portaudio, ["usb", "usb"], AudioConfig())
+    portaudio.busy[0] = 1
+    portaudio.plugged_in = ["usb"]
+    core.loop.advance(60.0)
+    assert open_devices(portaudio) == []
+
+    portaudio.plugged_in = ["usb", "usb"]
+    core.loop.advance(60.0)
+
+    assert open_indexes(portaudio) == [0]
+
+
+def test_a_delay_stored_during_a_try_does_not_choose_another_card(
+    portaudio: FakePortAudio,
+) -> None:
+    """It still has the index of the card that dropped off, which the other has now."""
+    first = AudioConfig(audio_device=1, audio_device_name=f"ALSA: {CARD_1}")
+    core = listening_to(portaudio, ["line", CARD_1, CARD_2], first)
+
+    def store_a_delay() -> None:
+        portaudio.during_a_restart = None
+        change_the_delay(core)
+
+    portaudio.busy[1] = 1
+    portaudio.plugged_in = ["line", CARD_2]
+    portaudio.during_a_restart = store_a_delay
+    core.loop.advance(60.0)
+    assert core.config.audio.delay_ms == 40
+    assert open_devices(portaudio) == []
+
+    portaudio.plugged_in = ["line", CARD_1, CARD_2]
+    core.loop.advance(60.0)
+
+    assert open_devices(portaudio) == [CARD_1]
+
+
+def test_a_hotplug_refresh_knows_a_card_that_a_restart_of_portaudio_listed(
+    portaudio: FakePortAudio,
+) -> None:
+    """The chosen card comes just as the default input needs a restart to open. Then
+    an equal card gets its id."""
+    name = f"ALSA: {CARD_2}"
+    chosen = AudioConfig(
+        audio_device=1, audio_device_name=name, audio_device_id=input_id(name)
+    )
+    portaudio.plugged_in = ["line"]
+    core = a_core(always_on=False, audio=chosen)
+    assert AudioInputSource.restart_portaudio(core)
+    core.audio_service.start_source()
+    portaudio.busy["line"] = 1
+    portaudio.plugged_in = ["line", CARD_2]
+    listen(core)
+    core.loop.run_ready()
+    assert open_devices(portaudio) == ["line"]
+
+    portaudio.plugged_in = ["line", CARD_1, CARD_2]
+    core.audio_service.handle_device_list_change()
+
+    assert open_devices(portaudio) == [CARD_2]
+
+
+def test_a_hotplug_refresh_keeps_the_card_that_opened_without_a_choice(
+    portaudio: FakePortAudio,
+) -> None:
+    """LedFx stores its name, and the id that the next equal card gets."""
+    core = listening_to(portaudio, [CARD_2], AudioConfig())
+    portaudio.plugged_in = [CARD_1, CARD_2]
+
+    core.audio_service.handle_device_list_change()
+
+    assert open_devices(portaudio) == [CARD_2]
+
+
+@pytest.mark.parametrize("drops_off", [False, True])
+@pytest.mark.parametrize("chosen", [CARD_1, "SENDSPIN: kitchen"])
+@pytest.mark.parametrize("during_the_refresh", [False, True])
+def test_a_hotplug_refresh_never_goes_back_to_an_earlier_choice(
+    portaudio: FakePortAudio, drops_off: bool, chosen: str, during_the_refresh: bool
+) -> None:
+    second = AudioConfig(audio_device=2, audio_device_name=f"ALSA: {CARD_2}")
+    core = listening_to(portaudio, ["line", CARD_1, CARD_2], second)
+    if drops_off:
+        portaudio.busy[CARD_2] = 1
+        portaudio.plugged_in = ["line", CARD_1]
+        core.loop.advance(20.0)
+        portaudio.plugged_in = ["line", CARD_1, CARD_2]
+
+    def choose() -> None:
+        portaudio.during_a_restart = None
+        if chosen == CARD_1:
+            core.audio_service.select_device(1)
+        else:
+            server = AudioConfig(audio_device=3, audio_device_name=chosen)
+            core.audio_service.apply_audio_config(server)
+
+    if during_the_refresh:
+        portaudio.during_a_restart = choose
+    else:
+        choose()
+    core.audio_service.handle_device_list_change()
+    core.audio_service.handle_device_list_change()
+
+    assert open_devices(portaudio) == ([CARD_1] if chosen == CARD_1 else [])
+    assert core.config.audio.audio_device_name.endswith(chosen)
+
+
+def test_a_twin_that_has_the_id_of_one_that_went_can_be_chosen(
+    twins_core: MagicMock, portaudio: FakePortAudio
+) -> None:
+    portaudio.busy[1] = 1
+    portaudio.plugged_in = ["line", "usb"]
+    twins_core.loop.advance(20.0)
+    assert open_devices(portaudio) == []
+
+    twins_core.audio_service.select_device(1)
+
+    assert open_indexes(portaudio) == [1]
+
+
+def test_a_twin_does_not_take_the_place_after_a_late_start_of_portaudio(
+    portaudio: FakePortAudio, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """It starts as the first effect does, and nothing was listed before."""
+    portaudio.plugged_in = portaudio.listed = ["line", "usb", "usb"]
+    listed = audio_module._list_portaudio_devices()
+    monkeypatch.setattr(audio_module, "sd", None)
+    monkeypatch.setattr(AudioInputSource, "_portaudio_devices", PortAudioDevices())
+
+    def start_portaudio() -> FakePortAudio:
+        monkeypatch.setattr(audio_module, "sd", portaudio)
+        monkeypatch.setattr(AudioInputSource, "_portaudio_devices", listed)
+        return portaudio
+
+    monkeypatch.setattr(audio_module, "_load_sounddevice", start_portaudio)
+    first = AudioConfig(audio_device=1, audio_device_name="ALSA: usb")
+    core = a_core(always_on=False, audio=first)
+    listen(core)
+    core.loop.run_ready()
+    assert open_indexes(portaudio) == [1]
+
+    portaudio.busy[1] = 1
+    portaudio.plugged_in = ["line", "usb"]
+    core.loop.advance(60.0)
+
+    assert open_devices(portaudio) == []
+
+
+def test_a_twin_chosen_during_an_outage_can_have_a_stand_in(
+    twins_core: MagicMock, portaudio: FakePortAudio
+) -> None:
+    portaudio.busy["usb"] = 1000
+    twins_core.loop.advance(20.0)
+
+    twins_core.audio_service.select_device(2)
+
+    assert open_devices(portaudio) == ["line"]
+
+
+def test_a_twin_chosen_during_an_outage_is_tried_from_then_on(
+    twins_core: MagicMock, portaudio: FakePortAudio, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    core = twins_core
+    portaudio.busy.update(line=1000, usb=1000)
+    core.loop.advance(200.0)  # a try a minute by now
+    opens = Opens(core, monkeypatch)
+
+    core.audio_service.select_device(2)
+    core.loop.advance(5.0)
+    assert len(opens.times) == 2
+
+    # The one from before doesn't take its place.
+    portaudio.busy = {"line": 1000, 2: 1000}
+    core.loop.advance(60.0)
+    assert open_indexes(portaudio) == []
+    portaudio.busy = {}
+    core.loop.advance(60.0)
+    assert open_indexes(portaudio) == [2]
+
+
+def test_a_twin_chosen_during_an_outage_is_not_mistaken_for_the_other(
+    portaudio: FakePortAudio,
+) -> None:
+    """No stream has opened on it: the list it was chosen from counts."""
+    second = AudioConfig(audio_device=2, audio_device_name="ALSA: usb")
+    core = listening_to(portaudio, ["line", "usb", "usb"], second)
+    portaudio.busy.update(line=1000, usb=1000)
+    core.loop.advance(20.0)
+    core.audio_service.select_device(1)
+
+    portaudio.plugged_in = ["line", "usb"]  # the first one is gone
+    portaudio.busy = {}
+    core.loop.advance(60.0)
+    assert open_devices(portaudio) == []
+
+    portaudio.plugged_in = ["line", "usb", "usb"]
+    core.loop.advance(60.0)
+    assert open_indexes(portaudio) == [1]
+
+
+def test_a_twin_chosen_while_a_reopening_waits_its_turn_wins(
+    twins_core: MagicMock, portaudio: FakePortAudio
+) -> None:
+    core = twins_core
+    while_a_reopening_waits_its_turn(core, lambda: core.audio_service.select_device(2))
+    assert [stream.index for stream in portaudio.streams] == [1, 2]
+    assert open_indexes(portaudio) == [2]
+
+
+@pytest.mark.parametrize(
+    ("before", "default", "after", "expected"),
+    [
+        (["usb", "usb"], 1, ["line", "usb", "usb"], [2]),
+        (["usb", "usb"], 1, ["line", "usb"], []),  # one of them is gone
+        (["usb", "usb"], 0, ["line", "usb"], []),
+        ([CARD_1, CARD_2], 1, ["line", CARD_1, CARD_2], [2]),
+        ([CARD_1, CARD_2], 1, ["line", CARD_2], [1]),
+        ([CARD_1, CARD_2], 1, ["line", CARD_1], []),
+    ],
+)
+def test_a_twin_of_the_stand_in_is_not_opened_after_a_stall(
+    portaudio: FakePortAudio,
+    monkeypatch: pytest.MonkeyPatch,
+    before: list[str],
+    default: int,
+    after: list[str],
+    expected: list[int],
+) -> None:
+    """The chosen input isn't there."""
+    monkeypatch.setattr(portaudio.default, "device", {"input": default, "output": -1})
+    missing = AudioConfig(audio_device=2, audio_device_name="ALSA: mic")
+    core = listening_to(portaudio, before, missing)
+    assert open_indexes(portaudio) == [default]
+    portaudio.busy[before[default]] = 1000
+    core.loop.advance(20.0)
+
+    portaudio.busy.clear()
+    portaudio.plugged_in = after
+    core.loop.advance(60.0)
+
+    assert open_indexes(portaudio) == expected
+
+
+def test_an_id_that_ledfx_fills_in_during_an_outage_is_no_new_choice(
+    portaudio: FakePortAudio, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from_before_the_ids = AudioConfig(audio_device=1, audio_device_name="ALSA: usb")
+    core = listening_to(portaudio, ["line"], from_before_the_ids)
+    assert open_devices(portaudio) == ["line"]
+    portaudio.busy.update(line=1000, usb=1000)
+    core.loop.advance(200.0)
+    assert core.config.audio.audio_device_id is None
+    opens = Opens(core, monkeypatch)
+
+    portaudio.plugged_in = ["line", "usb"]
+    core.loop.advance(60.0)
+    change_the_delay(core)
+    assert core.config.audio.audio_device_id is not None
+    core.loop.advance(60.0)
+
+    assert len(opens.times) == 3  # the delay's own, and two tries
+
+
+def test_an_id_that_ledfx_corrects_during_an_outage_is_no_new_choice(
+    portaudio: FakePortAudio, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """It counts the equal cards."""
+    second = AudioConfig(audio_device=2, audio_device_name=f"ALSA: {CARD_2}")
+    core = listening_to(portaudio, ["line", CARD_1, CARD_2], second)
+    portaudio.busy[CARD_2] = 1000
+    core.loop.advance(200.0)
+    stored = core.config.audio
+    opens = Opens(core, monkeypatch)
+
+    portaudio.plugged_in = ["line", CARD_2]
+    core.loop.advance(120.0)
+    assert core.config.audio.audio_device_id not in (None, stored.audio_device_id)
+    assert len(opens.times) == 2
+    # A change of the settings can still have the id from before.
+    core.audio_service.apply_audio_config(stored.model_copy(update={"delay_ms": 40}))
+    core.loop.advance(60.0)
+
+    assert len(opens.times) == 4
+    assert opened(portaudio) == {CARD_2}
+
+
+def test_an_index_that_moves_during_an_outage_is_no_new_choice(
+    twins_core: MagicMock, portaudio: FakePortAudio, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    core = twins_core
+    portaudio.busy["usb"] = 1000
+    core.loop.advance(200.0)
+    opens = Opens(core, monkeypatch)
+
+    portaudio.plugged_in = ["aux", "line", "usb", "usb"]
+    core.loop.advance(60.0)
+    assert core.config.audio.audio_device == 2
+    change_the_delay(core)
+    core.loop.advance(60.0)
+
+    assert len(opens.times) == 3
+    assert opened(portaudio) == {"usb"}
+    portaudio.busy.clear()
+    core.loop.advance(60.0)
+    assert open_indexes(portaudio) == [2]
 
 
 def test_a_stream_that_sends_again_before_its_turn_is_left_open(

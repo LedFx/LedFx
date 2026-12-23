@@ -26,7 +26,7 @@ _MOST_CHECKS = int(STALL_RETRY_MAX_SECONDS / STALL_CHECK_SECONDS)
 class SeenInput:
     """What there is to see of the input at one moment."""
 
-    chosen: str | int | None  # the input the user chose
+    chosen: object  # which choice of an input it is
     stream: object | None  # None: it is closed
     blocks: int  # how many came until now, from any stream
     ended: bool
@@ -50,7 +50,7 @@ class StallWatch:
         self._see = see
         self._reopen = reopen
         self._timer: asyncio.TimerHandle | None = None
-        self._chosen: str | int | None = None
+        self._chosen: object = None
         self._blocks = 0
         self._forget()
 
