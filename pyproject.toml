@@ -34,7 +34,7 @@ dependencies = [
     "mss~=10.2.0",
     "rpi-ws281x>=4.3.0; sys_platform == \"linux\"",
     "python-dotenv>=1.0.0,<2.0.0",
-    "pyfastnoiselite-ledfx>=0.0.9",
+    "pyfastnoiselite-ledfx>=0.0.10",
     "packaging>=21.0",
     "xled>=0.7.0",
     "samplerate-ledfx>=0.5.1",
