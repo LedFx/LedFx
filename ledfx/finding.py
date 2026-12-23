@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, Literal
 from zeroconf import IPVersion
 from zeroconf.asyncio import AsyncServiceInfo
 
+from ledfx.messages import Message
 from ledfx.utils import is_this_computer, own_networks
 
 if TYPE_CHECKING:
@@ -20,6 +21,10 @@ if TYPE_CHECKING:
 # for it its new address.
 NextStep = Literal["add", "pair", "choose", "change_address"]
 FoundKind = Literal["device", "hub"]
+NETWORK_NOT_SEARCHED = Message(
+    "network_not_searched",
+    "LedFx can't search the network now. The log has the details.",
+)
 
 
 @dataclass(frozen=True)

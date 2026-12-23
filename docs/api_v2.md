@@ -606,7 +606,7 @@ Behaviour worth knowing:
   as text only. A WLED gets the name its owner gave it once a search asks for it.
 - When `state` is `failed`, LedFx can't look; `reason` says why, and it tries
   again every minute. While it is `listening`, `reason` can say that the computer is
-  on no network, or that LedFx can't look for one kind of device. In a container it
+  on no network, or that LedFx can't look for some kinds of device. In a container it
   says that LedFx may not hear the network, until it has heard something.
 - An announcement can give any address. LedFx lists nothing at one that no device in
   the network can have: on the internet, `0.0.0.0`, a broadcast address, or one of

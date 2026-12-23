@@ -22,7 +22,6 @@ ledfx/devices/wled.py:reason:6
 ledfx/effects/audio.py:reason:3
 ledfx/errors.py:reason:4
 ledfx/errors.py:refusal:3
-ledfx/found.py:reason:5
 ledfx/hubs.py:reason:1
 ledfx/hubs.py:refusal:6
 ledfx/integrations/__init__.py:reason:3

@@ -18,6 +18,7 @@ from ledfx.devices.launchpad import (
 from ledfx.errors import Unavailable
 from ledfx.finding import Seen
 from ledfx.loop_thread import start_on_a_daemon_thread
+from ledfx.messages import Message
 
 if TYPE_CHECKING:
     from ledfx.core import LedFxCore
@@ -130,5 +131,11 @@ async def _attached_launchpad() -> LaunchpadModel | None:
     asked = _asked
     await asyncio.wait([asked], timeout=MIDI_TIMEOUT_S)
     if not asked.done():
-        raise Unavailable("The MIDI system", f"no answer in {MIDI_TIMEOUT_S:g} s")
+        raise Unavailable(
+            "The MIDI system",
+            f"no answer in {MIDI_TIMEOUT_S:g} s",
+            told=Message(
+                "midi_not_answering", "The MIDI system of this computer doesn't answer."
+            ),
+        )
     return asked.result()

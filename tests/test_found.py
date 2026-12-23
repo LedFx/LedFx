@@ -42,9 +42,10 @@ from ledfx.events import (
     Resource,
     ResourceChangedEvent,
 )
-from ledfx.finding import Finder, Seen
+from ledfx.finding import NETWORK_NOT_SEARCHED, Finder, Seen
 from ledfx.found import Found, FoundList, FoundState
 from ledfx.log_queue import LogQueue
+from ledfx.udp_search import AnswersGoElsewhere
 from ledfx.utils import WLED, WLEDNoAnswer
 from ledfx.wled_discovery import WLED_FINDER, WLEDDiscovery
 from tests.test_utilities.device_context import context_of_core
@@ -1776,15 +1777,23 @@ async def test_a_search_that_breaks_off_does_not_count(
 
 
 async def test_it_says_which_devices_it_can_not_look_for(
-    core: MagicMock, network: Network
+    core: MagicMock, network: Network, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     network.lifx.broadcast_error = OSError("Network is unreachable")
     core.found.start()
     await until(lambda: core.found.state().reason)
-    assert core.found.state().reason == (
-        "LedFx can't look for LIFX devices: Network is unreachable"
-    )
+    assert core.found.state().reason == found_module.NOT_SEARCHED(types="LIFX")
     network.lifx.broadcast_error = None
+    await core.found._search()
+    assert core.found.state().reason is None
+
+    ask = govee_discovery.ask_the_network
+    elsewhere = AnswersGoElsewhere("Searching the network", "port in use")
+    port_in_use = AsyncMock(side_effect=elsewhere)
+    monkeypatch.setattr(govee_discovery, "ask_the_network", port_in_use)
+    await core.found._search()
+    assert core.found.state().reason == found_module.PORT_IN_USE(types="Govee")
+    monkeypatch.setattr(govee_discovery, "ask_the_network", ask)
     await core.found._search()
     assert core.found.state().reason is None
 
@@ -1965,9 +1974,7 @@ async def test_without_a_network_it_says_why_and_tries_again(
     core.found.start()
     await until(lambda: no_network.call_count > 2)
     await until(lambda: not core.found.state().searching)
-    assert core.found.state() == FoundState(
-        "failed", "[Errno 101] Network is unreachable", False
-    )
+    assert core.found.state() == FoundState("failed", NETWORK_NOT_SEARCHED, False)
     # What runs on this computer needs no network.
     assert [item.type for item in core.found.items()] == ["openrgb"]
     assert network.lifx.broadcasts == []

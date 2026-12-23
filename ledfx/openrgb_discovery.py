@@ -16,6 +16,7 @@ from ledfx.devices.openrgb import PROTOCOL_VERSION, OpenRGB, has_direct_mode
 from ledfx.devices.output_supervisor import OutputNotReady
 from ledfx.errors import Unavailable
 from ledfx.finding import Seen
+from ledfx.messages import Sentence
 from ledfx.names import reported_name
 from ledfx.openrgb_client import EndingOpenRGBClient
 
@@ -98,6 +99,9 @@ class FoundOpenRGB:
 # itself: OpenRGB doesn't announce itself.
 OWN_SERVER = "127.0.0.1"
 OPENRGB_PORT = 6742
+NO_OPENRGB_SERVER = Sentence(
+    "openrgb_server_not_answering", "No OpenRGB server answers at {address}."
+)
 
 
 async def look_for_own_server(ledfx: "LedFxCore") -> None:
@@ -119,7 +123,11 @@ async def find_openrgb_devices(
         devices = await ask_for_devices(address_text(address), port)
     except (OutputNotReady, OSError) as error:
         reason = str(error) or "it did not answer as one"
-        raise Unavailable(f"The OpenRGB server at {server}:{port}", reason) from error
+        raise Unavailable(
+            f"The OpenRGB server at {server}:{port}",
+            reason,
+            told=NO_OPENRGB_SERVER(address=server),
+        ) from error
 
     at_server = {
         (device.config.port, device.config.openrgb_id): device

@@ -31,8 +31,9 @@ from ledfx.finding import (
 )
 from ledfx.loop_thread import assert_loop_thread, log_failure_of
 from ledfx.mdns import Hearer, card_of_each_address
-from ledfx.messages import Told
+from ledfx.messages import Message, Sentence, Told
 from ledfx.names import reported_name
+from ledfx.udp_search import AnswersGoElsewhere
 from ledfx.utils import runs_in_container
 
 if TYPE_CHECKING:
@@ -66,10 +67,25 @@ MOST_ID_LENGTH = 128
 # What the list can say about itself. The reason stands beside it.
 ListState = Literal["starting", "listening", "off", "offline", "failed"]
 
-NO_NETWORK = "This computer is on no network now. LedFx searches once it is"
-IN_A_CONTAINER = (
+OFFLINE = Message("ledfx_is_offline", "LedFx was started with --offline.")
+NO_NETWORK = Message(
+    "network_missing",
+    "This computer is on no network now. LedFx searches once it is.",
+)
+IN_A_CONTAINER = Message(
+    "network_hidden_by_container",
     "LedFx runs in a container, and has heard nothing yet. Unless the container "
-    "uses its host's network, LedFx can't hear the devices on yours"
+    "uses its host's network, LedFx can't hear the devices on yours.",
+)
+# The types by name, such as "Govee, LIFX".
+PORT_IN_USE = Sentence(
+    "devices_not_found_port_in_use",
+    "LedFx can't look for these devices, as another program uses the port that they "
+    "answer to: {types}.",
+)
+NOT_SEARCHED = Sentence(
+    "devices_not_searched",
+    "LedFx can't look for these devices now: {types}. The log has the details.",
 )
 
 
@@ -156,7 +172,7 @@ class FoundList:
         # This computer's addresses and their network cards, at the last look.
         self._networks: frozenset[tuple[str, int | None]] = frozenset()
         # Why the last search for a type failed, by its name.
-        self._failed: dict[str, Told] = {}
+        self._failed: dict[str, Unavailable] = {}
         # The reasons that the log has: a search repeats, and so do they.
         self._logged: set[str] = set()
         ledfx.events.add_listener(self._on_device_created, Event.DEVICE_CREATED)
@@ -173,7 +189,7 @@ class FoundList:
 
     def state(self) -> FoundState:
         if self._ledfx.offline_mode:
-            return FoundState("offline", "LedFx was started with --offline", False)
+            return FoundState("offline", OFFLINE, False)
         if not self._ledfx.config.find_devices:
             return FoundState("off", None, False)
         return FoundState(self._state, self._why_it_may_miss(), self._searching)
@@ -187,10 +203,11 @@ class FoundList:
         if not self._has_heard and runs_in_container():
             return IN_A_CONTAINER
         if self._failed:
-            return "; ".join(
-                f"LedFx can't look for {name} devices: {reason}"
-                for name, reason in self._failed.items()
+            all_for_the_port = all(
+                isinstance(error, AnswersGoElsewhere) for error in self._failed.values()
             )
+            sentence = PORT_IN_USE if all_for_the_port else NOT_SEARCHED
+            return sentence(types=", ".join(self._failed))
         return None
 
     def items(self) -> list[Found]:
@@ -366,7 +383,7 @@ class FoundList:
                 await self._listen_and_search()
             except Unavailable as error:
                 self._log_once(f"Can't look for devices: {error.reason}")
-                self._state, self._reason = "failed", error.reason
+                self._state, self._reason = "failed", error.told
                 self._tell()
                 await self._search(on_this_computer=True)
             await asyncio.sleep(TRY_AGAIN_AFTER_S)
@@ -438,7 +455,7 @@ class FoundList:
                     await self._who_answers(type_id, finder)
                     self._failed.pop(name, None)
                 except Unavailable as error:
-                    self._failed[name] = error.reason or str(error)
+                    self._failed[name] = error
                     self._log_once(f"Can't look for {name} devices: {error.reason}")
                 except Exception:
                     # A fault with one type is none with the others.
