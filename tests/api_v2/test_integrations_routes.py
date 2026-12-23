@@ -185,16 +185,17 @@ async def test_a_secret_is_kept_until_it_is_sent(
     assert stored(v2_client, "int_br0ker0000").config["password"] == ""
 
 
+_MOVED = ("secret_needed_address_changed", "the address or port has changed")
 ELSEWHERE = [
-    ({"ip_address": "192.0.2.9"}, "the address or port has changed"),
-    ({"port": 1884}, "the address or port has changed"),
-    ({"tls": False}, "TLS is off now"),
+    ({"ip_address": "192.0.2.9"}, *_MOVED),
+    ({"port": 1884}, *_MOVED),
+    ({"tls": False}, "secret_needed_tls_off", "TLS is off now"),
 ]
 
 
-@pytest.mark.parametrize(("change", "why"), ELSEWHERE)
+@pytest.mark.parametrize(("change", "error_type", "why"), ELSEWHERE)
 async def test_a_stored_secret_goes_only_to_the_address_it_was_entered_for(
-    v2_client: Client, change: dict[str, object], why: str
+    v2_client: Client, change: dict[str, object], error_type: str, why: str
 ) -> None:
     broker = "int_br0ker0000"
     await patch(v2_client, broker, {"config": {"tls": True, "username": "you"}})
@@ -208,8 +209,8 @@ async def test_a_stored_secret_goes_only_to_the_address_it_was_entered_for(
         {
             "loc": ["body", "config", "password"],
             "msg": f"Enter the password again: {why}",
-            "type": "secret_needed",
-            "params": {},
+            "type": error_type,
+            "params": {"secret": "password"},
         }
     ]
     assert stored(v2_client, broker).config == before
@@ -220,9 +221,9 @@ async def test_a_stored_secret_goes_only_to_the_address_it_was_entered_for(
         await core_of(v2_client).integrations.update(broker, before)
 
 
-@pytest.mark.parametrize(("change", "why"), ELSEWHERE)
+@pytest.mark.parametrize("change", [change for change, _, _ in ELSEWHERE])
 async def test_without_a_stored_secret_there_is_none_to_send(
-    v2_client: Client, change: dict[str, object], why: str
+    v2_client: Client, change: dict[str, object]
 ) -> None:
     broker = "int_br0ker0000"
     await patch(v2_client, broker, {"config": {"tls": True, "password": None}})

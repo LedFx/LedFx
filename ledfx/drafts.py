@@ -47,6 +47,7 @@ from ledfx.errors import Conflict, Invalid, LedFxError, NotFound, ensure_writabl
 from ledfx.events import Resource, ResourceChangedEvent
 from ledfx.ids import IdKind, new_id
 from ledfx.loop_thread import assert_loop_thread, call_on_loop
+from ledfx.messages import Message
 from ledfx.names import NAME_IN_BODY, ensure_named
 from ledfx.saved_effects import SavedChange
 
@@ -418,7 +419,10 @@ class Drafts:
         elif name is not None:
             change = SavedChange(saved_effects.create(name, draft.description))
         else:
-            raise Invalid("A new effect needs a name", loc=("body", "name"))
+            raise Invalid(
+                Message("effect_name_missing", "An effect needs a name"),
+                loc=("body", "name"),
+            )
         if draft.virtual_id is not None:
             # Not among the drafts meanwhile: nobody is to hear that it lost its light.
             del self._drafts[draft.id]
@@ -601,9 +605,14 @@ def loc_of_node(description: Description, node_id: str | None) -> list[str | int
     return ["definition"]
 
 
-def _reason(error: NodeFailed | TooHeavy) -> str:
-    return (
-        str(error.__cause__ or error) if isinstance(error, NodeFailed) else str(error)
+def _reason(error: NodeFailed | TooHeavy) -> Message:
+    if isinstance(error, TooHeavy):
+        return Message(
+            "effect_too_slow", "This effect takes too long to draw on this light"
+        )
+    _LOGGER.warning("%s: %s", error, error.__cause__)
+    return Message(
+        "node_not_drawn", "LedFx can't draw this node. The log has the details"
     )
 
 

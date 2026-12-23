@@ -9,10 +9,15 @@ from pydantic import BaseModel
 from ledfx.api.v2.core.problem import (
     ProblemDetailError,
     ProblemError,
+    refused_at,
     validation_problem,
 )
+from ledfx.messages import Message
 
 FORM_MEDIA_TYPE = "multipart/form-data"
+
+
+_SENT_TWICE = Message("form_part_sent_twice", "Send this once")
 
 
 @dataclass(frozen=True)
@@ -52,9 +57,17 @@ async def read_form(
                 raise ValueError("a form in a form")  # noqa: TRY004 - the client's
             name = part.name or ""
             if name not in fields:
-                raise _refused_part(name, "Extra inputs are not permitted")
+                raise validation_problem(
+                    [
+                        ProblemDetailError(
+                            loc=["body", name],
+                            msg="Extra inputs are not permitted",
+                            type="extra_forbidden",
+                        )
+                    ]
+                )
             if name in parts:
-                raise _refused_part(name, "Send this once")
+                raise refused_at(["body", name], _SENT_TWICE)
             # aiohttp refuses a part over client_max_size.
             parts[name] = bytes(await part.read(decode=False))
     except web.HTTPRequestEntityTooLarge:
@@ -72,9 +85,3 @@ async def read_form(
             f"The request body is not valid {FORM_MEDIA_TYPE}",
         ) from None
     return parts
-
-
-def _refused_part(name: str, msg: str) -> ProblemError:
-    return validation_problem(
-        [ProblemDetailError(loc=["body", name], msg=msg, type="extra_forbidden")]
-    )

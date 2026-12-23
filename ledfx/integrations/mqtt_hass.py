@@ -18,6 +18,7 @@ import paho.mqtt.client as mqtt
 from pydantic import Field
 from typing_extensions import override
 
+from ledfx import messages
 from ledfx.api.jsonutil import dumps
 from ledfx.color import coerce_color, parse_color
 from ledfx.configuration.fields import (
@@ -53,6 +54,7 @@ from ledfx.integrations.mqtt import (
     payload_text,
     wildcard_in_topic,
 )
+from ledfx.messages import Told
 from ledfx.names import first_free_name, name_and_id
 from ledfx.old_effect_types import current_effect_type
 from ledfx.presets import ledfx_presets
@@ -208,8 +210,15 @@ class MQTT_HASS(Integration):
 
     @classmethod
     @override
-    def unusable_settings(cls, config: Mapping[str, object]) -> dict[str, str]:
-        return wildcard_in_topic(config, "The discovery prefix")
+    def unusable_settings(cls, config: Mapping[str, object]) -> dict[str, Told]:
+        return wildcard_in_topic(
+            config,
+            messages.Message(
+                "mqtt_prefix_has_wildcard",
+                "The discovery prefix can't have + or # in it: a broker takes no "
+                "message for it then",
+            ),
+        )
 
     TRANSITION_MAPPING: ClassVar[dict[str, str]] = {
         "ledfxtransitiontype": "transition_mode",

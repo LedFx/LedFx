@@ -4,6 +4,7 @@ import json
 from collections.abc import Mapping
 
 from ledfx.api.v2.core.binding import LedFxDep
+from ledfx.api.v2.core.message import as_params
 from ledfx.api.v2.core.problem import ProblemDetailError, validation_problem
 from ledfx.api.v2.core.router import Router
 from ledfx.api.v2.models.effect_definitions import (
@@ -27,6 +28,7 @@ from ledfx.effect_builder.description import (
 )
 from ledfx.effect_builder.recipes import RECIPES
 from ledfx.errors import Invalid, ensure_writable
+from ledfx.messages import Message
 
 router = Router(tag="effects")
 
@@ -37,7 +39,14 @@ _IN_BODY = ("body", "definition")
 def checked(definition: Mapping[str, object]) -> Description:
     """A definition from a request. All that is wrong with it is one 422."""
     if len(json.dumps(definition).encode()) > MAX_DEFINITION_BYTES:
-        raise Invalid("A definition can take 64 KB at most", loc=_IN_BODY)
+        raise Invalid(
+            Message(
+                "effect_definition_too_large",
+                "A definition can take {most_kb} KB at most",
+                most_kb=MAX_DEFINITION_BYTES // 1024,
+            ),
+            loc=_IN_BODY,
+        )
     try:
         return read_description(definition, RUNTIME_CONTEXT)
     except DescriptionRefused as refused:
@@ -47,6 +56,7 @@ def checked(definition: Mapping[str, object]) -> Description:
                     loc=[*_IN_BODY, *problem.loc],
                     msg=problem.message,
                     type=problem.kind,
+                    params=as_params(problem.params),
                 )
                 for problem in refused.problems
             ]

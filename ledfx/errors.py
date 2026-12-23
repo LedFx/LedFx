@@ -1,9 +1,14 @@
 """Domain errors raised by managers; v1 and v2 map them to HTTP responses."""
 
+from collections.abc import Mapping
+from dataclasses import dataclass
 from functools import partial
 from typing import TYPE_CHECKING, ClassVar
 
-from ledfx.messages import Message, Sentence, Told, message_in
+from pydantic_core import PydanticCustomError
+from typing_extensions import override
+
+from ledfx.messages import BadValue, Message, MessageValue, Sentence, Told, message_in
 
 if TYPE_CHECKING:
     from pydantic import ValidationError
@@ -216,14 +221,95 @@ def told_by(problem: "ErrorDetails") -> Told:
     """What one of pydantic's errors tells people, without the "Value error, "
     that pydantic puts before the text of a validator."""
     raised = problem.get("ctx", {}).get("error")
-    if isinstance(raised, LedFxError):
-        return raised.told
-    return str(raised) if isinstance(raised, ValueError) else problem["msg"]
+    return told_in(raised) if isinstance(raised, ValueError) else problem["msg"]
+
+
+@dataclass(frozen=True)
+class FieldError:
+    """What one of pydantic's errors says, as API v2 answers it."""
+
+    told: Told
+    # The key of the sentence, or else pydantic's name for the error.
+    type: str
+    params: Mapping[str, MessageValue]
+
+
+# What pydantic calls error is an exception, or the text of one.
+_NOT_FOR_CLIENTS = ("error", "class_name")
+
+
+def field_error(problem: "ErrorDetails") -> FieldError:
+    told = told_by(problem)
+    if isinstance(told, Message):
+        return FieldError(told, told.key, told.values)
+    values = {
+        name: _message_value(value)
+        for name, value in problem.get("ctx", {}).items()
+        if name not in _NOT_FOR_CLIENTS
+    }
+    return FieldError(told, problem["type"], values)
+
+
+def as_pydantic(told: Told) -> PydanticCustomError:
+    """told as an error of pydantic's: for InitErrorDetails, or to raise where v1
+    shows it without pydantic's "Value error, ". told_by finds the key in it."""
+    return PydanticCustomError(
+        "value_error", "{told}", {"told": str(told), "error": BadValue(told)}
+    )
+
+
+def _message_value(value: object) -> MessageValue:
+    if isinstance(value, (str, int, float, bool)):
+        return value
+    if isinstance(value, (list, tuple, set, frozenset)):
+        return ", ".join(map(str, value))
+    return str(value)
+
+
+def told_in(error: Exception) -> Told:
+    """What error tells people: with its key, if it has one. Not for an exception
+    whose text could have a login in it."""
+    return error.told if isinstance(error, (LedFxError, BadValue)) else str(error)
 
 
 def reason_for_people(problem: "ErrorDetails") -> str:
     """told_by, in English."""
     return str(told_by(problem))
+
+
+_UNKNOWN_TYPE = {
+    "device": Sentence("device_type_unknown", "Unknown device type: {type}"),
+    "effect": Sentence("effect_type_unknown", "Unknown effect type: {type}"),
+    "integration": Sentence(
+        "integration_type_unknown", "Unknown integration type: {type}"
+    ),
+}
+
+
+def unknown_type(kind: str, type_id: str) -> Message:
+    """What to say when there is no such type of a device, an effect or an
+    integration."""
+    return _UNKNOWN_TYPE[kind](type=type_id)
+
+
+class RefusedSetting(Invalid):
+    """A setting of an effect that its type refuses: the first problem that
+    pydantic found. str() is pydantic's own text, for v1."""
+
+    # Where the settings are in a request.
+    AT: ClassVar[tuple[str, ...]] = ("body", "config")
+
+    def __init__(self, first: "ErrorDetails") -> None:
+        super().__init__(
+            told_by(first),
+            loc=(*self.AT, *first["loc"]),
+            with_ids=first["msg"],
+        )
+        self.first = first
+
+    @override
+    def __reduce__(self):
+        return type(self), (self.first,)
 
 
 class Unavailable(LedFxError):
@@ -274,9 +360,14 @@ class RefusedConfig(Invalid, ValueError):
         *,
         setting: str | None = None,
         bad_answer: "ValidationError | None" = None,
+        with_ids: str | None = None,
     ) -> None:
         loc = ("body", "config")
-        super().__init__(detail, loc=loc if setting is None else (*loc, setting))
+        super().__init__(
+            detail,
+            loc=loc if setting is None else (*loc, setting),
+            with_ids=with_ids,
+        )
         self.setting = setting
         self.bad_answer = bad_answer
 

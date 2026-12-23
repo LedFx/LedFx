@@ -97,7 +97,7 @@ class Integration(BaseRegistry):
         start_on_loop(self._ledfx.loop, self._connect_if_still_active(activation))
 
     @classmethod
-    def unusable_settings(cls, config: Mapping[str, object]) -> dict[str, str]:
+    def unusable_settings(cls, config: Mapping[str, object]) -> dict[str, Told]:
         """Why some settings can never work, by their names: a sentence for
         people each. config must be valid for the type.
 

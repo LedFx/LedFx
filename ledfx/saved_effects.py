@@ -33,6 +33,7 @@ from ledfx.errors import Conflict, NotFound, ensure_writable
 from ledfx.events import Resource, ResourceChangedEvent
 from ledfx.ids import IdKind, is_id, new_id
 from ledfx.loop_thread import assert_loop_thread
+from ledfx.messages import Message
 from ledfx.names import (
     NAME_IN_BODY,
     ensure_unique_name,
@@ -85,8 +86,8 @@ class SavedChange:
     adjusted: Sequence[Holder] = ()
 
 
-def _not_usable(message: str) -> DescriptionRefused:
-    return DescriptionRefused([Problem((), message, "not_usable")])
+def _not_usable(told: Message) -> DescriptionRefused:
+    return DescriptionRefused([Problem.of((), told)])
 
 
 class SavedEffects:
@@ -232,7 +233,12 @@ class SavedEffects:
         # saved ones by their names.
         if is_same_name(name, _BACK):
             raise Conflict(
-                f'An effect can\'t be called "{name.strip()}"', loc=NAME_IN_BODY
+                Message(
+                    "effect_name_not_allowed",
+                    'An effect can\'t be called "{name}"',
+                    name=name.strip(),
+                ),
+                loc=NAME_IN_BODY,
             )
         built_in = self._ledfx.effects.classes()
         types = {type_id: type_id for type_id in built_in}
@@ -272,13 +278,25 @@ class SavedEffects:
         can have put anything. Raises DescriptionRefused whatever is wrong, so that
         one effect can't stop LedFx."""
         if not is_id(IdKind.SAVED_EFFECT, effect_id):
-            raise _not_usable(f"{effect_id!r} is no id of a saved effect")
+            raise _not_usable(
+                Message(
+                    "effect_id_not_valid",
+                    "'{id}' is no id of a saved effect",
+                    id=effect_id,
+                )
+            )
         try:
             self._offer(effect_id, stored.name, read_description(stored.definition))
         except DescriptionRefused:
             raise
         except Exception as error:
-            raise _not_usable(f"LedFx can't make it: {error}") from error
+            _LOGGER.warning("LedFx can't make the effect %s", effect_id, exc_info=error)
+            raise _not_usable(
+                Message(
+                    "effect_not_usable",
+                    "LedFx can't make this effect. The log has the details",
+                )
+            ) from error
 
     def _offer(
         self, effect_id: str, name: str, description: Description

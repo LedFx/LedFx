@@ -4337,9 +4337,22 @@ export interface components {
         DefinitionProblem: {
             /** Loc */
             loc: (string | number)[];
-            /** Msg */
+            /**
+             * Msg
+             * @description What is wrong, for people, in English. Its wording can change
+             */
             msg: string;
-            /** Type */
+            /**
+             * Params
+             * @description The values in msg by name, such as the limit
+             */
+            params: {
+                [key: string]: string | number | boolean;
+            };
+            /**
+             * Type
+             * @description What is wrong, for programs. A later LedFx can add types
+             */
             type: string;
         };
         /**

@@ -73,6 +73,13 @@ def test_a_message_that_is_not_valid_is_a_problem(
     assert (None if errors is None else errors[0].loc) == loc
 
 
+def test_an_unknown_type_says_which_there_are() -> None:
+    with pytest.raises(ProblemError) as refused:
+        LiveMessages([routed(ping)]).parse('{"type": "pong", "id": 1}')
+    [error] = refused.value.errors or []
+    assert (error.type, error.params) == ("message_type_unknown", {"types": "ping"})
+
+
 def test_a_message_over_64_kb_is_too_large() -> None:
     text = '{"type": "ping", "id": 1, "word": "' + "x" * 65_536 + '"}'
     with pytest.raises(ProblemError) as refused:

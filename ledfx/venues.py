@@ -45,6 +45,7 @@ from ledfx.events import Resource, ResourceChange, ResourceChangedEvent
 from ledfx.ids import IdKind, new_id
 from ledfx.integrations.dmx_input import telling_what_dmx_maps
 from ledfx.loop_thread import assert_loop_thread
+from ledfx.messages import Message
 from ledfx.names import NAME_IN_BODY, ensure_unique_name, name_and_id
 
 if TYPE_CHECKING:
@@ -383,9 +384,13 @@ class VenueManager:
         pads = venue.color_pads.pads
         if 0 <= pad_index < len(pads):
             return pads[pad_index]
-        count = "1 pad" if len(pads) == 1 else f"{len(pads)} pads"
         raise Invalid(
-            f'"{venue.name}" has {count}',
+            Message(
+                "pad_not_found",
+                '"{name}" has no pad with this number. Number of its pads: {count}',
+                name=venue.name,
+                count=len(pads),
+            ),
             loc=("body", "pad_index"),
             with_ids=f"Pad index {pad_index} out of range (0-{len(pads) - 1})",
         )
@@ -433,7 +438,13 @@ def _check_pad_count(color_pads: VenueColorPads) -> None:
     n_cells = color_pads.rows * color_pads.cols
     if len(color_pads.pads) != n_cells:
         raise Invalid(
-            f"{color_pads.rows} x {color_pads.cols} cells need {n_cells} pads, "
-            f"not {len(color_pads.pads)}",
+            Message(
+                "pads_count_wrong",
+                "{rows} x {columns} cells need {needed} pads, not {sent}",
+                rows=color_pads.rows,
+                columns=color_pads.cols,
+                needed=n_cells,
+                sent=len(color_pads.pads),
+            ),
             loc=("body", "color_pads", "pads"),
         )

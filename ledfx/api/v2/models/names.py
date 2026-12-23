@@ -3,9 +3,10 @@
 from typing import Annotated
 
 from pydantic import AfterValidator, ValidationInfo
-from pydantic_core import PydanticCustomError, PydanticKnownError
+from pydantic_core import PydanticKnownError
 
 from ledfx.configuration.fields import JsonExtra
+from ledfx.messages import BadValue, Message
 from ledfx.names import is_control_character, shows_nothing
 
 MAX_NAME_LENGTH = 128
@@ -13,15 +14,17 @@ MAX_NAME_LENGTH = 128
 
 def _trimmed(name: str) -> str:
     """name without the spaces around it, or "" when nothing of it can be seen.
-    Raises what pydantic does for one that is too long, and a PydanticCustomError
+    Raises what pydantic does for one that is too long, and BadValue
     for one with a control character."""
     name = name.strip()
     if shows_nothing(name):
         return ""
     if any(map(is_control_character, name)):
-        raise PydanticCustomError(
-            "control_character",
-            "A name can't have a line break, a tab or another control character",
+        raise BadValue(
+            Message(
+                "name_has_control_character",
+                "A name can't have a line break, a tab or another control character",
+            )
         )
     if len(name) > MAX_NAME_LENGTH:
         raise PydanticKnownError("string_too_long", {"max_length": MAX_NAME_LENGTH})

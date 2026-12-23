@@ -11,13 +11,14 @@ from pydantic import TypeAdapter, ValidationError
 
 from ledfx.configuration.models import DeviceEntry
 from ledfx.devices import DeviceManager, NetworkedDevice
-from ledfx.devices.addresses import Host, look_up
+from ledfx.devices.addresses import Host, look_up, normalise_host
 from ledfx.devices.govee import Govee
 from ledfx.devices.hue import HueDevice
 from ledfx.devices.nanoleaf import NanoleafDevice
 from ledfx.devices.output_supervisor import OutputNotReady
 from ledfx.devices.wled import WLEDDevice
 from ledfx.devices.zengee import ZenggeDevice
+from ledfx.messages import BadValue, message_in
 from tests.test_utilities.device_context import context_of_core
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.virtuals_core import install_virtuals, stop_virtuals
@@ -65,6 +66,46 @@ def test_an_ipv6_address_is_refused(typed: str) -> None:
     # Nothing LedFx sends with can reach one.
     with pytest.raises(ValidationError, match="IPv4 addresses only"):
         HOST.validate_python(typed)
+
+
+@pytest.mark.parametrize(
+    ("typed", "key", "address", "of_v1"),
+    [
+        (
+            "wled 'x'",
+            "address_not_valid",
+            "wled 'x'",
+            "\"wled 'x'\" is not an IP address or a host name",
+        ),
+        (
+            "http://me:secret@wled.local/",
+            "address_not_valid",
+            "http://wled.local/",
+            "'http://me:secret@wled.local/' is not an IP address or a host name",
+        ),
+        (
+            "10.0.0",
+            "ip_address_not_valid",
+            "10.0.0",
+            "'10.0.0' is not a valid IP address",
+        ),
+        (
+            "fe80::1%a'b",
+            "address_is_ipv6",
+            "fe80::1%a'b",
+            '"fe80::1%a\'b" is an IPv6 address: LedFx sends to IPv4 addresses only',
+        ),
+    ],
+)
+def test_a_refused_host_has_no_login_in_v2_and_v1s_old_text(
+    typed: str, key: str, address: str, of_v1: str
+) -> None:
+    with pytest.raises(BadValue) as refused:
+        normalise_host(typed)
+    told = message_in(refused.value.told)
+    assert told is not None
+    assert (told.key, told.values) == (key, {"address": address})
+    assert str(refused.value) == of_v1
 
 
 def test_a_host_is_a_string_in_the_schema_and_the_stored_config() -> None:

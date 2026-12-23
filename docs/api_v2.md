@@ -670,8 +670,9 @@ Behaviour worth knowing:
   setting keeps its value; `null` or `""` clears it.
 - An integration's stored secret goes only to the address it was entered for. A
   `PATCH` that changes the `ip_address` or `port`, or switches `tls` off, has to
-  bring it along, or `null`. Without it, it is a 422 of type `secret_needed` at
-  the secret (`body.config.password`), and nothing changes. Ask the user for it,
+  bring it along, or `null`. Without it, it is a 422 at the secret
+  (`body.config.password`), of type `secret_needed_address_changed` or
+  `secret_needed_tls_off`, and nothing changes. Ask the user for it,
   and send both. A device keeps its secrets, as its address can come from the
   router.
 - An integration's `ip_address` is a host name or an IP address, and nothing

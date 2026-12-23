@@ -11,6 +11,7 @@ import pytest
 import serial
 from icmplib import Host
 
+from ledfx.api.v2.models.devices import DeviceNotLoaded
 from ledfx.configuration.hubs import all_settings
 from ledfx.configuration.jsonshape import as_dict
 from ledfx.configuration.models import DeviceEntry
@@ -19,6 +20,7 @@ from ledfx.devices.addresses import LOOKUP_TIMEOUT_S
 from ledfx.devices.dummy import DummyDevice
 from ledfx.errors import SafeMode
 from ledfx.ids import IdKind, is_id
+from ledfx.messages import Message
 from ledfx.utils import WLED
 from tests.api_v2.live_client import greeted
 from tests.api_v2.virtuals_client import (
@@ -333,6 +335,14 @@ async def test_a_device_that_did_not_load_shows_no_settings(v2_client: Client) -
     }
 
 
+def test_a_device_that_did_not_load_has_the_key_of_its_reason() -> None:
+    gone = DeviceEntry.model_validate({"id": GONE, "type": "gone", "config": {}})
+    shown = DeviceNotLoaded.because(gone, Message("type_gone", "It is gone"))
+    assert shown.reason == "It is gone"
+    assert shown.message is not None
+    assert shown.message.key == "type_gone"
+
+
 async def test_a_device_without_its_bridge_says_so(v2_client: Client) -> None:
     core = core_of(v2_client)
     lost = {"id": LOST, "type": "hue", "hub_id": "hub_gane000000", "config": {"x": 1}}
@@ -550,9 +560,10 @@ async def test_a_missing_address_is_told_with_the_other_mistakes(
     config = {"name": "New", "pixel_count": 0, **address}
     resp = await v2_client.post(D, json={"type": "e131", "config": config})
     problem = await expect_problem(resp, 422, "validation")
-    told = {error["loc"][-1]: error["msg"] for error in problem["errors"]}
+    told = {error["loc"][-1]: error for error in problem["errors"]}
     assert set(told) == {"ip_address", "pixel_count"}
-    assert told["ip_address"] == "unicast needs an ip_address"
+    assert told["ip_address"]["msg"] == "unicast needs an ip_address"
+    assert told["ip_address"]["type"] == "e131_address_missing"
 
 
 async def test_a_govee_is_not_added_without_its_number_of_segments(

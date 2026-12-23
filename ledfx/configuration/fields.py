@@ -27,11 +27,14 @@ from ledfx.color import (
     LEDFX_GRADIENT_IDS,
     GradientWithoutColors,
     coerce_color,
+    not_a_gradient,
     validate_gradient,
 )
-from ledfx.errors import UnknownId
+from ledfx.errors import UnknownId, told_in
 from ledfx.fsutil import escape_half_an_emoji
 from ledfx.ids import IdKind, is_id
+from ledfx.messages import BadValue, Message, Sentence, Told
+from ledfx.utilities.security_utils import url_for_log
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -93,13 +96,17 @@ class RequiredWhen:
 
     setting: str
     value: bool | int | str
-    message: str
+    message: Told
 
     def _check(self, own_value: object, info: ValidationInfo) -> object:
         # info.data lacks a setting that is refused itself.
         if own_value in (None, "") and info.data.get(self.setting) == self.value:
             raise PydanticCustomError(
-                REQUIRED_WHEN_ERROR, "{told}", {"told": self.message}
+                REQUIRED_WHEN_ERROR,
+                "{told}",
+                # v2 reads the sentence with its key from error, as it does for a
+                # ValueError. v1 shows told.
+                {"told": str(self.message), "error": BadValue(self.message)},
             )
         return own_value
 
@@ -260,7 +267,7 @@ class Coercion:
         try:
             return self.target(value)
         except (TypeError, ValueError, OverflowError) as err:
-            raise ValueError(str(err)) from err
+            raise BadValue(told_in(err)) from err
 
 
 def coerce(target: Callable[[object], object]) -> BeforeValidator:
@@ -396,7 +403,7 @@ class PaletteSetting:
             )
             raise PydanticUseDefault from err
         except (TypeError, ValueError, OverflowError) as err:
-            raise ValueError(str(err)) from err
+            raise BadValue(told_in(err)) from err
 
     def is_reference(self, value: object) -> bool:
         return isinstance(value, str) and is_id(self.id_kind, value)
@@ -406,7 +413,7 @@ def gradient_setting(value: object) -> str:
     """A gradient as a setting stores it: as it is, or the id of the built-in
     one that value names."""
     if not isinstance(value, str):
-        raise TypeError(f"Invalid gradient: {value}")
+        raise not_a_gradient(value)
     return LEDFX_GRADIENT_IDS.get(value) or validate_gradient(value)
 
 
@@ -434,19 +441,26 @@ def fps_validator(value: object) -> int:
     """Clamp an integer fps up to the nearest rate the clock can deliver."""
     if not isinstance(value, int):
         # A BeforeValidator: pydantic turns only ValueError into a ValidationError.
-        raise ValueError("fps must be an integer")  # noqa: TRY004
+        raise BadValue(Message("frame_rate_not_a_number", "fps must be an integer"))
     return next(
         (f for f in _utils.AVAILABLE_FPS if f >= value),
         list(_utils.AVAILABLE_FPS.keys())[-1],
     )
 
 
+IP_ADDRESS_NOT_VALID = Sentence(
+    "ip_address_not_valid", "'{address}' is not a valid IP address"
+)
+
+
 def validate_ipv4(value: str) -> str:
     try:
         return str(ipaddress.IPv4Address(value))
     except ipaddress.AddressValueError as err:
-        message = escape_half_an_emoji(f"Invalid IPv4 address: {value}")
-        raise ValueError(message) from err
+        raise BadValue(
+            IP_ADDRESS_NOT_VALID(address=url_for_log(value)),
+            v1_text=f"Invalid IPv4 address: {escape_half_an_emoji(value)}",
+        ) from err
 
 
 register_enum_source("fps", EnumSource(options=lambda: list(_utils.AVAILABLE_FPS)))

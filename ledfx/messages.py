@@ -60,6 +60,16 @@ class Sentence:
 Told = str | Message
 
 
+class BadValue(ValueError):
+    """What a validator says of a value that it refuses. API v2 answers told, with
+    its key. str() is what v1 answers: the same text, or v1_text where v1 has
+    said it in another way."""
+
+    def __init__(self, told: Told, *, v1_text: str | None = None) -> None:
+        super().__init__(str(told) if v1_text is None else v1_text)
+        self.told = told
+
+
 def message_in(told: Told | None) -> Message | None:
     """The message, if it has a key."""
     return told if isinstance(told, Message) else None

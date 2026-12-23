@@ -32,6 +32,7 @@ from ledfx.hue_bridge import (
 )
 from ledfx.ids import IdKind, new_id
 from ledfx.loop_thread import assert_loop_thread, start_on_loop
+from ledfx.messages import Message
 from ledfx.names import NAME_IN_BODY, ensure_unique_name, first_free_name, name_and_id
 from ledfx.trouble import Trouble, TroubleCode, trouble_after_failure
 from ledfx.utils import is_this_computer
@@ -221,7 +222,10 @@ class HubManager:
         certificate = ""
         if is_elsewhere and hub.type == "hue":
             if port != hub.port:
-                raise Invalid("A Hue bridge has no other port", loc=("body", "port"))
+                raise Invalid(
+                    Message("hue_bridge_port_fixed", "A Hue bridge has no other port"),
+                    loc=("body", "port"),
+                )
             certificate = await self._certificate_of_same(hub, address)
             self.ensure_still(hub)
         if name is not None:
@@ -289,7 +293,11 @@ class HubManager:
                 continue
             if self._is_at_place(hub, address):
                 raise InUse(
-                    f'"{hub.name}" is at this address and port',
+                    Message(
+                        "openrgb_server_address_taken",
+                        '"{name}" is at this address and port',
+                        name=hub.name,
+                    ),
                     "hub",
                     hub.id,
                     loc=("body", "address"),

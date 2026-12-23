@@ -68,7 +68,7 @@ from ledfx.events import DmxHeardEvent, Event, Resource, ResourceChangedEvent
 from ledfx.ids import IdKind, is_id, new_id
 from ledfx.integrations import Integration, StoredData
 from ledfx.loop_thread import assert_loop_thread, start_on_loop
-from ledfx.messages import Told
+from ledfx.messages import BadValue, Message, Told
 from ledfx.trouble import TroubleCode
 from ledfx.udp_reading import read_packet
 from ledfx.udp_search import MOST_ANSWERS, OnAnswer, Question, ask_through
@@ -121,7 +121,12 @@ def check_thresholds(on_threshold: int, off_threshold: int) -> None:
     """Raises ValueError when a value between the two would press and release
     with every frame."""
     if off_threshold >= on_threshold:
-        raise ValueError("off_threshold must be below on_threshold")
+        raise BadValue(
+            Message(
+                "dmx_off_threshold_too_high",
+                "off_threshold must be below on_threshold",
+            )
+        )
 
 
 class TriggerSettings(_MappingBase):

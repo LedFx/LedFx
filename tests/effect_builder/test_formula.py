@@ -225,7 +225,7 @@ def test_a_formula_knows_the_names_it_uses() -> None:
         ("sin()", 0, "sin takes 1 value, not 0"),
         ("min(x)", 0, "min takes 2 to 8 values, not 1"),
         ("clamp(x, 0)", 0, "clamp takes 3 values, not 2"),
-        ("9e99", 0, "A number can be at most 1,000,000"),
+        ("9e99", 0, "A number can be at most 1000000"),
         ("2 ** 17", 2, "An exponent can be from -16 to 16"),
         ("2 ** -17", 2, "An exponent can be from -16 to 16"),
         ("x ^ 2", 2, "'^' can't be used in a formula: write a power as **"),

@@ -39,6 +39,7 @@ from ledfx.configuration.models import (
 from ledfx.configuration.plugin import PluginConfig
 from ledfx.devices import Device
 from ledfx.integrations import Integration
+from ledfx.messages import Message, Sentence
 from ledfx.utilities.security_utils import (
     address_without_login,
     ws_url_has_login_or_token,
@@ -340,20 +341,29 @@ def _same_destination(
     )
 
 
+_TLS_IS_OFF = Sentence(
+    "secret_needed_tls_off", "Enter the {secret} again: TLS is off now"
+)
+_ADDRESS_CHANGED = Sentence(
+    "secret_needed_address_changed",
+    "Enter the {secret} again: the address or port has changed",
+)
+
+
 def why_secrets_stay(
     model: type[PluginConfig],
     settings: Mapping[str, object],
     stored: Mapping[str, object],
-) -> str | None:
-    """Why the secrets of stored are not for settings, in words for people:
+) -> Sentence | None:
+    """Why the secrets of stored are not for settings, as what to say of each:
     these name another destination, compared as it is written, or switch TLS off.
     None when neither is so."""
     if _tls_is_on(stored) and not _tls_is_on(settings):
-        return "TLS is off now"
+        return _TLS_IS_OFF
     if any(
         settings.get(name) != stored.get(name) for name in destination_settings(model)
     ):
-        return "the address or port has changed"
+        return _ADDRESS_CHANGED
     return None
 
 
@@ -368,7 +378,7 @@ def _tls_is_on(settings: Mapping[str, object]) -> bool:
 
 def secrets_to_send_again(
     stored: PluginConfig, changes: Mapping[str, object]
-) -> dict[str, str]:
+) -> dict[str, Message]:
     """The secrets of stored that such a change of its settings has to bring along,
     each with a sentence for people that says why. A stored secret goes only to
     the address it was entered for. One that changes has, also an empty one, is
@@ -380,7 +390,7 @@ def secrets_to_send_again(
     if reason is None:
         return {}
     return {
-        name: f"Enter the {name.replace('_', ' ')} again: {reason}"
+        name: reason(secret=name)
         for name in sorted(secret_fields(type(stored)))
         if name not in changes and _is_set(settings, name)
     }

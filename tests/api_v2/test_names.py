@@ -22,8 +22,9 @@ LONGEST = "x" * 128
 
 @dataclass(frozen=True)
 class Named:
-    """A request that names something."""
+    """A request that names something: names is what, as in the key of a refusal."""
 
+    names: str
     method: str
     path: str
     rest: Mapping[str, object] = field(default_factory=dict[str, object])
@@ -42,34 +43,39 @@ class Named:
 
 
 SERVERS = [
-    Named("POST", "/sendspin-servers", {"server_url": "ws://bath.test:8927/"}),
-    Named("POST", "/snapcast-servers", {"host": "192.0.2.9"}),
+    Named(
+        "sendspin_server",
+        "POST",
+        "/sendspin-servers",
+        {"server_url": "ws://bath.test:8927/"},
+    ),
+    Named("snapcast_server", "POST", "/snapcast-servers", {"host": "192.0.2.9"}),
 ]
 NAMED = [
-    Named("POST", "/colors", {"value": "#010203"}),
-    Named("PATCH", f"/colors/{CORAL}"),
-    Named("POST", "/gradients", {"value": DAWN_VALUE}),
-    Named("PATCH", f"/gradients/{DAWN}"),
-    Named("POST", "/effect-definitions", {"definition": NOTHING}),
-    Named("PUT", f"/effect-definitions/{WAVE}", {"definition": NOTHING}),
-    Named("POST", "/effect-drafts", {"definition": NOTHING}),
-    Named("POST", "/effects/rainbow/presets", {"config": {"speed": 1.0}}),
-    Named("PATCH", "/effects/rainbow/presets/slow"),
-    Named("POST", f"{BIRD}/save-preset"),
-    Named("POST", "/scenes"),
-    Named("PATCH", "/scenes/scn_party00000"),
-    Named("POST", "/scenes/scn_party00000/snapshot"),
-    Named("POST", "/playlists", {"every_scene": True}),
-    Named("PATCH", "/playlists/pls_n1ght00000"),
-    Named("POST", "/venues"),
-    Named("PATCH", "/venues/ven_stage00000"),
-    Named("POST", f"{BIRD}/duplicate"),
-    Named("POST", "/virtuals", in_config=True),
-    Named("PATCH", BIRD, in_config=True),
-    Named("POST", "/devices", {"type": "dummy"}, in_config=True),
-    Named("PATCH", f"/devices/{IDS.strip}", in_config=True),
-    Named("POST", "/integrations", {"type": "spotify"}, in_config=True),
-    Named("PATCH", DESK, in_config=True),
+    Named("color", "POST", "/colors", {"value": "#010203"}),
+    Named("color", "PATCH", f"/colors/{CORAL}"),
+    Named("gradient", "POST", "/gradients", {"value": DAWN_VALUE}),
+    Named("gradient", "PATCH", f"/gradients/{DAWN}"),
+    Named("effect", "POST", "/effect-definitions", {"definition": NOTHING}),
+    Named("effect", "PUT", f"/effect-definitions/{WAVE}", {"definition": NOTHING}),
+    Named("effect", "POST", "/effect-drafts", {"definition": NOTHING}),
+    Named("preset", "POST", "/effects/rainbow/presets", {"config": {"speed": 1.0}}),
+    Named("preset", "PATCH", "/effects/rainbow/presets/slow"),
+    Named("preset", "POST", f"{BIRD}/save-preset"),
+    Named("scene", "POST", "/scenes"),
+    Named("scene", "PATCH", "/scenes/scn_party00000"),
+    Named("scene", "POST", "/scenes/scn_party00000/snapshot"),
+    Named("playlist", "POST", "/playlists", {"every_scene": True}),
+    Named("playlist", "PATCH", "/playlists/pls_n1ght00000"),
+    Named("pads", "POST", "/venues"),
+    Named("pads", "PATCH", "/venues/ven_stage00000"),
+    Named("light", "POST", f"{BIRD}/duplicate"),
+    Named("light", "POST", "/virtuals", in_config=True),
+    Named("light", "PATCH", BIRD, in_config=True),
+    Named("device", "POST", "/devices", {"type": "dummy"}, in_config=True),
+    Named("device", "PATCH", f"/devices/{IDS.strip}", in_config=True),
+    Named("integration", "POST", "/integrations", {"type": "spotify"}, in_config=True),
+    Named("integration", "PATCH", DESK, in_config=True),
 ]
 
 
@@ -104,7 +110,7 @@ async def test_a_blank_name_is_refused_in_a_sentence(
         {
             "loc": named.loc,
             "msg": problem["detail"],
-            "type": "validation",
+            "type": f"{named.names}_name_missing",
             "params": {},
         }
     ]
@@ -138,7 +144,7 @@ async def test_a_control_character_is_refused(
         {
             "loc": named.loc,
             "msg": "A name can't have a line break, a tab or another control character",
-            "type": "control_character",
+            "type": "name_has_control_character",
             "params": {},
         }
     ]
@@ -191,15 +197,18 @@ async def test_a_draft_that_is_changed_or_saved_has_the_same_rule(
         "/api/v2/effect-drafts", json={"definition": NOTHING, "name": "Glow"}
     )
     path = f"/effect-drafts/{(await resp.json())['id']}"
-    for named in (Named("PUT", path), Named("POST", f"{path}/save")):
+    for named in (
+        Named("effect", "PUT", path),
+        Named("effect", "POST", f"{path}/save"),
+    ):
         for refused in ("", "  ", "\u200b", "a\tb"):
             status, _ = await named.send(v2_client, refused)
             assert status == 422
         resp = await v2_client.get(f"/api/v2{path}")
         assert (await resp.json())["name"] == "Glow"
-    _, changed = await Named("PUT", path).send(v2_client, " Shine ")
+    _, changed = await Named("effect", "PUT", path).send(v2_client, " Shine ")
     assert changed["name"] == "Shine"
-    _, saved = await Named("POST", f"{path}/save").send(v2_client, " Beam ")
+    _, saved = await Named("effect", "POST", f"{path}/save").send(v2_client, " Beam ")
     assert saved["name"] == "Beam"
 
 

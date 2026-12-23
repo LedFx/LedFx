@@ -2630,10 +2630,33 @@
             "type": "array"
           },
           "msg": {
+            "description": "What is wrong, for people, in English. Its wording can change",
             "title": "Msg",
             "type": "string"
           },
+          "params": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "boolean"
+                }
+              ]
+            },
+            "description": "The values in msg by name, such as the limit",
+            "title": "Params",
+            "type": "object"
+          },
           "type": {
+            "description": "What is wrong, for programs. A later LedFx can add types",
             "title": "Type",
             "type": "string"
           }
@@ -2641,7 +2664,8 @@
         "required": [
           "loc",
           "msg",
-          "type"
+          "type",
+          "params"
         ],
         "title": "DefinitionProblem",
         "type": "object"

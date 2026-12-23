@@ -25,6 +25,16 @@ from tests.test_utilities.boundary_scan import (
 # What a refusal is made with, for the rule's name.
 ERROR_BASES = frozenset({"LedFxError", "ProblemError"})
 _FUNCTIONS = (ast.FunctionDef, ast.AsyncFunctionDef)
+_VALIDATORS = frozenset(
+    {
+        "AfterValidator",
+        "BeforeValidator",
+        "PlainValidator",
+        "WrapValidator",
+        "field_validator",
+        "model_validator",
+    }
+)
 Function = ast.FunctionDef | ast.AsyncFunctionDef
 
 
@@ -86,7 +96,10 @@ class Index:
         self._functions: dict[str, _Takes] = {}
         self._classes: dict[str, _Takes] = {}
         self._bases: dict[str, list[str]] = {}
+        # The functions that check a field: what they refuse needs a key.
+        self.validators: set[str] = set()
         for tree in trees.values():
+            self._note_validators(tree)
             for node in ast.walk(tree):
                 if isinstance(node, ast.ClassDef):
                     self._add_class(node)
@@ -146,6 +159,18 @@ class Index:
 
     def of_function(self, name: str) -> _Takes | None:
         return self._functions.get(name)
+
+    def _note_validators(self, tree: ast.Module) -> None:
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Call) and last_name(node.func) in _VALIDATORS:
+                self.validators |= {
+                    name for argument in node.args if (name := last_name(argument))
+                }
+            elif isinstance(node, _FUNCTIONS) and any(
+                isinstance(d, ast.Call) and last_name(d.func) in _VALIDATORS
+                for d in node.decorator_list
+            ):
+                self.validators.add(node.name)
 
     def is_error(self, name: str) -> bool:
         return not ERROR_BASES.isdisjoint(self._line(name))
@@ -278,6 +303,16 @@ class _Finder(ast.NodeVisitor):
                 self._count(node.value, "reason")
         self.generic_visit(node)
 
+    @override
+    def visit_Raise(self, node: ast.Raise) -> None:
+        match self._scope.node, node.exc:
+            case (
+                ast.FunctionDef(name=name),
+                ast.Call(func=ast.Name(id="ValueError"), args=[text, *_]),
+            ) if name in self._index.validators:
+                self._count(text, "field")
+        self.generic_visit(node)
+
     def _is_told_target(self, target: ast.expr) -> bool:
         if isinstance(target, ast.Subscript):
             target = target.value
@@ -326,11 +361,18 @@ class _Finder(ast.NodeVisitor):
             case func:
                 name = last_name(func) or ""
                 takes = self._index.of_class(name) or self._index.of_function(name)
-        return takes, "refusal" if self._index.is_error(name) else "reason"
+        if not self._index.is_error(name):
+            return takes, "reason"
+        # At a field, the key is the error's type, which must never change.
+        at_a_field = name == "RefusedConfig" or any(
+            keyword.arg == "loc" for keyword in node.keywords
+        )
+        return takes, "field" if at_a_field else "refusal"
 
 
 def plain_sentences(source: str, index: Index | None = None) -> Counter[str]:
-    """How many plain sentences source has: refusals, and other reasons."""
+    """How many plain sentences source has: refusals of a field and others, and
+    other reasons."""
     tree = ast.parse(source)
     finder = _Finder(index or Index({"": tree}), tree)
     finder.visit(tree)
@@ -363,6 +405,30 @@ def scan() -> dict[str, int]:
     }
 
 
+def custom_errors(source: str) -> Iterator[tuple[str, str]]:
+    """The type and the sentence of every PydanticCustomError(...) that has both
+    written out."""
+    for node in ast.walk(ast.parse(source)):
+        if (
+            isinstance(node, ast.Call)
+            and last_name(node.func) == "PydanticCustomError"
+            and isinstance(node.args[0], ast.Constant)
+            and isinstance(node.args[1], ast.Constant)
+        ):
+            yield str(node.args[0].value), str(node.args[1].value)
+
+
+def _makes_a_sentence(maker: ast.expr, imported: set[str]) -> bool:
+    """Whether it is Message or Sentence: by its name, or as messages.Message
+    where another class has that name."""
+    match maker:
+        case ast.Name(id="Message" | "Sentence" as name):
+            return name in imported
+        case ast.Attribute(value=ast.Name(id="messages"), attr="Message" | "Sentence"):
+            return True
+    return False
+
+
 def keyed_sentences(source: str, path: str = "") -> Iterator[Keyed]:
     """Every Message(...) and Sentence(...) in source. Raises ValueError for one
     whose key or English is not written out."""
@@ -374,9 +440,7 @@ def keyed_sentences(source: str, path: str = "") -> Iterator[Keyed]:
         for alias in node.names
     }
     for node in ast.walk(tree):
-        if not isinstance(node, ast.Call) or last_name(node.func) not in (
-            imported & {"Message", "Sentence"}
-        ):
+        if not isinstance(node, ast.Call) or not _makes_a_sentence(node.func, imported):
             continue
         where = f"{path}:{node.lineno}"
         match node.args:

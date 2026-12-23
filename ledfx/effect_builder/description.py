@@ -7,8 +7,8 @@ it wrote.
 """
 
 from collections.abc import Iterator, Mapping, Sequence
-from dataclasses import dataclass
-from typing import Annotated, Literal, TypeVar
+from dataclasses import dataclass, field
+from typing import Annotated, Literal, Self, TypeVar
 
 from pydantic import BaseModel, Field, ValidationError
 
@@ -21,6 +21,8 @@ from ledfx.effect_builder.node_types import (
     Params,
 )
 from ledfx.effect_builder.parameters import CLOSED, ByFormula, Follow
+from ledfx.errors import field_error
+from ledfx.messages import Message, MessageValue
 from ledfx.palette import palette_ids_in
 
 VERSION = 1
@@ -55,7 +57,13 @@ class Problem:
 
     loc: Loc
     message: str
+    # The key of the sentence, or pydantic's name for the error.
     kind: str
+    params: Mapping[str, MessageValue] = field(default_factory=dict)
+
+    @classmethod
+    def of(cls, loc: Loc, told: Message) -> Self:
+        return cls(loc, str(told), told.key, told.values)
 
 
 class DescriptionRefused(ValueError):
@@ -131,10 +139,9 @@ class _AnyNode(BaseModel):
 
 
 def _problems_of(error: ValidationError, at: Loc) -> Iterator[Problem]:
-    for found in error.errors(
-        include_url=False, include_context=False, include_input=False
-    ):
-        yield Problem((*at, *found["loc"]), found["msg"], found["type"])
+    for found in error.errors(include_url=False, include_input=False):
+        said = field_error(found)
+        yield Problem((*at, *found["loc"]), str(said.told), said.type, said.params)
 
 
 class _Reader:
@@ -155,8 +162,10 @@ class _Reader:
     def read(self) -> Description:
         version = self._document.get("version")
         if isinstance(version, int) and version > VERSION:
-            message = "This effect was made with a newer LedFx"
-            raise DescriptionRefused([Problem(("version",), message, "newer_version")])
+            message = Message(
+                "effect_too_new", "This effect was made with a newer LedFx"
+            )
+            raise DescriptionRefused([Problem.of(("version",), message)])
         whole = self._checked(_Whole, self._document, ())
         if whole is None:
             raise DescriptionRefused(self._problems)
@@ -183,19 +192,31 @@ class _Reader:
             return
         if node.id in self._places:
             first = self._places[node.id]
-            message = f"Node {first} has this id too (counted from 0)"
-            self._note((*at, "id"), message, "id_taken")
+            message = Message(
+                "node_id_taken",
+                "Node {number} has this id too (counted from 0)",
+                number=first,
+            )
+            self._note((*at, "id"), message)
         self._places.setdefault(node.id, index)
         node_type = NODE_TYPES.get(node.type)
         if node_type is None:
-            message = f"There is no node type {node.type[:32]!r}"
-            self._note((*at, "type"), message, "unknown_node_type")
+            message = Message(
+                "node_type_unknown",
+                "There is no node type '{type}'",
+                type=node.type[:32],
+            )
+            self._note((*at, "type"), message)
             return
         if node.type == "picture":
             self._picture_count += 1
             if self._picture_count > MAX_PICTURES:
-                message = f"An effect can have {MAX_PICTURES} pictures at most"
-                self._note((*at, "type"), message, "too_many_pictures")
+                message = Message(
+                    "too_many_pictures",
+                    "An effect can have {most} pictures at most",
+                    most=MAX_PICTURES,
+                )
+                self._note((*at, "type"), message)
         self._read_parts(node, node_type, at)
 
     def _remember_id_of(self, value: object, index: int) -> None:
@@ -230,8 +251,12 @@ class _Reader:
         def visit(node_id: str, path: frozenset[str]) -> None:
             for name, used in self._inputs[node_id].items():
                 if used in path:
-                    message = f"Node {used!r} would need its own image here"
-                    self._note(self._at_input(node_id, name), message, "circle")
+                    message = Message(
+                        "node_needs_itself",
+                        "Node '{node}' would need its own image here",
+                        node=used,
+                    )
+                    self._note(self._at_input(node_id, name), message)
                 elif used in self._inputs and used not in finished:
                     visit(used, path | {used})
             finished.add(node_id)
@@ -267,19 +292,32 @@ class _Reader:
             if dial is None:
                 continue
             if dial.id in COMMON_SETTINGS:
-                message = f"Every effect has a setting {dial.id!r} already"
-                self._note((*at, "id"), message, "id_taken")
+                message = Message(
+                    "dial_id_is_a_setting",
+                    "Every effect has a setting '{id}' already",
+                    id=dial.id,
+                )
+                self._note((*at, "id"), message)
             elif hasattr(PluginConfig, dial.id):  # a method, say: model_dump
-                message = f"LedFx uses the name {dial.id!r} itself: choose another"
-                self._note((*at, "id"), message, "id_taken")
+                message = Message(
+                    "dial_id_reserved",
+                    "LedFx uses the name '{id}' itself: choose another",
+                    id=dial.id,
+                )
+                self._note((*at, "id"), message)
             elif dial.id in dials:
-                self._note((*at, "id"), "Another dial has this id", "id_taken")
+                message = Message("dial_id_taken", "Another dial has this id")
+                self._note((*at, "id"), message)
             dials.setdefault(dial.id, dial)
             self._check_target(dial, at)
             setting = (dial.node, dial.param, dial.part)
             if setting in opened:
-                message = f"Dial {opened[setting]!r} is for this setting already"
-                self._note((*at, "param"), message, "has_a_dial")
+                message = Message(
+                    "setting_has_a_dial",
+                    "Dial '{dial}' is for this setting already",
+                    dial=opened[setting],
+                )
+                self._note((*at, "param"), message)
             opened.setdefault(setting, dial.id)
         return tuple(dials.values())
 
@@ -290,19 +328,31 @@ class _Reader:
         if node is None:  # it has problems of its own
             return
         if dial.param not in type(node.params).model_fields:
-            message = f"Node {node.id!r} has no setting {dial.param[:32]!r}"
-            self._note((*at, "param"), message, "unknown_param")
+            message = Message(
+                "node_setting_unknown",
+                "Node '{node}' has no setting '{setting}'",
+                node=node.id,
+                setting=dial.param[:32],
+            )
+            self._note((*at, "param"), message)
             return
         value: object = getattr(node.params, dial.param)
         if isinstance(value, ByFormula):
-            message = "A setting with a formula can't be a dial"
-            self._note((*at, "param"), message, "not_a_dial")
+            message = Message(
+                "formula_not_a_dial", "A setting with a formula can't be a dial"
+            )
+            self._note((*at, "param"), message)
         elif isinstance(value, Follow) and dial.part is None:
-            message = "This setting follows the sound: choose from or to"
-            self._note((*at, "part"), message, "part_missing")
+            message = Message(
+                "dial_part_missing", "This setting follows the sound: choose from or to"
+            )
+            self._note((*at, "part"), message)
         elif not isinstance(value, Follow) and dial.part is not None:
-            message = "Only a setting that follows the sound has from and to"
-            self._note((*at, "part"), message, "part_not_here")
+            message = Message(
+                "dial_part_not_here",
+                "Only a setting that follows the sound has from and to",
+            )
+            self._note((*at, "part"), message)
 
     # ---- problems
 
@@ -317,10 +367,12 @@ class _Reader:
         return ("nodes", self._places[node_id], "inputs", name)
 
     def _no_node(self, loc: Loc, node_id: str) -> None:
-        self._note(loc, f"There is no node {node_id!r}", "unknown_node")
+        self._note(
+            loc, Message("node_unknown", "There is no node '{node}'", node=node_id)
+        )
 
-    def _note(self, loc: Loc, message: str, kind: str) -> None:
-        self._problems.append(Problem(loc, message, kind))
+    def _note(self, loc: Loc, told: Message) -> None:
+        self._problems.append(Problem.of(loc, told))
 
 
 def _input_ids(inputs: Inputs) -> dict[str, str]:

@@ -3,6 +3,9 @@
 import ipaddress
 from collections.abc import Mapping
 
+from ledfx.errors import told_in
+from ledfx.messages import BadValue, Message, Told
+
 DEFAULT_PORT = 1704
 DEFAULT_CLIENT_NAME = "LedFx"
 
@@ -18,6 +21,11 @@ def _is_ipv6(host: str) -> bool:
     return True
 
 
+_NO_CLIENT_NAME = Message(
+    "snapcast_client_name_missing", "client_name must be a non-empty string"
+)
+
+
 def checked_host(host: str) -> str:
     """host as LedFx connects to it: without spaces around it, or the [] that a
     URL puts around an IPv6 address. Raises ValueError, whose text is for the
@@ -26,13 +34,26 @@ def checked_host(host: str) -> str:
     if host.startswith("[") and host.endswith("]"):
         host = host[1:-1]
     if not host:
-        raise ValueError("host must not be empty")
+        raise BadValue(Message("snapcast_host_missing", "host must not be empty"))
     if "://" in host:
-        raise ValueError("host must be a hostname or IP address, not a URL")
+        raise BadValue(
+            Message(
+                "snapcast_host_is_url",
+                "host must be a hostname or IP address, not a URL",
+            )
+        )
     if any(ch.isspace() for ch in host) or "\x00" in host or "/" in host:
-        raise ValueError("host contains invalid characters")
+        raise BadValue(
+            Message(
+                "snapcast_host_has_wrong_characters", "host contains invalid characters"
+            )
+        )
     if ":" in host and not _is_ipv6(host):
-        raise ValueError("host must not contain a port; set it as port")
+        raise BadValue(
+            Message(
+                "snapcast_host_has_port", "host must not contain a port; set it as port"
+            )
+        )
     return host
 
 
@@ -41,7 +62,7 @@ def checked_client_name(client_name: str) -> str:
     left."""
     client_name = client_name.strip()
     if not client_name:
-        raise ValueError("client_name must be a non-empty string")
+        raise BadValue(_NO_CLIENT_NAME)
     return client_name
 
 
@@ -55,7 +76,7 @@ def validate_snapcast_port(port: object) -> tuple[bool, str]:
 
 def build_server_config(
     data: Mapping[str, object], existing: Mapping[str, object] | None = None
-) -> tuple[dict[str, object] | None, str]:
+) -> tuple[dict[str, object] | None, Told]:
     """Validate API input and merge it into a server config entry.
 
     Args:
@@ -79,7 +100,7 @@ def build_server_config(
         try:
             entry["host"] = checked_host(host)
         except ValueError as err:
-            return None, str(err)
+            return None, told_in(err)
 
     if "port" in data:
         valid, reason = validate_snapcast_port(data["port"])
@@ -90,10 +111,10 @@ def build_server_config(
     if "client_name" in data:
         client_name = data["client_name"]
         if not isinstance(client_name, str):
-            return None, "client_name must be a non-empty string"
+            return None, _NO_CLIENT_NAME
         try:
             entry["client_name"] = checked_client_name(client_name)
         except ValueError as err:
-            return None, str(err)
+            return None, told_in(err)
 
     return entry, ""

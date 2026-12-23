@@ -224,7 +224,9 @@ def test_activate_override_invalid_pad_index_raises(
         Invalid, match=r"^Pad index 99 out of range \(0-0\)$"
     ) as refused:
         mgr.activate_override(venue_id, 99)
-    assert refused.value.detail == '"H" has 1 pad'
+    assert refused.value.detail == (
+        '"H" has no pad with this number. Number of its pads: 1'
+    )
     assert mgr.active_pad(venue_id) is None
 
 

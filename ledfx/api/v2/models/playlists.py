@@ -17,11 +17,12 @@ from ledfx.api.v2.core.partial import Patch
 from ledfx.api.v2.models.names import Name
 from ledfx.api.v2.models.plugins import MAX_TEXT
 from ledfx.configuration.fields import X_ENUM_SOURCE, JsonExtra, SceneIdStr
+from ledfx.configuration.models import JITTER_MIN_ABOVE_MAX, replace_model
 from ledfx.configuration.models import Playlist as StoredPlaylist
 from ledfx.configuration.models import PlaylistItem as StoredItem
 from ledfx.configuration.models import PlaylistTiming as StoredTiming
-from ledfx.configuration.models import replace_model
 from ledfx.errors import Invalid, UnknownId
+from ledfx.messages import Message
 
 _CLOSED = ConfigDict(extra="forbid", frozen=True)
 
@@ -122,7 +123,7 @@ class PlaylistTimingPut(BaseModel):
         """This as it is stored, in place of before."""
         if self.jitter.factor_min > self.jitter.factor_max:
             raise Invalid(
-                "factor_min must not be more than factor_max",
+                JITTER_MIN_ABOVE_MAX,
                 loc=("body", "timing", "jitter", "factor_min"),
             )
         timing = before or StoredTiming()
@@ -249,7 +250,10 @@ def _items(
     if items:
         if every_scene:
             raise Invalid(
-                "A playlist that plays every scene has no items",
+                Message(
+                    "playlist_items_not_allowed",
+                    "A playlist that plays every scene has no items",
+                ),
                 loc=("body", "every_scene"),
             )
         known = {*scene_ids, *(item.scene_id for item in before)}
@@ -266,12 +270,18 @@ def _items(
         return []
     if items is not None:
         raise Invalid(
-            "A playlist needs a scene. To play every scene, send every_scene: true",
+            Message(
+                "playlist_without_scenes",
+                "A playlist needs a scene. To play every scene, send every_scene: true",
+            ),
             loc=("body", "items"),
         )
     if every_scene is False and not before:
         raise Invalid(
-            "Send the items to play instead of every scene",
+            Message(
+                "playlist_items_missing",
+                "Send the items to play instead of every scene",
+            ),
             loc=("body", "every_scene"),
         )
     return before

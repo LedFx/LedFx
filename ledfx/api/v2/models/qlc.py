@@ -5,7 +5,6 @@ from collections.abc import Sequence
 from typing import Annotated, Literal, Self
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
-from pydantic_core import PydanticCustomError
 from typing_extensions import override
 
 from ledfx.integrations.qlc import (
@@ -16,6 +15,7 @@ from ledfx.integrations.qlc import (
     level_of,
     stored_action,
 )
+from ledfx.messages import BadValue, Message
 
 _CLOSED = ConfigDict(extra="forbid", frozen=True)
 
@@ -95,10 +95,14 @@ class WidgetValue(BaseModel):
     @model_validator(mode="after")
     def _one_meaning(self) -> Self:
         if self.action is None and self.value is None:
-            raise PydanticCustomError("missing", "Send a value or an action")
+            raise BadValue(
+                Message("qlc_widget_value_missing", "Send a value or an action")
+            )
         if self.action is not None and self.value is not None:
-            raise PydanticCustomError(
-                "inconsistent", "Send a value or an action, not both"
+            raise BadValue(
+                Message(
+                    "qlc_widget_value_and_action", "Send a value or an action, not both"
+                )
             )
         return self
 
@@ -106,7 +110,9 @@ class WidgetValue(BaseModel):
 def _each_widget_once(values: list[WidgetValue]) -> list[WidgetValue]:
     widget_ids = [value.widget_id for value in values]
     if len(set(widget_ids)) != len(widget_ids):
-        raise PydanticCustomError("duplicate", "A widget can have only one value")
+        raise BadValue(
+            Message("qlc_widget_listed_twice", "A widget can have only one value")
+        )
     return values
 
 

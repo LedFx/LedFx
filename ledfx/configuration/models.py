@@ -54,8 +54,9 @@ from ledfx.configuration.fields import (
     coerce,
 )
 from ledfx.configuration.lenient import MALFORMED_ENTRY
-from ledfx.errors import Invalid
+from ledfx.errors import Invalid, told_in
 from ledfx.ids import IdKind, is_id
+from ledfx.messages import BadValue, Message, Sentence
 from ledfx.snapcast.config import (
     DEFAULT_CLIENT_NAME,
     DEFAULT_PORT,
@@ -479,7 +480,13 @@ class MelbankConfig(LedFxModel):
         # No filterbank can be built without a range.
         lowest = info.data.get("min_frequency")
         if lowest is not None and value <= lowest:
-            raise ValueError(f"max_frequency must be above min_frequency ({lowest})")
+            raise BadValue(
+                Message(
+                    "melbank_highest_frequency_too_low",
+                    "max_frequency must be above min_frequency ({lowest})",
+                    lowest=lowest,
+                )
+            )
         return value
 
 
@@ -573,7 +580,12 @@ class _WledSetting(LedFxModel):
     @classmethod
     def _reject_null(cls, data: object) -> object:
         if isinstance(data, dict) and None in data.values():
-            raise ValueError("setting and user_enabled may be omitted, not null")
+            raise BadValue(
+                Message(
+                    "wled_setting_empty",
+                    "setting and user_enabled may be omitted, not null",
+                )
+            )
         return data
 
 
@@ -895,6 +907,15 @@ class ApplyConfigResult(NamedTuple):
     failed: int
 
 
+ROTATE_WITHOUT_ROWS = Message("rotate_without_rows", "rotate needs more than one row")
+LOWEST_FREQUENCY_TOO_HIGH = Message(
+    "lowest_frequency_too_high", "The lowest frequency must be below the highest"
+)
+_NOT_A_FRACTION = Sentence(
+    "setting_not_a_fraction", "{setting} must be between 0 and 1"
+)
+
+
 @dataclass(frozen=True)
 class GlobalEffectUpdate:
     """Settings VirtualManager.apply_global_config writes into running effects
@@ -913,13 +934,13 @@ class GlobalEffectUpdate:
         for field in ("background_brightness", "brightness"):
             value = getattr(self, field)
             if value is not None and not 0.0 <= value <= 1.0:
-                raise Invalid(f"{field} must be between 0 and 1", loc=("body", field))
+                raise Invalid(_NOT_A_FRACTION(setting=field), loc=("body", field))
         color = self.background_color
         if color is not None and not is_id(IdKind.COLOR, color):
             try:
                 validate_color(color)
             except ValueError as err:
-                raise Invalid(str(err), loc=("body", "background_color")) from err
+                raise Invalid(told_in(err), loc=("body", "background_color")) from err
 
 
 @dataclass(frozen=True)
@@ -936,7 +957,7 @@ class OneshotParams:
     def __post_init__(self) -> None:
         if not 0.0 <= self.brightness <= 1.0:
             raise Invalid(
-                "brightness must be between 0 and 1", loc=("body", "brightness")
+                _NOT_A_FRACTION(setting="brightness"), loc=("body", "brightness")
             )
 
 
@@ -993,6 +1014,11 @@ class PlaylistItem(LedFxModel):
     duration_ms: int | None = Field(None, ge=500, json_schema_extra=_UNSET)
 
 
+JITTER_MIN_ABOVE_MAX = Message(
+    "playlist_jitter_min_above_max", "factor_min must not be more than factor_max"
+)
+
+
 class Jitter(LedFxModel):
     model_config = ConfigDict(extra="allow")
 
@@ -1004,7 +1030,10 @@ class Jitter(LedFxModel):
     @model_validator(mode="after")
     def _bounds(self) -> "Jitter":
         if self.factor_max < self.factor_min:
-            raise ValueError("jitter.factor_max must be >= factor_min")
+            raise BadValue(
+                JITTER_MIN_ABOVE_MAX,
+                v1_text="jitter.factor_max must be >= factor_min",
+            )
         return self
 
 
@@ -1210,9 +1239,13 @@ class LedFxConfig(HoldsSecrets):
         cls, value: list[MelbankCollectionEntry]
     ) -> list[MelbankCollectionEntry]:
         if 0 < len(value) < MIN_MELBANKS:
-            raise ValueError(
-                f"melbank_collection needs {MIN_MELBANKS} or more melbanks, for the bass, the mids"
-                " and the highs, or none, to build them from melbanks.max_frequencies"
+            raise BadValue(
+                Message(
+                    "melbanks_too_few",
+                    "melbank_collection needs {least} or more melbanks, for the bass, the mids"
+                    " and the highs, or none, to build them from melbanks.max_frequencies",
+                    least=MIN_MELBANKS,
+                )
             )
         return value
 

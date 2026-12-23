@@ -31,7 +31,7 @@ from ledfx.devices.output_supervisor import OpenAttempt, OutputNotReady
 from ledfx.devices.session_watch import SessionAnswer, SessionWatch
 from ledfx.errors import RefusedConfig
 from ledfx.loop_thread import call_on_loop
-from ledfx.messages import Told
+from ledfx.messages import Message, Told
 from ledfx.nanoleaf_discovery import NANOLEAF_FINDER
 
 _LOGGER = logging.getLogger(__name__)
@@ -666,10 +666,13 @@ class NanoleafDevice(NetworkedDevice[NanoleafOutput]):
                 except OddReply as error:
                     if response.status in (401, 403):
                         raise RefusedConfig(
-                            "The Nanoleaf does not accept this auth_token. "
-                            "Clear it, hold the Nanoleaf's power button for "
-                            "5 to 7 seconds, until its lights flash, then "
-                            "try again",
+                            Message(
+                                "nanoleaf_token_not_accepted",
+                                "The Nanoleaf does not accept this auth_token. "
+                                "Clear it, hold the Nanoleaf's power button for "
+                                "5 to 7 seconds, until its lights flash, then "
+                                "try again",
+                            ),
                             setting="auth_token",
                             bad_answer=error.bad_answer,
                         ) from None

@@ -466,22 +466,25 @@ async def test_all_that_is_behind_a_hub_can_be_added(
 
 
 @pytest.mark.parametrize(
-    ("type_id", "hub_id"),
+    ("type_id", "hub_id", "error"),
     [
-        ("hue", None),
-        ("hue", "hub_n0ne000000"),
-        ("hue", "hub_server0000"),  # of the other type
-        ("dummy", "hub_server0000"),
+        ("hue", None, "hub_id_missing"),
+        ("hue", "hub_n0ne000000", "hub_id_unknown"),
+        ("hue", "hub_server0000", "hub_id_unknown"),  # of the other type
+        ("dummy", "hub_server0000", "device_type_without_hub"),
     ],
 )
 async def test_a_device_needs_the_hub_that_it_is_behind(
-    v2_client: Client, type_id: str, hub_id: str | None
+    v2_client: Client, type_id: str, hub_id: str | None, error: str
 ) -> None:
     config = {"name": "New", "pixel_count": 1} if type_id == "dummy" else {}
     body = {"type": type_id, "hub_id": hub_id, "config": config}
     response = await v2_client.post(DEVICES, json=body)
     problem = await expect_problem(response, 422, "validation")
-    assert problem["errors"][0]["loc"] == ["body", "hub_id"]
+    refused = problem["errors"][0]
+    assert refused["loc"] == ["body", "hub_id"]
+    assert refused["type"] == error
+    assert refused["params"] == ({"id": hub_id} if error == "hub_id_unknown" else {})
 
 
 @pytest.mark.parametrize("method", ["POST", "PATCH"])

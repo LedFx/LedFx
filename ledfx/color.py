@@ -9,6 +9,7 @@ from numpy.typing import NDArray
 from PIL import ImageColor
 
 from ledfx.fsutil import escape_half_an_emoji
+from ledfx.messages import BadValue, Message
 
 _LOGGER = logging.getLogger(__name__)
 RGBA = namedtuple("RGBA", ("red", "green", "blue", "alpha"), defaults=(255,))
@@ -257,6 +258,18 @@ def rgb_to_hsv_vect(rgb, out=None):
     return out[0] if scalar else out
 
 
+def not_a_color(value: object) -> BadValue:
+    text = escape_half_an_emoji(str(value))
+    return BadValue(Message("color_not_valid", "Invalid color: {value}", value=text))
+
+
+def not_a_gradient(value: object) -> BadValue:
+    text = escape_half_an_emoji(str(value))
+    return BadValue(
+        Message("gradient_not_valid", "Invalid gradient: {value}", value=text)
+    )
+
+
 def parse_color(color: str | list[int] | tuple[int, ...]) -> RGB:
     """
     Parses a color value and returns an RGB object.
@@ -276,8 +289,13 @@ def parse_color(color: str | list[int] | tuple[int, ...]) -> RGB:
     # not an int in 0..255 rather than format it into a malformed hex.
     if isinstance(color, (list, tuple)):
         if len(color) != 3 or not all(type(c) is int and 0 <= c <= 255 for c in color):
-            msg = f"colour channels must be integers from 0 to 255, got {list(color)}"
-            raise ValueError(msg)
+            raise BadValue(
+                Message(
+                    "color_channels_not_valid",
+                    "colour channels must be integers from 0 to 255, got {channels}",
+                    channels=str(list(color)),
+                )
+            )
         return RGB(*color)
     try:
         # Otherwise, it needs to be a string to continue
@@ -297,9 +315,7 @@ def parse_color(color: str | list[int] | tuple[int, ...]) -> RGB:
         return RGB(*ImageColor.getrgb(color))
     # OverflowError: a hex value too long for three bytes (#1000000).
     except (ValueError, AssertionError, OverflowError):
-        msg = escape_half_an_emoji(f"Invalid color: {color}")
-        # _LOGGER.error(msg)
-        raise ValueError(msg)
+        raise not_a_color(color)
 
 
 def parse_gradient(gradient: str):
@@ -325,9 +341,9 @@ def parse_gradient(gradient: str):
             return func(gradient)
         except Exception:  # noqa: BLE001, S112
             continue
-    msg = escape_half_an_emoji(f"Invalid gradient: {gradient}")
-    _LOGGER.warning(msg)
-    raise ValueError(msg)
+    refusal = not_a_gradient(gradient)
+    _LOGGER.warning(str(refusal))
+    raise refusal
 
 
 def validate_color(color: str) -> str:
@@ -343,7 +359,7 @@ def validate_color(color: str) -> str:
     """
     if isinstance(color, str):
         return coerce_color(color)
-    raise ValueError(f"Invalid color: {color}")
+    raise not_a_color(color)
 
 
 def coerce_color(value: object) -> str:
@@ -357,7 +373,7 @@ def coerce_color(value: object) -> str:
     """
     if isinstance(value, (str, list, tuple)):
         return "#{:02x}{:02x}{:02x}".format(*parse_color(value))
-    raise ValueError(f"Invalid color: {value}")
+    raise not_a_color(value)
 
 
 def get_color_at_position(gradient_like, position: float) -> str:
