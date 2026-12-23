@@ -13,6 +13,8 @@ from pathlib import Path
 import pytest
 
 from ledfx.api.v2.core.registry import build_standalone_spec
+from ledfx.translations import ENGLISH, TRANSLATIONS
+from tests.catalogue import catalogue
 
 COMMITTED = Path(__file__).resolve().parents[2] / "openapi" / "ledfx-v2.json"
 
@@ -40,6 +42,14 @@ def test_v2_calls_a_venue_a_pad_set() -> None:
     """v1 and config.json have the old word, and v2 must not take it over."""
     for name in ("ledfx-v2.json", "ledfx-v2-asyncapi.json"):
         assert "venue" not in COMMITTED.with_name(name).read_text("utf-8").lower()
+
+
+@canonical_only
+def test_committed_catalogue_is_current() -> None:
+    assert TRANSLATIONS.texts(ENGLISH) == catalogue(), (
+        "ledfx/translations/en.json is stale: run `uv run python -m tests.catalogue` "
+        "(Linux, Python 3.12, uv sync --all-extras --dev)."
+    )
 
 
 # The spec-size budget, on the gzipped file: about 60% of the file is
