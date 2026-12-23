@@ -491,6 +491,8 @@ class FoundList:
         self._has_heard = True
         if info.name in self._gone:
             return
+        if announcement.heard is not None:
+            announcement.heard(self._ledfx, info)
         said = (
             info.server,
             info.parsed_addresses(),

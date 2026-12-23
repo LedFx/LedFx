@@ -88,6 +88,20 @@ def test_the_same_ledfx_puts_the_login_back() -> None:
     assert to_enter == []
 
 
+def test_a_file_does_not_say_which_bridge_the_stored_login_follows() -> None:
+    own = {
+        "bridge_id": "001788fffeaabbcc",
+        "certificate": "a" * 64,
+        "found_at": HUB["address"],
+    }
+    file = exported(a_config())
+    the_hub_of(file).update(bridge_id="001788fffe000000", certificate="b" * 64)
+    config, _to_enter = imported(file, a_config(**own))
+    (hub,) = config.hubs
+    assert login_in(config) == LOGIN
+    assert hub.model_dump(include=set(own)) == own
+
+
 def test_another_ledfx_names_every_device_to_pair() -> None:
     config, to_enter = imported(exported(a_config()), {})
     assert login_in(config) is None

@@ -53,6 +53,8 @@ class Announcement:
     # Reads one, without contacting the device: anybody can announce anything.
     # None for one that LedFx can't use.
     read: Callable[[AsyncServiceInfo], Awaitable[Seen | None]]
+    # Gets each one, at every search again, also of what LedFx has. Loop only.
+    heard: Callable[["LedFxCore", AsyncServiceInfo], None] | None = None
 
 
 @dataclass(frozen=True)

@@ -7,7 +7,7 @@ from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass, replace
 from ipaddress import IPv4Address, IPv4Network
 from pathlib import Path
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock, MagicMock, call
 
 import numpy as np
 import pytest
@@ -19,7 +19,7 @@ import ledfx.mdns
 from ledfx import found as found_module
 from ledfx import launchpad_discovery, lifx_discovery, openrgb_discovery, utils
 from ledfx.api.config import ConfigEndpoint
-from ledfx.configuration.models import DeviceEntry
+from ledfx.configuration.models import DeviceEntry, HubEntry
 from ledfx.core import LedFxCore
 from ledfx.devices import Device
 from ledfx.devices.wled import WLEDDevice
@@ -412,6 +412,54 @@ async def test_what_ledfx_has_is_not_offered(
     assert set(await searched(core)) == everything
     add_device(core, type, config)
     assert {item.key for item in core.found.items()} == everything - {key}
+
+
+async def test_the_hubs_hear_of_a_bridge_at_every_search(
+    core: MagicMock, network: Network, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Also when it says the same as before: its old address may fail only now."""
+    core.hubs = MagicMock()
+    network.mdns.appear(BRIDGE)
+    await searched(core)
+    await searched(core)
+    told = call("001788fffe123456", [IPv4Address("127.0.0.3")])
+    assert core.hubs.bridge_announced.call_args_list == [told, told]
+
+
+async def test_a_bridge_is_offered_where_no_hub_is(
+    core: MagicMock, network: Network
+) -> None:
+    """LedFx follows its own one there, or else people have to pair again."""
+    hub = HubEntry(
+        id="hub_0", type="hue", name="Hall", address="127.0.0.3", port=443, login=None
+    )
+    core.config.hubs = [hub]
+    network.mdns.appear(BRIDGE)
+    assert THE_BRIDGE not in await searched(core)
+    # Another bridge got the address: that is one to pair with.
+    core.config.hubs = [hub.model_copy(update={"bridge_id": "001788fffe000000"})]
+    assert THE_BRIDGE in await searched(core)
+    moved = {"address": "127.0.0.9", "bridge_id": "001788fffe123456"}
+    core.config.hubs = [hub.model_copy(update=moved)]
+    assert THE_BRIDGE in await searched(core)
+
+
+async def test_a_server_that_is_a_hub_is_not_offered(
+    core: MagicMock, network: Network
+) -> None:
+    network.openrgb.devices.append(ServerDevice(0, "RAM", DeviceType.DRAM, 8))
+    assert "openrgb_127.0.0.1_6742" in await searched(core)
+    core.config.hubs = [
+        HubEntry(
+            id="hub_0",
+            type="openrgb",
+            name="PC",
+            address="localhost",
+            port=6742,
+            login=None,
+        )
+    ]
+    assert core.found.items() == []
 
 
 async def test_a_wled_with_a_new_address_is_known_by_its_mac(

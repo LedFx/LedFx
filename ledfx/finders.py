@@ -41,10 +41,10 @@ def _uses_openrgb(ledfx: "LedFxCore", seen: Seen) -> bool:
 
     if seen.address is None:
         return False
-    there = ledfx.devices.devices_at(seen.address, IPv4Address(seen.address))
-    return any(
-        isinstance(device, OpenRGB) and device.config.port == seen.to_add["port"]
-        for device in there
+    address, port = IPv4Address(seen.address), int(seen.to_add["port"])
+    return bool(ledfx.hubs.at("openrgb", address, port)) or any(
+        isinstance(device, OpenRGB) and device.config.port == port
+        for device in ledfx.devices.devices_at(seen.address, address)
     )
 
 

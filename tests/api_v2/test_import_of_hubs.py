@@ -10,6 +10,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 import requests
+from aiohttp.test_utils import TestClient, TestServer
 from typing_extensions import override
 
 from ledfx.api.config import ConfigEndpoint
@@ -150,6 +151,7 @@ class Asked(FakeBridge):
         timeout: tuple[float, float],
         verify: bool,
         allow_redirects: bool,
+        certificate: str | None = None,
     ) -> requests.Response:
         host, path = url.removeprefix("https://").split("/", 1)
         for login in ("first", "second", CLIENTKEY):
@@ -163,6 +165,7 @@ class Asked(FakeBridge):
             timeout=timeout,
             verify=verify,
             allow_redirects=allow_redirects,
+            certificate=certificate,
         )
 
 
@@ -282,3 +285,22 @@ async def test_what_cannot_be_read_is_reported_once(
     assert report is not None
     written = json.loads((tmp_path / report.file).read_text())
     assert [kept["code"] for kept in written["kept"]] == ["unreadable_hub"]
+
+
+@pytest.mark.parametrize("take_access_settings", [True, False])
+async def test_v1s_own_export_keeps_which_bridge_ledfx_followed(
+    core: MagicMock, take_access_settings: bool
+) -> None:
+    known = {"bridge_id": "001788fffeaabbcc", "certificate": "a" * 64}
+    for own in core.config.hubs:
+        own.bridge_id, own.certificate = known.values()
+    core.config.hubs[0].found_at = FIRST
+    async with TestClient(TestServer(build_app(core, (ConfigEndpoint,)))) as client:
+        file = await (await client.get("/api/config")).json()
+    assert "hubs" not in file
+    await core.settings.import_config(file, take_access_settings=take_access_settings)
+    first, second = core.config_store.data.hubs
+    assert first.model_dump(include=set(known)) == known
+    assert first.was_followed
+    # A person entered this address: the next check learns who is there.
+    assert (second.bridge_id, second.certificate) == (None, None)

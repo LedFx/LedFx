@@ -1,0 +1,224 @@
+"""Which Hue bridge answers at an address, asked over real TLS on this computer."""
+
+import asyncio
+import hashlib
+import json
+import socket
+import ssl
+from collections.abc import AsyncIterator
+from dataclasses import dataclass, field
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+
+import pytest
+import requests
+from aiohttp import web
+from cryptography import x509
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import ec
+from cryptography.x509.oid import NameOID
+
+from ledfx import hue_bridge
+from ledfx.hue_bridge import (
+    BridgeIdentity,
+    HubTrouble,
+    connected_only_to,
+    identity_at,
+    takes_login,
+)
+from ledfx.trouble import TroubleCode
+
+HERE = "127.0.0.1"
+BRIDGE_ID = "001788fffeaabbcc"
+OTHER_CERTIFICATE = "0" * 64
+
+
+@dataclass
+class Bridge:
+    port: int
+    # The SHA-256 of its certificate.
+    certificate: str
+    # What it answers to /api/config.
+    config: str = json.dumps({"name": "Hue Bridge", "bridgeid": BRIDGE_ID.upper()})
+    login_status: int = 200
+    # Seconds between the two halves of what it answers.
+    pause: float = 0
+    # The path and login of each request it got.
+    requests: list[tuple[str, str | None]] = field(default_factory=list)
+
+
+def own_certificate(tmp_path: Path) -> tuple[ssl.SSLContext, str]:
+    """As a bridge has: signed by itself, for its id and not for its address."""
+    key = ec.generate_private_key(ec.SECP256R1())
+    name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, BRIDGE_ID)])
+    now = datetime.now(UTC)
+    certificate = (
+        x509.CertificateBuilder()
+        .subject_name(name)
+        .issuer_name(name)
+        .public_key(key.public_key())
+        .serial_number(x509.random_serial_number())
+        .not_valid_before(now - timedelta(hours=1))
+        .not_valid_after(now + timedelta(hours=1))
+        .sign(key, hashes.SHA256())
+    )
+    both = tmp_path / "bridge.pem"
+    both.write_bytes(
+        certificate.public_bytes(serialization.Encoding.PEM)
+        + key.private_bytes(
+            serialization.Encoding.PEM,
+            serialization.PrivateFormat.PKCS8,
+            serialization.NoEncryption(),
+        )
+    )
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    context.load_cert_chain(both)
+    der = certificate.public_bytes(serialization.Encoding.DER)
+    return context, hashlib.sha256(der).hexdigest()
+
+
+@pytest.fixture
+async def bridge(tmp_path: Path) -> AsyncIterator[Bridge]:
+    context, certificate = own_certificate(tmp_path)
+
+    async def answer(request: web.Request) -> web.StreamResponse:
+        login = request.headers.get("hue-application-key")
+        bridge.requests.append((request.path, login))
+        if request.path == "/auth/v1":
+            # Where a redirect leads, everything is accepted.
+            return web.Response(
+                status=bridge.login_status, headers={"Location": "/api/config"}
+            )
+        text = bridge.config.encode()
+        response = web.StreamResponse()
+        await response.prepare(request)
+        await response.write(text[:20])
+        await asyncio.sleep(bridge.pause)
+        await response.write(text[20:])
+        return response
+
+    app = web.Application()
+    app.router.add_get("/{path:.*}", answer)
+    runner = web.AppRunner(app)
+    await runner.setup()
+    listening = socket.create_server((HERE, 0))
+    bridge = Bridge(listening.getsockname()[1], certificate)
+    await web.SockSite(runner, listening, ssl_context=context).start()
+    yield bridge
+    await runner.cleanup()
+
+
+async def test_a_bridge_says_its_id_and_shows_its_certificate(bridge: Bridge) -> None:
+    identity = await identity_at(HERE, bridge.port)
+    assert identity == BridgeIdentity(BRIDGE_ID, bridge.certificate)
+    assert bridge.requests == [("/api/config", None)]
+
+
+async def test_an_answer_can_come_in_pieces(bridge: Bridge) -> None:
+    bridge.pause = 0.1
+    identity = await identity_at(HERE, bridge.port)
+    assert identity.bridge_id == BRIDGE_ID
+
+
+async def test_an_endless_answer_is_not_a_bridge(
+    bridge: Bridge, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(hue_bridge, "_MOST_BYTES", 30)
+    with pytest.raises(HubTrouble) as trouble:
+        await identity_at(HERE, bridge.port)
+    assert trouble.value.code is TroubleCode.NOT_THIS_SERVICE
+
+
+@pytest.mark.parametrize("is_the_bridge", [True, False])
+async def test_a_blocking_request_goes_to_the_certificate_alone(
+    bridge: Bridge, monkeypatch: pytest.MonkeyPatch, is_the_bridge: bool
+) -> None:
+    # Whoever answers for a proxy isn't the bridge.
+    monkeypatch.setenv("HTTPS_PROXY", "http://127.0.0.1:1")
+    certificate = bridge.certificate if is_the_bridge else OTHER_CERTIFICATE
+
+    def ask() -> int:
+        with connected_only_to(certificate) as session:
+            return session.get(
+                f"https://{HERE}:{bridge.port}/auth/v1",
+                headers={"hue-application-key": "me"},
+                timeout=5,
+                verify=False,
+            ).status_code
+
+    if is_the_bridge:
+        assert await asyncio.to_thread(ask) == 200
+        assert bridge.requests == [("/auth/v1", "me")]
+    else:
+        with pytest.raises(requests.RequestException):
+            await asyncio.to_thread(ask)
+        assert bridge.requests == []
+
+
+async def test_a_bridge_with_another_certificate_gets_no_login(bridge: Bridge) -> None:
+    with pytest.raises(HubTrouble) as trouble:
+        await takes_login(
+            HERE, bridge.port, username="me", certificate=OTHER_CERTIFICATE
+        )
+    assert trouble.value.code is TroubleCode.NOT_THIS_SERVICE
+    assert bridge.requests == []
+
+
+@pytest.mark.parametrize(
+    "config",
+    [
+        "<html>A router</html>",
+        "[]",
+        "{}",
+        '{"bridgeid": 1788}',
+        '{"bridgeid": "N/A"}',
+        '{"bridgeid": "001788fffeaabbcc and more"}',
+    ],
+)
+async def test_what_is_not_a_bridge(bridge: Bridge, config: str) -> None:
+    bridge.config = config
+    with pytest.raises(HubTrouble) as trouble:
+        await identity_at(HERE, bridge.port)
+    assert trouble.value.code is TroubleCode.NOT_THIS_SERVICE
+
+
+@pytest.mark.parametrize(("status", "taken"), [(200, True), (401, False), (403, False)])
+async def test_whether_a_login_is_taken(
+    bridge: Bridge, status: int, taken: bool
+) -> None:
+    bridge.login_status = status
+    answer = await takes_login(
+        HERE, bridge.port, username="me", certificate=bridge.certificate
+    )
+    assert answer is taken
+    assert bridge.requests == [("/auth/v1", "me")]
+
+
+@pytest.mark.parametrize("status", [302, 429, 503])
+async def test_an_error_says_nothing_about_the_login(
+    bridge: Bridge, status: int
+) -> None:
+    bridge.login_status = status
+    with pytest.raises(HubTrouble) as trouble:
+        await takes_login(
+            HERE, bridge.port, username="me", certificate=bridge.certificate
+        )
+    assert trouble.value.code is TroubleCode.OTHER
+
+
+async def test_nothing_listens() -> None:
+    with socket.create_server((HERE, 0)) as gone:
+        port = gone.getsockname()[1]
+    with pytest.raises(HubTrouble) as trouble:
+        await identity_at(HERE, port)
+    assert trouble.value.code is TroubleCode.NO_ANSWER
+
+
+async def test_a_silent_one_is_not_waited_for(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(hue_bridge, "TIMEOUT_S", 0.2)
+    with (
+        socket.create_server((HERE, 0)) as silent,
+        pytest.raises(HubTrouble) as trouble,
+    ):
+        await identity_at(HERE, silent.getsockname()[1])
+    assert trouble.value.code is TroubleCode.NO_ANSWER

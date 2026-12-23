@@ -502,7 +502,8 @@ Behaviour worth knowing:
   in a row leaves it then. Something that is ignored stays, with `address` and
   `add` null while LedFx doesn't hear it.
 - Anybody on the network can announce anything. So LedFx contacts nothing because
-  of an announcement alone, and a `name` there is text from a stranger: show it
+  of an announcement alone, but for a Hue bridge that it has and that no longer answers
+  where it was. A `name` there is text from a stranger: show it
   as text only. A WLED gets the name its owner gave it once a search asks for it.
 - When `state` is `failed`, LedFx can't look; `reason` says why, and it tries
   again every minute. While it is `listening`, `reason` can say that the computer is

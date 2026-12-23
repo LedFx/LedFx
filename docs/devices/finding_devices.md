@@ -38,7 +38,7 @@ if yours isn't found.
   networks, or its firewall keeps the answers from LedFx.
 - A device that LedFx has already isn't listed. When LedFx finds a WLED or a LIFX
   device at another address, and doesn't take that by itself, the list says so. A Hue
-  bridge is listed again as a new one when its address has changed.
+  bridge is then listed as a new one.
 - Apart from OpenRGB and a Launchpad, LedFx doesn't list what runs on its own
   computer. Add that by hand.
 
@@ -58,9 +58,12 @@ uses that one, and lists the first as new once it is back: change the device by 
 LedFx leaves the address alone, and only lists the new one, when:
 
 - somebody typed a name in place of the address,
-- two devices on the network answer as the same one,
-- the light announces the old address too, by cable and by Wi-Fi, say, or
-- a Hue bridge moved: pair with it again.
+- two devices on the network answer as the same one, or
+- the light announces the old address too, by cable and by Wi-Fi, say.
+
+LedFx follows a Hue bridge too, with all its devices, when it is sure that it is the
+same one, and somebody typed no name in place of its address. If it isn't sure, the
+bridge is offline and the list has it as a new one: pair with it again.
 
 When LedFx has two devices for the same light, it does neither. It also does nothing
 while the setting `find_devices` is off, and with `--offline`. Give the light a fixed

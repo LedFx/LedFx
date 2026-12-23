@@ -680,6 +680,7 @@ class LedFxCore:
         pixel_counts_before = stored_pixel_counts(self.config.devices)
         self.devices.create_from_config(self.config.devices)
         await self.devices.async_initialize_devices()
+        self.hubs.start()
 
         # Before the virtuals: a running audio effect starts the audio, which
         # looks for the chosen device among those listed.

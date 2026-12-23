@@ -43,6 +43,7 @@ def bridge() -> Iterator[FakeBridge]:
     fake.zone_names = ["Room", "Hall"]
     with (
         patch("ledfx.devices.hue.requests.request", side_effect=fake.request),
+        patch("ledfx.devices.hue.connected_only_to", fake.connected_only_to),
         patch("ledfx.devices.hue.HueSender", side_effect=FakeSenders()),
     ):
         yield fake
@@ -129,6 +130,59 @@ async def test_a_login_from_a_new_pairing_is_stored_when_the_area_is_not_found(
     await core.devices.async_initialize_devices()
 
     assert stored_settings(core, "Lounge")["username"] == "paired"
+
+
+def start_with_a_known_bridge(core: MagicMock, *, is_followed: bool = True) -> None:
+    """is_followed: LedFx found the bridge at its address itself, before this
+    start. A person entered the address otherwise."""
+    (hub,) = core.config.hubs
+    hub.bridge_id, hub.certificate = "001788fffeaabbcc", "c" * 64
+    hub.found_at = hub.address if is_followed else None
+    for device_id in ("Lounge", "Hall"):
+        core.devices.destroy(device_id)
+    core.devices.create_from_config(core.config.devices)
+
+
+@pytest.mark.parametrize("is_followed", [True, False])
+async def test_only_the_bridge_gets_requests_at_an_address_that_ledfx_found(
+    core: MagicMock, bridge: FakeBridge, is_followed: bool
+) -> None:
+    start_with_a_known_bridge(core, is_followed=is_followed)
+    await core.devices.async_initialize_devices()
+    certificate = "c" * 64 if is_followed else None
+    assert set(bridge.insisted) == {("127.0.0.1", certificate)}
+
+
+async def test_a_new_pairing_at_an_address_by_hand_can_be_with_another_bridge(
+    core: MagicMock, bridge: FakeBridge
+) -> None:
+    start_with_a_known_bridge(core, is_followed=False)
+    bridge.revoked_usernames = {"user"}
+    await core.devices.async_initialize_devices()
+    (hub,) = core.config.hubs
+    assert logins_in(core) == ["paired"]
+    assert (hub.bridge_id, hub.certificate, hub.found_at) == (None, None, None)
+
+
+async def test_a_new_pairing_keeps_which_bridge_it_is(
+    core: MagicMock, bridge: FakeBridge
+) -> None:
+    start_with_a_known_bridge(core)
+    bridge.revoked_usernames = {"user"}
+    await core.devices.async_initialize_devices()
+    (hub,) = core.config.hubs
+    assert logins_in(core) == ["paired"]
+    assert (hub.bridge_id, hub.certificate) == ("001788fffeaabbcc", "c" * 64)
+    assert hub.was_followed
+
+
+async def test_an_address_set_by_hand_may_have_any_bridge(core: MagicMock) -> None:
+    start_with_a_known_bridge(core)
+    changes = {"ip_address": "127.0.0.2"}
+    core.devices.update_device_config(device_of(core, "Lounge"), changes)
+    (_, hub) = core.config.hubs
+    assert (hub.address, hub.bridge_id, hub.certificate) == ("127.0.0.2", None, None)
+    assert not hub.was_followed
 
 
 async def test_an_add_that_fails_leaves_no_hub(

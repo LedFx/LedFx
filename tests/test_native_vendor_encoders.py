@@ -43,6 +43,7 @@ def govee_output(sock: MagicMock) -> GoveeOutput:
 def hue_output(sender: HueSender) -> HueOutput:
     settings = HueSettings(
         destination=IPv4Address("127.0.0.1"),
+        certificate=None,
         bridge="127.0.0.1",
         username="user",
         psk_identity=b"opaque",
