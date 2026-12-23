@@ -1262,7 +1262,7 @@ class AudioInputSource:
             - Detects if the device is a Windows WASAPI Loopback device and logs its name and channel count.
             - If the device is a WEB AUDIO device, initializes a WebAudioStream and sets it as the active audio stream.
             - For other devices, initializes an InputStream with the device's default sample rate and other parameters.
-            - Initializes a resampler with the "sinc_fastest" algorithm that downmixes the source to a single-channel.
+            - Initializes a resampler with the "sinc_medium" algorithm that downmixes the source to a single-channel.
             - Logs the name of the opened audio source.
             - Starts the audio stream and sets the audio stream active flag to True.
             """
@@ -1338,7 +1338,10 @@ class AudioInputSource:
                 return
             AudioInputSource._stream = stream
 
-            self.resampler = samplerate.Resampler("sinc_fastest", channels=1)
+            # Flat to 13 kHz. sinc_fastest falls off from 11 kHz, which costs the
+            # high melbank's top band more than half its level. sinc_best would
+            # hold the sound back 5 ms; this one holds it back 1.5 ms.
+            self.resampler = samplerate.Resampler("sinc_medium", channels=1)
 
             _LOGGER.info(
                 "Audio source opened: %s: %s",
