@@ -167,7 +167,8 @@ async def test_a_wled_seen_under_two_service_names_is_listed_once(
 async def test_a_wled_whose_name_resolves_only_once_is_listed_once(
     core: MagicMock, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    lookups = iter([{"kitchen.test": "127.0.0.2"}, {}])
+    answers: list[dict[str, str]] = [{"kitchen.test": "127.0.0.2"}, {}]
+    lookups = iter(answers)
 
     async def look_up(host: str) -> IPv4Address:
         address = next(lookups).get(host)

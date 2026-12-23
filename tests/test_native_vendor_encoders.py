@@ -1,7 +1,7 @@
 """Actual adapter boundaries retain session ownership and validate before I/O."""
 
 import asyncio
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from ipaddress import IPv4Address
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -151,7 +151,7 @@ def nanoleaf_device(
 @asynccontextmanager
 async def nanoleaf_panel(
     capture: CaptureNanoleafSenders,
-) -> AsyncIterator[FakeNanoleaf]:
+) -> AsyncGenerator[FakeNanoleaf, None]:
     async with running_nanoleaf() as panel:
         with patch("ledfx.devices.nanoleaf.NanoleafSender", side_effect=capture.sender):
             yield panel

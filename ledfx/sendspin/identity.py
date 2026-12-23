@@ -25,7 +25,7 @@ def load_or_create_identity(directory: Path) -> Identity:
         return _read_identity(path)
     except FileNotFoundError:
         pass
-    except (ValueError, UnicodeDecodeError):
+    except ValueError:  # also text that is not ASCII
         _LOGGER.warning("Replacing unreadable Sendspin identity at %s", path)
         corrupt = True
 

@@ -6,7 +6,7 @@ import json
 import logging
 import re
 import ssl
-from collections.abc import AsyncIterator, Iterator, Mapping
+from collections.abc import AsyncGenerator, Generator, Mapping
 from contextlib import asynccontextmanager, contextmanager
 from dataclasses import dataclass, field, replace
 from ipaddress import IPv4Address
@@ -107,7 +107,7 @@ class _OnlyTo(HTTPAdapter):
 
 
 @contextmanager
-def connected_only_to(certificate: str) -> Iterator[requests.Session]:
+def connected_only_to(certificate: str) -> Generator[requests.Session, None, None]:
     """For blocking requests. It raises a requests.RequestException before it sends
     anything to one with another certificate."""
     with requests.Session() as session:
@@ -309,7 +309,7 @@ async def new_login(address: str, port: int, *, certificate: str) -> HubLogin | 
 
 
 @contextmanager
-def _told_as_trouble(address: str) -> Iterator[None]:
+def _told_as_trouble(address: str) -> Generator[None, None, None]:
     try:
         yield
     except aiohttp.ServerFingerprintMismatch as error:
@@ -335,7 +335,7 @@ async def _ask(
     *,
     username: str | None = None,
     body: Mapping[str, object] | None = None,
-) -> AsyncIterator[aiohttp.ClientResponse]:
+) -> AsyncGenerator[aiohttp.ClientResponse, None]:
     """The answer of whoever has the certificate. Anybody else gets no request."""
     headers: dict[str, str] = (
         {} if username is None else {"hue-application-key": username}

@@ -76,7 +76,7 @@ class MultiBarAudioEffect(AudioReactiveEffect, GradientEffect):
         if self.config.mode == "wipe":
             if self.phase == 0:
                 idx = x
-            elif self.phase == 1:
+            else:
                 idx = 1 - x
                 color_fg, color_bkg = color_bkg, color_fg
 

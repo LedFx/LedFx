@@ -11,23 +11,32 @@ import functools
 import socket
 import sys
 import threading
-from collections.abc import Iterator
+from collections.abc import Generator
 from concurrent.futures import CancelledError, Future
 from contextlib import contextmanager
-from typing import NamedTuple
+from typing import Literal, NamedTuple
 
 from typing_extensions import override
 
 from ledfx.loop_thread import start_on_a_daemon_thread
 
 # What socket.getaddrinfo answers with, once for each address.
-AddressInfo = tuple[
-    socket.AddressFamily,
-    socket.SocketKind,
-    int,
-    str,
-    tuple[str, int] | tuple[str, int, int, int] | tuple[int, bytes],
-]
+AddressInfo = (
+    tuple[
+        Literal[socket.AddressFamily.AF_INET],
+        socket.SocketKind,
+        int,
+        str,
+        tuple[str, int],
+    ]
+    | tuple[
+        Literal[socket.AddressFamily.AF_INET6],
+        socket.SocketKind,
+        int,
+        str,
+        tuple[str, int, int, int] | tuple[int, bytes],
+    ]
+)
 
 _THREAD_NAME = "name lookup"
 
@@ -134,7 +143,7 @@ def _not_looked_up(host: str) -> OSError:
 
 
 @contextmanager
-def lookups_given_up() -> Iterator[None]:
+def lookups_given_up() -> Generator[None, None, None]:
     """While LedFx stops, no look_up_blocking waits: those that do are let go,
     and later ones fail at once."""
     global _stopping

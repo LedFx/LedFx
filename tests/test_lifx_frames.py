@@ -3,7 +3,7 @@ emulated light shows is what lifx-async's own Animator would have it show."""
 
 import asyncio
 import copy
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncGenerator, Callable
 from contextlib import asynccontextmanager
 from unittest.mock import AsyncMock, Mock
 
@@ -65,7 +65,7 @@ def mirror() -> EmulatedLifxDevice:
 @asynccontextmanager
 async def on_the_network(
     light: EmulatedLifxDevice, port: int = 0
-) -> AsyncIterator[int]:
+) -> AsyncGenerator[int, None]:
     """Emulate light on loopback, and give its port."""
     server = EmulatedLifxServer(
         [light],
@@ -84,7 +84,7 @@ async def on_the_network(
 
 
 @asynccontextmanager
-async def streaming_to(port: int) -> AsyncIterator[LifxDevice]:
+async def streaming_to(port: int) -> AsyncGenerator[LifxDevice, None]:
     config = {"name": "Lamp", "ip_address": "127.0.0.1", "port": port}
     device = LifxDevice(device_context(), LifxDevice.Config.model_validate(config))
     await device.async_initialize()

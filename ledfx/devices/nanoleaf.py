@@ -1,7 +1,7 @@
 import asyncio
 import logging
 import threading
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from ipaddress import IPv4Address
@@ -127,7 +127,7 @@ ON_REPLY = TypeAdapter(OnReply)
 
 
 @contextmanager
-def errors_without_the_url() -> Iterator[None]:
+def errors_without_the_url() -> Generator[None, None, None]:
     """Around a request to the panel: an error that quotes the request's
     URL, which holds the panel's token, is raised as one that does not."""
     try:
@@ -663,7 +663,7 @@ class NanoleafDevice(NetworkedDevice[NanoleafOutput]):
         await self._close_http()
 
     @contextmanager
-    def _failure_to_fetch(self, what: str) -> Iterator[None]:
+    def _failure_to_fetch(self, what: str) -> Generator[None, None, None]:
         """Around a request to the panel: a ValueError naming what if the panel
         does not answer in time, or its answer is broken."""
         try:

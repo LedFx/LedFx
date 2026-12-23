@@ -4,7 +4,7 @@ wait until the next step is due: the loop is what would wait."""
 import logging
 import threading
 import time
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from unittest.mock import MagicMock
 
@@ -47,7 +47,7 @@ def virtual() -> MagicMock:
 
 
 @contextmanager
-def running(effect: CountingEffect, virtual: MagicMock) -> Iterator[None]:
+def running(effect: CountingEffect, virtual: MagicMock) -> Generator[None, None, None]:
     """Stops the effect when a check fails too: its steps would go on."""
     effect.activate(virtual)
     try:

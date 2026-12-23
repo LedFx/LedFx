@@ -37,7 +37,7 @@ import random
 import socket
 import struct
 import time
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Generator, Iterator, Mapping
 from contextlib import contextmanager, suppress
 from dataclasses import dataclass, field
 from ipaddress import IPv4Address
@@ -328,8 +328,7 @@ def parse_artdmx(data: bytes) -> tuple[int, bytes] | None:
     length = (data[16] << 8) | data[17]
     if length > DMX_CHANNELS:
         return None
-    dmx = data[18 : 18 + length]
-    return universe, bytes(dmx)
+    return universe, data[18 : 18 + length]
 
 
 async def _open_port(bind: str, port: int) -> socket.socket:
@@ -516,7 +515,7 @@ def compute_dmx_mapped(
 @contextmanager
 def telling_what_dmx_maps(
     ledfx: "LedFxCore", *, deleted: "DMXInput | None" = None
-) -> Iterator[None]:
+) -> Generator[None, None, None]:
     """Around a change to mappings or to the virtuals of venues: say which
     virtuals and venues the DMX input controls now, or not any more. deleted
     counts as there before the change."""

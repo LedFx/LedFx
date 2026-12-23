@@ -5,7 +5,12 @@ import asyncio
 import errno
 import logging
 import socket
-from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
+from collections.abc import (
+    AsyncGenerator,
+    Awaitable,
+    Callable,
+    Generator,
+)
 from contextlib import asynccontextmanager, contextmanager
 from dataclasses import dataclass
 from functools import partial
@@ -138,7 +143,7 @@ def destinations(
 
 
 @asynccontextmanager
-async def _socket_on(port: int | None) -> AsyncIterator[socket.socket]:
+async def _socket_on(port: int | None) -> AsyncGenerator[socket.socket, None]:
     if port is None:
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
             sock.setblocking(False)
@@ -164,7 +169,7 @@ class AnswersGoElsewhere(Unavailable):
 
 
 @contextmanager
-def _said_as_unavailable() -> Iterator[None]:
+def _said_as_unavailable() -> Generator[None, None, None]:
     try:
         yield
     except OSError as error:

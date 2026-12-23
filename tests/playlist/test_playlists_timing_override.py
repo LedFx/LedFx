@@ -52,7 +52,7 @@ async def test_runtime_timing_override_applies(tmp_path):
 
     # deterministic sampling
     random.seed(1)
-    timing_override = {
+    timing_override: dict[str, object] = {
         "jitter": {"enabled": True, "factor_min": 1.2, "factor_max": 1.5}
     }
     await manager.start(playlist_id, timing=timing_override)
@@ -80,7 +80,7 @@ async def test_runtime_timing_override_preserved_across_pause_resume(tmp_path):
 
     # deterministic sampling
     random.seed(7)
-    timing_override = {
+    timing_override: dict[str, object] = {
         "jitter": {"enabled": True, "factor_min": 1.0, "factor_max": 1.7}
     }
     await manager.start(playlist_id, timing=timing_override)

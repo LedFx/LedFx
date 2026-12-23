@@ -12,7 +12,7 @@ import io
 import itertools
 import logging
 import os
-from collections.abc import AsyncIterator, Iterator, Mapping
+from collections.abc import AsyncGenerator, Generator, Iterator, Mapping
 from typing import TYPE_CHECKING, NamedTuple
 
 import pybase64
@@ -169,7 +169,7 @@ _BROKEN_PICTURE = (
 
 
 @contextlib.asynccontextmanager
-async def _time_limit(src: str) -> AsyncIterator[None]:
+async def _time_limit(src: str) -> AsyncGenerator[None, None]:
     """Raise NotReady after TIME_LIMIT_S. A download or a thumbnail in progress
     goes on in its thread, and is cached for the next request."""
     try:
@@ -187,7 +187,7 @@ async def _time_limit(src: str) -> AsyncIterator[None]:
 
 
 @contextlib.contextmanager
-def _saying_what_is_wrong(src: str) -> Iterator[None]:
+def _saying_what_is_wrong(src: str) -> Generator[None, None, None]:
     """Raise Invalid for a picture that can't be decoded, and NotFound for one
     that was deleted since it was looked up."""
     try:

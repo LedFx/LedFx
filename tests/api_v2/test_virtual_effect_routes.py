@@ -99,7 +99,7 @@ async def test_put_checks_the_config_against_the_type(
 async def test_put_refusals_are_conflicts(v2_client: Client) -> None:
     resp = await v2_client.put(f"{V}/{IDS.empty}/effect", json={"type": "rainbow"})
     body = await expect_problem(resp, 409, "conflict")
-    assert "no part on a device" in str(body["detail"])
+    assert "no part on a device" in body["detail"]
     core = core_of(v2_client)
     core.virtuals.set_segments(
         VirtualIdStr(IDS.bird),

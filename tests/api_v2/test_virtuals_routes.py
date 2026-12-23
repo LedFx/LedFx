@@ -638,7 +638,7 @@ async def test_safe_mode_refuses_changes_but_serves_reads(v2_client: Client) -> 
     ):
         resp = await v2_client.request(method, path, json=body)
         problem = await expect_problem(resp, 409, "safe-mode")
-        assert "safe mode" in str(problem["detail"])
+        assert "safe mode" in problem["detail"]
     assert core.config.model_dump() == before
     assert (await v2_client.get(V)).status == 200
     assert (await v2_client.get(BIRD)).status == 200

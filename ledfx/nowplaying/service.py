@@ -560,7 +560,7 @@ class NowPlayingService:
     @gradient_enabled.setter
     def gradient_enabled(self, value: bool) -> None:
         assert_loop_thread(self._ledfx.loop)
-        self._gradient_enabled = bool(value)
+        self._gradient_enabled = value
 
     @property
     def gradient_virtual_ids(self) -> list[VirtualIdStr]:

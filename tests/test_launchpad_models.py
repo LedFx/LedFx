@@ -1,7 +1,7 @@
 """Which Launchpad LedFx takes the MIDI ports for, and what the red and green
 ones show: Launchpad S and Launchpad Mini (Mk1 and Mk2)."""
 
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from unittest.mock import patch
 
@@ -26,7 +26,7 @@ class Ports:
 
 
 @contextmanager
-def midi_ports(names: list[str]) -> Iterator[None]:
+def midi_ports(names: list[str]) -> Generator[None, None, None]:
     ports = Ports(["Midi Through:Midi Through Port-0 14:0", *names])
     one_api = list(launchpad.RtmidiWrap.apis)[:1]
     with (

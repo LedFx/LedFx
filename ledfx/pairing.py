@@ -112,7 +112,7 @@ async def pair_nanoleaf(
         )
     except (HubTrouble, OddReply) as error:
         raise NotReady(error.told) from error
-    except (OSError, TimeoutError, aiohttp.ClientError) as error:
+    except (OSError, aiohttp.ClientError) as error:
         raise NotReady(NO_ANSWER(address=address)) from error
     ensure_not_restarting(ledfx)
     known = _nanoleaf_at(ledfx, found, port)

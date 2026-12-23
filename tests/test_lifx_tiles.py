@@ -5,7 +5,7 @@ https://lan.developer.lifx.com/docs/tile-control"""
 import asyncio
 import colorsys
 import math
-from collections.abc import AsyncIterator, Sequence
+from collections.abc import AsyncGenerator, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from unittest.mock import MagicMock
@@ -88,7 +88,7 @@ def tiles(places: Sequence[At]) -> EmulatedLifxDevice:
 
 
 @asynccontextmanager
-async def on_the_network(light: EmulatedLifxDevice) -> AsyncIterator[int]:
+async def on_the_network(light: EmulatedLifxDevice) -> AsyncGenerator[int, None]:
     """Emulate light on loopback, and give its port."""
     server = EmulatedLifxServer(
         [light],
@@ -264,7 +264,7 @@ def own_virtual(last: int, rows: int, color: str | None) -> dict[str, object]:
 @asynccontextmanager
 async def started_with(
     monkeypatch: pytest.MonkeyPatch, port: int, config: dict[str, object]
-) -> AsyncIterator[MagicMock]:
+) -> AsyncGenerator[MagicMock, None]:
     """Devices and virtuals loaded from config in the order LedFx loads them."""
     monkeypatch.setattr("ledfx.devices.lifx.LIFX_UDP_PORT", port)
     core = fake_ledfx(config)

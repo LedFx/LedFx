@@ -5,7 +5,7 @@ import asyncio
 import logging
 import math
 import threading
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
@@ -161,7 +161,7 @@ class FakeSpiDev:
 
 
 @contextmanager
-def an_spi_bus(largest_write: Path | None = None) -> Iterator[SpiRecord]:
+def an_spi_bus(largest_write: Path | None = None) -> Generator[SpiRecord, None, None]:
     """The spidev package, faked: it is missing where it is not installed
     (Windows, macOS). The kernel's limit is read from largest_write."""
     record = SpiRecord()

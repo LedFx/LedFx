@@ -219,7 +219,7 @@ class SpotlightAudioEffect(AudioReactiveEffect, GradientEffect):
 
     def _ensure_spot_storage(self, template_width):
         """Ensure storage matches capacity/template width and report reallocations."""
-        capacity = max(1, int(self.max_active_spots))
+        capacity = max(1, self.max_active_spots)
         storage_valid = (
             hasattr(self, "spot_capacity")
             and self.spot_capacity == capacity

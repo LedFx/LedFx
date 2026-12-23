@@ -102,7 +102,7 @@ class Line:
         ).astype(np.uint8)
 
         draw.line(
-            (x, int(y), x, int(y - (self.line_width - 1))),
+            (x, y, x, int(y - (self.line_width - 1))),
             width=self.line_width,
             fill=tuple(head_color),
         )

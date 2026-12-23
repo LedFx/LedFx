@@ -7,7 +7,7 @@ until then nobody at that address gets its login."""
 
 import asyncio
 import logging
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Generator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
 from ipaddress import IPv4Address
@@ -287,7 +287,7 @@ class HubManager:
         self._tell()
 
     @contextmanager
-    def dropping_those_left_empty(self) -> Iterator[None]:
+    def dropping_those_left_empty(self) -> Generator[None, None, None]:
         """For v1, which knows no hubs: one goes with the last device that is
         removed inside this. Nobody could remove it, or its login, there. Loop
         only."""

@@ -9,7 +9,7 @@ choose one. What users see and change is the name (ledfx.names).
 import hashlib
 import re
 import secrets
-from collections.abc import Container, Iterator
+from collections.abc import Container, Generator
 from contextlib import contextmanager
 from enum import StrEnum
 from typing import Protocol
@@ -106,7 +106,7 @@ _source: IdSource = RandomIdSource()
 
 
 @contextmanager
-def ids_from(source: IdSource) -> Iterator[None]:
+def ids_from(source: IdSource) -> Generator[None, None, None]:
     """Take the numbers of new ids from source, for a test that needs to
     know them."""
     global _source

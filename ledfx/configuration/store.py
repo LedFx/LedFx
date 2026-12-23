@@ -11,7 +11,7 @@ import shutil
 import stat
 import tempfile
 import threading
-from collections.abc import Collection, Iterable, Iterator, Mapping
+from collections.abc import Collection, Generator, Iterable, Mapping
 from pathlib import Path
 
 from ledfx.configuration.half_emoji import json_dump
@@ -621,7 +621,7 @@ class ConfigStore:
             return False
 
     @contextlib.contextmanager
-    def transaction(self, *, virtuals: Iterable[str]) -> Iterator[None]:
+    def transaction(self, *, virtuals: Iterable[str]) -> Generator[None, None, None]:
         """For changes to the named virtuals' stored entries that must land
         together: all of them or none.
 

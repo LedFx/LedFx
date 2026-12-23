@@ -82,7 +82,8 @@ BUILD_SINK_S = 3.0  # how long a full build takes to sink when the music lets go
 
 def _reads(data: AudioAnalysisSource, name: str) -> bool:
     """data.<name>() where this LedFx has it (the drums triggers), else False."""
-    read: Callable[[], bool] | None = getattr(data, name, None)
+    # onset() answers 0, not False, after an error in aubio.
+    read: Callable[[], int] | None = getattr(data, name, None)
     return bool(read()) if callable(read) else False
 
 
@@ -188,7 +189,7 @@ class DropPulse(AudioReactiveEffect):
         riser = sec.riser if sec else 0.0
         self.riser = 0.85 * self.riser + 0.15 * riser
         self.riser_lately = max(riser, self.riser_lately - dt / RISER_S)
-        beat = bool(data.bpm_beat_now())
+        beat = data.bpm_beat_now()
         if beat:
             if self.last_beat:
                 self.beat_period = float(np.clip(now - self.last_beat, 0.25, 1.5))

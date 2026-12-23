@@ -5,6 +5,7 @@ import time
 from collections.abc import (
     Callable,
     Collection,
+    Generator,
     Iterable,
     Iterator,
     Mapping,
@@ -420,7 +421,8 @@ class OffBecause:
 
 class Virtual:
     # Set by VirtualManager.create.
-    is_device: str | Literal[False] = False
+    _id: VirtualIdStr
+    is_device: DeviceIdStr | Literal[False] = False
     auto_generated: bool = False
     # The device part this virtual was made for, if any.
     part_of: DevicePart | None = None
@@ -2012,7 +2014,7 @@ class Virtual:
     @property
     def id(self) -> VirtualIdStr:
         """Returns the id for the virtual"""
-        return getattr(self, "_id", None)
+        return self._id
 
     @property
     def segments(self):
@@ -2645,11 +2647,11 @@ class VirtualManager:
 
     def create(
         self,
-        id: str,
+        id: VirtualIdStr,
         *,
         ledfx: "LedFxCore",
         config: VirtualConfig | Mapping[str, object],
-        is_device: str | Literal[False] = False,
+        is_device: DeviceIdStr | Literal[False] = False,
         auto_generated: bool = False,
         part_of: DevicePart | None = None,
     ) -> Virtual:
@@ -5079,7 +5081,7 @@ class VirtualManager:
     @contextmanager
     def _making_way_for(
         self, virtual: Virtual, segments: Sequence[Segment]
-    ) -> Iterator[Sequence[Virtual]]:
+    ) -> Generator[Sequence[Virtual], None, None]:
         """Around a step that runs virtual on segments (starts it, or gives
         a running virtual new ones; pass no segments for a step that takes
         no pixels).
@@ -5150,7 +5152,7 @@ class VirtualManager:
         )
 
     @contextmanager
-    def noting_switched_off(self) -> Iterator[list[OffBecause]]:
+    def noting_switched_off(self) -> Generator[list[OffBecause], None, None]:
         """Around steps that switch virtuals on: afterwards the list has those
         that went off for them and still are, each once. The steps must not
         await, or it has those of others too."""
@@ -5334,7 +5336,7 @@ class VirtualManager:
         return {other.id for other in self.values() if other.is_device == device_id}
 
     @contextmanager
-    def turning_devices_off_afterwards(self) -> Iterator[None]:
+    def turning_devices_off_afterwards(self) -> Generator[None, None, None]:
         """Around steps that pause a virtual and run another on its pixels:
         the devices that no running virtual uses turn off after the last step,
         so one that changes hands stays on, and keeps its connection."""

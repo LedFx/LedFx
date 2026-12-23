@@ -11,7 +11,13 @@ import copy
 import re
 import struct
 import time
-from collections.abc import AsyncIterator, Awaitable, Callable, Iterable, Mapping
+from collections.abc import (
+    AsyncGenerator,
+    Awaitable,
+    Callable,
+    Iterable,
+    Mapping,
+)
 from contextlib import asynccontextmanager
 from typing import Literal, NotRequired, TypedDict, cast
 
@@ -397,7 +403,7 @@ def _merge(settings: dict[str, object], sent: dict[str, object]) -> None:
 @asynccontextmanager
 async def on_loopback(
     wled: StandInWled, monkeypatch: pytest.MonkeyPatch
-) -> AsyncIterator[None]:
+) -> AsyncGenerator[None, None]:
     """It answers at its address for LedFx, which asks at port 80. Nothing else gets a
     request: at another address on loopback nobody answers, and any other is an error."""
     real_http = WLED._http

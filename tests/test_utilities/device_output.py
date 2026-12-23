@@ -3,7 +3,7 @@ and closes on the event loop."""
 
 import asyncio
 import socket
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from typing import Protocol
 
@@ -32,7 +32,7 @@ def use_fast_retries(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @contextmanager
-def udp_receiver(port: int = 0) -> Iterator[socket.socket]:
+def udp_receiver(port: int = 0) -> Generator[socket.socket, None, None]:
     """A UDP socket open on 127.0.0.1, at port or at a free one: a device
     that takes frames. Sends to a port nobody has open are refused, and
     show the device offline."""

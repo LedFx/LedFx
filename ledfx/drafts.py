@@ -9,7 +9,7 @@ own effect (VirtualManager.show_draft), so there is nothing to bring back.
 import asyncio
 import logging
 import time
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 from enum import StrEnum
@@ -580,7 +580,7 @@ class Drafts:
                 self._changed(draft)
 
     @contextmanager
-    def _checking(self, description: Description) -> Iterator[_Sent]:
+    def _checking(self, description: Description) -> Generator[_Sent, None, None]:
         """While this runs, a colour that is deleted is replaced in description too."""
         sent = _Sent(description)
         self._being_checked.append(sent)
@@ -647,7 +647,7 @@ class Drafts:
         draft.frames = None
 
     @contextmanager
-    def _between_frames(self, draft: Draft) -> Iterator[None]:
+    def _between_frames(self, draft: Draft) -> Generator[None, None, None]:
         """While this runs, no frame of draft is drawn on the screen. A frame holds the
         lock of the effect, and the loop would wait for it with each change."""
         if draft.frames is not None:

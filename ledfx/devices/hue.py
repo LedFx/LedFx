@@ -5,7 +5,7 @@ import logging
 import math
 import threading
 import time
-from collections.abc import Callable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Generator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 from ipaddress import IPv4Address
@@ -16,7 +16,7 @@ import numpy as np
 import requests
 from ledfx_senders import HueSender
 from numpy.typing import NDArray
-from pydantic import Field, StrictFloat, model_validator
+from pydantic import Field, JsonValue, StrictFloat, model_validator
 from pydantic.json_schema import SkipJsonSchema
 from typing_extensions import override
 
@@ -234,7 +234,7 @@ class HueOutput:
             raise TypeError("Hue frames must be numpy arrays")
         try:
             self.sender.send(frame)
-        except (OSError, ConnectionError, TimeoutError):
+        except OSError:
             # Native errors can carry credentials: never interpolate them.
             raise OutputLost("Hue stream failed") from None
 
@@ -245,7 +245,9 @@ class HueOutput:
 
 
 @contextmanager
-def _requests_to(certificate: str | None) -> Iterator[Callable[..., requests.Response]]:
+def _requests_to(
+    certificate: str | None,
+) -> Generator[Callable[..., requests.Response], None, None]:
     """What sends requests: to the one with this certificate alone, or without one
     to whoever is there."""
     if certificate is None:
@@ -455,7 +457,9 @@ class HueDevice(NetworkedDevice[HueOutput]):
 
     @contextmanager
     @override
-    def _config_update_context(self, changed: frozenset[str]) -> Iterator[None]:
+    def _config_update_context(
+        self, changed: frozenset[str]
+    ) -> Generator[None, None, None]:
         """A new bridge, username or zone name discovers the zone again
         before the next stream, and a new bridge or username drops the
         stored DTLS identity, which belongs to the old one."""
@@ -567,7 +571,7 @@ class HueDevice(NetworkedDevice[HueOutput]):
         access: BridgeAccess,
         method: str,
         endpoint: str,
-        data: dict[str, object] | None = None,
+        data: dict[str, JsonValue] | None = None,
     ) -> tuple[object, Mapping[str, str]]:
         # Preserve Hue's existing certificate policy, with bounded HTTPS only.
         timeout = self._request_timeout()
@@ -817,7 +821,7 @@ class HueDevice(NetworkedDevice[HueOutput]):
             raise OutputUnsupported(str(problem)) from None
         except HueAnotherBridge as error:
             raise OutputNotReady(str(error), told=error.told) from None
-        except (OSError, ConnectionError, TimeoutError, TypeError):
+        except (OSError, TypeError):
             # Also a reply of a shape Hue cannot use (_object, _items).
             raise OutputNotReady("Hue bridge did not answer its discovery") from None
         with self.device_lock:
@@ -916,7 +920,7 @@ class HueDevice(NetworkedDevice[HueOutput]):
         except HueAnotherBridge as error:
             await self._stop_session(lease, sender)
             raise OutputNotReady(str(error), told=error.told) from None
-        except (OSError, ConnectionError, TimeoutError):
+        except OSError:
             await self._stop_session(lease, sender)
             # Native and HTTPS errors can carry credentials.
             raise OutputNotReady("Hue bridge did not start streaming") from None
@@ -952,7 +956,7 @@ class HueDevice(NetworkedDevice[HueOutput]):
             await asyncio.sleep(0.1)
             try:
                 await self._run_blocking(output.sender.service)
-            except (OSError, ConnectionError, TimeoutError):
+            except OSError:
                 self._supervisor.report_lost(output, "Hue stream failed")
                 return
             except Exception:

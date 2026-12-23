@@ -20,7 +20,7 @@ class FakeUDPClient:
         self.sent: list[bytes] = []
         self.closed = False
 
-    def send(self, message: bytes) -> int:
+    def send(self, message: bytes | bytearray) -> int:
         if self.clients.send_error is not None:
             raise self.clients.send_error
         self.sent.append(bytes(message))

@@ -366,7 +366,7 @@ class WLEDDevice(NativePacketDevice[WLEDSender]):
             destination = self.destination
             host = self.config.ip_address
         if destination is None:
-            return WLED(str(host))
+            return WLED(host)
         return WLED(address_text(destination))
 
     @property

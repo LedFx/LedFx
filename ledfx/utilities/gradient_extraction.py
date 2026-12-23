@@ -519,9 +519,8 @@ def apply_led_correction(rgb: list[int], mode: str = "punchy") -> list[int]:
     b_final = b_adjusted * (1.0 - gamma_blend) + b_gamma * gamma_blend
 
     # Clamp to valid range and convert to 0-255
-    rgb_corrected = [
-        int(max(0, min(255, c * 255))) for c in [r_final, g_final, b_final]
-    ]
+    final: list[float] = [r_final, g_final, b_final]
+    rgb_corrected = [int(max(0, min(255, c * 255))) for c in final]
 
     return rgb_corrected
 

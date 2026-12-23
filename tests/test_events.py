@@ -282,13 +282,13 @@ class TestFailureIsolation:
         for record in caplog.records:
             # ERROR with the traceback reaches the log and Sentry like main's loop handler.
             assert record.levelname == "ERROR"
-            assert record.exc_info is not None
+            assert record.exc_info
             assert record.exc_info[0] is ValueError
         first, second, third, fourth = caplog.records
         assert "broken" in first.getMessage()
         assert "also_broken" in second.getMessage()
-        assert first.exc_info is not None and "first" in str(first.exc_info[1])
-        assert second.exc_info is not None and "second" in str(second.exc_info[1])
+        assert first.exc_info and "first" in str(first.exc_info[1])
+        assert second.exc_info and "second" in str(second.exc_info[1])
         # 99 repeats suppressed in the first batch, one more when also_broken
         # joined, plus the failure that opened the new window.
         assert third.getMessage() == (
@@ -346,7 +346,7 @@ class TestMayHaveListeners:
             assert events.may_have_listeners("graph_update", {"graph_id": "x"})
 
         assert len(caplog.records) == 1
-        assert caplog.records[0].exc_info is not None
+        assert caplog.records[0].exc_info
         assert caplog.records[0].exc_info[0] is ValueError
 
 

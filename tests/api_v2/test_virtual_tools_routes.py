@@ -241,7 +241,7 @@ async def test_calibration_and_highlight(v2_client: Client) -> None:
     bird = core_of(v2_client).virtuals.get_or_raise(VirtualIdStr(IDS.bird))
     resp = await v2_client.put(f"{BIRD}/highlight", json=HIGHLIGHT)
     body = await expect_problem(resp, 409, "conflict")
-    assert "not in calibration mode" in str(body["detail"])
+    assert "not in calibration mode" in body["detail"]
     resp = await v2_client.put(
         f"{V}/{NO_VIRTUAL}/highlight", json={**HIGHLIGHT, "device_id": NO_DEVICE}
     )

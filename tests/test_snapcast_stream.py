@@ -99,7 +99,7 @@ def flac_stream(samples: np.ndarray) -> tuple[bytes, list[tuple[float, bytes]]]:
         if num_samples == 0:
             header.extend(data)
         else:
-            chunks.append((num_samples / RATE, bytes(data)))
+            chunks.append((num_samples / RATE, data))
 
     assert pyflac is not None
     encoder = pyflac.StreamEncoder(

@@ -354,7 +354,6 @@ class _SettingsSchema(BaseModel):
 
     def from_origin(self, origin: Origin) -> Self:
         # Pydantic lets a frozen model change what is private.
-        # pyrefly: ignore[read-only]
         self._origin = origin
         return self
 

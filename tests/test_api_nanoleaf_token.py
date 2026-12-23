@@ -4,9 +4,10 @@ import io
 import json
 import urllib.error
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
+from aiohttp import web
 
 from ledfx.api import get_nanoleaf_token
 from ledfx.api.get_nanoleaf_token import GetNanoleadTokenEndpoint
@@ -15,19 +16,15 @@ from tests.test_nanoleaf_answers import BROKEN_HTTP, CUT_OFF, panel_that_answers
 from tests.test_utilities.slow_server import HEADERS, slow_server
 
 
-class _Request:
-    def __init__(self, data):
-        self._data = data
-
-    async def json(self):
-        return self._data
+def _request(data: dict[str, object]) -> web.Request:
+    return Mock(spec=web.Request, json=AsyncMock(return_value=data))
 
 
 async def _post(ip, port):
     endpoint = GetNanoleadTokenEndpoint(SimpleNamespace(thread_executor=None))
     with patch.object(get_nanoleaf_token, "safe_urlopen_within") as urlopen:
         urlopen.return_value = io.BytesIO(b'{"auth_token": "abc"}')
-        resp = await endpoint.post(_Request({"ip_address": ip, "port": port}))
+        resp = await endpoint.post(_request({"ip_address": ip, "port": port}))
     return json.loads(resp.body), urlopen
 
 
@@ -92,7 +89,7 @@ async def test_an_answer_without_end_is_given_up(monkeypatch: pytest.MonkeyPatch
     monkeypatch.setattr(security_utils, "BLOCKED_HOSTNAMES", set())
     endpoint = GetNanoleadTokenEndpoint(SimpleNamespace(thread_executor=None))
     with slow_server(HEADERS, bytes(1024 * 1024)) as port:
-        resp = await endpoint.post(_Request({"ip_address": "127.0.0.1", "port": port}))
+        resp = await endpoint.post(_request({"ip_address": "127.0.0.1", "port": port}))
     assert isinstance(resp.body, bytes)
     reason = json.loads(resp.body)["payload"]["reason"]
     assert "The answer is larger than 65536 bytes" in reason
@@ -106,7 +103,7 @@ async def test_a_broken_answer_says_to_check_the_address(
     monkeypatch.setattr(security_utils, "BLOCKED_HOSTNAMES", set())
     endpoint = GetNanoleadTokenEndpoint(SimpleNamespace(thread_executor=None))
     async with panel_that_answers(answer) as port:
-        resp = await endpoint.post(_Request({"ip_address": "127.0.0.1", "port": port}))
+        resp = await endpoint.post(_request({"ip_address": "127.0.0.1", "port": port}))
     assert isinstance(resp.body, bytes)
     assert json.loads(resp.body)["payload"]["reason"] == (
         f"Error getting Nanoleaf token from 127.0.0.1:{port}: something answered, "
@@ -126,7 +123,5 @@ async def test_not_in_pairing_mode_reports_pairing_hint():
     endpoint = GetNanoleadTokenEndpoint(SimpleNamespace(thread_executor=None))
     err = urllib.error.HTTPError("u", 403, "Forbidden", None, None)  # type: ignore[arg-type]
     with patch.object(get_nanoleaf_token, "safe_urlopen_within", side_effect=err):
-        resp = await endpoint.post(
-            _Request({"ip_address": "192.168.1.5", "port": 16021})
-        )
+        resp = await endpoint.post(_request({"ip_address": "10.0.0.5", "port": 16021}))
     assert "pairing mode" in json.loads(resp.body)["payload"]["reason"]

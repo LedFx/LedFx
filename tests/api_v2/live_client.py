@@ -2,7 +2,7 @@
 server for a chosen set of them."""
 
 import asyncio
-from collections.abc import AsyncIterator, Callable, Sequence
+from collections.abc import AsyncGenerator, Callable, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from types import SimpleNamespace
@@ -62,7 +62,7 @@ class LiveServer:
 @asynccontextmanager
 async def serve_live(
     core: SimpleNamespace, routers: Sequence[LiveRouter]
-) -> AsyncIterator[LiveServer]:
+) -> AsyncGenerator[LiveServer, None]:
     """Serve the messages of these routers, and no others. LedFx stops at the
     end."""
     messages = LiveMessages(routers)

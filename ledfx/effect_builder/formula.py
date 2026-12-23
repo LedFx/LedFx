@@ -14,6 +14,7 @@ import re
 from collections.abc import Callable, Collection, Mapping
 from dataclasses import dataclass, field
 from difflib import get_close_matches
+from typing import cast
 
 import numpy as np
 from numpy.typing import NDArray
@@ -87,7 +88,7 @@ def _whole_power(base: Numbers, exponent: int) -> Numbers:
     remaining = abs(exponent)
     while remaining:
         if remaining % 2:
-            result = result * square
+            result = cast(Numbers, result * square)
         remaining //= 2
         if remaining:
             square = square * square
@@ -156,12 +157,12 @@ def _step(edge: Numbers, value: Numbers) -> Numbers:
 
 
 def _smoothstep(start: Numbers, end: Numbers, value: Numbers) -> Numbers:
-    share = _clamp((value - start) / (end - start), _ZERO, _ONE)
-    return share * share * (np.float32(3) - _TWO * share)
+    share = _clamp(cast(Numbers, (value - start) / (end - start)), _ZERO, _ONE)
+    return cast(Numbers, share * share * (np.float32(3) - _TWO * share))
 
 
 def _mix(first: Numbers, second: Numbers, share: Numbers) -> Numbers:
-    return first + (second - first) * share
+    return cast(Numbers, first + (second - first) * share)
 
 
 def _where(condition: Numbers, then: Numbers, otherwise: Numbers) -> Numbers:

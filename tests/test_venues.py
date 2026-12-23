@@ -334,7 +334,9 @@ def test_core_creates_the_venue_manager(tmp_path: Path) -> None:
         core.loop.close()
 
 
-def test_solid_override_matches_the_grouped_frame_size() -> None:
+def test_solid_override_matches_the_grouped_frame_size(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     virtual = object.__new__(Virtual)
     virtual._ledfx = fake_ledfx()
     virtual._color_override = None
@@ -345,13 +347,13 @@ def test_solid_override_matches_the_grouped_frame_size() -> None:
     virtual._dmx_wash = None
     virtual._followed_color = None
     virtual._last_render_error = 0.0
-    virtual._fire_update_event = MagicMock()
+    monkeypatch.setattr(virtual, "_fire_update_event", MagicMock())
 
     def assemble() -> np.ndarray:
         virtual._active = False  # render a single frame
         return np.full((virtual.effective_pixel_count, 3), 255.0)
 
-    virtual.assemble_frame = assemble
+    monkeypatch.setattr(virtual, "assemble_frame", assemble)
     with (
         patch.object(Virtual, "pixel_count", 10),
         patch.object(Virtual, "refresh_rate", 1000),
@@ -368,7 +370,7 @@ def test_solid_override_matches_the_grouped_frame_size() -> None:
         virtual._config = replace_model(virtual._config, grouping=2)
         for prop in ("group_size", "effective_pixel_count"):
             virtual.__dict__.pop(prop)
-        virtual.clear_transition_effect = MagicMock()
+        monkeypatch.setattr(virtual, "clear_transition_effect", MagicMock())
         with patch("ledfx.virtuals.Transitions"):
             virtual._reactivate_effect()
         assert virtual._color_override_frame is not None

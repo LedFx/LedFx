@@ -4,7 +4,7 @@ These check LedFx's side only: what the detector is built with and fed, when
 it runs and when it is rebuilt. Detection accuracy is aubio-ledfx's to test.
 """
 
-from typing import cast
+from typing import ClassVar, cast
 
 import aubio
 import numpy as np
@@ -27,7 +27,7 @@ HOP = MIC_RATE // 60
 class _Pvoc:
     """Records its size and every sample it was given."""
 
-    built: list[tuple[int, int]]
+    built: ClassVar[list[tuple[int, int]]]
 
     def __init__(self, window: int, hop: int) -> None:
         self.window, self.hop = window, hop
@@ -50,7 +50,7 @@ class _Drums:
     """Records how it was built and what do_kick was given; its getters read
     `out` as of the last do_kick, as aubio's do."""
 
-    built: list[tuple[int, int, int]]
+    built: ClassVar[list[tuple[int, int, int]]]
     out = _out(0, 0, 0, 1, 1, 1, 0, 0)
 
     def __init__(self, window: int, hop: int, samplerate: int) -> None:

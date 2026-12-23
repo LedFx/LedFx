@@ -29,7 +29,9 @@ from tests.test_utilities.fake_mdns import Advertised, FakeMdns
 from tests.test_utilities.fake_wled import fake_wled
 
 
-def test_render_thread_survives_frame_exception() -> None:
+def test_render_thread_survives_frame_exception(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     virtual = object.__new__(Virtual)
     virtual._active = True
     virtual.lock = threading.Lock()
@@ -43,7 +45,7 @@ def test_render_thread_survives_frame_exception() -> None:
             raise RuntimeError("effect bug")
         virtual._active = False
 
-    virtual.assemble_frame = assemble
+    monkeypatch.setattr(virtual, "assemble_frame", assemble)
     with (
         patch.object(Virtual, "refresh_rate", 1000),
         patch.object(Virtual, "log_name", "v"),

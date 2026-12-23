@@ -4,7 +4,7 @@ and its output leaves razer mode and lets go of its socket on close."""
 import asyncio
 import json
 import threading
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from unittest.mock import patch
 
@@ -91,7 +91,7 @@ class FakeSockets:
 
 
 @contextmanager
-def govee_sockets(sockets: FakeSockets) -> Iterator[None]:
+def govee_sockets(sockets: FakeSockets) -> Generator[None, None, None]:
     with (
         patch.object(SharedUdpSocket, "acquire", side_effect=sockets.acquire),
         patch("ledfx.devices.govee.PrivateUdpSocket", side_effect=sockets.own_socket),

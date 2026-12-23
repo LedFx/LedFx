@@ -1078,6 +1078,9 @@ class PlaylistTiming(LedFxModel):
     jitter: Jitter = Jitter()
 
 
+PlaylistMode = Literal["sequence", "shuffle"]
+
+
 class Playlist(LedFxModel):
     model_config = ConfigDict(extra="allow")
 
@@ -1085,7 +1088,7 @@ class Playlist(LedFxModel):
     name: str
     items: list[PlaylistItem]
     default_duration_ms: int = Field(500, ge=500)
-    mode: Literal["sequence", "shuffle"] = "sequence"
+    mode: PlaylistMode = "sequence"
     timing: PlaylistTiming = PlaylistTiming()
     tags: list[object] = []
     image: str | None = "Wallpaper"

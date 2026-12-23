@@ -17,7 +17,7 @@ pydantic needs their schema.
 import copy
 import operator
 import types
-from collections.abc import Callable, Container, Iterator, Mapping, Sequence
+from collections.abc import Callable, Container, Generator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
 from functools import cache, partial, reduce
@@ -724,7 +724,7 @@ def check_secrets_came_along(
 
 
 @contextmanager
-def plugin_checks_config() -> Iterator[None]:
+def plugin_checks_config() -> Generator[None, None, None]:
     """Hand a checked config to the plugin inside this. Its own model knows more
     than the variant (what a missing setting means, settings that exclude each
     other), so what it refuses is the client's error too: a 422 at

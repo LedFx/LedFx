@@ -2,7 +2,7 @@
 
 import asyncio
 import threading
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 
 
@@ -15,7 +15,7 @@ class LoopInThread:
 
 
 @contextmanager
-def loop_running_in_another_thread() -> Iterator[LoopInThread]:
+def loop_running_in_another_thread() -> Generator[LoopInThread, None, None]:
     """Run a new event loop on its own thread until the block ends."""
     running = LoopInThread()
     started = threading.Event()

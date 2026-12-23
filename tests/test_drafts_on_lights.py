@@ -263,10 +263,12 @@ def test_it_follows_the_size_of_the_light(core: MagicMock) -> None:
     assert light.shows_draft
 
 
-def test_it_follows_the_frequencies_of_the_light(core: MagicMock) -> None:
+def test_it_follows_the_frequencies_of_the_light(
+    core: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
     light = _Light(core, BIRD)
     changed = MagicMock()
-    light.draft.frequency_range_changed = changed
+    monkeypatch.setattr(light.draft, "frequency_range_changed", changed)
     config = replace_model(light.virtual.config, frequency_min=100)
     core.virtuals.set_config(BIRD, config)
     changed.assert_called_once_with()

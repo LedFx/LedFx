@@ -197,6 +197,7 @@ async def test_wled_without_address_fails_before_discovery() -> None:
 @pytest.mark.parametrize("payload", ["[]", '"text"', "42"])
 async def test_websocket_rejects_non_object_json_without_handler_crash(
     payload: str,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     ledfx = MagicMock(stopping=False)
     ledfx.loop = asyncio.get_running_loop()
@@ -213,7 +214,8 @@ async def test_websocket_rejects_non_object_json_without_handler_crash(
             WSMessage(WSMsgType.TEXT, payload, ""),
         ]
     )
-    connection.send_error = MagicMock()
+    send_error = MagicMock()
+    monkeypatch.setattr(connection, "send_error", send_error)
     noop = MagicMock()
     request = MagicMock(remote="127.0.0.1")
     with (
@@ -223,7 +225,7 @@ async def test_websocket_rejects_non_object_json_without_handler_crash(
         await connection.handle(request)
     ws.close.assert_awaited_once()
     noop.assert_called_once()
-    connection.send_error.assert_not_called()
+    send_error.assert_not_called()
 
 
 async def test_wled_power_state_awaits_before_indexing() -> None:

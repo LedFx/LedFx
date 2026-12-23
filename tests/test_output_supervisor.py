@@ -1219,7 +1219,7 @@ async def test_a_bug_in_the_background_prepare_is_logged_with_its_traceback_and_
         await wait_for_prepares(device, 2)
         await settle(supervisor)
     [record] = caplog.records
-    assert record.exc_info is not None and record.exc_info[0] is TypeError
+    assert record.exc_info and record.exc_info[0] is TypeError
     assert supervisor.output is device.opened[0] and supervisor.online
 
 

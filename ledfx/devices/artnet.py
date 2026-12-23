@@ -1,5 +1,5 @@
 import logging
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from ipaddress import IPv4Address
 from typing import Annotated
@@ -122,7 +122,7 @@ class ArtNetDevice(NativePacketDevice[ArtNetSender]):
 
     @override
     @contextmanager
-    def _locked_for_sending(self) -> Iterator[bool]:
+    def _locked_for_sending(self) -> Generator[bool, None, None]:
         # Skip a frame rather than wait while a config change or a reopen
         # holds device_lock (PR #2066): the next frame comes soon. The
         # config lock is not taken: a config change holds device_lock.

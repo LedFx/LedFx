@@ -626,13 +626,18 @@ class TestEventsFromOtherThreads:
 
 class TestBackgroundTasks:
     async def test_missing_embedded_art_falls_back_to_lookup(
-        self, provider: SMTCNowPlayingProvider, ledfx: _DummyLedFx
+        self,
+        provider: SMTCNowPlayingProvider,
+        ledfx: _DummyLedFx,
+        monkeypatch: pytest.MonkeyPatch,
     ):
         """A player without a cover must not leave the track without one."""
         provider._session = _FakeSession(props=_FakeProps(title="T", artist="A"))
-        provider._read_thumbnail = AsyncMock(return_value=(None, None))
+        monkeypatch.setattr(
+            provider, "_read_thumbnail", AsyncMock(return_value=(None, None))
+        )
         lookup = MagicMock()
-        ledfx.now_playing._art_resolver.on_track_changed = lookup
+        monkeypatch.setattr(ledfx.now_playing._art_resolver, "on_track_changed", lookup)
 
         await provider._fetch_and_push_metadata()
         lookup.assert_not_called()  # held back while the embedded read runs
@@ -644,13 +649,18 @@ class TestBackgroundTasks:
         assert lookup.call_args.args[0].title == "T"
 
     async def test_embedded_art_skips_lookup(
-        self, provider: SMTCNowPlayingProvider, ledfx: _DummyLedFx
+        self,
+        provider: SMTCNowPlayingProvider,
+        ledfx: _DummyLedFx,
+        monkeypatch: pytest.MonkeyPatch,
     ):
         provider._session = _FakeSession(props=_FakeProps(title="T", artist="A"))
         cover = png_bytes(100, 90)
-        provider._read_thumbnail = AsyncMock(return_value=(cover, "image/png"))
+        monkeypatch.setattr(
+            provider, "_read_thumbnail", AsyncMock(return_value=(cover, "image/png"))
+        )
         lookup = MagicMock()
-        ledfx.now_playing._art_resolver.on_track_changed = lookup
+        monkeypatch.setattr(ledfx.now_playing._art_resolver, "on_track_changed", lookup)
 
         await provider._fetch_and_push_metadata()
         task = provider._artwork_task
@@ -662,13 +672,19 @@ class TestBackgroundTasks:
         assert artwork is not None and (artwork.width, artwork.height) == (100, 90)
 
     async def test_the_thumbnail_of_a_video_is_no_cover(
-        self, provider: SMTCNowPlayingProvider, ledfx: _DummyLedFx, tmp_path: Path
+        self,
+        provider: SMTCNowPlayingProvider,
+        ledfx: _DummyLedFx,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
     ) -> None:
         provider._session = _FakeSession(props=_FakeProps(title="T", artist="A"))
         wide = png_bytes(160, 90)
-        provider._read_thumbnail = AsyncMock(return_value=(wide, "image/png"))
+        monkeypatch.setattr(
+            provider, "_read_thumbnail", AsyncMock(return_value=(wide, "image/png"))
+        )
         lookup = MagicMock()
-        ledfx.now_playing._art_resolver.on_track_changed = lookup
+        monkeypatch.setattr(ledfx.now_playing._art_resolver, "on_track_changed", lookup)
 
         await provider._fetch_and_push_metadata()
         assert provider._artwork_task is not None
@@ -718,9 +734,13 @@ class TestBackgroundTasks:
 
         subscribe.assert_not_called()
 
-    async def test_stop_cancels_artwork_task(self, provider: SMTCNowPlayingProvider):
+    async def test_stop_cancels_artwork_task(
+        self, provider: SMTCNowPlayingProvider, monkeypatch: pytest.MonkeyPatch
+    ):
         provider._session = _FakeSession(props=_FakeProps(title="T"))
-        provider._read_thumbnail = AsyncMock(side_effect=asyncio.Event().wait)
+        monkeypatch.setattr(
+            provider, "_read_thumbnail", AsyncMock(side_effect=asyncio.Event().wait)
+        )
 
         await provider._fetch_and_push_metadata()
         task = provider._artwork_task
@@ -731,7 +751,9 @@ class TestBackgroundTasks:
         assert task.cancelled()
         assert provider._artwork_task is None
 
-    async def test_timing_pushes_coalesce(self, provider: SMTCNowPlayingProvider):
+    async def test_timing_pushes_coalesce(
+        self, provider: SMTCNowPlayingProvider, monkeypatch: pytest.MonkeyPatch
+    ):
         """A burst of timeline events runs one read plus one trailing read."""
         provider._loop = asyncio.get_running_loop()
         release = asyncio.Event()
@@ -742,7 +764,7 @@ class TestBackgroundTasks:
             calls += 1
             await release.wait()
 
-        provider._push_timing = push
+        monkeypatch.setattr(provider, "_push_timing", push)
         provider._schedule_timing_push()
         for _ in range(3):
             await asyncio.sleep(0)
@@ -878,14 +900,14 @@ class TestChoiceOfSession:
         from_manager.assert_called_once()
 
     async def test_the_cover_of_the_last_track_is_not_waited_for(
-        self, provider: SMTCNowPlayingProvider
+        self, provider: SMTCNowPlayingProvider, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         async def never(props: object) -> tuple[None, None]:
             await asyncio.Event().wait()
             return None, None
 
         provider._session = _FakeSession(_FakeProps("A"))
-        provider._read_thumbnail = never
+        monkeypatch.setattr(provider, "_read_thumbnail", never)
         await provider._fetch_and_push_metadata()
         cover_of_a = provider._artwork_task
         assert cover_of_a is not None

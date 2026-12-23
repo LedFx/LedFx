@@ -234,7 +234,9 @@ def test_home_assistant_starts_an_effect_by_its_old_type(ledfx: MagicMock) -> No
 
 
 @pytest.mark.parametrize("key", ["effect_type", "effect_id"])
-async def test_a_subscription_with_an_old_type_gets_its_events(key: str) -> None:
+async def test_a_subscription_with_an_old_type_gets_its_events(
+    key: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
     core, connection = make_connection()
     connection.subscribe_event_handler(
         {
@@ -245,7 +247,7 @@ async def test_a_subscription_with_an_old_type_gets_its_events(key: str) -> None
         }
     )
     sent = MagicMock()
-    connection.send_event = sent
+    monkeypatch.setattr(connection, "send_event", sent)
     for effect_type in ("rainbow", "single_color"):
         core.events.fire_event(
             EffectSetEvent("Name", effect_type, "strip", effect_type, True, False)

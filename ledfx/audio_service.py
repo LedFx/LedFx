@@ -344,7 +344,7 @@ class AudioService:
         elif on_done is not None:
             on_done(None)
 
-    def select_device(self, index: int) -> None:
+    def select_device(self, index: float) -> None:
         """Choose the audio input device: store its index and name, switch
         the running source to it and save. Loop only.
 
@@ -394,7 +394,7 @@ class AudioService:
         AudioInputSource.let_portaudio_try_again()
 
     @staticmethod
-    def ensure_input_device(index: int, *, loc: tuple[str | int, ...] = ()) -> None:
+    def ensure_input_device(index: float, *, loc: tuple[str | int, ...] = ()) -> None:
         """Raise Invalid, at loc, when no input device has this index now."""
         if (
             isinstance(index, bool)

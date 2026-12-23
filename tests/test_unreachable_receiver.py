@@ -4,7 +4,7 @@ senders: one on loopback whose port closes, and opens again."""
 import asyncio
 import itertools
 import time
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from typing import Literal
 from unittest.mock import patch
@@ -71,7 +71,7 @@ def send_frame(device: StreamingDevice) -> None:
 @asynccontextmanager
 async def streaming_device(
     protocol: ProtocolName, port: int, udp_timeout: int = 1
-) -> AsyncIterator[StreamingDevice]:
+) -> AsyncGenerator[StreamingDevice, None]:
     """A one-pixel device that streams to port on 127.0.0.1. A UDP device
     has udp_timeout as its timeout."""
     settings = {"name": "strip", "ip_address": "127.0.0.1", "pixel_count": 1}

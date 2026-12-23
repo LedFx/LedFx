@@ -451,7 +451,7 @@ async def test_an_unusable_one_can_not_be_patched(v2_client: Client) -> None:
     broken = (await listed(v2_client))[1]
     resp = await v2_client.patch(f"{URL}/{broken['id']}", json={"active": False})
     problem = await expect_problem(resp, 409, "conflict")
-    assert "Put another in its place" in str(problem["detail"])
+    assert "Put another in its place" in problem["detail"]
 
 
 async def test_a_fixture_has_only_its_four_channels(v2_client: Client) -> None:

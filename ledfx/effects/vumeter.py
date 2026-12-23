@@ -64,7 +64,7 @@ class VuMeterAudioEffect(AudioReactiveEffect):
         self.color_mid = parse_color(self.config.color_mid)
         self.peak_percent = self.config.peak_percent
         self.vol_max = self.config.max_volume
-        self.volume = 0
+        self.volume: float = 0
         self.volume_peak = 0
         self.volume_min_peak = 0
         self.volume_min = 0

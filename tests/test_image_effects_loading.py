@@ -31,7 +31,7 @@ from tests.test_utilities.loop_in_thread import (
     LoopInThread,
     loop_running_in_another_thread,
 )
-from tests.test_utilities.matrix import MatrixVirtual
+from tests.test_utilities.matrix import MatrixVirtual, matrix_of
 
 RED = (255, 0, 0)
 BLUE = (0, 0, 255)
@@ -140,8 +140,7 @@ class Rendering:
 
     def change_matrix(self, effect: ImageEffect, **changes: int) -> None:
         """Change the virtual's rows or rotation, as its settings do."""
-        matrix = effect._virtual
-        assert isinstance(matrix, MatrixVirtual)
+        matrix = matrix_of(effect)
         matrix.config = matrix.config.model_copy(update=changes)
         effect.set_init()
 

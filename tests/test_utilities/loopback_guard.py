@@ -16,7 +16,7 @@ modules that open their own sockets (ledfx_senders) are not covered.
 import errno
 import socket
 import sys
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from ipaddress import IPv4Address, IPv6Address, ip_address
 
 from typing_extensions import Buffer
@@ -41,14 +41,14 @@ def install() -> None:
     """Guard this process from now on. It cannot be undone."""
     sys.addaudithook(_check_event)
     # No audit event tells of these.
-    socket.socket.send = _checked_send
-    socket.socket.sendall = _checked_sendall
-    socket.socket.setsockopt = _checked_setsockopt
+    _replace("send", _checked_send)
+    _replace("sendall", _checked_sendall)
+    _replace("setsockopt", _checked_setsockopt)
     # These look a name up before their audit event.
-    socket.socket.bind = _checked_bind
-    socket.socket.connect = _checked_connect
-    socket.socket.connect_ex = _checked_connect_ex
-    socket.socket.sendto = _checked_sendto
+    _replace("bind", _checked_bind)
+    _replace("connect", _checked_connect)
+    _replace("connect_ex", _checked_connect_ex)
+    _replace("sendto", _checked_sendto)
     # LedFx asks for its own machine's name and address, which can take a DNS
     # lookup.
     socket.getfqdn = _own_name_or
@@ -56,7 +56,11 @@ def install() -> None:
     if sys.platform == "win32":
         _check_the_proactor()
     else:
-        socket.socket.sendmsg = _checked_sendmsg
+        _replace("sendmsg", _checked_sendmsg)
+
+
+def _replace(method: str, checked: Callable[..., object]) -> None:
+    setattr(socket.socket, method, checked)
 
 
 def _refuse(what: str) -> None:

@@ -7,7 +7,7 @@ import logging
 import socket
 import threading
 import time
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from functools import partial
 from unittest.mock import patch
@@ -93,7 +93,7 @@ class FakeBulbs:
 
 
 @contextmanager
-def zengge_bulbs(bulbs: FakeBulbs) -> Iterator[None]:
+def zengge_bulbs(bulbs: FakeBulbs) -> Generator[None, None, None]:
     with patch("ledfx.devices.zengee.flux_led.WifiLedBulb", side_effect=bulbs.connect):
         yield
 

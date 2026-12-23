@@ -4,7 +4,7 @@ import asyncio
 import copy
 import logging
 from collections import deque
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator
 from contextlib import contextmanager
 
 from typing_extensions import override
@@ -38,7 +38,7 @@ class LogQueue(logging.Handler):
         self._loop = loop
 
     @contextmanager
-    def reader(self) -> Iterator[asyncio.Queue[logging.LogRecord]]:
+    def reader(self) -> Generator[asyncio.Queue[logging.LogRecord], None, None]:
         """A queue with the latest records, which gets each new one while the
         block runs. Each reader has its own: one that falls behind loses its
         oldest records, and no other reader's. Loop only."""

@@ -95,7 +95,7 @@ async def update_virtual(
     """
     ensure_writable(ledfx)  # safe mode answers before a 404 or a 422
     virtual = ledfx.virtuals.get_or_raise(virtual_id)
-    update = body.apply(VirtualUpdate.of(virtual), view=VirtualUpdateView)
+    update = body.apply(VirtualUpdateView.of(virtual), view=VirtualUpdateView)
     changed = {path[0] for path in body.changed}
     # Over the stored settings, which have some that v2 doesn't show.
     config = {**virtual.config.model_dump(), **update.config.model_dump()}

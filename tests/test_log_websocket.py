@@ -2,7 +2,7 @@
 
 import asyncio
 import logging
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncGenerator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from types import SimpleNamespace
 
@@ -27,7 +27,7 @@ Prepare = Callable[
 
 
 @asynccontextmanager
-async def serve_log(core: SimpleNamespace) -> AsyncIterator[Served]:
+async def serve_log(core: SimpleNamespace) -> AsyncGenerator[Served, None]:
     """The log websocket, stopped at the end as LedFx stops it: the server
     waits for the clients that are still connected."""
     async with serve(LogEndpoint(core).handler) as served:

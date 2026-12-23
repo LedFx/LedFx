@@ -1,6 +1,6 @@
 import logging
 import socket
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from ipaddress import IPv4Address
@@ -267,7 +267,9 @@ class OpenRGB(NetworkedDevice[OpenRGBOutput]):
 
     @contextmanager
     @override
-    def _config_update_context(self, changed: frozenset[str]) -> Iterator[None]:
+    def _config_update_context(
+        self, changed: frozenset[str]
+    ) -> Generator[None, None, None]:
         with self.device_lock:
             with super()._config_update_context(changed):
                 yield

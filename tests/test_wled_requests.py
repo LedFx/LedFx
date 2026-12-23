@@ -2,7 +2,7 @@
 
 import asyncio
 import threading
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncGenerator, Awaitable, Callable
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
 from ipaddress import IPv4Address
@@ -26,7 +26,7 @@ HEAD = b"HTTP/1.1 200 OK\r\n"
 
 
 @asynccontextmanager
-async def wled_that(answer: Answer) -> AsyncIterator[WLED]:
+async def wled_that(answer: Answer) -> AsyncGenerator[WLED, None]:
     """A server on loopback that answers each request so."""
 
     async def serve(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:

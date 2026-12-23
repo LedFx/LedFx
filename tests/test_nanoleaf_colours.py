@@ -3,7 +3,7 @@ clamp to 0..255, then truncate, and a NaN or infinite level is refused
 (ValueError) in both modes. TCP frames are encoded by ledfx_senders'
 encode_nanoleaf_anim_data, which replaced an encoder of LedFx's own."""
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from unittest.mock import patch
 
@@ -168,7 +168,7 @@ def test_a_frame_that_does_not_fit_the_layout_is_refused(
 @asynccontextmanager
 async def streaming_panel(
     sync_mode: str, capture: CaptureNanoleafSenders
-) -> AsyncIterator[tuple[FakeNanoleaf, NanoleafDevice]]:
+) -> AsyncGenerator[tuple[FakeNanoleaf, NanoleafDevice], None]:
     async with running_nanoleaf() as panel:
         config = NanoleafDevice.Config.model_validate(
             {

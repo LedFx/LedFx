@@ -63,12 +63,17 @@ dev = [
     "lifx-emulator-core>=3.12.4",
     "prek>=0.5.3",
     "ruff==0.17.6",
-    "pyrefly==1.3.2",
+    "pyrefly==1.5.3",
     "actionlint-py==1.7.12.25",
     "shellcheck-py==0.11.0.1",
     "openapi-spec-validator>=0.9.0",
     "jsonschema>=4.26",
     "schemathesis>=4,<5",
+    # Types for packages that have none
+    "types-jsonschema",
+    "types-psutil",
+    "types-pyserial",
+    "types-pyyaml",
 ]
 build = ["pyinstaller<7.0.0,>=6.3.0"]
 docs = [
@@ -198,6 +203,14 @@ baseline = "pyrefly_errors.json"
 missing-import = "ignore"
 # Keep Any from bypassing the strict checker; use object or a concrete type.
 explicit-any = "error"
+
+# A test asserts a value, calls what changes it, and asserts the new one. Pyrefly
+# keeps the first value across the call, and calls the second assert always false.
+[[tool.pyrefly.sub-config]]
+matches = "tests/**"
+
+[tool.pyrefly.sub-config.errors]
+unnecessary-comparison = "ignore"
 
 
 [tool.release-ci]

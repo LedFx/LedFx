@@ -167,7 +167,7 @@ class Melbank:
             self.filterbank.set_triangle_bands(self.melbank_frequencies, MIC_RATE)
             self.melbank_frequencies = self.melbank_frequencies[1:-1]
 
-        if self._config.coeffs_type == "bark":
+        elif self._config.coeffs_type == "bark":
             melbank_bark = np.linspace(
                 6.0 * np.arcsinh(self._config.min_frequency / 600.0),
                 6.0 * np.arcsinh(self._config.max_frequency / 600.0),
@@ -183,7 +183,7 @@ class Melbank:
 
         # Slaney coefficients will always produce 40 samples spanning 133Hz to
         # 6000Hz
-        if self._config.coeffs_type == "slaney":
+        elif self._config.coeffs_type == "slaney":
             self.filterbank = aubio.filterbank(40, FFT_SIZE)
             self.filterbank.set_mel_coeffs_slaney(MIC_RATE)
 
@@ -208,7 +208,7 @@ class Melbank:
             ).astype(np.float32)
 
         # Standard mel coefficients
-        if self._config.coeffs_type == "mel":
+        elif self._config.coeffs_type == "mel":
             self.filterbank = aubio.filterbank(self._config.samples, FFT_SIZE)
             self.filterbank.set_mel_coeffs(
                 MIC_RATE,
@@ -227,7 +227,7 @@ class Melbank:
             ).astype(np.float32)
 
         # HTK mel coefficients
-        if self._config.coeffs_type == "htk":
+        elif self._config.coeffs_type == "htk":
             self.filterbank = aubio.filterbank(self._config.samples, FFT_SIZE)
             self.filterbank.set_mel_coeffs_htk(
                 MIC_RATE,
@@ -246,7 +246,7 @@ class Melbank:
             ).astype(np.float32)
 
         # Coefficients based on Scott's audio reactive led project
-        if self._config.coeffs_type == "scott":
+        elif self._config.coeffs_type == "scott":
             (
                 melmat,
                 center_frequencies_hz,
@@ -265,7 +265,7 @@ class Melbank:
         # "Mel"-spacing based on Scott's audio reactive led project. This
         # should in theory be the same as the above, but there seems to be
         # slight differences. Leaving both for science!
-        if self._config.coeffs_type == "scott_mel":
+        elif self._config.coeffs_type == "scott_mel":
 
             def hertz_to_scott(freq):
                 return 3340.0 * log(1 + (freq / 250.0), 9)
@@ -288,7 +288,7 @@ class Melbank:
 
         # Modified scott_mel, spreads out the low range and compresses the
         # highs
-        if self._config.coeffs_type == "matt_mel":
+        elif self._config.coeffs_type == "matt_mel":
 
             def hertz_to_matt(freq):
                 return 3700.0 * log(1 + (freq / 230.0), 12)
@@ -309,7 +309,7 @@ class Melbank:
             self.filterbank.set_triangle_bands(self.melbank_frequencies, MIC_RATE)
             self.melbank_frequencies = self.melbank_frequencies[1:-1]
 
-        if self._config.coeffs_type == "fixed":
+        elif self._config.coeffs_type == "fixed":
             ranges = FREQUENCY_RANGES.values()
             upper_edges_hz = np.zeros(len(ranges))
             lower_edges_hz = np.zeros(len(ranges))
@@ -335,7 +335,7 @@ class Melbank:
             self.filterbank.set_coeffs(melmat.astype(np.float32))
             self.melbank_frequencies = center_frequencies_hz
 
-        if self._config.coeffs_type == "fixed_simple":
+        elif self._config.coeffs_type == "fixed_simple":
             ranges = FREQUENCY_RANGES_SIMPLE.values()
             upper_edges_hz = np.zeros(len(ranges))
             lower_edges_hz = np.zeros(len(ranges))
@@ -360,6 +360,9 @@ class Melbank:
             self.filterbank = aubio.filterbank(self._config.samples, FFT_SIZE)
             self.filterbank.set_coeffs(melmat.astype(np.float32))
             self.melbank_frequencies = center_frequencies_hz
+
+        else:
+            raise ValueError(f"Unknown coeffs_type {self._config.coeffs_type}")
 
         self.melbank_frequencies = self.melbank_frequencies.astype(int)
 

@@ -94,7 +94,7 @@ run only on the loop.
 import asyncio
 import logging
 import threading
-from collections.abc import Awaitable, Callable, Iterator, Sequence
+from collections.abc import Awaitable, Callable, Generator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
 from enum import Enum
@@ -407,7 +407,7 @@ class OutputSupervisor(Generic[OutputT]):
             return self._trouble
 
     @contextmanager
-    def sending(self) -> Iterator[OutputT | None]:
+    def sending(self) -> Generator[OutputT | None, None, None]:
         """The published output to send one frame through, or None. Until
         the block ends, the output is not closed: send through it inside
         the block. An output that drops the frame raises FrameDropped,
