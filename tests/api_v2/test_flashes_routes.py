@@ -13,6 +13,7 @@ import pytest
 from typing_extensions import override
 
 from ledfx.configuration.fields import VirtualIdStr
+from ledfx.configuration.models import OneshotParams
 from ledfx.devices import Device
 from ledfx.effects.oneshots import oneshot
 from ledfx.virtuals import SegmentPixels, Virtual
@@ -47,12 +48,19 @@ class Clock:
     """What a flash takes for the time, in seconds."""
 
     now: float = 1000.0
+    # How much goes by each time somebody looks at it.
+    tick: float = 0.0
+
+    def look(self) -> float:
+        now = self.now
+        self.now += self.tick
+        return now
 
 
 @pytest.fixture
 def clock(monkeypatch: pytest.MonkeyPatch) -> Clock:
     clock = Clock()
-    timer = SimpleNamespace(default_timer=lambda: clock.now)
+    timer = SimpleNamespace(default_timer=clock.look)
     monkeypatch.setattr(oneshot, "timeit", timer)
     return clock
 
@@ -202,6 +210,9 @@ async def test_ending_a_flash_ends_only_that_one_and_can_be_repeated(
 
 async def test_ending_all_flashes(client: Client) -> None:
     held = await flash(client, color="red", hold_ms=5000)
+    # One of v1 too.
+    white = OneshotParams(hold_ms=5000)
+    core_of(client).virtuals.oneshot(VirtualIdStr(IDS.matrix), white)
     await flash(client, color="blue", hold_ms=5000, virtual_ids=[IDS.matrix])
     for _twice in range(2):
         assert (await client.delete(PATH)).status == 204
@@ -210,12 +221,44 @@ async def test_ending_all_flashes(client: Client) -> None:
     await expect_problem(resp, 404, "not-found")
 
 
-async def test_v1_ends_a_flash_on_one_light_only(client: Client) -> None:
-    held = await flash(client, color="red", hold_ms=5000)
+async def test_v1_ends_a_flash_on_one_light_only(client: Client, clock: Clock) -> None:
+    held = await flash(client, color="red", hold_ms=60_000)
     core_of(client).virtuals.clear_oneshots(VirtualIdStr(IDS.bird))
-    await renew(client, held["id"], 5000)
+    # Another flash meanwhile doesn't make LedFx forget this one.
+    await flash(client, hold_ms=0, virtual_ids=[IDS.bird])
+    before = datetime.now(UTC)
+    renewed = await renew(client, held["id"], 1000)
+    ends_in = datetime.fromisoformat(renewed["ends_at"]) - before
+    assert ends_in < timedelta(seconds=30)
+    clock.now += 0.5
     assert shown(client) == BLACK
     assert shown(client, IDS.matrix) == RED
+
+
+async def test_a_flash_that_v1_ended_everywhere_is_over(client: Client) -> None:
+    held = await flash(client, color="red", hold_ms=5000)
+    core_of(client).virtuals.clear_oneshots(None)
+    resp = await client.patch(f"{PATH}/{held['id']}", json={"hold_ms": 5000})
+    body = await expect_problem(resp, 404, "not-found")
+    assert body["message"]["key"] == "flash_not_found"
+
+
+async def test_a_flash_is_renewed_on_all_of_its_lights_or_on_none(
+    client: Client, clock: Clock
+) -> None:
+    """Also at the very moment it ends."""
+    held = await flash(client, color="red", hold_ms=2000)
+    clock.now += 2.0
+    clock.tick = 0.001
+    await renew(client, held["id"], 2000)
+    clock.tick = 0.0
+    assert shown(client) == shown(client, IDS.matrix) == RED
+
+
+async def test_a_flash_as_bright_as_asked_and_white_by_default(client: Client) -> None:
+    made = await flash(client, hold_ms=5000, brightness=0.5)
+    assert (made["color"], made["brightness"]) == ("#ffffff", 0.5)
+    assert shown(client) == [127.5, 127.5, 127.5]
 
 
 async def test_a_flash_goes_on_when_one_of_its_lights_is_deleted(
@@ -232,7 +275,7 @@ async def test_a_flash_that_no_light_can_show_is_refused(
 ) -> None:
     resp = await client.post(PATH, json={"virtual_ids": [IDS.empty]})
     body = await expect_problem(resp, 409, "conflict")
-    assert body["detail"] == "No light is on that could flash"
+    assert body["detail"] == "No light is on that could flash."
     assert body["message"] == {"key": "no_light_on_to_flash", "params": {}}
 
     monkeypatch.setattr("ledfx.virtuals.MAX_ONESHOTS_PER_VIRTUAL", 2)
@@ -240,7 +283,7 @@ async def test_a_flash_that_no_light_can_show_is_refused(
         await flash(client, hold_ms=5000, virtual_ids=[IDS.bird])
     resp = await client.post(PATH, json={"hold_ms": 5000, "virtual_ids": [IDS.bird]})
     body = await expect_problem(resp, 409, "conflict")
-    assert body["detail"] == "No light has room for another flash"
+    assert body["detail"] == "No light has room for another flash."
     assert body["message"] == {"key": "no_light_free_for_flash", "params": {}}
     # Flashing all of them passes over the full one.
     assert (await flash(client, hold_ms=5000))["virtual_ids"] == [IDS.matrix]
@@ -262,6 +305,9 @@ async def test_a_flash_takes_the_lights_back_and_so_does_holding_it(
     held = await flash(client, hold_ms=5000)
     asked.assert_called_once_with()
     await renew(client, held["id"], 5000)
+    assert asked.call_count == 2
+    # Letting it go asks for nothing.
+    await renew(client, held["id"], 0)
     assert asked.call_count == 2
 
 

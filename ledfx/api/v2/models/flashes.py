@@ -17,7 +17,7 @@ class FlashCreate(BaseModel):
 
     model_config = _CLOSED
 
-    color: ColorStr = "white"
+    color: ColorStr = "#ffffff"
     ramp_ms: Millis = 0
     hold_ms: Millis = 0
     fade_ms: Millis = 0
@@ -64,5 +64,5 @@ class Flash(BaseModel):
             color=flash.params.color,
             brightness=flash.params.brightness,
             virtual_ids=list(flash.on_lights),
-            ends_at=datetime.now(UTC) + timedelta(seconds=flash.ends_in),
+            ends_at=datetime.now(UTC) + timedelta(seconds=flash.times.ends_in()),
         )

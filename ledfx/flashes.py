@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING
 
 from ledfx.configuration.fields import VirtualIdStr
 from ledfx.configuration.models import OneshotParams
-from ledfx.effects.oneshots.oneshot import Flash
+from ledfx.effects.oneshots.oneshot import Flash, FlashTimes
 from ledfx.errors import Conflict, NotFound
 from ledfx.ids import IdKind, new_id
 from ledfx.loop_thread import assert_loop_thread
@@ -29,27 +29,19 @@ class RunningFlash:
 
     id: str
     params: OneshotParams
+    times: FlashTimes
     # A light's own, as v1 can end the flashes of one light.
     on_lights: Mapping[VirtualIdStr, Flash]
 
-    @property
-    def ends_in(self) -> float:
-        """In how many seconds it has gone from every light."""
-        return max(flash.ends_in for flash in self.on_lights.values())
-
     def is_over(self) -> bool:
-        for flash in self.on_lights.values():
-            flash.update()  # a light that is off or paused doesn't
-        return not any(flash.active for flash in self.on_lights.values())
+        return self.times.weight() is None or not self._shows_anywhere()
 
     def hold_from_now(self, hold_ms: float) -> bool:
         """False if it is over."""
-        held = [flash.hold_from_now(hold_ms) for flash in self.on_lights.values()]
-        return any(held)
+        return self._shows_anywhere() and self.times.hold_from_now(hold_ms)
 
-    def end(self) -> None:
-        for flash in self.on_lights.values():
-            flash.end()
+    def _shows_anywhere(self) -> bool:
+        return any(flash.active for flash in self.on_lights.values())
 
 
 class Flashes:
@@ -74,21 +66,25 @@ class Flashes:
             if virtual_ids is None or virtual.id in virtual_ids
         ]
         on_lights: dict[VirtualIdStr, Flash] = {}
+        first = new_flash(params)
         for virtual in chosen:
-            flash = new_flash(params)
+            flash = first.for_another_light()
             if virtual.add_oneshot(flash):
                 on_lights[virtual.id] = flash
         if not on_lights:
             if any(virtual.active for virtual in chosen):
                 raise Conflict(
                     Message(
-                        "no_light_free_for_flash", "No light has room for another flash"
+                        "no_light_free_for_flash",
+                        "No light has room for another flash.",
                     )
                 )
             raise Conflict(
-                Message("no_light_on_to_flash", "No light is on that could flash")
+                Message("no_light_on_to_flash", "No light is on that could flash.")
             )
-        started = RunningFlash(new_id(IdKind.FLASH, self._running), params, on_lights)
+        started = RunningFlash(
+            new_id(IdKind.FLASH, self._running), params, first.times, on_lights
+        )
         self._running[started.id] = started
         virtuals.ask_for_light()
         return started
@@ -99,7 +95,8 @@ class Flashes:
         flash = self._running.get(flash_id)
         if flash is None or not flash.hold_from_now(hold_ms):
             raise NotFound("Flash", flash_id)
-        self._ledfx.virtuals.ask_for_light()
+        if hold_ms > 0:
+            self._ledfx.virtuals.ask_for_light()
         return flash
 
     def end(self, flash_id: str) -> None:
@@ -107,7 +104,7 @@ class Flashes:
         assert_loop_thread(self._ledfx.loop)
         flash = self._running.pop(flash_id, None)
         if flash is not None:
-            flash.end()
+            flash.times.end()
 
     def end_all(self) -> None:
         """End every flash at once, also those that v1 started."""
