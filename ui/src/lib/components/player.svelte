@@ -16,8 +16,10 @@
 	interface Props {
 		/** The playlist whose page this is on: the page has the button that plays and pauses it. */
 		pageOf?: PlaylistId;
+		/** Its buttons are for a thumb that nobody looks at. */
+		big?: boolean;
 	}
-	let { pageOf }: Props = $props();
+	let { pageOf, big = false }: Props = $props();
 	const ledfx = useLedFx();
 	const player = $derived(ledfx.player);
 
@@ -26,7 +28,13 @@
 </script>
 
 {#snippet button(label: string, icon: typeof PlayIcon, action: Parameters<typeof press>[0])}
-	<IconButton size="icon-lg" {label} {icon} onclick={() => press(action)} />
+	<IconButton
+		size="icon-lg"
+		class={big ? 'size-12 [&_svg]:size-6!' : undefined}
+		{label}
+		{icon}
+		onclick={() => press(action)}
+	/>
 {/snippet}
 
 {#if player}

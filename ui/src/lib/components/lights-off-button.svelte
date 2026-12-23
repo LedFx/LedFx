@@ -7,7 +7,7 @@
 	import { attempt } from '$lib/state/attempt';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
 
-	let { size = 'lg' }: Pick<ButtonProps, 'size'> = $props();
+	let { size = 'lg', class: className }: Pick<ButtonProps, 'size' | 'class'> = $props();
 	const ledfx = useLedFx();
 
 	let busy = $state(false);
@@ -23,6 +23,7 @@
 <Button
 	variant={ledfx.lightsOff ? 'default' : 'outline'}
 	{size}
+	class={className}
 	disabled={busy}
 	title={ledfx.lightsOff ? undefined : m.lights_off_about()}
 	onclick={toggle}

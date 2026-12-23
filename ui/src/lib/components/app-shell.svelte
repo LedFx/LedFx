@@ -42,7 +42,10 @@
 
 	const connected = $derived(ledfx.status === 'ready');
 
-	const saysOff = $derived(connected && ledfx.lightsOff);
+	/** The page for playing live has the screen to itself, and is dark, as the room is. */
+	const isLive = $derived(router.current.name === 'live');
+
+	const saysOff = $derived(connected && ledfx.lightsOff && !isLive);
 	let offLine = $state<HTMLElement>();
 	// Its button goes with the line, also when somebody switches the lights on elsewhere.
 	$effect.pre(() => {
@@ -51,7 +54,7 @@
 	const isCurrent = (covers: readonly string[]) => covers.includes(router.current.name);
 </script>
 
-<div class="flex min-h-dvh flex-col md:flex-row">
+{#snippet menu()}
 	<header
 		class="flex items-center gap-1 border-b bg-card px-4 py-2 md:sticky md:top-0 md:h-dvh md:w-52 md:flex-col md:items-stretch md:border-r md:border-b-0 md:p-3"
 	>
@@ -99,8 +102,16 @@
 			{/if}
 		</div>
 	</header>
+{/snippet}
 
-	<main class="min-w-0 flex-1 pb-20 md:pb-0">
+<div
+	class={[
+		'flex min-h-dvh flex-col md:flex-row',
+		isLive && 'dark bg-background text-foreground scheme-dark'
+	]}
+>
+	{#if !isLive}{@render menu()}{/if}
+	<main class={['min-w-0 flex-1', !isLive && 'pb-20 md:pb-0']}>
 		<div role="status" class="contents">
 			{#if ledfx.loaded && !connected}
 				<p class="sticky top-0 z-10 bg-primary banner text-primary-foreground">
@@ -138,8 +149,8 @@
 				</div>
 			{/if}
 		</div>
-		{#if ledfx.loaded}<UpdateNotice />{/if}
-		<div class="mx-auto max-w-[96rem] p-4 md:p-6 lg:p-8">
+		{#if ledfx.loaded && !isLive}<UpdateNotice />{/if}
+		<div class={['mx-auto max-w-[96rem] px-4', !isLive && 'py-4 md:p-6 lg:p-8']}>
 			{#if ledfx.loaded}
 				<!-- Where LedFx opens. On the way to something else it would be in the way. -->
 				{#if connected && router.current.name === 'lights'}<CrashReportQuestion />{/if}

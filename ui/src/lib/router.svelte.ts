@@ -22,6 +22,7 @@ export type Route =
 	| { name: 'playlist'; id: PlaylistId }
 	| { name: 'venues' }
 	| { name: 'venue'; id: VenueId }
+	| { name: 'live' }
 	| { name: 'audio' }
 	| { name: 'now-playing' }
 	| { name: 'sound-server'; id: string }
@@ -57,6 +58,7 @@ const ROUTES: { name: Address['name']; section: string; params?: (typeof PARAMS)
 	{ name: 'playlist', section: 'playlists', params: ['id'] },
 	{ name: 'venues', section: 'pads' },
 	{ name: 'venue', section: 'pads', params: ['id'] },
+	{ name: 'live', section: 'live' },
 	{ name: 'audio', section: 'audio' },
 	{ name: 'now-playing', section: 'now-playing' },
 	{ name: 'sound-server', section: 'sound-servers', params: ['id'] },

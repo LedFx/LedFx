@@ -35,6 +35,7 @@ export async function everyPage(request: APIRequestContext, named = (name: strin
 		`playlists/${playlist.id}`,
 		'pads',
 		`pads/${venue.id}`,
+		'live',
 		'audio',
 		'now-playing',
 		'add-sound-server',

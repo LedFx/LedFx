@@ -9,6 +9,7 @@ import ListMusicIcon from '@lucide/svelte/icons/list-music';
 import MapPinIcon from '@lucide/svelte/icons/map-pin';
 import MicIcon from '@lucide/svelte/icons/mic';
 import MoonIcon from '@lucide/svelte/icons/moon-star';
+import PartyIcon from '@lucide/svelte/icons/party-popper';
 import PaletteIcon from '@lucide/svelte/icons/palette';
 import PlugIcon from '@lucide/svelte/icons/plug';
 import RadioIcon from '@lucide/svelte/icons/radio-tower';
@@ -117,6 +118,12 @@ const GROUPS: { name: () => string; features: Entry[] }[] = [
 				about: m.features_playlists_about,
 				to: () => ({ name: 'scenes' }),
 				isUsed: ({ playlists }) => playlists.length > 0
+			},
+			{
+				icon: PartyIcon,
+				name: m.page_live,
+				about: m.features_live_about,
+				to: () => ({ name: 'live' })
 			},
 			{
 				icon: GridIcon,

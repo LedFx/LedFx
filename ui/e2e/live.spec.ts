@@ -1,0 +1,65 @@
+import { DESK, expect, SHELF, test } from './fixtures/ledfx';
+import { addScene, removeScene } from './fixtures/scenes';
+
+test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+test('play live: scenes, a playlist, brightness and lights off, also on a second phone', async ({
+	page,
+	context,
+	request
+}) => {
+	const dinner = await addScene(request, 'Dinner', SHELF, 'gradient');
+	const dance = await addScene(request, 'Dance', DESK, 'rainbow');
+	const items = [{ scene_id: dinner }, { scene_id: dance }];
+	const made = await request.post('/api/v2/playlists', {
+		data: { name: 'Friday', items, default_duration_ms: 60_000 }
+	});
+	const playlist = (await made.json()).id;
+
+	await page.goto('/#/scenes');
+	await page.getByRole('link', { name: 'Play live' }).tap();
+	await expect(page.getByRole('heading', { name: 'Play live', level: 1 })).toBeFocused();
+	await expect(page.getByRole('navigation')).toBeHidden(); // the screen is for the buttons
+	const other = await context.newPage();
+	await other.goto('/#/live');
+
+	await page.getByRole('button', { name: 'Dance' }).tap();
+	for (const phone of [page, other]) {
+		await expect(phone.getByRole('button', { name: 'Dance', pressed: true })).toBeVisible();
+		await expect(phone.getByRole('button', { name: 'Dinner', pressed: false })).toBeVisible();
+	}
+
+	await page.getByRole('button', { name: 'Friday' }).tap();
+	const player = page.getByRole('region', { name: 'Playlist', exact: true });
+	await expect(player).toContainText('1 of 2 in Friday');
+	await player.getByRole('button', { name: 'Next scene' }).tap();
+	await expect(player).toContainText('2 of 2 in Friday');
+	await player.getByRole('button', { name: 'Stop the playlist' }).tap();
+	await expect(player).toBeHidden();
+
+	const brightness = page.getByRole('slider', { name: 'Brightness of all lights' });
+	const before = await brightness.getAttribute('aria-valuenow');
+	await brightness.press('ArrowLeft');
+	await expect(brightness).not.toHaveAttribute('aria-valuenow', before!);
+	await expect(other.getByRole('slider')).not.toHaveAttribute('aria-valuenow', before!);
+	await brightness.press('ArrowRight');
+	await expect(other.getByRole('slider')).toHaveAttribute('aria-valuenow', before!);
+
+	await page.getByRole('button', { name: 'Lights off' }).tap();
+	await other.getByRole('button', { name: 'Lights on' }).tap();
+	await expect(page.getByRole('button', { name: 'Lights off' })).toBeVisible();
+
+	await page.getByRole('link', { name: 'Leave this page' }).tap();
+	await expect(page.getByRole('heading', { name: 'Scenes', level: 1 })).toBeVisible();
+	await request.delete(`/api/v2/playlists/${playlist}`);
+	for (const id of [dinner, dance]) await removeScene(request, id);
+	await request.delete(`/api/v2/virtuals/${DESK}/effect`);
+	await request.put(`/api/v2/virtuals/${SHELF}/effect`, { data: { type: 'rainbow' } });
+});
+
+test('without scenes it says what to do first', async ({ page }) => {
+	await page.goto('/#/scenes');
+	await expect(page.getByRole('link', { name: 'Play live' })).toBeHidden();
+	await page.goto('/#/live');
+	await expect(page.getByText('No scenes yet')).toBeVisible();
+});
