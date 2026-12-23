@@ -13,6 +13,7 @@ from pathlib import Path
 
 import pytest
 from pydantic import Field
+from typing_extensions import get_annotations
 
 from ledfx.api.v2.core.registry import load_plugin_registries
 from ledfx.api.v2.models.effect_node_types import effect_node_types
@@ -22,8 +23,17 @@ from ledfx.api.v2.models.schema_texts import (
     node_types_with_texts,
     with_texts,
 )
-from ledfx.api.v2.models.schemas import EffectSchema, SettingsSchema, all_schemas
+from ledfx.api.v2.models.schemas import (
+    DeviceSchema,
+    EffectSchema,
+    IntegrationSchema,
+    Origin,
+    SettingsSchema,
+    all_schemas,
+)
 from ledfx.configuration.fields import X_CHOICE_HELP, X_LABELS
+from ledfx.devices import Device
+from ledfx.devices.dummy import DummyDevice
 from ledfx.effect_builder.description import read_description
 from ledfx.effect_builder.recipes import RECIPES, Recipe
 from ledfx.effect_builder.saved_type import (
@@ -33,6 +43,8 @@ from ledfx.effect_builder.saved_type import (
     new_saved_type,
 )
 from ledfx.effects import EffectRegistry
+from ledfx.integrations import Integration
+from ledfx.integrations.qlc import QLC
 from ledfx.translations import (
     ENGLISH,
     LANGUAGE_NAME,
@@ -486,6 +498,63 @@ def test_an_extension_s_words_stay_and_what_it_inherits_is_translated(
     speed = said.json_schema["properties"]["speed"]
     assert (speed["title"], speed["description"]) == ("Speed", "Blur")
     assert said.json_schema["properties"]["brightness"]["title"] == "[Brightness]"
+
+
+@pytest.mark.parametrize("recipe", RECIPES, ids=lambda recipe: recipe.id)
+def test_a_label_that_is_the_title_of_the_setting_stays_too(
+    made_up: MakeLanguage, recipe: Recipe
+) -> None:
+    definition = copy.deepcopy(dict(recipe.definition))
+    dials = definition["dials"]
+    assert isinstance(dials, list)
+    for dial in dials:
+        dial.pop("label", None)
+    titles = {
+        name: setting["title"]
+        for name, setting in _saved(definition).json_schema["properties"].items()
+    }
+    for dial in dials:
+        dial["label"] = titles[dial["id"]]
+    schema = _saved(definition)
+    said = with_texts(schema, _bracketed(made_up)).json_schema["properties"]
+    for dial in dials:
+        assert said[dial["id"]]["title"] == dial["label"]
+
+
+@pytest.mark.parametrize(
+    ("make", "type_id", "plugin"),
+    [
+        (DeviceSchema.of, "dummy", DummyDevice),
+        (IntegrationSchema.of, "qlc", QLC),
+    ],
+)
+def test_devices_and_integrations_say_whose_their_settings_are(
+    monkeypatch: pytest.MonkeyPatch,
+    make: Callable[[str, type], SettingsSchema],
+    type_id: str,
+    plugin: type[Device] | type[Integration],
+) -> None:
+    assert make(type_id, plugin).origin == Origin()
+    model = plugin.config_model()
+    monkeypatch.setattr(plugin, "__module__", "acme_lights")
+    monkeypatch.setattr(model, "__module__", "acme_lights")
+    of_extension = make(type_id, plugin).origin
+    assert not of_extension.is_ledfx
+    assert of_extension.of_extension
+    assert of_extension.of_extension == set(get_annotations(model)) & set(
+        model.model_fields
+    )
+
+
+def test_the_text_of_a_form_is_translated_if_ledfx_wrote_it_for_people() -> None:
+    [openrgb] = [s for s in _built_in() if (s.kind, s.type) == ("hub", "openrgb")]
+    text = openrgb.json_schema["description"]
+    assert with_texts(openrgb, _marked).json_schema["description"] == f"[{text}]"
+    of_extension = openrgb.model_copy().from_origin(Origin(is_ledfx=False))
+    assert with_texts(of_extension, _marked).json_schema["description"] == text
+    [audio] = [s for s in _built_in() if (s.kind, s.type) == ("config", "audio")]
+    text = audio.json_schema["description"]  # for developers
+    assert with_texts(audio, _marked).json_schema["description"] == text
 
 
 # ---- the tool
