@@ -25872,7 +25872,7 @@
         "description": "PATCH /flashes/{flash_id}.",
         "properties": {
           "hold_ms": {
-            "description": "Counts from now. 0: it fades out",
+            "description": "Counts from now. 0: it fades out now, from where it is",
             "maximum": 60000,
             "minimum": 0,
             "title": "Hold (ms)",
@@ -44940,7 +44940,7 @@
         ]
       },
       "patch": {
-        "description": "With 0 it fades out now. 404 when it has ended: start another one.",
+        "description": "One that is fading out comes up again from where it is: as fast as its ramp, or as\nits fade if it has no ramp. With 0 it fades out now from where it is, also while it\nis still coming up. fade_ms is the time from full, so it is gone sooner then. 404\nwhen it has ended: start another one.",
         "operationId": "update_flash",
         "parameters": [
           {
@@ -45055,7 +45055,7 @@
             "description": "Internal Server Error"
           }
         },
-        "summary": "Hold a flash for hold_ms from now, also when it is fading out.",
+        "summary": "Hold a flash for hold_ms from now.",
         "tags": [
           "flashes"
         ]

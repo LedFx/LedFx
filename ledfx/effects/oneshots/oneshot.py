@@ -56,9 +56,13 @@ class FlashTimes:
         self._lock = threading.Lock()
         self._is_over = False
         self._start = timeit.default_timer()
-        self._ramp = ramp / 1000.0
-        self._fade = fade / 1000.0
-        self._hold_end = self._ramp + hold / 1000.0
+        self._fade = fade / 1000.0  # from full
+        # From nothing. Without a ramp it is there at once, and only one that is held
+        # again while it fades has to come up: as fast as it faded.
+        self._rise = (ramp or fade) / 1000.0
+        # In seconds after the start.
+        self._full_at = ramp / 1000.0
+        self._hold_end = self._full_at + hold / 1000.0
 
     def weight(self) -> float | None:
         """How much the flash covers now, from 0 to 1. None once it is over."""
@@ -66,20 +70,26 @@ class FlashTimes:
             return self._weight_after(timeit.default_timer() - self._start)
 
     def hold_from_now(self, hold: float) -> bool:
-        """Show it in full for hold ms from now, then fade it out, also while it
-        fades out already. Its ramp still goes to the end. False if it is over."""
+        """Hold it for hold ms from now, then fade it out. If it isn't there in full,
+        it comes up from where it is, all the way. With 0 it fades from where it is.
+        False if it is over."""
         with self._lock:
             passed = timeit.default_timer() - self._start
-            if self._weight_after(passed) is None:
+            weight = self._weight_after(passed)
+            if weight is None:
                 return False
-            self._hold_end = max(self._ramp, passed + hold / 1000.0)
+            self._full_at = passed + (1 - weight) * self._rise
+            if hold == 0:
+                self._hold_end = passed
+            else:
+                self._hold_end = max(self._full_at, passed + hold / 1000.0)
             return True
 
     def ends_in(self) -> float:
         """How many seconds are left, with the fade."""
         with self._lock:
             passed = timeit.default_timer() - self._start
-            return max(0.0, self._hold_end + self._fade - passed)
+            return max(0.0, self._end() - passed)
 
     def end(self) -> None:
         """At once, without the fade."""
@@ -87,14 +97,23 @@ class FlashTimes:
             self._is_over = True
 
     def _weight_after(self, passed: float) -> float | None:
-        self._is_over = self._is_over or passed > self._hold_end + self._fade
+        self._is_over = self._is_over or passed > self._end()
         if self._is_over:
             return None
-        if passed < self._ramp:
-            return passed / self._ramp
         if passed <= self._hold_end:
+            return self._risen_after(passed)
+        return (self._end() - passed) / self._fade
+
+    def _risen_after(self, passed: float) -> float:
+        """How far it has come up, before it fades."""
+        if passed >= self._full_at:
             return 1.0
-        return (self._hold_end + self._fade - passed) / self._fade
+        return 1 - (self._full_at - passed) / self._rise
+
+    def _end(self) -> float:
+        """When it has faded, in seconds after the start. One that fades before it was
+        there in full needs less of its fade."""
+        return self._hold_end + self._risen_after(self._hold_end) * self._fade
 
 
 class Flash(Oneshot):

@@ -39,7 +39,9 @@ class FlashUpdate(BaseModel):
 
     model_config = _CLOSED
 
-    hold_ms: Millis = Field(description="Counts from now. 0: it fades out")
+    hold_ms: Millis = Field(
+        description="Counts from now. 0: it fades out now, from where it is"
+    )
 
 
 class Flash(BaseModel):

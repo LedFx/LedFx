@@ -156,9 +156,61 @@ async def test_no_time_left_to_hold_lets_a_flash_fade_out(
     await renew(client, held["id"], 0)
     clock.now += 0.5
     assert shown(client) == [127.5, 0.0, 0.0]
-    # Held again before it is gone, it is there in full.
-    await renew(client, held["id"], 2000)
+
+
+async def test_a_flash_let_go_while_it_comes_up_fades_from_there(
+    client: Client, clock: Clock
+) -> None:
+    held = await flash(client, color="red", ramp_ms=2000, hold_ms=5000, fade_ms=1000)
+    clock.now += 1.0
+    before = datetime.now(UTC)
+    ends_at = (await renew(client, held["id"], 0))["ends_at"]
+    # Half of the colour takes half of the fade.
+    assert datetime.fromisoformat(ends_at) - before < timedelta(seconds=0.9)
+    assert shown(client) == [127.5, 0.0, 0.0]
+    clock.now += 0.25
+    assert shown(client) == [63.75, 0.0, 0.0]
+    clock.now += 0.3
+    assert shown(client) == BLACK
+    resp = await client.patch(f"{PATH}/{held['id']}", json={"hold_ms": 2000})
+    await expect_problem(resp, 404, "not-found")
+
+
+async def test_letting_a_flash_go_twice_changes_nothing(
+    client: Client, clock: Clock
+) -> None:
+    held = await flash(client, color="red", hold_ms=2000, fade_ms=1000)
+    await renew(client, held["id"], 0)
+    clock.now += 0.5
+    await renew(client, held["id"], 0)
+    assert shown(client) == [127.5, 0.0, 0.0]
+    clock.now += 0.25
+    assert shown(client) == [63.75, 0.0, 0.0]
+    clock.now += 0.3
+    assert shown(client) == BLACK
+
+
+@pytest.mark.parametrize(
+    ("ramp_ms", "to_full"), [(4000, 2.0), (0, 0.5)], ids=["ramp", "no ramp"]
+)
+async def test_a_flash_held_again_while_it_fades_comes_up_from_there(
+    client: Client, clock: Clock, ramp_ms: int, to_full: float
+) -> None:
+    """As fast as its ramp, or as its fade when it has no ramp."""
+    held = await flash(client, color="red", ramp_ms=ramp_ms, hold_ms=2000, fade_ms=1000)
+    clock.now += ramp_ms / 1000 + 2.5
+    assert shown(client) == [127.5, 0.0, 0.0]
+    await renew(client, held["id"], 3000)
+    assert shown(client) == [127.5, 0.0, 0.0]
+    clock.now += to_full / 2
+    assert shown(client) == [191.25, 0.0, 0.0]
+    clock.now += to_full / 2
     assert shown(client) == RED
+    # The three seconds count from when it was held, not from when it was up.
+    clock.now += 3.0 - to_full
+    assert shown(client) == RED
+    clock.now += 0.5
+    assert shown(client) == [127.5, 0.0, 0.0]
 
 
 async def test_a_flash_that_is_renewed_early_still_comes_up_slowly(
