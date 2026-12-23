@@ -12770,7 +12770,7 @@ export interface components {
             negative?: boolean;
             /**
              * Extra movement
-             * @description Text effect specific option switch
+             * @description Side scroll, Carousel, Pulse and Fade: the bass hurries the text along. Spokes: every other word turns the other way.
              */
             option_1?: boolean;
             /**
@@ -12829,7 +12829,7 @@ export interface components {
             use_gradient?: boolean;
             /**
              * Time per word
-             * @description general value slider for text effects
+             * @description Spokes, Carousel, Pulse and Fade: how long a word has its turn. 1 is five seconds.
              */
             value_option_1?: number;
             /**
@@ -15007,7 +15007,7 @@ export interface components {
             multiplier?: number;
             /**
              * Extra movement
-             * @description Text effect specific option switch
+             * @description Side scroll, Carousel, Pulse and Fade: the bass hurries the text along. Spokes: every other word turns the other way.
              */
             option_1?: boolean;
             /**
@@ -15066,7 +15066,7 @@ export interface components {
             use_gradient?: boolean;
             /**
              * Time per word
-             * @description general value slider for text effects
+             * @description Spokes, Carousel, Pulse and Fade: how long a word has its turn. 1 is five seconds.
              */
             value_option_1?: number;
         };

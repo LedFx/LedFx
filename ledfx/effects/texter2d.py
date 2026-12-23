@@ -23,7 +23,7 @@ from ledfx.effects.gradient import GradientEffect
 from ledfx.effects.twod import Twod
 from ledfx.effects.utils.overlay import Overlay
 from ledfx.effects.utils.pose import interpolate_to_length, tween
-from ledfx.effects.utils.words import FONT_MAPPINGS, Sentence
+from ledfx.effects.utils.words import FONT_MAPPINGS, Sentence, reads_right_to_left
 from ledfx.events import EffectCycleCompleteEvent
 
 _LOGGER = logging.getLogger(__name__)
@@ -44,8 +44,18 @@ RESIZE_METHOD_MAPPING = {
 }
 
 
-# TODO: currently only Side Scroll, Spokes and Wave are unique effects
-# all other are copy of wave
+# In Carousel, Pulse and Fade the words take turns. Each has this long at least, so that
+# they change twice a second at most.
+SHORTEST_TURN_S = 0.5
+# The ring changes the whole display as it turns, so it takes more time.
+SHORTEST_CAROUSEL_TURN_S = 1
+# The longest that "Time per word" can ask for.
+LONGEST_TURN_S = 5
+# The part of its turn in which a word gives way to the next one.
+CHANGING = 0.4
+# Pulse's word shrinks from its full size to its smallest in this time.
+SHRINKS_IN_S = 0.6
+
 TEXT_EFFECT_MAPPING = {
     "Side Scroll": {"init": "side_scroll_init", "func": "side_scroll_func"},
     "Spokes": {"init": "spokes_init", "func": "spokes_func"},
@@ -67,11 +77,23 @@ class Texter2d(Twod, GradientEffect):
 
     class Config(Twod.Config, GradientEffect.Config):
         alpha: bool = Field(False, description="apply alpha effect to text")
-        option_1: bool = Field(False, description="Text effect specific option switch")
+        option_1: Annotated[
+            bool,
+            InForms(
+                help="Side scroll, Carousel, Pulse and Fade: the bass hurries the text "
+                "along. Spokes: every other word turns the other way."
+            ),
+        ] = Field(False, description="Text effect specific option switch")
         option_2: Annotated[bool, HIDDEN] = Field(  # nothing reads it
             False, description="Text effect specific option switch"
         )
-        value_option_1: CoercedFloat = Field(
+        value_option_1: Annotated[
+            CoercedFloat,
+            InForms(
+                help="Spokes, Carousel, Pulse and Fade: how long a word has its turn. "
+                "1 is five seconds."
+            ),
+        ] = Field(
             0.5, description="general value slider for text effects", ge=0.0, le=1.0
         )
         font: Annotated[str, OneOf(list(FONT_MAPPINGS.keys()))] = Field(
@@ -102,10 +124,9 @@ class Texter2d(Twod, GradientEffect):
                 help="How the words move.",
                 choice_help={
                     "Wave": "Each word drifts, and turns and grows with the sound.",
-                    # They have no movement of their own yet.
-                    "Carousel": "The same as Wave for now.",
-                    "Pulse": "The same as Wave for now.",
-                    "Fade": "The same as Wave for now.",
+                    "Carousel": "The words stand in a ring that turns. The one in front is the largest.",
+                    "Pulse": "One word at a time, which grows with the bass.",
+                    "Fade": "One word at a time. Each gives way slowly to the next.",
                 },
             ),
         ] = Field("Side Scroll", description="Text effect to apply to configuration")
@@ -307,23 +328,70 @@ class Texter2d(Twod, GradientEffect):
         # _LOGGER.info("%s)", self.sentence.wordblocks[0].pose.y)
 
     ############################################################################
-    # carousel
-    #
-    # this will be the sentence distributed around a circle that can be tilted
-    # The circle size will be based on the sentence length and text size and
-    # often significantly off screen.
-    # The word in focus will be at size 1.0 all others will be at some reduced factor
-    # The word in focus will be drawn last to attempt to preserve some z order,
-    # this might need a new machinsim in render
-    # Value slider will allow the tilting of the carosel
-    #
+    # words that take turns: Carousel, Pulse and Fade
     ############################################################################
 
-    def carousel_init(self):
-        self.wave_init()
+    def take_turns_init(self) -> None:
+        self.sentence.word_focus_active = True
+        self.sentence.word_focused_on = 0
+        self.sentence.word_focus = 0
 
-    def carousel_func(self):
-        self.wave_func()
+    def next_turn_comes(self, shortest_turn_s: float = SHORTEST_TURN_S) -> float:
+        """How far the word that has its turn has given way to the next one, from 0
+        to 1. Also sets how long the turns are."""
+        turn_s = self.value_option_1 * LONGEST_TURN_S
+        if self.option_1:
+            turn_s /= 1 + self.lows_impulse * self.multiplier
+        self.sentence.d_word_focus = 1 / max(shortest_turn_s, turn_s)
+        return max(0.0, (self.sentence.word_focus - (1 - CHANGING)) / CHANGING)
+
+    def brightness_with(self, loud: float) -> float:
+        return min(1.0, 0.1 + loud) if self.alpha else 1.0
+
+    ############################################################################
+    # carousel
+    #
+    # The words stand on a circle that is tilted towards who looks at it. The word
+    # that has its turn is in front, in the middle and at full size. Behind it the
+    # circle rises, and the words get smaller and darker.
+    ############################################################################
+
+    def carousel_init(self) -> None:
+        self.take_turns_init()
+        space = self.sentence.space_block.w_width
+        room = [w.w_width * w.fitting_size + space for w in self.sentence.wordblocks]
+        around = max(0.01, sum(room))  # a letter that the font lacks can have no width
+        # The words touch only if all were at full size. Much of a long text is off
+        # the display.
+        self.carousel_radius = max(0.5, around / (2 * math.pi))
+        # Where each stands, from the first one on. The last is the first again.
+        middles = np.cumsum(room) - np.array(room) / 2
+        places = (middles - middles[0]) / around * 2 * math.pi
+        self.carousel_places = [*places.tolist(), 2 * math.pi]
+        # The next word comes from where the text goes on.
+        self.carousel_side = -1 if reads_right_to_left(self.sentence.text) else 1
+
+    def carousel_func(self) -> None:
+        changed = self.next_turn_comes(SHORTEST_CAROUSEL_TURN_S)
+        softly = changed * changed * (3 - 2 * changed)
+        focused_on = self.sentence.word_focused_on
+        here, there = self.carousel_places[focused_on : focused_on + 2]
+        turned = tween(here, there, softly)
+
+        nearness: list[float] = []
+        for idx, word in enumerate(self.sentence.wordblocks):
+            angle = self.carousel_places[idx] - turned
+            near = (1 + math.cos(angle)) / 2  # 1 in front, 0 at the back
+            nearness.append(near)
+            word.pose.x = math.sin(angle) * self.carousel_radius * self.carousel_side
+            word.pose.y = (near - 1) / 2
+            word.pose.size = word.fitting_size * tween(0.3, 1, near)
+            with_sound = self.brightness_with(self.impulses[idx] * self.multiplier)
+            word.pose.alpha = tween(0.2 * with_sound, 1, near)
+            word.pose.life = 1
+        self.sentence.drawing_order = sorted(
+            range(len(nearness)), key=nearness.__getitem__
+        )
 
     ############################################################################
     # wave
@@ -435,20 +503,56 @@ class Texter2d(Twod, GradientEffect):
 
     ############################################################################
     # pulse
+    #
+    # One word at a time. It grows with the bass at once, and shrinks slowly, so that it
+    # swells with a fast bass and doesn't flicker.
     ############################################################################
 
-    def pulse_init(self):
-        self.wave_init()
+    def pulse_init(self) -> None:
+        self.take_turns_init()
+        self.loudest = 0.0
+        self.since_loudest_s = 0.0
 
-    def pulse_func(self):
-        self.wave_func()
+    def pulse_func(self) -> None:
+        self.next_turn_comes()
+        swell = self.swell_with(min(1.0, self.lows_impulse * self.multiplier))
+        for idx, word in enumerate(self.sentence.wordblocks):
+            word.pose.life = 1 if idx == self.sentence.word_focused_on else 0
+            word.pose.size = word.fitting_size * tween(0.5, 1, swell)
+            word.pose.alpha = self.brightness_with(swell)
+
+    def swell_with(self, loud: float) -> float:
+        """As loud as it is now, or what is left of the last loud moment. That falls
+        slowly at first, so little of it is gone when the next kick comes soon."""
+        self.since_loudest_s += self.passed
+        gone = min(1.0, self.since_loudest_s / SHRINKS_IN_S) ** 2
+        left = self.loudest * (1 - gone)
+        if loud < left:
+            return left
+        self.loudest = loud
+        self.since_loudest_s = 0.0
+        return loud
 
     ############################################################################
     # fade
+    #
+    # One word at a time, which fades out while the next one fades in
     ############################################################################
 
-    def fade_init(self):
-        self.wave_init()
+    def fade_init(self) -> None:
+        self.take_turns_init()
 
-    def fade_func(self):
-        self.wave_func()
+    def fade_func(self) -> None:
+        changed = self.next_turn_comes()
+        words = self.sentence.wordblocks
+        focused_on = self.sentence.word_focused_on
+        for word in words:
+            word.pose.life = 1
+            word.pose.size = word.fitting_size
+            word.pose.alpha = 0
+        brightness = self.brightness_with(self.lows_impulse * self.multiplier)
+        if len(words) == 1:  # out, and in again
+            words[0].pose.alpha = abs(1 - 2 * changed) * brightness
+        else:
+            words[focused_on].pose.alpha = (1 - changed) * brightness
+            words[(focused_on + 1) % len(words)].pose.alpha = changed * brightness
