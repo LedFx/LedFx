@@ -938,7 +938,9 @@ class Drafts:
         )
 
     def _time_is_up(self, draft: Draft) -> None:
-        if self._drafts.get(draft.id) is draft:
+        if draft.turn.locked():  # who renews it may be waiting for that
+            draft.end_timer = self._ledfx.loop.call_later(1, self._time_is_up, draft)
+        elif self._drafts.get(draft.id) is draft:
             _LOGGER.info("A draft ends: nobody renewed it")
             self.end(draft.id)
 
