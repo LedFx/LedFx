@@ -20,7 +20,7 @@ from ledfx.errors import (
     RefusedSetting,
     field_error,
 )
-from ledfx.messages import MessageValue, Told, message_in
+from ledfx.messages import Message, MessageValue, Told, message_in
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -169,6 +169,11 @@ def validation_problem(errors: list[ProblemDetailError]) -> ProblemError:
         detail += f" (first {MAX_PROBLEM_ERRORS} of {len(errors)} errors)"
         errors = errors[:MAX_PROBLEM_ERRORS]
     return ProblemError(422, "validation", detail, errors)
+
+
+def refused_at(loc: list[str | int], told: Message) -> ProblemError:
+    """A 422 for one field."""
+    return validation_problem([_error_at(loc, told, told.key)])
 
 
 def json_body(raw: bytes, what: str = "The request body") -> object:

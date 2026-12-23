@@ -15,14 +15,15 @@ from pydantic import ValidationError
 from ledfx.api.v2.core.binding import BuildError, Depends, dependency
 from ledfx.api.v2.core.live_connection import Connection
 from ledfx.api.v2.core.problem import (
-    ProblemDetailError,
     ProblemError,
     json_body,
+    refused_at,
     validation_errors,
     validation_problem,
 )
 from ledfx.api.v2.models.live import BinaryMessage, ClientMessage, ServerMessage
 from ledfx.configuration.fields import RUNTIME_CONTEXT
+from ledfx.messages import Message
 
 LIVE_PACKAGE = "ledfx.api.v2.live"
 MAX_TEXT_BYTES = 64 * 1024
@@ -135,10 +136,6 @@ def bind_handler(spec: LiveSpec) -> BoundHandler:
     )
 
 
-def _invalid(loc: list[str | int], reason: str, kind: str) -> ProblemError:
-    return validation_problem([ProblemDetailError(loc=loc, msg=reason, type=kind)])
-
-
 class LiveMessages:
     """Every message a client can send, by its type."""
 
@@ -175,11 +172,18 @@ class LiveMessages:
 
     def _model_for(self, message: object) -> type[ClientMessage]:
         if not isinstance(message, dict):
-            raise _invalid([], "A message is a JSON object", "dict_type")
+            raise refused_at(
+                [], Message("message_not_an_object", "A message is a JSON object")
+            )
         message_type = message.get("type")
         if not isinstance(message_type, str) or message_type not in self._by_type:
             known = ", ".join(sorted(self._by_type))
-            raise _invalid(["type"], f"type must be one of: {known}", "literal_error")
+            raise refused_at(
+                ["type"],
+                Message(
+                    "message_type_unknown", "type must be one of: {types}", types=known
+                ),
+            )
         return self._by_type[message_type].model
 
     def handle(

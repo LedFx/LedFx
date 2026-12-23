@@ -107,7 +107,8 @@ async def test_a_part_sent_twice_is_refused(client: Client) -> None:
     data.add_field("name", "b")
     response = await client.post("/uploads", data=data)
     assert response.status == 422
-    assert (await response.json())["errors"][0]["loc"] == ["body", "name"]
+    [error] = (await response.json())["errors"]
+    assert (error["loc"], error["type"]) == (["body", "name"], "form_part_sent_twice")
 
 
 async def test_an_unknown_part_ends_the_reading(client: Client) -> None:
