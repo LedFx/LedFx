@@ -7499,6 +7499,22 @@
             "title": "Hidden",
             "type": "array"
           },
+          "hub_type": {
+            "anyOf": [
+              {
+                "enum": [
+                  "hue",
+                  "openrgb"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The type of the bridge or server that these devices are behind. Null for a device that LedFx reaches by itself.",
+            "title": "Hub Type"
+          },
           "kind": {
             "const": "device",
             "title": "Kind",
@@ -7561,7 +7577,8 @@
           "search_schema",
           "found_by_itself",
           "has_to_be_on",
-          "ask_when_adding"
+          "ask_when_adding",
+          "hub_type"
         ],
         "title": "DeviceSchema",
         "type": "object"
@@ -26101,6 +26118,259 @@
         "title": "Highlight",
         "type": "object"
       },
+      "Hub": {
+        "description": "A bridge or a server with devices behind it: a Philips Hue bridge, an OpenRGB\nserver. It has the address, and for a bridge the login, of all its devices.",
+        "properties": {
+          "address": {
+            "title": "Address",
+            "type": "string"
+          },
+          "device_ids": {
+            "description": "The devices behind it, with those that LedFx could not load",
+            "items": {
+              "type": "string"
+            },
+            "title": "Device Ids",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "needs_pairing": {
+            "description": "Whether a new pairing ends its trouble: the bridge does not know LedFx, or no longer",
+            "title": "Needs Pairing",
+            "type": "boolean"
+          },
+          "online": {
+            "description": "Whether it was there, and let LedFx in, when LedFx last asked: once a minute, and after each change. False with trouble null means that LedFx is still connecting.",
+            "title": "Online",
+            "type": "boolean"
+          },
+          "port": {
+            "title": "Port",
+            "type": "integer"
+          },
+          "trouble": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Trouble"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why LedFx can't use it, and since when. Null when online is true"
+          },
+          "type": {
+            "enum": [
+              "hue",
+              "openrgb"
+            ],
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "name",
+          "address",
+          "port",
+          "online",
+          "trouble",
+          "needs_pairing",
+          "device_ids"
+        ],
+        "title": "Hub",
+        "type": "object"
+      },
+      "HubCreate": {
+        "additionalProperties": false,
+        "description": "POST /hubs. LedFx makes the id.",
+        "properties": {
+          "address": {
+            "description": "Its IPv4 address or host name, without a port",
+            "examples": [
+              "192.0.2.20"
+            ],
+            "maxLength": 253,
+            "minLength": 1,
+            "title": "Address",
+            "type": "string"
+          },
+          "name": {
+            "description": "Left out, LedFx picks one",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "port": {
+            "maximum": 65535,
+            "minimum": 1,
+            "title": "Port",
+            "type": "integer"
+          },
+          "type": {
+            "const": "openrgb",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "address",
+          "type"
+        ],
+        "title": "HubCreate",
+        "type": "object"
+      },
+      "HubSchema": {
+        "description": "What people enter for a bridge or a server that devices are behind.",
+        "properties": {
+          "advanced": {
+            "description": "Settings to show only on request.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Advanced",
+            "type": "array"
+          },
+          "can_add": {
+            "description": "Whether POST /hubs takes one. False for one that LedFx has to be paired with.",
+            "title": "Can Add",
+            "type": "boolean"
+          },
+          "changeable": {
+            "description": "Settings that PATCH /hubs takes",
+            "items": {
+              "type": "string"
+            },
+            "title": "Changeable",
+            "type": "array"
+          },
+          "kind": {
+            "const": "hub",
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "description": "What people call it",
+            "title": "Name",
+            "type": "string"
+          },
+          "nothing_behind": {
+            "description": "What to say when it has no devices to add, for people",
+            "title": "Nothing Behind",
+            "type": "string"
+          },
+          "schema": {
+            "$ref": "#/components/schemas/ObjectSchema",
+            "description": "The settings, as JSON Schema (draft 2020-12)."
+          },
+          "summary": {
+            "description": "What people get from it, in one sentence",
+            "title": "Summary",
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "hue",
+              "openrgb"
+            ],
+            "title": "Type",
+            "type": "string"
+          },
+          "word": {
+            "description": "What to call one in a sentence: bridge or server",
+            "title": "Word",
+            "type": "string"
+          }
+        },
+        "required": [
+          "schema",
+          "kind",
+          "type",
+          "name",
+          "word",
+          "summary",
+          "nothing_behind",
+          "can_add",
+          "advanced",
+          "changeable"
+        ],
+        "title": "HubSchema",
+        "type": "object"
+      },
+      "HubUpdate": {
+        "additionalProperties": false,
+        "description": "PATCH /hubs/{hub_id}: any of these.",
+        "properties": {
+          "address": {
+            "description": "Its IPv4 address or host name, without a port",
+            "examples": [
+              "192.0.2.20"
+            ],
+            "maxLength": 253,
+            "minLength": 1,
+            "title": "Address",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "port": {
+            "maximum": 65535,
+            "minimum": 1,
+            "title": "Port",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "address",
+          "port"
+        ],
+        "title": "HubUpdate",
+        "type": "object"
+      },
+      "HubUpdatePartial": {
+        "additionalProperties": false,
+        "description": "PATCH /hubs/{hub_id}: any of these.",
+        "properties": {
+          "address": {
+            "description": "Its IPv4 address or host name, without a port",
+            "examples": [
+              "192.0.2.20"
+            ],
+            "maxLength": 253,
+            "minLength": 1,
+            "title": "Address",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "port": {
+            "maximum": 65535,
+            "minimum": 1,
+            "title": "Port",
+            "type": "integer"
+          }
+        },
+        "title": "HubUpdate",
+        "type": "object"
+      },
       "ImageCacheState": {
         "description": "What LedFx keeps of pictures: those from the web, and thumbnails. Over a\nlimit, those that were not used for longest go.",
         "properties": {
@@ -44557,6 +44827,447 @@
         ]
       }
     },
+    "/api/v2/hubs": {
+      "get": {
+        "description": "No answer has the login of a bridge.",
+        "operationId": "list_hubs",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Hub"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "List the bridges and servers that devices are behind.",
+        "tags": [
+          "hubs"
+        ]
+      },
+      "post": {
+        "description": "One that does not answer is added too: it is offline, and trouble says why.\nThe answer can take some seconds then. A server at the same address and port,\nor with the same name, is a 409 that names it.",
+        "operationId": "add_hub",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HubCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Hub"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Add an OpenRGB server.",
+        "tags": [
+          "hubs"
+        ]
+      }
+    },
+    "/api/v2/hubs/{hub_id}": {
+      "delete": {
+        "description": "While devices are behind it that is a 409 that names one, unless with_devices\nis true: they go first then, as DELETE /devices/{device_id} removes them.",
+        "operationId": "remove_hub",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "hub_id",
+            "required": true,
+            "schema": {
+              "pattern": "^hub_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "with_devices",
+            "required": false,
+            "schema": {
+              "default": false,
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Remove a bridge or a server, and its login.",
+        "tags": [
+          "hubs"
+        ]
+      },
+      "get": {
+        "operationId": "get_hub",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "hub_id",
+            "required": true,
+            "schema": {
+              "pattern": "^hub_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Hub"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Get a bridge or a server.",
+        "tags": [
+          "hubs"
+        ]
+      },
+      "patch": {
+        "description": "Only the fields sent change, all of them or none. LedFx looks for a Hue\nbridge at its new address first: another bridge there is a 409 of the type\nneeds-pairing, as LedFx has no login for it, and no answer is a 503. An\nOpenRGB server need not answer. The port of a Hue bridge can't change.",
+        "operationId": "update_hub",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "hub_id",
+            "required": true,
+            "schema": {
+              "pattern": "^hub_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HubUpdatePartial"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Hub"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Change a hub's name, address or port, for all devices behind it.",
+        "tags": [
+          "hubs"
+        ]
+      }
+    },
     "/api/v2/image-cache": {
       "delete": {
         "description": "204 whether or not it was cached. LedFx downloads a picture again when an\neffect shows it.",
@@ -49856,6 +50567,7 @@
                         "config": "#/components/schemas/ConfigSchema",
                         "device": "#/components/schemas/DeviceSchema",
                         "effect": "#/components/schemas/EffectSchema",
+                        "hub": "#/components/schemas/HubSchema",
                         "integration": "#/components/schemas/IntegrationSchema",
                         "now_playing": "#/components/schemas/NowPlayingSchema"
                       },
@@ -49870,6 +50582,9 @@
                       },
                       {
                         "$ref": "#/components/schemas/IntegrationSchema"
+                      },
+                      {
+                        "$ref": "#/components/schemas/HubSchema"
                       },
                       {
                         "$ref": "#/components/schemas/AudioServerSchema"
@@ -49931,6 +50646,7 @@
                 "effect",
                 "device",
                 "integration",
+                "hub",
                 "audio_server",
                 "now_playing",
                 "config"
@@ -49951,6 +50667,7 @@
                         "config": "#/components/schemas/ConfigSchema",
                         "device": "#/components/schemas/DeviceSchema",
                         "effect": "#/components/schemas/EffectSchema",
+                        "hub": "#/components/schemas/HubSchema",
                         "integration": "#/components/schemas/IntegrationSchema",
                         "now_playing": "#/components/schemas/NowPlayingSchema"
                       },
@@ -49965,6 +50682,9 @@
                       },
                       {
                         "$ref": "#/components/schemas/IntegrationSchema"
+                      },
+                      {
+                        "$ref": "#/components/schemas/HubSchema"
                       },
                       {
                         "$ref": "#/components/schemas/AudioServerSchema"
@@ -50046,6 +50766,7 @@
                 "effect",
                 "device",
                 "integration",
+                "hub",
                 "audio_server",
                 "now_playing",
                 "config"
@@ -50075,6 +50796,7 @@
                       "config": "#/components/schemas/ConfigSchema",
                       "device": "#/components/schemas/DeviceSchema",
                       "effect": "#/components/schemas/EffectSchema",
+                      "hub": "#/components/schemas/HubSchema",
                       "integration": "#/components/schemas/IntegrationSchema",
                       "now_playing": "#/components/schemas/NowPlayingSchema"
                     },
@@ -50089,6 +50811,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/IntegrationSchema"
+                    },
+                    {
+                      "$ref": "#/components/schemas/HubSchema"
                     },
                     {
                       "$ref": "#/components/schemas/AudioServerSchema"
@@ -56859,6 +57584,9 @@
     },
     {
       "name": "effects"
+    },
+    {
+      "name": "hubs"
     },
     {
       "name": "images"

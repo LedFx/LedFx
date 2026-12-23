@@ -7,17 +7,24 @@ until then nobody at that address gets its login."""
 
 import asyncio
 import logging
-from collections.abc import Sequence
+from collections.abc import Iterator, Mapping, Sequence
+from contextlib import contextmanager
+from dataclasses import dataclass
 from ipaddress import IPv4Address
 from typing import TYPE_CHECKING
 
+from ledfx.configuration.fields import DeviceIdStr
+from ledfx.configuration.hubs import HUB_NAMES
 from ledfx.configuration.models import HubEntry, HubType
+from ledfx.devices import Device
 from ledfx.devices.addresses import address_text, look_up
 from ledfx.devices.hue import HueDevice
 from ledfx.devices.output_supervisor import OutputNotReady
+from ledfx.errors import Conflict, InUse, Invalid, NeedsPairing, NotFound, NotReady
 from ledfx.hue_bridge import BridgeIdentity, HubTrouble, identity_at, takes_login
+from ledfx.ids import IdKind, new_id
 from ledfx.loop_thread import assert_loop_thread, start_on_loop
-from ledfx.names import name_and_id
+from ledfx.names import NAME_IN_BODY, ensure_unique_name, first_free_name, name_and_id
 from ledfx.trouble import Trouble, TroubleCode, trouble_after_failure
 from ledfx.utils import is_this_computer
 
@@ -34,11 +41,56 @@ _MOST_ADDRESSES = 4
 _CONNECT_S = 5.0
 
 
+@dataclass(frozen=True)
+class HubKind:
+    """What people read about hubs of one type."""
+
+    name: str
+    # What to call one in a sentence.
+    word: str
+    # What people get from it, in one sentence.
+    summary: str
+    # What to say, and to do, when it has no devices to offer.
+    nothing_behind: str
+
+
+HUB_KINDS: Mapping[HubType, HubKind] = {
+    "hue": HubKind(
+        name=HUB_NAMES["hue"],
+        word="bridge",
+        summary="Lights up the lamps of your Philips Hue entertainment areas.",
+        nothing_behind="This bridge has no entertainment area. Make one in the Hue"
+        " app, under Settings, Entertainment areas.",
+    ),
+    "openrgb": HubKind(
+        name=HUB_NAMES["openrgb"],
+        word="server",
+        summary="Lights up the RGB parts of a computer that runs OpenRGB.",
+        nothing_behind="OpenRGB has found no devices on this computer. Look for them"
+        " in OpenRGB first.",
+    ),
+}
+
+
+@dataclass(frozen=True)
+class _Answer:
+    """How a hub was when it was last asked."""
+
+    hub: HubEntry
+    trouble: Trouble | None
+
+
 class HubManager:
+    """An entry in the config never gets another address, port, login or bridge: a
+    new entry with the same id takes its place. So who has waited sees whether the
+    hub is still the one that it was (_has, _ensure_still), and an answer never
+    counts for another."""
+
     def __init__(self, ledfx: "LedFxCore") -> None:
         self._ledfx = ledfx
-        # By the hub's id. A hub that is not in it was not asked yet.
-        self._troubles: dict[str, Trouble | None] = {}
+        # By the hub's id.
+        self._answers: dict[str, _Answer] = {}
+        self._is_started = False
         # The hubs that are looked for at another address now, or were just now.
         self._looked_for: set[str] = set()
         self._told_new_certificate: set[str] = set()
@@ -46,6 +98,7 @@ class HubManager:
     def start(self) -> None:
         """Ask the hubs whether they are there, now and once a minute. Loop only."""
         assert_loop_thread(self._ledfx.loop)
+        self._is_started = True
         # First, so that an error in one check doesn't end them all.
         self._ledfx.loop.call_later(SECONDS_BETWEEN_CHECKS, self.start)
         if self._ledfx.config.hubs:
@@ -55,16 +108,211 @@ class HubManager:
         """Ask every hub whether it is there. Loop only."""
         assert_loop_thread(self._ledfx.loop)
         hubs = list(self._ledfx.config.hubs)
-        self._troubles = {
-            hub.id: self._troubles[hub.id] for hub in hubs if hub.id in self._troubles
-        }
+        ids = {hub.id for hub in hubs}
+        self._answers = {id: self._answers[id] for id in self._answers.keys() & ids}
         await asyncio.gather(*(self._check(hub) for hub in hubs))
+
+    def check_changed(self) -> None:
+        """Ask the hubs that are new, or have another address or login than when they
+        were asked. Loop only."""
+        assert_loop_thread(self._ledfx.loop)
+        if not self._is_started:
+            return
+        for hub in self._ledfx.config.hubs:
+            if self._answer_of(hub.id) is None:
+                start_on_loop(self._ledfx.loop, self._check(hub))
 
     def trouble_of(self, hub_id: str) -> Trouble | None:
         """Why a hub can't be used, or None when all is well or nothing is known
         yet. Loop only."""
         assert_loop_thread(self._ledfx.loop)
-        return self._troubles.get(hub_id)
+        answer = self._answer_of(hub_id)
+        return None if answer is None else answer.trouble
+
+    def is_online(self, hub_id: str) -> bool:
+        """Whether the hub was there, and usable, when it was last asked. Loop
+        only."""
+        assert_loop_thread(self._ledfx.loop)
+        answer = self._answer_of(hub_id)
+        return answer is not None and answer.trouble is None
+
+    def all(self) -> list[HubEntry]:
+        """Loop only."""
+        assert_loop_thread(self._ledfx.loop)
+        return list(self._ledfx.config.hubs)
+
+    def get_or_raise(self, hub_id: str) -> HubEntry:
+        """Loop only."""
+        assert_loop_thread(self._ledfx.loop)
+        for hub in self._ledfx.config.hubs:
+            if hub.id == hub_id:
+                return hub
+        raise NotFound("Hub", hub_id)
+
+    def device_ids_behind(self, hub_id: str) -> list[str]:
+        """Also those that LedFx could not load. Loop only."""
+        assert_loop_thread(self._ledfx.loop)
+        return [e.id for e in self._ledfx.config.devices if e.hub_id == hub_id]
+
+    # ---- changes that a client asks for ----
+    async def add_server(self, address: str, port: int, name: str | None) -> HubEntry:
+        """Add an OpenRGB server, also one that does not answer. Raises InUse when
+        LedFx has it, or the name. Loop only."""
+        assert_loop_thread(self._ledfx.loop)
+        self._refuse_known_server(address, port)
+        names = {hub.id: hub.name for hub in self._ledfx.config.hubs}
+        if name is None:
+            name = first_free_name(HUB_NAMES["openrgb"], names.values())
+        ensure_unique_name("hub", name, names, loc=NAME_IN_BODY)
+        hub = HubEntry(
+            id=new_id(IdKind.HUB, taken=names),
+            type="openrgb",
+            name=name,
+            address=address,
+            port=port,
+            login=None,
+        )
+        self._ledfx.config.hubs.append(hub)
+        self._changed()
+        await self._check(hub)
+        return self._as_it_is_now(hub)
+
+    async def change(
+        self, hub_id: str, *, name: str | None, address: str, port: int
+    ) -> HubEntry:
+        """Give a hub another name, address or port: all of it or nothing. Every
+        device behind it goes along. A Hue bridge has to be the same one: raises
+        NeedsPairing for another, whose login LedFx does not have, NotReady when
+        nobody answers there, and Conflict when the hub was changed meanwhile. Loop
+        only."""
+        assert_loop_thread(self._ledfx.loop)
+        hub = self.get_or_raise(hub_id)
+        is_elsewhere = (address, port) != (hub.address, hub.port)
+        certificate = ""
+        if is_elsewhere and hub.type == "hue":
+            if port != hub.port:
+                raise Invalid("A Hue bridge has no other port", loc=("body", "port"))
+            certificate = await self._certificate_of_same(hub, address)
+            self._ensure_still(hub)
+        if name is not None:
+            names = {other.id: other.name for other in self._ledfx.config.hubs}
+            ensure_unique_name("hub", name, names, hub_id, loc=NAME_IN_BODY)
+        if is_elsewhere and hub.type == "openrgb":
+            self._refuse_known_server(address, port, moving=hub)
+        if name is not None:
+            hub.name = name
+        if is_elsewhere:
+            if hub.type == "hue":
+                hub = self._move(hub, address, certificate)
+            else:
+                hub = self._move_server(hub, address, port)
+        self._changed()
+        if is_elsewhere:
+            await self._check(hub)
+        return self._as_it_is_now(hub)
+
+    def _as_it_is_now(self, hub: HubEntry) -> HubEntry:
+        """Somebody else can have changed it during a wait, and what LedFx knows of a
+        hub is of its present entry."""
+        for own in self._ledfx.config.hubs:
+            if own.id == hub.id:
+                return own
+        return hub
+
+    def remove(self, hub_id: str, *, with_devices: bool) -> None:
+        """Forget a hub, and its login. Raises InUse while a device is behind it,
+        unless those are to go too. Loop only."""
+        assert_loop_thread(self._ledfx.loop)
+        hub = self.get_or_raise(hub_id)
+        behind = self.device_ids_behind(hub_id)
+        if behind and not with_devices:
+            raise InUse(
+                f'"{hub.name}" still has devices: remove them first, or with it',
+                "device",
+                behind[0],
+            )
+        for device_id in behind:
+            # One can have gone with the one before it.
+            if device_id in self.device_ids_behind(hub_id):
+                self._ledfx.virtuals.remove_device(DeviceIdStr(device_id))
+        self._ledfx.config_store.drop_unused_hubs([hub_id])
+        self._ledfx.derived_changes.look_soon()
+
+    @contextmanager
+    def dropping_those_left_empty(self) -> Iterator[None]:
+        """For v1, which knows no hubs: one goes with the last device that is
+        removed inside this. Nobody could remove it, or its login, there. Loop
+        only."""
+        assert_loop_thread(self._ledfx.loop)
+        in_use = {e.hub_id for e in self._ledfx.config.devices if e.hub_id is not None}
+        try:
+            yield
+        finally:
+            self._ledfx.config_store.drop_unused_hubs(in_use)
+            self._ledfx.derived_changes.look_soon()
+
+    def _refuse_known_server(
+        self, address: str, port: int, *, moving: HubEntry | None = None
+    ) -> None:
+        for hub in self._ledfx.config.hubs:
+            if hub is moving or (hub.type, hub.port) != ("openrgb", port):
+                continue
+            if self._is_at_place(hub, address):
+                raise InUse(
+                    f'"{hub.name}" is at this address and port',
+                    "hub",
+                    hub.id,
+                    loc=("body", "address"),
+                )
+
+    async def _certificate_of_same(self, hub: HubEntry, address: str) -> str:
+        """The certificate of hub's bridge, once it has answered at address."""
+        pair_again = NeedsPairing(
+            f"LedFx can't tell that this is the same bridge: pair with the one at"
+            f" {address}"
+        )
+        if hub.bridge_id is None or hub.certificate is None:
+            raise pair_again
+        try:
+            found = await identity_at(await _looked_up(address), hub.port)
+        except HubTrouble as trouble:
+            if trouble.code is TroubleCode.NOT_THIS_SERVICE:
+                raise pair_again from trouble
+            raise NotReady(trouble.reason) from trouble
+        if found != BridgeIdentity(hub.bridge_id, hub.certificate):
+            raise pair_again
+        return hub.certificate
+
+    def _move_server(self, hub: HubEntry, address: str, port: int) -> HubEntry:
+        hub = self._replace(hub, address=address, port=port)
+        for device in self._devices_behind(hub):
+            device.update_config({"ip_address": address, "port": port}, runtime=True)
+        return hub
+
+    def _replace(self, hub: HubEntry, **changes: object) -> HubEntry:
+        now = hub.model_copy(update=changes)
+        self._ledfx.config.hubs = [
+            now if own is hub else own for own in self._ledfx.config.hubs
+        ]
+        return now
+
+    def _ensure_still(self, hub: HubEntry) -> None:
+        """After a wait: raises NotReady when what runs has no say any more, NotFound
+        when hub is gone, and Conflict when it is another by now."""
+        if self._ledfx.stopping or self._ledfx.config_store.replaced:
+            raise NotReady("LedFx is restarting")
+        if self.get_or_raise(hub.id) is not hub:
+            raise Conflict(f'"{hub.name}" was changed meanwhile: try again')
+
+    def _changed(self) -> None:
+        """A client may show something else now."""
+        self._ledfx.config_store.request_save()
+        self._ledfx.derived_changes.look_soon()
+
+    def _devices_behind(self, hub: HubEntry) -> list[Device]:
+        """Those that are loaded."""
+        devices = [self._ledfx.devices.get(i) for i in self.device_ids_behind(hub.id)]
+        return [device for device in devices if device is not None]
 
     def at(self, hub_type: HubType, address: IPv4Address, port: int) -> list[HubEntry]:
         """The hubs of this type at an address and port, where a bridge or server
@@ -72,18 +320,18 @@ class HubManager:
         hubs. One that is stored by its host name is there when a device behind
         it has looked the name up. Loop only."""
         assert_loop_thread(self._ledfx.loop)
-        # Its addresses are all one place.
-        is_here = _is_here(str(address))
         return [
             hub
             for hub in self._ledfx.config.hubs
-            if hub.type == hub_type
-            and hub.port == port
-            and any(
-                place == str(address) or (is_here and _is_here(place))
-                for place in self._places(hub)
-            )
+            if (hub.type, hub.port) == (hub_type, port)
+            and self._is_at_place(hub, str(address))
         ]
+
+    def _is_at_place(self, hub: HubEntry, host: str) -> bool:
+        """Whether hub is stored by host, or known to be there. The addresses of this
+        computer are all one place."""
+        places = self._places(hub)
+        return host in places or (_is_here(host) and any(map(_is_here, places)))
 
     def bridge_announced(
         self, bridge_id: str, addresses: Sequence[IPv4Address]
@@ -106,29 +354,24 @@ class HubManager:
 
     # ---- one hub ----
     async def _check(self, hub: HubEntry) -> None:
-        address = hub.address
         try:
             await self._ask(hub)
         except HubTrouble as trouble:
-            before = self._troubles.get(hub.id)
+            before = self.trouble_of(hub.id)
             now = trouble_after_failure(before, trouble.reason, trouble.code)
         else:
             now = None
-        if self._has(hub) and hub.address == address:
-            self._troubles[hub.id] = now
+        if self._has(hub):
+            self._answers[hub.id] = _Answer(hub, now)
+            self._ledfx.derived_changes.look_soon()
 
     async def _ask(self, hub: HubEntry) -> None:
         """Raises HubTrouble when the hub can't be used."""
-        try:
-            address = address_text(await look_up(hub.address))
-        except OutputNotReady as error:
-            raise HubTrouble(
-                "Its address could not be found", TroubleCode.UNKNOWN_HOST
-            ) from error
+        address = await _looked_up(hub.address)
         if hub.type == "openrgb":
             await _connect(address, hub.port)
             return
-        stored_address, login = hub.address, hub.login
+        login = hub.login
         identity = await identity_at(address, hub.port)
         if hub.bridge_id not in (None, identity.bridge_id):
             raise HubTrouble(
@@ -154,9 +397,8 @@ class HubManager:
             raise HubTrouble(
                 "It no longer accepts LedFx: pair it again", TroubleCode.WRONG_LOGIN
             )
-        unchanged = (hub.address, hub.login) == (stored_address, login)
         is_new = None in (hub.bridge_id, hub.certificate)
-        if is_new and unchanged and self._has(hub):
+        if is_new and self._has(hub):
             # Only now: a bridge that doesn't know the login may be another one,
             # and the login must never follow that one.
             hub.bridge_id = identity.bridge_id
@@ -173,15 +415,14 @@ class HubManager:
             )
 
     async def _look_for(self, hub: HubEntry, addresses: Sequence[str]) -> None:
-        before = hub.address
         try:
             # Now, as the bridge can have moved since the last time.
             await self._check(hub)
-            if self._troubles.get(hub.id) is None:
+            if self.trouble_of(hub.id) is None:
                 return
             for there in addresses:
                 is_there = await self._is_at(hub, there)
-                if hub.address != before or not self._has(hub):
+                if not self._has(hub):
                     return
                 if is_there:
                     self._move(hub, there, hub.certificate or "")
@@ -205,7 +446,7 @@ class HubManager:
             return False
         return identity == BridgeIdentity(hub.bridge_id or "", hub.certificate or "")
 
-    def _move(self, hub: HubEntry, address: str, certificate: str) -> None:
+    def _move(self, hub: HubEntry, address: str, certificate: str) -> HubEntry:
         """The hub is at address now, with every device behind it. Whoever was
         there just now can pass a bridge's answers on, and stop doing so later: so
         from now on every request asks for the certificate."""
@@ -215,14 +456,13 @@ class HubManager:
             hub.address,
             address,
         )
-        hub.address = address
-        hub.found_at = address
-        self._troubles[hub.id] = None
-        self._ledfx.config_store.request_save()
-        for entry in list(self._ledfx.config.devices):
-            device = self._ledfx.devices.get(entry.id)
-            if entry.hub_id == hub.id and isinstance(device, HueDevice):
+        hub = self._replace(hub, address=address, found_at=address)
+        self._answers[hub.id] = _Answer(hub, None)
+        for device in self._devices_behind(hub):
+            if isinstance(device, HueDevice):
                 device.bridge_moved(address, certificate)
+        self._changed()
+        return hub
 
     def _has(self, hub: HubEntry) -> bool:
         """Whether hub is still one of LedFx's: a wait may lie in between. None is
@@ -233,19 +473,21 @@ class HubManager:
             and any(own is hub for own in self._ledfx.config.hubs)
         )
 
+    def _answer_of(self, hub_id: str) -> _Answer | None:
+        """None when hub was not asked yet, or is another since."""
+        answer = self._answers.get(hub_id)
+        if answer is None or all(
+            own is not answer.hub for own in self._ledfx.config.hubs
+        ):
+            return None
+        return answer
+
     def _places(self, hub: HubEntry) -> set[str]:
         """What it is stored by, and what its devices looked that up as."""
-        devices = self._ledfx.devices
-        behind = [
-            devices.get(entry.id)
-            for entry in self._ledfx.config.devices
-            if entry.hub_id == hub.id
-        ]
         return {hub.address} | {
             str(address)
-            for device in behind
-            if device is not None
-            for address in devices.destinations_of(device)
+            for device in self._devices_behind(hub)
+            for address in self._ledfx.devices.destinations_of(device)
         }
 
 
@@ -258,6 +500,15 @@ def _is_here(host: str) -> bool:
         return is_this_computer(IPv4Address(host))
     except ValueError:  # a name
         return False
+
+
+async def _looked_up(host: str) -> str:
+    try:
+        return address_text(await look_up(host))
+    except OutputNotReady as error:
+        raise HubTrouble(
+            "Its address could not be found", TroubleCode.UNKNOWN_HOST
+        ) from error
 
 
 async def _connect(address: str, port: int) -> None:

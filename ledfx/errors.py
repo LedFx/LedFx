@@ -10,8 +10,8 @@ if TYPE_CHECKING:
     from ledfx.core import LedFxCore
 
 
-# People call a virtual a light, a venue its pads, and an asset a picture. v2 says
-# so to them; v1 and the log don't.
+# People call a virtual a light, a venue its pads, an asset a picture, and a hub what
+# it is. v2 says so to them; v1 and the log don't.
 _FOR_PEOPLE = {
     "virtual": "light",
     "Virtual": "Light",
@@ -19,6 +19,8 @@ _FOR_PEOPLE = {
     "Venue": "Set of pads",
     "Asset": "Picture",
     "Built-in asset": "Built-in picture",
+    "hub": "bridge or server",
+    "Hub": "Bridge or server",
 }
 
 

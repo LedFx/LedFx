@@ -78,6 +78,26 @@ Devices:
 | `POST /devices/{device_id}/ping` | Ping a device four times |
 | `PUT`, `DELETE /devices/{device_id}/test-pattern` | Light pixels of a device to find out where they are (`{"parts": [{"start": 0, "end": 4, "color": "red"}], "duration_s": 60}`), or end that |
 
+Hubs, the bridges and servers that devices are behind:
+
+| Method and path | What it does |
+|---|---|
+| `GET /hubs`, `GET /hubs/{hub_id}` | List them, or read one: a Philips Hue bridge or an OpenRGB server, its address, whether it is online and why not, and its devices |
+| `POST /hubs` | Add an OpenRGB server (`{"type": "openrgb", "address": "192.0.2.20"}`), also one that doesn't answer |
+| `PATCH /hubs/{hub_id}` | Change its name, address or port, for all of its devices |
+| `DELETE /hubs/{hub_id}` | Remove it, and its login. With `with_devices=true` its devices go too; without, a hub with devices is a 409 |
+
+- LedFx asks each hub once a minute whether it is there. `online` false with
+  `trouble` null means that it is still connecting.
+- No answer has the login of a bridge. `needs_pairing` is true when the bridge
+  doesn't know LedFx, or no longer.
+- A Hue bridge moves to a new address only when LedFx finds the same bridge there.
+  Another one is a 409 (`urn:ledfx:problem:needs-pairing`), and gets no login.
+- A hub stays when its last device is deleted here. In v1, which shows no hubs, it
+  goes with that device.
+- Tried with [diyHue](https://github.com/diyhue/diyHue), not yet with a real Hue
+  bridge.
+
 Venues:
 
 | Method and path | What it does |
@@ -458,6 +478,11 @@ Settings schemas, for making forms:
   `gradient`, `track_text` and `album_art`. `effect_type` is the effect that LedFx
   starts to show the text or the cover, whose presets `preset_id` takes.
   `uses_rows` says that it is made for a matrix, as for an effect.
+- A `hub` is a type of bridge or server that devices are behind, and a device type
+  has its type in `hub_type`. `word` is what to call one in a sentence, and
+  `nothing_behind` what to say when it has no devices to offer. `can_add` is false
+  for a Hue bridge, which LedFx has to be paired with. `changeable` names what
+  `PATCH` takes.
 - An `audio_server` is a type of server that LedFx can take its audio from:
   `sendspin` or `snapcast`. Its `schema` is what `POST /sendspin-servers` or
   `POST /snapcast-servers` takes, and `changeable` names what `PATCH` takes.

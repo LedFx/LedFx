@@ -37,6 +37,10 @@ STOPPING = ["shut_down", "restart"]
 # has them, with a stand-in for the web.
 DOWNLOADING = ["refresh_cached_image"]
 
+# This connects to any address that schemathesis makes up. test_hubs_routes.py has
+# it, with servers of its own.
+CONNECTING = ["add_hub"]
+
 # aiohttp refuses a longer URL before any route sees it. A src may have 2048
 # characters, for the long URLs there are; those are ASCII, and schemathesis
 # also tries characters that take twelve in a URL.
@@ -89,7 +93,7 @@ def live_v2_schema(base_url: str) -> schemathesis.BaseSchema:
 # Lazy: the spec is fetched when the test runs, not at collection. The exclusion
 # belongs here: this schema's filters replace those of the fixture's.
 schema = schemathesis.pytest.from_fixture("live_v2_schema").exclude(
-    operation_id=[*RESTARTING, *STOPPING, *DOWNLOADING]
+    operation_id=[*RESTARTING, *STOPPING, *DOWNLOADING, *CONNECTING]
 )
 
 

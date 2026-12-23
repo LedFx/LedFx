@@ -58,6 +58,8 @@ SHOWS: Mapping[str, Resource] = {
     "/found": Resource.FOUND,
     "/gradients": Resource.GRADIENT,
     "/gradients/{gradient_id}": Resource.GRADIENT,
+    "/hubs": Resource.HUB,
+    "/hubs/{hub_id}": Resource.HUB,
     "/integrations": Resource.INTEGRATION,
     "/integrations/{integration_id}": Resource.INTEGRATION,
     "/integrations/{integration_id}/listeners": Resource.INTEGRATION,
@@ -164,6 +166,7 @@ MIXER = "/integrations/int_m1xer00000"
 MATRIX_MAPPING = "dmx_0000000001"
 WAVE = "eff_0000000001"
 DRAFT = "drf_0000000001"
+SERVER = "hub_server0000"
 NOTHING: Json = {"version": 1, "nodes": [], "output": None}
 
 # One for each route that is not a GET.
@@ -226,6 +229,10 @@ CALLS: Mapping[str, Call] = {
         "/effects/texter2d/presets/title"
     ),
     "PATCH /found/{key}": Call("/found/wled_aabbccddeeff", {"ignored": True}),
+    # Nothing listens at these ports, which a server may be added for.
+    "POST /hubs": Call("/hubs", {"type": "openrgb", "address": "127.0.0.1", "port": 2}),
+    "PATCH /hubs/{hub_id}": Call(f"/hubs/{SERVER}", {"name": "Tower"}),
+    "DELETE /hubs/{hub_id}": Call(f"/hubs/{SERVER}"),
     "POST /integrations": Call(
         "/integrations", {"type": "spotify", "config": {"name": "Songs"}}
     ),
@@ -442,6 +449,15 @@ def test_every_route_has_its_place_here() -> None:
 
 
 CONFIG: dict[str, object] = {
+    "hubs": [
+        {
+            "id": SERVER,
+            "type": "openrgb",
+            "name": "OpenRGB server",
+            "address": "127.0.0.1",
+            "port": 1,
+        }
+    ],
     "devices": [
         {
             "id": IDS.strip,
@@ -611,6 +627,7 @@ async def _shown(client: Client) -> Shown:
     ids = {
         Resource.VIRTUAL: ("{virtual_id}", core.virtuals.ids()),
         Resource.DEVICE: ("{device_id}", list(core.devices)),
+        Resource.HUB: ("{hub_id}", [hub.id for hub in core.hubs.all()]),
         Resource.PRESET: ("{effect_type}", ["rainbow", "single_color", "texter2d"]),
         Resource.PLAYLIST: ("{playlist_id}", core.playlists.ids()),
         Resource.SCENE: ("{scene_id}", core.scenes.ids()),

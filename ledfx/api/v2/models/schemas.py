@@ -10,7 +10,7 @@ keys.
 """
 
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from functools import cache
 from typing import Annotated, Literal, Required
 
@@ -36,6 +36,7 @@ from ledfx.api.v2.models.discovery import (
     SEARCH_BODIES,
     IntegrationSearch,
 )
+from ledfx.api.v2.models.hubs import HueBridgeSettings, OpenRGBServerSettings
 from ledfx.api.v2.models.jobs import discoverable_types
 from ledfx.api.v2.models.now_playing import (
     NowPlayingAlbumArtUpdate,
@@ -55,6 +56,7 @@ from ledfx.api.v2.models.snapcast_servers import (
 from ledfx.configuration.fields import InForms, in_forms, secret_fields
 from ledfx.configuration.models import (
     RESTART_FIELDS,
+    HubType,
     LedFxConfig,
     NowPlayingConfig,
     SilenceSceneConfig,
@@ -71,6 +73,7 @@ from ledfx.configuration.schema import (
 from ledfx.devices import Device
 from ledfx.effects import Effect, EffectRegistry
 from ledfx.errors import NotFound
+from ledfx.hubs import HUB_KINDS
 from ledfx.integrations import Integration
 from ledfx.now_playing_references import (
     ALBUM_ART_EFFECT_TYPE,
@@ -81,7 +84,7 @@ from ledfx.utils import BaseRegistry, RegistryObject
 
 _LOGGER = logging.getLogger(__name__)
 
-SchemaKind = Literal[PluginKind, "audio_server", "now_playing", "config"]
+SchemaKind = Literal[PluginKind, "hub", "audio_server", "now_playing", "config"]
 
 # An effect stores in "advanced" whether the UI showed its advanced settings.
 _UI_STATE_KEYS = ("advanced",)
@@ -404,6 +407,10 @@ class DeviceSchema(_SettingsSchema):
         description="Settings to ask for when adding a device: they only count "
         "then. The config of a device that a search found leaves them out."
     )
+    hub_type: HubType | None = Field(
+        description="The type of the bridge or server that these devices are "
+        "behind. Null for a device that LedFx reaches by itself."
+    )
 
     @classmethod
     def of(cls, type_id: str, device: type[Device]) -> "DeviceSchema":
@@ -422,6 +429,7 @@ class DeviceSchema(_SettingsSchema):
             found_by_itself=device.FINDER is not None,
             has_to_be_on=None if device.FINDER is None else device.FINDER.has_to_be_on,
             ask_when_adding=list(device.ONLY_COUNT_WHEN_ADDED),
+            hub_type=_HUB_TYPES.get(type_id),
             schema=_schema_of_settings("device", type_id, model),
         )
 
@@ -462,6 +470,50 @@ class IntegrationSchema(_SettingsSchema):
             secret=sorted(secret_fields(model)),
             schema=_schema_of_settings("integration", type_id, model),
         )
+
+
+class HubSchema(_SettingsSchema):
+    """What people enter for a bridge or a server that devices are behind."""
+
+    kind: Literal["hub"]
+    type: HubType
+    name: str = Field(description="What people call it")
+    word: str = Field(description="What to call one in a sentence: bridge or server")
+    summary: str = Field(description="What people get from it, in one sentence")
+    nothing_behind: str = Field(
+        description="What to say when it has no devices to add, for people"
+    )
+    can_add: bool = Field(
+        description="Whether POST /hubs takes one. False for one that LedFx has to "
+        "be paired with."
+    )
+    advanced: _AdvancedSettings
+    changeable: list[str] = Field(description="Settings that PATCH /hubs takes")
+
+    @classmethod
+    def of(cls, type_id: HubType) -> "HubSchema":
+        kind = HUB_KINDS[type_id]
+        settings = _HUB_SETTINGS[type_id]
+        return cls(
+            kind="hub",
+            type=type_id,
+            name=kind.name,
+            word=kind.word,
+            summary=kind.summary,
+            nothing_behind=kind.nothing_behind,
+            can_add=type_id == "openrgb",
+            advanced=["port"] if "port" in settings.model_fields else [],
+            changeable=list(settings.model_fields),
+            schema=schema_of(settings),
+        )
+
+
+_HUB_SETTINGS: Mapping[HubType, type[BaseModel]] = {
+    "hue": HueBridgeSettings,
+    "openrgb": OpenRGBServerSettings,
+}
+# By the type of the device, which is that of its hub.
+_HUB_TYPES: Mapping[str, HubType] = {type_id: type_id for type_id in _HUB_SETTINGS}
 
 
 class AudioServerSchema(_SettingsSchema):
@@ -557,6 +609,7 @@ SettingsSchema = Annotated[
     EffectSchema
     | DeviceSchema
     | IntegrationSchema
+    | HubSchema
     | AudioServerSchema
     | NowPlayingSchema
     | ConfigSchema,
@@ -666,6 +719,8 @@ def schemas_of(kind: SchemaKind, effects: EffectRegistry) -> list[SettingsSchema
             return _plugin_schemas(Device, DeviceSchema.of)
         case "integration":
             return _plugin_schemas(Integration, IntegrationSchema.of)
+        case "hub":
+            return [HubSchema.of(type_id) for type_id in _HUB_SETTINGS]
         case "audio_server":
             return _audio_server_schemas()
         case "now_playing":
@@ -679,6 +734,7 @@ def all_schemas(effects: EffectRegistry) -> list[SettingsSchema]:
         *schemas_of("effect", effects),
         *schemas_of("device", effects),
         *schemas_of("integration", effects),
+        *schemas_of("hub", effects),
         *schemas_of("audio_server", effects),
         *schemas_of("now_playing", effects),
         *schemas_of("config", effects),

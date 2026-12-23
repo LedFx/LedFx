@@ -91,6 +91,9 @@ def fake_ledfx(config: dict[str, object] | None = None) -> MagicMock:
     ledfx.config_store.remove_device.side_effect = partial(
         ConfigStore.remove_device, ledfx.config_store
     )
+    ledfx.config_store.drop_unused_hubs.side_effect = partial(
+        ConfigStore.drop_unused_hubs, ledfx.config_store
+    )
     ledfx.config_store.add_virtual.side_effect = partial(
         ConfigStore.add_virtual, ledfx.config_store
     )

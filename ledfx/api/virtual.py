@@ -172,5 +172,6 @@ class VirtualEndpoint(RestEndpoint):
         if self._ledfx.virtuals.get(virtual_id) is None:
             return await self.invalid_request(f"Virtual with ID {virtual_id} not found")
 
-        self._ledfx.virtuals.remove(VirtualIdStr(virtual_id))
+        with self._ledfx.hubs.dropping_those_left_empty():
+            self._ledfx.virtuals.remove(VirtualIdStr(virtual_id))
         return await self.request_success()

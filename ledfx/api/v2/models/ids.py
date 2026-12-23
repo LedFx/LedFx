@@ -42,6 +42,7 @@ DeviceIdParam = Annotated[
     JsonExtra({X_ENUM_SOURCE: "devices"}),
     StringConstraints(pattern=id_pattern(IdKind.DEVICE)),
 ]
+HubIdParam = Annotated[str, StringConstraints(pattern=id_pattern(IdKind.HUB))]
 # Where a virtual's segment takes its pixels from: a device, or "gap". It may
 # also be the old id of a device that was gone before the ids changed, on a
 # segment that stays as it is. The VirtualManager refuses any other.

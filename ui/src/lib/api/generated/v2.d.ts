@@ -1113,6 +1113,61 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/hubs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the bridges and servers that devices are behind.
+         * @description No answer has the login of a bridge.
+         */
+        get: operations["list_hubs"];
+        put?: never;
+        /**
+         * Add an OpenRGB server.
+         * @description One that does not answer is added too: it is offline, and trouble says why.
+         *     The answer can take some seconds then. A server at the same address and port,
+         *     or with the same name, is a 409 that names it.
+         */
+        post: operations["add_hub"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/hubs/{hub_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get a bridge or a server. */
+        get: operations["get_hub"];
+        put?: never;
+        post?: never;
+        /**
+         * Remove a bridge or a server, and its login.
+         * @description While devices are behind it that is a 409 that names one, unless with_devices
+         *     is true: they go first then, as DELETE /devices/{device_id} removes them.
+         */
+        delete: operations["remove_hub"];
+        options?: never;
+        head?: never;
+        /**
+         * Change a hub's name, address or port, for all devices behind it.
+         * @description Only the fields sent change, all of them or none. LedFx looks for a Hue
+         *     bridge at its new address first: another bridge there is a 409 of the type
+         *     needs-pairing, as LedFx has no login for it, and no answer is a 503. An
+         *     OpenRGB server need not answer. The port of a Hue bridge can't change.
+         */
+        patch: operations["update_hub"];
+        trace?: never;
+    };
     "/api/v2/image-cache": {
         parameters: {
             query?: never;
@@ -8015,6 +8070,11 @@ export interface components {
              * @description Settings not to show.
              */
             hidden: string[];
+            /**
+             * Hub Type
+             * @description The type of the bridge or server that these devices are behind. Null for a device that LedFx reaches by itself.
+             */
+            hub_type: ("hue" | "openrgb") | null;
             /**
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
@@ -17299,6 +17359,152 @@ export interface components {
             start: number;
         };
         /**
+         * Hub
+         * @description A bridge or a server with devices behind it: a Philips Hue bridge, an OpenRGB
+         *     server. It has the address, and for a bridge the login, of all its devices.
+         */
+        Hub: {
+            /** Address */
+            address: string;
+            /**
+             * Device Ids
+             * @description The devices behind it, with those that LedFx could not load
+             */
+            device_ids: string[];
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /**
+             * Needs Pairing
+             * @description Whether a new pairing ends its trouble: the bridge does not know LedFx, or no longer
+             */
+            needs_pairing: boolean;
+            /**
+             * Online
+             * @description Whether it was there, and let LedFx in, when LedFx last asked: once a minute, and after each change. False with trouble null means that LedFx is still connecting.
+             */
+            online: boolean;
+            /** Port */
+            port: number;
+            /** @description Why LedFx can't use it, and since when. Null when online is true */
+            trouble: components["schemas"]["Trouble"] | null;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "hue" | "openrgb";
+        };
+        /**
+         * HubCreate
+         * @description POST /hubs. LedFx makes the id.
+         */
+        HubCreate: {
+            /**
+             * Address
+             * @description Its IPv4 address or host name, without a port
+             * @example 192.0.2.20
+             */
+            address: string;
+            /**
+             * Name
+             * @description Left out, LedFx picks one
+             */
+            name?: string;
+            /** Port */
+            port?: number;
+            /**
+             * Type
+             * @constant
+             */
+            type: "openrgb";
+        };
+        /**
+         * HubSchema
+         * @description What people enter for a bridge or a server that devices are behind.
+         */
+        HubSchema: {
+            /**
+             * Advanced
+             * @description Settings to show only on request.
+             */
+            advanced: string[];
+            /**
+             * Can Add
+             * @description Whether POST /hubs takes one. False for one that LedFx has to be paired with.
+             */
+            can_add: boolean;
+            /**
+             * Changeable
+             * @description Settings that PATCH /hubs takes
+             */
+            changeable: string[];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "hub";
+            /**
+             * Name
+             * @description What people call it
+             */
+            name: string;
+            /**
+             * Nothing Behind
+             * @description What to say when it has no devices to add, for people
+             */
+            nothing_behind: string;
+            /** @description The settings, as JSON Schema (draft 2020-12). */
+            schema: components["schemas"]["ObjectSchema"];
+            /**
+             * Summary
+             * @description What people get from it, in one sentence
+             */
+            summary: string;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "hue" | "openrgb";
+            /**
+             * Word
+             * @description What to call one in a sentence: bridge or server
+             */
+            word: string;
+        };
+        /**
+         * HubUpdate
+         * @description PATCH /hubs/{hub_id}: any of these.
+         */
+        HubUpdate: {
+            /**
+             * Address
+             * @description Its IPv4 address or host name, without a port
+             * @example 192.0.2.20
+             */
+            address: string;
+            /** Name */
+            name: string;
+            /** Port */
+            port: number;
+        };
+        /**
+         * HubUpdate
+         * @description PATCH /hubs/{hub_id}: any of these.
+         */
+        HubUpdatePartial: {
+            /**
+             * Address
+             * @description Its IPv4 address or host name, without a port
+             * @example 192.0.2.20
+             */
+            address?: string;
+            /** Name */
+            name?: string;
+            /** Port */
+            port?: number;
+        };
+        /**
          * ImageCacheState
          * @description What LedFx keeps of pictures: those from the web, and thumbnails. Over a
          *     limit, those that were not used for longest go.
@@ -25898,6 +26104,372 @@ export interface operations {
             };
         };
     };
+    list_hubs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Hub"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    add_hub: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HubCreate"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Hub"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Request Entity Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unsupported Media Type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_hub: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                hub_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Hub"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    remove_hub: {
+        parameters: {
+            query?: {
+                with_devices?: boolean;
+            };
+            header?: never;
+            path: {
+                hub_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unsupported Media Type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    update_hub: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                hub_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HubUpdatePartial"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Hub"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Request Entity Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unsupported Media Type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     get_image_cache: {
         parameters: {
             query?: never;
@@ -29988,7 +30560,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": (components["schemas"]["EffectSchema"] | components["schemas"]["DeviceSchema"] | components["schemas"]["IntegrationSchema"] | components["schemas"]["AudioServerSchema"] | components["schemas"]["NowPlayingSchema"] | components["schemas"]["ConfigSchema"])[];
+                    "application/json": (components["schemas"]["EffectSchema"] | components["schemas"]["DeviceSchema"] | components["schemas"]["IntegrationSchema"] | components["schemas"]["HubSchema"] | components["schemas"]["AudioServerSchema"] | components["schemas"]["NowPlayingSchema"] | components["schemas"]["ConfigSchema"])[];
                 };
             };
             /** @description Not Modified */
@@ -30023,7 +30595,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                kind: "effect" | "device" | "integration" | "audio_server" | "now_playing" | "config";
+                kind: "effect" | "device" | "integration" | "hub" | "audio_server" | "now_playing" | "config";
             };
             cookie?: never;
         };
@@ -30035,7 +30607,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": (components["schemas"]["EffectSchema"] | components["schemas"]["DeviceSchema"] | components["schemas"]["IntegrationSchema"] | components["schemas"]["AudioServerSchema"] | components["schemas"]["NowPlayingSchema"] | components["schemas"]["ConfigSchema"])[];
+                    "application/json": (components["schemas"]["EffectSchema"] | components["schemas"]["DeviceSchema"] | components["schemas"]["IntegrationSchema"] | components["schemas"]["HubSchema"] | components["schemas"]["AudioServerSchema"] | components["schemas"]["NowPlayingSchema"] | components["schemas"]["ConfigSchema"])[];
                 };
             };
             /** @description Not Modified */
@@ -30088,7 +30660,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                kind: "effect" | "device" | "integration" | "audio_server" | "now_playing" | "config";
+                kind: "effect" | "device" | "integration" | "hub" | "audio_server" | "now_playing" | "config";
                 type: string;
             };
             cookie?: never;
@@ -30101,7 +30673,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["EffectSchema"] | components["schemas"]["DeviceSchema"] | components["schemas"]["IntegrationSchema"] | components["schemas"]["AudioServerSchema"] | components["schemas"]["NowPlayingSchema"] | components["schemas"]["ConfigSchema"];
+                    "application/json": components["schemas"]["EffectSchema"] | components["schemas"]["DeviceSchema"] | components["schemas"]["IntegrationSchema"] | components["schemas"]["HubSchema"] | components["schemas"]["AudioServerSchema"] | components["schemas"]["NowPlayingSchema"] | components["schemas"]["ConfigSchema"];
                 };
             };
             /** @description Not Modified */

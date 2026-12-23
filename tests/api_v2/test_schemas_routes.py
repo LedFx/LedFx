@@ -32,6 +32,7 @@ from ledfx.api.v2.models.config import (
     MelbanksSettingsUpdate,
 )
 from ledfx.api.v2.models.discovery import SEARCH_BODIES
+from ledfx.api.v2.models.hubs import HueBridgeSettings, OpenRGBServerSettings
 from ledfx.api.v2.models.now_playing import (
     NowPlayingAlbumArtUpdate,
     NowPlayingGradientUpdate,
@@ -246,14 +247,14 @@ def _with_the_address_required(type_id: str, schema: dict[str, object]) -> objec
 
 
 async def test_every_schema_says_what_v1_says(v2_client: Client) -> None:
-    """But for MQTT's topic (test_mqtt_needs_a_topic), and the audio servers and now
+    """But for MQTT's topic (test_mqtt_needs_a_topic), and hubs, audio servers and now
     playing, which v1 has no schemas for. A keyword that SchemaNode doesn't have is a 500 here: add
     it."""
     v1 = build_schemas()
     listed = [
         item
         for item in await _get(v2_client, SCHEMAS)
-        if item["kind"] not in ("audio_server", "now_playing")
+        if item["kind"] not in ("hub", "audio_server", "now_playing")
     ]
     expected = {
         (kind, type_id): _as_v2_says(as_dict(entry)["schema"], _model(kind, type_id))
@@ -502,6 +503,8 @@ def _request_for(item: dict[str, object]) -> type[BaseModel]:
         return {"sendspin": SendspinServerCreate, "snapcast": SnapcastServerCreate}[
             type_id
         ]
+    if kind == "hub":
+        return {"hue": HueBridgeSettings, "openrgb": OpenRGBServerSettings}[type_id]
     if kind == "now_playing":
         return {
             "gradient": NowPlayingGradientUpdate,
@@ -897,6 +900,11 @@ async def test_other_kinds_say_what_a_form_needs(v2_client: Client) -> None:
         "found_by_itself": False,
         "has_to_be_on": None,
         "ask_when_adding": [],
+        "hub_type": None,
+    }
+    assert {t: d["hub_type"] for t, d in devices.items() if d["hub_type"]} == {
+        "hue": "hue",
+        "openrgb": "openrgb",
     }
     assert {type for type, item in devices.items() if item["found_by_itself"]} == {
         "hue",
@@ -937,6 +945,33 @@ async def test_other_kinds_say_what_a_form_needs(v2_client: Client) -> None:
         "virtuals": [],
         "core": sorted(RESTART_FIELDS),
     }
+
+
+async def test_a_hub_has_its_form_and_the_words_for_it(v2_client: Client) -> None:
+    listed = await _get(v2_client, f"{SCHEMAS}/hub")
+    settings = {
+        str(item["type"]): as_dict(as_dict(item.pop("schema"))["properties"])
+        for item in listed
+    }
+    assert {name: list(each) for name, each in settings.items()} == {
+        "hue": ["name", "address"],
+        "openrgb": ["name", "address", "port"],
+    }
+    assert as_dict(settings["openrgb"]["port"])["default"] == 6742
+    for each in settings.values():  # as PATCH takes it: a name can't be null
+        assert as_dict(each["name"])["type"] == "string"
+        assert "default" not in as_dict(each["name"])
+    assert [
+        (item["name"], item["word"], item["can_add"], item["advanced"])
+        for item in listed
+    ] == [
+        ("Philips Hue bridge", "bridge", False, []),
+        ("OpenRGB server", "server", True, ["port"]),
+    ]
+    assert [item["changeable"] for item in listed] == [
+        list(s) for s in settings.values()
+    ]
+    assert "entertainment area" in str(listed[0]["nothing_behind"])
 
 
 async def test_an_audio_server_has_the_form_that_adds_it(

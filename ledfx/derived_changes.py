@@ -1,6 +1,6 @@
 """Says when a value that LedFx works out from others has changed: whether a
-scene is active, which presets the lights show, and which virtuals are on a
-device.
+scene is active, which presets the lights show, which virtuals are on a device, and
+what LedFx knows of its bridges and servers.
 
 They follow the virtuals, which can change many times a second while somebody
 drags a slider. Most of those changes leave them as they are.
@@ -38,6 +38,7 @@ _CAUSES = (
 )
 _CAUSING_RESOURCES = (
     Resource.COLOR,
+    Resource.DEVICE,
     Resource.EFFECT_DEFINITION,
     Resource.GRADIENT,
     Resource.PRESET,
@@ -63,6 +64,7 @@ class DerivedChanges:
             Resource.SCENE: self._scenes,
             Resource.PRESET: self._presets,
             Resource.DEVICE: self._devices,
+            Resource.HUB: self._hubs,
         }
         self._watchers = dict.fromkeys(self._work_out, 0)
         # What the last look found, of what is watched.
@@ -73,8 +75,8 @@ class DerivedChanges:
 
     def watch(self, resources: Collection[Resource]) -> Callable[[], None]:
         """Say when a value of these resources changes from what it is now,
-        until the returned function is called. Others than scenes, presets and
-        devices have none."""
+        until the returned function is called. Others than scenes, presets,
+        devices and hubs have none."""
         assert_loop_thread(self._ledfx.loop)
         watched = [r for r in self._work_out if r in resources]
         # All of them first: if one fails, nothing is watched.
@@ -108,9 +110,16 @@ class DerivedChanges:
         before = self._known[resource]
         now = self._known[resource] = self._work_out[resource]()
         for id, value in now.items():
-            # A new one was said by whoever made it.
-            if id in before and before[id] != value:
+            # A new one was said by whoever made it. Not so a hub: v1 makes one
+            # with a device, and says nothing of it.
+            is_known = id in before or resource is Resource.HUB
+            if is_known and before.get(id) != value:
                 self._ledfx.events.fire_event(_DerivedChangedEvent(resource, id))
+        if resource is Resource.HUB:
+            for id in before.keys() - now.keys():
+                self._ledfx.events.fire_event(
+                    _DerivedChangedEvent(resource, id, "removed")
+                )
 
     def _look(self) -> None:
         self._timer = None
@@ -130,6 +139,14 @@ class DerivedChanges:
                 self._timer.cancel()
                 self._timer = None
 
+    def look_soon(self) -> None:
+        """Something may be different, and no event says so. Loop only."""
+        assert_loop_thread(self._ledfx.loop)
+        if self._known and self._timer is None:
+            self._timer = self._ledfx.loop.call_at(
+                self._looked_at + LOOK_EVERY_S, self._look
+            )
+
     def _may_have_changed(self, event: Event) -> None:
         if isinstance(event, _DerivedChangedEvent):
             return
@@ -138,10 +155,7 @@ class DerivedChanges:
             and event.resource not in _CAUSING_RESOURCES
         ):
             return
-        if self._timer is None:
-            self._timer = self._ledfx.loop.call_at(
-                self._looked_at + LOOK_EVERY_S, self._look
-            )
+        self.look_soon()
 
     def _scenes(self) -> _Values:
         """Whether each is active."""
@@ -180,3 +194,18 @@ class DerivedChanges:
                 if device_id in virtuals_on:
                     virtuals_on[device_id][virtual.id] = virtual.active
         return virtuals_on
+
+    def _hubs(self) -> _Values:
+        """All that v2 shows of each."""
+        hubs = self._ledfx.hubs
+        return {
+            hub.id: (
+                hub.name,
+                hub.address,
+                hub.port,
+                hubs.is_online(hub.id),
+                hubs.trouble_of(hub.id),
+                hubs.device_ids_behind(hub.id),
+            )
+            for hub in self._ledfx.config.hubs
+        }

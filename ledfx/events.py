@@ -718,6 +718,7 @@ class Resource(StrEnum):
 
     VIRTUAL = "virtual"
     DEVICE = "device"
+    HUB = "hub"
     SCENE = "scene"
     PRESET = "preset"
     PLAYLIST = "playlist"

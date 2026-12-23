@@ -119,6 +119,11 @@ def only_hub(core: MagicMock) -> HubEntry:
     return hub
 
 
+def change_hub(core: MagicMock, **changes: object) -> None:
+    """As LedFx does it: with a new entry."""
+    core.config.hubs = [only_hub(core).model_copy(update=changes)]
+
+
 async def settled() -> None:
     """Whatever an announcement has started is done."""
     for _ in range(20):
@@ -209,7 +214,7 @@ async def test_another_certificate_where_ledfx_followed_the_bridge_is_trouble(
 ) -> None:
     """Somebody can have passed on what the bridge answered, until now."""
     await hubs.check_all()
-    only_hub(core).found_at = OLD
+    change_hub(core, found_at=OLD)
     network.got_login.clear()
     network.bridges[OLD].certificate = "b" * 64
     await hubs.check_all()
@@ -220,7 +225,7 @@ async def test_another_certificate_where_ledfx_followed_the_bridge_is_trouble(
 async def test_a_bridge_without_a_login_says_so(
     core: MagicMock, network: Network, hubs: HubManager
 ) -> None:
-    only_hub(core).login = None
+    change_hub(core, login=None)
     await hubs.check_all()
     assert code_of(hubs) is TroubleCode.WRONG_LOGIN
     assert network.got_login == []
@@ -229,7 +234,7 @@ async def test_a_bridge_without_a_login_says_so(
 async def test_a_host_name_that_leads_nowhere(
     core: MagicMock, hubs: HubManager
 ) -> None:
-    only_hub(core).address = "gone.test"
+    change_hub(core, address="gone.test")
     await hubs.check_all()
     assert code_of(hubs) is TroubleCode.UNKNOWN_HOST
 
@@ -282,7 +287,7 @@ async def test_nothing_is_stored_in_an_imported_config(
 async def test_a_hub_that_gets_another_address_is_not_taken_for_the_old_bridge(
     core: MagicMock, network: Network, hubs: HubManager
 ) -> None:
-    network.meanwhile[OLD] = lambda: setattr(only_hub(core), "address", NEW)
+    network.meanwhile[OLD] = lambda: change_hub(core, address=NEW)
     await hubs.check_all()
     assert only_hub(core).bridge_id is None
 
@@ -291,7 +296,7 @@ async def test_trouble_at_an_address_is_not_that_of_the_next_one(
     core: MagicMock, network: Network, hubs: HubManager
 ) -> None:
     network.bridges.clear()
-    network.meanwhile[OLD] = lambda: setattr(only_hub(core), "address", NEW)
+    network.meanwhile[OLD] = lambda: change_hub(core, address=NEW)
     await hubs.check_all()
     assert hubs.trouble_of("hub_hue") is None
 
@@ -349,6 +354,41 @@ async def test_an_announcement_can_not_send_ledfx_everywhere(
     assert len(network.asked) == 1 + hubs_module._MOST_ADDRESSES
 
 
+async def test_a_hub_that_got_another_bridge_is_asked_at_once(
+    core: MagicMock, network: Network
+) -> None:
+    """Not before the first check of all, which start() begins."""
+    network.bridges[OLD] = Bridge()
+    lounge = core.devices.get("lounge")
+    core.devices.update_device_config(lounge, {"ip_address": "192.0.2.6"})
+    await settled()
+    assert network.asked == []
+
+    core.hubs.start()
+    await settled()
+    network.asked.clear()
+    core.devices.update_device_config(lounge, {"ip_address": "192.0.2.7"})
+    await settled()
+    assert network.asked == ["192.0.2.7"]
+
+
+async def test_a_hub_that_got_another_bridge_is_not_moved_by_an_announcement(
+    core: MagicMock, network: Network
+) -> None:
+    network.bridges[OLD] = Bridge()
+    core.virtuals.remove_device("kitchen")
+    await moved_to_new(network, core.hubs)
+    changes = {"ip_address": "192.0.2.6", "username": "you"}
+
+    def change() -> None:
+        core.devices.update_device_config(core.devices.get("lounge"), changes)
+
+    network.meanwhile[NEW] = change
+    core.hubs.bridge_announced(BRIDGE_ID, [IPv4Address(NEW)])
+    await settled()
+    assert only_hub(core).address == "192.0.2.6"
+
+
 async def test_each_device_hears_that_its_bridge_moved(
     monkeypatch: pytest.MonkeyPatch, network: Network, hubs: HubManager
 ) -> None:
@@ -401,7 +441,7 @@ async def test_a_bridge_set_by_its_host_name_is_not_followed(
     core: MagicMock, network: Network, hubs: HubManager
 ) -> None:
     await moved_to_new(network, hubs)
-    only_hub(core).address = "gone.test"
+    change_hub(core, address="gone.test")
     hubs.bridge_announced(BRIDGE_ID, [IPv4Address(NEW)])
     await settled()
     assert only_hub(core).address == "gone.test"
@@ -462,7 +502,7 @@ async def test_a_hub_that_was_changed_meanwhile_is_left_alone(
     core: MagicMock, network: Network, hubs: HubManager
 ) -> None:
     await moved_to_new(network, hubs)
-    network.meanwhile[NEW] = lambda: setattr(only_hub(core), "address", "192.0.2.77")
+    network.meanwhile[NEW] = lambda: change_hub(core, address="192.0.2.77")
     hubs.bridge_announced(BRIDGE_ID, [IPv4Address(NEW)])
     await settled()
     assert NEW in network.asked

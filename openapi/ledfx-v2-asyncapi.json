@@ -804,6 +804,7 @@
         "enum": [
           "virtual",
           "device",
+          "hub",
           "scene",
           "preset",
           "playlist",
@@ -947,7 +948,7 @@
                 "items": {
                   "$ref": "#/components/schemas/Resource"
                 },
-                "maxItems": 24,
+                "maxItems": 25,
                 "minItems": 1,
                 "type": "array"
               },
