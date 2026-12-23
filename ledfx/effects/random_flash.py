@@ -58,7 +58,8 @@ class RandomFlashEffect(TemporalEffect):
         self.last_time = self.now
 
     def effect_loop(self):
-        hit_absolute_size = int(self.pixel_count * self.hit_relative_size / 100)
+        # A small part of a few LEDs is less than one.
+        hit_absolute_size = max(1, int(self.pixel_count * self.hit_relative_size / 100))
 
         # handle time variant
         time_passed = self.now - self.last_time
