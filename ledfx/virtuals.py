@@ -133,8 +133,8 @@ _LOGGER = logging.getLogger(__name__)
 # of 512 x 512. No device bounds a gap, and the effect draws its pixels too.
 MAX_GAP_PIXELS = 512 * 512
 
-# How long Virtual.deactivate waits for a frame that is drawn at that moment.
-# Only a frame that hangs takes this long.
+# A frame that has been drawn for this long hangs: whoever stops the light or
+# changes its effect waits for it no longer.
 FRAME_STOP_SECONDS = 1.0
 # How often a pause looks whether the frames that were being drawn have ended.
 LOOK_AT_FRAMES_S = 0.02
@@ -486,6 +486,9 @@ class Virtual:
         self._oneshots = []
         self._os_active = False
         self.lock = threading.Lock()
+        # The effects that frames which hang may be drawing, by the lock such a
+        # frame holds (_leave_frame_behind). Loop only.
+        self._left_behind: dict[threading.Lock, list[Effect]] = {}
         self.clear_handle = None
         self._streaming = False
 
@@ -846,7 +849,7 @@ class Virtual:
         """
         assert_loop_thread(self._ledfx.loop)
         self._refuse_once_retired()
-        with self.lock:
+        with self._between_frames():
             if not self._devices:
                 _LOGGER.warning(
                     "Virtual %s: cannot activate, no configured device segments",
@@ -866,6 +869,7 @@ class Virtual:
 
             if (
                 transition
+                and not self._is_left_behind(self._active_effect)
                 and self._config.transition_mode != "None"
                 and self._config.transition_time > 0
             ):
@@ -923,12 +927,13 @@ class Virtual:
         changes effects through the manager), and the manager decides the
         transition (VirtualManager._stop_effect)."""
         assert_loop_thread(self._ledfx.loop)
-        with self.lock:
+        with self._between_frames():
             self._ledfx.events.fire_event(EffectClearedEvent(self.id))
             self.clear_transition_effect()
 
             if (
                 transition
+                and not self._is_left_behind(self._active_effect)
                 and self._config.transition_mode != "None"
                 and self._config.transition_time > 0
             ):
@@ -985,15 +990,72 @@ class Virtual:
             return
         # Save effect_id before deactivating (in case deactivate clears it)
         effect_id = getattr(effect, "id", None)
-        try:
-            effect._deactivate()
-        except Exception:  # whoever takes its place runs all the same
-            _LOGGER.exception("Virtual %s: an effect did not stop", self.log_name)
+        if isinstance(effect, Effect) and self._is_left_behind(effect):
+            # A frame that hangs holds its lock: _left_frame_ended stops it.
+            self._ledfx.drawing.remove_all(effect.own_draws, 0)
+        else:
+            self._end_effect(effect)
         # CRITICAL: Remove effect from registry to allow garbage collection
         # Only destroy if it has an ID (DummyEffect doesn't have one), and only
         # this effect's entry: ids are reused once destroyed.
         if effect_id is not None and self._ledfx.effects.get(effect_id) is effect:
             self._ledfx.effects.destroy(effect_id)
+
+    def _end_effect(self, effect: Effect | DummyEffect) -> None:
+        try:
+            effect._deactivate()
+        except Exception:  # whoever takes its place runs all the same
+            _LOGGER.exception("Virtual %s: an effect did not stop", self.log_name)
+
+    @contextmanager
+    def _between_frames(self) -> Generator[None]:
+        """Hold self.lock, for a change of the effect. A frame that hangs holds it
+        too, perhaps for good. That one is left behind: the light goes on with a
+        new lock and new frames."""
+        frames = self._frames
+        drawn_for = 0.0 if frames is None else self._ledfx.drawing.has_run_for(frames)
+        lock = self.lock
+        if not lock.acquire(timeout=max(FRAME_STOP_SECONDS - drawn_for, 0.0)):
+            lock = self._leave_frame_behind()
+        try:
+            yield
+        finally:
+            lock.release()
+
+    def _leave_frame_behind(self) -> threading.Lock:
+        """Draw this light anew, while a frame of it hangs. Returns the new
+        self.lock, which the caller holds.
+
+        The frame keeps the old lock, and those of the effects it draws. Once it
+        ends, it sends nothing (draw_frame), and those effects can be stopped."""
+        self._log_frame_hangs()
+        left = self.lock
+        effects = (self._active_effect, self._transition_effect)
+        self._left_behind[left] = [e for e in effects if isinstance(e, Effect)]
+        if self._frames is not None:
+            self._ledfx.drawing.remove(self._frames, 0)
+            self._frames = None
+        lock = threading.Lock()
+        lock.acquire()  # before a new frame can take it
+        self.lock = lock
+        if not left.locked():
+            # It ended just now, and may not have seen that it was left behind.
+            call_on_loop(self._ledfx.loop, self._left_frame_ended, left)
+        if self.runs:
+            self._start_frames()
+        return lock
+
+    def _is_left_behind(self, effect: Effect | DummyEffect | None) -> bool:
+        """Whether a frame that was left behind may be drawing effect."""
+        return any(effect in effects for effects in self._left_behind.values())
+
+    def _left_frame_ended(self, lock: threading.Lock) -> None:
+        """The frame that was left behind with lock has ended after all: stop the
+        effects that were replaced meanwhile."""
+        for effect in self._left_behind.pop(lock, ()):
+            is_shown = effect in (self._active_effect, self._transition_effect)
+            if not is_shown and not self._is_left_behind(effect):
+                self._end_effect(effect)
 
     def clear_frame(self):
         """
@@ -1017,7 +1079,7 @@ class Virtual:
         # not active.
         # All of this requires thread lock management that's a bit unwieldy
 
-        with self.lock:
+        with self._between_frames():
             # Not a DummyEffect: clear_effect has told of the one it faded out.
             had_effect = self.running_effect is not None
             was_active = self._active
@@ -1432,7 +1494,7 @@ class Virtual:
         if not self._devices:
             raise BadValue(_NO_SEGMENTS)
         ran = self.runs
-        with self.lock:
+        with self._between_frames():
             # A transition counts the frames of the effect: it would stand still.
             self.clear_transition_effect()
             draft.activate(self)
@@ -1475,12 +1537,16 @@ class Virtual:
         if not self.runs:
             return None
         start_time = time.perf_counter()
-        if not self.lock.acquire(blocking=False):
+        lock = self.lock
+        if not lock.acquire(blocking=False):
             return LOCK_RETRY_S
         try:
             if self._has_something_to_draw():
                 self._take_up_followed_color()
-                self.assembled_frame = self.assemble_frame()
+                frame = self.assemble_frame()
+                if self.lock is not lock:
+                    return None  # it hung, and was left behind
+                self.assembled_frame = frame
                 if self.assembled_frame is not None and not self._paused:
                     wash = self._dmx_wash
                     # DMX wash takeover (fixture mode) wins over everything:
@@ -1519,9 +1585,12 @@ class Virtual:
         except Exception:  # noqa: BLE001 - logged by _frame_failed
             # A failing frame must not freeze the light: logged, and after a
             # few the light goes dark until a frame works again.
-            self._frame_failed(start_time)
+            if self.lock is lock:
+                self._frame_failed(start_time)
         finally:
-            self.lock.release()
+            lock.release()
+            if self.lock is not lock:
+                call_on_loop(self._ledfx.loop, self._left_frame_ended, lock)
 
         # adjust for the frame assemble time, min allowed sleep 1 ms
         run_time = time.perf_counter() - start_time
@@ -1587,6 +1656,8 @@ class Virtual:
         if effect is None:
             return None
         effect._render()
+        if self._active_effect is not effect:
+            return None  # it hung, and another one took its place
         return effect.get_pixels()
 
     def _draw_effect(self) -> NDArray[np.floating] | None:
@@ -1621,14 +1692,13 @@ class Virtual:
                 frame = np.roll(frame, self._config.center_offset, axis=0)
 
             # This part handles blending two effects together
-            if (
-                self._transition_effect is not None
-                and self._transition_effect.is_active
-                and hasattr(self._transition_effect, "pixels")
-            ):
+            fading = self._transition_effect
+            if fading is not None and fading.is_active and hasattr(fading, "pixels"):
                 # Get and process transition effect frame
-                self._transition_effect._render()
-                transition_frame = self._transition_effect.get_pixels()
+                fading._render()
+                if self._transition_effect is not fading:
+                    return None  # it hung, and is gone
+                transition_frame = fading.get_pixels()
                 transition_frame[transition_frame > 255] = 255
                 transition_frame[transition_frame < 0] = 0
 
@@ -2479,12 +2549,19 @@ class VirtualManager:
             _LOGGER.exception("Could not end the test patterns at shutdown")
 
     def _stop_drawing(self, virtuals: Sequence[Virtual]) -> list[Virtual]:
-        """Draw no more frames of virtuals. Returns those whose frame hangs, and
-        logs them. All are waited for at the same time, as docker stop kills
-        LedFx after 10 s."""
+        """Draw no more frames of virtuals, nor steps of their effects. Returns
+        those whose frame hangs, and logs them. All are waited for at the same
+        time, as docker stop kills LedFx after 10 s."""
         frames = {v._frames: v for v in virtuals if v._frames is not None}
-        running = self._ledfx.drawing.remove_all(frames, FRAME_STOP_SECONDS)
-        hanging = [frames[drawn] for drawn in running]
+        steps = [
+            drawn
+            for virtual in virtuals
+            for effect in (virtual._active_effect, virtual._transition_effect)
+            if isinstance(effect, Effect)
+            for drawn in effect.own_draws
+        ]
+        running = self._ledfx.drawing.remove_all([*frames, *steps], FRAME_STOP_SECONDS)
+        hanging = [frames[drawn] for drawn in running if drawn in frames]
         for virtual in hanging:
             virtual._log_frame_hangs()
         return hanging

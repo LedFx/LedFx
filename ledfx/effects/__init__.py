@@ -32,6 +32,7 @@ from ledfx.palette import palette_ids_in
 from ledfx.utils import BaseRegistry, RegistryLoader
 
 if TYPE_CHECKING:
+    from ledfx.drawing import Drawn
     from ledfx.effect_builder.saved_type import SavedEffect
     from ledfx.effects.audio import AudioAnalysisSource
     from ledfx.virtuals import Virtual
@@ -570,6 +571,12 @@ class Effect(BaseRegistry):
     def is_active(self):
         """Return if the effect is currently active"""
         return self._active
+
+    @property
+    def own_draws(self) -> "Sequence[Drawn]":
+        """What the drawing thread draws for the effect itself, beside the frames
+        of its light: the steps of a time-based one."""
+        return ()
 
     @property
     def pixel_count(self):

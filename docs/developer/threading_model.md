@@ -179,8 +179,15 @@ and with many lights that costs more than the drawing.
 - **A draw that raises** is logged, and due again. After 10 failing frames
   in a row a virtual sends black until a frame works again.
 - **Taking something off the list** (`Drawing.remove`) waits for a draw of
-  it that is running, for as long as the caller says, and never for the
-  pause between two draws.
+  it that is running, until it has run for as long as the caller says, and never
+  for the pause between two draws. One that has hung for longer isn't waited for.
+- **A new effect for a light that hangs** doesn't wait for the frame, which holds
+  `Virtual.lock` and the effect's lock. Once that has been drawn for
+  `FRAME_STOP_SECONDS`, `Virtual._between_frames` leaves it behind: the light gets a
+  new lock and new frames. When the frame ends after all, it sends nothing, and the
+  loop stops the effect that it drew. A new effect, a clear and a draft do this.
+  What else takes the lock on the loop (new segments, another config, a flash)
+  still waits for the frame, and so does a change of that effect's settings.
 
 ## Device output
 
@@ -322,12 +329,11 @@ a name up (`ledfx/name_lookup.py`):
 
 `LedFxCore.async_stop` stops the running playlist and then sends
 `LedFxShutdownEvent`. `VirtualManager._on_shutdown` retires every virtual
-(`Virtual.retire`) and forgets the temporary effects, takes the virtuals off
-the drawing, and sends each a last black frame. The loop runs on for seconds
-after that, so a request, a message or a timer can still ask for an effect: a
-retired virtual refuses it with a RuntimeError, so nothing lights the devices
-again. Once the devices
-are shut down, `async_stop` stops the drawing, and waits at most
+(`Virtual.retire`) and forgets the temporary effects, takes the virtuals and the
+steps of their effects off the drawing, and sends each a last black frame. The
+loop runs on for seconds after that, so a request, a message or a timer can still
+ask for an effect: a retired virtual refuses it with a RuntimeError, so nothing
+lights the devices again. Once the devices are shut down, `async_stop` stops the drawing, and waits at most
 `DRAWING_STOP_SECONDS` for a frame that is drawn at that moment.
 
 Once `LedFxCore.start` has returned, the entry point (`ledfx/__main__.py`)
