@@ -3884,7 +3884,10 @@ export interface components {
              * @description The LEDs of a light that stops go black, also on a device that other lights still use. Pausing the sending turns all lights black, too.
              */
             flush_on_deactivate?: boolean;
-            /** Brightness of all lights */
+            /**
+             * Brightness of all lights
+             * @description At 0.5, every light is half as bright as its own settings make it.
+             */
             global_brightness?: number;
             /**
              * One transition for all lights
@@ -4076,6 +4079,7 @@ export interface components {
             flush_on_deactivate?: boolean;
             /**
              * Brightness of all lights
+             * @description At 0.5, every light is half as bright as its own settings make it.
              * @default 1
              */
             global_brightness?: number;
@@ -4214,7 +4218,10 @@ export interface components {
              * @description The LEDs of a light that stops go black, also on a device that other lights still use. Pausing the sending turns all lights black, too.
              */
             flush_on_deactivate?: boolean;
-            /** Brightness of all lights */
+            /**
+             * Brightness of all lights
+             * @description At 0.5, every light is half as bright as its own settings make it.
+             */
             global_brightness?: number;
             /**
              * One transition for all lights
@@ -4451,7 +4458,7 @@ export interface components {
         DeviceConfigView_adalight: {
             /**
              * Baud rate
-             * @description baudrate
+             * @description How many bits per second LedFx sends. The device has to be set to the same number.
              * @default 500000
              */
             baudrate?: number;
@@ -4582,7 +4589,7 @@ export interface components {
             name: string;
             /**
              * Packet size
-             * @description Size of each DMX universe
+             * @description How many channels of each DMX universe the device uses.
              * @default 510
              */
             packet_size?: number;
@@ -4972,7 +4979,7 @@ export interface components {
             universe?: number;
             /**
              * Universe size
-             * @description Size of each DMX universe
+             * @description How many channels of each DMX universe the device uses.
              * @default 510
              */
             universe_size?: number;
@@ -6327,7 +6334,7 @@ export interface components {
         DeviceConfig_adalight_Partial: {
             /**
              * Baud rate
-             * @description baudrate
+             * @description How many bits per second LedFx sends. The device has to be set to the same number.
              */
             baudrate?: number;
             /**
@@ -6447,7 +6454,7 @@ export interface components {
             name?: string;
             /**
              * Packet size
-             * @description Size of each DMX universe
+             * @description How many channels of each DMX universe the device uses.
              */
             packet_size?: number;
             /**
@@ -6808,7 +6815,7 @@ export interface components {
             universe?: number;
             /**
              * Universe size
-             * @description Size of each DMX universe
+             * @description How many channels of each DMX universe the device uses.
              */
             universe_size?: number;
         };
@@ -8598,7 +8605,10 @@ export interface components {
         DraftSound: "live" | "test";
         /** EffectConfig_bands */
         EffectConfig_bands: {
-            /** Advanced */
+            /**
+             * Advanced
+             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             */
             advanced?: boolean | null;
             /**
              * Align
@@ -8672,7 +8682,10 @@ export interface components {
         };
         /** EffectConfig_bands_matrix */
         EffectConfig_bands_matrix: {
-            /** Advanced */
+            /**
+             * Advanced
+             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             */
             advanced?: boolean | null;
             /**
              * Background brightness
@@ -8750,7 +8763,10 @@ export interface components {
         };
         /** EffectConfig_bar */
         EffectConfig_bar: {
-            /** Advanced */
+            /**
+             * Advanced
+             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             */
             advanced?: boolean | null;
             /**
              * Background brightness
@@ -8852,7 +8868,10 @@ export interface components {
         };
         /** EffectConfig_blade_power_plus */
         EffectConfig_blade_power_plus: {
-            /** Advanced */
+            /**
+             * Advanced
+             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             */
             advanced?: boolean | null;
             /**
              * Background brightness
@@ -8936,7 +8955,10 @@ export interface components {
         };
         /** EffectConfig_bleep */
         EffectConfig_bleep: {
-            /** Advanced */
+            /**
+             * Advanced
+             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             */
             advanced?: boolean | null;
             /**
              * Background brightness
@@ -8951,6 +8973,7 @@ export interface components {
             background_color?: string;
             /**
              * Background mode
+             * @description Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black.
              * @enum {string}
              */
             background_mode?: "additive" | "overwrite";
@@ -9050,7 +9073,7 @@ export interface components {
             rotate?: number;
             /**
              * Scroll time
-             * @description Time to scroll the bleep
+             * @description How many seconds a sound takes to move across the whole picture.
              */
             scroll_time?: number;
             /**
@@ -9066,7 +9089,10 @@ export interface components {
         };
         /** EffectConfig_blender */
         EffectConfig_blender: {
-            /** Advanced */
+            /**
+             * Advanced
+             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             */
             advanced?: boolean | null;
             /**
              * Background
@@ -9150,7 +9176,10 @@ export interface components {
         };
         /** EffectConfig_block_reflections */
         EffectConfig_block_reflections: {
-            /** Advanced */
+            /**
+             * Advanced
+             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             */
             advanced?: boolean | null;
             /**
              * Background brightness
@@ -9217,18 +9246,21 @@ export interface components {
             mirror?: boolean;
             /**
              * Reactivity
-             * @description Audio Reactive modifier
+             * @description How far the stripes and their colors move with the bass.
              */
             reactivity?: number;
             /**
              * Speed
-             * @description Effect Speed modifier
+             * @description How fast the stripes drift and change by themselves.
              */
             speed?: number;
         };
         /** EffectConfig_blocks */
         EffectConfig_blocks: {
-            /** Advanced */
+            /**
+             * Advanced
+             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             */
             advanced?: boolean | null;
             /**
              * Background brightness
@@ -9301,7 +9333,10 @@ export interface components {
              * @description pixels across offset of grab
              */
             across?: number;
-            /** Advanced */
+            /**
+             * Advanced
+             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             */
             advanced?: boolean | null;
             /**
              * Background brightness
@@ -9316,6 +9351,7 @@ export interface components {
             background_color?: string;
             /**
              * Background mode
+             * @description Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black.
              * @enum {string}
              */
             background_mode?: "additive" | "overwrite";
@@ -9392,7 +9428,10 @@ export interface components {
         };
         /** EffectConfig_color_chord */
         EffectConfig_color_chord: {
-            /** Advanced */
+            /**
+             * Advanced
+             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             */
             advanced?: boolean | null;
             /**
              * Background brightness
@@ -9453,7 +9492,10 @@ export interface components {
         };
         /** EffectConfig_concentric */
         EffectConfig_concentric: {
-            /** Advanced */
+            /**
+             * Advanced
+             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             */
             advanced?: boolean | null;
             /**
              * Background brightness
@@ -9582,7 +9624,10 @@ export interface components {
         };
         /** EffectConfig_crawler */
         EffectConfig_crawler: {
-            /** Advanced */
+            /**
+             * Advanced
+             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             */
             advanced?: boolean | null;
             /**
              * Background brightness
@@ -9654,12 +9699,12 @@ export interface components {
             mirror?: boolean;
             /**
              * Reactivity
-             * @description Audio Reactive modifier
+             * @description How much faster the stripes move while the bass is loud.
              */
             reactivity?: number;
             /**
              * Speed
-             * @description Effect Speed modifier
+             * @description How fast the stripes crawl and sway. Higher also lets the bass speed them up more.
              */
             speed?: number;
             /**
@@ -9680,7 +9725,10 @@ export interface components {
              * @description Number of code lines to add per second
              */
             add_speed?: number;
-            /** Advanced */
+            /**
+             * Advanced
+             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             */
             advanced?: boolean | null;
             /**
              * Background brightness
@@ -9695,6 +9743,7 @@ export interface components {
             background_color?: string;
             /**
              * Background mode
+             * @description Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black.
              * @enum {string}
              */
             background_mode?: "additive" | "overwrite";
@@ -9808,7 +9857,10 @@ export interface components {
         };
         /** EffectConfig_drop_pulse */
         EffectConfig_drop_pulse: {
-            /** Advanced */
+            /**
+             * Advanced
+             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             */
             advanced?: boolean | null;
             /**
              * Background brightness
@@ -9864,7 +9916,10 @@ export interface components {
         };
         /** EffectConfig_energy */
         EffectConfig_energy: {
-            /** Advanced */
+            /**
+             * Advanced
+             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             */
             advanced?: boolean | null;
             /**
              * Background brightness
@@ -9939,7 +9994,10 @@ export interface components {
         };
         /** EffectConfig_energy2 */
         EffectConfig_energy2: {
-            /** Advanced */
+            /**
+             * Advanced
+             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             */
             advanced?: boolean | null;
             /**
              * Background brightness
@@ -10006,18 +10064,21 @@ export interface components {
             mirror?: boolean;
             /**
              * Reactivity
-             * @description Audio Reactive modifier
+             * @description How far the wave swings with the bass, and how much of it turns white.
              */
             reactivity?: number;
             /**
              * Speed
-             * @description Effect Speed modifier
+             * @description How fast the wave drifts and changes color by itself. At 1, one round takes about a minute.
              */
             speed?: number;
         };
         /** EffectConfig_equalizer */
         EffectConfig_equalizer: {
-            /** Advanced */
+            /**
+             * Advanced
+             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             */
             advanced?: boolean | null;
             /**
              * Align
@@ -10091,7 +10152,10 @@ export interface components {
         };
         /** EffectConfig_equalizer2d */
         EffectConfig_equalizer2d: {
-            /** Advanced */
+            /**
+             * Advanced
+             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             */
             advanced?: boolean | null;
             /**
              * Background brightness
@@ -10106,6 +10170,7 @@ export interface components {
             background_color?: string;
             /**
              * Background mode
+             * @description Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black.
              * @enum {string}
              */
             background_mode?: "additive" | "overwrite";
@@ -10257,7 +10322,10 @@ export interface components {
         };
         /** EffectConfig_fade */
         EffectConfig_fade: {
-            /** Advanced */
+            /**
+             * Advanced
+             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             */
             advanced?: boolean | null;
             /**
              * Background brightness
@@ -10319,13 +10387,16 @@ export interface components {
             mirror?: boolean;
             /**
              * Speed
-             * @description Rate of change of color
+             * @description How fast the light goes through the gradient. At 1 it takes about a minute from one end to the other.
              */
             speed?: number;
         };
         /** EffectConfig_filter */
         EffectConfig_filter: {
-            /** Advanced */
+            /**
+             * Advanced
+             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             */
             advanced?: boolean | null;
             /**
              * Background brightness
@@ -10415,7 +10486,10 @@ export interface components {
         };
         /** EffectConfig_fire */
         EffectConfig_fire: {
-            /** Advanced */
+            /**
+             * Advanced
+             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             */
             advanced?: boolean | null;
             /**
              * Background brightness
@@ -10438,14 +10512,20 @@ export interface components {
              * @description Brightness of strip
              */
             brightness?: number;
-            /** Color shift */
+            /**
+             * Color shift
+             * @description Where in the gradient the flames take their colors from: 0 is its start, 0.5 its middle, and 1 its start again.
+             */
             color_shift?: number;
             /**
              * Show the frame rate
              * @description And how long LedFx takes to draw. It writes them to its log, too.
              */
             diag?: boolean;
-            /** Fade chance */
+            /**
+             * Fade chance
+             * @description How soon a spark goes out for a new one. Higher is brighter near the start of the light; with lower, sparks run further.
+             */
             fade_chance?: number;
             /**
              * Less of the middle colors
@@ -10479,19 +10559,28 @@ export interface components {
              * @enum {string}
              */
             gradient_source?: "auto" | "manual" | "album";
-            /** Intensity */
+            /**
+             * Intensity
+             * @description How many sparks burn at the same time. More of them make a brighter fire.
+             */
             intensity?: number;
             /**
              * Mirror
              * @description Both halves of the light show the same, and what starts at one end of it starts in the middle.
              */
             mirror?: boolean;
-            /** Speed */
+            /**
+             * Speed
+             * @description How fast the sparks run along the light. Higher is faster, and the flames reach further.
+             */
             speed?: number;
         };
         /** EffectConfig_flame2d */
         EffectConfig_flame2d: {
-            /** Advanced */
+            /**
+             * Advanced
+             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             */
             advanced?: boolean | null;
             /**
              * Background brightness
@@ -10506,6 +10595,7 @@ export interface components {
             background_color?: string;
             /**
              * Background mode
+             * @description Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black.
              * @enum {string}
              */
             background_mode?: "additive" | "overwrite";
@@ -10600,7 +10690,10 @@ export interface components {
         };
         /** EffectConfig_frontend */
         EffectConfig_frontend: {
-            /** Advanced */
+            /**
+             * Advanced
+             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             */
             advanced?: boolean | null;
             /**
              * Background brightness
@@ -10615,6 +10708,7 @@ export interface components {
             background_color?: string;
             /**
              * Background mode
+             * @description Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black.
              * @enum {string}
              */
             background_mode?: "additive" | "overwrite";
@@ -10671,7 +10765,10 @@ export interface components {
         };
         /** EffectConfig_game_of_life */
         EffectConfig_game_of_life: {
-            /** Advanced */
+            /**
+             * Advanced
+             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             */
             advanced?: boolean | null;
             /**
              * Background brightness
@@ -10686,6 +10783,7 @@ export interface components {
             background_color?: string;
             /**
              * Background mode
+             * @description Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black.
              * @enum {string}
              */
             background_mode?: "additive" | "overwrite";
@@ -10774,7 +10872,10 @@ export interface components {
         };
         /** EffectConfig_gifplayer */
         EffectConfig_gifplayer: {
-            /** Advanced */
+            /**
+             * Advanced
+             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             */
             advanced?: boolean | null;
             /**
              * Background brightness
@@ -10789,6 +10890,7 @@ export interface components {
             background_color?: string;
             /**
              * Background mode
+             * @description Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black.
              * @enum {string}
              */
             background_mode?: "additive" | "overwrite";
@@ -10834,7 +10936,7 @@ export interface components {
             flip_vertical?: boolean;
             /**
              * Frames per second
-             * @description How fast to play the gif
+             * @description How many pictures of the GIF play per second.
              */
             gif_fps?: number;
             /**
@@ -10866,7 +10968,10 @@ export interface components {
         };
         /** EffectConfig_glitch */
         EffectConfig_glitch: {
-            /** Advanced */
+            /**
+             * Advanced
+             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             */
             advanced?: boolean | null;
             /**
              * Background brightness
@@ -10933,7 +11038,7 @@ export interface components {
             mirror?: boolean;
             /**
              * Reactivity
-             * @description Audio Reactive modifier
+             * @description How much speed the bass adds to the stripes. It is as much at every Speed.
              */
             reactivity?: number;
             /**
@@ -10943,13 +11048,16 @@ export interface components {
             saturation_threshold?: number;
             /**
              * Speed
-             * @description Effect Speed modifier
+             * @description How fast the stripes move by themselves. What the bass adds is up to Reactivity.
              */
             speed?: number;
         };
         /** EffectConfig_gradient */
         EffectConfig_gradient: {
-            /** Advanced */
+            /**
+             * Advanced
+             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             */
             advanced?: boolean | null;
             /**
              * Background brightness
@@ -11027,13 +11135,16 @@ export interface components {
             modulation_speed?: number;
             /**
              * Speed
-             * @description Speed of the effect
+             * @description How fast the colors and the brightness move. You see no change while Color speed is 0 and Modulate is off.
              */
             speed?: number;
         };
         /** EffectConfig_hierarchy */
         EffectConfig_hierarchy: {
-            /** Advanced */
+            /**
+             * Advanced
+             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             */
             advanced?: boolean | null;
             /**
              * Background brightness
@@ -11096,7 +11207,7 @@ export interface components {
             mirror?: boolean;
             /**
              * Switch time
-             * @description Time Lows/Mids have to be below threshold before switch
+             * @description How many seconds the lows or the mids have to stay below their threshold before the next higher sounds take over.
              */
             switch_time?: number;
             /**
@@ -11112,7 +11223,10 @@ export interface components {
         };
         /** EffectConfig_imagespin */
         EffectConfig_imagespin: {
-            /** Advanced */
+            /**
+             * Advanced
+             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             */
             advanced?: boolean | null;
             /**
              * Album art
@@ -11132,6 +11246,7 @@ export interface components {
             background_color?: string;
             /**
              * Background mode
+             * @description Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black.
              * @enum {string}
              */
             background_mode?: "additive" | "overwrite";
@@ -11229,7 +11344,10 @@ export interface components {
         };
         /** EffectConfig_keybeat2d */
         EffectConfig_keybeat2d: {
-            /** Advanced */
+            /**
+             * Advanced
+             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             */
             advanced?: boolean | null;
             /**
              * Background brightness
@@ -11244,6 +11362,7 @@ export interface components {
             background_color?: string;
             /**
              * Background mode
+             * @description Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black.
              * @enum {string}
              */
             background_mode?: "additive" | "overwrite";
@@ -11381,7 +11500,10 @@ export interface components {
         };
         /** EffectConfig_lava_lamp */
         EffectConfig_lava_lamp: {
-            /** Advanced */
+            /**
+             * Advanced
+             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             */
             advanced?: boolean | null;
             /**
              * Background brightness
@@ -11453,18 +11575,21 @@ export interface components {
             mirror?: boolean;
             /**
              * Reactivity
-             * @description Audio Reactive modifier
+             * @description How quickly the blobs light up with the bass. With lower, a short beat shows less.
              */
             reactivity?: number;
             /**
              * Speed
-             * @description Effect Speed modifier
+             * @description How fast the blobs drift.
              */
             speed?: number;
         };
         /** EffectConfig_magnitude */
         EffectConfig_magnitude: {
-            /** Advanced */
+            /**
+             * Advanced
+             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             */
             advanced?: boolean | null;
             /**
              * Background brightness
@@ -11533,7 +11658,10 @@ export interface components {
         };
         /** EffectConfig_marching */
         EffectConfig_marching: {
-            /** Advanced */
+            /**
+             * Advanced
+             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             */
             advanced?: boolean | null;
             /**
              * Background brightness
@@ -11600,18 +11728,21 @@ export interface components {
             mirror?: boolean;
             /**
              * Reactivity
-             * @description Audio Reactive modifier
+             * @description How far the bass pushes the stripes. At 0.5, the loudest bass pushes them by the length of the light.
              */
             reactivity?: number;
             /**
              * Speed
-             * @description Effect Speed modifier
+             * @description How fast the stripes drift along the light.
              */
             speed?: number;
         };
         /** EffectConfig_melt */
         EffectConfig_melt: {
-            /** Advanced */
+            /**
+             * Advanced
+             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             */
             advanced?: boolean | null;
             /**
              * Background brightness
@@ -11678,18 +11809,21 @@ export interface components {
             mirror?: boolean;
             /**
              * Reactivity
-             * @description Audio Reactive modifier
+             * @description How much speed the bass adds to the bands. It is as much at every Speed.
              */
             reactivity?: number;
             /**
              * Speed
-             * @description Effect Speed modifier
+             * @description How fast the bands flow by themselves. What the bass adds is up to Reactivity.
              */
             speed?: number;
         };
         /** EffectConfig_melt_and_sparkle */
         EffectConfig_melt_and_sparkle: {
-            /** Advanced */
+            /**
+             * Advanced
+             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             */
             advanced?: boolean | null;
             /**
              * Background brightness
@@ -11766,12 +11900,12 @@ export interface components {
             mirror?: boolean;
             /**
              * Reactivity
-             * @description Audio Reactive modifier
+             * @description How much the bass speeds up the bright bands, shifts their colors and makes them swell.
              */
             reactivity?: number;
             /**
              * Speed
-             * @description Effect Speed modifier
+             * @description How fast the bright bands flow. The white flashes do not follow it.
              */
             speed?: number;
             /**
@@ -11802,7 +11936,10 @@ export interface components {
         };
         /** EffectConfig_metro */
         EffectConfig_metro: {
-            /** Advanced */
+            /**
+             * Advanced
+             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             */
             advanced?: boolean | null;
             /**
              * Background brightness
@@ -11874,7 +12011,10 @@ export interface components {
         };
         /** EffectConfig_multi_bar */
         EffectConfig_multi_bar: {
-            /** Advanced */
+            /**
+             * Advanced
+             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             */
             advanced?: boolean | null;
             /**
              * Background brightness
@@ -11954,7 +12094,10 @@ export interface components {
         };
         /** EffectConfig_noise2d */
         EffectConfig_noise2d: {
-            /** Advanced */
+            /**
+             * Advanced
+             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             */
             advanced?: boolean | null;
             /**
              * Background brightness
@@ -11969,6 +12112,7 @@ export interface components {
             background_color?: string;
             /**
              * Background mode
+             * @description Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black.
              * @enum {string}
              */
             background_mode?: "additive" | "overwrite";
@@ -12056,7 +12200,7 @@ export interface components {
             rotate?: number;
             /**
              * Speed
-             * @description Speed of the effect
+             * @description How fast the pattern flows. At 0, only the bass moves it.
              */
             speed?: number;
             /**
@@ -12077,7 +12221,10 @@ export interface components {
         };
         /** EffectConfig_number */
         EffectConfig_number: {
-            /** Advanced */
+            /**
+             * Advanced
+             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             */
             advanced?: boolean | null;
             /**
              * Alpha
@@ -12097,6 +12244,7 @@ export interface components {
             background_color?: string;
             /**
              * Background mode
+             * @description Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black.
              * @enum {string}
              */
             background_mode?: "additive" | "overwrite";
@@ -12276,7 +12424,10 @@ export interface components {
         };
         /** EffectConfig_pitch_spectrum */
         EffectConfig_pitch_spectrum: {
-            /** Advanced */
+            /**
+             * Advanced
+             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             */
             advanced?: boolean | null;
             /**
              * Background brightness
@@ -12349,7 +12500,10 @@ export interface components {
         };
         /** EffectConfig_pixels */
         EffectConfig_pixels: {
-            /** Advanced */
+            /**
+             * Advanced
+             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             */
             advanced?: boolean | null;
             /**
              * Background brightness
@@ -12415,13 +12569,16 @@ export interface components {
             speed?: number;
             /**
              * Step period
-             * @description Time between each pixel step to light up
+             * @description How many seconds pass before the next pixels light up.
              */
             step_period?: number;
         };
         /** EffectConfig_plasma2d */
         EffectConfig_plasma2d: {
-            /** Advanced */
+            /**
+             * Advanced
+             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             */
             advanced?: boolean | null;
             /**
              * Background brightness
@@ -12436,6 +12593,7 @@ export interface components {
             background_color?: string;
             /**
              * Background mode
+             * @description Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black.
              * @enum {string}
              */
             background_mode?: "additive" | "overwrite";
@@ -12545,7 +12703,10 @@ export interface components {
         };
         /** EffectConfig_plasmawled */
         EffectConfig_plasmawled: {
-            /** Advanced */
+            /**
+             * Advanced
+             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             */
             advanced?: boolean | null;
             /**
              * Background brightness
@@ -12560,6 +12721,7 @@ export interface components {
             background_color?: string;
             /**
              * Background mode
+             * @description Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black.
              * @enum {string}
              */
             background_mode?: "additive" | "overwrite";
@@ -12643,7 +12805,7 @@ export interface components {
             size_multiplication?: number;
             /**
              * Speed
-             * @description Speed multiplier
+             * @description Higher is slower: at 255 the plasma moves half as fast as at 127. Without sound it stands still, unless Speed multiplication is 0.
              */
             speed?: number;
             /**
@@ -12669,7 +12831,10 @@ export interface components {
         };
         /** EffectConfig_power */
         EffectConfig_power: {
-            /** Advanced */
+            /**
+             * Advanced
+             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             */
             advanced?: boolean | null;
             /**
              * Background brightness
@@ -12748,7 +12913,10 @@ export interface components {
         };
         /** EffectConfig_radial */
         EffectConfig_radial: {
-            /** Advanced */
+            /**
+             * Advanced
+             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             */
             advanced?: boolean | null;
             /**
              * Background brightness
@@ -12763,6 +12931,7 @@ export interface components {
             background_color?: string;
             /**
              * Background mode
+             * @description Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black.
              * @enum {string}
              */
             background_mode?: "additive" | "overwrite";
@@ -12829,7 +12998,7 @@ export interface components {
             rotate?: number;
             /**
              * Rotation
-             * @description static rotation
+             * @description How far the picture is turned, in whole turns: 0.25 is a quarter of a turn. You see no change while Edges and Twist are 0.
              */
             rotation?: number;
             /**
@@ -12870,7 +13039,10 @@ export interface components {
         };
         /** EffectConfig_rain */
         EffectConfig_rain: {
-            /** Advanced */
+            /**
+             * Advanced
+             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             */
             advanced?: boolean | null;
             /**
              * Background brightness
@@ -12956,7 +13128,10 @@ export interface components {
         };
         /** EffectConfig_rainbow */
         EffectConfig_rainbow: {
-            /** Advanced */
+            /**
+             * Advanced
+             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             */
             advanced?: boolean | null;
             /**
              * Background brightness
@@ -13001,13 +13176,16 @@ export interface components {
             mirror?: boolean;
             /**
              * Speed
-             * @description Speed of the effect
+             * @description How fast the colors run along the light. At 1, each color comes back after 10 seconds.
              */
             speed?: number;
         };
         /** EffectConfig_random_flash */
         EffectConfig_random_flash: {
-            /** Advanced */
+            /**
+             * Advanced
+             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             */
             advanced?: boolean | null;
             /**
              * Background brightness
@@ -13048,7 +13226,7 @@ export interface components {
             hit_color?: string;
             /**
              * Hit duration
-             * @description Hit duration
+             * @description How many seconds a flash takes to fade out.
              */
             hit_duration?: number;
             /**
@@ -13058,7 +13236,7 @@ export interface components {
             hit_probability_per_sec?: number;
             /**
              * Hit relative size
-             * @description Hit size relative to LED strip
+             * @description How much of the light one flash covers, in percent.
              */
             hit_relative_size?: number;
             /**
@@ -13074,7 +13252,10 @@ export interface components {
         };
         /** EffectConfig_real_strobe */
         EffectConfig_real_strobe: {
-            /** Advanced */
+            /**
+             * Advanced
+             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             */
             advanced?: boolean | null;
             /**
              * Background brightness
@@ -13110,7 +13291,7 @@ export interface components {
             brightness?: number;
             /**
              * Color shift delay
-             * @description color shift delay for percussive strobes. Lower -> more shifts
+             * @description How many seconds the bass strobe keeps a color before it takes the next one of the gradient.
              */
             color_shift_delay?: number;
             /**
@@ -13180,7 +13361,10 @@ export interface components {
         };
         /** EffectConfig_scan */
         EffectConfig_scan: {
-            /** Advanced */
+            /**
+             * Advanced
+             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             */
             advanced?: boolean | null;
             /**
              * Background brightness
@@ -13300,7 +13484,7 @@ export interface components {
             scan_width?: number;
             /**
              * Speed
-             * @description Scan base % per second
+             * @description How fast the bar runs. The louder the sound it follows, the faster; silence stops it.
              */
             speed?: number;
             /**
@@ -13311,7 +13495,10 @@ export interface components {
         };
         /** EffectConfig_scan_and_flare */
         EffectConfig_scan_and_flare: {
-            /** Advanced */
+            /**
+             * Advanced
+             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             */
             advanced?: boolean | null;
             /**
              * Background brightness
@@ -13425,7 +13612,7 @@ export interface components {
             sparkles_time?: number;
             /**
              * Speed
-             * @description Scan base % per second
+             * @description How fast the bar runs. The louder the sound it follows, the faster; silence stops it.
              */
             speed?: number;
             /**
@@ -13436,7 +13623,10 @@ export interface components {
         };
         /** EffectConfig_scan_multi */
         EffectConfig_scan_multi: {
-            /** Advanced */
+            /**
+             * Advanced
+             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             */
             advanced?: boolean | null;
             /**
              * Attack
@@ -13557,7 +13747,7 @@ export interface components {
             scan_width?: number;
             /**
              * Speed
-             * @description Scan base % per second
+             * @description How fast the bars run. Each is faster the louder its own part of the sound is, and silence stops it.
              */
             speed?: number;
             /**
@@ -13568,7 +13758,10 @@ export interface components {
         };
         /** EffectConfig_scroll */
         EffectConfig_scroll: {
-            /** Advanced */
+            /**
+             * Advanced
+             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             */
             advanced?: boolean | null;
             /**
              * Background brightness
@@ -13631,7 +13824,7 @@ export interface components {
             mirror?: boolean;
             /**
              * Speed
-             * @description Speed of the effect
+             * @description How fast the streaks run along the light. Higher is faster, and they reach further before they fade.
              */
             speed?: number;
             /**
@@ -13642,7 +13835,10 @@ export interface components {
         };
         /** EffectConfig_scroll_plus */
         EffectConfig_scroll_plus: {
-            /** Advanced */
+            /**
+             * Advanced
+             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             */
             advanced?: boolean | null;
             /**
              * Background brightness
@@ -13716,7 +13912,10 @@ export interface components {
         };
         /** EffectConfig_single_color */
         EffectConfig_single_color: {
-            /** Advanced */
+            /**
+             * Advanced
+             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             */
             advanced?: boolean | null;
             /**
              * Background brightness
@@ -13778,13 +13977,16 @@ export interface components {
             modulation_speed?: number;
             /**
              * Speed
-             * @description Speed of the effect
+             * @description How fast the brightness moves. You see no change while Modulate is off.
              */
             speed?: number;
         };
         /** EffectConfig_smoke2d */
         EffectConfig_smoke2d: {
-            /** Advanced */
+            /**
+             * Advanced
+             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             */
             advanced?: boolean | null;
             /**
              * Background brightness
@@ -13799,6 +14001,7 @@ export interface components {
             background_color?: string;
             /**
              * Background mode
+             * @description Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black.
              * @enum {string}
              */
             background_mode?: "additive" | "overwrite";
@@ -13881,7 +14084,7 @@ export interface components {
             rotate?: number;
             /**
              * Speed
-             * @description Speed of movement through noise space
+             * @description How fast the smoke drifts. At 0, only the bass moves it.
              */
             speed?: number;
             /**
@@ -13902,7 +14105,10 @@ export interface components {
         };
         /** EffectConfig_soap2d */
         EffectConfig_soap2d: {
-            /** Advanced */
+            /**
+             * Advanced
+             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             */
             advanced?: boolean | null;
             /**
              * Background brightness
@@ -13917,6 +14123,7 @@ export interface components {
             background_color?: string;
             /**
              * Background mode
+             * @description Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black.
              * @enum {string}
              */
             background_mode?: "additive" | "overwrite";
@@ -14005,7 +14212,7 @@ export interface components {
             rotate?: number;
             /**
              * Speed
-             * @description Motion speed (time-invariant) [0..1]
+             * @description How fast the colors flow: twice the number is four times as fast. Without sound they stand still, unless Intensity is 0.
              */
             speed?: number;
             /**
@@ -14016,7 +14223,10 @@ export interface components {
         };
         /** EffectConfig_spectrum */
         EffectConfig_spectrum: {
-            /** Advanced */
+            /**
+             * Advanced
+             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             */
             advanced?: boolean | null;
             /**
              * Background brightness
@@ -14062,7 +14272,10 @@ export interface components {
         };
         /** EffectConfig_spotlight */
         EffectConfig_spotlight: {
-            /** Advanced */
+            /**
+             * Advanced
+             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             */
             advanced?: boolean | null;
             /**
              * Background brightness
@@ -14167,7 +14380,10 @@ export interface components {
         };
         /** EffectConfig_strobe */
         EffectConfig_strobe: {
-            /** Advanced */
+            /**
+             * Advanced
+             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             */
             advanced?: boolean | null;
             /**
              * Background brightness
@@ -14252,7 +14468,10 @@ export interface components {
         };
         /** EffectConfig_texter2d */
         EffectConfig_texter2d: {
-            /** Advanced */
+            /**
+             * Advanced
+             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             */
             advanced?: boolean | null;
             /**
              * Alpha
@@ -14272,6 +14491,7 @@ export interface components {
             background_color?: string;
             /**
              * Background mode
+             * @description Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black.
              * @enum {string}
              */
             background_mode?: "additive" | "overwrite";
@@ -14430,7 +14650,10 @@ export interface components {
         };
         /** EffectConfig_twinklefox */
         EffectConfig_twinklefox: {
-            /** Advanced */
+            /**
+             * Advanced
+             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             */
             advanced?: boolean | null;
             /**
              * Background brightness
@@ -14529,7 +14752,10 @@ export interface components {
         };
         /** EffectConfig_vumeter */
         EffectConfig_vumeter: {
-            /** Advanced */
+            /**
+             * Advanced
+             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             */
             advanced?: boolean | null;
             /**
              * Background brightness
@@ -14609,7 +14835,10 @@ export interface components {
         };
         /** EffectConfig_water */
         EffectConfig_water: {
-            /** Advanced */
+            /**
+             * Advanced
+             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             */
             advanced?: boolean | null;
             /**
              * Background brightness
@@ -14691,7 +14920,7 @@ export interface components {
             mirror?: boolean;
             /**
              * Speed
-             * @description Effect Speed modifier
+             * @description How fast the ripples spread: 1, 2 or 3 times as fast. A number between two counts as the lower one.
              */
             speed?: number;
             /**
@@ -14707,7 +14936,10 @@ export interface components {
         };
         /** EffectConfig_waterfall2d */
         EffectConfig_waterfall2d: {
-            /** Advanced */
+            /**
+             * Advanced
+             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             */
             advanced?: boolean | null;
             /**
              * Background brightness
@@ -14722,6 +14954,7 @@ export interface components {
             background_color?: string;
             /**
              * Background mode
+             * @description Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black.
              * @enum {string}
              */
             background_mode?: "additive" | "overwrite";
@@ -14825,7 +15058,10 @@ export interface components {
         };
         /** EffectConfig_wavelength */
         EffectConfig_wavelength: {
-            /** Advanced */
+            /**
+             * Advanced
+             * @description LedFx doesn't use it: a page can note here whether it shows the advanced settings.
+             */
             advanced?: boolean | null;
             /**
              * Background brightness
@@ -17572,7 +17808,10 @@ export interface components {
              * @description Left out, LedFx picks one
              */
             name?: string;
-            /** Port */
+            /**
+             * Port
+             * @description Where the SDK server of OpenRGB listens. It is 6742 unless you changed it there.
+             */
             port?: number;
             /**
              * Type
@@ -17644,7 +17883,10 @@ export interface components {
              * @example 192.0.2.20
              */
             address: string;
-            /** Name */
+            /**
+             * Name
+             * @description What you want to call it.
+             */
             name: string;
             /** Port */
             port: number;
@@ -17660,7 +17902,10 @@ export interface components {
              * @example 192.0.2.20
              */
             address?: string;
-            /** Name */
+            /**
+             * Name
+             * @description What you want to call it.
+             */
             name?: string;
             /** Port */
             port?: number;
@@ -18827,24 +19072,38 @@ export interface components {
         MelbankSettings: {
             /**
              * Max frequency
+             * @description The highest sound in this range, in Hz. It has to be above the lowest.
              * @default 15000
              */
             max_frequency?: number;
             /**
              * Min frequency
+             * @description The lowest sound in this range, in Hz.
              * @default 20
              */
             min_frequency?: number;
-            /** Name */
+            /**
+             * Name
+             * @description What to call this range of the sound.
+             */
             name?: string | null;
         };
         /** MelbankSettingsUpdate */
         MelbankSettingsUpdate: {
-            /** Max frequency */
+            /**
+             * Max frequency
+             * @description The highest sound in this range, in Hz. It has to be above the lowest.
+             */
             max_frequency?: number;
-            /** Min frequency */
+            /**
+             * Min frequency
+             * @description The lowest sound in this range, in Hz.
+             */
             min_frequency?: number;
-            /** Name */
+            /**
+             * Name
+             * @description What to call this range of the sound.
+             */
             name?: string | null;
         };
         /** MelbanksSettings */
@@ -18868,6 +19127,7 @@ export interface components {
             max_frequencies?: number[];
             /**
              * Lowest frequency (Hz)
+             * @description Changes nothing: the bands start at 20 Hz, or where melbank_collection says.
              * @default 20
              */
             min_frequency?: number;
@@ -18910,6 +19170,7 @@ export interface components {
             max_frequencies: number[];
             /**
              * Lowest frequency (Hz)
+             * @description Changes nothing: the bands start at 20 Hz, or where melbank_collection says.
              * @default 20
              */
             min_frequency?: number;
@@ -18949,7 +19210,10 @@ export interface components {
             coeffs_type?: "matt_mel" | "triangle" | "bark" | "mel" | "htk" | "scott" | "scott_mel";
             /** Max frequencies */
             max_frequencies?: number[];
-            /** Lowest frequency (Hz) */
+            /**
+             * Lowest frequency (Hz)
+             * @description Changes nothing: the bands start at 20 Hz, or where melbank_collection says.
+             */
             min_frequency?: number;
             /**
              * Normalization
@@ -21514,7 +21778,7 @@ export interface components {
             transition_mode?: "Add" | "Dissolve" | "Push" | "Slide" | "Iris" | "Through White" | "Through Black" | "None";
             /**
              * Transition time
-             * @description Length of transition between effects
+             * @description How many seconds the change from one effect to the next takes.
              */
             transition_time?: number;
         };
@@ -21588,7 +21852,7 @@ export interface components {
             transition_mode?: "Add" | "Dissolve" | "Push" | "Slide" | "Iris" | "Through White" | "Through Black" | "None";
             /**
              * Transition time
-             * @description Length of transition between effects
+             * @description How many seconds the change from one effect to the next takes.
              */
             transition_time?: number;
         };
@@ -21669,7 +21933,7 @@ export interface components {
             transition_mode: "Add" | "Dissolve" | "Push" | "Slide" | "Iris" | "Through White" | "Through Black" | "None";
             /**
              * Transition time
-             * @description Length of transition between effects
+             * @description How many seconds the change from one effect to the next takes.
              * @default 0.4
              */
             transition_time: number;

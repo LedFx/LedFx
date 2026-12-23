@@ -402,11 +402,12 @@ async def test_the_dump_is_what_the_route_answers(
 
 
 async def test_a_config_schema_names_what_not_to_show(v2_client: Client) -> None:
-    """Nothing uses mic_rate."""
+    """Nothing uses these."""
     sections = await _get(v2_client, f"{SCHEMAS}/config")
     hidden = {str(section["type"]): section["hidden"] for section in sections}
     assert {type_id: names for type_id, names in hidden.items() if names} == {
-        "audio": ["mic_rate"]
+        "audio": ["mic_rate"],
+        "melbanks": ["min_frequency"],
     }
 
 
@@ -601,11 +602,13 @@ async def test_a_whole_form_can_be_sent(
 async def test_the_config_shows_the_everyday_settings_first(v2_client: Client) -> None:
     listed = await _get(v2_client, f"{SCHEMAS}/config")
     everyday = {
-        item["type"]: set(as_list(item["changeable"])) - set(as_list(item["advanced"]))
+        item["type"]: set(as_list(item["changeable"]))
+        - set(as_list(item["advanced"]))
+        - set(as_list(item["hidden"]))
         for item in listed
     }
     assert everyday["audio"] == {"audio_device_id", "delay_ms", "min_volume"}
-    assert everyday["melbanks"] == {"samples", "min_frequency", "max_frequencies"}
+    assert everyday["melbanks"] == {"samples", "max_frequencies"}
     assert {"scan_on_startup", "startup_scene_id", "global_brightness"} <= everyday[
         "core"
     ]
@@ -749,6 +752,56 @@ async def test_the_texts_of_a_form_are_in_a_persons_words(v2_client: Client) -> 
     for name, setting in of_a_light.items():
         assert "for the device" not in str(setting.get("description")), name
     assert "Until you choose" in str(in_forms["core.crash_reports"]["description"])
+
+
+async def _settings_in_forms(client: Client) -> dict[str, dict[str, object]]:
+    """Every setting that a form can show, also behind "advanced", by where it is."""
+    shown: dict[str, dict[str, object]] = {}
+    for item in await _get(client, SCHEMAS):
+        settings = as_dict(as_dict(item["schema"])["properties"])
+        hidden = set(as_list(item.get("hidden", [])))
+        if item["kind"] == "config":  # the rest is what LedFx stores for itself
+            hidden |= set(settings) - set(as_list(item["changeable"]))
+        for name, setting in settings.items():
+            if name not in hidden:
+                shown[f"{item['kind']}/{item['type']}.{name}"] = as_dict(setting)
+    return shown
+
+
+async def test_every_setting_in_a_form_has_a_help_text(v2_client: Client) -> None:
+    in_forms = await _settings_in_forms(v2_client)
+    assert "effect/fire.speed" in in_forms
+    assert "config/core.global_brightness" in in_forms
+    assert [
+        n for n, setting in in_forms.items() if not setting.get("description")
+    ] == []
+
+
+@pytest.mark.parametrize("setting", ["speed", "reactivity"])
+async def test_a_setting_that_does_something_else_in_each_effect_says_what(
+    v2_client: Client, setting: str
+) -> None:
+    """In each effect it moves something of its own."""
+    effects_by_text: dict[object, list[str]] = {}
+    for name, shown in (await _settings_in_forms(v2_client)).items():
+        if name.startswith("effect/") and name.endswith(f".{setting}"):
+            effects_by_text.setdefault(shown["description"], []).append(name)
+    assert len(effects_by_text) > 5
+    shared = [names for names in effects_by_text.values() if len(names) > 1]
+    the_same = [["effect/scan.speed", "effect/scan_and_flare.speed"]]
+    assert shared == (the_same if setting == "speed" else [])
+
+
+async def test_every_time_in_a_form_says_its_unit(v2_client: Client) -> None:
+    a_time = re.compile(r"_(time|duration|period|delay|timeout|interval|secs|ms)$")
+    unit = re.compile(r"\b(seconds|secs|ms)\b", re.IGNORECASE)
+    times = {
+        name: f"{setting.get('title')} {setting.get('description')}"
+        for name, setting in (await _settings_in_forms(v2_client)).items()
+        if a_time.search(name) and setting.get("type") in ("number", "integer")
+    }
+    assert "effect/bleep.scroll_time" in times
+    assert [name for name, text in times.items() if not unit.search(text)] == []
 
 
 async def test_the_switch_of_the_silence_scene_leads_its_settings(
@@ -1300,6 +1353,23 @@ async def test_forms_leave_out_the_timeout_of_a_wled(v2_client: Client) -> None:
     assert wled["hidden"] == ["timeout"]
     assert "timeout" in as_dict(as_dict(wled["schema"])["properties"])
     assert (await _get_one(v2_client, "device/udp"))["hidden"] == []
+
+
+async def test_forms_leave_out_settings_that_change_nothing(v2_client: Client) -> None:
+    """v1 shows them as before, and requests still take them."""
+    v1 = build_schemas()
+    concentric = await _get_one(v2_client, "effect/concentric")
+    assert "background_mode" in as_list(concentric["hidden"])
+    assert "background_mode" in as_dict(as_dict(concentric["schema"])["properties"])
+    in_v1 = as_dict(v1["effects"]["concentric"])
+    assert "background_mode" not in as_list(in_v1["hidden_keys"])
+    # The others that show it draw on a background.
+    bleep = await _get_one(v2_client, "effect/bleep")
+    assert "background_mode" not in as_list(bleep["hidden"])
+
+    melbanks = await _get_one(v2_client, "config/melbanks")
+    assert melbanks["hidden"] == ["min_frequency"]
+    assert "min_frequency" in as_list(melbanks["changeable"])
 
 
 def test_every_device_type_has_a_name_of_its_own() -> None:

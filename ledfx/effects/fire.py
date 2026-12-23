@@ -1,7 +1,9 @@
+from typing import Annotated
+
 import numpy as np
 from pydantic import Field
 
-from ledfx.configuration.fields import CoercedFloat, CoercedInt
+from ledfx.configuration.fields import CoercedFloat, CoercedInt, InForms
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.effects import USUAL_FRAME_RATE
 from ledfx.effects.audio import AudioReactiveEffect
@@ -15,10 +17,34 @@ class Fire(AudioReactiveEffect, HSVEffect):
     SEARCH_WORDS = ("campfire", "candle", "fireplace", "cozy")
 
     class Config(HSVEffect.Config):
-        speed: CoercedFloat = Field(0.04, ge=0.00001, le=0.5)
-        color_shift: CoercedFloat = Field(0.15, ge=0, le=1)
-        intensity: CoercedInt = Field(8, ge=1, le=30)
-        fade_chance: CoercedFloat = Field(0.5, ge=0.05, le=1.0)
+        speed: Annotated[
+            CoercedFloat,
+            InForms(
+                help="How fast the sparks run along the light. Higher is faster, and "
+                "the flames reach further."
+            ),
+        ] = Field(0.04, ge=0.00001, le=0.5)
+        color_shift: Annotated[
+            CoercedFloat,
+            InForms(
+                help="Where in the gradient the flames take their colors from: 0 is its "
+                "start, 0.5 its middle, and 1 its start again."
+            ),
+        ] = Field(0.15, ge=0, le=1)
+        intensity: Annotated[
+            CoercedInt,
+            InForms(
+                help="How many sparks burn at the same time. More of them make a "
+                "brighter fire."
+            ),
+        ] = Field(8, ge=1, le=30)
+        fade_chance: Annotated[
+            CoercedFloat,
+            InForms(
+                help="How soon a spark goes out for a new one. Higher is brighter near "
+                "the start of the light; with lower, sparks run further."
+            ),
+        ] = Field(0.5, ge=0.05, le=1.0)
 
     config = TypedConfig(Config)
 

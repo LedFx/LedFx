@@ -1,7 +1,9 @@
+from typing import Annotated
+
 import numpy as np
 from pydantic import Field
 
-from ledfx.configuration.fields import CoercedFloat
+from ledfx.configuration.fields import CoercedFloat, InForms
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.effects.audio import AudioReactiveEffect
 from ledfx.effects.hsv_effect import HSVEffect
@@ -14,12 +16,14 @@ class BlockReflections(AudioReactiveEffect, HSVEffect):
     SEARCH_WORDS = ("lines", "pattern", "kaleidoscope", "ambient")
 
     class Config(HSVEffect.Config):
-        speed: CoercedFloat = Field(
-            0.5, description="Effect Speed modifier", ge=0.00001, le=1.0
-        )
-        reactivity: CoercedFloat = Field(
-            0.5, description="Audio Reactive modifier", ge=0.00001, le=1.0
-        )
+        speed: Annotated[
+            CoercedFloat,
+            InForms(help="How fast the stripes drift and change by themselves."),
+        ] = Field(0.5, description="Effect Speed modifier", ge=0.00001, le=1.0)
+        reactivity: Annotated[
+            CoercedFloat,
+            InForms(help="How far the stripes and their colors move with the bass."),
+        ] = Field(0.5, description="Audio Reactive modifier", ge=0.00001, le=1.0)
 
     config = TypedConfig(Config)
 

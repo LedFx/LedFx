@@ -1,12 +1,12 @@
 import logging
 import timeit
-from typing import ClassVar
+from typing import Annotated, ClassVar
 
 import numpy as np
 from pydantic import Field
 
 from ledfx.color import parse_color
-from ledfx.configuration.fields import CoercedFloat, Color
+from ledfx.configuration.fields import CoercedFloat, Color, InForms
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.effects.audio import AudioReactiveEffect
 from ledfx.utils import aggressive_top_end_bias
@@ -52,7 +52,13 @@ class Hierarchy(AudioReactiveEffect):
             ge=0.0,
             le=1.0,
         )
-        switch_time: CoercedFloat = Field(
+        switch_time: Annotated[
+            CoercedFloat,
+            InForms(
+                help="How many seconds the lows or the mids have to stay below their "
+                "threshold before the next higher sounds take over."
+            ),
+        ] = Field(
             0.1,
             description="Time Lows/Mids have to be below threshold before switch",
             ge=0.0,

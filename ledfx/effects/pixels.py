@@ -1,12 +1,12 @@
 import logging
-from typing import ClassVar
+from typing import Annotated, ClassVar
 
 import numpy as np
 import psutil
 from pydantic import Field
 
 from ledfx.color import parse_color
-from ledfx.configuration.fields import CoercedFloat, CoercedInt, Color
+from ledfx.configuration.fields import CoercedFloat, CoercedInt, Color, InForms
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.effects.temporal import TemporalEffect
 from ledfx.utils import Teleplot
@@ -36,7 +36,10 @@ class PixelsEffect(TemporalEffect):
 
     class Config(TemporalEffect.Config):
         speed: CoercedFloat = Field(20.0, description="Locked to 20 fps", ge=20, le=20)
-        step_period: CoercedFloat = Field(
+        step_period: Annotated[
+            CoercedFloat,
+            InForms(help="How many seconds pass before the next pixels light up."),
+        ] = Field(
             1.0, description="Time between each pixel step to light up", ge=0.01, le=5.0
         )
         pixels: CoercedInt = Field(

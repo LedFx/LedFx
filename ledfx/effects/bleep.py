@@ -7,7 +7,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 from pydantic import Field
 
-from ledfx.configuration.fields import CoercedFloat, CoercedInt, OneOf
+from ledfx.configuration.fields import CoercedFloat, CoercedInt, InForms, OneOf
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.effects.audio import AudioReactiveEffect
 from ledfx.effects.gradient import GradientEffect
@@ -220,9 +220,12 @@ class Bleep(Twod, GradientEffect):
         grad_power: bool = Field(
             False, description="Use gradient in power dimension instead of time"
         )
-        scroll_time: CoercedFloat = Field(
-            1.0, description="Time to scroll the bleep", ge=0.1, le=5.0
-        )
+        scroll_time: Annotated[
+            CoercedFloat,
+            InForms(
+                help="How many seconds a sound takes to move across the whole picture."
+            ),
+        ] = Field(1.0, description="Time to scroll the bleep", ge=0.1, le=5.0)
         frequency_range: Annotated[
             str, OneOf(list(AudioReactiveEffect.POWER_FUNCS_MAPPING.keys()))
         ] = Field(

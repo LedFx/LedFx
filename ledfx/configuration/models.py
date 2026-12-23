@@ -468,11 +468,20 @@ MelbankNormalization = Literal["gain", "pcen"]
 class MelbankConfig(LedFxModel):
     model_config = ConfigDict(extra="allow", frozen=True)
 
-    name: str | None = Field(None, json_schema_extra={X_OMIT_DEFAULT: True})
+    name: Annotated[
+        str | None, InForms(help="What to call this range of the sound.")
+    ] = Field(None, json_schema_extra={X_OMIT_DEFAULT: True})
     # Below the highest maximum, so that a bad max_frequency can always go back
     # to its default.
-    min_frequency: CoercedInt = Field(20, ge=20, le=14999)
-    max_frequency: CoercedInt = Field(15000, ge=20, le=15000)
+    min_frequency: Annotated[
+        CoercedInt, InForms(help="The lowest sound in this range, in Hz.")
+    ] = Field(20, ge=20, le=14999)
+    max_frequency: Annotated[
+        CoercedInt,
+        InForms(
+            help="The highest sound in this range, in Hz. It has to be above the lowest."
+        ),
+    ] = Field(15000, ge=20, le=15000)
 
     @field_validator("max_frequency")
     @classmethod
@@ -531,9 +540,16 @@ class MelbanksConfig(LedFxModel):
             help="LedFx splits the sound once for each of these, so that an effect can follow only the bass, for example. It needs at least three.",
         ),
     ] = Field((350, 2000, 15000), min_length=MIN_MELBANKS)
-    min_frequency: Annotated[CoercedInt, InForms(title="Lowest frequency (Hz)")] = (
-        Field(20, ge=0, le=15000)
-    )
+    # Nothing reads it (Melbanks.update_config).
+    min_frequency: Annotated[
+        CoercedInt,
+        InForms(
+            title="Lowest frequency (Hz)",
+            help="Changes nothing: the bands start at 20 Hz, or where "
+            "melbank_collection says.",
+            hidden=True,
+        ),
+    ] = Field(20, ge=0, le=15000)
     normalization: Annotated[
         MelbankNormalization,
         InForms(
@@ -682,9 +698,13 @@ class VirtualConfig(LedFxModel):
     preview_only: Annotated[bool, ADVANCED] = Field(
         False, description="Preview the pixels without updating the devices"
     )
-    transition_time: Annotated[CoercedFloat, ADVANCED] = Field(
-        0.4, ge=0, le=5, description="Length of transition between effects"
-    )
+    transition_time: Annotated[
+        CoercedFloat,
+        InForms(
+            help="How many seconds the change from one effect to the next takes.",
+            advanced=True,
+        ),
+    ] = Field(0.4, ge=0, le=5, description="Length of transition between effects")
     transition_mode: Annotated[str, OneOf(_transition_modes), ADVANCED] = Field(
         "Add", description="Type of transition between effects"
     )
@@ -1223,17 +1243,29 @@ class LedFxConfig(HoldsSecrets):
     virtuals: list[VirtualEntry] = Field(
         list[VirtualEntry](), json_schema_extra=_legacy_type("array", [])
     )
-    audio: AudioConfig = Field(
-        AudioConfig(), json_schema_extra=_legacy_type("dict", {})
-    )
-    silence_scene: SilenceSceneConfig = Field(
+    audio: Annotated[
+        AudioConfig,
+        InForms(
+            help="Where the music comes from, and how LedFx finds beats and notes in it."
+        ),
+    ] = Field(AudioConfig(), json_schema_extra=_legacy_type("dict", {}))
+    silence_scene: Annotated[
+        SilenceSceneConfig,
+        InForms(help="What the lights do while no music plays."),
+    ] = Field(
         SilenceSceneConfig(),
         json_schema_extra={
             **_legacy_type("dict", {}),
             X_LEGACY: {"omit": True},
         },
     )
-    melbank_collection: list[MelbankCollectionEntry] = Field(
+    melbank_collection: Annotated[
+        list[MelbankCollectionEntry],
+        InForms(
+            help="The ranges of the sound that LedFx listens to, each from its lowest "
+            "to its highest frequency. They can overlap."
+        ),
+    ] = Field(
         list[MelbankCollectionEntry](),
         json_schema_extra={X_RESTART: True, **_legacy_type("array", [])},
     )
@@ -1254,9 +1286,10 @@ class LedFxConfig(HoldsSecrets):
             )
         return value
 
-    melbanks: MelbanksConfig = Field(
-        MelbanksConfig(), json_schema_extra=_legacy_type("dict", {})
-    )
+    melbanks: Annotated[
+        MelbanksConfig,
+        InForms(help="How LedFx splits the sound into bands for the effects."),
+    ] = Field(MelbanksConfig(), json_schema_extra=_legacy_type("dict", {}))
     user_presets: dict[str, dict[str, Preset]] = Field(
         dict[str, dict[str, Preset]](),
         json_schema_extra=_legacy_type("dict", {}),
@@ -1363,7 +1396,11 @@ class LedFxConfig(HoldsSecrets):
         WledPreferences(), json_schema_extra=_legacy_type("dict", {})
     )
     global_brightness: Annotated[
-        CoercedFloat, InForms(title="Brightness of all lights")
+        CoercedFloat,
+        InForms(
+            title="Brightness of all lights",
+            help="At 0.5, every light is half as bright as its own settings make it.",
+        ),
     ] = Field(1.0, ge=0, le=1.0)
     ui_brightness_boost: CoercedFloat = Field(0.0, ge=0, le=1.0)
     startup_scene_id: Annotated[

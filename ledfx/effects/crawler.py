@@ -1,7 +1,9 @@
+from typing import Annotated
+
 import numpy as np
 from pydantic import Field
 
-from ledfx.configuration.fields import CoercedFloat
+from ledfx.configuration.fields import CoercedFloat, InForms
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.effects import USUAL_FRAME_RATE
 from ledfx.effects.audio import AudioReactiveEffect
@@ -15,12 +17,17 @@ class Crawler(AudioReactiveEffect, HSVEffect):
     SEARCH_WORDS = ("waves", "lines", "snake", "ambient")
 
     class Config(HSVEffect.Config):
-        speed: CoercedFloat = Field(
-            0.5, description="Effect Speed modifier", ge=0.00001, le=1.0
-        )
-        reactivity: CoercedFloat = Field(
-            0.25, description="Audio Reactive modifier", ge=0.00001, le=1.0
-        )
+        speed: Annotated[
+            CoercedFloat,
+            InForms(
+                help="How fast the stripes crawl and sway. Higher also lets the bass "
+                "speed them up more."
+            ),
+        ] = Field(0.5, description="Effect Speed modifier", ge=0.00001, le=1.0)
+        reactivity: Annotated[
+            CoercedFloat,
+            InForms(help="How much faster the stripes move while the bass is loud."),
+        ] = Field(0.25, description="Audio Reactive modifier", ge=0.00001, le=1.0)
         sway: CoercedFloat = Field(20, description="Sway modifier", ge=0.00001, le=50)
         chop: CoercedFloat = Field(30, description="Chop modifier", ge=0.00001, le=100)
         stretch: CoercedFloat = Field(

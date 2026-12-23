@@ -1,7 +1,9 @@
+from typing import Annotated
+
 import numpy as np
 from pydantic import Field
 
-from ledfx.configuration.fields import CoercedFloat
+from ledfx.configuration.fields import CoercedFloat, InForms
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.effects.audio import AudioReactiveEffect
 from ledfx.effects.hsv_effect import HSVEffect
@@ -16,12 +18,20 @@ class Energy2(AudioReactiveEffect, HSVEffect):
     SEARCH_WORDS = ("ambient", "pulse", "glow")
 
     class Config(HSVEffect.Config):
-        speed: CoercedFloat = Field(
-            0.1, description="Effect Speed modifier", ge=0.00001, le=1.0
-        )
-        reactivity: CoercedFloat = Field(
-            0.2, description="Audio Reactive modifier", ge=0.00001, le=1.0
-        )
+        speed: Annotated[
+            CoercedFloat,
+            InForms(
+                help="How fast the wave drifts and changes color by itself. At 1, "
+                "one round takes about a minute."
+            ),
+        ] = Field(0.1, description="Effect Speed modifier", ge=0.00001, le=1.0)
+        reactivity: Annotated[
+            CoercedFloat,
+            InForms(
+                help="How far the wave swings with the bass, and how much of it "
+                "turns white."
+            ),
+        ] = Field(0.2, description="Audio Reactive modifier", ge=0.00001, le=1.0)
 
     config = TypedConfig(Config)
 

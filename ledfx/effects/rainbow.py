@@ -1,6 +1,8 @@
+from typing import Annotated
+
 from pydantic import Field
 
-from ledfx.configuration.fields import CoercedFloat
+from ledfx.configuration.fields import CoercedFloat, InForms
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.effects import fill_rainbow
 from ledfx.effects.temporal import TemporalEffect
@@ -15,9 +17,13 @@ class RainbowEffect(TemporalEffect):
     SEARCH_WORDS = ("spectrum", "colorful", "pride", "party", "cycle")
 
     class Config(TemporalEffect.Config):
-        speed: CoercedFloat = Field(
-            1.0, description="Speed of the effect", ge=0.1, le=20
-        )
+        speed: Annotated[
+            CoercedFloat,
+            InForms(
+                help="How fast the colors run along the light. At 1, each color "
+                "comes back after 10 seconds."
+            ),
+        ] = Field(1.0, description="Speed of the effect", ge=0.1, le=20)
         frequency: CoercedFloat = Field(
             1.0, description="Frequency of the effect curve", ge=0.1, le=64
         )

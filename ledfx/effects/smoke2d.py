@@ -1,12 +1,13 @@
 import logging
 import random
+from typing import Annotated
 
 import numpy as np
 from PIL import Image
 from pydantic import Field
 from pyfastnoiselite import pyfastnoiselite as fnl
 
-from ledfx.configuration.fields import CoercedFloat
+from ledfx.configuration.fields import CoercedFloat, InForms
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.effects.gradient import GradientEffect
 from ledfx.effects.twod import Twod
@@ -32,9 +33,10 @@ class Smoke2d(Twod, GradientEffect):
     ADVANCED_KEYS = Twod.ADVANCED_KEYS + []
 
     class Config(Twod.Config, GradientEffect.Config):
-        speed: CoercedFloat = Field(
-            1, description="Speed of movement through noise space", ge=0, le=5
-        )
+        speed: Annotated[
+            CoercedFloat,
+            InForms(help="How fast the smoke drifts. At 0, only the bass moves it."),
+        ] = Field(1, description="Speed of movement through noise space", ge=0, le=5)
         stretch: CoercedFloat = Field(
             1.5,
             description="Stretch of the noise before mapping to gradient (contrast-like)",

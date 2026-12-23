@@ -141,7 +141,7 @@ class BehindHub(BaseModel):
 class HueBridgeSettings(BaseModel):
     model_config = _CLOSED
 
-    name: HubName
+    name: HubName = Field(description="What you want to call it.")
     address: HubAddress
 
 
@@ -176,7 +176,11 @@ class OpenRGBServerSettings(BaseModel):
         description="The computer that OpenRGB runs on: its host name or IPv4 address. "
         "127.0.0.1 is the one LedFx runs on"
     )
-    port: HubPort = OPENRGB_PORT
+    port: HubPort = Field(
+        OPENRGB_PORT,
+        description="Where the SDK server of OpenRGB listens. It is 6742 unless you "
+        "changed it there.",
+    )
 
 
 class HubCreate(OpenRGBServerSettings):

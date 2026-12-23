@@ -1808,7 +1808,14 @@ class SerialDevice(Device[OutputT]):
             description="COM port for Adalight compatible device",
             json_schema_extra={X_REQUIRED: True},
         )
-        baudrate: Annotated[int, OutputSetting()] = Field(
+        baudrate: Annotated[
+            int,
+            OutputSetting(),
+            InForms(
+                help="How many bits per second LedFx sends. The device has to be set to "
+                "the same number."
+            ),
+        ] = Field(
             500000,
             description="baudrate",
             ge=115200,

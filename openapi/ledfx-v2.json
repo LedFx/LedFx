@@ -1899,6 +1899,7 @@
             "type": "boolean"
           },
           "global_brightness": {
+            "description": "At 0.5, every light is half as bright as its own settings make it.",
             "maximum": 1.0,
             "minimum": 0,
             "title": "Brightness of all lights",
@@ -2181,6 +2182,7 @@
           },
           "global_brightness": {
             "default": 1.0,
+            "description": "At 0.5, every light is half as bright as its own settings make it.",
             "maximum": 1.0,
             "minimum": 0,
             "title": "Brightness of all lights",
@@ -2377,6 +2379,7 @@
             "type": "boolean"
           },
           "global_brightness": {
+            "description": "At 0.5, every light is half as bright as its own settings make it.",
             "maximum": 1.0,
             "minimum": 0,
             "title": "Brightness of all lights",
@@ -2856,7 +2859,7 @@
         "properties": {
           "baudrate": {
             "default": 500000,
-            "description": "baudrate",
+            "description": "How many bits per second LedFx sends. The device has to be set to the same number.",
             "minimum": 115200,
             "title": "Baud rate",
             "type": "integer"
@@ -3008,7 +3011,7 @@
           },
           "packet_size": {
             "default": 510,
-            "description": "Size of each DMX universe",
+            "description": "How many channels of each DMX universe the device uses.",
             "maximum": 512,
             "minimum": 1,
             "title": "Packet size",
@@ -3469,7 +3472,7 @@
           },
           "universe_size": {
             "default": 510,
-            "description": "Size of each DMX universe",
+            "description": "How many channels of each DMX universe the device uses.",
             "minimum": 1,
             "title": "Universe size",
             "type": "integer"
@@ -5086,7 +5089,7 @@
         "additionalProperties": false,
         "properties": {
           "baudrate": {
-            "description": "baudrate",
+            "description": "How many bits per second LedFx sends. The device has to be set to the same number.",
             "maximum": 10000000,
             "minimum": 115200,
             "title": "Baud rate",
@@ -5241,7 +5244,7 @@
             "type": "string"
           },
           "packet_size": {
-            "description": "Size of each DMX universe",
+            "description": "How many channels of each DMX universe the device uses.",
             "maximum": 512,
             "minimum": 1,
             "title": "Packet size",
@@ -5702,7 +5705,7 @@
             "type": "integer"
           },
           "universe_size": {
-            "description": "Size of each DMX universe",
+            "description": "How many channels of each DMX universe the device uses.",
             "maximum": 512,
             "minimum": 1,
             "title": "Universe size",
@@ -8422,6 +8425,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "align": {
@@ -8534,6 +8538,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -8645,6 +8650,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -8798,6 +8804,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -8923,6 +8930,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -8939,6 +8947,7 @@
             "type": "string"
           },
           "background_mode": {
+            "description": "Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black.",
             "enum": [
               "additive",
               "overwrite"
@@ -9072,7 +9081,7 @@
             "type": "integer"
           },
           "scroll_time": {
-            "description": "Time to scroll the bleep",
+            "description": "How many seconds a sound takes to move across the whole picture.",
             "maximum": 5.0,
             "minimum": 0.1,
             "title": "Scroll time",
@@ -9105,6 +9114,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background": {
@@ -9224,6 +9234,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -9309,14 +9320,14 @@
             "type": "boolean"
           },
           "reactivity": {
-            "description": "Audio Reactive modifier",
+            "description": "How far the stripes and their colors move with the bass.",
             "maximum": 1.0,
             "minimum": 1e-05,
             "title": "Reactivity",
             "type": "number"
           },
           "speed": {
-            "description": "Effect Speed modifier",
+            "description": "How fast the stripes drift and change by themselves.",
             "maximum": 1.0,
             "minimum": 1e-05,
             "title": "Speed",
@@ -9337,6 +9348,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -9445,6 +9457,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -9461,6 +9474,7 @@
             "type": "string"
           },
           "background_mode": {
+            "description": "Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black.",
             "enum": [
               "additive",
               "overwrite"
@@ -9567,6 +9581,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -9652,6 +9667,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -9833,6 +9849,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -9925,14 +9942,14 @@
             "type": "boolean"
           },
           "reactivity": {
-            "description": "Audio Reactive modifier",
+            "description": "How much faster the stripes move while the bass is loud.",
             "maximum": 1.0,
             "minimum": 1e-05,
             "title": "Reactivity",
             "type": "number"
           },
           "speed": {
-            "description": "Effect Speed modifier",
+            "description": "How fast the stripes crawl and sway. Higher also lets the bass speed them up more.",
             "maximum": 1.0,
             "minimum": 1e-05,
             "title": "Speed",
@@ -9974,6 +9991,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -9990,6 +10008,7 @@
             "type": "string"
           },
           "background_mode": {
+            "description": "Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black.",
             "enum": [
               "additive",
               "overwrite"
@@ -10152,6 +10171,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -10232,6 +10252,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -10330,6 +10351,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -10415,14 +10437,14 @@
             "type": "boolean"
           },
           "reactivity": {
-            "description": "Audio Reactive modifier",
+            "description": "How far the wave swings with the bass, and how much of it turns white.",
             "maximum": 1.0,
             "minimum": 1e-05,
             "title": "Reactivity",
             "type": "number"
           },
           "speed": {
-            "description": "Effect Speed modifier",
+            "description": "How fast the wave drifts and changes color by itself. At 1, one round takes about a minute.",
             "maximum": 1.0,
             "minimum": 1e-05,
             "title": "Speed",
@@ -10443,6 +10465,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "align": {
@@ -10555,6 +10578,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -10571,6 +10595,7 @@
             "type": "string"
           },
           "background_mode": {
+            "description": "Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black.",
             "enum": [
               "additive",
               "overwrite"
@@ -10778,6 +10803,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -10858,7 +10884,7 @@
             "type": "boolean"
           },
           "speed": {
-            "description": "Rate of change of color",
+            "description": "How fast the light goes through the gradient. At 1 it takes about a minute from one end to the other.",
             "maximum": 10,
             "minimum": 0.1,
             "title": "Speed",
@@ -10879,6 +10905,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -11010,6 +11037,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -11040,6 +11068,7 @@
             "type": "number"
           },
           "color_shift": {
+            "description": "Where in the gradient the flames take their colors from: 0 is its start, 0.5 its middle, and 1 its start again.",
             "maximum": 1,
             "minimum": 0,
             "title": "Color shift",
@@ -11051,6 +11080,7 @@
             "type": "boolean"
           },
           "fade_chance": {
+            "description": "How soon a spark goes out for a new one. Higher is brighter near the start of the light; with lower, sparks run further.",
             "maximum": 1.0,
             "minimum": 0.05,
             "title": "Fade chance",
@@ -11102,6 +11132,7 @@
             }
           },
           "intensity": {
+            "description": "How many sparks burn at the same time. More of them make a brighter fire.",
             "maximum": 30,
             "minimum": 1,
             "title": "Intensity",
@@ -11113,6 +11144,7 @@
             "type": "boolean"
           },
           "speed": {
+            "description": "How fast the sparks run along the light. Higher is faster, and the flames reach further.",
             "maximum": 0.5,
             "minimum": 1e-05,
             "title": "Speed",
@@ -11133,6 +11165,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -11149,6 +11182,7 @@
             "type": "string"
           },
           "background_mode": {
+            "description": "Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black.",
             "enum": [
               "additive",
               "overwrite"
@@ -11273,6 +11307,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -11289,6 +11324,7 @@
             "type": "string"
           },
           "background_mode": {
+            "description": "Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black.",
             "enum": [
               "additive",
               "overwrite"
@@ -11367,6 +11403,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -11383,6 +11420,7 @@
             "type": "string"
           },
           "background_mode": {
+            "description": "Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black.",
             "enum": [
               "additive",
               "overwrite"
@@ -11510,6 +11548,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -11526,6 +11565,7 @@
             "type": "string"
           },
           "background_mode": {
+            "description": "Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black.",
             "enum": [
               "additive",
               "overwrite"
@@ -11578,7 +11618,7 @@
             "type": "boolean"
           },
           "gif_fps": {
-            "description": "How fast to play the gif",
+            "description": "How many pictures of the GIF play per second.",
             "maximum": 60,
             "minimum": 1,
             "title": "Frames per second",
@@ -11634,6 +11674,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -11719,7 +11760,7 @@
             "type": "boolean"
           },
           "reactivity": {
-            "description": "Audio Reactive modifier",
+            "description": "How much speed the bass adds to the stripes. It is as much at every Speed.",
             "maximum": 1.0,
             "minimum": 1e-05,
             "title": "Reactivity",
@@ -11733,7 +11774,7 @@
             "type": "number"
           },
           "speed": {
-            "description": "Effect Speed modifier",
+            "description": "How fast the stripes move by themselves. What the bass adds is up to Reactivity.",
             "maximum": 10.0,
             "minimum": 1e-05,
             "title": "Speed",
@@ -11754,6 +11795,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -11855,7 +11897,7 @@
             "type": "number"
           },
           "speed": {
-            "description": "Speed of the effect",
+            "description": "How fast the colors and the brightness move. You see no change while Color speed is 0 and Modulate is off.",
             "maximum": 10,
             "minimum": 0.1,
             "title": "Speed",
@@ -11876,6 +11918,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -11946,7 +11989,7 @@
             "type": "boolean"
           },
           "switch_time": {
-            "description": "Time Lows/Mids have to be below threshold before switch",
+            "description": "How many seconds the lows or the mids have to stay below their threshold before the next higher sounds take over.",
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Switch time",
@@ -11981,6 +12024,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "album_art": {
@@ -12002,6 +12046,7 @@
             "type": "string"
           },
           "background_mode": {
+            "description": "Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black.",
             "enum": [
               "additive",
               "overwrite"
@@ -12133,6 +12178,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -12149,6 +12195,7 @@
             "type": "string"
           },
           "background_mode": {
+            "description": "Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black.",
             "enum": [
               "additive",
               "overwrite"
@@ -12327,6 +12374,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -12419,14 +12467,14 @@
             "type": "boolean"
           },
           "reactivity": {
-            "description": "Audio Reactive modifier",
+            "description": "How quickly the blobs light up with the bass. With lower, a short beat shows less.",
             "maximum": 0.9,
             "minimum": 1e-05,
             "title": "Reactivity",
             "type": "number"
           },
           "speed": {
-            "description": "Effect Speed modifier",
+            "description": "How fast the blobs drift.",
             "maximum": 15.0,
             "minimum": 0.1,
             "title": "Speed",
@@ -12447,6 +12495,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -12553,6 +12602,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -12638,14 +12688,14 @@
             "type": "boolean"
           },
           "reactivity": {
-            "description": "Audio Reactive modifier",
+            "description": "How far the bass pushes the stripes. At 0.5, the loudest bass pushes them by the length of the light.",
             "maximum": 1.0,
             "minimum": 1e-05,
             "title": "Reactivity",
             "type": "number"
           },
           "speed": {
-            "description": "Effect Speed modifier",
+            "description": "How fast the stripes drift along the light.",
             "maximum": 1.0,
             "minimum": 1e-05,
             "title": "Speed",
@@ -12666,6 +12716,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -12751,14 +12802,14 @@
             "type": "boolean"
           },
           "reactivity": {
-            "description": "Audio Reactive modifier",
+            "description": "How much speed the bass adds to the bands. It is as much at every Speed.",
             "maximum": 1,
             "minimum": 0.0001,
             "title": "Reactivity",
             "type": "number"
           },
           "speed": {
-            "description": "Effect Speed modifier",
+            "description": "How fast the bands flow by themselves. What the bass adds is up to Reactivity.",
             "maximum": 1,
             "minimum": 0.001,
             "title": "Speed",
@@ -12779,6 +12830,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -12878,14 +12930,14 @@
             "type": "boolean"
           },
           "reactivity": {
-            "description": "Audio Reactive modifier",
+            "description": "How much the bass speeds up the bright bands, shifts their colors and makes them swell.",
             "maximum": 1,
             "minimum": 0.0001,
             "title": "Reactivity",
             "type": "number"
           },
           "speed": {
-            "description": "Effect Speed modifier",
+            "description": "How fast the bright bands flow. The white flashes do not follow it.",
             "maximum": 1,
             "minimum": 0.001,
             "title": "Speed",
@@ -12941,6 +12993,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -13039,6 +13092,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -13160,6 +13214,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -13176,6 +13231,7 @@
             "type": "string"
           },
           "background_mode": {
+            "description": "Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black.",
             "enum": [
               "additive",
               "overwrite"
@@ -13291,7 +13347,7 @@
             "type": "integer"
           },
           "speed": {
-            "description": "Speed of the effect",
+            "description": "How fast the pattern flows. At 0, only the bass moves it.",
             "maximum": 5,
             "minimum": 0,
             "title": "Speed",
@@ -13331,6 +13387,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "alpha": {
@@ -13352,6 +13409,7 @@
             "type": "string"
           },
           "background_mode": {
+            "description": "Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black.",
             "enum": [
               "additive",
               "overwrite"
@@ -13609,6 +13667,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -13717,6 +13776,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -13792,7 +13852,7 @@
             "type": "number"
           },
           "step_period": {
-            "description": "Time between each pixel step to light up",
+            "description": "How many seconds pass before the next pixels light up.",
             "maximum": 5.0,
             "minimum": 0.01,
             "title": "Step period",
@@ -13813,6 +13873,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -13829,6 +13890,7 @@
             "type": "string"
           },
           "background_mode": {
+            "description": "Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black.",
             "enum": [
               "additive",
               "overwrite"
@@ -13989,6 +14051,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -14005,6 +14068,7 @@
             "type": "string"
           },
           "background_mode": {
+            "description": "Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black.",
             "enum": [
               "additive",
               "overwrite"
@@ -14118,7 +14182,7 @@
             "type": "number"
           },
           "speed": {
-            "description": "Speed multiplier",
+            "description": "Higher is slower: at 255 the plasma moves half as fast as at 127. Without sound it stands still, unless Speed multiplication is 0.",
             "maximum": 255,
             "minimum": 0,
             "title": "Speed",
@@ -14165,6 +14229,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -14279,6 +14344,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -14295,6 +14361,7 @@
             "type": "string"
           },
           "background_mode": {
+            "description": "Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black.",
             "enum": [
               "additive",
               "overwrite"
@@ -14378,7 +14445,7 @@
             "type": "integer"
           },
           "rotation": {
-            "description": "static rotation",
+            "description": "How far the picture is turned, in whole turns: 0.25 is a quarter of a turn. You see no change while Edges and Twist are 0.",
             "maximum": 0.5,
             "minimum": -0.5,
             "title": "Rotation",
@@ -14446,6 +14513,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -14565,6 +14633,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -14617,7 +14686,7 @@
             "type": "boolean"
           },
           "speed": {
-            "description": "Speed of the effect",
+            "description": "How fast the colors run along the light. At 1, each color comes back after 10 seconds.",
             "maximum": 20,
             "minimum": 0.1,
             "title": "Speed",
@@ -14638,6 +14707,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -14684,7 +14754,7 @@
             "type": "string"
           },
           "hit_duration": {
-            "description": "Hit duration",
+            "description": "How many seconds a flash takes to fade out.",
             "maximum": 5.0,
             "minimum": 0.1,
             "title": "Hit duration",
@@ -14698,7 +14768,7 @@
             "type": "number"
           },
           "hit_relative_size": {
-            "description": "Hit size relative to LED strip",
+            "description": "How much of the light one flash covers, in percent.",
             "maximum": 100,
             "minimum": 1,
             "title": "Hit relative size",
@@ -14731,6 +14801,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -14782,7 +14853,7 @@
             "type": "number"
           },
           "color_shift_delay": {
-            "description": "color shift delay for percussive strobes. Lower -> more shifts",
+            "description": "How many seconds the bass strobe keeps a color before it takes the next one of the gradient.",
             "maximum": 1,
             "minimum": 0,
             "title": "Color shift delay",
@@ -14894,6 +14965,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -15049,7 +15121,7 @@
             "type": "integer"
           },
           "speed": {
-            "description": "Scan base % per second",
+            "description": "How fast the bar runs. The louder the sound it follows, the faster; silence stops it.",
             "maximum": 100,
             "minimum": 0,
             "title": "Speed",
@@ -15075,6 +15147,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -15225,7 +15298,7 @@
             "type": "number"
           },
           "speed": {
-            "description": "Scan base % per second",
+            "description": "How fast the bar runs. The louder the sound it follows, the faster; silence stops it.",
             "maximum": 100,
             "minimum": 0,
             "title": "Speed",
@@ -15251,6 +15324,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "attack": {
@@ -15401,7 +15475,7 @@
             "type": "integer"
           },
           "speed": {
-            "description": "Scan base % per second",
+            "description": "How fast the bars run. Each is faster the louder its own part of the sound is, and silence stops it.",
             "maximum": 100,
             "minimum": 0,
             "title": "Speed",
@@ -15427,6 +15501,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -15497,7 +15572,7 @@
             "type": "boolean"
           },
           "speed": {
-            "description": "Speed of the effect",
+            "description": "How fast the streaks run along the light. Higher is faster, and they reach further before they fade.",
             "maximum": 10,
             "minimum": 1,
             "title": "Speed",
@@ -15525,6 +15600,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -15623,6 +15699,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -15695,7 +15772,7 @@
             "type": "number"
           },
           "speed": {
-            "description": "Speed of the effect",
+            "description": "How fast the brightness moves. You see no change while Modulate is off.",
             "maximum": 10,
             "minimum": 0.1,
             "title": "Speed",
@@ -15716,6 +15793,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -15732,6 +15810,7 @@
             "type": "string"
           },
           "background_mode": {
+            "description": "Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black.",
             "enum": [
               "additive",
               "overwrite"
@@ -15840,7 +15919,7 @@
             "type": "integer"
           },
           "speed": {
-            "description": "Speed of movement through noise space",
+            "description": "How fast the smoke drifts. At 0, only the bass moves it.",
             "maximum": 5,
             "minimum": 0,
             "title": "Speed",
@@ -15880,6 +15959,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -15896,6 +15976,7 @@
             "type": "string"
           },
           "background_mode": {
+            "description": "Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black.",
             "enum": [
               "additive",
               "overwrite"
@@ -16016,7 +16097,7 @@
             "type": "integer"
           },
           "speed": {
-            "description": "Motion speed (time-invariant) [0..1]",
+            "description": "How fast the colors flow: twice the number is four times as fast. Without sound they stand still, unless Intensity is 0.",
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Speed",
@@ -16042,6 +16123,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -16108,6 +16190,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -16254,6 +16337,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -16387,6 +16471,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "alpha": {
@@ -16408,6 +16493,7 @@
             "type": "string"
           },
           "background_mode": {
+            "description": "Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black.",
             "enum": [
               "additive",
               "overwrite"
@@ -16635,6 +16721,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -16781,6 +16868,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -16885,6 +16973,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -16991,7 +17080,7 @@
             "type": "boolean"
           },
           "speed": {
-            "description": "Effect Speed modifier",
+            "description": "How fast the ripples spread: 1, 2 or 3 times as fast. A number between two counts as the lower one.",
             "maximum": 3,
             "minimum": 1,
             "title": "Speed",
@@ -17026,6 +17115,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -17042,6 +17132,7 @@
             "type": "string"
           },
           "background_mode": {
+            "description": "Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black.",
             "enum": [
               "additive",
               "overwrite"
@@ -17186,6 +17277,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -26435,6 +26527,7 @@
             "type": "string"
           },
           "port": {
+            "description": "Where the SDK server of OpenRGB listens. It is 6742 unless you changed it there.",
             "maximum": 65535,
             "minimum": 1,
             "title": "Port",
@@ -26545,6 +26638,7 @@
             "type": "string"
           },
           "name": {
+            "description": "What you want to call it.",
             "maxLength": 128,
             "minLength": 1,
             "title": "Name",
@@ -26580,6 +26674,7 @@
             "type": "string"
           },
           "name": {
+            "description": "What you want to call it.",
             "maxLength": 128,
             "minLength": 1,
             "title": "Name",
@@ -28806,6 +28901,7 @@
         "properties": {
           "max_frequency": {
             "default": 15000,
+            "description": "The highest sound in this range, in Hz. It has to be above the lowest.",
             "maximum": 15000,
             "minimum": 20,
             "title": "Max frequency",
@@ -28813,6 +28909,7 @@
           },
           "min_frequency": {
             "default": 20,
+            "description": "The lowest sound in this range, in Hz.",
             "maximum": 14999,
             "minimum": 20,
             "title": "Min frequency",
@@ -28827,6 +28924,7 @@
                 "type": "null"
               }
             ],
+            "description": "What to call this range of the sound.",
             "title": "Name"
           }
         },
@@ -28837,12 +28935,14 @@
         "additionalProperties": false,
         "properties": {
           "max_frequency": {
+            "description": "The highest sound in this range, in Hz. It has to be above the lowest.",
             "maximum": 15000,
             "minimum": 20,
             "title": "Max frequency",
             "type": "integer"
           },
           "min_frequency": {
+            "description": "The lowest sound in this range, in Hz.",
             "maximum": 14999,
             "minimum": 20,
             "title": "Min frequency",
@@ -28858,6 +28958,7 @@
                 "type": "null"
               }
             ],
+            "description": "What to call this range of the sound.",
             "title": "Name"
           }
         },
@@ -28899,6 +29000,7 @@
           },
           "min_frequency": {
             "default": 20,
+            "description": "Changes nothing: the bands start at 20 Hz, or where melbank_collection says.",
             "maximum": 15000,
             "minimum": 0,
             "title": "Lowest frequency (Hz)",
@@ -28981,6 +29083,7 @@
           },
           "min_frequency": {
             "default": 20,
+            "description": "Changes nothing: the bands start at 20 Hz, or where melbank_collection says.",
             "maximum": 15000,
             "minimum": 0,
             "title": "Lowest frequency (Hz)",
@@ -29064,6 +29167,7 @@
             "type": "array"
           },
           "min_frequency": {
+            "description": "Changes nothing: the bands start at 20 Hz, or where melbank_collection says.",
             "maximum": 15000,
             "minimum": 0,
             "title": "Lowest frequency (Hz)",
@@ -38037,7 +38141,7 @@
             "type": "string"
           },
           "transition_time": {
-            "description": "Length of transition between effects",
+            "description": "How many seconds the change from one effect to the next takes.",
             "maximum": 5,
             "minimum": 0,
             "title": "Transition time",
@@ -38150,7 +38254,7 @@
             "type": "string"
           },
           "transition_time": {
-            "description": "Length of transition between effects",
+            "description": "How many seconds the change from one effect to the next takes.",
             "maximum": 5,
             "minimum": 0,
             "title": "Transition time",
@@ -38265,7 +38369,7 @@
           },
           "transition_time": {
             "default": 0.4,
-            "description": "Length of transition between effects",
+            "description": "How many seconds the change from one effect to the next takes.",
             "maximum": 5,
             "minimum": 0,
             "title": "Transition time",

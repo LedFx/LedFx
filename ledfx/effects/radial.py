@@ -55,9 +55,13 @@ class Radial2d(Twod):
         )
         twist: CoercedFloat = Field(0, description="twist that thing", ge=-4, le=4)
         polygon: bool = Field(True, description="Use polygonal or radial lobes")
-        rotation: CoercedFloat = Field(
-            0, description="static rotation", ge=-0.5, le=0.5
-        )
+        rotation: Annotated[
+            CoercedFloat,
+            InForms(
+                help="How far the picture is turned, in whole turns: 0.25 is a quarter "
+                "of a turn. You see no change while Edges and Twist are 0."
+            ),
+        ] = Field(0, description="static rotation", ge=-0.5, le=0.5)
         spin: CoercedFloat = Field(
             0.0,
             description="Spin the radial effect to the audio impulse",

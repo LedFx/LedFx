@@ -1,7 +1,9 @@
+from typing import Annotated
+
 import numpy as np
 from pydantic import Field
 
-from ledfx.configuration.fields import CoercedFloat
+from ledfx.configuration.fields import CoercedFloat, InForms
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.effects import USUAL_FRAME_RATE
 from ledfx.effects.audio import AudioReactiveEffect
@@ -15,12 +17,20 @@ class Melt(AudioReactiveEffect, HSVEffect):
     SEARCH_WORDS = ("liquid", "waves", "psychedelic", "ambient")
 
     class Config(HSVEffect.Config):
-        speed: CoercedFloat = Field(
-            0.5, description="Effect Speed modifier", ge=0.001, le=1
-        )
-        reactivity: CoercedFloat = Field(
-            0.5, description="Audio Reactive modifier", ge=0.0001, le=1
-        )
+        speed: Annotated[
+            CoercedFloat,
+            InForms(
+                help="How fast the bands flow by themselves. What the bass adds is "
+                "up to Reactivity."
+            ),
+        ] = Field(0.5, description="Effect Speed modifier", ge=0.001, le=1)
+        reactivity: Annotated[
+            CoercedFloat,
+            InForms(
+                help="How much speed the bass adds to the bands. It is as much at "
+                "every Speed."
+            ),
+        ] = Field(0.5, description="Audio Reactive modifier", ge=0.0001, le=1)
 
     config = TypedConfig(Config)
 
