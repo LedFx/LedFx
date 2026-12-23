@@ -83,6 +83,7 @@ from ledfx.events import (
     DeviceGeometryChangedEvent,
     EffectClearedEvent,
     EffectSetEvent,
+    EffectUpdatedEvent,
     Event,
     GlobalPauseEvent,
     Resource,
@@ -826,7 +827,14 @@ class Virtual:
 
         self._device_remap = device_remap
 
-    def set_effect(self, effect, *, transition: bool = True, run: bool = True):
+    def set_effect(
+        self,
+        effect,
+        *,
+        transition: bool = True,
+        run: bool = True,
+        only_settings_change: bool = False,
+    ):
         """
         Sets the active effect for the virtual device.
 
@@ -836,6 +844,9 @@ class Virtual:
                         virtual's transition settings).
             run: Whether to run the virtual, which takes its pixels. Without
                  it a paused virtual gets the effect and stays paused.
+            only_settings_change: Whether it is the running effect started anew
+                 with other settings, and told as a change of those: nobody
+                 chose an effect.
 
         A primitive: only the VirtualManager calls it (TemporaryEffects
         changes effects through the manager), and the manager decides the
@@ -901,7 +912,9 @@ class Virtual:
             if self._color_override is not None:
                 self._apply_color_override_to_effect()
             self._ledfx.events.fire_event(
-                EffectSetEvent(
+                EffectUpdatedEvent(self._active_effect.id, self.id)
+                if only_settings_change
+                else EffectSetEvent(
                     self._active_effect.name,
                     self._active_effect.id,
                     self.id,
@@ -4321,11 +4334,15 @@ class VirtualManager:
         anew = self._ledfx.effects.create(
             ledfx=self._ledfx,
             type=effect.type,
-            config=effect.stored_config.with_values(**changes),
+            # Not its with_values: a saved effect that has just changed has another
+            # model now.
+            config={**effect.stored_config.as_dict(), **changes},
         )
         anew.runs_unstored = effect.runs_unstored
         try:
-            virtual.set_effect(anew, transition=False, run=False)
+            virtual.set_effect(
+                anew, transition=False, run=False, only_settings_change=True
+            )
         except Exception:
             self._discard_refused(virtual, anew)
             raise

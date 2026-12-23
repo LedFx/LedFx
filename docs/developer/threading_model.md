@@ -196,7 +196,9 @@ and with many lights that costs more than the drawing.
 - **What still waits for a frame that hangs**, and the loop with it: a new effect,
   another draft and taking it off, when it is the draft that hangs; and what else
   takes the light's or the effect's lock on the loop: new segments, another config, a
-  flash and a colour override.
+  flash and a colour override. So does a change of a music effect that hangs as it
+  hears the sound (`audio_data_updated`), not as it is drawn: no frame holds its lock
+  then, and stopping it waits for that.
 
 ## Device output
 

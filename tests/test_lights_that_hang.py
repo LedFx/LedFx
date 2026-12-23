@@ -23,7 +23,7 @@ from ledfx.effects import Effect, EffectRegistry
 from ledfx.effects.rainbow import RainbowEffect
 from ledfx.effects.single_color import SingleColorEffect
 from ledfx.errors import Invalid, RefusedSetting
-from ledfx.events import Events, LedFxShutdownEvent
+from ledfx.events import Event, Events, LedFxShutdownEvent
 from ledfx.virtuals import Virtual, VirtualManager
 from tests.test_utilities.device_context import context_of_core
 from tests.test_utilities.fake_ledfx import core_device_frames, fake_ledfx
@@ -48,11 +48,13 @@ class Hang:
 
     def __init__(self) -> None:
         self.began = threading.Event()
+        self.each_began = threading.Semaphore(0)
         self.let_go = threading.Event()
         self.raises = False
 
     def wait(self) -> None:
         self.began.set()
+        self.each_began.release()
         self.let_go.wait(20)
         if self.raises:
             raise ValueError("it broke")
@@ -146,6 +148,19 @@ async def hangs(hang: Hang, *, for_long: bool = True) -> None:
         await asyncio.sleep(HANGS_AFTER_S)
 
 
+def ends_once_it_is_waited_for(
+    hang: Hang, light: Virtual, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Not before: then nobody would have had to wait."""
+    longest_wait = light._longest_wait
+
+    def wait() -> float:
+        threading.Timer(0.05, hang.let_go.set).start()
+        return longest_wait()
+
+    monkeypatch.setattr(light, "_longest_wait", wait)
+
+
 def shows(sent: Frames, color: list[float]) -> bool:
     return bool(sent) and sent[-1].tolist() == [color] * 10
 
@@ -191,7 +206,7 @@ async def test_a_frame_that_has_just_begun_is_waited_for(
     start(core, "#ff0000")
     await hangs(hang, for_long=False)
     lock = light.lock
-    threading.Timer(0.05, hang.let_go.set).start()
+    ends_once_it_is_waited_for(hang, light, monkeypatch)
 
     start(core, "#00ff00")
 
@@ -516,12 +531,19 @@ async def test_other_settings_start_an_effect_that_hangs_anew(
     hung = light.active_effect
     assert isinstance(hung, Effect)
 
+    told = MagicMock()
+    core.events.add_listener(told.updated, Event.EFFECT_UPDATED)
+    core.events.add_listener(told.set, Event.EFFECT_SET)
+
     asked_at = time.perf_counter()
     patch(core, brightness=0.5)
     assert time.perf_counter() - asked_at < AT_ONCE_S
 
     await until(lambda: shows(sent, HALF_RED))
     assert not hang.let_go.is_set()
+    # Nobody chose an effect: QLC+ and a silence scene would act on that.
+    told.updated.assert_called_once()
+    told.set.assert_not_called()
     # As after any change: the other settings stay, and all of them are stored.
     effect = light.active_effect
     assert isinstance(effect, Effect) and effect is not hung
@@ -551,7 +573,7 @@ async def test_a_change_waits_for_a_frame_that_has_just_begun(
     start(core, "#ff0000")
     await hangs(hang, for_long=False)
     effect = light.active_effect
-    threading.Timer(0.05, hang.let_go.set).start()
+    ends_once_it_is_waited_for(hang, light, monkeypatch)
     patch(core, brightness=0.5)
     assert light.active_effect is effect
 
@@ -714,11 +736,10 @@ async def test_many_changes_that_do_not_help_do_not_add_up(
     monkeypatch.setattr("ledfx.virtuals.FRAME_STOP_SECONDS", 1.0)
     strip_of(core, monkeypatch)
     start(core, "#ff0000")
-    await hangs(hang)
     asked_at = time.perf_counter()
     for speed in range(1, 9):
+        assert await asyncio.to_thread(hang.each_began.acquire, timeout=5)
         patch(core, speed=float(speed))
-        await asyncio.sleep(0.02)
     # A second for the first one, and 0.1 s for each of the others.
     assert time.perf_counter() - asked_at < 2.5
     assert not hang.let_go.is_set()
