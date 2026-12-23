@@ -1,7 +1,10 @@
 """A stand-in for an MQTT broker, on this machine's loopback only."""
 
 import asyncio
+import socket
 import ssl
+import sys
+import weakref
 
 CONNECT = 1
 PUBLISH = 3
@@ -45,8 +48,23 @@ class LoopbackBroker:
     def stop(self) -> None:
         if self._server is not None:
             self._server.close()
+            self._server = None
+            self._keep_port()
         self.answers.set()
         self.drop_connections()
+
+    def _keep_port(self) -> None:
+        """Let nobody else have the port, and answer nobody there. A client that
+        connects again would else reach the broker of a test in another process,
+        and be accepted."""
+        holder = socket.socket()
+        weakref.finalize(self, holder.close)
+        if sys.platform != "win32":
+            # Its connections have only just ended.
+            holder.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        holder.bind(("127.0.0.1", self.port))
+        # Two sockets that both have the option can share a port.
+        holder.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 0)
 
     def has_connections(self) -> bool:
         return bool(self._connections)
