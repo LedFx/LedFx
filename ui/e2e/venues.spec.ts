@@ -164,6 +164,46 @@ test('a pad or a size that is saved leaves a pad that somebody else has just cha
 	await request.delete(at);
 });
 
+test('a pad that waits to be saved is not mistaken for another when the rows get shorter', async ({
+	page,
+	request
+}) => {
+	const { id } = await (await request.post('/api/v2/pad-sets', { data: { name: 'Bar' } })).json();
+	const at = `/api/v2/pad-sets/${id}`;
+	const grid = async () => (await (await request.get(at)).json()).grid;
+	let goOn = () => {};
+	const held = new Promise<void>((resolve) => (goOn = resolve));
+	let sent = 0;
+	await page.route(`**${at}`, async (route) => {
+		if (++sent === 1) await held;
+		await route.continue();
+	});
+
+	await page.goto(`/#/pads/${id}`);
+	await page.getByRole('button', { name: 'Change', exact: true }).click();
+	const pads = page.getByRole('group', { name: 'Pads' }).getByRole('button');
+	await expect(pads).toHaveCount(16);
+	for (const [pad, color] of [
+		[1, '#010203'],
+		[5, '#040506']
+	] as const) {
+		await pads.nth(pad - 1).click();
+		const editor = page.getByRole('region', { name: `Pad ${pad}`, exact: true });
+		await editor.getByRole('button', { name: 'Colour', exact: true }).click();
+		await page.getByLabel('Any colour').fill(color);
+		await page.keyboard.press('Escape');
+	}
+	// Pad 5 waits for pad 1. In rows of two it is the first pad of the third row, and not of the second.
+	await request.patch(at, { data: { grid: { columns: 2 } } });
+	await expect(pads).toHaveCount(8);
+	const before = await grid();
+	goOn();
+	await expect.poll(async () => (await grid()).pads[0].color).toBe('#010203');
+	await page.waitForTimeout(300); // for what must not come
+	expect((await grid()).pads.slice(1)).toEqual(before.pads.slice(1));
+	await request.delete(at);
+});
+
 test('a pad lights a light that has no effect too', async ({ page, request }) => {
 	const venue = await (await request.post('/api/v2/pad-sets', { data: { name: 'Bar' } })).json();
 	const green = { rows: 1, columns: 1, pads: [{ color: '#00ff00' }] };

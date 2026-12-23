@@ -36,10 +36,13 @@
 	let mode = $state<(typeof MODES)[number]['key']>('use');
 	let selected = $state(0);
 
+	/** How many were in a row at the last change: with more or fewer, the same number is another pad. */
+	let columns: number;
 	/** Of each pad by itself. */
-	const draft = new Draft((changes) =>
-		ledfx.api.changePads(venue.id, changes as Record<string, string>)
-	);
+	const draft = new Draft(async (changes) => {
+		if (columns === venue.columns)
+			await ledfx.api.changePads(venue.id, changes as Record<string, string>);
+	});
 	const pads = $derived.by(() => {
 		const edited = draft.over({});
 		return venue.pads.map((pad, at) => (edited[at] as string | undefined) ?? pad);
@@ -92,7 +95,10 @@
 			<SchemaForm
 				fields={FIELDS[kind]}
 				values={{ pad }}
-				onchange={(_, value) => draft.set(String(place), plain(value))}
+				onchange={(_, value) => {
+					columns = venue.columns;
+					void draft.set(String(place), plain(value));
+				}}
 			/>
 			<ErrorText message={draft.errors[place]} />
 		</section>

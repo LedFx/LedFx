@@ -45,7 +45,8 @@ test('only the changed pads are sent, and a refusal is at the pad', async () => 
 	const gradient = 'linear-gradient(90deg, #ff0000 0%, #0000ff 100%)';
 	const call = changePads('hall' as VenueId, { 7: gradient, 3: '#ff0000' });
 	await expect(call).rejects.toMatchObject({ fields: { 7: 'No' } });
-	expect(vi.mocked(v2.PATCH).mock.calls[0]![1]).toMatchObject({
+	expect(vi.mocked(v2.PATCH).mock.calls[0]![1]).toEqual({
+		params: { path: { pad_set_id: 'hall' } },
 		body: {
 			changed_pads: [
 				{ pad_index: 3, color: '#ff0000' },
