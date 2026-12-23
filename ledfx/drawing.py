@@ -217,8 +217,9 @@ class Drawing:
                 return
             entry = self._entries.get(drawn)
             if entry is not None:
-                if not entry.wanted:
-                    entry.wanted = entry.added_again = True
+                entry.wanted = True
+                # The draw that runs now may just have found that it is done.
+                entry.added_again = entry.drawing_since is not None
                 return
             entry = _Entry(drawn, _LaneName.MAIN, self._clock())
             self._entries[drawn] = entry

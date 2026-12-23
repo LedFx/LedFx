@@ -1,4 +1,4 @@
-"""subscribe_virtual_preview and subscribe_device_preview over the websocket."""
+"""The previews of virtuals, devices and drafts over the websocket."""
 
 import asyncio
 import struct
@@ -10,6 +10,8 @@ import pytest
 from aiohttp import WSMsgType
 
 from ledfx.configuration.fields import DeviceIdStr, VirtualIdStr
+from ledfx.effect_builder.description import read_description
+from ledfx.effect_builder.screen import Shape
 from ledfx.events import LedFxShutdownEvent
 from ledfx.preview import PreviewKind, PreviewSampler
 from ledfx.virtuals import Virtual
@@ -27,6 +29,8 @@ async def v2_ledfx(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[MagicMock]:
         deliver_events(core)
         core.preview_sampler = PreviewSampler(core)
         yield core
+        for draft in core.drafts.all():
+            core.drafts.end(draft.id)
 
 
 @pytest.fixture
@@ -130,6 +134,7 @@ async def test_the_same_id_again_changes_the_size(
     ("message_type", "message", "status", "loc"),
     [
         ("subscribe_virtual_preview", {"virtual_id": NO_VIRTUAL}, 404, None),
+        ("subscribe_draft_preview", {"draft_id": "drf_0000000000"}, 404, None),
         ("subscribe_device_preview", {"device_id": NO_DEVICE}, 404, None),
         ("subscribe_virtual_preview", {}, 422, ["virtual_id"]),
         *(
@@ -292,3 +297,25 @@ async def test_a_new_preview_of_what_was_never_drawn_waits(live: LiveClient) -> 
     await live.ask("subscribe_virtual_preview", 1, virtual_id=IDS.bird)
     await live.ask("subscribe_device_preview", 2, device_id=IDS.matrix_device)
     await live.expect_nothing_more()
+
+
+async def test_a_draft_shows_without_a_light_until_it_ends(
+    live: LiveClient, v2_ledfx: MagicMock
+) -> None:
+    red = {"id": "a", "type": "solid", "params": {"color": "#ff0000"}}
+    description = read_description({"version": 1, "nodes": [red], "output": "a"})
+    drafts = v2_ledfx.drafts
+    shape = Shape(pixel_count=400, rows=20)
+    draft = await drafts.create(description, duration_s=60, shape=shape)
+
+    answer = await live.ask(
+        "subscribe_draft_preview", 7, draft_id=draft.id, max_pixels=100, fps=120
+    )
+    assert answer == {"type": "ok", "id": 7, "fps": 60}
+    header, rgb = await receive_frame(live)
+    assert header == (1, 0, 10, 10, 0, 7)
+    assert rgb == bytes([255, 0, 0]) * 100
+
+    drafts.end(draft.id)
+    assert not v2_ledfx.preview_sampler.wants_draft(draft.id)
+    assert await live.ask("close", 7)

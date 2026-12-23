@@ -52,6 +52,9 @@
         "SubscribeDmx": {
           "$ref": "#/components/messages/SubscribeDmx"
         },
+        "SubscribeDraftPreview": {
+          "$ref": "#/components/messages/SubscribeDraftPreview"
+        },
         "SubscribeLog": {
           "$ref": "#/components/messages/SubscribeLog"
         },
@@ -260,6 +263,14 @@
           "$ref": "#/components/schemas/SubscribeDmx"
         },
         "summary": "Follow the DMX that a DMX input hears."
+      },
+      "SubscribeDraftPreview": {
+        "description": "The colours are the draft's own: before the light's brightness, and as it hangs\non the wall, whichever way the light is turned. The frames go on when the draft\nmoves to a light and back, and may change their size then. On no light, the draft\nis drawn while somebody watches, in its shape (GET /effect-drafts/{draft_id}). When\nit ends, the frames stop.",
+        "name": "subscribe_draft_preview",
+        "payload": {
+          "$ref": "#/components/schemas/SubscribeDraftPreview"
+        },
+        "summary": "Watch an effect that is being made, on a light or on none."
       },
       "SubscribeLog": {
         "description": "The latest lines from before come first. Lines that wait for a slow client\ncome together, and the oldest are left out when there are too many.",
@@ -1225,6 +1236,59 @@
         "title": "SubscribeDmx",
         "type": "object"
       },
+      "SubscribeDraftPreview": {
+        "additionalProperties": false,
+        "description": "Watch an effect that is being made, on a light or on none.\n\nThe colours are the draft's own: before the light's brightness, and as it hangs\non the wall, whichever way the light is turned. The frames go on when the draft\nmoves to a light and back, and may change their size then. On no light, the draft\nis drawn while somebody watches, in its shape (GET /effect-drafts/{draft_id}). When\nit ends, the frames stop.",
+        "properties": {
+          "draft_id": {
+            "pattern": "^drf_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+            "title": "Draft",
+            "type": "string"
+          },
+          "fps": {
+            "default": 30,
+            "description": "The most frames a second. LedFx's setting preview_max_fps can lower it, and so does a light that is drawn at a lower rate: the ok says what it gets.",
+            "maximum": 120,
+            "minimum": 1,
+            "title": "FPS",
+            "type": "integer"
+          },
+          "id": {
+            "description": "Chosen by the client. It names what this message opens until a close or the end of the connection; used again, it replaces that.",
+            "maximum": 4294967295,
+            "minimum": 0,
+            "title": "ID",
+            "type": "integer"
+          },
+          "max_pixels": {
+            "anyOf": [
+              {
+                "maximum": 16777216,
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "The most pixels in a frame. A larger light is scaled down in its own proportions; a smaller one is never enlarged. Null for as many as the light has.",
+            "title": "Max pixels"
+          },
+          "type": {
+            "const": "subscribe_draft_preview",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "draft_id"
+        ],
+        "title": "SubscribeDraftPreview",
+        "type": "object"
+      },
       "SubscribeLog": {
         "additionalProperties": false,
         "description": "Hear what LedFx logs, from the level info up.\n\nThe latest lines from before come first. Lines that wait for a slow client\ncome together, and the oldest are left out when there are too many.",
@@ -1792,6 +1856,53 @@
       "tags": [
         {
           "name": "dmx"
+        }
+      ]
+    },
+    "subscribe_draft_preview": {
+      "action": "receive",
+      "channel": {
+        "$ref": "#/channels/websocket"
+      },
+      "messages": [
+        {
+          "$ref": "#/channels/websocket/messages/SubscribeDraftPreview"
+        }
+      ],
+      "reply": {
+        "channel": {
+          "$ref": "#/channels/websocket"
+        },
+        "messages": [
+          {
+            "$ref": "#/channels/websocket/messages/Ok"
+          },
+          {
+            "$ref": "#/channels/websocket/messages/Refused"
+          }
+        ]
+      },
+      "summary": "Watch an effect that is being made, on a light or on none.",
+      "tags": [
+        {
+          "name": "previews"
+        }
+      ]
+    },
+    "subscribe_draft_preview.sends": {
+      "action": "send",
+      "channel": {
+        "$ref": "#/channels/websocket"
+      },
+      "messages": [
+        {
+          "$ref": "#/channels/websocket/messages/PreviewFrame"
+        }
+      ],
+      "summary": "What subscribe_draft_preview opens.",
+      "tags": [
+        {
+          "name": "previews"
         }
       ]
     },

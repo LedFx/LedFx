@@ -9,11 +9,12 @@ import time
 import timeit
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, replace
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Protocol
 
 import numpy as np
 from typing_extensions import override
 
+from ledfx.configuration.models import VirtualConfig
 from ledfx.effect_builder.follow import Signals
 from ledfx.effect_builder.frame import Floats, Grid
 from ledfx.effect_builder.listen import Listener
@@ -25,12 +26,12 @@ from ledfx.effect_builder.version import Version, try_out
 from ledfx.effects import LONGEST_STEP_SECONDS, Effect
 from ledfx.effects.audio import AudioAnalysisSource, AudioReactiveEffect
 from ledfx.effects.gradient import LOWS_VALID_SECONDS
+from ledfx.effects.melbank import FrequencyRange
 from ledfx.loop_thread import start_on_loop
 from ledfx.messages import Message, Told
 
 if TYPE_CHECKING:
     from ledfx.core import LedFxCore
-    from ledfx.virtuals import Virtual
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -67,24 +68,40 @@ _PART_NOT_DRAWN = Message(
 )
 
 
-def grid_of(virtual: "Virtual") -> Grid:
-    """What an effect draws on for virtual: as it hangs on the wall, with the
+class Canvas(Protocol):
+    """What an effect asks of the light that it is drawn on."""
+
+    @property
+    def config(self) -> VirtualConfig: ...
+
+    @property
+    def effective_pixel_count(self) -> int: ...
+
+    @property
+    def refresh_rate(self) -> int: ...
+
+    @property
+    def frequency_range(self) -> FrequencyRange: ...
+
+
+def grid_of(canvas: Canvas) -> Grid:
+    """What an effect draws on for canvas: as it hangs on the wall, with the
     quarter turns of the light taken back."""
-    rows = max(1, virtual.config.rows)
-    columns = max(1, virtual.effective_pixel_count // rows)
-    if _quarter_turns(virtual) % 2:
+    rows = max(1, canvas.config.rows)
+    columns = max(1, canvas.effective_pixel_count // rows)
+    if _quarter_turns(canvas) % 2:
         return Grid(columns, rows)
     return Grid(rows, columns)
 
 
-def budget_of(virtual: "Virtual") -> float:
-    """How many seconds a frame of a built effect may take on virtual."""
-    return _SHARE_OF_FRAME_TIME / (virtual.refresh_rate or _USUAL_REFRESH_RATE)
+def budget_of(canvas: Canvas) -> float:
+    """How many seconds a frame of a built effect may take on canvas."""
+    return _SHARE_OF_FRAME_TIME / (canvas.refresh_rate or _USUAL_REFRESH_RATE)
 
 
-def _quarter_turns(virtual: "Virtual") -> int:
+def _quarter_turns(canvas: Canvas) -> int:
     # A strip has one direction only.
-    return virtual.config.rotate if virtual.config.rows > 1 else 0
+    return canvas.config.rotate if canvas.config.rows > 1 else 0
 
 
 @Effect.no_registration
@@ -124,7 +141,7 @@ class BuiltEffect(AudioReactiveEffect):
     # ---- for whoever shows it on a light
 
     @override
-    def activate(self, channel: "Virtual") -> None:
+    def activate(self, channel: Canvas) -> None:
         with self.lock:
             # Its pixels are new, and black: the next frame is one that it draws.
             self._skipped_last = True
@@ -156,6 +173,11 @@ class BuiltEffect(AudioReactiveEffect):
     def too_slow(self) -> bool:
         """Whether it takes too long, even drawn with the least work."""
         return self._pace.too_slow
+
+    @property
+    def left_out_a_frame(self) -> bool:
+        """Whether the last render drew nothing, as at half the rate."""
+        return self._skipped_last
 
     def try_out(self, version: Version) -> Pace:
         """version.try_out on the light this effect is on, from where it is now.

@@ -483,6 +483,42 @@ export interface components {
             type: "subscribe_dmx";
         };
         /**
+         * SubscribeDraftPreview
+         * @description Watch an effect that is being made, on a light or on none.
+         *
+         *     The colours are the draft's own: before the light's brightness, and as it hangs
+         *     on the wall, whichever way the light is turned. The frames go on when the draft
+         *     moves to a light and back, and may change their size then. On no light, the draft
+         *     is drawn while somebody watches, in its shape (GET /effect-drafts/{draft_id}). When
+         *     it ends, the frames stop.
+         */
+        SubscribeDraftPreview: {
+            /** Draft */
+            draft_id: string;
+            /**
+             * FPS
+             * @description The most frames a second. LedFx's setting preview_max_fps can lower it, and so does a light that is drawn at a lower rate: the ok says what it gets.
+             * @default 30
+             */
+            fps?: number;
+            /**
+             * ID
+             * @description Chosen by the client. It names what this message opens until a close or the end of the connection; used again, it replaces that.
+             */
+            id: number;
+            /**
+             * Max pixels
+             * @description The most pixels in a frame. A larger light is scaled down in its own proportions; a smaller one is never enlarged. Null for as many as the light has.
+             * @default null
+             */
+            max_pixels?: number | null;
+            /**
+             * Type
+             * @constant
+             */
+            type: "subscribe_draft_preview";
+        };
+        /**
          * SubscribeLog
          * @description Hear what LedFx logs, from the level info up.
          *

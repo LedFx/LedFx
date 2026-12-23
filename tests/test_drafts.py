@@ -3,8 +3,9 @@
 import asyncio
 import json
 import threading
+import time
 import timeit
-from collections.abc import AsyncIterator, Mapping
+from collections.abc import AsyncIterator, Callable, Mapping
 from pathlib import Path
 from unittest.mock import MagicMock
 
@@ -23,12 +24,15 @@ from ledfx.effect_builder.follow import Signals
 from ledfx.effect_builder.frame import Grid, Moment
 from ledfx.effect_builder.frame import Image as NodeImage
 from ledfx.effect_builder.node_types import Params
-from ledfx.effect_builder.pace import Pace
+from ledfx.effect_builder.pace import Pace, PaceKeeper
 from ledfx.effect_builder.program import NodeFailed, Program
 from ledfx.effect_builder.saved_type import SavedEffect
+from ledfx.effect_builder.screen import Shape, shape_of
 from ledfx.effect_builder.version import TooHeavy, Version, version_of
 from ledfx.errors import Conflict, Invalid, NotFound, SafeMode
 from ledfx.events import Events, Resource, ResourceChangedEvent, is_automated
+from ledfx.messages import Message
+from ledfx.preview import PreviewFrame, PreviewKind, PreviewSampler, PreviewStream
 from ledfx.saved_effects import Holder
 from ledfx.virtuals import Virtual
 from tests.test_utilities.virtuals_core import (
@@ -54,12 +58,14 @@ draw_frame = Virtual.draw_frame
 async def core(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[MagicMock]:
     for ledfx in running_core(monkeypatch):
         ledfx.loop = asyncio.get_running_loop()
+        ledfx.preview_sampler = PreviewSampler(ledfx)
         for virtual in ledfx.virtuals.values():
             cuts = replace_model(virtual.config, transition_time=0)
             virtual.replace_config(cuts)
         yield ledfx
         for draft in ledfx.drafts.all():
             ledfx.drafts.end(draft.id)
+        ledfx.preview_sampler.close()
 
 
 def _node(type_id: str, **params: object) -> Description:
@@ -1340,3 +1346,431 @@ async def test_nothing_of_a_draft_is_stored(core: MagicMock) -> None:
     core.drafts.end(draft.id)
     assert stored() == before
     core.config_store.request_save.assert_not_called()
+
+
+# ---- on no light ---------------------------------------------------------------
+
+STRIP = Shape(pixel_count=10, rows=1)
+
+
+def _too_slow_at_this_size() -> Message:
+    return Message(
+        "effect_too_slow_at_size", "This effect takes too long to draw at this size"
+    )
+
+
+def _watch(core: MagicMock, draft: Draft, fps: int = 60) -> list[PreviewFrame]:
+    """Every frame that a preview of the draft gets from now on."""
+    frames: list[PreviewFrame] = []
+    stream = PreviewStream(PreviewKind.DRAFT, draft.id, None, fps)
+    core.preview_sampler.watch(stream, frames.append)
+    core.drafts.draw_for_previews(draft.id)
+    return frames
+
+
+async def _until(condition: Callable[[], bool]) -> None:
+    async with asyncio.timeout(5):
+        while not condition():
+            await asyncio.sleep(0.005)
+
+
+async def _next_frame(frames: list[PreviewFrame]) -> PreviewFrame:
+    """The first that is drawn after now: one can be on its way."""
+    seen = len(frames)
+    await _until(lambda: len(frames) > seen + 1)
+    return frames[-1]
+
+
+def _all_of(rows: int, columns: int, color: list[float]) -> PreviewFrame:
+    return PreviewFrame(rows, columns, bytes(map(int, color)) * rows * columns)
+
+
+async def test_a_draft_on_no_light_is_drawn_for_who_watches(core: MagicMock) -> None:
+    draft = await core.drafts.create(
+        _solid("#ff0000"), duration_s=60, shape=Shape(pixel_count=50, rows=7)
+    )
+    assert draft.effect.status.shape == Shape(pixel_count=49, rows=7)
+    frames = _watch(core, draft)
+    assert await _next_frame(frames) == _all_of(7, 7, RED)
+    await core.drafts.change(draft.id, description=_solid("#0000ff"))
+    assert await _next_frame(frames) == _all_of(7, 7, BLUE)
+    await core.drafts.change(draft.id, shape=STRIP)
+    assert await _next_frame(frames) == _all_of(1, 10, BLUE)
+
+
+async def test_it_is_not_drawn_while_nobody_watches(core: MagicMock) -> None:
+    draft = await core.drafts.create(_solid("#ff0000"), duration_s=60, shape=STRIP)
+    assert draft.frames is not None
+    await _until(lambda: not core.drawing.is_drawn(draft.frames))
+    frames: list[PreviewFrame] = []
+    stream = PreviewStream(PreviewKind.DRAFT, draft.id, None, 60)
+    stop = core.preview_sampler.watch(stream, frames.append)
+    core.drafts.draw_for_previews(draft.id)
+    await _next_frame(frames)
+    stop()
+    await _until(lambda: not core.drawing.is_drawn(draft.frames))
+
+
+async def test_a_preview_goes_on_when_the_draft_moves(core: MagicMock) -> None:
+    light = _light(core, MATRIX)
+    light.replace_config(
+        replace_model(light.config, rows=2, rotate=1, max_brightness=0.5)
+    )
+    shape = shape_of(light)
+    assert shape.rows != light.config.rows
+
+    draft = await core.drafts.create(_solid("#ff0000"), duration_s=60, shape=STRIP)
+    frames = _watch(core, draft)
+    assert await _next_frame(frames) == _all_of(1, 10, RED)
+
+    await core.drafts.move(draft.id, MATRIX)
+    assert draft.frames is None
+    assert draft.effect.status.shape == shape
+    frames.clear()
+    _next_color(light)
+    await _until(lambda: bool(frames))
+    columns = shape.pixel_count // shape.rows
+    # As it hangs on the wall, and not dimmed as the light is.
+    assert frames[-1] == _all_of(shape.rows, columns, RED)
+
+    await core.drafts.move(draft.id, None)
+    assert draft.effect.status.shape == STRIP
+    assert await _next_frame(frames) == _all_of(1, 10, RED)
+
+
+async def test_it_keeps_the_shape_of_the_light_that_it_lost(core: MagicMock) -> None:
+    draft = await _start(core)
+    frames = _watch(core, draft)
+    shape = shape_of(_light(core))
+    assert draft.effect.status.shape == shape
+    core.virtuals.set_effect(BIRD, "rainbow", None)
+    assert draft.light_lost is LightLost.EFFECT
+    assert draft.effect.status.shape == shape
+    assert await _next_frame(frames) == _all_of(1, shape.pixel_count, RED)
+
+
+async def test_a_shape_for_later_changes_nothing_on_the_light(core: MagicMock) -> None:
+    draft = await _start(core)
+    _notices(core, draft)
+    await core.drafts.change(draft.id, shape=STRIP)
+    assert draft.effect.status.shape == shape_of(_light(core))
+    assert _notices(core, draft) == []
+    await core.drafts.move(draft.id, None)
+    assert draft.effect.status.shape == STRIP
+
+
+async def test_without_a_light_or_a_shape_it_is_not_drawn(
+    core: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    draft = await _start(core, virtual_id=None)
+    _refuse(monkeypatch, TooHeavy("a"))
+    await core.drafts.change(draft.id, description=_solid("#0000ff"))
+    assert draft.frames is None
+    assert draft.effect.status.shape is None
+    assert not draft.effect.is_active
+
+
+@pytest.mark.parametrize(
+    ("description", "loc"),
+    [
+        (None, ("body", "shape")),
+        (_solid("#0000ff"), ("body", "definition", "nodes", 0)),
+    ],
+)
+async def test_a_shape_that_takes_too_long_changes_nothing(
+    core: MagicMock,
+    monkeypatch: pytest.MonkeyPatch,
+    description: Description | None,
+    loc: tuple[str | int, ...],
+) -> None:
+    draft = await core.drafts.create(_solid("#ff0000"), duration_s=60, shape=STRIP)
+    end = draft.end_timer
+    monkeypatch.setattr(drafts, "try_out", MagicMock(side_effect=TooHeavy("a")))
+    with pytest.raises(Invalid) as refused:
+        await core.drafts.change(
+            draft.id,
+            description=description,
+            shape=Shape(pixel_count=1_000_000, rows=1000),
+        )
+    assert refused.value.loc == loc
+    assert refused.value.told == _too_slow_at_this_size()
+    assert draft.end_timer is end
+    assert draft.effect.status.shape == STRIP
+    assert await _next_frame(_watch(core, draft)) == _all_of(1, 10, RED)
+    with pytest.raises(Invalid):
+        await core.drafts.create(_solid("#ff0000"), duration_s=60, shape=STRIP)
+
+
+async def test_one_that_failed_is_drawn_at_once_in_another_shape(
+    core: MagicMock,
+) -> None:
+    draft = await core.drafts.create(_solid("#ff0000"), duration_s=60, shape=STRIP)
+    _break(draft.effect.running)
+    frames = _watch(core, draft)
+    assert await _next_frame(frames) == _all_of(1, 10, BLACK)
+    await core.drafts.change(draft.id, shape=Shape(pixel_count=4, rows=2))
+    assert await _next_frame(frames) == _all_of(2, 2, RED)
+
+
+async def test_the_end_of_a_draft_on_no_light(core: MagicMock) -> None:
+    draft = await core.drafts.create(_solid("#ff0000"), duration_s=60, shape=STRIP)
+    frames = _watch(core, draft)
+    await _next_frame(frames)
+    drawn = draft.frames
+    core.drafts.end(draft.id)
+    assert not core.drawing.is_drawn(drawn)
+    assert not core.preview_sampler.wants_draft(draft.id)
+    assert not draft.effect.is_active
+    with pytest.raises(NotFound):
+        core.drafts.draw_for_previews(draft.id)
+
+
+async def test_a_light_that_is_switched_off_leaves_the_draft_on_the_screen(
+    core: MagicMock,
+) -> None:
+    core.virtuals.set_effect(BIRD, "rainbow", None)
+    core.virtuals.set_active(BIRD, False)
+    draft = await core.drafts.create(
+        _solid("#ff0000"), duration_s=60, virtual_id=BIRD, shape=STRIP
+    )
+    assert draft.light_lost is LightLost.OFF
+    assert await _next_frame(_watch(core, draft)) == _all_of(1, 10, RED)
+
+
+def _draw_with(version: Version, on: Callable[[Grid], Program]) -> None:
+    version.on = MagicMock(side_effect=on)
+
+
+def _refuse_on(monkeypatch: pytest.MonkeyPatch, shape: Shape) -> None:
+    """Every try-out in this shape from now on takes too long."""
+
+    def try_out(_version: Version, grid: Grid, *_others: object) -> Pace:
+        if (grid.rows, grid.columns) == (shape.rows, shape.pixel_count // shape.rows):
+            raise TooHeavy("a")
+        return Pace.FULL
+
+    monkeypatch.setattr(drafts, "try_out", try_out)
+
+
+async def test_a_shape_is_tried_while_the_draft_is_on_a_light(
+    core: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    draft = await _start(core)
+    _refuse_on(monkeypatch, STRIP)
+    blue = _solid("#0000ff")
+    for sent in (
+        core.drafts.change(draft.id, shape=STRIP),
+        core.drafts.change(draft.id, description=blue, shape=STRIP, name="Blue"),
+        core.drafts.create(blue, duration_s=60, virtual_id=MATRIX, shape=STRIP),
+    ):
+        with pytest.raises(Invalid) as refused:
+            await sent
+        assert refused.value.loc == ("body", "shape")
+        assert refused.value.told == _too_slow_at_this_size()
+    assert core.drafts.all() == [draft]
+    assert (draft.revision, draft.name, draft.own_shape) == (1, None, None)
+    assert _next_color(_light(core)) == RED
+    assert not _light(core, MATRIX).runs
+
+
+async def test_a_definition_that_only_its_light_can_draw(
+    core: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The light shows it. Without the light it isn't drawn, until one that fits."""
+    draft = await _start(core)
+    await core.drafts.change(draft.id, shape=STRIP)
+    _refuse_on(monkeypatch, STRIP)
+    await core.drafts.change(draft.id, description=_solid("#0000ff"))
+    assert _next_color(_light(core)) == BLUE
+
+    await core.drafts.move(draft.id, None)
+    frames = _watch(core, draft)
+    assert (draft.frames, draft.shape) == (None, STRIP)
+    assert draft.screen_problem == _too_slow_at_this_size()
+    await core.drafts.change(draft.id)  # only renews it
+    assert draft.frames is None
+    with pytest.raises(Invalid):
+        await core.drafts.change(draft.id, description=_solid("#00ff00"))
+
+    monkeypatch.undo()
+    await core.drafts.change(draft.id, description=_solid("#00ff00"))
+    assert draft.screen_problem is None
+    assert await _next_frame(frames) == _all_of(1, 10, GREEN)
+
+
+async def test_one_that_gets_too_slow_on_no_light_stops(
+    core: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    draft = await _start(core)
+    await core.drafts.move(draft.id, None)
+    _notices(core, draft)
+    with monkeypatch.context() as slow:
+        slow.setattr(BuiltEffect, "too_slow", True)
+        frames = _watch(core, draft)
+        await _until(lambda: draft.frames is None)
+    assert draft.screen_problem == _too_slow_at_this_size()
+    assert not draft.effect.is_active
+    assert _notices(core, draft)[-1] == "changed"
+
+    # The shape that it has can be sent again too.
+    assert draft.shape is not None
+    await core.drafts.change(draft.id, shape=draft.shape)
+    assert await _next_frame(frames) == _all_of(1, draft.shape.pixel_count, RED)
+
+
+async def _drawn_with_long_frames(
+    core: MagicMock, are_long: Callable[[int], bool]
+) -> tuple[Draft, list[Grid]]:
+    """A draft that somebody watches, and what its frames are drawn on: number n works
+    for a long time if are_long(n)."""
+    draft = await core.drafts.create(_solid("#ff0000"), duration_s=60, shape=STRIP)
+    version, on = draft.effect.running, draft.effect.running.on
+    asked: list[Grid] = []
+
+    def works(grid: Grid) -> Program:
+        asked.append(grid)
+        until = time.thread_time() + (0.12 if are_long(len(asked)) else 0)
+        while time.thread_time() < until:
+            pass
+        return on(grid)
+
+    _draw_with(version, works)
+    _watch(core, draft)
+    return draft, asked
+
+
+@pytest.mark.parametrize("pace", [Pace.FULL, Pace.HALF_RATE])
+async def test_three_long_frames_in_a_row_stop_it(core: MagicMock, pace: Pace) -> None:
+    """The frames that half the rate leaves out don't count between them."""
+    draft, asked = await _drawn_with_long_frames(core, lambda number: number > 1)
+    draft.effect._pace = PaceKeeper(pace)
+    await _until(lambda: draft.frames is None)
+    assert draft.screen_problem == _too_slow_at_this_size()
+    assert len(asked) == 4
+
+
+async def test_a_long_frame_now_and_then_does_not_stop_it(core: MagicMock) -> None:
+    """The computer handed out memory, say: that counts as work of the frame."""
+    draft, asked = await _drawn_with_long_frames(core, lambda number: number % 3 != 0)
+    await _until(lambda: len(asked) >= 9)
+    assert draft.frames is not None
+    assert draft.screen_problem is None
+
+
+@pytest.mark.parametrize("what", ["light", "shape", "definition", "color", "end"])
+async def test_the_loop_does_not_wait_for_a_frame_that_is_drawn(
+    core: MagicMock, what: str
+) -> None:
+    core.palette.colors.create("Sea", "#0000ff")
+    [sea] = [c.id for c in core.palette.colors.entries() if c.name == "Sea"]
+    draft = await core.drafts.create(_solid(sea), duration_s=60, shape=STRIP)
+    old, version = draft.effect, draft.effect.running
+    is_drawn, go_on = threading.Event(), threading.Event()
+    on = version.on
+
+    def hangs(grid: Grid) -> Program:
+        is_drawn.set()
+        assert go_on.wait(10)
+        return on(grid)
+
+    _draw_with(version, hangs)
+    frames = _watch(core, draft)
+    await _until(is_drawn.is_set)
+    began = time.perf_counter()
+    match what:
+        case "light":
+            await core.drafts.move(draft.id, BIRD)
+            assert _next_color(_light(core)) == BLUE
+        case "shape":
+            await core.drafts.change(draft.id, shape=Shape(pixel_count=4, rows=2))
+        case "definition":
+            await core.drafts.change(draft.id, description=_solid("#00ff00"))
+        case "color":
+            core.palette.colors.update(sea, value="#00ff00")
+            core.drafts.redraw_users_of(sea)
+        case _:
+            core.drafts.end(draft.id)
+    assert time.perf_counter() - began < 1
+    if what in ("shape", "definition", "color"):
+        color = BLUE if what == "shape" else GREEN
+        rows, columns = (2, 2) if what == "shape" else (1, 10)
+        await _until(lambda: _all_of(rows, columns, color) in frames)
+    assert old.is_active
+    go_on.set()
+    await _until(lambda: not old.is_active)
+    assert draft.effect.is_active is (what != "end")
+
+
+@pytest.mark.parametrize(("fps", "drawn"), [(2, 10), (30, 30), (120, 60)])
+async def test_its_time_for_a_frame_is_that_of_the_rate_it_is_drawn_at(
+    core: MagicMock, monkeypatch: pytest.MonkeyPatch, fps: int, drawn: int
+) -> None:
+    draft = await core.drafts.create(_solid("#ff0000"), duration_s=60, shape=STRIP)
+    rates: list[int] = []
+    render = draft.effect.render
+
+    def rendered() -> None:
+        assert draft.effect._virtual is not None
+        rates.append(draft.effect._virtual.refresh_rate)
+        render()
+
+    monkeypatch.setattr(draft.effect, "render", rendered)
+    _watch(core, draft, fps)
+    await _until(lambda: len(rates) > 1)
+    assert set(rates) == {drawn}
+
+
+async def test_its_time_is_right_in_a_slow_preview(core: MagicMock) -> None:
+    draft = await core.drafts.create(_solid("#ff0000"), duration_s=60, shape=STRIP)
+    _watch(core, draft, fps=1)
+    await _until(lambda: draft.effect._memory.seconds > 0)
+    before, began = draft.effect._memory.seconds, time.perf_counter()
+    await asyncio.sleep(1)
+    passed = time.perf_counter() - began
+    assert draft.effect._memory.seconds - before == pytest.approx(passed, abs=0.3)
+
+
+async def test_a_definition_refused_on_no_light_does_not_name_one(
+    core: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    draft = await core.drafts.create(_solid("#ff0000"), duration_s=60, shape=STRIP)
+    _refuse(monkeypatch, TooHeavy("a"))
+    with pytest.raises(Invalid) as refused:
+        await core.drafts.change(draft.id, description=_solid("#0000ff"))
+    assert refused.value.told == _too_slow_at_this_size()
+    assert refused.value.loc == ("body", "definition", "nodes", 0)
+
+
+async def test_its_shape_follows_the_rows_of_its_light(core: MagicMock) -> None:
+    draft = await _start(core, virtual_id=MATRIX)
+    light = _light(core, MATRIX)
+    pixels = light.effective_pixel_count
+    frames = _watch(core, draft)
+    light.replace_config(replace_model(light.config, rows=2))
+    _notices(core, draft)
+    _next_color(light)
+    await _until(lambda: _all_of(2, pixels // 2, RED) in frames)
+    assert draft.shape == Shape(pixel_count=pixels // 2 * 2, rows=2)
+    assert _notices(core, draft) == ["changed"]
+    core.virtuals.set_effect(MATRIX, "rainbow", None)
+    assert await _next_frame(frames) == _all_of(2, pixels // 2, RED)
+
+
+async def test_a_save_that_fails_once_the_light_is_gone_leaves_it_on_the_screen(
+    core: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    draft = await _start(core)
+    frames = _watch(core, draft)
+    light = _light(core)
+
+    def set_effect(*_arguments: object, **_options: object) -> None:
+        core.virtuals._take_draft_from(light, LightLost.EFFECT)
+        raise Conflict("it can't start")
+
+    monkeypatch.setattr(core.virtuals, "set_effect", set_effect)
+    with pytest.raises(Conflict):
+        core.drafts.save(draft.id, name="Mine")
+    assert core.drafts.all() == [draft]
+    assert (draft.virtual_id, draft.light_lost) == (None, LightLost.EFFECT)
+    count = light.effective_pixel_count
+    assert await _next_frame(frames) == _all_of(1, count, RED)

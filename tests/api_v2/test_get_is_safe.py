@@ -173,7 +173,9 @@ async def _seed(app: web.Application, monkeypatch: pytest.MonkeyPatch) -> None:
         effect_id=None,
         description=nothing_drawn,
         duration_s=60,
-        effect=DraftEffect(core, version_of(nothing_drawn, core.palette), MagicMock()),
+        effect=DraftEffect(
+            core, "", version_of(nothing_drawn, core.palette), MagicMock()
+        ),
     )
     core.config.devices = [
         DeviceEntry(

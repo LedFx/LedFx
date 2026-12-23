@@ -719,6 +719,29 @@ def test_one_that_was_done_when_it_was_added_again_is_drawn_again(
     assert len(log.drawn) == 2
 
 
+def test_one_that_finds_that_it_is_done_while_it_is_added_is_drawn_again(
+    real: Drawing,
+) -> None:
+    """It was never taken off: its draw ends it."""
+    log = Log(lambda: 0.0)
+    began, let_go = threading.Event(), threading.Event()
+
+    def draw() -> None:
+        log.note("draft")
+        began.set()
+        let_go.wait(WAIT_S)
+
+    draft = Drawn("draft", draw)
+    real.add(draft)
+    assert began.wait(WAIT_S)
+    real.add(draft)
+    let_go.set()
+
+    log.wait_for(lambda: len(log.drawn) == 2)
+    log.wait_for(lambda: not real.is_drawn(draft))
+    assert len(log.drawn) == 2
+
+
 def test_one_that_takes_itself_off_does_not_wait_for_its_own_draw(
     real: Drawing,
 ) -> None:

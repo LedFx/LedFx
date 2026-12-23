@@ -149,8 +149,9 @@ result does.
 
 `Drawing` (`ledfx/drawing.py`) keeps a list of what draws, each a
 `Drawn`: a virtual's frames (`Virtual.draw_frame`), a time-based effect's
-steps (`TemporalEffect.step`), or anything else with a function that draws
-once and returns the seconds until it is due again. One thread draws the
+steps (`TemporalEffect.step`), a draft that is on no light
+(`Drafts._draw_on_screen`, while a preview wants it), or anything else with a
+function that draws once and returns the seconds until it is due again. One thread draws the
 most overdue first. Many threads would queue for Python's interpreter lock,
 and with many lights that costs more than the drawing.
 

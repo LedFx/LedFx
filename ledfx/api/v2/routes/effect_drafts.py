@@ -43,7 +43,8 @@ async def create_effect_draft(body: EffectDraftCreate, ledfx: LedFxDep) -> Effec
 
     The light shows the draft in place of its own effect, which goes on when the
     draft leaves. For everybody else the light stays as it is, and nothing of a draft
-    is ever stored. The draft leaves the light when somebody operates that, or when
+    is ever stored. Without a light, only subscribe_draft_preview shows it, in the
+    shape that is given. The draft leaves the light when somebody operates that, or when
     another light needs its pixels: light_lost says why. A light that is switched off
     stays dark (light_lost is "off"); one that has no effect shows the draft. What
     LedFx starts by itself meanwhile, such as the next scene of a playlist, shows
@@ -62,6 +63,7 @@ async def create_effect_draft(body: EffectDraftCreate, ledfx: LedFxDep) -> Effec
         name=body.name,
         effect_id=body.effect_id,
         virtual_id=body.virtual_id,
+        shape=body.shape.as_shape() if body.shape else None,
         sound=body.sound,
     )
     return await _shown(draft, ledfx)
@@ -80,8 +82,9 @@ async def change_effect_draft(
     """Change a draft, or only renew it (an empty object).
 
     The light shows a new definition from its next frame on, and what moves goes on
-    moving. One that is refused (422) changes nothing. Of two that are sent at once
-    the later one counts, for each field that both have.
+    moving. A definition that can't be drawn, or a shape that takes too long, is refused
+    (422), and nothing changes. Of two requests that are sent at once the later one
+    counts, for each field that both have.
     """
     ledfx.drafts.get_or_raise(draft_id)  # a 404 before a 422
     description = None if body.definition is None else checked(body.definition)
@@ -91,6 +94,7 @@ async def change_effect_draft(
         duration_s=body.duration_s,
         name=body.name,
         sound=body.sound,
+        shape=body.shape.as_shape() if body.shape else None,
     )
     return await _shown(draft, ledfx)
 

@@ -7,8 +7,9 @@ from pydantic import Field
 from ledfx.api.v2.core.binding import LedFxDep
 from ledfx.api.v2.core.live import LiveRouter
 from ledfx.api.v2.core.live_connection import Connection
-from ledfx.api.v2.models.ids import DeviceIdParam, VirtualIdParam
+from ledfx.api.v2.models.ids import DeviceIdParam, DraftIdParam, VirtualIdParam
 from ledfx.api.v2.models.live import BinaryMessage, ClientMessage, Ok
+from ledfx.effect_builder.screen import SCREEN_FPS
 from ledfx.preview import MAX_FPS, PreviewFrame, PreviewKind, PreviewStream
 
 live = LiveRouter(tag="previews")
@@ -55,6 +56,20 @@ class SubscribeVirtualPreview(_SubscribePreview):
     virtual_id: VirtualIdParam
 
 
+class SubscribeDraftPreview(_SubscribePreview):
+    """Watch an effect that is being made, on a light or on none.
+
+    The colours are the draft's own: before the light's brightness, and as it hangs
+    on the wall, whichever way the light is turned. The frames go on when the draft
+    moves to a light and back, and may change their size then. On no light, the draft
+    is drawn while somebody watches, in its shape (GET /effect-drafts/{draft_id}). When
+    it ends, the frames stop.
+    """
+
+    type: Literal["subscribe_draft_preview"]
+    draft_id: DraftIdParam
+
+
 class SubscribeDevicePreview(_SubscribePreview):
     """Watch what a device is sent, or would be if the lights weren't off.
 
@@ -80,6 +95,19 @@ def subscribe_virtual_preview(
     shown = virtual.shown_frame()
     if shown is not None:
         ledfx.preview_sampler.show(stream, shown, virtual.rows)
+    return answer
+
+
+@live.on(sends=[PREVIEW_FRAME])
+def subscribe_draft_preview(
+    message: SubscribeDraftPreview, connection: Connection, ledfx: LedFxDep
+) -> Ok:
+    draft = ledfx.drafts.get_or_raise(message.draft_id)
+    stream = PreviewStream(
+        PreviewKind.DRAFT, message.draft_id, message.max_pixels, message.fps
+    )
+    answer = _send_frames(message, stream, SCREEN_FPS, connection, ledfx)
+    ledfx.drafts.draw_for_previews(draft.id)
     return answer
 
 

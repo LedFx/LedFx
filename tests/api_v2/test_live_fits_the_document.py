@@ -28,7 +28,9 @@ from ledfx.configuration.jsonshape import as_dict, as_list
 from ledfx.configuration.models import IntegrationEntry
 from ledfx.devices.wled import WLEDDevice
 from ledfx.devices.wled_reports import WledReports
+from ledfx.effect_builder.description import read_description
 from ledfx.effect_builder.follow import Signals
+from ledfx.effect_builder.screen import Shape
 from ledfx.events import LedFxShutdownEvent, Resource, ResourceChangedEvent
 from ledfx.frame_times import FrameTimer
 from ledfx.integrations import IntegrationManager
@@ -49,6 +51,7 @@ from tests.test_utilities.virtuals_core import (
 )
 
 DESK = "int_desk000000"
+DRAFT = "drf_0000000001"
 DOCUMENT = build_standalone_asyncapi()
 MESSAGES = as_dict(as_dict(DOCUMENT["components"])["messages"])
 OPERATIONS = as_dict(DOCUMENT["operations"])
@@ -112,6 +115,7 @@ CASES = {
         {"device_id": IDS.matrix_device}, a_device_is_sent_to
     ),
     "subscribe_dmx": Case({"integration_id": DESK}),  # LedFx answers at once
+    "subscribe_draft_preview": Case({"draft_id": DRAFT}),  # it is drawn at once
     "subscribe_log": Case({}, something_is_logged),
     "subscribe_signals": Case({"fps": 60}, what_can_be_followed_is_heard),
     "subscribe_spectrum": Case({"fps": 60}, the_sound_is_read),
@@ -155,7 +159,12 @@ async def v2_ledfx(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[MagicMock]:
         core.integrations.create_from_config(core.config.integrations)
         desk = core.integrations.get_of_type(DESK, DMXInput)
         desk._on_dmx("192.0.2.9", 1, bytes([10, 20]))
+        monkeypatch.setattr("ledfx.drafts.new_id", MagicMock(return_value=DRAFT))
+        nothing_drawn = read_description({"version": 1, "nodes": [], "output": None})
+        shape = Shape(pixel_count=10, rows=1)
+        await core.drafts.create(nothing_drawn, duration_s=60, shape=shape)
         yield core
+        core.drafts.end(DRAFT)
 
 
 @pytest.fixture
