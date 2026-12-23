@@ -2,6 +2,7 @@
 <script lang="ts">
 	import LayersIcon from '@lucide/svelte/icons/layers';
 	import type { SavedEffect, Use, Virtual } from '$lib/api/types';
+	import { askFor } from '$lib/builder/asked';
 	import { lookOn } from '$lib/builder/on-light';
 	import { toDefinition } from '$lib/builder/wire';
 	import { Button } from '$lib/components/ui/button';
@@ -40,6 +41,7 @@
 		<Button
 			variant="outline"
 			href={href({ name: 'effect-editor', id: light.id, effect: effect.id })}
+			onclick={() => askFor(light.id, effect.id)}
 		>
 			<LayersIcon />{m.own_effect_layers()}
 		</Button>

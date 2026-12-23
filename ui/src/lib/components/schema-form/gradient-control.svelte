@@ -44,7 +44,10 @@
 		aria-labelledby="{labelledby} {id}-name"
 		class="grid gap-2 rounded-md border p-2 text-left text-sm hover:border-ring"
 	>
-		<span class="h-5 rounded-sm" style:background={cssGradient(css)}></span>
+		<span
+			class="h-5 rounded-sm inset-ring inset-ring-foreground/15"
+			style:background={cssGradient(css)}
+		></span>
 		<span id="{id}-name">{name}</span>
 	</Popover.Trigger>
 	<Popover.Content align="end" class="max-h-96 w-80 gap-1 overflow-y-auto p-2">
@@ -64,7 +67,10 @@
 					class="grid grid-cols-[1fr_7rem] items-center gap-3 rounded-md p-2 text-left text-sm hover:bg-accent aria-pressed:bg-accent"
 					onclick={() => choose(each)}
 				>
-					<span class="h-5 rounded-sm" style:background={cssGradient(each.css)}></span>
+					<span
+						class="h-5 rounded-sm inset-ring inset-ring-foreground/15"
+						style:background={cssGradient(each.css)}
+					></span>
 					<span class="truncate">{each.name}</span>
 				</button>
 			{/each}

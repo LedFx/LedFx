@@ -25,6 +25,8 @@ export interface DraftState {
 	/** That is the effect that is being changed, as it was saved. */
 	isSameEffect: boolean;
 	isOn: boolean;
+	/** Whether it was on a light at any time. */
+	wasShown: boolean;
 	/** Why it is off the light, unless somebody took it off here. */
 	lost?: LightLost | 'ended';
 	/** LedFx refused the last change, or can't draw it, so the one before it shows. */

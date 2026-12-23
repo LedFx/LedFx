@@ -14,7 +14,7 @@ const numbered = (width: number): Definition => ({
 });
 
 /** A LedFx that takes everything, unless a test says otherwise. */
-function pretend() {
+function pretend(on: VirtualId | null = SHELF) {
 	let revision = 0;
 	const answer = (light: VirtualId | null = SHELF): EffectDraft => ({
 		id: 'drf_1',
@@ -26,7 +26,9 @@ function pretend() {
 		problem: null
 	});
 	const api = {
-		startDraft: vi.fn(async (_: object, _effect: string, light: VirtualId | null) => answer(light)),
+		startDraft: vi.fn(async (_: object, _effect: string | null, light: VirtualId | null) =>
+			answer(light)
+		),
 		changeDraft: vi.fn(async () => answer()),
 		moveDraft: vi.fn(async (_: string, light: VirtualId | null) => answer(light)),
 		draft: vi.fn(async () => answer()),
@@ -38,7 +40,7 @@ function pretend() {
 		tell = listener;
 		return () => (tell = () => {});
 	};
-	const session = new DraftSession({ api, onDraftChanged } as never, 'eff_1', SHELF);
+	const session = new DraftSession({ api, onDraftChanged } as never, 'eff_1', on);
 	return { api, session, tell: () => tell(), answer };
 }
 const gone = () => Promise.reject(new ApiError(404, 'There is no such draft.'));
@@ -147,4 +149,152 @@ test('it can be saved after it has ended, and no light takes it', async () => {
 	expect(api.saveDraft).toHaveBeenCalledExactlyOnceWith('drf_1', { name: 'Mine' });
 	session.close();
 	expect(api.endDraft).toHaveBeenCalledTimes(1);
+});
+
+test('nothing is sent until somebody asks for it', async () => {
+	const { api, session } = pretend(null);
+	session.prepare(numbered(1));
+	await later(125_000);
+	expect(api.startDraft).not.toHaveBeenCalled();
+	const showing = session.show(SHELF);
+	await later();
+	await showing;
+	expect(api.startDraft).toHaveBeenCalledExactlyOnceWith(numbered(1), 'eff_1', SHELF);
+	expect(api.moveDraft).not.toHaveBeenCalled();
+});
+
+test('a light that is chosen while LedFx starts the draft gets it', async () => {
+	const { api, session } = pretend(null);
+	session.change(numbered(1));
+	const showing = session.show(DESK);
+	await later();
+	await showing;
+	expect(api.moveDraft).toHaveBeenCalledExactlyOnceWith('drf_1', DESK);
+	expect(session.draft?.light).toBe(DESK);
+});
+
+test('a light that somebody else takes at once stays theirs', async () => {
+	const { api, session, tell, answer } = pretend(null);
+	session.prepare(numbered(1));
+	const showing = session.show(SHELF);
+	await later(10);
+	api.draft.mockResolvedValueOnce({ ...answer(null), lost: 'effect' });
+	tell();
+	await later();
+	await showing;
+	expect(api.moveDraft).not.toHaveBeenCalled();
+	expect(session.draft).toMatchObject({ light: null, lost: 'effect' });
+});
+
+test('an answer that comes late doesn’t take the place of a newer one', async () => {
+	const { api, session, tell, answer } = pretend();
+	session.change(numbered(1));
+	await later();
+	const old = answer(null);
+	session.change(numbered(2));
+	await later();
+	const { revision } = session.draft!;
+	api.draft.mockResolvedValueOnce(old);
+	tell();
+	await later();
+	expect(session.draft).toMatchObject({ revision, light: SHELF });
+});
+
+test('LedFx tells that it has ended', async () => {
+	const { api, session, tell } = pretend();
+	session.change(numbered(1));
+	await later();
+	api.draft.mockImplementationOnce(gone);
+	tell();
+	await later();
+	expect(session.hasEnded).toBe(true);
+	expect(session.draft).toBeUndefined();
+});
+
+test('what fails or answers after the end changes nothing, and nothing starts by itself', async () => {
+	for (const last of [gone, async () => ({}) as EffectDraft]) {
+		const { api, session } = pretend();
+		session.change(numbered(1));
+		await later();
+		api.changeDraft.mockImplementationOnce(async () => {
+			await new Promise((done) => setTimeout(done, 100));
+			return last();
+		});
+		session.change(numbered(2));
+		session.change(numbered(3));
+		session.end();
+		await later();
+		expect(session).toMatchObject({ draft: undefined, reasons: [], hasEnded: true });
+		expect(api.startDraft).toHaveBeenCalledTimes(1);
+		expect(api.endDraft).toHaveBeenCalledTimes(1);
+	}
+});
+
+test('one that ends just before it is saved is saved, and no light takes it', async () => {
+	for (const ends of ['changeDraft', 'saveDraft'] as const) {
+		const { api, session } = pretend();
+		session.change(numbered(1));
+		await later();
+		api[ends].mockImplementationOnce(gone);
+		if (ends === 'saveDraft') api.draft.mockImplementationOnce(gone);
+		const saving = session.save();
+		await later(400);
+		await expect(saving).resolves.toBe('eff_1');
+		expect(api.startDraft).toHaveBeenLastCalledWith(numbered(1), 'eff_1', null);
+	}
+});
+
+test('what LedFx refuses to save goes on', async () => {
+	const { api, session, tell } = pretend();
+	session.change(numbered(1));
+	await later();
+	api.saveDraft.mockRejectedValueOnce(new ApiError(409, 'The name is taken.'));
+	const saving = expect(session.save('Mine')).rejects.toThrow('The name is taken.');
+	await later();
+	await saving;
+	expect(session.draft?.light).toBe(SHELF);
+	api.draft.mockClear();
+	tell();
+	await later();
+	expect(api.draft).toHaveBeenCalledTimes(1);
+});
+
+test('the end that saving brings is not asked about', async () => {
+	const { api, session, tell } = pretend();
+	session.change(numbered(1));
+	await later();
+	api.saveDraft.mockImplementationOnce(async () => {
+		tell();
+		return 'eff_1';
+	});
+	const saving = session.save();
+	await later();
+	await saving;
+	expect(api.draft).not.toHaveBeenCalled();
+});
+
+test('work on an effect that was removed can become a new one', async () => {
+	const { api, session } = pretend();
+	session.change(numbered(1));
+	await later();
+	session.end();
+	api.startDraft.mockImplementationOnce(gone);
+	const saving = session.save('Rescued');
+	await later();
+	await saving;
+	expect(api.startDraft).toHaveBeenLastCalledWith(numbered(1), null, null);
+	expect(api.saveDraft).toHaveBeenCalledExactlyOnceWith('drf_1', { name: 'Rescued' });
+});
+
+test('a page that is left before the first answer leaves none behind, and can come back', async () => {
+	const { api, session } = pretend();
+	session.change(numbered(1));
+	session.end();
+	await later();
+	expect(api.endDraft).toHaveBeenCalledExactlyOnceWith('drf_1');
+	expect(session.hasEnded).toBe(true);
+	const showing = session.show(SHELF);
+	await later();
+	await showing;
+	expect(session.draft?.light).toBe(SHELF);
 });

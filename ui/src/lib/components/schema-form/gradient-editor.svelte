@@ -62,7 +62,7 @@
 			type="button"
 			tabindex="-1"
 			aria-label={m.gradient_editor_add_here()}
-			class="absolute inset-x-2 inset-y-1 cursor-copy rounded-sm"
+			class="absolute inset-x-2 inset-y-1 cursor-copy rounded-sm inset-ring inset-ring-foreground/15"
 			style:background={formatGradient(stops)}
 			onclick={addWhere}
 		></button>

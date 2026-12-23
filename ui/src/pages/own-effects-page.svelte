@@ -3,6 +3,7 @@
 	import type { ComponentProps } from 'svelte';
 	import { messageOf } from '$lib/api/errors';
 	import type { EffectRecipe, SavedEffect as Saved, VirtualId } from '$lib/api/types';
+	import { askFor } from '$lib/builder/asked';
 	import RecipeGallery from '$lib/components/recipe-gallery.svelte';
 	import ErrorText from '$lib/components/error-text.svelte';
 	import PageHeader from '$lib/components/page-header.svelte';
@@ -41,7 +42,10 @@
 	}
 	/** On the light whose page led here, or on one that is asked for. */
 	function change({ id: effect, name }: Saved) {
-		const choose = async (id: VirtualId) => goTo({ name: 'effect-editor', id, effect });
+		const choose = async (id: VirtualId) => {
+			askFor(id, effect);
+			goTo({ name: 'effect-editor', id, effect });
+		};
 		if (light) return void choose(light.id);
 		question = {
 			title: m.own_effects_change_title({ name }),

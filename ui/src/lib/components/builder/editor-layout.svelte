@@ -40,10 +40,14 @@
 		draft: Omit<DraftState, 'isDark'>;
 		onotherlight?: () => void;
 		onputback: () => void;
-		onreturn: () => void;
-		/** Whether there is anything that isn't saved. */
-		isChanged: boolean;
+		onshow: () => void;
+		/** Whether it is saved, in words. */
+		status: string;
+		/** What there is to know or to decide about the saved one. */
+		notice?: Snippet;
 		canSave: boolean;
+		/** Whether there is anything to save in place of the saved one. */
+		canReplace: boolean;
 		onsave: () => void;
 		/** As a new effect. */
 		onsaveas: () => void;
@@ -59,9 +63,11 @@
 		draft,
 		onotherlight,
 		onputback,
-		onreturn,
-		isChanged,
+		onshow,
+		status,
+		notice,
 		canSave,
+		canReplace,
 		onsave,
 		onsaveas,
 		back,
@@ -262,11 +268,7 @@
 <svelte:window onkeydown={keys} onpointerup={() => history.settle()} />
 
 <div bind:this={root} onfocusout={() => history.settle()}>
-	<PageHeader
-		{back}
-		title={look.name}
-		summary={isChanged ? m.editor_layout_not_saved() : m.shared_saved()}
-	>
+	<PageHeader {back} title={look.name} summary={status}>
 		<Button
 			variant="ghost"
 			class="size-10 md:h-9 md:w-auto"
@@ -290,19 +292,22 @@
 		<Button variant="outline" class="h-10 md:h-9" disabled={!canSave} onclick={onsaveas}>
 			{m.editor_layout_save_as()}
 		</Button>
-		<Button class="h-10 md:h-9" disabled={!canSave || !isChanged} onclick={onsave}>
+		<Button class="h-10 md:h-9" disabled={!canSave || !canReplace} onclick={onsave}>
 			{m.action_save()}
 		</Button>
 	</PageHeader>
 	<p role="status" class="sr-only">{said}</p>
+	<div role="status" class="mb-4 flex flex-wrap items-center gap-3 text-sm empty:hidden">
+		{@render notice?.()}
+	</div>
 
 	<div
 		bind:clientHeight={covered}
 		data-on-top
-		class="sticky top-0 z-10 -mx-4 grid gap-2 border-b bg-background px-4 pt-1 pb-3 md:mx-0 md:px-0"
+		class="sticky top-0 z-10 -mx-4 grid grid-cols-1 gap-2 border-b bg-background px-4 pt-1 pb-3 md:mx-0 md:px-0"
 	>
 		{@render preview()}
-		<DraftBar draft={shownDraft} {onotherlight} {onputback} {onreturn} />
+		<DraftBar draft={shownDraft} {onotherlight} {onputback} {onshow} />
 		{#if first}
 			<Button
 				variant="ghost"
@@ -346,7 +351,11 @@
 			<Button
 				variant="outline"
 				class="h-10 justify-self-start"
-				onclick={() => (layersWanted = true)}
+				data-show-layers
+				onclick={() => {
+					layersWanted = true;
+					void focus('[data-part="name"]');
+				}}
 			>
 				<LayersIcon />{m.editor_layout_show_layers()}
 			</Button>
@@ -386,7 +395,10 @@
 						<Button
 							variant="ghost"
 							class="h-10 justify-self-start text-muted-foreground"
-							onclick={() => (layersWanted = false)}
+							onclick={() => {
+								layersWanted = false;
+								void focus('[data-show-layers]');
+							}}
 						>
 							{m.editor_layout_fewer()}
 						</Button>

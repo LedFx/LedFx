@@ -1,8 +1,9 @@
 <!-- Changes what one of a person's own effects is made of, on a light. -->
 <script lang="ts">
+	import { untrack, type ComponentProps } from 'svelte';
 	import { messageOf } from '$lib/api/errors';
-	import type { SavedEffect, Virtual, VirtualId } from '$lib/api/types';
-	import type { Look } from '$lib/builder/look';
+	import type { VirtualId } from '$lib/api/types';
+	import { wasAskedFor } from '$lib/builder/asked';
 	import { lookOn } from '$lib/builder/on-light';
 	import EffectEditor from '$lib/components/builder/effect-editor.svelte';
 	import EmptyState from '$lib/components/empty-state.svelte';
@@ -20,18 +21,22 @@
 	const saved = $derived(ledfx.savedEffects.find((each) => each.id === type));
 	const looks = $derived(saved && light && lookOn(saved, light, ledfx.effectFields(type)));
 	const nodes = ledfx.api.effectNodes();
+	const asked = untrack(() => wasAskedFor(id, type));
 
 	/** Stays, also when the light or the effect is removed meanwhile: somebody's work is in it. */
-	let opened = $state.raw<{ light: Virtual; effect: SavedEffect; saved: Look; start: Look }>();
+	let opened =
+		$state.raw<
+			Pick<ComponentProps<typeof EffectEditor>, 'light' | 'effect' | 'saved' | 'start' | 'own'>
+		>();
 	$effect.pre(() => {
 		if (opened || !ledfx.loaded || !light || !saved || !looks) return;
-		opened = { light, effect: saved, saved: looks.saved, start: looks.now };
+		opened = { light, effect: saved, saved: looks.saved, start: looks.now, own: looks.own };
 	});
 </script>
 
 {#if opened}
 	{#await nodes then nodes}
-		<EffectEditor {...opened} {...nodes} />
+		<EffectEditor {...opened} {...nodes} {asked} />
 	{:catch error}
 		<ErrorText message={messageOf(error)} />
 	{/await}

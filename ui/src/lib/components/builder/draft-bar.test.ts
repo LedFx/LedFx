@@ -5,11 +5,12 @@ import DraftBar from './draft-bar.svelte';
 import type { DraftState } from './types';
 
 function show(state: Partial<DraftState>) {
-	const calls = { onotherlight: vi.fn(), onputback: vi.fn(), onreturn: vi.fn() };
+	const calls = { onotherlight: vi.fn(), onputback: vi.fn(), onshow: vi.fn() };
 	const draft = {
 		light: 'Shelf',
 		isSameEffect: false,
 		isOn: true,
+		wasShown: true,
 		isStale: false,
 		isDark: false,
 		...state
@@ -36,12 +37,18 @@ test('a light without an effect is turned off again', () => {
 });
 
 test('off its light it says why, and offers the way back', async () => {
-	const { onreturn, user } = show({ isOn: false, lost: 'effect', isDark: true });
+	const { onshow, user } = show({ isOn: false, lost: 'effect', isDark: true });
 	expect(screen.getAllByRole('status')[0]).toHaveTextContent('Shelf does something else now.');
 	expect(screen.getAllByRole('status')[1]).toHaveTextContent(/^$/);
 	expect(screen.queryByRole('button', { name: /Turn Shelf off/ })).toBeNull();
 	await user.click(screen.getByRole('button', { name: 'Put it on Shelf again' }));
-	expect(onreturn).toHaveBeenCalled();
+	expect(onshow).toHaveBeenCalled();
+});
+
+test('before it was on its light, it offers that', () => {
+	show({ isOn: false, wasShown: false, before: 'Rainbow' });
+	expect(screen.getAllByRole('status')[0]).toHaveTextContent('Not tried out on Shelf yet.');
+	expect(screen.getByRole('button', { name: 'Show it on Shelf' })).toBeVisible();
 });
 
 test('no way back to a light that is gone', async () => {

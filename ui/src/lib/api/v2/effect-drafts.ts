@@ -36,10 +36,10 @@ const draftOf = (draft: Schemas['EffectDraft']): EffectDraft => ({
 	problem: draft.problem
 });
 
-/** What to change, and where to show it. effect: the saved one that it is to change. */
+/** What to change, and where to show it. effect: the saved one that it is to change, if any. */
 export async function startDraft(
 	definition: object,
-	effect: string,
+	effect: string | null,
 	light: VirtualId | null
 ): Promise<EffectDraft> {
 	const body = {

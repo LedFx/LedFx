@@ -3,14 +3,11 @@ import type { Page } from '@playwright/test';
 import { DESK, expect, read, test } from './fixtures/ledfx';
 import { everyPage } from './fixtures/pages';
 
-/**
- * What the page asks LedFx for besides reading. A draft doesn't count: the editor is there to show one
- * on its light, and LedFx stores nothing of it.
- */
+/** What the page asks LedFx for besides reading. */
 function writes(page: Page): string[] {
 	const seen: string[] = [];
 	page.on('request', (request) => {
-		if (request.method() !== 'GET' && !request.url().includes('/api/v2/effect-drafts')) {
+		if (request.method() !== 'GET') {
 			seen.push(`${request.method()} ${request.url()} ${request.postData() ?? ''}`);
 		}
 	});

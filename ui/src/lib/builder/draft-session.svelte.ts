@@ -1,6 +1,7 @@
 import { ApiError, messageOf } from '$lib/api/errors';
 import type { VirtualId } from '$lib/api/types';
 import type { EffectDraft } from '$lib/api/v2/effect-drafts';
+import { m } from '$lib/paraglide/messages.js';
 import { latest } from '$lib/state/latest';
 import type { LedFx } from '$lib/state/ledfx.svelte';
 import { errorsOf, type Definition, type Reason } from './wire';
@@ -26,15 +27,29 @@ export class DraftSession {
 	#light: VirtualId | null;
 	#wanted!: Definition;
 	#isClosed = false;
+	#isStarting = false;
+	#startedOn: VirtualId | null = null;
 	#stopHearing?: () => void;
 	#timer: ReturnType<typeof setInterval>;
 
-	/** effect: the saved one that it is to change. The draft begins with the first change. */
-	constructor(ledfx: Pick<LedFx, 'api' | 'onDraftChanged'>, effect: string, light: VirtualId) {
+	/**
+	 * effect: the saved one that it is to change. light: null for none, until show(). The draft begins
+	 * with the first change.
+	 */
+	constructor(
+		ledfx: Pick<LedFx, 'api' | 'onDraftChanged'>,
+		effect: string,
+		light: VirtualId | null
+	) {
 		this.#ledfx = ledfx;
 		this.#effect = effect;
 		this.#light = light;
 		this.#timer = setInterval(() => void this.#renew(), RENEW_MS);
+	}
+
+	/** What to show once somebody asks for it. LedFx isn't told. */
+	prepare(definition: Definition): void {
+		this.#wanted = definition;
 	}
 
 	/** Shows it as it is now. */
@@ -58,31 +73,56 @@ export class DraftSession {
 		if (!light) return;
 		this.hasEnded = false;
 		await this.#sync();
-		if (!this.draft) throw new Error(this.reasons[0]?.message);
+		const { draft } = this;
+		if (!draft) throw new Error(this.reasons[0]?.message);
+		// It was being started already, for another light or for none.
+		if (this.#startedOn !== light) this.#take(await this.#ledfx.api.moveDraft(draft.id, light));
 	}
 
 	/** In place of the effect, or as a new one under a name. Gives its id. */
 	async save(name?: string): Promise<string> {
+		// LedFx can end the draft at any moment. The second time it goes on no light, and is saved.
+		const id = (await this.#saved(name)) ?? (await this.#saved(name));
+		if (!id) throw new Error(m.effect_editor_interrupted());
+		this.draft = undefined;
+		this.#stop();
+		return id;
+	}
+
+	/** undefined: the draft ended before it was saved. */
+	async #saved(name?: string): Promise<string | undefined> {
 		if (this.hasEnded) {
-			// It is saved all the same, and no light takes it.
 			this.#light = null;
 			this.hasEnded = false;
 		}
 		await this.#sync();
 		const [reason] = this.reasons;
 		if (reason) throw new Error(reason.message);
+		const { draft } = this;
+		if (!draft) return undefined;
 		const { api } = this.#ledfx;
-		const as = name === undefined ? { effect: this.#effect } : { name };
-		const id = await api.saveDraft(this.draft!.id, as);
-		this.draft = undefined;
-		this.#stop();
-		return id;
+		// Saving ends it, which is no news.
+		this.#stopHearing?.();
+		try {
+			return await api.saveDraft(
+				draft.id,
+				name === undefined ? { effect: this.#effect } : { name }
+			);
+		} catch (error) {
+			this.#hear(draft.id);
+			await this.#read((id) => api.draft(id));
+			if (this.draft) throw error;
+			return undefined;
+		}
 	}
 
 	/** The light goes back to its own effect. */
 	end(): void {
 		const id = this.draft?.id;
-		if (!id) return;
+		if (!id) {
+			if (this.#isStarting) this.hasEnded = true; // and LedFx is told when it answers
+			return;
+		}
 		this.#end();
 		void this.#ledfx.api.endDraft(id).catch(() => undefined);
 	}
@@ -95,53 +135,75 @@ export class DraftSession {
 
 	/** One request at a time. What changes meanwhile goes into the next. */
 	#sync = latest(async () => {
-		if (this.#isClosed) return;
+		if (this.#isClosed || this.hasEnded) return;
 		const sent = this.#wanted;
-		const { api } = this.#ledfx;
+		const { draft } = this;
+		const hasGone = () => !!draft && this.draft?.id !== draft.id;
 		try {
-			const { draft } = this;
-			this.#take(
-				draft
-					? await api.changeDraft(draft.id, sent)
-					: await api.startDraft(sent, this.#effect, this.#light)
-			);
+			const answer = await (draft
+				? this.#ledfx.api.changeDraft(draft.id, sent)
+				: this.#start(sent));
+			if (hasGone()) return;
+			this.#take(answer);
 			this.reasons = [];
 		} catch (error) {
-			if (isGone(error) && this.draft) this.#end();
+			if (hasGone()) return;
+			if (draft && isGone(error)) this.#end();
 			else this.reasons = reasonsOf(error, sent);
 		}
 		await new Promise((done) => setTimeout(done, PAUSE_MS));
 	});
 
+	async #start(definition: Definition): Promise<EffectDraft> {
+		const { api } = this.#ledfx;
+		const light = this.#light;
+		this.#isStarting = true;
+		this.#startedOn = light;
+		try {
+			return await api.startDraft(definition, this.#effect, light).catch((error) => {
+				if (!isGone(error)) throw error;
+				// Somebody removed the saved effect. The work on it can still become a new one.
+				return api.startDraft(definition, null, light);
+			});
+		} finally {
+			this.#isStarting = false;
+		}
+	}
+
 	#renew = () => this.#read((id) => this.#ledfx.api.changeDraft(id));
 	#refresh = latest(() => this.#read((id) => this.#ledfx.api.draft(id)));
 
 	async #read(ask: (id: string) => Promise<EffectDraft>): Promise<void> {
-		if (!this.draft || this.#isClosed) return;
+		const id = this.draft?.id;
+		if (!id || this.#isClosed) return;
 		try {
-			this.#take(await ask(this.draft.id));
+			const answer = await ask(id);
+			if (this.draft?.id === id) this.#take(answer);
 		} catch (error) {
 			// Without an answer nothing is known: the next one tells.
-			if (isGone(error)) this.#end();
+			if (isGone(error) && this.draft?.id === id) this.#end();
 		}
 	}
 
 	#take(draft: EffectDraft): void {
-		if (this.#isClosed) {
+		if (this.#isClosed || this.hasEnded) {
 			// The page went while LedFx began it.
 			if (!this.draft) void this.#ledfx.api.endDraft(draft.id).catch(() => undefined);
 			return;
 		}
 		if (this.draft && draft.revision < this.draft.revision) return; // overtaken
-		if (!this.draft) {
-			this.#stopHearing = this.#ledfx.onDraftChanged(draft.id, () => void this.#refresh());
-		}
+		if (!this.draft) this.#hear(draft.id);
 		this.draft = draft;
+	}
+
+	#hear(id: string): void {
+		this.#stopHearing = this.#ledfx.onDraftChanged(id, () => void this.#refresh());
 	}
 
 	#end(): void {
 		this.#stopHearing?.();
 		this.draft = undefined;
+		this.reasons = [];
 		this.hasEnded = true;
 	}
 
