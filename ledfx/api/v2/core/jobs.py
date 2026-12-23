@@ -15,6 +15,7 @@ from ledfx.api.v2.models.jobs import Found, Job, JobKind
 from ledfx.configuration.fields import JobId
 from ledfx.errors import Conflict, NotFound
 from ledfx.events import Events, Resource, ResourceChange, ResourceChangedEvent
+from ledfx.messages import Message
 from ledfx.pairing import Paired, WaitingFor
 
 T = TypeVar("T")
@@ -118,7 +119,12 @@ class Jobs:
         if task is None:
             return job
         if not job.can_cancel:
-            raise Conflict("This job can't be cancelled: it soon ends by itself")
+            raise Conflict(
+                Message(
+                    "job_not_cancellable",
+                    "This job can't be cancelled: it soon ends by itself",
+                )
+            )
         self._cancel_once(job_id)
         await asyncio.wait([task])
         return job

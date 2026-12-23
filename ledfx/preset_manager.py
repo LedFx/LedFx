@@ -21,6 +21,7 @@ from ledfx.errors import Conflict, NotFound, ensure_writable
 from ledfx.events import Resource, ResourceChangedEvent
 from ledfx.ids import IdKind, new_id
 from ledfx.loop_thread import assert_loop_thread
+from ledfx.messages import Message
 from ledfx.names import NAME_IN_BODY, ensure_unique_name, keeps_its_name
 from ledfx.now_playing_references import forget_preset
 from ledfx.presets import ledfx_presets
@@ -330,7 +331,12 @@ class PresetManager:
     def ensure_not_builtin(self, effect_type: str, preset_id: str) -> None:
         """Raise Conflict when preset_id names a built-in preset."""
         if self.resolve(effect_type, preset_id, "ledfx_presets") is not None:
-            raise Conflict("The preset is built-in and can't be changed")
+            raise Conflict(
+                Message(
+                    "builtin_preset_not_changeable",
+                    "The preset is built-in and can't be changed",
+                )
+            )
 
     def update(
         self,

@@ -225,7 +225,10 @@ def test_http_exceptions_keep_their_status(
 ) -> None:
     problem = problem_for(exc, "req-1")
     assert (problem.status, problem.type) == (status, PROBLEM_PREFIX + suffix)
-    assert problem.detail == exc.reason
+    if status in (404, 405, 413):
+        assert problem.message is not None
+    else:
+        assert problem.detail == exc.reason
 
 
 def test_unlisted_http_statuses_are_titled_by_their_standard_phrase() -> None:

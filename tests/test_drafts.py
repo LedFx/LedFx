@@ -1015,7 +1015,7 @@ async def test_a_definition_that_fails_gives_way_to_the_one_before(
     status = draft.effect.status
     assert (draft.revision, status.revision) == (2, 1)
     assert status.failure is not None
-    assert "broken" in status.failure.error
+    assert "could not draw this" in str(status.failure.error)
     assert draft.virtual_id == BIRD
     with pytest.raises(Conflict, match="can't be drawn"):
         core.drafts.save(draft.id, name="Broken")

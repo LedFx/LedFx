@@ -321,9 +321,7 @@ def test_one_that_a_light_or_a_scene_uses_stays(
     _add_scene(core, "Party", type=effect_id, config={}, action="activate")
     with pytest.raises(Conflict) as refused:
         core.saved_effects.delete(effect_id)
-    assert refused.value.detail == (
-        'The effect "Mine" is used by light "dj bird", scene "Party"'
-    )
+    assert refused.value.detail == ('The effect "Mine" is used by "dj bird", "Party"')
     assert isinstance(refused.value, InUse)
     assert (refused.value.kind, refused.value.holder_id) == ("virtual", STRIP)
     assert core.effects.knows(effect_id)

@@ -34,6 +34,7 @@ from ledfx.api.websocket_stop import (
     flushed,
 )
 from ledfx.errors import Conflict
+from ledfx.messages import Message
 
 if TYPE_CHECKING:
     from ledfx.api.v2.core.live import LiveMessages
@@ -192,7 +193,10 @@ class Connection:
                     ProblemError(
                         422,
                         "validation",
-                        "No open id takes binary messages",
+                        Message(
+                            "binary_message_not_expected",
+                            "No open id takes binary messages",
+                        ),
                     ),
                 )
             await self._read_on.wait()
@@ -224,7 +228,13 @@ class Connection:
         try:
             answer = self._messages.handle(message, self)
             if opened and id not in self._open and len(self._open) >= MAX_OPEN_IDS:
-                raise Conflict(f"A connection can have {MAX_OPEN_IDS} ids open")
+                raise Conflict(
+                    Message(
+                        "too_many_ids_open",
+                        "A connection can have {most} ids open",
+                        most=MAX_OPEN_IDS,
+                    )
+                )
         except Exception:
             _call_each(opened)
             self._changes.pop(id, None)

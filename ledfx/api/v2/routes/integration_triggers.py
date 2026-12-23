@@ -14,6 +14,7 @@ from ledfx.api.v2.models.triggers import (
 )
 from ledfx.errors import InUse, UnknownId, ensure_writable
 from ledfx.integrations.spotify import Spotify, trigger_id_of
+from ledfx.messages import Message
 
 if TYPE_CHECKING:
     from ledfx.core import LedFxCore
@@ -53,7 +54,10 @@ async def create_trigger(
     existing = spotify.song_trigger_at(body.song_id, body.position_ms)
     if existing is not None:
         raise InUse(
-            "This moment of the song already activates a scene",
+            Message(
+                "spotify_moment_taken",
+                "This moment of the song already activates a scene",
+            ),
             "trigger",
             existing.id,
         )

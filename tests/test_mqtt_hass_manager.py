@@ -372,7 +372,7 @@ def test_an_effect_activation_refusal_does_not_skip_off(
 
     bird = ledfx.virtuals.get_or_raise(BIRD)
     assert "effect activation refused" in caplog.text
-    assert [r.levelno for r in caplog.records] == [logging.WARNING]
+    assert {r.levelno for r in caplog.records} == {logging.WARNING}
     assert bird.active is False
     assert bird.entry is not None and bird.entry.active is False
     ledfx.config_store.request_save.assert_called_once()

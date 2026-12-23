@@ -136,6 +136,9 @@ def bind_handler(spec: LiveSpec) -> BoundHandler:
     )
 
 
+_NOT_JSON = Message("message_not_json", "The message is not valid JSON")
+
+
 class LiveMessages:
     """Every message a client can send, by its type."""
 
@@ -160,9 +163,13 @@ class LiveMessages:
             raise ProblemError(
                 413,
                 "too-large",
-                f"A JSON message can take {MAX_TEXT_BYTES} bytes",
+                Message(
+                    "message_too_large",
+                    "A JSON message can take {most_bytes} bytes",
+                    most_bytes=MAX_TEXT_BYTES,
+                ),
             )
-        message = json_body(raw, "The message")  # a 400 for invalid JSON
+        message = json_body(raw, _NOT_JSON)  # a 400
         try:
             return self._model_for(message).model_validate_json(
                 raw, strict=True, context=RUNTIME_CONTEXT

@@ -34,6 +34,7 @@ from ledfx.errors import Conflict, InUse, Invalid, NotFound, told_in
 from ledfx.events import ColorsUpdatedEvent, Resource, ResourceChangedEvent
 from ledfx.ids import IdKind, new_id
 from ledfx.loop_thread import assert_loop_thread
+from ledfx.messages import Sentence
 from ledfx.names import NAME_IN_BODY, ensure_unique_name
 from ledfx.usage import UsedBy
 
@@ -42,6 +43,36 @@ if TYPE_CHECKING:
     from ledfx.events import ResourceChange
 
 _LOGGER = logging.getLogger(__name__)
+
+# What LedFx refuses, by kind.
+_IN_USE = {
+    "color": Sentence("color_in_use", 'The color "{name}" is used by {users}'),
+    "gradient": Sentence("gradient_in_use", 'The gradient "{name}" is used by {users}'),
+}
+_NOT_CHANGEABLE = {
+    "color": Sentence(
+        "builtin_color_not_changeable", "Cannot change built-in color: {name}"
+    ),
+    "gradient": Sentence(
+        "builtin_gradient_not_changeable", "Cannot change built-in gradient: {name}"
+    ),
+}
+_NOT_DELETABLE = {
+    "color": Sentence(
+        "builtin_color_not_deletable", "Cannot delete built-in color: {name}"
+    ),
+    "gradient": Sentence(
+        "builtin_gradient_not_deletable", "Cannot delete built-in gradient: {name}"
+    ),
+}
+_NAME_IS_BUILT_IN = {
+    "color": Sentence(
+        "color_name_is_builtin", "Cannot overwrite built-in color: {name}"
+    ),
+    "gradient": Sentence(
+        "gradient_name_is_builtin", "Cannot overwrite built-in gradient: {name}"
+    ),
+}
 
 Saved = TypeVar("Saved", SavedColor, SavedGradient)
 
@@ -149,7 +180,7 @@ class PaletteEntries(ABC, Generic[Saved]):
         """Change an entry of the user. Raises as create does, NotFound for an
         unknown id, and Conflict for a built-in."""
         assert_loop_thread(self._ledfx.loop)
-        entry = self._own_or_raise(entry_id, "change")
+        entry = self._own_or_raise(entry_id, _NOT_CHANGEABLE)
         if name is not None:
             self._ensure_free(name, renamed_id=entry_id)
         new_value = entry.value if value is None else self._checked_or_raise(value)
@@ -163,7 +194,7 @@ class PaletteEntries(ABC, Generic[Saved]):
         Raises NotFound for an unknown id, Conflict for a built-in, and InUse
         while a light, a scene, a preset or a saved effect uses it."""
         assert_loop_thread(self._ledfx.loop)
-        entry = self._own_or_raise(entry_id, "delete")
+        entry = self._own_or_raise(entry_id, _NOT_DELETABLE)
         if refusal := self.in_use(entry_id):
             raise refusal
         self._ledfx.virtuals.replace_in_effect_history(entry_id, entry.value)
@@ -191,12 +222,16 @@ class PaletteEntries(ABC, Generic[Saved]):
     def in_use(self, entry_id: str) -> InUse | None:
         """Why an entry can't be deleted: what uses it. None if nothing does."""
         name = self.get_or_raise(entry_id).name
-        return self.usage(entry_id).refusal(f'The {self.kind} "{name}"')
+        return self.usage(entry_id).refusal(_IN_USE[self.kind], name)
 
-    def _own_or_raise(self, entry_id: str, action: str) -> PaletteEntry:
+    def _own_or_raise(
+        self, entry_id: str, refusals: Mapping[str, Sentence]
+    ) -> PaletteEntry:
+        """The entry. Raises Conflict, with the refusal for this kind, when it is
+        built in."""
         entry = self.get_or_raise(entry_id)
         if entry.builtin:
-            raise Conflict(f"Cannot {action} built-in {self.kind}: {entry.name}")
+            raise Conflict(refusals[self.kind](name=entry.name))
         return entry
 
     def _ensure_free(self, name: str, renamed_id: str | None = None) -> None:
@@ -265,7 +300,7 @@ class PaletteEntries(ABC, Generic[Saved]):
     def ensure_not_built_in(self, name: str) -> None:
         """Raise Conflict when nothing can be saved under name."""
         if name in self.built_in:
-            raise Conflict(f"Cannot overwrite built-in {self.kind}: {name}")
+            raise Conflict(_NAME_IS_BUILT_IN[self.kind](name=name))
 
     def save_by_name(self, name: str, value: str) -> None:
         """Store value under name, in place of the user's entry that has it.
@@ -285,7 +320,7 @@ class PaletteEntries(ABC, Generic[Saved]):
         """Raises as delete does."""
         assert_loop_thread(self._ledfx.loop)
         if name in self.built_in:
-            raise Conflict(f"Cannot delete built-in {self.kind}: {name}")
+            raise Conflict(_NOT_DELETABLE[self.kind](name=name))
         entry = self.named(name)
         if entry is None:
             raise NotFound(self.kind, name)

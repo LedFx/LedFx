@@ -645,7 +645,11 @@ class IntegrationManager(RegistryLoader[Integration]):
         Raises NotFound when there is none, or it is of another type."""
         integration = self.get(integration_id)
         if not isinstance(integration, integration_class):
-            raise NotFound(f"{integration_class.__name__} integration", integration_id)
+            raise NotFound(
+                "Integration",
+                integration_id,
+                of_v1=f"{integration_class.__name__} integration",
+            )
         return integration
 
     def loaded_of_type(

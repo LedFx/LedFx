@@ -43,10 +43,11 @@ from ledfx.configuration.fields import PaletteSetting
 from ledfx.configuration.models import LOWEST_FREQUENCY_TOO_HIGH, ROTATE_WITHOUT_ROWS
 from ledfx.configuration.models import VirtualConfig as StoredVirtualConfig
 from ledfx.configuration.schema import V1_ONLY_SETTINGS
-from ledfx.errors import Conflict, as_pydantic
+from ledfx.errors import as_pydantic
 from ledfx.ids import IdKind
 from ledfx.messages import BadValue, Message, Told
 from ledfx.utils import START_AFTER_END
+from ledfx.virtuals import runs_nothing
 
 if TYPE_CHECKING:
     from ledfx.drafts import Draft
@@ -326,7 +327,7 @@ def shown_effect(virtual: "VirtualObject", effects: "EffectRegistry") -> BaseMod
     none."""
     state = current_effect(virtual, effects)
     if state is None:
-        raise Conflict(f'"{virtual.name}" has no active effect')
+        raise runs_nothing(virtual)
     return state
 
 

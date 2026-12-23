@@ -6,6 +6,7 @@ sentences a key, make it again:
     uv run python -m tests.test_messages > tests/plain_sentences_allowlist.txt
 """
 
+import ast
 import pickle
 import re
 import string
@@ -29,6 +30,7 @@ from ledfx.errors import (
 from ledfx.messages import BadValue, Message, Sentence, message_in
 from ledfx.trouble import Trouble, trouble_after_failure
 from tests.test_utilities.boundary_scan import (
+    last_name,
     load_allowlist,
     new_violations,
     stale_entries,
@@ -44,7 +46,13 @@ from tests.test_utilities.sentence_scan import (
 ALLOWLIST = Path(__file__).with_name("plain_sentences_allowlist.txt")
 KEY = re.compile(r"[a-z][a-z0-9]*(_[a-z0-9]+)+")
 # LedFx's own words for things that people know by another name.
-NOT_IN_A_KEY = {"virtual": "light", "venue": "pads", "asset": "picture"}
+NOT_IN_A_KEY = {
+    "asset": "picture",
+    "draft": "an effect that is being tried out",
+    "venue": "pads",
+    "virtual": "light",
+}
+_OUR_WORDS = NOT_IN_A_KEY.keys() | {f"{word}s" for word in NOT_IN_A_KEY}
 
 NOT_ACTIVE = Message("light_not_active", '"{name}" is not active', name="Sofa")
 
@@ -79,6 +87,7 @@ def test_an_error_has_the_english_and_the_message():
         Conflict(NOT_ACTIVE),
         InUse(NOT_ACTIVE, "virtual", "vrt_1"),
         NotFound("Virtual", "vrt_1"),
+        NotFound("Integration", "int_1", of_v1="QLC integration"),
         UnknownId("venue", "x"),
     ],
 )
@@ -98,6 +107,53 @@ def test_not_found_has_a_key_for_each_kind(kind: str) -> None:
 @pytest.mark.parametrize("kind", _UNKNOWN_ID)
 def test_unknown_id_has_a_key_for_each_kind(kind: str) -> None:
     assert UnknownId(kind, "x").message is not None
+
+
+# What the code gives in place of a kind, and the kinds that it stands for.
+_KINDS_IN_VARIABLES = {
+    "NotFound": {
+        "kind": {"Asset", "Built-in asset"},  # assets
+        "self.kind": {"color", "gradient"},  # the palettes
+        "f'{self.kind} server'": {"Sendspin server", "Snapcast server"},
+    },
+    "UnknownId": {"self.kind": {"color", "device", "gradient", "playlist", "scene"}},
+}
+
+
+@pytest.mark.parametrize(
+    ("error", "sentences"), [("NotFound", _NOT_FOUND), ("UnknownId", _UNKNOWN_ID)]
+)
+def test_every_kind_in_the_code_has_a_sentence(
+    error: str, sentences: dict[str, Sentence]
+) -> None:
+    kinds: set[str] = set()
+    for path, text in sources().items():
+        if path == "ledfx/errors.py":
+            continue
+        for node in ast.walk(ast.parse(text)):
+            if isinstance(node, ast.Call) and last_name(node.func) == error:
+                kind = node.args[0]
+                if isinstance(kind, ast.Constant):
+                    kinds.add(str(kind.value))
+                else:
+                    kinds |= _KINDS_IN_VARIABLES[error][ast.unparse(kind)]
+    assert kinds
+    assert not kinds - sentences.keys()
+
+
+def test_several_missing_lights_have_a_key_too() -> None:
+    few = NotFound("Virtual", "a", "b")
+    assert few.message == Message(
+        "lights_not_found", "Lights not found: {ids}", ids="'a', 'b'"
+    )
+    many = NotFound("Virtual", *(str(i) for i in range(12)))
+    assert many.message is not None
+    assert (many.message.key, many.message.values["more"]) == (
+        "many_lights_not_found",
+        2,
+    )
+    assert str(many).startswith("Virtuals not found: '0', '1', ")
+    assert str(many).endswith(" and 2 more")
 
 
 def test_an_unknown_id_keeps_its_key_whatever_is_in_it() -> None:
@@ -181,6 +237,17 @@ def test_the_values_are_those_in_the_sentence():
             wrong[keyed.where] = "only {name}, without a format"
         elif keyed.values is not None and keyed.values != names:
             wrong[keyed.where] = f"{sorted(names)} in it, {sorted(keyed.values)} given"
+    assert not wrong
+
+
+def test_a_sentence_says_what_people_say():
+    """No word of LedFx's own, such as "draft". The one exception names two fields."""
+    wrong = {
+        keyed.where: said
+        for keyed in _all_keyed()
+        if keyed.key != "scene_lights_sent_twice"
+        and (said := set(re.findall("[a-z_]+", keyed.english.lower())) & _OUR_WORDS)
+    }
     assert not wrong
 
 

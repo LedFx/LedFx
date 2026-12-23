@@ -50,7 +50,7 @@ class PatchValidationError(ProblemError):
             super().__init__(
                 capped.status,
                 capped.suffix,
-                capped.detail,
+                capped.told,
                 capped.errors,
             )
         else:

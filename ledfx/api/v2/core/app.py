@@ -28,6 +28,7 @@ from ledfx.api.v2.core.problem import (
     problem_response,
 )
 from ledfx.api.v2.core.router import discover_routers
+from ledfx.messages import Message
 
 if TYPE_CHECKING:
     from ledfx.core import LedFxCore
@@ -132,7 +133,7 @@ def _is_v2(path: str) -> bool:
     return path == V2_PREFIX or path.startswith(V2_PREFIX + "/")
 
 
-def _origin_refusal(request: web.Request, reason: str) -> web.Response | None:
+def _origin_refusal(request: web.Request, reason: Message) -> web.Response | None:
     """The origin middleware runs outside error_middleware, so its refusals
     under /api/v2 are turned into Problems here."""
     if not _is_v2(request.path):

@@ -40,6 +40,7 @@ from ledfx.events import (
 )
 from ledfx.ids import IdKind, new_id
 from ledfx.loop_thread import assert_loop_thread
+from ledfx.messages import Message
 from ledfx.names import NAME_IN_BODY, ensure_unique_name, name_and_id
 from ledfx.playlist_order import order_after_change
 
@@ -767,14 +768,29 @@ class PlaylistManager:
             playlist = self.get_or_raise(playlist_id)
             scenes = self._core.config.scenes
             if not playlist.items and not scenes:
-                raise Conflict("This playlist plays every scene, and there are none")
+                raise Conflict(
+                    Message(
+                        "playlist_finds_no_scenes",
+                        "This playlist plays every scene, and there are none",
+                    )
+                )
             if playlist.items and not any(i.scene_id in scenes for i in playlist.items):
-                raise Conflict("None of this playlist's scenes exist any more")
+                raise Conflict(
+                    Message(
+                        "playlist_scenes_gone",
+                        "None of this playlist's scenes exist any more",
+                    )
+                )
             started = await self._start(
                 playlist_id, mode, None if timing is None else timing.model_dump()
             )
         if not started:
-            raise Conflict("The playlist or its scenes were deleted as it started")
+            raise Conflict(
+                Message(
+                    "playlist_deleted_meanwhile",
+                    "The playlist or its scenes were deleted as it started",
+                )
+            )
 
     async def start(
         self, pid: str, mode: str | None = None, timing: dict | None = None

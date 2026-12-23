@@ -32,7 +32,7 @@ from ledfx.events import (
 )
 from ledfx.ids import IdKind, new_id
 from ledfx.loop_thread import assert_loop_thread
-from ledfx.messages import Told
+from ledfx.messages import Message, Told
 from ledfx.names import (
     NAME_IN_BODY,
     ensure_unique_name,
@@ -402,7 +402,10 @@ class SceneManager:
         for virtual_id, virtual_config in scene.virtuals.items():
             if self._ledfx.virtuals.get(virtual_id) is None:
                 # virtual has been deleted since scene was created
-                not_set[virtual_id] = "It does not exist any more"
+                not_set[virtual_id] = Message(
+                    "light_gone",
+                    "This light does not exist any more.",
+                )
                 continue
             try:
                 self._apply(virtual_id, virtual_config, persist=persist)
@@ -415,7 +418,11 @@ class SceneManager:
                     exc,
                 )
             except Exception:
-                not_set[virtual_id] = "It failed; the log has the details"
+                not_set[virtual_id] = Message(
+                    "light_effect_not_started",
+                    "LedFx could not start the effect of this light. The log has the"
+                    " details.",
+                )
                 _LOGGER.exception(
                     "Scene %s: failed to apply virtual %s",
                     self.log_name(scene_id),
@@ -456,7 +463,12 @@ class SceneManager:
             # The type is required for both preset and explicit config
             effect_type = virtual_config.type
             if not effect_type:
-                raise Invalid("Its entry has no effect type")
+                raise Invalid(
+                    Message(
+                        "scene_entry_without_effect_type",
+                        "The scene has no effect type for this light.",
+                    )
+                )
             if not self._ledfx.effects.knows(effect_type):
                 raise Invalid(unknown_type("effect", effect_type))
 
@@ -464,7 +476,12 @@ class SceneManager:
                 effect_type, virtual_config, warn_if_preset_is_gone=True
             )
             if effect_config is None:
-                raise Invalid("Its entry has neither settings nor a preset")
+                raise Invalid(
+                    Message(
+                        "scene_entry_without_settings",
+                        "The scene has neither settings nor a preset for this light.",
+                    )
+                )
             self._start(virtual_id, effect_type, effect_config, persist=persist)
 
         # "ignore" and unknown actions leave the virtual unchanged
@@ -893,7 +910,14 @@ class SceneManager:
         ] or self._ids_spelled_like(id_or_name)
         if len(fitting) > 1:
             shown = ", ".join(map(self.log_name, fitting))
-            raise Conflict(f'"{id_or_name}" fits more than one scene: {shown}')
+            raise Conflict(
+                Message(
+                    "scene_name_ambiguous",
+                    '"{name}" fits more than one scene: {scenes}',
+                    name=id_or_name,
+                    scenes=shown,
+                )
+            )
         return fitting[0] if fitting else None
 
     def _ids_spelled_like(self, text: str) -> list[str]:

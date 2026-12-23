@@ -378,7 +378,7 @@ def test_a_version_that_fails_gives_way_in_the_same_frame(
     assert not effect.is_dark
     assert effect.failure is not None
     assert effect.failure.node_id == "edge"
-    assert effect.failure.error == "ZeroDivisionError: no shape"
+    assert "could not draw this part" in str(effect.failure.error)
 
     effect.show(_light(core, 1))
     assert effect.failure is None

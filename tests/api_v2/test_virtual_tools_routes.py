@@ -442,7 +442,7 @@ async def test_copy_effect(v2_client: Client) -> None:
     assert resp.status == 200
     [refused] = (await resp.json())["not_set"]
     assert refused["virtual_id"] == IDS.empty
-    assert refused["reason"] == "Cannot activate, no configured device segments"
+    assert refused["reason"] == "This light has no part on a device, so it can't run."
     assert _running(v2_client, IDS.mirror) == "rainbow"
     # The answer says why too when no target takes it.
     resp = await v2_client.post(f"{BIRD}/copy-effect", json={"targets": [IDS.empty]})

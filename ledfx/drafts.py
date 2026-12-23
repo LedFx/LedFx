@@ -410,7 +410,12 @@ class Drafts:
         ensure_writable(self._ledfx)
         draft = self.get_or_raise(draft_id)
         if not draft.is_drawn_as_it_is:
-            raise Conflict("This effect can't be drawn as it is. Change it first")
+            raise Conflict(
+                Message(
+                    "tried_out_effect_not_drawable",
+                    "This effect can't be drawn as it is. Change it first.",
+                )
+            )
         saved_effects = self._ledfx.saved_effects
         if effect_id is not None:
             change = saved_effects.update(
@@ -571,7 +576,14 @@ class Drafts:
 
     def _ensure_room(self) -> None:
         if len(self._drafts) >= MAX_DRAFTS:
-            raise Conflict(f"There can be {MAX_DRAFTS} drafts at most")
+            raise Conflict(
+                Message(
+                    "too_many_effects_tried_out",
+                    "{most} effects are being tried out already. Close one of them"
+                    " first.",
+                    most=MAX_DRAFTS,
+                )
+            )
 
     def _renew(self, draft: Draft) -> None:
         if draft.end_timer is not None:

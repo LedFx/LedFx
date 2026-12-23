@@ -4,7 +4,8 @@ from being deleted."""
 from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass, field
 
-from ledfx.errors import InUse, for_people
+from ledfx.errors import InUse
+from ledfx.messages import Sentence
 from ledfx.preset_manager import PresetKey
 
 # Whether an effect of this type, with these settings, uses the thing.
@@ -22,21 +23,21 @@ class UsedBy:
     effects: Mapping[str, str] = field(default_factory=dict[str, str])
     playlists: Mapping[str, str] = field(default_factory=dict[str, str])
 
-    def refusal(self, what: str) -> InUse | None:
-        """Why what, as in 'The color "Teal"', can't be deleted: it names every
-        user, and points to the first. None when nothing uses it."""
+    def refusal(self, in_use: Sentence, name: str) -> InUse | None:
+        """in_use, why the thing called name can't be deleted: it names every user,
+        and points to the first. None when nothing uses it."""
         users = list(self._users())
         if not users:
             return None
         kind, first_id, _ = users[0]
-        in_words = ", ".join(f'{for_people(kind)} "{name}"' for kind, _, name in users)
-        # v1 and the log call a light a virtual.
-        of_v1 = ", ".join(f'{kind} "{name}"' for kind, _, name in users)
+        names = ", ".join(f'"{user}"' for _, _, user in users)
+        # v1 and the log also say what each is.
+        of_v1 = ", ".join(f'{kind} "{user}"' for kind, _, user in users)
         return InUse(
-            f"{what} is used by {in_words}",
+            in_use(name=name, users=names),
             kind,
             first_id,
-            with_ids=f"{what} is used by {of_v1}",
+            with_ids=str(in_use(name=name, users=of_v1)),
         )
 
     def _users(self) -> Iterator[tuple[str, str, str]]:

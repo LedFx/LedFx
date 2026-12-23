@@ -71,12 +71,15 @@ class LedFxError(Exception):
 
 # By the kind that NotFound is raised with.
 _NOT_FOUND = {
+    "A copy of": Sentence("picture_copy_not_found", "LedFx has no copy of '{id}'"),
     "Asset": Sentence("picture_not_found", "Picture '{id}' not found"),
     "Built-in asset": Sentence(
         "builtin_picture_not_found", "Built-in picture '{id}' not found"
     ),
     "Device": Sentence("device_not_found", "Device '{id}' not found"),
-    "Draft": Sentence("draft_not_found", "Draft '{id}' not found"),
+    "Draft": Sentence(
+        "tried_out_effect_not_found", "No effect '{id}' is being tried out"
+    ),
     "Effect": Sentence("effect_not_found", "Effect '{id}' not found"),
     "Effect type": Sentence("effect_type_not_found", "Effect type '{id}' not found"),
     "Found device": Sentence("found_device_not_found", "Found device '{id}' not found"),
@@ -104,6 +107,11 @@ _NOT_FOUND = {
     "color": Sentence("color_not_found", "color '{id}' not found"),
     "gradient": Sentence("gradient_not_found", "gradient '{id}' not found"),
 }
+# For several ids at once. Only lights are asked for so.
+_SEVERAL_NOT_FOUND = Sentence("lights_not_found", "Lights not found: {ids}")
+_MANY_NOT_FOUND = Sentence(
+    "many_lights_not_found", "Lights not found: {ids} and {more} more"
+)
 # By the kind that UnknownId is raised with.
 _UNKNOWN_ID = {
     "audio input": Sentence(
@@ -112,6 +120,7 @@ _UNKNOWN_ID = {
     "color": Sentence("color_id_unknown", "No color has the id '{id}'"),
     "device": Sentence("device_id_unknown", "No device has the id '{id}'"),
     "gradient": Sentence("gradient_id_unknown", "No gradient has the id '{id}'"),
+    "playlist": Sentence("playlist_id_unknown", "No playlist has the id '{id}'"),
     "scene": Sentence("scene_id_unknown", "No scene has the id '{id}'"),
     "venue": Sentence("pads_id_unknown", "No set of pads has the id '{id}'"),
     "virtual": Sentence("light_id_unknown", "No light has the id '{id}'"),
@@ -131,30 +140,35 @@ class NotFound(LedFxError):
 
     named: ClassVar[int] = 10  # ids a plural detail names; the rest are counted
 
-    def __init__(self, kind: str, id: str, *more: str) -> None:
-        if more:
-            ids = (id, *more)
-            names = ", ".join(f"'{i}'" for i in ids[: self.named])
-            if len(ids) > self.named:
-                names += f" and {len(ids) - self.named} more"
-            missing = f"s not found: {names}"
+    def __init__(self, kind: str, id: str, *more: str, of_v1: str = "") -> None:
+        """of_v1: what v1 and the log call the kind, if not the same."""
+        ids = (id, *more)
+        names = ", ".join(f"'{i}'" for i in ids[: self.named])
+        uncounted = len(ids) - self.named
+        missing = f"s not found: {names}" if more else f" '{id}' not found"
+        if uncounted > 0:
+            missing += f" and {uncounted} more"
+        told: Told
+        if not more:
+            told = _with_key(_NOT_FOUND, kind, id, for_people(kind) + missing)
+        elif kind != "Virtual":
+            told = for_people(kind) + missing
+        elif uncounted > 0:
+            told = _MANY_NOT_FOUND(ids=names, more=uncounted)
         else:
-            missing = f" '{id}' not found"
-        detail = for_people(kind) + missing
-        super().__init__(
-            detail if more else _with_key(_NOT_FOUND, kind, id, detail),
-            with_ids=kind + missing,
-        )
+            told = _SEVERAL_NOT_FOUND(ids=names)
+        super().__init__(told, with_ids=(of_v1 or kind) + missing)
         self.kind = kind
         self.id = id
-        self.ids = (id, *more)
+        self.ids = ids
+        self.of_v1 = of_v1
 
     def one_by_one(self) -> "list[NotFound]":
         """Each of several that are missing."""
         return [NotFound(self.kind, id) for id in self.ids]
 
     def __reduce__(self):
-        return type(self), (self.kind, *self.ids)
+        return partial(type(self), of_v1=self.of_v1), (self.kind, *self.ids)
 
 
 class Conflict(LedFxError):

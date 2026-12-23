@@ -99,7 +99,7 @@ async def test_put_checks_the_config_against_the_type(
 async def test_put_refusals_are_conflicts(v2_client: Client) -> None:
     resp = await v2_client.put(f"{V}/{IDS.empty}/effect", json={"type": "rainbow"})
     body = await expect_problem(resp, 409, "conflict")
-    assert "no configured device segments" in str(body["detail"])
+    assert "no part on a device" in str(body["detail"])
     core = core_of(v2_client)
     core.virtuals.set_segments(
         VirtualIdStr(IDS.bird),
@@ -110,7 +110,7 @@ async def test_put_refusals_are_conflicts(v2_client: Client) -> None:
         f"{V}/{IDS.matrix}/effect", json={"type": "single_color", "fallback_s": 5}
     )
     body = await expect_problem(resp, 409, "conflict")
-    assert body["detail"] == '"matrix" is being streamed to'
+    assert body["detail"] == '"matrix" is being streamed to.'
 
 
 async def test_put_with_a_stale_stored_config_is_a_409(v2_client: Client) -> None:
@@ -282,7 +282,7 @@ async def test_patch_for_a_type_while_none_runs_is_a_conflict(
         EFFECT, json={"type": "rainbow", "config": {"speed": 3.0}}
     )
     body = await expect_problem(resp, 409, "conflict")
-    assert body["detail"] == '"dj bird" has no active effect'
+    assert body["detail"] == '"dj bird" has no active effect.'
 
 
 async def test_patch_for_a_type_means_the_temporary_effect_while_it_runs(
@@ -333,13 +333,13 @@ async def test_a_refusal_has_the_name_of_the_virtual_and_not_its_id(
     await v2_client.patch(BIRD, json={"config": {"name": "Shelf"}})
     copy = {"targets": [IDS.mirror]}
     assert await refusal("POST", "/copy-effect", copy) == (
-        '"Shelf" has no active effect'
+        '"Shelf" has no active effect.'
     )
     assert await refusal("PATCH", "/effect", {"config": {"blur": 1}}) == (
-        '"Shelf" has no active effect'
+        '"Shelf" has no active effect.'
     )
     assert await refusal("PATCH", "", {"active": True}) == (
-        "Cannot activate, no configured effect"
+        "This light has no effect that it could run."
     )
     assert await refusal("POST", "/oneshot", {"hold_ms": 500}) == (
         '"Shelf" is not active'
@@ -354,7 +354,7 @@ async def test_a_refusal_has_the_name_of_the_virtual_and_not_its_id(
 async def test_patch_without_an_effect_is_a_conflict(v2_client: Client) -> None:
     resp = await v2_client.patch(EFFECT, json={"config": {"speed": 3.0}})
     body = await expect_problem(resp, 409, "conflict")
-    assert body["detail"] == '"dj bird" has no active effect'
+    assert body["detail"] == '"dj bird" has no active effect.'
 
 
 async def test_put_changes_the_type(v2_client: Client) -> None:

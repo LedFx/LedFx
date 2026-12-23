@@ -41,7 +41,7 @@ from ledfx.consts import LEDFX_ASSETS_PATH
 from ledfx.errors import Invalid, LedFxError, NotReady, RefusedConfig
 from ledfx.libraries.cache import ImageCache
 from ledfx.loop_thread import assert_loop_thread
-from ledfx.messages import Message, Told
+from ledfx.messages import Message, Sentence, Told
 from ledfx.names import stored_name_and_id
 from ledfx.utilities.security_utils import (
     DOWNLOAD_TIMEOUT,
@@ -515,6 +515,11 @@ def generate_title(id):
 GAP = "gap"
 
 
+PICTURE_NOT_STORED = Sentence("picture_not_stored", "LedFx could not store {address}")
+_NOT_A_PICTURE = Sentence(
+    "picture_download_not_readable",
+    "This is not a picture that LedFx can read: {address}",
+)
 START_AFTER_END = Message("pixel_range_start_after_end", "start must not be after end")
 
 
@@ -1235,7 +1240,7 @@ def download_into_cache(url: str, *, timeout: float) -> ImageFile.ImageFile:
     image, stored = _download(url, timeout)
     if not stored:
         image.close()
-        raise NotReady(f"LedFx could not store {url_for_log(url)}")
+        raise NotReady(PICTURE_NOT_STORED(address=url_for_log(url)))
     return image
 
 
@@ -1256,17 +1261,34 @@ def download_picture(
     shown = url_for_log(url)
     if not is_allowed_image_extension(url):
         _LOGGER.warning("URL has invalid image extension: %s", shown)
-        raise Invalid(f"LedFx doesn't take pictures of this type: {shown}")
+        raise Invalid(
+            Message(
+                "picture_type_not_supported",
+                "LedFx doesn't take pictures of this type: {address}",
+                address=shown,
+            )
+        )
 
     # SSRF protection. The reason can tell what a name resolves to, so it goes
     # to the log alone.
     is_safe, reason = validate_url_safety(url, allow_private=allow_private)
     if not is_safe:
         _LOGGER.warning("URL blocked for security: %s - %s", shown, reason)
-        raise Invalid(f"LedFx doesn't download from this address: {shown}")
+        raise Invalid(
+            Message(
+                "picture_address_not_allowed",
+                "LedFx doesn't download from this address: {address}",
+                address=shown,
+            )
+        )
 
     too_large = Invalid(
-        f"The picture is larger than {MAX_IMAGE_SIZE_BYTES // 1024**2} MB: {shown}"
+        Message(
+            "picture_download_too_large",
+            "The picture is larger than {most_mb} MB: {address}",
+            most_mb=MAX_IMAGE_SIZE_BYTES // 1024**2,
+            address=shown,
+        )
     )
     try:
         with safe_urlopen_within(
@@ -1290,13 +1312,32 @@ def download_picture(
         raise too_large from e
     except urllib.error.HTTPError as e:
         _LOGGER.warning("HTTP error fetching %s: %s %s", shown, e.code, e.reason)
-        raise NotReady(f"The server answered {e.code} for {shown}") from e
+        raise NotReady(
+            Message(
+                "picture_server_answered_error",
+                "The server answered {status} for {address}",
+                status=e.code,
+                address=shown,
+            )
+        ) from e
     except urllib.error.URLError as e:
         _LOGGER.warning("URL error fetching %s: %s", shown, e.reason)
-        raise NotReady(f"LedFx can't reach {shown}") from e
+        raise NotReady(
+            Message(
+                "picture_server_not_reached",
+                "LedFx can't reach {address}",
+                address=shown,
+            )
+        ) from e
     except (OSError, HTTPException, ValueError) as e:
         _LOGGER.warning("Failed to open image: %s : %s", shown, error_for_log(e))
-        raise NotReady(f"The download of {shown} failed") from e
+        raise NotReady(
+            Message(
+                "picture_download_failed",
+                "The download of {address} failed",
+                address=shown,
+            )
+        ) from e
     if len(data) > MAX_IMAGE_SIZE_BYTES:
         _LOGGER.warning("Image exceeded size limit during download")
         raise too_large
@@ -1305,10 +1346,16 @@ def download_picture(
         image = Image.open(io.BytesIO(data))
     except Exception as e:
         _LOGGER.warning("Failed to open image: %s : %s", shown, error_for_log(e))
-        raise Invalid(f"This is not a picture that LedFx can read: {shown}") from e
+        raise Invalid(_NOT_A_PICTURE(address=shown)) from e
     if not validate_pil_image(image):
         _LOGGER.warning("Invalid PIL format or dimensions: %s", shown)
-        raise Invalid(f"LedFx doesn't take this picture's format or size: {shown}")
+        raise Invalid(
+            Message(
+                "picture_format_or_size_not_supported",
+                "LedFx doesn't take this picture's format or size: {address}",
+                address=shown,
+            )
+        )
     if not content_length:
         # Such a server can break off unnoticed: only decoding shows that a part is
         # missing. After the check above, which limits how much there is to decode.
@@ -1316,7 +1363,7 @@ def download_picture(
             _decode_every_frame(data)
         except Exception as e:
             _LOGGER.warning("Failed to decode image: %s : %s", shown, error_for_log(e))
-            raise Invalid(f"This is not a picture that LedFx can read: {shown}") from e
+            raise Invalid(_NOT_A_PICTURE(address=shown)) from e
 
     content_type = headers.get("Content-Type", "image/jpeg")
     return DownloadedPicture(image, data, content_type.split(";")[0].strip().lower())

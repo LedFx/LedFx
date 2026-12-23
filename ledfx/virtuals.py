@@ -94,7 +94,7 @@ from ledfx.events import (
 from ledfx.ids import IdKind, is_id, new_id
 from ledfx.keep_sending import Repeater
 from ledfx.loop_thread import assert_loop_thread, call_on_loop
-from ledfx.messages import Message, Told
+from ledfx.messages import BadValue, Message, Told
 from ledfx.names import (
     NAME_IN_BODY,
     NAME_IN_CONFIG,
@@ -162,19 +162,52 @@ class EffectRejected(Conflict):
     """The virtual cannot run an effect (no segments, a device error)."""
 
     def __init__(self, effect: Effect, virtual: "Virtual", err: Exception) -> None:
-        super().__init__(_without_id(virtual, err), with_ids=str(err))
+        super().__init__(_why_it_cannot_run(virtual, err), with_ids=str(err))
         self.effect = effect
 
 
-def _without_id(virtual: "Virtual", err: Exception) -> str:
-    """What virtual raised, without the id that such a text starts with."""
-    return str(err).removeprefix(f"Virtual {virtual.id}: ")
+class _CannotRun(RuntimeError):
+    """A virtual that can't be activated."""
+
+    def __init__(self, virtual: "Virtual", told: Message, of_v1: str) -> None:
+        super().__init__(f"Virtual {virtual.id}: {of_v1}")
+        self.told = told
 
 
-def _runs_nothing(virtual: "Virtual") -> Conflict:
+_NO_SEGMENTS = Message(
+    "light_without_segments", "This light has no part on a device, so it can't run."
+)
+_NO_SEGMENTS_OF_V1 = "Cannot activate, no configured device segments"
+
+
+def _why_it_cannot_run(virtual: "Virtual", err: Exception) -> Told:
+    """What virtual raised as it was to run. The text of another error, such as a
+    device's, goes to the log alone."""
+    if isinstance(err, (BadValue, _CannotRun)):
+        return err.told
+    _LOGGER.warning("Virtual %s can't run: %s", virtual.log_name, err)
+    return Message(
+        "light_cannot_run", "LedFx can't run this light. The log has the details."
+    )
+
+
+def runs_nothing(virtual: "Virtual") -> Conflict:
     return Conflict(
-        f'"{virtual.name}" has no active effect',
+        Message(
+            "light_without_effect",
+            '"{light}" has no active effect.',
+            light=virtual.name,
+        ),
         with_ids=f"Virtual {virtual.id} has no active effect",
+    )
+
+
+def _streamed_to(virtual: "Virtual") -> Conflict:
+    return Conflict(
+        Message(
+            "light_streamed_to", '"{light}" is being streamed to.', light=virtual.name
+        ),
+        with_ids=f"Virtual {virtual.id} is being streamed to",
     )
 
 
@@ -799,8 +832,8 @@ class Virtual:
                     "Virtual %s: cannot activate, no configured device segments",
                     self.log_name,
                 )
-                raise ValueError(
-                    f"Virtual {self.id}: Cannot activate, no configured device segments"
+                raise BadValue(
+                    _NO_SEGMENTS, v1_text=f"Virtual {self.id}: {_NO_SEGMENTS_OF_V1}"
                 )
 
             if effect is not None:
@@ -1272,7 +1305,11 @@ class Virtual:
             raise problem
         if not self.calibrating:
             raise Conflict(
-                f"Cannot set highlight when {self.name} is not in calibration mode"
+                Message(
+                    "light_not_calibrating",
+                    "Cannot set highlight when {light} is not in calibration mode",
+                    light=self.name,
+                )
             )
 
         # The drawing thread reads the range once _hl_state is on: set it last.
@@ -1315,9 +1352,7 @@ class Virtual:
         assert_loop_thread(self._ledfx.loop)
         self._refuse_once_retired()
         if not self._devices:
-            raise ValueError(
-                f"Virtual {self.id}: Cannot show a draft, no configured device segments"
-            )
+            raise BadValue(_NO_SEGMENTS)
         ran = self.runs
         with self.lock:
             # A transition counts the frames of the effect: it would stand still.
@@ -1563,7 +1598,8 @@ class Virtual:
 
     def _refuse_once_retired(self) -> None:
         if self._retired:
-            raise RuntimeError(f"Virtual {self.id}: LedFx is stopping")
+            stopping = Message("ledfx_is_stopping", "LedFx is stopping.")
+            raise _CannotRun(self, stopping, "LedFx is stopping")
 
     def activate(self):
         assert_loop_thread(self._ledfx.loop)
@@ -1573,15 +1609,18 @@ class Virtual:
                 "Virtual %s: cannot activate, no configured device segments",
                 self.log_name,
             )
-            raise RuntimeError(
-                f"Virtual {self.id}: Cannot activate, no configured device segments"
-            )
+            raise _CannotRun(self, _NO_SEGMENTS, _NO_SEGMENTS_OF_V1)
         if not self._active_effect:
             _LOGGER.warning(
                 "Virtual %s: cannot activate, no configured effect", self.log_name
             )
-            raise RuntimeError(
-                f"Virtual {self.id}: Cannot activate, no configured effect"
+            raise _CannotRun(
+                self,
+                Message(
+                    "light_without_stored_effect",
+                    "This light has no effect that it could run.",
+                ),
+                "Cannot activate, no configured effect",
             )
 
         if not self._active:
@@ -3447,8 +3486,15 @@ class VirtualManager:
                     self._put_segments_back(shrunk)
                     virtual = virtual_to_shrink.virtual
                     refused = f"refused its remaining segments: {err}"
+                    _LOGGER.warning("Virtual %s %s", virtual.log_name, refused)
                     raise Conflict(
-                        f'The device cannot be removed: "{virtual.name}" {refused}',
+                        Message(
+                            "device_needed_by_light",
+                            'The device cannot be removed: "{light}" does not work'
+                            " with the segments it would have left. The log has the"
+                            " details.",
+                            light=virtual.name,
+                        ),
                         with_ids=f"Device {device_id} cannot be removed: virtual "
                         f"{virtual.id} {refused}",
                     ) from err
@@ -3916,7 +3962,7 @@ class VirtualManager:
         except (ValueError, RuntimeError) as err:  # the virtual cannot run
             if effect is not None:
                 self._discard_refused(virtual, effect)
-            raise Conflict(_without_id(virtual, err), with_ids=str(err)) from err
+            raise Conflict(_why_it_cannot_run(virtual, err), with_ids=str(err)) from err
         if effect is not None:
             virtual.update_effect_config(effect)
         entry = virtual.entry
@@ -3972,10 +4018,7 @@ class VirtualManager:
         if config is not None:
             self._check_effect_config(type_id, config)
         if fallback is not None and virtual.streaming:
-            raise Conflict(
-                f'"{virtual.name}" is being streamed to',
-                with_ids=f"Virtual {virtual_id} is being streamed to",
-            )
+            raise _streamed_to(virtual)
         if config is None:
             config = self._stored_config(virtual, type_id)
         effect = self._create_effect(type_id, config)
@@ -4434,9 +4477,17 @@ class VirtualManager:
         of_type when one of another type runs."""
         effect = virtual.running_effect
         if effect is None:
-            raise _runs_nothing(virtual)
+            raise runs_nothing(virtual)
         if of_type is not None and effect.type != of_type:
-            raise Conflict(f'"{virtual.name}" runs {effect.type}, not {of_type}')
+            raise Conflict(
+                Message(
+                    "light_runs_other_effect",
+                    '"{light}" runs {running}, not {sent}',
+                    light=virtual.name,
+                    running=effect.type,
+                    sent=of_type,
+                )
+            )
         return effect
 
     # ---- drafts --------------------------------------------------------------
@@ -4464,7 +4515,9 @@ class VirtualManager:
         except Exception as err:
             self._take_draft_off(virtual)
             if isinstance(err, (ValueError, RuntimeError)):
-                raise Conflict(_without_id(virtual, err), with_ids=str(err)) from err
+                raise Conflict(
+                    _why_it_cannot_run(virtual, err), with_ids=str(err)
+                ) from err
             raise
         finally:
             if tell_draft_before is not None:
@@ -4480,16 +4533,31 @@ class VirtualManager:
         assert_loop_thread(self._ledfx.loop)
         virtual = self.get_or_raise(virtual_id)
         if virtual.streaming:
-            raise Conflict(
-                f'"{virtual.name}" is being streamed to',
-                with_ids=f"Virtual {virtual_id} is being streamed to",
-            )
+            raise _streamed_to(virtual)
         if virtual.pixel_count == 0:
-            raise Conflict(f'"{virtual.name}" has no pixels')
+            raise Conflict(
+                Message(
+                    "light_without_pixels",
+                    '"{light}" has no pixels',
+                    light=virtual.name,
+                )
+            )
         if all(is_gap(segment[0]) for segment in virtual.segments):
-            raise Conflict(f'"{virtual.name}" has no lamps to light')
+            raise Conflict(
+                Message(
+                    "light_without_lamps",
+                    '"{light}" has no lamps to light',
+                    light=virtual.name,
+                )
+            )
         if not virtual._devices:
-            raise Conflict(f'LedFx doesn\'t have the devices of "{virtual.name}"')
+            raise Conflict(
+                Message(
+                    "light_without_devices",
+                    'LedFx doesn\'t have the devices of "{light}"',
+                    light=virtual.name,
+                )
+            )
         return virtual
 
     def is_switched_off(self, virtual_id: VirtualIdStr) -> bool:
@@ -4688,13 +4756,21 @@ class VirtualManager:
         virtual = self.get_or_raise(virtual_id)
         if not virtual.active:
             raise Conflict(
-                f'"{virtual.name}" is not active',
+                Message(
+                    "light_not_active", '"{light}" is not active', light=virtual.name
+                ),
                 with_ids=f"Virtual {virtual_id} is not active",
             )
         if virtual.add_oneshot(_flash(params)) is False:
-            runs = f"already runs {MAX_ONESHOTS_PER_VIRTUAL} flashes"
             raise Conflict(
-                f'"{virtual.name}" {runs}', with_ids=f"Virtual {virtual_id} {runs}"
+                Message(
+                    "too_many_flashes",
+                    '"{light}" already runs {most} flashes',
+                    light=virtual.name,
+                    most=MAX_ONESHOTS_PER_VIRTUAL,
+                ),
+                with_ids=f"Virtual {virtual_id} already runs "
+                f"{MAX_ONESHOTS_PER_VIRTUAL} flashes",
             )
         self.ask_for_light()
 
@@ -4776,7 +4852,7 @@ class VirtualManager:
         source = virtual.running_effect
         self.ensure_known(targets)
         if source is None:
-            raise _runs_nothing(virtual)
+            raise runs_nothing(virtual)
         not_set: dict[str, Told] = {}
         target_ids = list(dict.fromkeys(targets))  # a repeated target once
         for target_id in target_ids:

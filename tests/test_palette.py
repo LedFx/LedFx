@@ -186,9 +186,7 @@ def test_an_entry_that_is_used_stays(ledfx: MagicMock) -> None:
     }
     with pytest.raises(Conflict) as refused:
         colors.delete(MINE)
-    assert refused.value.detail == (
-        'The color "mine" is used by scene "Evening", preset "Calm"'
-    )
+    assert refused.value.detail == ('The color "mine" is used by "Evening", "Calm"')
     assert colors.get(MINE) is not None
 
 

@@ -52,6 +52,7 @@ from ledfx.api.v2.core.problem import (
 )
 from ledfx.api.v2.core.router import RouteSpec
 from ledfx.configuration.fields import RUNTIME_CONTEXT
+from ledfx.messages import Message
 
 if TYPE_CHECKING:
     from ledfx.core import LedFxCore
@@ -132,7 +133,11 @@ class BoundRoute:
             raise ProblemError(
                 415,
                 "unsupported-media-type",
-                f"Send the request body as {self.body_media_type}",
+                Message(
+                    "body_media_type_not_supported",
+                    "Send the request body as {media_type}",
+                    media_type=self.body_media_type,
+                ),
             )
 
     def _bind_params(

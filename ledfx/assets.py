@@ -43,7 +43,7 @@ from ledfx.errors import Invalid, LedFxError, NotFound
 from ledfx.events import Resource, ResourceChange, ResourceChangedEvent
 from ledfx.fsutil import fsync_directory
 from ledfx.loop_thread import assert_loop_thread
-from ledfx.messages import Message
+from ledfx.messages import Message, Sentence
 from ledfx.utilities.gradient_extraction import (
     PictureGradients,
     extract_gradient_metadata,
@@ -96,6 +96,9 @@ BUILTIN_NAMES = {
 
 # Maximum file size for uploaded assets (10MB default)
 # Accounts for animated GIFs and WebP which can be larger
+PICTURE_FILE_TOO_LARGE = Sentence(
+    "picture_file_too_large", "This picture is larger than {most_mb} MB."
+)
 DEFAULT_MAX_ASSET_SIZE_BYTES = 10 * 1024 * 1024  # 10 MB
 
 # Asset metadata cache filename (hidden file in assets directory)
@@ -692,11 +695,7 @@ def stage_asset(
     is_valid, error = validate_asset_size(data, max_size)
     if not is_valid:
         raise Invalid(
-            Message(
-                "picture_file_too_large",
-                "This picture is larger than {most_mb} MB.",
-                most_mb=max_size // 1024**2,
-            ),
+            PICTURE_FILE_TOO_LARGE(most_mb=max_size // 1024**2),
             loc=("body", "file"),
             with_ids=error,
         )
@@ -1221,7 +1220,13 @@ def _find_file(kind: str, root: str, relative_path: str) -> str:
     if not os.path.exists(absolute_path):
         raise NotFound(kind, relative_path)
     if not os.path.isfile(absolute_path):
-        raise Invalid(f"Not a file: {relative_path}")
+        raise Invalid(
+            Message(
+                "picture_path_not_a_file",
+                "Not a file: {path}",
+                path=relative_path,
+            )
+        )
     return absolute_path
 
 

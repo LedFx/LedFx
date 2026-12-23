@@ -188,8 +188,8 @@ async def test_what_fails_while_it_is_drawn_is_named_as_an_error_is(
     assert shown["problem"] == {
         "node": None,
         "loc": ["body", "definition"],
-        "msg": "ValueError: broken",
-        "message": None,
+        "msg": "LedFx could not draw this effect. The log has the details.",
+        "message": {"key": "effect_not_drawn", "params": {}},
     }
 
 

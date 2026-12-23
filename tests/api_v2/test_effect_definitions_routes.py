@@ -340,7 +340,7 @@ async def test_deleting_one_in_use_says_where(v2_client: Client) -> None:
     await v2_client.put(f"{BIRD}/effect", json={"type": effect_id})
     resp = await v2_client.delete(f"{PATH}/{effect_id}")
     problem = await expect_problem(resp, 409, "conflict")
-    assert problem["detail"] == 'The effect "Mine" is used by light "dj bird"'
+    assert problem["detail"] == 'The effect "Mine" is used by "dj bird"'
 
 
 async def test_presets_follow_a_change_of_the_dials(v2_client: Client) -> None:
