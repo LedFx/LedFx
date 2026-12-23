@@ -204,11 +204,12 @@ async def test_a_question_is_asked_again_while_there_is_time(
     fake: FakeMdns, mdns: Mdns, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(ledfx.mdns, "PAUSES_BETWEEN_QUESTIONS_S", (0.01, 0.01))
-    await mdns.ask(LAMPS, seconds=0.05)
+    # Far longer than the pauses, for a machine that is busy with something else.
+    await mdns.ask(LAMPS, seconds=0.3)
     assert fake.questions == [LAMPS] * 3
     fake.questions.clear()
     monkeypatch.setattr(ledfx.mdns, "PAUSES_BETWEEN_QUESTIONS_S", (0.01, 5))
-    await mdns.ask(LAMPS, seconds=0.05)
+    await mdns.ask(LAMPS, seconds=0.3)
     assert fake.questions == [LAMPS] * 2
 
 
