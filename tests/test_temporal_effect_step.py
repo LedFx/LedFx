@@ -141,6 +141,21 @@ def test_a_late_step_of_random_flash_has_the_chance_of_all_it_stands_for(
     assert effect.pixels.any() == flashes
 
 
+@pytest.mark.parametrize(
+    ("percent", "lit"),
+    # Of 8 LEDs. 10 is the default.
+    [(1, 1), (10, 1), (50, 4), (100, 8)],
+)
+def test_a_random_flash_lights_one_led_at_least(
+    monkeypatch: pytest.MonkeyPatch, percent: int, lit: int
+) -> None:
+    effect = running(RandomFlashEffect, hit_relative_size=percent)
+    monkeypatch.setattr(np.random, "random", lambda: 0.0)
+    effect.step()
+    assert effect.pixels is not None
+    assert np.count_nonzero(effect.pixels.any(axis=1)) == lit
+
+
 def test_a_time_based_effect_does_not_catch_up_after_a_pause(
     wait: Callable[[float], None],
 ) -> None:
