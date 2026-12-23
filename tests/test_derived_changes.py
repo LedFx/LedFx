@@ -6,9 +6,18 @@ from unittest.mock import MagicMock
 import pytest
 
 from ledfx.configuration.fields import DeviceIdStr, VirtualIdStr
-from ledfx.configuration.models import IntegrationEntry, Scene, Segment
+from ledfx.configuration.models import (
+    IntegrationEntry,
+    Scene,
+    Segment,
+    VenueColorPads,
+    VenuePad,
+    replace_model,
+)
 from ledfx.derived_changes import LOOK_EVERY_S, DerivedChanges
 from ledfx.effect_builder.description import read_description
+from ledfx.effect_builder.effect import BuiltEffect
+from ledfx.effect_builder.version import version_of
 from ledfx.events import (
     DeviceGeometryChangedEvent,
     EffectClearedEvent,
@@ -23,9 +32,11 @@ from ledfx.events import (
     VirtualRemovedEvent,
 )
 from ledfx.integrations import IntegrationManager
+from ledfx.integrations.wled_audio_sync import WledAudioSync
 from ledfx.scenes import SceneManager
+from ledfx.venues import VenueManager
 from tests.test_utilities.fake_loop import FakeLoop
-from tests.test_utilities.virtuals_core import cfg, running_core
+from tests.test_utilities.virtuals_core import add_venue, cfg, running_core
 
 DERIVED = (Resource.SCENE, Resource.PRESET, Resource.DEVICE)
 BIRD = VirtualIdStr("dj bird")
@@ -324,6 +335,61 @@ def test_a_wled_that_follows_the_sound_and_is_lit(lights: Lights) -> None:
     lights.core.virtuals.set_active(BIRD, False)
     lights.loop.advance(LOOK_EVERY_S)
     assert said == ["sound"]
+
+
+def test_a_light_that_is_off_lights_a_wled_with_a_draft_or_a_pad(
+    lights: Lights,
+) -> None:
+    core = lights.core
+    core.derived_changes = lights.changes
+    core.venues = VenueManager(core)
+    add_venue(core, "stage", "Stage", 1, 1)
+    pads = VenueColorPads(rows=1, cols=1, pads=[VenuePad(color="#ff0000")])
+    core.venues.update("stage", virtual_ids=[BIRD], color_pads=pads)
+    core.virtuals.clear_effect(BIRD)
+    bird = core.virtuals.get(BIRD)
+    bird.flush_pending_clear_frame()
+    core.virtuals.set_active(BIRD, False)
+    device_id = bird.segments[0][0]
+    config = {"name": "Sound", "send_to": "chosen", "device_ids": [device_id]}
+    entry = IntegrationEntry(id="sound", type="wled_audio_sync", config=config)
+    core.integrations = IntegrationManager(core)
+    core.integrations.create_from_config([entry])
+    sound = core.integrations.get("sound")
+    assert isinstance(sound, WledAudioSync)
+    said: list[str | None] = []
+
+    def listen(event: ResourceChangedEvent) -> None:
+        if event.resource is Resource.INTEGRATION:
+            said.append(event.id)
+
+    core.events.add_listener(listen, Event.RESOURCE_CHANGED)
+    lights.changes.watch([Resource.INTEGRATION])
+
+    def is_lit_and_told() -> tuple[bool, list[str | None]]:
+        lights.loop.advance(LOOK_EVERY_S)
+        lights.loop.run_ready()
+        told = list(said)
+        said.clear()
+        return sound.lights_on() != {}, told
+
+    assert is_lit_and_told() == (False, [])
+    solid = {"id": "a", "type": "solid", "params": {"color": "#00ff00"}}
+    green = read_description({"version": 1, "nodes": [solid], "output": "a"})
+    draft = BuiltEffect(core, {}, version_of(green, core.palette))
+    core.virtuals.show_draft(BIRD, draft, MagicMock())
+    assert is_lit_and_told() == (True, ["sound"])
+    core.virtuals.end_draft(BIRD, draft)
+    assert is_lit_and_told() == (False, ["sound"])
+
+    core.venues.activate_override("stage", 0)
+    assert is_lit_and_told() == (True, ["sound"])
+    core.virtuals.set_config(BIRD, replace_model(bird.config, preview_only=True))
+    assert is_lit_and_told() == (False, ["sound"])
+    core.virtuals.set_config(BIRD, replace_model(bird.config, preview_only=False))
+    assert is_lit_and_told() == (True, ["sound"])
+    core.venues.clear_override("stage")
+    assert is_lit_and_told() == (False, ["sound"])
 
 
 def test_other_resources_are_not_watched(lights: Lights) -> None:

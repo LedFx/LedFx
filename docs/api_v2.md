@@ -768,8 +768,8 @@ Behaviour worth knowing:
   not, and is normally empty. LedFx offers no `changes` for a WLED whose version it doesn't
   know (`unknown_settings`), or that it can't set up without changing something else
   (`cannot_set_up`): `reason` then says what to choose in the WLED itself.
-  `lit_by_ledfx` is true while a light of LedFx is on on the WLED: its own
-  effects don't show then.
+  `lit_by_ledfx` is true while LedFx lights the WLED, also with a draft or a pad on a light
+  that is off: the WLED's own effects don't show then.
 
 - With `tls: true`, an MQTT or Home Assistant integration connects over TLS, and
   checks the broker's certificate and that it is for the `ip_address`. For a

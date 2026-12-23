@@ -16,6 +16,7 @@ from ledfx.api.v2.models.jobs import WaitingFor as ShownStep
 from ledfx.configuration.fields import JobId
 from ledfx.errors import Conflict, NotFound
 from ledfx.events import Events, Resource, ResourceChange, ResourceChangedEvent
+from ledfx.integrations import Integration
 from ledfx.messages import Message
 from ledfx.pairing import Paired, WaitingFor
 from ledfx.wled_audio_reactive import WledSetUp
@@ -65,6 +66,7 @@ class Jobs:
         # Of the running ones.
         self._tasks: dict[JobId, asyncio.Task[Paired | WledSetUp | None]] = {}
         self._targets: dict[JobId, str | None] = {}
+        self._askers: dict[JobId, Integration | None] = {}  # of the running ones
         self._cancelled: set[JobId] = set()  # of the running ones: they clean up
 
     def start(
@@ -75,17 +77,20 @@ class Jobs:
         target: str | None = None,
         can_cancel: bool = False,
         progress: Progress | None = None,
+        asked_by: Integration | None = None,
     ) -> Job:
         """Run work as a job. result is the list that work appends to, and a
         GrowingList for a notice each time; what work returns is the result of one
-        without a list. progress is what work tells its steps. target says what it works on, for a
-        kind that can run on several at once. can_cancel: work, once cancelled,
-        soon ends, and leaves nothing open or half done."""
+        without a list. progress is what work tells its steps. target says what it
+        works on, for a kind that can run on several at once, and asked_by whose work
+        it is (was_asked_by). can_cancel: work, once cancelled, soon ends, and leaves
+        nothing open or half done."""
         job = Job(
             JobId(str(uuid4())), kind, "running", can_cancel, result, problem=None
         )
         self._jobs[job.id] = job
         self._targets[job.id] = target
+        self._askers[job.id] = asked_by
         self._tasks[job.id] = task = asyncio.create_task(work)
         task.add_done_callback(partial(self._finish, job))
         if isinstance(result, GrowingList):
@@ -105,6 +110,11 @@ class Jobs:
             if job.kind == kind and self._targets[job_id] == target:
                 return job
         return None
+
+    def was_asked_by(self, job: Job, integration: Integration) -> bool:
+        """Whether a running job is this integration's work, also before it has
+        begun."""
+        return self._askers.get(job.id) is integration
 
     def latest(self, kind: JobKind, target: str) -> Job | None:
         """The last job of this kind on target, running or finished. For a kind that
@@ -168,7 +178,7 @@ class Jobs:
             job.status = "succeeded"
             if (result := task.result()) is not None:
                 job.result = result
-        del self._tasks[job.id]
+        del self._tasks[job.id], self._askers[job.id]
         self._cancelled.discard(job.id)
         self._jobs[job.id] = self._jobs.pop(job.id)  # now the latest to finish
         self._tell(job.id)

@@ -8,7 +8,9 @@ from unittest.mock import MagicMock
 import pytest
 
 from ledfx import wled_audio_reactive
-from ledfx.configuration.fields import _ENUM_SOURCES
+from ledfx.api.v2.core.jobs import JOBS_KEY
+from ledfx.api.v2.routes.integrations import set_up_wled
+from ledfx.configuration.fields import _ENUM_SOURCES, DeviceIdStr
 from ledfx.configuration.models import IntegrationEntry
 from ledfx.integrations import IntegrationManager, wled_audio_sync
 from tests.api_v2.virtuals_client import Client, core_of, expect_problem
@@ -17,7 +19,7 @@ from tests.test_utilities.device_core import core_with_devices
 from tests.test_utilities.stand_in_wled import StandInWled, on_loopback
 
 SOUND = "int_s0vnd00000"
-SHELF = "dev_she1f00000"
+SHELF = DeviceIdStr("dev_she1f00000")
 STRIP = "dev_str1p00000"
 URL = f"/api/v2/integrations/{SOUND}"
 
@@ -152,6 +154,28 @@ async def test_two_integrations_dont_set_up_one_wled_at_once(
         while shelf.restarts == 0:
             await asyncio.sleep(0.02)
     assert len(shelf.written) == 1
+
+
+async def test_two_presses_at_once_get_the_same_job(
+    v2_client: Client, shelf: StandInWled
+) -> None:
+    """The second comes before the job has begun."""
+    assert (await v2_client.patch(URL, json={"active": True})).status == 200
+    await the_shelf(v2_client, once_not="not_checked")
+    core, jobs = core_of(v2_client), v2_client.app[JOBS_KEY]
+    first = await set_up_wled(SOUND, SHELF, core, jobs)
+    assert await set_up_wled(SOUND, SHELF, core, jobs) is first
+
+    # One that ends before it has begun leaves nothing behind.
+    await jobs.cancel_all()
+    assert (first.status, shelf.written) == ("cancelled", [])
+    assert (await the_shelf(v2_client, once_not="not_checked"))["state"] == "off"
+    second = await set_up_wled(SOUND, SHELF, core, jobs)
+    assert second is not first
+    async with asyncio.timeout(5):
+        while second.status == "running":
+            await asyncio.sleep(0.02)
+    assert (second.status, len(shelf.written)) == ("succeeded", 1)
 
 
 async def test_a_change_of_settings_starts_no_second_set_up(
