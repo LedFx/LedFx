@@ -5,7 +5,7 @@ Everything stays on loopback: the network that LedFx finds is 127.0.0.1's."""
 import asyncio
 import copy
 import errno
-from collections.abc import AsyncIterator, Callable, Iterator
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
 from ipaddress import IPv4Address, IPv4Interface
 from unittest.mock import MagicMock
 
@@ -37,7 +37,7 @@ from ledfx.integrations.wled_audio_sync import (
 )
 from ledfx.trouble import Trouble, TroubleCode
 from ledfx.utils import WLED
-from ledfx.wled_audio_reactive import LockedWithPin, Reading, SettingChange
+from ledfx.wled_audio_reactive import LockedWithPin, Reading, SettingChange, WledSetUp
 from ledfx.wled_sound import SILENCE, WLED_SOUND_GROUP, _packet
 from tests.test_utilities.device_context import context_of_core
 from tests.test_utilities.device_core import real_devices
@@ -841,18 +841,55 @@ async def test_what_the_old_address_answers_is_not_told_of_the_new_one(
 ) -> None:
     """The router gave the old address to another WLED."""
     monkeypatch.setattr(wled_audio_sync, "ASK_AGAIN_SECONDS", 60)
+    monkeypatch.setattr(wled_audio_sync, "LOOK_AGAIN_SECONDS", 60)
     device = core.devices.get("shelf")
     device.hardware_id = "112233445566"
     await switch_on(core, send_to="chosen", device_ids=["shelf"])
     assert "Another WLED" in (await until_state(core, "no_answer")).reason
+    states_when_told: list[WledState] = []
+
+    def note(event: ResourceChangedEvent) -> None:
+        if event.resource is Resource.INTEGRATION:
+            states_when_told.append(told_of(core).state)
+
+    core.events.add_listener(note, Event.RESOURCE_CHANGED)
 
     shelf.address = "127.0.0.9"
     shelf.mac = device.hardware_id
-    device._set_config_values(ip_address=shelf.address)
+    device.update_config({"ip_address": shelf.address})
     assert told_of(core).state == "not_checked"
     # Without waiting for the next time that it asks.
     await until_state(core, "off")
+    await until(lambda: "off" in states_when_told)
+    assert states_when_told[0] == "not_checked"
     assert running(core)._address_of(DeviceIdStr("shelf")) == IPv4Address("127.0.0.9")
+
+
+async def test_a_new_address_counts_while_the_old_one_is_asked_for_the_first_time(
+    core: MagicMock, shelf: StandInWled, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(wled_audio_sync, "ASK_AGAIN_SECONDS", 60)
+    monkeypatch.setattr(wled_audio_sync, "LOOK_AGAIN_SECONDS", 60)
+    gives_up = asyncio.Event()
+    asked: list[str] = []
+
+    async def read_the_old_one_slowly(wled: WLED) -> Reading:
+        asked.append(wled.ip_address)
+        if wled.ip_address == "127.0.0.1":
+            await gives_up.wait()
+        return await wled_audio_reactive.read(wled)
+
+    monkeypatch.setattr(wled_audio_sync, "read", read_the_old_one_slowly)
+    await switch_on(core, send_to="chosen", device_ids=["shelf"])
+    await until(lambda: asked == ["127.0.0.1"])
+    await until(lambda: running(core).status == Status.CONNECTED)
+    await asyncio.sleep(0.05)
+    told = states_told(core)
+    shelf.address = "127.0.0.9"
+    core.devices.get("shelf").update_config({"ip_address": shelf.address})
+    await until(lambda: told == ["not_checked"])
+    gives_up.set()
+    await until_state(core, "off")
 
 
 async def test_an_answer_that_comes_after_the_address_has_changed_is_dropped(
@@ -873,6 +910,29 @@ async def test_an_answer_that_comes_after_the_address_has_changed_is_dropped(
     await asyncio.sleep(0.2)
     monkeypatch.setattr(wled_audio_sync, "read", read_slowly)
     await running(core)._ask(DeviceIdStr("shelf"))
+    assert told_of(core).state == "not_checked"
+
+
+async def test_a_set_up_at_the_old_address_says_nothing_of_the_new_one(
+    core: MagicMock, shelf: StandInWled, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await switch_on(core, send_to="chosen", device_ids=["shelf"])
+    await until_state(core, "off")
+
+    async def set_up_while_it_moves(
+        wled: WLED,
+        device_id: DeviceIdStr,
+        port: int,
+        *,
+        mac: str | None,
+        find_again: Callable[[], Awaitable[WLED]],
+    ) -> WledSetUp:
+        await find_again()
+        core.devices.get("shelf").update_config({"ip_address": "127.0.0.9"})
+        return WledSetUp(device_id, [], [])
+
+    monkeypatch.setattr(wled_audio_sync, "set_up", set_up_while_it_moves)
+    await running(core).set_up_wled(DeviceIdStr("shelf"))
     assert told_of(core).state == "not_checked"
 
 
