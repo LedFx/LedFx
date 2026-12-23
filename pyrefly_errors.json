@@ -29,13 +29,6 @@
       "severity": "error"
     },
     {
-      "column": 18,
-      "path": "ledfx/__main__.py",
-      "name": "bad-argument-type",
-      "concise_description": "Argument `float` is not assignable to parameter `maxBytes` with type `int` in function `logging.handlers.RotatingFileHandler.__init__`",
-      "severity": "error"
-    },
-    {
       "column": 24,
       "path": "ledfx/__main__.py",
       "name": "missing-attribute",

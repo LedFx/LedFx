@@ -1016,6 +1016,19 @@ jobs:
       - &docker-smoke
         name: Smoke test
         run: docker run --rm ledfx:ci --ci-smoke-test -vv --offline
+      - &docker-new-volume
+        name: Start with a new volume for the settings
+        timeout-minutes: 3
+        run: |
+          docker run -d --name ledfx --network none -v ledfx-config:/home/ledfx/ledfx-config ledfx:ci --offline
+          trap 'docker logs ledfx' EXIT
+          ask="import urllib.request as r; print(r.urlopen('http://127.0.0.1:8888/api/info', timeout=5).read().decode())"
+          for _ in {1..60}; do
+            if docker exec ledfx python -c "$ask" 2> /dev/null; then exit 0; fi
+            sleep 1
+          done
+          echo "::error::LedFx does not answer"
+          exit 1
 
   # Builds the image once more, on a push: only main and v* tags have those.
   # Lint is skipped where the merge queue has tested the commit already.
@@ -1054,6 +1067,7 @@ jobs:
           password: ${{ secrets.DOCKERHUB_TOKEN }}
       - *docker-build
       - *docker-smoke
+      - *docker-new-volume
       - &edge-stays
         name: A rerun doesn't move edge back
         id: edge

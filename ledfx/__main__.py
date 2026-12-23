@@ -32,9 +32,23 @@ from ledfx.utils import (
     get_icon_path,
     log_packages,
     read_ledfx_dotenv,
+    runs_in_container,
 )
 
 _LOGGER = logging.getLogger(__name__)
+
+
+def _whose_folder(config_dir: str) -> str:
+    """What to do when the user of the container can't write to its settings. A
+    folder that Docker makes on the host belongs to root, for example."""
+    user = f"{os.getuid()}:{os.getgid()}"
+    return (
+        f"LedFx can't write to {config_dir}. In this container it runs as the user"
+        f" {user}, and this folder, or a file in it, belongs to another one.\n"
+        "To put it right, run this once where Docker runs, with the name of your"
+        " container instead of ledfx, and then start the container again:\n"
+        f"docker run --rm --volumes-from ledfx busybox chown -R {user} {config_dir}"
+    )
 
 
 def setup_logging(loglevel, config_dir):
@@ -46,14 +60,19 @@ def setup_logging(loglevel, config_dir):
 
     root_logger = logging.getLogger()
 
-    file_handler = RotatingFileHandler(
-        config_helpers.get_log_file_location(config_dir),
-        mode="a",  # append
-        maxBytes=0.5 * 1000 * 1000,  # 512kB
-        encoding="utf8",
-        errors="backslashreplace",  # a traceback can hold half an emoji
-        backupCount=5,  # once it hits 2.5MB total, start removing logs.
-    )
+    try:
+        file_handler = RotatingFileHandler(
+            config_helpers.get_log_file_location(config_dir),
+            mode="a",  # append
+            maxBytes=500_000,
+            encoding="utf8",
+            errors="backslashreplace",  # a traceback can hold half an emoji
+            backupCount=5,  # once it hits 2.5MB total, start removing logs.
+        )
+    except PermissionError:
+        if not runs_in_container():
+            raise
+        sys.exit(_whose_folder(os.path.abspath(config_dir)))
     file_handler.setLevel(file_loglevel)  # set loglevel
     file_formatter = LogFormatter(file_logformat)
     file_handler.setFormatter(file_formatter)
