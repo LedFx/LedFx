@@ -18,6 +18,20 @@ export const test = base.extend<{ onlyV2: boolean }, { config: string; ledfx: Ru
 		{ scope: 'worker', timeout: 90_000 }
 	],
 	baseURL: async ({ ledfx }, use) => use(ledfx.url),
+	/**
+	 * Windows open without motion. While one moves, Playwright scrolls the page to what it wants to
+	 * click, and a popover then jumps to the other side of its field: the click lands beside it.
+	 */
+	context: async ({ context }, use) => {
+		await context.addInitScript(() =>
+			addEventListener('DOMContentLoaded', () => {
+				const style = document.createElement('style');
+				style.textContent = '[data-state] { animation-duration: 0s !important }';
+				document.head.append(style);
+			})
+		);
+		await use(context);
+	},
 	/** Off for the classic page, which uses API v1. */
 	onlyV2: [true, { option: true }],
 	/** The page uses API v2 only, whatever a test does with it. */
