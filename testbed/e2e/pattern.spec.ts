@@ -66,11 +66,19 @@ test('it takes the place of an effect, goes on without a gap, and gives it back'
 	await wall.becomes('ddp', 50, '#0000ff');
 });
 
-test('it shows while LedFx is paused, and as bright as the lights are', async ({ ledfx, wall }) => {
+test('it shows while the lights are off or paused, and as bright as the lights are', async ({
+	ledfx,
+	wall
+}) => {
 	const id = await ledfx.addShelf();
 	const device = await deviceOf(ledfx, id);
-	await ledfx.call('PATCH', '/api/v2/system', { paused: true });
+	await ledfx.call('PATCH', '/api/v2/system', { lights_off: true });
 	try {
+		await show(ledfx, device, [{ start: 0, end: 49, color: '#ffffff' }]);
+		await wall.becomes('ddp', 50, '#ffffff');
+		await ledfx.call('PATCH', '/api/v2/system', { lights_off: false, sending_paused: true });
+		await show(ledfx, device, [{ start: 0, end: 49, color: '#ff0000' }]);
+		await wall.becomes('ddp', 50, '#ff0000');
 		await show(ledfx, device, [{ start: 0, end: 49, color: '#ffffff' }]);
 		await wall.becomes('ddp', 50, '#ffffff');
 		await ledfx.call('PATCH', '/api/v2/config', { global_brightness: 0.5 });
@@ -79,7 +87,7 @@ test('it shows while LedFx is paused, and as bright as the lights are', async ({
 			.toBeLessThan(140);
 	} finally {
 		await ledfx.call('PATCH', '/api/v2/config', { global_brightness: 1 });
-		await ledfx.call('PATCH', '/api/v2/system', { paused: false });
+		await ledfx.call('PATCH', '/api/v2/system', { lights_off: false, sending_paused: false });
 	}
 });
 
@@ -92,7 +100,7 @@ test('the UI finds the wiring on the LEDs themselves', async ({ page, ledfx, wal
 	await form.getByRole('spinbutton', { name: 'Across' }).fill('8');
 	await form.getByRole('spinbutton', { name: 'Across' }).press('Tab');
 	await expect(form.getByRole('spinbutton', { name: 'Down' })).toHaveValue('8');
-	await form.getByRole('button', { name: 'Find the wiring on the LEDs' }).click();
+	await form.getByRole('button', { name: 'Find the order of the LEDs' }).click();
 	await wall.shows('ddp', [
 		[1, '#ffffff'],
 		[63, '#000000']

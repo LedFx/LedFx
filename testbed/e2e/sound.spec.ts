@@ -20,7 +20,7 @@ async function listenTo(page: Page, input: string | RegExp) {
 test('LedFx hears what this computer plays', async ({ page, ledfx, wall }) => {
 	await wantSound(ledfx);
 	const status = await listenTo(page, 'pulse');
-	await expect(status).toContainText('Silence');
+	await expect(status).toContainText('silence');
 	const play = 'PULSE_SERVER=unix:/home/ledfx/pulse/native paplay /music/steady-beat.flac';
 	inside('ledfx', ['setpriv', '--reuid', 'ledfx', 'sh', '-c', `${play} >/dev/null 2>&1 &`]);
 	await expect(status).toContainText('hears sound');
@@ -31,7 +31,7 @@ test('LedFx hears what this computer plays', async ({ page, ledfx, wall }) => {
 	const beat = pulseOf(await wall.record('ddp', 4), 300, 800);
 	expect(Math.abs(beat - 500)).toBeLessThanOrEqual(20);
 	inside('ledfx', ['pkill', 'paplay']);
-	await expect(status).toContainText('Silence');
+	await expect(status).toContainText('silence');
 });
 
 test('LedFx finds a Sendspin server, by the name it gives itself, and hears it', async ({
@@ -80,5 +80,5 @@ test('LedFx is a player of Music Assistant', async ({ page, ledfx }) => {
 	await expect.poll(() => cover.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(256);
 
 	await music.do('player_queues/pause', { queue_id });
-	await expect(status).toContainText('Silence', { timeout: 15_000 });
+	await expect(status).toContainText('silence', { timeout: 15_000 });
 });
