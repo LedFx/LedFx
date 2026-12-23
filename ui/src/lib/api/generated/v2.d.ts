@@ -1927,12 +1927,16 @@ export interface paths {
         head?: never;
         /**
          * Change the name, virtuals or pads of a set, or pause DMX for it.
-         * @description Only the fields sent change; virtual_ids and pads replace their list. All
+         * @description Only the fields sent change; virtual_ids and grid.pads replace their list. All
          *     or nothing: a 4xx means nothing changed. A name another set has, ignoring
          *     case and surrounding spaces, is a 409. A virtual in another set is a
          *     409 that names that set; with move, it leaves that set in the same
          *     step. While a pad is on, a virtual that joins gets its colour at once, and
          *     one that leaves loses it. Changed pads count from the next press.
+         *
+         *     To change some pads, send them in changed_pads: two clients that change
+         *     different pads then don't undo each other, as they do with all pads in grid. A
+         *     pad_index the grid does not have is a 422, and so is changed_pads beside grid.
          *
          *     With rows or columns and no pads, the pads that still fit stay at their row
          *     and column, and new cells get a colour of the rainbow. A pads list that does
@@ -20313,6 +20317,21 @@ export interface components {
             gradient?: string | null;
         };
         /**
+         * PadChange
+         * @description One pad of the grid, and what it is to give the lights.
+         */
+        PadChange: {
+            /** Color */
+            color?: string | null;
+            /** Gradient */
+            gradient?: string | null;
+            /**
+             * Pad index
+             * @description Counted from 0, row by row
+             */
+            pad_index: number;
+        };
+        /**
          * PadGrid
          * @description The grid of pads, row by row.
          */
@@ -20432,6 +20451,11 @@ export interface components {
          * @description PATCH /pad-sets/{pad_set_id} (as Partial[PadSetUpdate]): any of these.
          */
         PadSetUpdate: {
+            /**
+             * Changed pads
+             * @description Only these pads change, and all others stay, also those that another client has just changed. Not together with grid
+             */
+            changed_pads: WithRequired<components["schemas"]["PadChange"], "color" | "gradient" | "pad_index">[];
             /** DMX paused */
             dmx_paused: boolean;
             grid: components["schemas"]["PadGridPut"];
@@ -20450,6 +20474,11 @@ export interface components {
          * @description PATCH /pad-sets/{pad_set_id} (as Partial[PadSetUpdate]): any of these.
          */
         PadSetUpdatePartial: {
+            /**
+             * Changed pads
+             * @description Only these pads change, and all others stay, also those that another client has just changed. Not together with grid
+             */
+            changed_pads?: components["schemas"]["PadChange"][];
             /** DMX paused */
             dmx_paused?: boolean;
             grid?: components["schemas"]["PadGridPutPartial"];

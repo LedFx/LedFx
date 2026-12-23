@@ -9,6 +9,7 @@ from aiohttp.test_utils import TestClient, TestServer
 from ledfx.api.venues import VenuesEndpoint
 from ledfx.configuration.fields import VirtualId
 from ledfx.configuration.models import Venue, VenueColorPads, VenuePad
+from ledfx.events import Event, Resource, ResourceChangedEvent
 from ledfx.ids import IdKind, is_id
 from ledfx.venues import VenueManager, rainbow_pads
 from tests.api_v2.virtuals_client import (
@@ -19,7 +20,12 @@ from tests.api_v2.virtuals_client import (
     core_of,
     expect_problem,
 )
-from tests.test_utilities.virtuals_core import cfg, enter_safe_mode, running_core
+from tests.test_utilities.virtuals_core import (
+    cfg,
+    deliver_events,
+    enter_safe_mode,
+    running_core,
+)
 from tests.v1_golden.harness import build_app
 
 A = "/api/v2/pad-sets"
@@ -178,6 +184,75 @@ async def test_patch_changes_only_what_is_sent(v2_client: Client) -> None:
     assert (await get_pad_set(v2_client))["name"] == "Hall"
 
 
+async def test_two_clients_change_pads_without_undoing_each_other(
+    v2_client: Client,
+) -> None:
+    """Neither has seen the other's change when it sends its own."""
+    await v2_client.patch(STAGE, json={"grid": {"rows": 2}})
+    before = await get_pad_set(v2_client)
+    sent: list[list[dict[str, object]]] = [
+        [{"pad_index": 3, "color": "blue"}, {"pad_index": 0, "gradient": GRADIENT}],
+        [{"pad_index": 1, "color": "#000001"}],
+    ]
+    for changed_pads in sent:
+        resp = await v2_client.patch(STAGE, json={"changed_pads": changed_pads})
+        assert resp.status == 200, await resp.text()
+        assert await resp.json() == await get_pad_set(v2_client)
+    after = await get_pad_set(v2_client)
+    third = rainbow_pads(2, 2).pads[2].color
+    pads = [
+        {"color": None, "gradient": GRADIENT},
+        {"color": "#000001", "gradient": None},
+        {"color": third, "gradient": None},
+        {"color": "#0000ff", "gradient": None},
+    ]
+    assert after == {**before, "grid": {"rows": 2, "columns": 2, "pads": pads}}
+
+
+async def test_pads_changed_in_one_request_are_told_as_one_change(
+    v2_client: Client,
+) -> None:
+    told: list[Event] = []
+    deliver_events(core_of(v2_client))
+    core_of(v2_client).events.add_listener(told.append, Event.RESOURCE_CHANGED)
+    change = [{"pad_index": 0, "color": "blue"}, {"pad_index": 1, "color": "green"}]
+    resp = await v2_client.patch(STAGE, json={"changed_pads": change})
+    assert resp.status == 200, await resp.text()
+    assert [vars(event) for event in told] == [
+        vars(ResourceChangedEvent(Resource.PAD_SET, STAGE_ID))
+    ]
+
+
+async def test_a_changed_pad_that_is_on_counts_from_its_next_press(
+    v2_client: Client,
+) -> None:
+    await v2_client.put(ACTIVE_PAD, json={"pad_index": 0})
+    change = {"name": "Hall", "changed_pads": [{"pad_index": 0, "color": "#0000ff"}]}
+    resp = await v2_client.patch(STAGE, json=change)
+    body = await resp.json()
+    assert (body["name"], body["active_pad_index"]) == ("Hall", 0)
+    assert await color_override(v2_client) == RED["color"]
+    await v2_client.put(ACTIVE_PAD, json={"pad_index": 0})
+    assert await color_override(v2_client) == "#0000ff"
+
+
+async def test_no_changed_pads_change_nothing(v2_client: Client) -> None:
+    before = await get_pad_set(v2_client)
+    resp = await v2_client.patch(STAGE, json={"changed_pads": []})
+    assert resp.status == 200, await resp.text()
+    assert await resp.json() == before
+
+
+async def test_pads_change_beside_a_stored_value_that_breaks_a_bound(
+    v2_client: Client,
+) -> None:
+    core_of(v2_client).venues.update(STAGE_ID, name="a" * 200)
+    change = {"changed_pads": [{"pad_index": 1, "color": "red"}]}
+    resp = await v2_client.patch(STAGE, json=change)
+    assert resp.status == 200, await resp.text()
+    assert (await resp.json())["grid"]["pads"] == [RED, RED]
+
+
 async def test_a_new_size_keeps_the_pads_that_still_fit(v2_client: Client) -> None:
     async def pads_after(size: dict[str, int]) -> tuple[list[object], object]:
         resp = await v2_client.patch(STAGE, json={"grid": size})
@@ -279,6 +354,32 @@ async def test_what_a_patch_leaves_alone_can_break_a_bound(v2_client: Client) ->
         (
             {"grid": {"pads": [{"gradient": "red"}, RED]}},
             ["grid", "pads", 0, "gradient"],
+        ),
+        (
+            {"changed_pads": [{"pad_index": 0, **CYAN}, {"pad_index": 2, **RED}]},
+            ["changed_pads", 1, "pad_index"],
+        ),
+        (
+            {"changed_pads": [{"pad_index": -1, **RED}]},
+            ["changed_pads", 0, "pad_index"],
+        ),
+        ({"changed_pads": [RED]}, ["changed_pads", 0, "pad_index"]),
+        ({"changed_pads": [{"pad_index": 0}]}, ["changed_pads", 0]),
+        (
+            {"changed_pads": [{"pad_index": 0, "color": "nosuch"}]},
+            ["changed_pads", 0, "color"],
+        ),
+        (
+            {"changed_pads": [{"pad_index": 0, **CYAN}, {"pad_index": 0, **RED}]},
+            ["changed_pads", 1, "pad_index"],
+        ),
+        (
+            {"grid": {}, "changed_pads": [{"pad_index": 0, **CYAN}]},
+            ["changed_pads"],
+        ),
+        (
+            {"grid": {"rows": 2}, "changed_pads": [{"pad_index": 0, **CYAN}]},
+            ["changed_pads"],
         ),
     ],
 )
