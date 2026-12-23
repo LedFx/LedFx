@@ -251,15 +251,17 @@ class TemporaryEffects:
                 previous, config=change.model.model_validate(settled)
             )
 
-    def set_resume_active(self, virtual: Virtual, active: bool) -> None:
+    def set_resume_active(
+        self, virtual: Virtual, active: bool, off_because: OffBecause | None = None
+    ) -> None:
         """virtual was paused or resumed while its temporary effect runs:
-        it ends in that state, and not for another virtual. Does nothing when
-        none runs. Loop only."""
+        it ends in that state. off_because is for an undo: for which other
+        virtual it was off. Does nothing when none runs. Loop only."""
         assert_loop_thread(self._loop)
         running = self._running_on(virtual)
         if running is not None:
             running.resume_active = active
-            running.off_because = None
+            running.off_because = off_because
 
     def end(self, virtual: Virtual) -> None:
         """End virtual's temporary effect now, if one runs: the effect it
@@ -322,10 +324,12 @@ class TemporaryEffects:
         in_the_way = self._virtuals.running_in_the_way_of(displaced)
         if not in_the_way:
             self._virtuals.run_again(displaced)
-        elif self._only_temporary(in_the_way):
-            self.add_displaced(in_the_way[0], [displaced])
-        else:
-            self._virtuals.stays_off(displaced)
+            return
+        has_its_pixels = self.lasting_in_the_way_of(displaced)
+        if has_its_pixels is None:
+            has_its_pixels = in_the_way[0]
+            self.add_displaced(has_its_pixels, [displaced])
+        self._virtuals.stays_off(displaced, has_its_pixels)
 
     def _only_temporary(self, virtuals: Iterable[Virtual]) -> bool:
         """Whether each of them, all running, does so for a temporary effect or

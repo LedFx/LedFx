@@ -3856,6 +3856,7 @@ class VirtualManager:
         old_effect = virtual._active_effect
         temporary = self._temporary_effects.running_on(virtual)
         old_resume_active = temporary.resume_active if temporary else old_active
+        old_off_because = temporary.off_because if temporary else None
         # A temporary effect that ends later leaves the virtual in this state.
         self._temporary_effects.set_resume_active(virtual, active)
         if not active:
@@ -3866,7 +3867,7 @@ class VirtualManager:
             except Exception:
                 try:
                     self._temporary_effects.set_resume_active(
-                        virtual, old_resume_active
+                        virtual, old_resume_active, old_off_because
                     )
                     if virtual._active_effect is not old_effect:
                         virtual.clear_active_effect()
@@ -4413,18 +4414,15 @@ class VirtualManager:
         if temporary is not None and not temporary.resume_active:
             return temporary.off_because
         if self._temporary_effects.is_displaced(virtual):
-            return self._off_for_good_because(virtual)
+            by = self._temporary_effects.lasting_in_the_way_of(virtual)
+            return None if by is None else self._why_off(virtual, by)
         return virtual.off_because
 
-    def stays_off(self, virtual: Virtual) -> None:
-        """What took virtual's pixels for a while is over, but by now another one
-        has them for good (TemporaryEffects calls this)."""
+    def stays_off(self, virtual: Virtual, by: Virtual) -> None:
+        """What took virtual's pixels for a while is over, but by has some of them
+        now (TemporaryEffects calls this)."""
         assert_loop_thread(self._ledfx.loop)
-        self._set_why_off(virtual, self._off_for_good_because(virtual))
-
-    def _off_for_good_because(self, virtual: Virtual) -> OffBecause | None:
-        by = self._temporary_effects.lasting_in_the_way_of(virtual)
-        return None if by is None else self._why_off(virtual, by)
+        self._set_why_off(virtual, self._why_off(virtual, by))
 
     def _running_effect(
         self, virtual: Virtual, *, of_type: str | None = None
