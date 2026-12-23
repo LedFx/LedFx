@@ -33,6 +33,7 @@ from ledfx.utils import get_image_cache, init_image_cache
 from tests.api_v2.conftest import Client
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.fake_web import FakeWeb, fake_web
+from tests.test_utilities.jpegs import jpeg_with_scans
 from tests.test_utilities.resource_changes import resource_changes
 
 V = "/api/v2"
@@ -41,6 +42,10 @@ GONE = "https://images.example.com/gone.png?token=5ec2e7"
 TOO_MANY_PIXELS = (
     "This picture has too many pixels. LedFx takes as many as 4096 × 4096: make it"
     " smaller."
+)
+TOO_MANY_SCANS = (
+    "This JPEG takes very long to open, because of how it was saved. Save it again as"
+    " a PNG or JPEG."
 )
 
 
@@ -496,6 +501,9 @@ async def test_a_refused_upload_names_the_part(
             png_that_says_its_size(5_000, 5_000),
             TOO_MANY_PIXELS,
         ),
+        pytest.param(
+            "photo.jpg", jpeg_with_scans(31), TOO_MANY_SCANS, id="too many scans"
+        ),
         (
             "photo.heic",
             png(),
@@ -716,6 +724,45 @@ async def test_an_animation_that_is_too_long_is_refused(
     (pictures / "long.gif").write_bytes(gif(*["red", "blue"] * 500, "red"))
     detail = await expect_problem(v2_client, path, 422, "validation", src="long.gif")
     assert detail == "The picture has too many frames, or too large ones"
+
+
+@pytest.mark.parametrize(
+    "path", ["/images/thumbnail", "/images/frames", "/images/gradients"]
+)
+async def test_a_jpeg_that_takes_too_long_is_refused_with_what_helps(
+    v2_client: Client, pictures: Path, path: str
+) -> None:
+    """Someone put it in the folder, or uploaded it to an earlier LedFx."""
+    (pictures / "photo.jpg").write_bytes(jpeg_with_scans(31))
+    detail = await expect_problem(v2_client, path, 422, "validation", src="photo.jpg")
+    assert detail == TOO_MANY_SCANS
+
+
+async def test_that_a_jpeg_takes_too_long_has_a_key(
+    v2_client: Client, pictures: Path, web: FakeWeb
+) -> None:
+    (pictures / "photo.jpg").write_bytes(jpeg_with_scans(31))
+    web.images[WEB] = jpeg_with_scans(31)
+    for refused in (
+        await v2_client.post(
+            f"{V}/assets", data=upload("new.jpg", jpeg_with_scans(31))
+        ),
+        await v2_client.get(f"{V}/images/thumbnail", params={"src": "photo.jpg"}),
+        await v2_client.post(f"{V}/image-cache/refresh", json={"url": WEB}),
+    ):
+        message = (await refused.json())["message"]
+        assert message == {"key": "picture_too_slow_to_open", "params": {}}
+
+
+async def test_a_jpeg_from_the_web_that_takes_too_long_is_not_kept(
+    v2_client: Client, web: FakeWeb
+) -> None:
+    web.images[WEB] = jpeg_with_scans(31)
+    web.stated_lengths[WEB] = None  # such a picture is decoded to see if it is whole
+    response = await v2_client.post(f"{V}/image-cache/refresh", json={"url": WEB})
+    assert response.status == 422
+    assert (await response.json())["detail"] == TOO_MANY_SCANS
+    assert (await cached(v2_client)).pictures == []
 
 
 async def test_small_frames_keep_their_size(v2_client: Client) -> None:

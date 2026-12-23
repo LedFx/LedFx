@@ -23,7 +23,10 @@ from PIL import Image
 
 from ledfx.loop_thread import call_on_loop, on_a_daemon_thread
 from ledfx.nowplaying.models import TrackMetadata
-from ledfx.utilities.security_utils import MAX_IMAGE_SIZE_BYTES
+from ledfx.utilities.security_utils import (
+    MAX_IMAGE_SIZE_BYTES,
+    refuse_too_many_scans,
+)
 
 if TYPE_CHECKING:
     from ledfx.nowplaying.service import NowPlayingService, PreparedArtwork
@@ -405,6 +408,7 @@ class SendspinNowPlayingProvider:
             with Image.open(io.BytesIO(payload), formats=["JPEG", "PNG"]) as image:
                 if max(image.size) > 512:
                     return None
+                refuse_too_many_scans(image)
                 image.load()
                 mime = "image/png" if image.format == "PNG" else "image/jpeg"
         except (OSError, ValueError, Image.DecompressionBombError):

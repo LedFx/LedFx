@@ -23,7 +23,7 @@ from ledfx import assets
 from ledfx.effect_builder.frame import Floats
 from ledfx.errors import LedFxError
 from ledfx.loop_thread import assert_loop_thread
-from ledfx.utilities.security_utils import validate_pil_image
+from ledfx.utilities.security_utils import refuse_too_many_scans, validate_pil_image
 
 if TYPE_CHECKING:
     from ledfx.core import LedFxCore
@@ -93,6 +93,7 @@ def without_missing(pictures: Pictures) -> Pictures:
 def decode_picture(data: io.BytesIO) -> Picture:
     """Takes a while. Raises whatever Pillow does for a broken file."""
     with Image.open(data) as image:
+        refuse_too_many_scans(image)
         if not validate_pil_image(image):
             raise ValueError("it is too large, or not a kind of picture LedFx shows")
         frame_count = getattr(image, "n_frames", 1)

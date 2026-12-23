@@ -47,9 +47,11 @@ from ledfx.utilities.security_utils import (
     DOWNLOAD_TIMEOUT,
     MAX_IMAGE_SIZE_BYTES,
     DownloadTooLarge,
+    TooManyScans,
     build_browser_request,
     error_for_log,
     is_allowed_image_extension,
+    refuse_too_many_scans,
     resolve_safe_path_in_directory,
     safe_urlopen_within,
     url_for_log,
@@ -1453,6 +1455,11 @@ def download_picture(
     except Exception as e:
         _LOGGER.warning("Failed to open image: %s : %s", shown, error_for_log(e))
         raise Invalid(_NOT_A_PICTURE(address=shown)) from e
+    try:
+        refuse_too_many_scans(image)
+    except TooManyScans as e:
+        _LOGGER.warning("Too many scans in a JPEG: %s", shown)
+        raise Invalid(e.told) from None
     if not validate_pil_image(image):
         _LOGGER.warning("Invalid PIL format or dimensions: %s", shown)
         raise Invalid(
