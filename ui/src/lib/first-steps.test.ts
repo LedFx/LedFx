@@ -9,8 +9,18 @@ const done = (has: object) =>
 
 test('each step is done by what LedFx has', () => {
 	expect(done({})).toEqual([false, false, false, false]);
-	expect(done({ devices: [{}], virtuals: [light] })).toEqual([true, false, false, false]);
-	expect(done({ audio: { inputs: [{}], chosen: {} } })).toEqual([false, true, false, false]);
+	expect(done({ devices: [{ type: 'wled' }], virtuals: [light] })).toEqual([
+		true,
+		false,
+		false,
+		false
+	]);
+	expect(done({ audio: { inputs: [{}], chosen: { available: true } } })).toEqual([
+		false,
+		true,
+		false,
+		false
+	]);
 	expect(done({ virtuals: [{ ...light, effect: {} }] })).toEqual([false, false, true, false]);
 	expect(done({ scenes: [{}] })).toEqual([false, false, false, true]);
 });
@@ -22,6 +32,13 @@ test('the first step names what LedFx found', () => {
 	expect(about('Shelf')).toContain('“Shelf”');
 	expect(about('Shelf', 'Desk', 'Bulb', 'Wall')).toContain('“Shelf”, “Desk” and 2 more');
 	expect(about()).toContain('WLED');
+});
+
+test('a light on the screen is no LEDs yet, and enough to go on', () => {
+	const has = { devices: [{ type: 'dummy' }], virtuals: [light] };
+	const steps = firstSteps({ ...nothing, ...has } as unknown as LedFx);
+	expect(steps[0]).toMatchObject({ isDone: false, canWait: true });
+	expect(steps[2]!.isReady).toBe(true);
 });
 
 test('without a light, the effect needs a new one first', () => {
@@ -40,6 +57,10 @@ test('without a sound input, the effect and the scene can still be done', () => 
 	expect(steps({ audio: { inputs: [{}] } })[1]!.canWait).toBe(false);
 });
 
-test('an input that LedFx can’t listen to is not chosen yet', () => {
-	expect(done({ audio: { inputs: [{}], chosen: {}, state: 'failed' } })[1]).toBe(false);
+test('an input that is gone, or that LedFx can’t listen to, is not chosen yet', () => {
+	const isDone = (chosen: object, state = 'idle') =>
+		done({ audio: { inputs: [{}], chosen, state } })[1];
+	expect(isDone({ available: true })).toBe(true);
+	expect(isDone({ available: false })).toBe(false);
+	expect(isDone({ available: true }, 'failed')).toBe(false);
 });

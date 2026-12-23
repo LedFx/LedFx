@@ -11,6 +11,7 @@
 	import { useLedFx } from '$lib/state/ledfx.svelte';
 	import { preferences } from '$lib/state/preferences.svelte';
 	import IconButton from './icon-button.svelte';
+	import TryOnScreen from './try-on-screen.svelte';
 
 	interface Props {
 		/** They open the dialogs, which stay when the steps are done. */
@@ -66,7 +67,10 @@
 						{#if isReady && !isDone}
 							{const variant = $derived(i === next ? 'default' : 'outline')}
 							{#if typeof to === 'object'}
-								<Button {variant} size="lg" href={href(to)}>{action}</Button>
+								<div class="flex flex-wrap gap-2">
+									<Button {variant} size="lg" href={href(to)}>{action}</Button>
+									{#if to.name === 'add-device' && ledfx.devices.length === 0}<TryOnScreen />{/if}
+								</div>
 							{:else}
 								<Button {variant} size="lg" onclick={to === 'new light' ? make : save}>
 									{action}

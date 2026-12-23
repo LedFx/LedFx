@@ -1,5 +1,6 @@
 <!-- Removes a device, after LedFx said what goes with it. -->
 <script lang="ts">
+	import type { ComponentProps } from 'svelte';
 	import type { Device } from '$lib/api/types';
 	import { m } from '$lib/paraglide/messages.js';
 	import { removalSentences } from '$lib/removal';
@@ -7,7 +8,11 @@
 	import RemovalList from './removal-list.svelte';
 	import RemoveButton from './remove-button.svelte';
 
-	let { device }: { device: Device } = $props();
+	interface Props {
+		device: Device;
+		next?: ComponentProps<typeof RemoveButton>['next'];
+	}
+	let { device, next = { name: 'devices' } }: Props = $props();
 	const ledfx = useLedFx();
 	// Not the device itself: each reading of the store would ask again.
 	const id = $derived(device.id);
@@ -17,7 +22,7 @@
 	name={device.name}
 	description={m.remove_device_about()}
 	remove={() => ledfx.api.removeDevice(id)}
-	next={{ name: 'devices' }}
+	{next}
 >
 	<RemovalList
 		sentences={ledfx.api

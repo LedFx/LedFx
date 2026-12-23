@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import { playBeat } from '../scripts/sound.ts';
+import { chooseInput, playBeat } from '../scripts/sound.ts';
 import { expect, read, test } from './fixtures/ledfx';
 
 test.use({ config: join(import.meta.dirname, 'fixtures/empty-config.json') });
@@ -71,7 +71,7 @@ test('the first steps tick themselves off as they are done', async ({ page, ledf
 	await page.getByRole('button', { name: 'Add device' }).click();
 	await expect(page.getByRole('heading', { name: 'Shelf', level: 1 })).toBeVisible();
 	await back();
-	await done(1);
+	await done(0); // it has no LEDs, and the other steps can go on
 
 	// LedFx hears nothing without a sound card: a browser's sound is one.
 	const beat = await playBeat(ledfx.url, 'Kitchen radio');
@@ -80,13 +80,13 @@ test('the first steps tick themselves off as they are done', async ({ page, ledf
 	await page.reload();
 	await page.getByRole('radio', { name: /Kitchen radio/ }).check();
 	await back();
-	await done(2);
+	await done(1);
 
 	await steps.getByRole('link', { name: 'Show the effects' }).click();
 	await page.getByRole('button', { name: /^Rainbow/ }).click();
 	await expect(page.getByRole('region', { name: 'Presets' })).toBeVisible();
 	await back();
-	await done(3);
+	await done(2);
 
 	await steps.getByRole('button', { name: 'Save a scene' }).click();
 	const dialog = page.getByRole('dialog');
@@ -94,5 +94,50 @@ test('the first steps tick themselves off as they are done', async ({ page, ledf
 	await dialog.getByRole('button', { name: 'Save' }).click();
 	await expect(steps).toBeHidden();
 	await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+	beat.stop();
+});
+
+test('a light on the screen shows what LedFx does, before there are any LEDs', async ({
+	page,
+	request,
+	ledfx
+}) => {
+	for (const { id } of await read(request, '/api/v2/devices')) {
+		await request.delete(`/api/v2/devices/${id}`); // from the tests before
+	}
+	await page.goto('/#/');
+	const tryIt = page.getByRole('button', { name: 'Try it on the screen' });
+	await tryIt.click();
+	await expect(page.getByRole('heading', { name: 'Screen', level: 1 })).toBeVisible();
+	const preview = page.getByLabel('Live preview of Screen');
+	await expect(preview).toBeVisible();
+	const [light] = await read(request, '/api/v2/virtuals');
+	expect(light.effect.type).toBe('rainbow'); // it moves without sound
+	await expect(page.getByText('LedFx can’t hear your music yet.')).toBeVisible();
+
+	// With sound, the page says that LedFx hears it.
+	const beat = await playBeat(ledfx.url, 'Kitchen radio');
+	await chooseInput(ledfx.url, 'Kitchen radio');
+	await expect(page.getByText('This effect doesn’t need any sound.')).toBeVisible();
+	await page
+		.getByRole('button', { name: /^Energy/ })
+		.first()
+		.click();
+	await expect(page.getByText('LedFx hears sound, and effects move with it.')).toBeVisible();
+
+	// Real ones are the next step, and it goes as easily as it came.
+	await expect(page.getByRole('link', { name: 'Connect your LEDs' })).toBeVisible();
+	await page.getByRole('button', { name: 'Remove', exact: true }).click();
+	await page.getByRole('dialog').getByRole('button', { name: 'Remove' }).click();
+	await expect(tryIt).toBeVisible();
+	expect(await read(request, '/api/v2/devices')).toEqual([]);
+
+	// Now that LedFx has sound, it starts with an effect that follows it.
+	await tryIt.click();
+	await expect(page.getByRole('heading', { name: 'Screen', level: 1 })).toBeVisible();
+	const [next] = await read(request, '/api/v2/virtuals');
+	expect(next.effect.type).toBe('energy');
+	const [device] = await read(request, '/api/v2/devices');
+	await request.delete(`/api/v2/devices/${device.id}`);
 	beat.stop();
 });
