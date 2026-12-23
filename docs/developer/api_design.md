@@ -51,7 +51,8 @@ What the routes do is in [the API v2 reference](../api_v2.md).
 - A body in which everything is optional is a `PATCH`, not a `PUT`.
 - What `GET` shows of a thing is changed at the same path. If a draft shows its `virtual_id`,
   `PATCH` on the draft moves it to another light.
-- `PUT`, `PATCH` and `DELETE` can be sent twice without harm. `DELETE` of an unknown id is a 404.
+- `PUT`, `PATCH` and `DELETE` can be sent twice without harm. `DELETE` of an unknown id is a 404,
+  but a 204 for what also ends by itself, such as a flash: it may have ended just now.
   Ending a singleton that isn't there, such as a test pattern, is a 204.
 
 ## Actions

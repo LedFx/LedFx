@@ -13,8 +13,8 @@ from ledfx.api.v2.models.virtuals import (
     CopyEffect,
     EffectPatch,
     EffectPut,
+    ForceColor,
     Highlight,
-    Oneshot,
     SetEffectAll,
     Virtual,
     VirtualConfig,
@@ -82,9 +82,6 @@ def _rejects(model: type[BaseModel], body: object) -> list[tuple[object, ...]]:
         (ApplyConfig, {"brightness": 1.5}, ("brightness",)),
         (ApplyConfig, {"background_color": "notacolor"}, ("background_color",)),
         (ApplyConfig, {"flip": "toggle"}, ("flip",)),
-        (Oneshot, {"ramp_ms": 60001}, ("ramp_ms",)),
-        (Oneshot, {"brightness": 1.5}, ("brightness",)),
-        (Oneshot, {"hold_ms": "5"}, ("hold_ms",)),
         (Highlight, {**SEGMENT, "extra": 1}, ("extra",)),
         (CopyEffect, {"targets": []}, ("targets",)),
         (CopyEffect, {"targets": ["a"] * 1025}, ("targets",)),
@@ -107,8 +104,7 @@ def test_apply_config_needs_a_setting() -> None:
 
 
 def test_colors_are_checked_and_normalized() -> None:
-    assert Oneshot.model_validate_json('{"color": "red"}').color == "#ff0000"
-    assert Oneshot().color == "white"
+    assert ForceColor.model_validate_json('{"color": "red"}').color == "#ff0000"
 
 
 def test_highlight_range_is_ordered() -> None:

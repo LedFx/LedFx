@@ -580,18 +580,6 @@ class SetEffectAllCounts(BaseModel):
     switched_off: list[SwitchedOff]
 
 
-class Oneshot(BaseModel):
-    """A flash: ramp up, hold, fade out (milliseconds)."""
-
-    model_config = _CLOSED
-
-    color: ColorStr = "white"
-    ramp_ms: Millis = 0
-    hold_ms: Millis = 0
-    fade_ms: Millis = 0
-    brightness: Fraction = 1.0
-
-
 class ForceColor(BaseModel):
     model_config = _CLOSED
 

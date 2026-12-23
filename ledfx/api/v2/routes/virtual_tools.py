@@ -1,9 +1,8 @@
 """v2: actions over many virtuals, and a virtual's tools.
 
-/virtuals/oneshot and /virtuals/force-color act on every virtual. They share
-a depth with /virtuals/{virtual_id}, and aiohttp (like OpenAPI 3.2) matches
-the fixed path first: DELETE /virtuals/oneshot ends every flash. No virtual
-has one of them as its id, as LedFx makes those ("vrt_...").
+/virtuals/force-color and the like act on every virtual. They share a depth with
+/virtuals/{virtual_id}, and aiohttp (like OpenAPI 3.2) matches the fixed path
+first. No virtual has one of them as its id, as LedFx makes those ("vrt_...").
 """
 
 from ledfx.api.v2.core.binding import LedFxDep
@@ -19,28 +18,17 @@ from ledfx.api.v2.models.virtuals import (
     CopyEffectResult,
     ForceColor,
     Highlight,
-    Oneshot,
     SetEffectAll,
     SetEffectAllCounts,
     SwitchedOff,
     VirtualNotSet,
 )
-from ledfx.configuration.models import GlobalEffectUpdate, OneshotParams
+from ledfx.configuration.models import GlobalEffectUpdate
 from ledfx.configuration.models import Highlight as HighlightParams
 from ledfx.configuration.plugin import PluginConfig
 from ledfx.errors import NotFound, ensure_writable
 
 router = Router(tag="virtuals")
-
-
-def _params(body: Oneshot) -> OneshotParams:
-    return OneshotParams(
-        color=body.color,
-        ramp_ms=body.ramp_ms,
-        hold_ms=body.hold_ms,
-        fade_ms=body.fade_ms,
-        brightness=body.brightness,
-    )
 
 
 @router.post("/virtuals/clear-effects", status=204, errors=[NotFound])
@@ -103,38 +91,6 @@ async def set_effect_on_virtuals(
         failed=result.failed,
         switched_off=SwitchedOff.each(switched_off),
     )
-
-
-@router.post("/virtuals/{virtual_id}/oneshot", status=204)
-async def flash_virtual(
-    virtual_id: VirtualIdParam, body: Oneshot, ledfx: LedFxDep
-) -> None:
-    """Flash the virtual with a colour (409 if it is not active).
-
-    Also 409 if the virtual already runs 64 flashes, the most it runs at once.
-    """
-    ledfx.virtuals.oneshot(virtual_id, _params(body))
-
-
-@router.delete("/virtuals/{virtual_id}/oneshot", status=204)
-async def clear_virtual_oneshots(virtual_id: VirtualIdParam, ledfx: LedFxDep) -> None:
-    """End the virtual's flashes."""
-    ledfx.virtuals.clear_oneshots(virtual_id)
-
-
-@router.post("/virtuals/oneshot", status=204)
-async def flash_virtuals(body: Oneshot, ledfx: LedFxDep) -> None:
-    """Flash every active virtual with a colour.
-
-    Passes over a virtual already running 64 flashes, the most it runs at once.
-    """
-    ledfx.virtuals.oneshot(None, _params(body))
-
-
-@router.delete("/virtuals/oneshot", status=204)
-async def clear_oneshots(ledfx: LedFxDep) -> None:
-    """End every virtual's flashes."""
-    ledfx.virtuals.clear_oneshots(None)
 
 
 @router.post("/virtuals/{virtual_id}/force-color", status=204)

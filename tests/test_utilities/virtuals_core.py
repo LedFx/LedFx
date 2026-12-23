@@ -34,6 +34,7 @@ from ledfx.effects.audio import AudioAnalysisSource
 from ledfx.effects.oneshots.oneshot import Flash
 from ledfx.errors import NotFound
 from ledfx.events import Event, Events, VirtualRemovedEvent
+from ledfx.flashes import Flashes
 from ledfx.names import name_and_id
 from ledfx.preset_manager import PresetManager
 from ledfx.saved_effects import SavedEffects
@@ -202,6 +203,7 @@ def install_virtuals(ledfx: MagicMock, ids: CoreIds = PLAIN_IDS) -> MagicMock:
     ledfx.pictures = PictureLibrary(ledfx)
     ledfx.saved_effects = SavedEffects(ledfx)
     ledfx.drafts = Drafts(ledfx)
+    ledfx.flashes = Flashes(ledfx)
     ledfx.virtuals = VirtualManager(ledfx, core_device_frames(ledfx))
     return ledfx
 

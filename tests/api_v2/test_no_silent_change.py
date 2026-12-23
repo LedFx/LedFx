@@ -20,6 +20,7 @@ from ledfx.audio_inputs import input_id
 from ledfx.configuration.fields import VirtualIdStr
 from ledfx.configuration.migration_report import write_report
 from ledfx.configuration.migrations.report import MigrationReport
+from ledfx.configuration.models import OneshotParams
 from ledfx.derived_changes import DerivedChanges
 from ledfx.effect_builder.description import read_description
 from ledfx.events import Event, Resource
@@ -168,6 +169,7 @@ MIXER = "/integrations/int_m1xer00000"
 MATRIX_MAPPING = "dmx_0000000001"
 WAVE = "eff_0000000001"
 DRAFT = "drf_0000000001"
+FLASH = "fls_0000000001"
 SERVER = "hub_server0000"
 NOTHING: Json = {"version": 1, "nodes": [], "output": None}
 
@@ -367,10 +369,10 @@ CALLS: Mapping[str, Call] = {
     "POST /virtuals/clear-effects": Call("/virtuals/clear-effects", {}),
     "POST /virtuals/apply-config": Call("/virtuals/apply-config", {"brightness": 0.3}),
     "POST /virtuals/set-effect": Call("/virtuals/set-effect", {"type": "single_color"}),
-    "POST /virtuals/oneshot": Call("/virtuals/oneshot", WHITE),
-    "DELETE /virtuals/oneshot": Call("/virtuals/oneshot"),
-    "POST /virtuals/{virtual_id}/oneshot": Call(f"{BIRD}/oneshot", WHITE),
-    "DELETE /virtuals/{virtual_id}/oneshot": Call(f"{BIRD}/oneshot"),
+    "POST /flashes": Call("/flashes", WHITE),
+    "PATCH /flashes/{flash_id}": Call(f"/flashes/{FLASH}", {"hold_ms": 5}),
+    "DELETE /flashes/{flash_id}": Call(f"/flashes/{FLASH}"),
+    "DELETE /flashes": Call("/flashes"),
     "POST /virtuals/force-color": Call("/virtuals/force-color", {"color": "red"}),
     "POST /virtuals/{virtual_id}/force-color": Call(
         f"{BIRD}/force-color", {"color": "red"}
@@ -398,10 +400,10 @@ SHOW_NO_CHANGE = frozenset(
         "POST /logs",
         "PUT /devices/{device_id}/test-pattern",
         "DELETE /devices/{device_id}/test-pattern",
-        "POST /virtuals/oneshot",
-        "DELETE /virtuals/oneshot",
-        "POST /virtuals/{virtual_id}/oneshot",
-        "DELETE /virtuals/{virtual_id}/oneshot",
+        "POST /flashes",
+        "PATCH /flashes/{flash_id}",
+        "DELETE /flashes/{flash_id}",
+        "DELETE /flashes",
         "POST /virtuals/force-color",
         "POST /virtuals/{virtual_id}/force-color",
         "PUT /virtuals/{virtual_id}/calibration",
@@ -616,6 +618,8 @@ async def v2_ledfx(
                 duration_s=60,
                 virtual_id=VirtualIdStr(IDS.matrix),
             )
+        with ids_from(ListedIdSource([1])):
+            core.flashes.start(OneshotParams(hold_ms=60_000), [bird])
         core.config.migration_report = write_report(
             str(tmp_path), MigrationReport(), 0, None
         )

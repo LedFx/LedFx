@@ -76,6 +76,7 @@ SavedEffectIdParam = Annotated[
     str, StringConstraints(pattern=id_pattern(IdKind.SAVED_EFFECT))
 ]
 DraftIdParam = Annotated[str, StringConstraints(pattern=id_pattern(IdKind.DRAFT))]
+FlashIdParam = Annotated[str, StringConstraints(pattern=id_pattern(IdKind.FLASH))]
 MappingIdParam = Annotated[
     str, StringConstraints(pattern=id_pattern(IdKind.DMX_MAPPING))
 ]

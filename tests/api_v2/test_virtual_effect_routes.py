@@ -341,9 +341,6 @@ async def test_a_refusal_has_the_name_of_the_virtual_and_not_its_id(
     assert await refusal("PATCH", "", {"active": True}) == (
         "This light has no effect that it could run."
     )
-    assert await refusal("POST", "/oneshot", {"hold_ms": 500}) == (
-        '"Shelf" is not active'
-    )
     await _put(v2_client, {"type": "rainbow"})
     energy = {"type": "energy", "config": {"blur": 1}}
     assert await refusal("PATCH", "/effect", energy) == (

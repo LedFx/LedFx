@@ -25770,6 +25770,121 @@
         "title": "FixtureMappingBody",
         "type": "object"
       },
+      "Flash": {
+        "description": "A colour over what the lights show.",
+        "properties": {
+          "brightness": {
+            "title": "Brightness",
+            "type": "number"
+          },
+          "color": {
+            "title": "Color",
+            "type": "string"
+          },
+          "ends_at": {
+            "description": "When it has faded out, unless it is held longer",
+            "format": "date-time",
+            "title": "Ends at",
+            "type": "string"
+          },
+          "id": {
+            "title": "ID",
+            "type": "string"
+          },
+          "virtual_ids": {
+            "description": "The lights that took it: those that were on when it started",
+            "items": {
+              "type": "string"
+            },
+            "title": "Lights",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "color",
+          "brightness",
+          "virtual_ids",
+          "ends_at"
+        ],
+        "title": "Flash",
+        "type": "object"
+      },
+      "FlashCreate": {
+        "additionalProperties": false,
+        "description": "POST /flashes: it comes up, is held, and fades out.",
+        "properties": {
+          "brightness": {
+            "maximum": 1,
+            "minimum": 0,
+            "title": "Brightness",
+            "type": "number"
+          },
+          "color": {
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Color",
+            "type": "string"
+          },
+          "fade_ms": {
+            "maximum": 60000,
+            "minimum": 0,
+            "title": "Fade (ms)",
+            "type": "number"
+          },
+          "hold_ms": {
+            "maximum": 60000,
+            "minimum": 0,
+            "title": "Hold (ms)",
+            "type": "number"
+          },
+          "ramp_ms": {
+            "maximum": 60000,
+            "minimum": 0,
+            "title": "Ramp (ms)",
+            "type": "number"
+          },
+          "virtual_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "pattern": "^vrt_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+                  "type": "string",
+                  "x-ledfx-enum-source": "virtuals"
+                },
+                "maxItems": 1024,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null: every light",
+            "title": "Lights"
+          }
+        },
+        "title": "FlashCreate",
+        "type": "object"
+      },
+      "FlashUpdate": {
+        "additionalProperties": false,
+        "description": "PATCH /flashes/{flash_id}.",
+        "properties": {
+          "hold_ms": {
+            "description": "Counts from now. 0: it fades out",
+            "maximum": 60000,
+            "minimum": 0,
+            "title": "Hold (ms)",
+            "type": "number"
+          }
+        },
+        "required": [
+          "hold_ms"
+        ],
+        "title": "FlashUpdate",
+        "type": "object"
+      },
       "FollowsSound": {
         "description": "A number that follows the sound, both ends within the setting's range.",
         "properties": {
@@ -30142,44 +30257,6 @@
           "properties"
         ],
         "title": "ObjectSchema",
-        "type": "object"
-      },
-      "Oneshot": {
-        "additionalProperties": false,
-        "description": "A flash: ramp up, hold, fade out (milliseconds).",
-        "properties": {
-          "brightness": {
-            "maximum": 1,
-            "minimum": 0,
-            "title": "Brightness",
-            "type": "number"
-          },
-          "color": {
-            "maxLength": 256,
-            "minLength": 1,
-            "title": "Color",
-            "type": "string"
-          },
-          "fade_ms": {
-            "maximum": 60000,
-            "minimum": 0,
-            "title": "Fade (ms)",
-            "type": "number"
-          },
-          "hold_ms": {
-            "maximum": 60000,
-            "minimum": 0,
-            "title": "Hold (ms)",
-            "type": "number"
-          },
-          "ramp_ms": {
-            "maximum": 60000,
-            "minimum": 0,
-            "title": "Ramp (ms)",
-            "type": "number"
-          }
-        },
-        "title": "Oneshot",
         "type": "object"
       },
       "Pad": {
@@ -44614,6 +44691,376 @@
         ]
       }
     },
+    "/api/v2/flashes": {
+      "delete": {
+        "operationId": "delete_flashes",
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "End every flash at once, also those of others.",
+        "tags": [
+          "flashes"
+        ]
+      },
+      "post": {
+        "description": "It ends by itself. For one that lasts while a finger holds it, ask for 2 seconds\nand renew it each second with a PATCH: then no light stays on when the client is\ngone. Of several flashes on a light the latest shows, and the one before comes\nback if it still runs.\n\nA light that is off, or that runs 64 flashes already, is passed over: virtual_ids\nin the answer has those that took it. 409 if none did. 404 for an unknown light,\nand then none flashes.",
+        "operationId": "create_flash",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FlashCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Flash"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Flash these lights with a colour (default: all).",
+        "tags": [
+          "flashes"
+        ]
+      }
+    },
+    "/api/v2/flashes/{flash_id}": {
+      "delete": {
+        "operationId": "delete_flash",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "flash_id",
+            "required": true,
+            "schema": {
+              "pattern": "^fls_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "End a flash at once, without its fade. The same answer if it has ended.",
+        "tags": [
+          "flashes"
+        ]
+      },
+      "patch": {
+        "description": "With 0 it fades out now. 404 when it has ended: start another one.",
+        "operationId": "update_flash",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "flash_id",
+            "required": true,
+            "schema": {
+              "pattern": "^fls_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FlashUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Flash"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Hold a flash for hold_ms from now, also when it is fading out.",
+        "tags": [
+          "flashes"
+        ]
+      }
+    },
     "/api/v2/found": {
       "get": {
         "description": "LedFx listens for devices and hubs (a Hue bridge, an OpenRGB server) while it\nruns, and searches every ten minutes. A search with POST /discovery/{type}\nadds what it finds here too. Nothing is added to LedFx by itself. next_step\nsays what comes next: add, create a device with this type and add as its\nconfig; pair, its button has to be pressed; choose, pick from the devices\nbehind the hub; change_address, LedFx has this light as the device device_id,\nbut at an address where it doesn't answer: give that device this ip_address.\nWhat else LedFx has already isn't listed. What doesn't answer three searches in\na row leaves the list. An ignored entry that LedFx doesn't hear now has no\naddress and no add.\n\nNames come from the network: show them as text only. subscribe_changes tells\nwhen the list changes, as resource found.",
@@ -54329,153 +54776,6 @@
         ]
       }
     },
-    "/api/v2/virtuals/oneshot": {
-      "delete": {
-        "operationId": "clear_oneshots",
-        "responses": {
-          "204": {
-            "description": "No Content"
-          },
-          "403": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Forbidden"
-          },
-          "409": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Conflict"
-          },
-          "415": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Unsupported Media Type"
-          },
-          "500": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Internal Server Error"
-          }
-        },
-        "summary": "End every virtual's flashes.",
-        "tags": [
-          "virtuals"
-        ]
-      },
-      "post": {
-        "description": "Passes over a virtual already running 64 flashes, the most it runs at once.",
-        "operationId": "flash_virtuals",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Oneshot"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "204": {
-            "description": "No Content"
-          },
-          "400": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Bad Request"
-          },
-          "403": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Forbidden"
-          },
-          "409": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Conflict"
-          },
-          "413": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Request Entity Too Large"
-          },
-          "415": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Unsupported Media Type"
-          },
-          "422": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Unprocessable Entity"
-          },
-          "500": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Internal Server Error"
-          }
-        },
-        "summary": "Flash every active virtual with a colour.",
-        "tags": [
-          "virtuals"
-        ]
-      }
-    },
     "/api/v2/virtuals/set-effect": {
       "post": {
         "description": "Without config the type's defaults start. An unknown virtual id is a 404\nand nothing starts. A virtual that refuses the effect (no segments) counts\nas failed; with fallback_s, one that is being streamed to counts as\nblocked.",
@@ -57925,207 +58225,6 @@
         ]
       }
     },
-    "/api/v2/virtuals/{virtual_id}/oneshot": {
-      "delete": {
-        "operationId": "clear_virtual_oneshots",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "virtual_id",
-            "required": true,
-            "schema": {
-              "pattern": "^vrt_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
-              "type": "string",
-              "x-ledfx-enum-source": "virtuals"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "No Content"
-          },
-          "403": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Forbidden"
-          },
-          "404": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Not Found"
-          },
-          "409": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Conflict"
-          },
-          "415": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Unsupported Media Type"
-          },
-          "422": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Unprocessable Entity"
-          },
-          "500": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Internal Server Error"
-          }
-        },
-        "summary": "End the virtual's flashes.",
-        "tags": [
-          "virtuals"
-        ]
-      },
-      "post": {
-        "description": "Also 409 if the virtual already runs 64 flashes, the most it runs at once.",
-        "operationId": "flash_virtual",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "virtual_id",
-            "required": true,
-            "schema": {
-              "pattern": "^vrt_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
-              "type": "string",
-              "x-ledfx-enum-source": "virtuals"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Oneshot"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "204": {
-            "description": "No Content"
-          },
-          "400": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Bad Request"
-          },
-          "403": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Forbidden"
-          },
-          "404": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Not Found"
-          },
-          "409": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Conflict"
-          },
-          "413": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Request Entity Too Large"
-          },
-          "415": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Unsupported Media Type"
-          },
-          "422": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Unprocessable Entity"
-          },
-          "500": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Internal Server Error"
-          }
-        },
-        "summary": "Flash the virtual with a colour (409 if it is not active).",
-        "tags": [
-          "virtuals"
-        ]
-      }
-    },
     "/api/v2/virtuals/{virtual_id}/presets": {
       "get": {
         "description": "Empty when it runs no effect. More than one is active when presets have\nthe same settings, and none after a setting was changed.",
@@ -58417,6 +58516,9 @@
     },
     {
       "name": "effects"
+    },
+    {
+      "name": "flashes"
     },
     {
       "name": "hubs"

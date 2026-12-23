@@ -82,6 +82,7 @@ _NOT_FOUND = {
     ),
     "Effect": Sentence("effect_not_found", "Effect '{id}' not found"),
     "Effect type": Sentence("effect_type_not_found", "Effect type '{id}' not found"),
+    "Flash": Sentence("flash_not_found", "No flash '{id}' is running"),
     "Found device": Sentence("found_device_not_found", "Found device '{id}' not found"),
     "Hub": Sentence("hub_not_found", "Bridge or server '{id}' not found"),
     "Integration": Sentence("integration_not_found", "Integration '{id}' not found"),

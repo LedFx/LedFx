@@ -34,6 +34,7 @@ def test_the_prefixes_never_change() -> None:
         "QLC_LISTENER": "lst",
         "SAVED_EFFECT": "eff",
         "DRAFT": "drf",
+        "FLASH": "fls",
     }
 
 
