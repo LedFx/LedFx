@@ -14,6 +14,7 @@ from ledfx.api.v2.models.venues import (
     VenueUpdateView,
 )
 from ledfx.errors import NotFound, ensure_writable
+from ledfx.events import Resource
 from ledfx.integrations.dmx_input import compute_dmx_mapped
 from ledfx.venues import GridSize
 
@@ -30,6 +31,7 @@ def _shown(ledfx: "LedFxCore", venue_id: str) -> Venue:
         venue_id,
         venue,
         active_pad=ledfx.venues.active_pad(venue_id),
+        pad_not_shown_on=ledfx.venues.pad_not_shown_on(venue_id),
         dmx_mapped=venue_id in mapped_venues,
     )
 
@@ -37,6 +39,7 @@ def _shown(ledfx: "LedFxCore", venue_id: str) -> Venue:
 @router.get("/venues")
 async def list_venues(ledfx: LedFxDep) -> list[Venue]:
     """List the venues."""
+    ledfx.derived_changes.look_at(Resource.VENUE)  # they show pad_not_shown_on
     return [_shown(ledfx, venue_id) for venue_id in ledfx.venues.list_venues()]
 
 
@@ -65,6 +68,7 @@ async def create_venue(body: VenueCreate, ledfx: LedFxDep) -> Venue:
 @router.get("/venues/{venue_id}")
 async def get_venue(venue_id: VenueIdParam, ledfx: LedFxDep) -> Venue:
     """Get a venue."""
+    ledfx.derived_changes.look_at(Resource.VENUE)  # it shows pad_not_shown_on
     return _shown(ledfx, venue_id)
 
 
@@ -125,7 +129,10 @@ async def set_venue_override(
 ) -> Venue:
     """Press a pad: show its colour or gradient on all the venue's virtuals.
 
-    Their effects keep running, in that colour. It stays until another pad is
+    Their effects keep running, in that colour. A virtual without an effect shows
+    the plain colour, and is dark again after the pad, but takes no pixels from
+    another that runs. One that is switched off stays off: pad_not_shown_on in the
+    answer names each that doesn't show the pad. It stays until another pad is
     pressed or the override is cleared, and is not saved, so it works in safe
     mode too. A virtual that joins the venue meanwhile gets it as well; a pad
     that is changed meanwhile shows its new colour when it is pressed again. A

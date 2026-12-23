@@ -2454,7 +2454,10 @@ export interface paths {
         get?: never;
         /**
          * Press a pad: show its colour or gradient on all the venue's virtuals.
-         * @description Their effects keep running, in that colour. It stays until another pad is
+         * @description Their effects keep running, in that colour. A virtual without an effect shows
+         *     the plain colour, and is dark again after the pad, but takes no pixels from
+         *     another that runs. One that is switched off stays off: pad_not_shown_on in the
+         *     answer names each that doesn't show the pad. It stays until another pad is
          *     pressed or the override is cleared, and is not saved, so it works in safe
          *     mode too. A virtual that joins the venue meanwhile gets it as well; a pad
          *     that is changed meanwhile shows its new colour when it is pressed again. A
@@ -19425,6 +19428,22 @@ export interface components {
             ramp_ms?: number;
         };
         /**
+         * PadNotShown
+         * @description Why a light in a venue doesn't show the pad that is on.
+         * @enum {string}
+         */
+        PadNotShown: "switched_off" | "pixels_in_use" | "no_pixels" | "silence" | "draft" | "dmx_color" | "dmx_paused";
+        /**
+         * PadNotShownOn
+         * @description A light that doesn't show the pad that is on.
+         */
+        PadNotShownOn: {
+            /** @description switched_off: it has an effect that doesn't run. pixels_in_use: another light runs on its pixels, or on a device that can't show both. no_pixels: it has none, or their devices are gone. silence: the silence scene keeps the lights dark until the sound is back. draft: it shows a draft of an effect. dmx_color: a DMX mapping sets its colour. dmx_paused: DMX pressed the pad, and is held off this light. */
+            reason: components["schemas"]["PadNotShown"];
+            /** Light */
+            virtual_id: string;
+        };
+        /**
          * Paired
          * @description What LedFx paired with: a hub, or a device that has no hub.
          */
@@ -21224,6 +21243,11 @@ export interface components {
             id: string;
             /** Name */
             name: string;
+            /**
+             * Pad not shown on
+             * @description The venue's virtuals that don't show the pad that is on. Empty when no pad is. What holds for all lights, as when they are off or LedFx is paused, isn't named here.
+             */
+            pad_not_shown_on: components["schemas"]["PadNotShownOn"][];
             /** Lights */
             virtual_ids: string[];
         };
@@ -21366,7 +21390,7 @@ export interface components {
             auto_generated: boolean;
             /**
              * Color override
-             * @description The colour or gradient of the venue's pad that recolours this virtual, or null
+             * @description The colour or gradient that recolours this virtual, from its venue's pad or a DMX mapping, or null. A virtual without an effect shows a pad's as it is, though it is not active; one that is switched off shows nothing (pad_not_shown_on of its venue)
              */
             color_override: string | null;
             config: components["schemas"]["VirtualConfigView"];
@@ -21769,7 +21793,7 @@ export interface components {
             auto_generated: boolean;
             /**
              * Color override
-             * @description The colour or gradient of the venue's pad that recolours this virtual, or null
+             * @description The colour or gradient that recolours this virtual, from its venue's pad or a DMX mapping, or null. A virtual without an effect shows a pad's as it is, though it is not active; one that is switched off shows nothing (pad_not_shown_on of its venue)
              */
             color_override: string | null;
             config: components["schemas"]["VirtualConfigView"];

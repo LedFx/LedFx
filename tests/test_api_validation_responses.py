@@ -77,6 +77,9 @@ class _Virtual:
         self.streaming = False
         self.draft: object = None
         self.off_because: object = None
+        self.color_override: str | None = None
+        self.shows_pad_only = False
+        self.take_pad_off = MagicMock()
         self.set_effect = MagicMock()
         self.update_effect_config = MagicMock()
         self.get_effects_config = MagicMock(return_value=dict[str, object]())

@@ -19,7 +19,7 @@ from tests.api_v2.virtuals_client import (
     core_of,
     expect_problem,
 )
-from tests.test_utilities.virtuals_core import enter_safe_mode, running_core
+from tests.test_utilities.virtuals_core import cfg, enter_safe_mode, running_core
 from tests.v1_golden.harness import build_app
 
 A = "/api/v2/venues"
@@ -65,12 +65,13 @@ async def color_override(client: Client, path: str = BIRD) -> object:
 
 
 async def test_read(v2_client: Client) -> None:
-    stage = {
+    stage: dict[str, object] = {
         "id": STAGE_ID,
         "name": "Stage",
         "virtual_ids": [IDS.bird],
         "color_pads": {"rows": 1, "columns": 2, "pads": [RED, CYAN]},
         "active_pad": None,
+        "pad_not_shown_on": [],
         "dmx_mapped": False,
         "dmx_paused": False,
     }
@@ -376,6 +377,28 @@ async def test_press_and_clear(v2_client: Client) -> None:
         assert (await v2_client.delete(OVERRIDE)).status == 204
         assert (await venue(v2_client))["active_pad"] is None
         assert await color_override(v2_client) is None
+
+
+async def test_a_pad_names_the_lights_that_do_not_show_it(v2_client: Client) -> None:
+    core = core_of(v2_client)
+    bird, matrix = VirtualIdStr(IDS.bird), VirtualIdStr(IDS.matrix)
+    core.virtuals.set_effect(bird, "single_color", cfg({}))
+    core.virtuals.set_active(bird, False)
+    core.venues.update(STAGE_ID, virtual_ids=[bird, matrix])
+    assert (await venue(v2_client))["pad_not_shown_on"] == []
+
+    pressed = await (await v2_client.put(OVERRIDE, json={"pad_index": 0})).json()
+    off = [{"virtual_id": IDS.bird, "reason": "switched_off"}]
+    assert pressed["pad_not_shown_on"] == off
+    assert await venue(v2_client) == pressed
+
+    # The other has no effect, and shows the pad: everything else says so as before.
+    light = await (await v2_client.get(f"{V}/{IDS.matrix}")).json()
+    assert light["color_override"] == "#ff0000"
+    assert (light["active"], light["effect"]) == (False, None)
+
+    core.virtuals.set_active(bird, True)
+    assert (await venue(v2_client))["pad_not_shown_on"] == []
 
 
 @pytest.mark.parametrize("pad_index", [2, -1, 256, "1", None])

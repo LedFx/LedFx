@@ -379,8 +379,10 @@ class Virtual(BaseModel):
         "effect, or null"
     )
     color_override: str | None = Field(
-        description="The colour or gradient of the venue's pad that recolours "
-        "this virtual, or null"
+        description="The colour or gradient that recolours this virtual, from its "
+        "venue's pad or a DMX mapping, or null. A virtual without an effect shows a "
+        "pad's as it is, though it is not active; one that is switched off shows "
+        "nothing (pad_not_shown_on of its venue)"
     )
     dmx_mapped: bool = Field(
         description="Whether a DMX input controls this virtual, itself or by its venue"

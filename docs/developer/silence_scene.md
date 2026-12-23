@@ -98,6 +98,9 @@ That virtual leaves the recovery journal, so it then stays as it was left. Clear
 again in the silence, its light goes dark again. A temporary effect changes nothing
 that comes back.
 
+A colour pad lights no light by itself in the dark. A light without an effect shows
+the pad that is on once the sound is back.
+
 LedFx's pause (`sending_paused` in v2) does the same while "Deactivate to black" is on. A scene's black light
 (`forceblack`) runs a black effect, which sends frames anyway. A light whose effect is
 cleared (`stop`) or that is switched off is given up, for something else to light it.

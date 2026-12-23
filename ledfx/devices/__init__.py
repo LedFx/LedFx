@@ -2042,7 +2042,8 @@ class DeviceManager(RegistryLoader[Device]):
     def keep_dark(self) -> None:
         """Keep the lights that are in use now black until end_dark, whenever
         nothing draws for them. One that stays black by itself needs nothing for
-        that. Called again, it adds those in use since. Loop only."""
+        that. Called again, it adds those in use since. No pad lights one that has
+        no effect meanwhile. Loop only."""
         assert_loop_thread(self._ledfx.loop)
         self._kept_dark = [
             DeviceIdStr(device.id)
@@ -2051,15 +2052,18 @@ class DeviceManager(RegistryLoader[Device]):
         ]
         if self._kept_dark:
             self._black_frames.start()
+        # After that, as the lights which showed a pad are among them.
+        self._ledfx.virtuals.hold_pads_back(True)
 
     def end_dark(self) -> None:
         """Send no more black frames after keep_dark, and turn off the devices
         that nothing uses. Loop only."""
         assert_loop_thread(self._ledfx.loop)
-        if not self._kept_dark:
-            return
+        had_kept_some = bool(self._kept_dark)
         self._forget_dark()
-        self._ledfx.virtuals.check_and_deactivate_devices()
+        self._ledfx.virtuals.hold_pads_back(False)
+        if had_kept_some:
+            self._ledfx.virtuals.check_and_deactivate_devices()
 
     def is_kept_dark(self, device: Device) -> bool:
         """Whether it stays on for black frames, although nothing uses it."""

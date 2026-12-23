@@ -20,7 +20,7 @@ from ledfx.errors import SafeMode
 from ledfx.events import Resource, ResourceChangedEvent
 from ledfx.integrations import IntegrationManager
 from ledfx.integrations.dmx_input import DMXInput, compute_dmx_mapped
-from ledfx.venues import VenueManager
+from ledfx.venues import GridSize, VenueManager
 from ledfx.virtuals import Virtual
 from tests.test_utilities.dmx_mappings import id_at
 from tests.test_utilities.virtuals_core import (
@@ -176,6 +176,28 @@ def test_a_pad_pressed_by_hand_outlives_the_button(core: MagicMock) -> None:
     assert core.venues.active_pad("stage") == 1
 
 
+def test_the_same_pad_pressed_by_hand_outlives_the_button(core: MagicMock) -> None:
+    integration = listening(core, BUTTON)
+    send(integration, RED)
+    core.venues.activate_override("stage", 0)
+    send(integration, bytes(4))
+    assert core.venues.active_pad("stage") == 0
+    assert bird(core).color_override is not None
+
+
+def test_the_button_releases_its_pad_after_a_new_size_moved_it(
+    core: MagicMock,
+) -> None:
+    core.venues.update("stage", resize_to=GridSize(2, 2))
+    integration = listening(core, {**BUTTON, "pad_index": 2})
+    send(integration, RED)
+    core.venues.update("stage", resize_to=GridSize(2, 1))
+    assert core.venues.active_pad("stage") == 1
+    send(integration, bytes(4))
+    assert core.venues.active_pad("stage") is None
+    assert bird(core).color_override is None
+
+
 def test_a_mapping_that_ends_leaves_someone_elses_colour(core: MagicMock) -> None:
     integration = listening(core, COLOR)
     send(integration, RED)
@@ -283,6 +305,7 @@ def test_a_frame_shows_the_live_colour_and_the_wash_wins(core: MagicMock) -> Non
     virtual._ledfx = core
     virtual._followed_color = "#00ff00"
     virtual._color_override = None
+    virtual._dmx_wash = None
     applied: list[str | None] = []
     virtual._apply_color_override_to_effect = lambda: applied.append(
         virtual._color_override
