@@ -8,8 +8,10 @@
 		/** A copy is being made: no second one. */
 		disabled?: boolean;
 		onchoose: (recipe: EffectRecipe) => void;
+		/** To start from nothing. */
+		onblank?: () => void;
 	}
-	let { recipes, disabled = false, onchoose }: Props = $props();
+	let { recipes, disabled = false, onchoose, onblank }: Props = $props();
 
 	/** Said only of one that looks better on some lights than on others. */
 	const SUITS: Record<EffectRecipe['suits'], (() => string) | undefined> = {
@@ -33,4 +35,14 @@
 			{#if suits}<span class="text-xs text-muted-foreground">{suits()}</span>{/if}
 		</button>
 	{/each}
+	{#if onblank}
+		<button
+			type="button"
+			class="grid content-start gap-1 rounded-lg border border-dashed p-3 text-left hover:border-ring"
+			onclick={onblank}
+		>
+			<span class="font-medium">{m.recipe_gallery_blank()}</span>
+			<span class="text-sm">{m.recipe_gallery_blank_about()}</span>
+		</button>
+	{/if}
 </div>

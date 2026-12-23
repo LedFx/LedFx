@@ -1,9 +1,10 @@
-<!-- Changes what one of a person's own effects is made of, on a light. -->
+<!-- Changes what one of a person's own effects is made of, on a light, or makes a new one there. -->
 <script lang="ts">
 	import { untrack, type ComponentProps } from 'svelte';
 	import { messageOf } from '$lib/api/errors';
 	import type { VirtualId } from '$lib/api/types';
 	import { wasAskedFor } from '$lib/builder/asked';
+	import { emptyLook } from '$lib/builder/look';
 	import { lookOn } from '$lib/builder/on-light';
 	import EffectEditor from '$lib/components/builder/effect-editor.svelte';
 	import EmptyState from '$lib/components/empty-state.svelte';
@@ -14,12 +15,19 @@
 	import { useLedFx } from '$lib/state/ledfx.svelte';
 	import NotFoundPage from './not-found-page.svelte';
 
-	let { id, effect: type }: { id: VirtualId; effect: string } = $props();
+	/** effect: none for a new one. */
+	let { id, effect: type }: { id: VirtualId; effect?: string } = $props();
 	const ledfx = useLedFx();
 
 	const light = $derived(ledfx.virtual(id));
 	const saved = $derived(ledfx.savedEffects.find((each) => each.id === type));
-	const looks = $derived(saved && light && lookOn(saved, light, ledfx.effectFields(type)));
+	const looks = $derived.by(() => {
+		if (!type) {
+			const empty = emptyLook(m.effect_editor_new());
+			return { saved: empty, now: empty, own: {} };
+		}
+		return saved && light && lookOn(saved, light, ledfx.effectFields(type));
+	});
 	const nodes = ledfx.api.effectNodes();
 	const asked = untrack(() => wasAskedFor(id, type));
 
@@ -29,7 +37,7 @@
 			Pick<ComponentProps<typeof EffectEditor>, 'light' | 'effect' | 'saved' | 'start' | 'own'>
 		>();
 	$effect.pre(() => {
-		if (opened || !ledfx.loaded || !light || !saved || !looks) return;
+		if (opened || !ledfx.loaded || !light || !looks) return;
 		opened = { light, effect: saved, saved: looks.saved, start: looks.now, own: looks.own };
 	});
 </script>

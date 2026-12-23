@@ -31,8 +31,11 @@ A gradient can also come from a picture: **Take the colours of a picture…**
 ## Make your own effect
 
 1. Press **Make your own**, on any light.
-2. Choose one of the **Ready made** effects. You get your own copy.
+2. Choose a ready-made effect. You get your own copy.
 3. Choose a light and press **Run it**. Change its colours and speed there.
+
+**Blank**, after the ready-made ones, starts without a layer instead: the light shows what
+you add, and **Save** asks for a name.
 
 **Run on a light**, beside the effect on the same page, does that later.
 

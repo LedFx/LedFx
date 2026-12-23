@@ -25,7 +25,7 @@ export class DraftSession {
 	sound = $state<DraftSound>('live');
 
 	#ledfx: Pick<LedFx, 'api' | 'onDraftChanged'>;
-	#effect: string;
+	#effect: string | null;
 	#light: VirtualId | null;
 	#shape: Shape;
 	#wanted!: Definition;
@@ -40,12 +40,12 @@ export class DraftSession {
 	#timer: ReturnType<typeof setInterval>;
 
 	/**
-	 * effect: the saved one that it is to change. light: null for none, until show(). shape: to draw it in
+	 * effect: the saved one that it is to change, or null for a new one. light: null for none, until show(). shape: to draw it in
 	 * meanwhile. The draft begins with the first change.
 	 */
 	constructor(
 		ledfx: Pick<LedFx, 'api' | 'onDraftChanged'>,
-		effect: string,
+		effect: string | null,
 		light: VirtualId | null,
 		shape: Shape
 	) {
@@ -97,7 +97,7 @@ export class DraftSession {
 		if (!isMoved && light) await this.show(light);
 	}
 
-	/** In place of the effect, or as a new one under a name. Gives the light that runs it now. */
+	/** In place of the effect, or as a new one under a name, which one that is new needs. Gives the light that runs it now. */
 	async save(name?: string): Promise<VirtualId | null> {
 		// LedFx can end the draft at any moment. The second time it goes on no light, and is saved.
 		const saved = (await this.#saved(name)) ?? (await this.#saved(name));
@@ -122,7 +122,7 @@ export class DraftSession {
 		// Saving ends it, which is no news.
 		this.#stopHearing?.();
 		try {
-			await api.saveDraft(draft.id, name === undefined ? { effect: this.#effect } : { name });
+			await api.saveDraft(draft.id, name === undefined ? { effect: this.#effect! } : { name });
 			return { light: draft.light };
 		} catch (error) {
 			this.#hear(draft.id);

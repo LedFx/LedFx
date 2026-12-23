@@ -106,6 +106,56 @@ test('change the layers of an effect while its light shows it, and save that', a
 	expect(lostTrack).toEqual([]); // it doesn’t ask for what it ended itself
 });
 
+test('an effect is made from nothing, and nothing is saved before it has a name', async ({
+	page,
+	request
+}) => {
+	const own = async () =>
+		(await read(request, '/api/v2/effects')).filter(
+			({ builtin }: { builtin: boolean }) => !builtin
+		);
+	await page.goto('/#/own-effects');
+	await page.getByRole('button', { name: /^Blank/ }).click();
+	const dialog = page.getByRole('dialog');
+	await dialog.getByRole('combobox', { name: 'Light' }).click();
+	await page.getByRole('option', { name: 'Shelf strip' }).click();
+	await dialog.getByRole('button', { name: 'Start' }).click();
+	await expect(page.getByRole('heading', { name: 'New effect', level: 1 })).toBeVisible();
+	await expect(page.getByText('Shelf strip is dark: no layer shows.')).toBeVisible();
+	const save = page.getByRole('button', { name: 'Save', exact: true });
+	await expect(save).toBeDisabled();
+
+	await page.getByRole('button', { name: 'Add a layer' }).click();
+	await page.getByRole('menuitem', { name: /^Waves/ }).click();
+	const preview = page.getByLabel('Live preview of Shelf strip');
+	await expect.poll(() => colorsIn(preview)).toBeGreaterThan(5);
+	expect(await own()).toHaveLength(1); // the one of every test
+	expect((await light(request, SHELF)).effect?.type).toBe(mine);
+
+	// A reload keeps it, and leaves the light alone.
+	page.on('dialog', (native) => void native.accept());
+	await page.reload();
+	await expect(page.getByText('Your unsaved changes to “New effect” are back.')).toBeVisible();
+	await expect(page.getByText('Not tried out on Shelf strip yet.')).toBeVisible();
+	await page.getByRole('button', { name: 'Show it on Shelf strip' }).click();
+	await expect(page.getByText('Shelf strip is trying this out')).toBeVisible();
+
+	await save.click();
+	const name = page.getByRole('dialog').getByRole('textbox', { name: 'Name' });
+	await expect(name).toHaveValue('New effect');
+	await name.fill('Ripples');
+	await name.press('Enter');
+	await expect(page).toHaveURL(new RegExp(`lights/${SHELF}`));
+	const made = (await own()).find(({ name }: { name: string }) => name === 'Ripples');
+	expect(Object.keys(await saved(request, made.id))).toContain('waves');
+	await expect.poll(async () => (await light(request, SHELF)).effect?.type).toBe(made.id);
+
+	// The next one starts from nothing again.
+	await page.goto(`/#/effect-editor/${SHELF}`);
+	await expect(page.getByText('There are no layers.')).toBeVisible();
+	await expect(page.getByText('are back.')).toBeHidden();
+});
+
 test('a setting follows the sound, or a formula that LedFx checks', async ({ page, request }) => {
 	await open(page);
 	await page.getByRole('button', { name: 'Follow, for Speed' }).click();

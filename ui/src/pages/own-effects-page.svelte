@@ -2,7 +2,7 @@
 <script lang="ts">
 	import type { ComponentProps } from 'svelte';
 	import { messageOf } from '$lib/api/errors';
-	import type { EffectRecipe, SavedEffect as Saved, VirtualId } from '$lib/api/types';
+	import type { EffectRecipe, VirtualId } from '$lib/api/types';
 	import { askFor } from '$lib/builder/asked';
 	import RecipeGallery from '$lib/components/recipe-gallery.svelte';
 	import ErrorText from '$lib/components/error-text.svelte';
@@ -40,19 +40,14 @@
 		};
 		asking = true;
 	}
-	/** On the light whose page led here, or on one that is asked for. */
-	function change({ id: effect, name }: Saved) {
+	/** On the light whose page led here, or on one that is asked for. Without an effect: a new one. */
+	function edit(effect: string | undefined, title: string, action: string) {
 		const choose = async (id: VirtualId) => {
 			askFor(id, effect);
 			goTo({ name: 'effect-editor', id, effect });
 		};
 		if (light) return void choose(light.id);
-		question = {
-			title: m.own_effects_change_title({ name }),
-			description: m.own_effects_change_about(),
-			action: m.action_change(),
-			choose
-		};
+		question = { title, description: m.own_effects_change_about(), action, choose };
 		asking = true;
 	}
 
@@ -93,7 +88,8 @@
 								m.own_effects_run_title({ name: effect.name }),
 								m.own_effects_run_about()
 							)}
-						onchange={() => change(effect)}
+						onchange={() =>
+							edit(effect.id, m.own_effects_change_title({ name: effect.name }), m.action_change())}
 					/>
 				</li>
 			{/each}
@@ -105,7 +101,14 @@
 	<h2 id="ready" class="mb-2 font-semibold">{m.own_effects_recipes()}</h2>
 	{#await recipes then ready}
 		<!-- Until what is saved has been read, a free name can't be told. -->
-		<RecipeGallery recipes={ready} disabled={copying || !ledfx.loaded} onchoose={choose} />
+		<RecipeGallery
+			recipes={ready}
+			disabled={copying || !ledfx.loaded}
+			onchoose={choose}
+			onblank={ledfx.virtuals.length > 0
+				? () => edit(undefined, m.own_effects_blank_title(), m.own_effects_blank_action())
+				: undefined}
+		/>
 	{:catch error}
 		<ErrorText message={messageOf(error)} />
 	{/await}

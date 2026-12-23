@@ -24,6 +24,7 @@ test.each<Route>([
 	{ name: 'hub', id: 'hub_1' as HubId },
 	{ name: 'own-effects' },
 	{ name: 'own-effects', id: 'vrt_1' as never },
+	{ name: 'effect-editor', id: 'vrt_1' as VirtualId },
 	{ name: 'effect-editor', id: 'vrt_1' as VirtualId, effect: 'eff_1' },
 	{ name: 'add-device' },
 	{ name: 'integration', id: 'int_1' as IntegrationId },
@@ -72,7 +73,7 @@ test.each([
 	'#/nothing',
 	'#/devices/x/y',
 	'#/scenes/x',
-	'#/effect-editor/vrt_1',
+	'#/effect-editor',
 	'#/effect-editor/vrt_1/'
 ])('%s is not found', (hash) => {
 	expect(parseRoute(hash)).toEqual({ name: 'not-found' });

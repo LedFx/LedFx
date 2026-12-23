@@ -18,7 +18,8 @@ export type Route =
 	| { name: 'light-settings'; id: VirtualId }
 	| { name: 'light-layout'; id: VirtualId }
 	| { name: 'own-effects'; id?: VirtualId }
-	| { name: 'effect-editor'; id: VirtualId; effect: string }
+	/** Without an effect: a new one. */
+	| { name: 'effect-editor'; id: VirtualId; effect?: string }
 	| { name: 'scenes' }
 	| { name: 'playlist'; id: PlaylistId }
 	| { name: 'venues' }
@@ -54,6 +55,7 @@ const ROUTES: { name: Address['name']; section: string; params?: (typeof PARAMS)
 	{ name: 'light-layout', section: 'light-layout', params: ['id'] },
 	{ name: 'own-effects', section: 'own-effects' },
 	{ name: 'own-effects', section: 'own-effects', params: ['id'] },
+	{ name: 'effect-editor', section: 'effect-editor', params: ['id'] },
 	{ name: 'effect-editor', section: 'effect-editor', params: ['id', 'effect'] },
 	{ name: 'scenes', section: 'scenes' },
 	{ name: 'playlist', section: 'playlists', params: ['id'] },

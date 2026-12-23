@@ -45,15 +45,15 @@
 		/** While it is being saved, as what changes then would be lost. */
 		busy?: boolean;
 		/** Whether it is saved, in words. */
-		status: string;
+		status?: string;
 		/** What there is to know or to decide about the saved one. */
 		notice?: Snippet;
 		canSave: boolean;
 		/** Whether there is anything to save in place of the saved one. */
 		canReplace: boolean;
 		onsave: () => void;
-		/** As a new effect. */
-		onsaveas: () => void;
+		/** As a new effect, unless it is one. */
+		onsaveas?: () => void;
 		back: { to: string; label: string };
 	}
 	let {
@@ -297,9 +297,11 @@
 		>
 			<RedoIcon /><span class="hidden md:inline">{m.editor_layout_redo()}</span>
 		</Button>
-		<Button variant="outline" class="h-10 md:h-9" disabled={!canSave} onclick={onsaveas}>
-			{m.editor_layout_save_as()}
-		</Button>
+		{#if onsaveas}
+			<Button variant="outline" class="h-10 md:h-9" disabled={!canSave} onclick={onsaveas}>
+				{m.editor_layout_save_as()}
+			</Button>
+		{/if}
 		<Button class="h-10 md:h-9" disabled={!canSave || !canReplace} onclick={onsave}>
 			{m.action_save()}
 		</Button>
