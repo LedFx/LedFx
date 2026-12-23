@@ -13,6 +13,7 @@ from lifx.protocol import packets
 from lifx.protocol.protocol_types import DeviceService
 
 from ledfx.errors import Unavailable
+from ledfx.finding import NETWORK_NOT_SEARCHED
 from ledfx.udp_search import OnAnswer, Question
 from tests.test_utilities.fake_mdns import Advertised, FakeMdns
 
@@ -67,7 +68,9 @@ class FakeLifxNetwork:
         ) -> None:
             if network.broadcast_error is not None:
                 error = network.broadcast_error
-                raise Unavailable("Searching the network", str(error)) from error
+                raise Unavailable(
+                    "Searching the network", str(error), told=NETWORK_NOT_SEARCHED
+                ) from error
             network.broadcasts.append((str(question.to), question.port))
             await network._mdns_has_answered()
             async with asyncio.timeout(seconds):

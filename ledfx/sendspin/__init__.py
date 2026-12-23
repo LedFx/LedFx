@@ -14,6 +14,7 @@ import logging
 import sys
 
 from ledfx.errors import Unavailable
+from ledfx.messages import Message
 
 _LOGGER = logging.getLogger(__name__)
 __all__: list[str] = []
@@ -40,4 +41,7 @@ else:
 def ensure_sendspin_available() -> None:
     """Raise Unavailable when this LedFx can't use Sendspin."""
     if not SENDSPIN_AVAILABLE:
-        raise Unavailable("Sendspin")
+        raise Unavailable(
+            "Sendspin",
+            told=Message("sendspin_not_available", "This LedFx can't use Sendspin."),
+        )

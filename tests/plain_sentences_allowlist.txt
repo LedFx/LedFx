@@ -1,3 +1,2 @@
 # Sentences for people without a key, by file. See test_messages.py.
 ledfx/errors.py:reason:4
-ledfx/errors.py:refusal:1

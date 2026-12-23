@@ -9,6 +9,7 @@ import pytest
 from zeroconf.asyncio import AsyncServiceInfo
 
 from ledfx.errors import Unavailable
+from ledfx.finding import NETWORK_NOT_SEARCHED
 from ledfx.mdns import Mdns
 from ledfx.mqtt_discovery import (
     BROKER_SERVICE,
@@ -116,7 +117,9 @@ async def test_it_ends_once_both_searches_have(monkeypatch: pytest.MonkeyPatch) 
         on_found: Callable[[AsyncServiceInfo], Awaitable[None]],
     ) -> None:
         if service_type == BROKER_SERVICE:
-            raise Unavailable("Searching the network", "no network")
+            raise Unavailable(
+                "Searching the network", "no network", told=NETWORK_NOT_SEARCHED
+            )
         await asyncio.sleep(0.01)
         ended.append(service_type)
 

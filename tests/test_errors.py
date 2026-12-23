@@ -54,13 +54,6 @@ PING_NOT_ALLOWED = Message("ping_not_allowed", "LedFx may not ping.")
         ),
         (Conflict("Preset 'x' is built in"), 409, "conflict", "Preset 'x' is built in"),
         (Invalid("bad value"), 422, "validation", "bad value"),
-        (Unavailable("Spotify"), 503, "unavailable", "Spotify is not available"),
-        (
-            Unavailable("mDNS", "Network is unreachable"),
-            503,
-            "unavailable",
-            "mDNS is not available: Network is unreachable",
-        ),
     ],
 )
 def test_error_status_problem_and_detail(
@@ -137,8 +130,7 @@ def _pickled(error: LedFxError) -> LedFxError:
     [
         NotFound("Virtual", "dj bird"),
         NotFound("Virtual", "a", "b"),
-        Unavailable("Spotify"),
-        Unavailable("mDNS", "Network is unreachable"),
+        Unavailable("Ping", told=PING_NOT_ALLOWED),
         Unavailable("Ping", "not allowed", told=PING_NOT_ALLOWED),
         SafeMode("bad json"),
         NameInUse("preset", "calm", "Calm", loc=NAME_IN_BODY),

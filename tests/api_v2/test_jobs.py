@@ -17,6 +17,7 @@ from ledfx.api.v2.models.jobs import WaitingFor as ShownStep
 from ledfx.configuration.fields import JobId
 from ledfx.errors import NotFound, Unavailable
 from ledfx.events import Events, Resource
+from ledfx.finding import NETWORK_NOT_SEARCHED
 from ledfx.messages import Message
 from ledfx.pairing import Paired, WaitingFor
 from ledfx.wled_discovery import FoundWLED
@@ -134,12 +135,13 @@ async def test_who_listens_hears_of_each_change_of_a_job(
 
 
 async def test_a_failed_job_says_why() -> None:
-    job = Jobs().start("discover-wled", fail(Unavailable("mDNS", "no network")))
+    error = Unavailable("mDNS", "no network", told=NETWORK_NOT_SEARCHED)
+    job = Jobs().start("discover-wled", fail(error))
     await has_ended(job)
     assert job.status == "failed"
     assert job.problem is not None
     assert job.problem.type == "urn:ledfx:problem:unavailable"
-    assert job.problem.detail == "mDNS is not available: no network"
+    assert job.problem.detail == str(NETWORK_NOT_SEARCHED)
 
 
 async def test_a_job_that_crashes_is_logged_but_does_not_tell_the_client(

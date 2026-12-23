@@ -336,12 +336,12 @@ class Unavailable(LedFxError):
     title: ClassVar[str] = "Unavailable"
 
     def __init__(
-        self, feature: str, reason: str | None = None, *, told: Message | None = None
+        self, feature: str, reason: str | None = None, *, told: Message
     ) -> None:
         english = f"{feature} is not available"
         if reason is not None:
             english = f"{english}: {reason}"
-        super().__init__(english if told is None else told, with_ids=english)
+        super().__init__(told, with_ids=english)
         self.feature = feature
         self.reason = reason
 

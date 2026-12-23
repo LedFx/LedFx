@@ -69,7 +69,14 @@ def _validation_error() -> ValidationError:
         ),
         (Conflict("Preset is built in"), 409, "conflict", "Preset is built in"),
         (Invalid("Bad segment"), 422, "validation", "Bad segment"),
-        (Unavailable("sendspin"), 503, "unavailable", Unavailable("sendspin").detail),
+        (
+            Unavailable(
+                "Ping", told=Message("ping_not_allowed", "LedFx may not ping.")
+            ),
+            503,
+            "unavailable",
+            "LedFx may not ping.",
+        ),
         (
             SafeMode("config.json is invalid"),
             409,
