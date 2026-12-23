@@ -780,7 +780,8 @@ async def _duplicate(client: Client, path: str, name: str) -> dict[str, object]:
     resp = await client.post(f"{path}/duplicate", json={"name": name})
     assert resp.status == 201, await resp.text()
     copy: dict[str, object] = await resp.json()
-    assert await (await client.get(f"{V}/{copy['id']}")).json() == copy
+    assert resp.headers["Location"] == f"{V}/{copy['id']}"
+    assert await (await client.get(resp.headers["Location"])).json() == copy
     return copy
 
 
