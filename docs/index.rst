@@ -22,7 +22,6 @@
    /howto/soundswitch_dmx
    /howto/wled_sound_effects
    /settings/general
-   /guide/classic_page
 
 .. toctree::
    :maxdepth: 2

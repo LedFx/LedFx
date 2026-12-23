@@ -262,7 +262,7 @@ part after `#`.
 - It registered a service worker. The two here take its place, drop its caches, fetch the page again and remove themselves.
 - LedFx 2 didn't say how long a browser may keep the page, so some show it for days from their cache. When that asks for a script that is gone, LedFx
   answers with one that reloads (`ledfx/web_page.py`). Only where the browser kept the scripts too, and there is no service worker because the address
-  is neither `localhost` nor HTTPS, the old page stays until somebody reloads it.
+  is neither `localhost` nor HTTPS, that page stays until somebody reloads it.
 
 **The source lives in LedFx, in `ui/`.** An API change and its UI change are then one pull request, and LedFx's CI runs the checks of this folder (the job "Web UI"). Two repositories need a UI release, a
 bundling PR and a backend PR, in that order. The [test bed](../../testbed/README.md) is beside it in `testbed/`, not in here: most of it tests LedFx.

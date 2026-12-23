@@ -4,8 +4,8 @@ LedFx is a program on a computer in your home. You use it in a browser. On the
 computer it runs on, the address is <http://localhost:8888>. From a phone or another
 computer, put the IP address of that computer in place of `localhost`.
 
-This guide is about the page that comes with LedFx 3.0.0. If yours looks different, see
-[The classic page](classic_page.md).
+This guide is about the page that comes with LedFx 3.0.0. If yours looks different, it is
+the page of LedFx 2: [update LedFx](../installing.md), then reload the page (F5).
 
 The **Lights** page starts with four steps, and ticks each one when it is done:
 
