@@ -14,6 +14,7 @@ from collections.abc import Generator, Iterator
 from pathlib import Path
 from typing import TYPE_CHECKING
 from unittest.mock import AsyncMock
+from weakref import WeakSet
 
 import pytest
 import requests
@@ -22,6 +23,7 @@ from lifx_emulator.devices import DeviceManager
 from lifx_emulator.factories import create_device
 from lifx_emulator.repositories import DeviceRepository
 
+from ledfx.effects import Effect
 from ledfx.http_manager import forget_finished_apps
 from ledfx.loop_thread import raise_off_the_loop
 from tests.test_definitions.audio_configs import get_ledfx_audio_configs
@@ -38,6 +40,8 @@ from tests.test_utilities.test_utils import TEST_CONFIG_DIR, APITestCase
 
 if TYPE_CHECKING:
     from xdist.workermanage import WorkerController
+
+    from ledfx.virtuals import Virtual
 
 # Every v2 response is checked against its declared type and status. Set
 # before the LedFx subprocess starts, so the live server checks too.
@@ -331,6 +335,24 @@ def leaves_nothing_drawing() -> Iterator[None]:
         thread.join(max(0, give_up_at - time.monotonic()))
     if still_there := sorted(thread.name for thread in left if thread.is_alive()):
         pytest.fail(f"The test left threads that draw: {still_there}", pytrace=False)
+
+
+@pytest.fixture(autouse=True)
+def leaves_no_effect_on(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    """Switches off the effects that a test leaves on. Else each does so itself when
+    it is garbage, and logs it in the middle of a later test."""
+    switched_on: WeakSet[Effect] = WeakSet()
+    activate = Effect.activate
+
+    def activate_and_note(effect: Effect, virtual: "Virtual") -> None:
+        activate(effect, virtual)
+        switched_on.add(effect)
+
+    monkeypatch.setattr(Effect, "activate", activate_and_note)
+    yield
+    for effect in list(switched_on):
+        if effect.is_active:
+            effect._deactivate()
 
 
 @pytest.fixture(autouse=True)
