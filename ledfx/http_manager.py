@@ -8,7 +8,7 @@ from pathlib import Path
 from aiohttp import web, web_app
 
 from ledfx.api import RestApi
-from ledfx.api.origin_policy import origin_middleware
+from ledfx.api.origin_policy import TrustedProxy, origin_middleware
 from ledfx.api.v2 import mount_v2
 from ledfx.web_pages import add_web_pages
 
@@ -44,12 +44,12 @@ def forget_finished_apps() -> None:
 
 
 class HttpServer:
-    def __init__(self, ledfx, host, port, port_s):
+    def __init__(self, ledfx, host, port, port_s, proxy: TrustedProxy | None = None):
         """Initialize the HTTP server"""
 
         self.app = web.Application(
             client_max_size=5 * 1024 * 1024,  # 5 MB
-            middlewares=[origin_middleware(ledfx, listens_on=host)],
+            middlewares=[origin_middleware(ledfx, listens_on=host, proxy=proxy)],
         )
         self.api = RestApi(ledfx)
 
@@ -59,6 +59,7 @@ class HttpServer:
         self.host = host
         self.port = port
         self.port_s = port_s
+        self.proxy = proxy
         # Set by start(); None until then, so a stop before it has nothing
         # to clean up (#2260).
         self.runner: web.AppRunner | None = None
@@ -83,7 +84,13 @@ class HttpServer:
                 ssl_context.load_cert_chain(*ssl_certs)
                 await self.start_tcpsite(runner, ssl_context)
         except OSError as error:
-            await self.handle_start_error(error)
+            await self.handle_start_error(error, self.port)
+            return
+        if self.proxy is not None:
+            try:
+                await self.start_proxy_site(runner, self.proxy)
+            except OSError as error:
+                await self.handle_start_error(error, self.proxy.port)
 
     async def start_tcpsite(
         self, runner: web.AppRunner, ssl_context: ssl.SSLContext | None = None
@@ -110,16 +117,23 @@ class HttpServer:
         self.base_url = f"{scheme}://{shown}:{port}"
         _LOGGER.info("Started webinterface at %s", self.base_url)
 
-    async def handle_start_error(self, error: OSError) -> None:
+    async def start_proxy_site(
+        self, runner: web.AppRunner, proxy: TrustedProxy
+    ) -> None:
+        every_address = "::" if ":" in proxy.address else "0.0.0.0"
+        await web.TCPSite(runner, every_address, proxy.port).start()
+        _LOGGER.info("Port %s is for the proxy at %s", proxy.port, proxy.address)
+
+    async def handle_start_error(self, error: OSError, port: int) -> None:
         _LOGGER.error(
             "Shutting down - Failed to create HTTP server at port %d: %s.",
-            self.port,
+            port,
             error,
         )
         _LOGGER.error("Is LedFx Already Running? If not, try a different port.")
         if self._ledfx.icon is not None and self._ledfx.icon.HAS_NOTIFICATION:
             self._ledfx.icon.notify(
-                f"Failed to start: something is running on port {self.port}\nIs LedFx already running?"
+                f"Failed to start: something is running on port {port}\nIs LedFx already running?"
             )
         await asyncio.sleep(2)  # the notification shows until LedFx stops
         self._ledfx.stop(1)

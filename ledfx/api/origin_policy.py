@@ -8,7 +8,7 @@ or an entry in the ``allowed_hosts`` core config key. Any other name gets a
 403. This covers clients without browser headers too: over plain HTTP to a LAN
 address, browsers send no Sec-Fetch-* headers and no Origin on same-origin
 GETs, so a page served from a name that resolves to LedFx cannot be told apart
-from a script.
+from a script. Only what comes through a TrustedProxy may have any name.
 
 Requests that carry an Origin are accepted when the origin is the server
 itself, a host on the local network, one of the hosted LedFx frontends, or
@@ -23,6 +23,7 @@ import logging
 import socket
 import threading
 from collections.abc import Callable
+from dataclasses import dataclass
 from urllib.parse import urlsplit
 
 from aiohttp import hdrs, web
@@ -234,7 +235,24 @@ def _report(key: str, message: str, origin: str) -> None:
         _LOGGER.warning(message, origin)
 
 
-def origin_middleware(ledfx, listens_on: str = ""):
+@dataclass(frozen=True)
+class TrustedProxy:
+    """A server with a login of its own, such as Home Assistant, that shows
+    LedFx's page to whoever is logged in there. People reach it by names that
+    LedFx can't know, so the Host header isn't checked on the port it uses. In
+    exchange nobody else is served there. The origin check stays."""
+
+    address: str  # as Python's ipaddress writes it, like that of a client
+    port: int  # LedFx's port that only the proxy uses
+
+    def owns_port_of(self, request: web.Request) -> bool:
+        transport = request.transport
+        # None once the client has gone: checked like any other, then.
+        name = transport.get_extra_info("sockname") if transport else None
+        return name is not None and name[1] == self.port
+
+
+def origin_middleware(ledfx, listens_on: str = "", proxy: TrustedProxy | None = None):
     """Build the middleware; it reads the LedFx config on every request.
 
     ``listens_on`` is the host that the server binds. It is LedFx's own name even
@@ -248,13 +266,25 @@ def origin_middleware(ledfx, listens_on: str = ""):
         fetch_site = headers.get("Sec-Fetch-Site")
         config = ledfx.config
 
-        # Checked for every request: over plain HTTP a browser sends neither
-        # Origin nor Sec-Fetch-Site on a same-origin GET.
+        through_proxy = proxy is not None and proxy.owns_port_of(request)
+        if through_proxy and request.remote != proxy.address:
+            return _forbidden(
+                request,
+                Message(
+                    "port_only_for_trusted_proxy",
+                    "Only the trusted proxy may use this port",
+                ),
+            )
+
+        # Checked for every other request: over plain HTTP a browser sends
+        # neither Origin nor Sec-Fetch-Site on a same-origin GET.
         own_names = machine_names.known | {
             _host_name(listens_on),
             _host_name(config.host or ""),
         }
-        if not is_host_allowed(request.host, config.allowed_hosts, own_names):
+        if not through_proxy and not is_host_allowed(
+            request.host, config.allowed_hosts, own_names
+        ):
             name = _host_name(request.host) or request.host
             _report(
                 f"host {name}",

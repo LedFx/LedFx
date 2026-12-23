@@ -154,6 +154,26 @@ or send them with `PUT /api/config`; changes apply to the next request. `"*"` tu
 
 A name in `allowed_hosts` also counts as LedFx's own origin, so a page opened through it needs no `allowed_origins` entry.
 
+#### 7) One Proxy Can Have a Port of Its Own
+
+LedFx has no login. Whoever can open its port can use all of it.
+
+A server such as Home Assistant checks people itself, and then shows them LedFx's page, under names that LedFx can't know. For such a server, start LedFx with both of these:
+
+```shell
+ledfx --trusted-proxy 192.0.2.2 --proxy-port 8099
+```
+
+LedFx then opens the second port, 8099 here, beside its usual one:
+
+- **Who may use it:** only the computer with the address after `--trusted-proxy`. Everybody else gets a `403`.
+- **What is different there:** LedFx doesn't check the `Host` header, so people can reach the proxy by any name. It still checks the `Origin`, so the proxy must pass on the browser's `Host` as it is.
+- **What stays the same:** everything on LedFx's usual port, with the check of the host name.
+
+This is for one proxy that asks people to log in. LedFx relies on it: whoever the proxy lets through can use all of LedFx. Don't use it for a proxy without a login; add the name to `allowed_hosts` instead.
+
+LedFx doesn't start with only one of the two options, with a name in place of an IP address, or with an address that stands for more than one computer, such as `0.0.0.0/0`. With `127.0.0.1`, every program on LedFx's computer counts as the proxy.
+
 ### User Impact (What Users May Notice)
 
 - If you previously called image/GIF helper APIs with an absolute local path (like `/home/user/...` or `C:\...`) and that path is not inside LedFx's allowed directories, it will now be rejected. This is intentional, because the older behavior could be used for arbitrary file access.

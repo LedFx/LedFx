@@ -10,6 +10,7 @@ When launching LedFx from the command line, or by editing properties of a deskto
 - `-p, --port <port>`: Specify the web interface port (HTTP). Default 8888
 - `-p_s, --port_secure <port>`: Specify the web interface port (HTTPS). Default 8443 SSL certs must be present in the ledfx config directory
 - `--host <address>`: Specify the address to host the LedFx web interface. Default localhost, 127.0.0.1
+- `--trusted-proxy <IP address>` and `--proxy-port <port>`: Open a second port, only for one proxy that asks people to log in, such as Home Assistant. LedFx has no login itself: read [Security](security.md) first.
 - `--tray`: Force LedFx system tray icon.
 - `--no-tray`: Force no LedFx system tray icon.
 - `--offline`: Send no crash reports, don't check for updates and don't look for devices, whatever the settings say. A search that you start yourself still works.

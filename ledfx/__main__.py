@@ -10,6 +10,7 @@ WARNING WARNING WARNING WARNING WARNING WARNING WARNING WARNING WARNING
 """
 
 import argparse
+import ipaddress
 import logging
 import os
 import sys
@@ -24,6 +25,7 @@ except ImportError:
     have_psutil = False
 
 import ledfx.configuration.paths as config_helpers
+from ledfx.api.origin_policy import TrustedProxy
 from ledfx.consts import PROJECT_VERSION
 from ledfx.core import LedFxCore
 from ledfx.log_formatter import LogFormatter
@@ -144,6 +146,22 @@ def parse_args():
         default=None,
         type=str,
     )
+    parser.add_argument(
+        "--trusted-proxy",
+        dest="trusted_proxy",
+        metavar="ADDRESS",
+        help="IP address of a server with a login of its own that shows LedFx's page, such as Home Assistant. It needs --proxy-port",
+        default=None,
+        type=_address_of_one_computer,
+    )
+    parser.add_argument(
+        "--proxy-port",
+        dest="proxy_port",
+        metavar="PORT",
+        help="A second port, only for the trusted proxy: people may reach it by any name",
+        default=None,
+        type=int,
+    )
 
     group = parser.add_mutually_exclusive_group()
 
@@ -239,7 +257,23 @@ def parse_args():
         help="Start Ledfx with all virtuals paused",
     )
 
-    return parser.parse_args()
+    args = parser.parse_args()
+    if (args.trusted_proxy is None) != (args.proxy_port is None):
+        parser.error("--trusted-proxy and --proxy-port need each other")
+    return args
+
+
+def _address_of_one_computer(value: str) -> str:
+    """The IP address, written as LedFx has that of a client, to compare the two."""
+    try:
+        address = ipaddress.ip_address(value)
+    except ValueError:
+        raise argparse.ArgumentTypeError(
+            f"{value} is not an IP address of one computer"
+        ) from None
+    if address.is_unspecified or address.is_multicast or value == "255.255.255.255":
+        raise argparse.ArgumentTypeError(f"{value} stands for more than one computer")
+    return str(address)
 
 
 def _dump_document(document: object, path: str, *, sort_keys: bool = True) -> None:
@@ -371,6 +405,9 @@ def entry_point(icon=None):
         icon.visible = True
 
     crash_reports = None if args.crash_reports is None else args.crash_reports == "yes"
+    proxy = None
+    if args.trusted_proxy is not None:
+        proxy = TrustedProxy(args.trusted_proxy, args.proxy_port)
     exit_code = 4
     while exit_code == 4:
         _LOGGER.info("LedFx Core is initializing")
@@ -386,6 +423,7 @@ def entry_point(icon=None):
             clear_effects=args.clear_effects,
             offline_mode=args.offline_mode,
             crash_reports=crash_reports,
+            proxy=proxy,
         )
         # A client can change the answer before it restarts LedFx.
         crash_reports = None

@@ -13,6 +13,7 @@ from typing import ClassVar
 
 from audio_hotplug import create_monitor
 
+from ledfx.api.origin_policy import TrustedProxy
 from ledfx.api.schema import schema_models
 from ledfx.assets import Assets, AssetWork
 from ledfx.audio_service import AudioService
@@ -140,6 +141,7 @@ class LedFxCore:
         clear_effects=False,
         offline_mode=False,
         crash_reports: bool | None = None,
+        proxy: TrustedProxy | None = None,
     ):
         """crash_reports is the answer of --crash-reports, which is stored; None
         leaves the stored one."""
@@ -216,7 +218,11 @@ class LedFxCore:
             self.handle_base_configuration_update, Event.BASE_CONFIG_UPDATE
         )
         self.http = HttpServer(
-            ledfx=self, host=self.host, port=self.port, port_s=self.port_s
+            ledfx=self,
+            host=self.host,
+            port=self.port,
+            port_s=self.port_s,
+            proxy=proxy,
         )
 
         self.exit_code = None

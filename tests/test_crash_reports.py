@@ -309,10 +309,17 @@ def make_core(
     monkeypatch.setattr("ledfx.core.HttpServer", MagicMock())
     cores: list[LedFxCore] = []
 
-    def make(stored: dict[str, object] | None = None, **kwargs: bool) -> LedFxCore:
+    def make(
+        stored: dict[str, object] | None = None,
+        *,
+        offline_mode: bool = False,
+        crash_reports: bool | None = None,
+    ) -> LedFxCore:
         if stored is not None:
             (tmp_path / "config.json").write_text(json.dumps(stored))
-        core = LedFxCore(str(tmp_path), **kwargs)
+        core = LedFxCore(
+            str(tmp_path), offline_mode=offline_mode, crash_reports=crash_reports
+        )
         cores.append(core)
         return core
 

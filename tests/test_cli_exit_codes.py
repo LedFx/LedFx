@@ -45,6 +45,8 @@ def cli_args(monkeypatch: pytest.MonkeyPatch) -> argparse.Namespace:
         dump_openapi=None,
         loglevel=0,
         crash_reports=None,
+        trusted_proxy=None,
+        proxy_port=None,
         sentry_test=False,
         tray=False,
         no_tray=True,
