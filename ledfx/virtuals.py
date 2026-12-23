@@ -212,7 +212,7 @@ def _streamed_to(virtual: "Virtual") -> Conflict:
     )
 
 
-def _flash(params: OneshotParams) -> Flash:
+def new_flash(params: OneshotParams) -> Flash:
     """The Flash oneshot for params."""
     return Flash(
         parse_color(params.color),
@@ -4921,7 +4921,7 @@ class VirtualManager:
         assert_loop_thread(self._ledfx.loop)
         if virtual_id is None:
             for virtual in self.values():
-                virtual.add_oneshot(_flash(params))
+                virtual.add_oneshot(new_flash(params))
             self.ask_for_light()
             return
         virtual = self.get_or_raise(virtual_id)
@@ -4932,7 +4932,7 @@ class VirtualManager:
                 ),
                 with_ids=f"Virtual {virtual_id} is not active",
             )
-        if virtual.add_oneshot(_flash(params)) is False:
+        if virtual.add_oneshot(new_flash(params)) is False:
             raise Conflict(
                 Message(
                     "too_many_flashes",

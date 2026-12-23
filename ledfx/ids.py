@@ -41,6 +41,7 @@ class IdKind(StrEnum):
     QLC_LISTENER = "lst"
     SAVED_EFFECT = "eff"
     DRAFT = "drf"
+    FLASH = "fls"
 
 
 def id_pattern(kind: IdKind) -> str:

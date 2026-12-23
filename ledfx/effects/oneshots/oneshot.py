@@ -1,3 +1,4 @@
+import threading
 import timeit
 from abc import ABC, abstractmethod
 
@@ -67,14 +68,42 @@ class Flash(Oneshot):
         self._hold_end = self._ramp + self._hold
         self._fade_end = self._ramp + self._hold + self._fade
         self._weight = 0.0
-        self._total_time = self._fade_end
+        # The drawing thread moves it on, the event loop prolongs it.
+        self._lock = threading.Lock()
 
     def init(self):
         return
 
     def update(self):
+        with self._lock:
+            self._move_on()
+
+    @property
+    def ends_in(self) -> float:
+        """How many seconds it still runs, the fade included."""
+        return max(0.0, self._start + self._fade_end - timeit.default_timer())
+
+    def hold_from_now(self, hold: float) -> bool:
+        """Show it in full for hold ms from now, then fade it out, also while it
+        fades out already. Its ramp still goes to the end. False if it has ended."""
+        with self._lock:
+            self._move_on()
+            if not self._active:
+                return False
+            passed = timeit.default_timer() - self._start
+            self._hold_end = max(self._ramp, passed + hold / 1000.0)
+            self._fade_end = self._hold_end + self._fade
+            return True
+
+    def end(self) -> None:
+        """At once, without its fade."""
+        with self._lock:
+            self._active = False
+
+    def _move_on(self) -> None:
+        """Bring it to now. Call with the lock held."""
         passed = timeit.default_timer() - self._start
-        if passed <= self._ramp:
+        if passed < self._ramp:
             self._weight = passed / self._ramp
         elif passed <= self._hold_end:
             self._weight = 1.0

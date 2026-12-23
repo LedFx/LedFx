@@ -46,6 +46,7 @@ from ledfx.events import (
     Resource,
     ResourceChangedEvent,
 )
+from ledfx.flashes import Flashes
 from ledfx.found import FoundList, announced_by_devices
 from ledfx.frame_times import FrameTimer
 from ledfx.http_manager import HttpServer
@@ -659,6 +660,7 @@ class LedFxCore:
         self.pictures = PictureLibrary(self)
         self.saved_effects = SavedEffects(self)
         self.drafts = Drafts(self)
+        self.flashes = Flashes(self)
         # Generated on the loop, the settings schemas held up the first GET
         # /api/schema. Pydantic builds a model on first use; a build here and
         # one on the loop at the same moment is a case it allows for.
