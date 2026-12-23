@@ -29,7 +29,7 @@ export const CHANGES = {
 	dismissUpdateReport: ['report'],
 	duplicateLight: ['lights'],
 	ignoreOffer: ['onNetwork'],
-	pairHub: ['hubs', 'lights'],
+	pair: ['hubs', 'lights'],
 	pressPad: ['venues'],
 	releasePads: ['venues'],
 	removeDevice: ['lights'],

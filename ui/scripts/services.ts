@@ -161,3 +161,54 @@ export function startDesk(universe: number) {
 		}
 	};
 }
+
+/**
+ * A Nanoleaf with three panels, as https://forum.nanoleaf.me/docs describes its Open API. It lets
+ * somebody in only for a while after its power button was held.
+ * host: an address on loopback.
+ */
+export async function startNanoleaf(host: string) {
+	const PORT = 16_021;
+	const TOKEN = 'given-by-the-stand-in';
+	let isOpen = false;
+	let isStreaming = false;
+	const positionData = [0, 1, 2].map((i) => ({ panelId: 11 + i, x: i * 100, y: 0, o: 0 }));
+	const info = {
+		name: 'Canvas ADF9',
+		serialNo: 'S19124C0001',
+		manufacturer: 'Nanoleaf',
+		firmwareVersion: '9.2.4',
+		model: 'NL29',
+		state: { on: { value: true } },
+		panelLayout: { layout: { numPanels: 3, sideLength: 100, positionData } }
+	};
+	const server = createHttpServer((incoming, response) => {
+		incoming.resume();
+		const reply = (status: number, json?: unknown) => {
+			response.writeHead(status, { 'content-type': 'application/json' });
+			response.end(json === undefined ? undefined : JSON.stringify(json));
+		};
+		const path = incoming.url!.replace(/\/$/, '');
+		if (path === '/api/v1/new') return isOpen ? reply(200, { auth_token: TOKEN }) : reply(403);
+		const [, what] = path.split(`/api/v1/${TOKEN}`);
+		if (what === undefined) return reply(401);
+		if (incoming.method === 'PUT') {
+			isStreaming ||= what === '/effects';
+			return reply(204);
+		}
+		if (what === '') return reply(200, info);
+		if (what === '/state/on') return reply(200, info.state.on);
+		if (what === '/effects/select') return reply(200, isStreaming ? '*ExtControl*' : '*Solid*');
+		reply(404);
+	});
+	await new Promise<void>((done) => server.listen(PORT, host, done));
+	return {
+		port: PORT,
+		name: info.name,
+		holdButton: () => (isOpen = true),
+		stop() {
+			server.closeAllConnections();
+			server.close();
+		}
+	};
+}

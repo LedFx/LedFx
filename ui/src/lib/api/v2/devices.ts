@@ -70,6 +70,12 @@ export async function addDevice(
 	return { id: device.id as DeviceId, light: device.own_virtual_id as VirtualId | null };
 }
 
+/** The light that a device makes by itself. */
+export async function getOwnLight(id: DeviceId): Promise<VirtualId | null> {
+	const device = (await answer(v2.GET('/api/v2/devices/{device_id}', at(id)))) as Shown;
+	return device.own_virtual_id as VirtualId | null;
+}
+
 /** Changes some settings. LedFx keeps the others. */
 export async function updateDevice(id: DeviceId, config: Settings): Promise<void> {
 	await answer(v2.PATCH('/api/v2/devices/{device_id}', { ...at(id), body: { config } }));

@@ -49,7 +49,7 @@
 		action={m.action_connect()}
 		fields={fields.filter(({ key }) => key === 'address')}
 		keeps
-		save={async ({ address }) => pairing!.pair({ address: address as string })}
+		save={async ({ address }) => pairing!.pair({ type: 'hue', address: address as string })}
 	/>
 	<PairDialog bind:this={pairing} />
 {/if}
