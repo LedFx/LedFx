@@ -8,6 +8,7 @@ import type {
 	VirtualId
 } from '$lib/api/types';
 import { classicAddress } from '$lib/classic';
+import { closeTopDialog } from '$lib/state/open-dialogs';
 import { hasUnsaved } from '$lib/state/unsaved';
 
 export type Route =
@@ -135,7 +136,7 @@ export function goTo(address: Address, { replace = false } = {}): void {
 }
 
 /**
- * Also keeps somebody on a page with unsaved changes. Each entry of the history gets its place in it, so
+ * Back closes an open dialog first. Also keeps somebody on a page with unsaved changes. Each entry of the history gets its place in it, so
  * that a step that is refused can be taken back, which leaves the history as it was.
  */
 class Router {
@@ -149,6 +150,12 @@ class Router {
 	constructor() {
 		history.replaceState({ place: this.#place }, '');
 		window.addEventListener('popstate', () => this.#arrive());
+		window.addEventListener('click', (event) => {
+			// Following a link to this very page would take the entry's place away, in Firefox without telling.
+			const link = event.target instanceof Element && event.target.closest('a');
+			const opensElsewhere = event.ctrlKey || event.metaKey || event.shiftKey;
+			if (link && link.href === location.href && !opensElsewhere) event.preventDefault();
+		});
 		window.addEventListener('beforeunload', (event) => {
 			// Not again when somebody has said "leave" and goes to the classic page.
 			if (hasUnsaved() && !this.#allowed) event.preventDefault();
@@ -177,12 +184,14 @@ class Router {
 
 	#arrive(): void {
 		const isSame = location.hash === this.#hash;
-		// An entry without a place is new, and comes after the one we were on. Or it is that one: a link
-		// to the page it is on takes the place away, in Firefox without telling.
+		// An entry without a place is new, and comes after the one we were on. Or it is that one, when
+		// somebody enters its address again.
 		const place: number = history.state?.place ?? this.#place + (isSame ? 0 : 1);
 		history.replaceState({ place }, '');
 		const step = place - this.#place;
-		if (isSame) {
+		if (!this.#allowed && step < 0 && closeTopDialog()) {
+			history.go(-step);
+		} else if (isSame) {
 			// The same page, as after a step was taken back.
 			this.#place = place;
 		} else if (!this.#allowed && step && hasUnsaved()) {
