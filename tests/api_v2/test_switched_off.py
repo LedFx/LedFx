@@ -57,7 +57,8 @@ def v2_ledfx(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
             scene_id: Scene.model_validate({"name": scene_id, "virtuals": virtuals})
             for scene_id, virtuals in scenes.items()
         }
-        items = [{"scene_id": SCENE}, {"scene_id": STOPS}]
+        # Longer than any test takes, so that the first scene is still on at its end.
+        items = [{"scene_id": each, "duration_ms": 600_000} for each in (SCENE, STOPS)]
         core.config.playlists = {
             PLAYLIST: Playlist.model_validate(
                 {"id": PLAYLIST, "name": "Evening", "items": items}
