@@ -5,7 +5,7 @@ import DraftBar from './draft-bar.svelte';
 import type { DraftState } from './types';
 
 function show(state: Partial<DraftState>) {
-	const calls = { onotherlight: vi.fn(), onputback: vi.fn(), onshow: vi.fn() };
+	const calls = { onotherlight: vi.fn(), onputback: vi.fn(), onshow: vi.fn(), ontestbeat: vi.fn() };
 	const draft = {
 		light: 'Shelf',
 		isSameEffect: false,
@@ -13,6 +13,7 @@ function show(state: Partial<DraftState>) {
 		wasShown: true,
 		isStale: false,
 		isDark: false,
+		hearsTest: false,
 		...state
 	};
 	render(DraftBar, { draft, ...calls });
@@ -65,4 +66,10 @@ test('a refused, slowed or dark draft says so', () => {
 	expect(notes).toHaveTextContent('Shelf shows it as it was before this change.');
 	expect(notes).toHaveTextContent('coarser');
 	expect(notes).toHaveTextContent('no layer shows');
+});
+
+test('the test beat is switched on and off', async () => {
+	const { ontestbeat, user } = show({ hearsTest: true });
+	await user.click(screen.getByRole('button', { name: 'Test beat', pressed: true }));
+	expect(ontestbeat).toHaveBeenCalledExactlyOnceWith(false);
 });

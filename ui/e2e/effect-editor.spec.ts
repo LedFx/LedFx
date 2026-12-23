@@ -132,6 +132,28 @@ test('a setting follows the sound, or a formula that LedFx checks', async ({ pag
 	expect((await saved(request)).waves).toMatchObject({ width: 0.4 });
 });
 
+test('a test beat moves what follows the sound while no music plays, for this draft alone', async ({
+	page,
+	request
+}) => {
+	await open(page);
+	const beat = page.getByRole('button', { name: 'Test beat' });
+	await beat.click();
+	await expect(beat).toHaveAttribute('aria-pressed', 'true');
+	await expect.poll(() => drafts(request)).toMatchObject([{ sound: 'test' }]);
+
+	// Each signal shows what LedFx makes up for it.
+	await page.getByRole('button', { name: 'Follow, for Speed' }).click();
+	const bass = page.locator('[data-meter="bass"]');
+	const levels = new Set<string>();
+	await expect
+		.poll(async () => levels.add(await bass.evaluate((meter) => meter.style.scale)).size)
+		.toBeGreaterThan(3);
+
+	await beat.click();
+	await expect.poll(() => drafts(request)).toMatchObject([{ sound: 'live' }]);
+});
+
 test('the light is somebody else’s too: it is taken, given back, and left', async ({
 	page,
 	request

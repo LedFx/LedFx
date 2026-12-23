@@ -6,6 +6,8 @@ import type { VirtualId } from '../types';
 
 type Schemas = components['schemas'];
 export type LightLost = Schemas['LightLost'];
+/** What a draft hears: what every effect does, or a made-up beat of its own. */
+export type DraftSound = Schemas['DraftSound'];
 
 export interface EffectDraft {
 	id: string;
@@ -19,6 +21,7 @@ export interface EffectDraft {
 	isStale: boolean;
 	slowed: Schemas['EffectDraft']['slowed'];
 	problem: Schemas['DraftProblem'] | null;
+	sound: DraftSound;
 }
 
 /** Longer than the minute after which a browser wakes a page that nobody looks at. */
@@ -35,7 +38,8 @@ const draftOf = (draft: Schemas['EffectDraft']): EffectDraft => ({
 	revision: draft.revision,
 	isStale: draft.running_revision < draft.revision,
 	slowed: draft.slowed,
-	problem: draft.problem
+	problem: draft.problem,
+	sound: draft.sound
 });
 
 /**
@@ -45,13 +49,15 @@ const draftOf = (draft: Schemas['EffectDraft']): EffectDraft => ({
 export async function startDraft(
 	definition: object,
 	effect: string | null,
-	light: VirtualId | null
+	light: VirtualId | null,
+	sound: DraftSound
 ): Promise<EffectDraft> {
 	const body = {
 		definition: definition as never,
 		effect_id: effect,
 		virtual_id: light,
-		duration_s: START_S
+		duration_s: START_S,
+		sound
 	};
 	return draftOf(await answer(v2.POST('/api/v2/effect-drafts', { body })));
 }
@@ -59,9 +65,12 @@ export async function startDraft(
 export const getDraft = async (id: string): Promise<EffectDraft> =>
 	draftOf(await answer(v2.GET('/api/v2/effect-drafts/{draft_id}', at(id))));
 
-/** Without a definition it only goes on for longer. */
-export async function changeDraft(id: string, definition?: object): Promise<EffectDraft> {
-	const body = { definition: definition as never, duration_s: DURATION_S };
+/** Without any changes it only goes on for longer. */
+export async function changeDraft(
+	id: string,
+	{ definition, sound }: { definition?: object; sound?: DraftSound } = {}
+): Promise<EffectDraft> {
+	const body = { definition: definition as never, sound, duration_s: DURATION_S };
 	return draftOf(await answer(v2.PUT('/api/v2/effect-drafts/{draft_id}', { ...at(id), body })));
 }
 

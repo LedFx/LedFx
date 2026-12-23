@@ -23,7 +23,7 @@
 	import { watchUnsaved } from '$lib/state/unsaved';
 	import { freeName } from '$lib/text';
 	import EditorLayout from './editor-layout.svelte';
-	import type { DraftState, NodeType } from './types';
+	import type { DraftState, NodeType, OnHeard } from './types';
 
 	interface Props {
 		/** The light to begin on. */
@@ -130,8 +130,12 @@
 			: wasShown && !session.hasEnded && problems.length === 0,
 		lost,
 		isStale: problems.length > 0 || !!session.draft?.isStale,
-		slowed: session.draft?.slowed ?? undefined
+		slowed: session.draft?.slowed ?? undefined,
+		hearsTest: session.sound === 'test'
 	});
+
+	const draftId = $derived(session.draft?.id);
+	const onheard: OnHeard = (listener) => (draftId ? ledfx.onSignals(draftId, listener) : () => {});
 
 	async function show(light: VirtualId | null) {
 		hasBegun = true;
@@ -194,6 +198,7 @@
 	{mixing}
 	masks={types}
 	{signals}
+	{onheard}
 	sources={ledfx.sources}
 	{problems}
 	{draft}
@@ -202,6 +207,8 @@
 		: undefined}
 	onputback={putBack}
 	onshow={putOn}
+	ontestbeat={(hears) =>
+		attempt(m.effect_editor_not_heard(), () => session.listenTo(hears ? 'test' : 'live'))}
 	status={history.value === base.saved
 		? m.shared_saved()
 		: isUnsaved

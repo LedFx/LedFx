@@ -11,7 +11,10 @@
 	import SliderControl from '$lib/components/schema-form/slider-control.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import { m } from '$lib/paraglide/messages.js';
+	import { preferences } from '$lib/state/preferences.svelte';
+	import { metersIn } from './signal-meters';
 	import { followSentence } from './stack';
+	import type { OnHeard } from './types';
 
 	interface Props {
 		label: string;
@@ -21,6 +24,7 @@
 		max: number;
 		step: number;
 		signals: readonly Signal[];
+		onheard: OnHeard;
 		onfollow: (follow: Follow) => void;
 		onstop: () => void;
 		/** Without it, no formula is offered. */
@@ -28,8 +32,19 @@
 		/** Why LedFx refused it. */
 		error?: string;
 	}
-	let { label, value, min, max, step, signals, onfollow, onstop, onformula, error }: Props =
-		$props();
+	let {
+		label,
+		value,
+		min,
+		max,
+		step,
+		signals,
+		onheard,
+		onfollow,
+		onstop,
+		onformula,
+		error
+	}: Props = $props();
 	const uid = $props.id();
 
 	const SPEED_NAMES: Record<Speed, () => string> = {
@@ -93,6 +108,10 @@
 		void close();
 	}
 
+	$effect(() => {
+		if (open && root && !preferences.previewsPaused) return onheard(metersIn(root));
+	});
+
 	function choose({ id, kind }: Signal) {
 		if (follow) {
 			// Smoothing a ramp would blur where it starts again.
@@ -149,6 +168,12 @@
 								onchange={() => choose(signal)}
 							/>
 							{signal.name}
+							{#if !preferences.previewsPaused}
+								<span class="h-1 overflow-hidden rounded-full bg-muted" aria-hidden="true">
+									<span data-meter={signal.id} class="block h-full origin-left scale-x-0 bg-primary"
+									></span>
+								</span>
+							{/if}
 						</label>
 					{/each}
 				</div>

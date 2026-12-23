@@ -1,5 +1,6 @@
 <!-- What the light shows of the draft, and the ways off it and back. -->
 <script lang="ts">
+	import DrumIcon from '@lucide/svelte/icons/drum';
 	import { Button } from '$lib/components/ui/button';
 	import { m } from '$lib/paraglide/messages.js';
 	import type { DraftState } from './types';
@@ -12,8 +13,10 @@
 		onputback: () => void;
 		/** Puts the draft on its light, also when it was there before. */
 		onshow: () => void;
+		/** Whether it is to hear a made-up beat. */
+		ontestbeat: (hears: boolean) => void;
 	}
-	let { draft, onotherlight, onputback, onshow }: Props = $props();
+	let { draft, onotherlight, onputback, onshow, ontestbeat }: Props = $props();
 
 	const LOST: Record<NonNullable<DraftState['lost']>, (of: { light: string }) => string> = {
 		effect: m.draft_bar_lost_effect,
@@ -65,6 +68,17 @@
 		></span>
 		<span class="min-w-0 wrap-anywhere">{headline}</span>
 	</p>
+	{#if draft.isOn}
+		<Button
+			variant="ghost"
+			class="h-10 aria-pressed:bg-accent md:h-8"
+			aria-pressed={draft.hearsTest}
+			title={m.draft_bar_test_beat_about()}
+			onclick={() => ontestbeat(!draft.hearsTest)}
+		>
+			<DrumIcon />{m.draft_bar_test_beat()}
+		</Button>
+	{/if}
 	<div class="flex max-w-full flex-wrap items-center gap-2">
 		{#if draft.isOn || draft.lost !== 'gone'}
 			<!-- One button, so that the focus stays on it. -->

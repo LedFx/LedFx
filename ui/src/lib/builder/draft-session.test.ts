@@ -23,14 +23,15 @@ function pretend(on: VirtualId | null = SHELF) {
 		revision: ++revision,
 		isStale: false,
 		slowed: null,
-		problem: null
+		problem: null,
+		sound: 'live'
 	});
 	const api = {
 		startDraft: vi.fn(async (_: object, _effect: string | null, light: VirtualId | null) =>
 			answer(light)
 		),
-		changeDraft: vi.fn(async (id: string, ...definition: object[]): Promise<EffectDraft> => {
-			void definition;
+		changeDraft: vi.fn(async (id: string, ...changes: object[]): Promise<EffectDraft> => {
+			void changes;
 			return { ...answer(session.draft?.light), id };
 		}),
 		moveDraft: vi.fn(async (_: string, light: VirtualId | null) => answer(light)),
@@ -46,6 +47,8 @@ function pretend(on: VirtualId | null = SHELF) {
 	const session = new DraftSession({ api, onDraftChanged } as never, 'eff_1', on);
 	return { api, session, tell: () => tell(), answer };
 }
+/** A change of nothing, as LedFx gets it. */
+const RENEWED = ['drf_1', { sound: 'live' }];
 const gone = () => Promise.reject(new ApiError(404, 'There is no such draft.'));
 
 beforeEach(() => vi.useFakeTimers());
@@ -56,8 +59,8 @@ test('the first change starts a draft, and what changes meanwhile goes in one re
 	const { api, session } = pretend();
 	for (const width of [1, 2, 3, 4]) session.change(numbered(width));
 	await later();
-	expect(api.startDraft).toHaveBeenCalledExactlyOnceWith(numbered(1), 'eff_1', SHELF);
-	expect(api.changeDraft.mock.calls).toEqual([['drf_1'], ['drf_1', numbered(4)]]);
+	expect(api.startDraft).toHaveBeenCalledExactlyOnceWith(numbered(1), 'eff_1', SHELF, 'live');
+	expect(api.changeDraft.mock.calls).toEqual([RENEWED, ['drf_1', { definition: numbered(4) }]]);
 	expect(session.draft?.light).toBe(SHELF);
 });
 
@@ -65,7 +68,7 @@ test('it goes on for as long as the page is open', async () => {
 	const { api, session } = pretend();
 	session.change(numbered(1));
 	await later(125_000);
-	expect(api.changeDraft.mock.calls).toEqual([['drf_1'], ['drf_1'], ['drf_1']]);
+	expect(api.changeDraft.mock.calls).toEqual([RENEWED, RENEWED, RENEWED]);
 	session.close();
 	expect(api.endDraft).toHaveBeenCalledExactlyOnceWith('drf_1');
 	await later(125_000);
@@ -136,7 +139,7 @@ test('one that has ended is started again only when somebody asks', async () => 
 	const showing = session.show(SHELF);
 	await later();
 	await showing;
-	expect(api.startDraft).toHaveBeenLastCalledWith(numbered(3), 'eff_1', SHELF);
+	expect(api.startDraft).toHaveBeenLastCalledWith(numbered(3), 'eff_1', SHELF, 'live');
 	expect(session.hasEnded).toBe(false);
 });
 
@@ -148,7 +151,7 @@ test('it can be saved after it has ended, and no light takes it', async () => {
 	const saving = session.save('Mine');
 	await later();
 	await saving;
-	expect(api.startDraft).toHaveBeenLastCalledWith(numbered(1), 'eff_1', null);
+	expect(api.startDraft).toHaveBeenLastCalledWith(numbered(1), 'eff_1', null, 'live');
 	expect(api.saveDraft).toHaveBeenCalledExactlyOnceWith('drf_1', { name: 'Mine' });
 	session.close();
 	expect(api.endDraft).toHaveBeenCalledTimes(1);
@@ -162,7 +165,7 @@ test('nothing is sent until somebody asks for it', async () => {
 	const showing = session.show(SHELF);
 	await later();
 	await showing;
-	expect(api.startDraft).toHaveBeenCalledExactlyOnceWith(numbered(1), 'eff_1', SHELF);
+	expect(api.startDraft).toHaveBeenCalledExactlyOnceWith(numbered(1), 'eff_1', SHELF, 'live');
 	expect(api.moveDraft).not.toHaveBeenCalled();
 });
 
@@ -243,7 +246,7 @@ test('one that ends just before it is saved is saved, and no light takes it', as
 		const saving = session.save();
 		await later(400);
 		await expect(saving).resolves.toBe(null);
-		expect(api.startDraft).toHaveBeenLastCalledWith(numbered(1), 'eff_1', null);
+		expect(api.startDraft).toHaveBeenLastCalledWith(numbered(1), 'eff_1', null, 'live');
 	}
 });
 
@@ -285,7 +288,7 @@ test('work on an effect that was removed can become a new one', async () => {
 	const saving = session.save('Rescued');
 	await later();
 	await saving;
-	expect(api.startDraft).toHaveBeenLastCalledWith(numbered(1), null, null);
+	expect(api.startDraft).toHaveBeenLastCalledWith(numbered(1), null, null, 'live');
 	expect(api.saveDraft).toHaveBeenCalledExactlyOnceWith('drf_1', { name: 'Rescued' });
 });
 
@@ -353,7 +356,7 @@ test('a new draft lives for seconds, so its first renewal goes again until LedFx
 	api.changeDraft.mockRejectedValueOnce(new ApiError(500, 'Busy.'));
 	session.change(numbered(1));
 	await later(1500);
-	expect(api.changeDraft.mock.calls).toEqual([['drf_1'], ['drf_1']]);
+	expect(api.changeDraft.mock.calls).toEqual([RENEWED, RENEWED]);
 	expect(session.reasons).toEqual([]);
 	expect(session.draft?.light).toBe(SHELF);
 });
@@ -374,4 +377,20 @@ test('a renewal that comes too late ends the draft, and starts no other', async 
 	await later();
 	expect(session.hasEnded).toBe(true);
 	expect(api.startDraft).toHaveBeenCalledOnce();
+});
+
+test('it hears a made-up beat when asked to, also when it begins anew', async () => {
+	const { api, session } = pretend();
+	session.change(numbered(1));
+	await later();
+	await session.listenTo('test');
+	expect(api.changeDraft).toHaveBeenLastCalledWith('drf_1', { sound: 'test' });
+	api.changeDraft.mockRejectedValueOnce(new ApiError(500, 'Busy.'));
+	await expect(session.listenTo('live')).rejects.toThrow('Busy.');
+	expect(session.sound).toBe('test');
+
+	session.end();
+	void session.show(SHELF);
+	await later();
+	expect(api.startDraft).toHaveBeenLastCalledWith(numbered(1), 'eff_1', SHELF, 'test');
 });

@@ -57,6 +57,14 @@ export interface LiveOptions {
 	onReady: () => void;
 }
 
+/** By the ids of the signals. */
+export interface Heard {
+	/** From 0 to 1. */
+	levels: Readonly<Record<string, number>>;
+	/** What came since the last time, such as a kick. */
+	hits: ReadonlySet<string>;
+}
+
 export class Live {
 	#socket: LiveSocket;
 	#notices: Notices;
@@ -138,6 +146,21 @@ export class Live {
 		return this.#socket.open(
 			{ type: 'subscribe_audio_level' },
 			{ onMessage: ({ level }) => listener(level) }
+		);
+	}
+
+	/** What a draft hears, up to 30 times a second. Nothing comes while it hears nothing. */
+	onSignals(draft_id: string, listener: (heard: Heard) => void): () => void {
+		let before: Record<string, number> | undefined;
+		return this.#socket.open(
+			{ type: 'subscribe_signals', draft_id },
+			{
+				onMessage: ({ levels, hits }) => {
+					const came = Object.keys(hits).filter((id) => before && hits[id] !== before[id]);
+					before = hits;
+					listener({ levels, hits: new Set(came) });
+				}
+			}
 		);
 	}
 
