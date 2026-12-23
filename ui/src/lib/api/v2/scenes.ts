@@ -1,6 +1,6 @@
 import type { components } from '../generated/v2';
 import { answer, v2 } from '../http';
-import type { Effect, SceneId, SwitchedOff, VirtualId } from '../types';
+import type { Effect, SceneId, Settings, SwitchedOff, VirtualId } from '../types';
 
 /** What a scene does with a light. */
 export type SceneEntry = { virtual_id: VirtualId } & (
@@ -41,6 +41,16 @@ export async function getScenes(): Promise<Scene[]> {
 /** Keeps what these lights do now. */
 export async function addScene(name: string, lights: VirtualId[]): Promise<void> {
 	await answer(v2.POST('/api/v2/scenes', { body: { name, virtual_ids: lights } }));
+}
+
+/** A scene in which these lights all show this, whatever they do now. */
+export async function addSceneOf(
+	name: string,
+	lights: VirtualId[],
+	effect: { type: string; config: Settings }
+): Promise<SceneId> {
+	const virtuals = lights.map((id) => ({ virtual_id: id, action: 'activate' as const, effect }));
+	return (await answer(v2.POST('/api/v2/scenes', { body: { name, virtuals } }))).id as SceneId;
 }
 
 /** Puts what these lights do now in a scene, instead of what it had, and names it so. */

@@ -1,6 +1,6 @@
 import type { APIRequestContext } from '@playwright/test';
 import { chooseInput, playBeat } from '../scripts/sound.ts';
-import { DESK, expect, test, read } from './fixtures/ledfx';
+import { DESK, expect, read, ROOM, test } from './fixtures/ledfx';
 import { addScene, removeScene } from './fixtures/scenes';
 
 /** What LedFx has in a section of its config. */
@@ -100,6 +100,46 @@ test('a scene starts when the sound stops, and goes when it is back', async ({
 	await request.put('/api/config', { data: { silence_scene: { enabled: false } } });
 	await removeScene(request, scene);
 	await request.delete(`/api/v2/virtuals/${DESK}/effect`);
+});
+
+test('one press makes a soft warm light for when the sound stops', async ({ page, request }) => {
+	await page.goto('/#/audio');
+	const make = page.getByRole('button', { name: 'Make a warm light' });
+	// The scene is made, and can't be set: the next press takes it instead of making another.
+	let refused = false;
+	await page.route('**/api/v2/config', (route) => {
+		if (refused || route.request().method() !== 'PATCH') return route.fallback();
+		refused = true;
+		return route.fulfill({ status: 500, json: {} });
+	});
+	await make.click();
+	await expect(page.getByText('The warm light couldn’t be made')).toBeVisible();
+	await expect(make).toBeEnabled();
+	await make.click();
+	await expect(page.getByText('your lights turn soft and warm')).toBeVisible();
+	await expect(make).toBeHidden();
+	const { enabled, action } = (await read(request, '/api/v2/config')).silence_scene;
+	expect(enabled).toBe(true);
+	const scenes: { id: string; name: string; virtuals: { virtual_id: string }[] }[] = await read(
+		request,
+		'/api/v2/scenes'
+	);
+	const warm = scenes.filter(({ name }) => name.startsWith('Warm light'));
+	expect(warm).toHaveLength(1);
+	const { id, virtuals } = warm[0]!;
+	expect(action).toEqual({ type: 'scene', scene_id: id });
+	expect(virtuals.map(({ virtual_id }) => virtual_id)).not.toContain(ROOM); // it shares their LEDs
+	const silence = page.getByRole('region', { name: 'When the sound stops' });
+	await expect(silence.getByRole('combobox', { name: 'Scene', exact: true })).toContainText(
+		'Warm light'
+	);
+	// Switched off, the scene stays chosen, and nothing offers to replace it.
+	await silence.getByRole('switch').click();
+	await expect.poll(async () => (await sectionOf(request, 'silence_scene')).enabled).toBe(false);
+	await expect(make).toBeHidden();
+	await removeScene(request, id);
+	await expect(make).toBeVisible();
+	await request.patch('/api/v2/config', { data: { silence_scene: { action: { type: 'dark' } } } });
 });
 
 test('change how the sound is split', async ({ page, request }) => {
