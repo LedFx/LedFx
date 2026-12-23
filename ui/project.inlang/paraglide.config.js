@@ -6,6 +6,7 @@ export default {
 	emitTsDeclarations: true,
 	// One file per language instead of one per message: the tests and the dev server load it faster.
 	outputStructure: 'locale-modules',
-	// With a second language: ['localStorage', 'preferredLanguage', 'baseLocale'].
-	strategy: ['baseLocale']
+	// What the browser asks for. What somebody chose comes first: src/lib/language.ts. Paraglide's own
+	// 'localStorage' would also keep a language that nobody chose.
+	strategy: ['preferredLanguage', 'baseLocale']
 };

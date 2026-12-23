@@ -99,8 +99,8 @@
 			>
 				{#if line.level !== 'info'}<span class="sr-only">
 						{isError(line) ? m.log_level_error() : m.log_level_warning()}
-					</span>{/if}{line.text}
-				<span class="text-muted-foreground">{line.source}</span>
+					</span>{/if}<span translate="no">{line.text}</span>
+				<span translate="no" class="text-muted-foreground">{line.source}</span>
 			</span>
 		</li>
 	{:else}

@@ -1,0 +1,103 @@
+import type { Page } from '@playwright/test';
+import { startLedfx } from '../scripts/ledfx.ts';
+import { buildTestLanguage, TEST_LANGUAGE } from '../scripts/test-language.ts';
+import { expect, test as base } from './fixtures/ledfx';
+import { everyPage } from './fixtures/pages';
+
+/** With a page that has two languages. */
+const test = base.extend<object, { ledfx: Awaited<ReturnType<typeof startLedfx>> }>({
+	ledfx: [
+		async ({ config }, use) => {
+			const ledfx = await startLedfx({ config, page: await buildTestLanguage() });
+			await use(ledfx);
+			await ledfx.stop();
+		},
+		{ scope: 'worker', timeout: 120_000 }
+	]
+});
+
+/** Every piece of text that shows, and every name that only a screen reader says. */
+const texts = (page: Page) =>
+	page.evaluate(() => {
+		const found: string[] = [];
+		const stays = 'script, style, [translate=no]';
+		const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+		while (walker.nextNode()) {
+			const { parentElement, data } = walker.currentNode as Text;
+			if (parentElement?.checkVisibility() && !parentElement.closest(stays)) found.push(data);
+		}
+		for (const name of ['aria-label', 'placeholder', 'title', 'alt'])
+			for (const each of document.querySelectorAll(`[${name}]`))
+				if (!each.closest(stays)) found.push(each.getAttribute(name)!);
+		return found;
+	});
+
+/** What of a text is outside the marks of the made-up language. A link in a sentence cuts it in pieces. */
+function unmarked(text: string): string[] {
+	const rest = text
+		.replace(/\[[^[\]]*\]/g, ' ')
+		.replace(/\[[^[\]]*$/, ' ')
+		.replace(/^[^[\]]*\]/, ' ')
+		.split('·') // a bare list, which can have a name of LedFx's
+		.map((each) => each.trim());
+	return rest.filter((each) => /[a-z]{2}/i.test(each) && !/[áéíóú]/.test(each));
+}
+
+test('a text that is translated only in part counts', () => {
+	expect(unmarked('[Sávé] changes')).toEqual(['changes']);
+	expect(unmarked('Save changes')).toEqual(['Save changes']);
+	expect(unmarked('Dummy · [48 LÉDs]')).toEqual(['Dummy']);
+	for (const text of ['[Sávé chángés]', '[Séé ', 'thé tópíc', '.]', '[Ón] · [Óff]', '12'])
+		expect(unmarked(text), text).toEqual([]);
+});
+
+test('somebody chooses a language, and every text of the page is in it', async ({
+	page,
+	request
+}) => {
+	test.setTimeout(120_000);
+	// What LedFx says is LedFx's, and a key is called so everywhere.
+	const said = new Set(['alt+t']);
+	const remember = (value: unknown): void => {
+		if (typeof value === 'string') said.add(value.toLowerCase());
+		else if (typeof value === 'object' && value) {
+			for (const [key, each] of Object.entries(value)) {
+				said.add(key.toLowerCase());
+				remember(each);
+			}
+		}
+	};
+	page.on('response', async (response) => {
+		const isJson = response.headers()['content-type']?.includes('json');
+		if (response.url().includes('/api/v2/') && isJson)
+			remember(await response.json().catch(() => null));
+	});
+
+	await page.goto('/#/settings');
+	await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+	const heading = page.getByRole('heading', { level: 1 });
+	await expect(heading).toHaveText('Settings');
+	const kept = () => page.evaluate(() => localStorage.getItem('ledfx-ui:language'));
+	expect(await kept()).toBeNull(); // nobody has chosen yet
+	await page.getByRole('combobox', { name: 'Language' }).click();
+	const other = page.getByRole('option', { name: /Pseudo|XA/ });
+	said.add((await other.innerText()).toLowerCase());
+	await other.click();
+	await expect(heading).toHaveText('[Séttíngs]');
+	await expect(page.locator('html')).toHaveAttribute('lang', TEST_LANGUAGE);
+	expect(await kept()).toBe(TEST_LANGUAGE);
+
+	const { addresses, clear } = await everyPage(request);
+	const left: Record<string, string[]> = {};
+	for (const address of addresses) {
+		await page.goto(address);
+		await expect(heading).toBeVisible();
+		await page.waitForLoadState('networkidle');
+		const loose = (await texts(page))
+			.flatMap(unmarked)
+			.filter((text) => !said.has(text.toLowerCase()));
+		if (loose.length > 0) left[address] = [...new Set(loose)];
+	}
+	await clear();
+	expect(left).toEqual({});
+});

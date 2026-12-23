@@ -33,7 +33,7 @@
 	{#if isStored && !isRemoved}
 		<IconButton
 			class="text-muted-foreground"
-			label={m.secret_control_remove({ label: label.toLowerCase() })}
+			label={m.secret_control_remove({ label })}
 			title={m.secret_control_remove_title()}
 			icon={XIcon}
 			onclick={() => onchange('')}

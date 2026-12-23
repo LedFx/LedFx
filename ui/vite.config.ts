@@ -31,6 +31,9 @@ function otherLicenses(): Plugin {
 }
 const LICENSES = 'static/licenses.txt';
 
+/** A folder that scripts/test-language.ts made: the page in one more language, built beside the real one. */
+const testLanguage = process.env.TEST_LANGUAGE;
+
 const backend = process.env.LEDFX_URL;
 
 /**
@@ -58,19 +61,24 @@ export default defineConfig(({ mode }) => ({
 	plugins: [
 		tailwindcss(),
 		// From here, whichever folder Vite starts in.
-		paraglideVitePlugin({ project: here('./project.inlang') }),
+		paraglideVitePlugin({ project: `${testLanguage ?? here('.')}/project.inlang` }),
 		svelte(),
 		otherLicenses(),
 		noSearches()
 	],
 	resolve: {
-		alias: { $lib: here('./src/lib') },
+		alias: [
+			...(testLanguage
+				? [{ find: /^(\$lib|\.\.?)\/paraglide\//, replacement: `${testLanguage}/paraglide/` }]
+				: []),
+			{ find: '$lib', replacement: here('./src/lib') }
+		],
 		// Vitest would otherwise load Svelte's server build.
 		conditions: mode === 'test' ? ['browser'] : undefined
 	},
 	build: {
 		// LedFx serves the page from there, and of it only fixed paths: /static is for us.
-		outDir: '../ledfx/web',
+		outDir: testLanguage ? `${testLanguage}/page` : '../ledfx/web',
 		assetsDir: 'static',
 		// What the licences of the packages in it ask for. The about page links to it.
 		license: { fileName: LICENSES },

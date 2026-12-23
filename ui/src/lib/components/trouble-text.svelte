@@ -3,14 +3,15 @@
 	import { ParaglideMessage } from '@inlang/paraglide-js-svelte';
 	import type { Trouble } from '$lib/api/types';
 	import { m } from '$lib/paraglide/messages.js';
+	import { region } from '$lib/text';
 
 	let { trouble }: { trouble: Trouble } = $props();
 	const since = $derived(new Date(trouble.since));
 	const isToday = $derived(since.toDateString() === new Date().toDateString());
 	const shown = $derived(
 		isToday
-			? since.toLocaleTimeString()
-			: since.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+			? since.toLocaleTimeString(region())
+			: since.toLocaleString(region(), { dateStyle: 'medium', timeStyle: 'short' })
 	);
 </script>
 

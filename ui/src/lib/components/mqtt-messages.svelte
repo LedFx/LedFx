@@ -17,7 +17,7 @@
 		<p class="min-w-0 flex-1 text-muted-foreground">
 			<ParaglideMessage message={m.mqtt_messages_send} inputs={{ topic }}>
 				{#snippet code({ children })}
-					<code class="break-all text-foreground">{@render children?.()}</code>
+					<code translate="no" class="break-all text-foreground">{@render children?.()}</code>
 				{/snippet}
 			</ParaglideMessage>
 		</p>

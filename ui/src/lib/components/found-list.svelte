@@ -72,7 +72,7 @@
 		await searchEach(
 			searchable,
 			({ id }) => ledfx.api.findDevices(id, () => {}, page.signal),
-			({ name }, reason) => (failures = [...failures, `${name}: ${reason}`])
+			({ name }, reason) => (failures = [...failures, m.shared_reason({ name, reason })])
 		);
 		await ledfx.refresh('onNetwork');
 	}

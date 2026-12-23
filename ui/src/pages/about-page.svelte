@@ -58,15 +58,20 @@
 		}
 	]);
 
-	const details = $derived([
+	/** What it is, its value, and whether that is the same in every language. */
+	const details = $derived<[string, string, boolean?][]>([
 		[
 			m.about_version(),
 			system.is_release ? system.version : m.about_version_unreleased({ version: system.version })
 		],
-		[m.about_commit(), system.github_sha?.slice(0, 9) ?? m.about_commit_unknown()],
+		[
+			m.about_commit(),
+			system.github_sha?.slice(0, 9) ?? m.about_commit_unknown(),
+			!!system.github_sha
+		],
 		[m.about_sendspin(), system.features.sendspin ? m.about_available() : m.about_not_available()],
 		[m.about_flac(), system.features.snapcast_flac ? m.about_available() : m.about_not_available()],
-		[m.about_browser(), navigator.userAgent]
+		[m.about_browser(), navigator.userAgent, true]
 	]);
 </script>
 
@@ -76,6 +81,7 @@
 			href={url}
 			target="_blank"
 			rel="noreferrer"
+			translate="no"
 			class="inline-flex min-h-9 items-center rounded-full border bg-card px-3 text-sm font-medium hover:bg-accent"
 		>
 			{name}
@@ -135,10 +141,15 @@
 				/>
 			</div>
 			<dl class="divide-y panel px-4 text-sm">
-				{#each details as [name, value] (name)}
+				{#each details as [name, value, isFixed] (name)}
 					<div class="flex gap-4 py-2.5">
 						<dt class="w-20 shrink-0 text-muted-foreground">{name}</dt>
-						<dd class="min-w-0 flex-1 break-words tabular-nums">{value}</dd>
+						<dd
+							translate={isFixed ? 'no' : undefined}
+							class="min-w-0 flex-1 break-words tabular-nums"
+						>
+							{value}
+						</dd>
 					</div>
 				{/each}
 			</dl>

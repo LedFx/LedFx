@@ -15,6 +15,9 @@ playwright-report/
 docs/screenshots/*
 !docs/screenshots/light-matrix-dark.jpg
 
+# The page in a made-up language (scripts/test-language.ts).
+.test-language/
+
 # Made from messages/ (npm run texts).
 src/lib/paraglide/
 project.inlang/cache/

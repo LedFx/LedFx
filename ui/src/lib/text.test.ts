@@ -1,6 +1,8 @@
-import { expect, test } from 'vitest';
+import { afterEach, expect, test, vi } from 'vitest';
 import type { VirtualId } from './api/types';
-import { freeName, isFound, whyNot } from './text';
+import { freeName, isFound, region, whyNot } from './text';
+
+afterEach(() => vi.unstubAllGlobals());
 
 test('says which light and why', () => {
 	const missed = [
@@ -24,4 +26,12 @@ test('a search finds what has each of its words, in any order and place', () => 
 	}
 	expect(isFound('short ring', ...texts)).toBe(false);
 	expect(isFound('scana', ...texts)).toBe(false); // not across two texts
+});
+
+test('dates are written as where the browser is, in the language of the page', () => {
+	const asked = (...languages: string[]) => vi.stubGlobal('navigator', { languages });
+	asked('de-AT', 'en-AU', 'en');
+	expect(region()).toBe('en-AU');
+	asked('de-AT');
+	expect(region()).toBe('en-GB');
 });

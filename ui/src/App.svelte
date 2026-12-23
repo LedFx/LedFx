@@ -5,6 +5,7 @@
 	import AppShell from '$lib/components/app-shell.svelte';
 	import LeaveDialog from '$lib/components/leave-dialog.svelte';
 	import { Toaster } from '$lib/components/ui/sonner';
+	import { m } from '$lib/paraglide/messages.js';
 	import { router, type Route } from '$lib/router.svelte';
 	import { LedFx, provideLedFx } from '$lib/state/ledfx.svelte';
 	import AboutPage from './pages/about-page.svelte';
@@ -80,7 +81,7 @@
 </script>
 
 <ModeWatcher />
-<Toaster position="top-center" />
+<Toaster position="top-center" containerAriaLabel={m.app_messages()} />
 <LeaveDialog />
 <AppShell>
 	<!-- A new page for each address, so none keeps the state of another light or device. -->
