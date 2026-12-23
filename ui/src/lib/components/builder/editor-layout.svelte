@@ -19,12 +19,13 @@
 	import PageHeader from '$lib/components/page-header.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import { m } from '$lib/paraglide/messages.js';
-	import { parseFields, type Field } from '$lib/schema/fields';
+	import type { Field } from '$lib/schema/fields';
+	import DialPicker from './dial-picker.svelte';
 	import DraftBar from './draft-bar.svelte';
 	import LayerForm, { type Shared } from './layer-form.svelte';
 	import LayerList from './layer-list.svelte';
 	import LayerSettings from './layer-settings.svelte';
-	import { layerNames, valueAt } from './stack';
+	import { layerNames, settingsOf, valueAt } from './stack';
 	import type { DraftState, NodeType } from './types';
 
 	type Part = Place['part'];
@@ -89,32 +90,29 @@
 	/** On a phone: the chosen layer's settings are in the list's place. */
 	let opened = $state(false);
 
+	const settings = $derived(
+		look.layers.flatMap((layer) => settingsOf(layer, { types, masks, mixing }))
+	);
 	/**
 	 * The settings that the look's dials open, each once: both ends of a follow are one control.
 	 * Without any, the layers show at once.
 	 */
 	const shown = $derived.by(() => {
-		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- gone when this is worked out
-		const seen = new Set<string>();
-		return look.dials.flatMap((dial) => {
-			const id = `${dial.node}.${dial.param}`;
+		const opened = look.dials.flatMap((dial) => {
 			const place = looks.placeOfDial(look, dial);
-			const layer = look.layers.find(({ key }) => key === place?.key);
-			if (seen.has(id) || !place || !layer) return [];
-			seen.add(id);
-			const schema = {
-				params: typeOf(layer)?.schema,
-				mask: masks.find(({ id }) => id === layer.mask?.type)?.schema,
-				layer: mixing.schema
-			}[place.part];
-			const field = schema ? parseFields(schema).find(({ key }) => key === dial.param) : undefined;
-			if (!field) return [];
-			const label = dial.label ?? field.label;
-			return [
-				{ id, layer, part: place.part, field: { ...field, label, advanced: false } as Field }
-			];
+			const setting = settings.find(
+				(each) =>
+					each.place.key === place?.key &&
+					each.place.part === place.part &&
+					each.place.name === place.name
+			);
+			if (!setting) return [];
+			const label = dial.label ?? setting.field.label;
+			return [{ ...setting, field: { ...setting.field, label, advanced: false } as Field }];
 		});
+		return opened.filter(({ id }, at) => opened.findIndex((each) => each.id === id) === at);
 	});
+	let choosing = $state(false);
 	const showsLayers = $derived(layersWanted || shown.length === 0);
 	const selected = $derived(look.layers.find(({ key }) => key === chosen) ?? look.layers[0]);
 	const settingsInPlace = $derived(narrow.current && opened && !!selected);
@@ -273,6 +271,17 @@
 	});
 </script>
 
+{#snippet dials()}
+	<div class="grid gap-1">
+		<Button variant="outline" class="h-10 justify-self-start" onclick={() => (choosing = true)}>
+			{m.editor_layout_dials()}
+		</Button>
+		{#if shown.length === 0}
+			<p class="text-sm text-muted-foreground">{m.editor_layout_no_dials()}</p>
+		{/if}
+	</div>
+{/snippet}
+
 <svelte:window onkeydown={keys} onpointerup={() => history.settle()} />
 
 <div bind:this={root} inert={busy} onfocusout={() => history.settle()}>
@@ -339,7 +348,7 @@
 	{#if !showsLayers}
 		<div class="mt-4 grid max-w-xl gap-4">
 			<div class="grid gap-4 panel p-4">
-				{#each shown as { id, layer, part, field } (id)}
+				{#each shown as { id, layer, place: { part }, field } (id)}
 					{const value = $derived(valueAt(layer, part, field.key))}
 					<LayerForm
 						{...shared}
@@ -369,6 +378,7 @@
 			>
 				<LayersIcon />{m.editor_layout_show_layers()}
 			</Button>
+			{@render dials()}
 		</div>
 	{:else}
 		<div class="mt-4 grid items-start gap-4 md:grid-cols-[18rem_minmax(0,1fr)]">
@@ -413,6 +423,7 @@
 							{m.editor_layout_fewer()}
 						</Button>
 					{/if}
+					{#if look.layers.length > 0}{@render dials()}{/if}
 				</div>
 			{/if}
 			{#if selected && (!narrow.current || settingsInPlace)}
@@ -459,6 +470,16 @@
 	{/if}
 </div>
 
+<DialPicker
+	bind:open={choosing}
+	{look}
+	{settings}
+	{names}
+	onchoose={(next) => {
+		layersWanted = showsLayers; // the first of them would otherwise close the layers
+		commit(next, m.editor_layout_change_dials());
+	}}
+/>
 {#if renaming}
 	<NameDialog
 		bind:open={naming}

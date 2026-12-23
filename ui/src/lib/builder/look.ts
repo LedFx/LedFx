@@ -360,6 +360,47 @@ function dialAt(look: Look, place: Place, end?: Dial['end']): Dial | undefined {
 	);
 }
 
+/** Those of a setting: none, one, or one for each end of a follow. */
+function dialsOf(look: Look, place: Place): readonly Dial[] {
+	const layer = layerOf(look, place.key);
+	const node = layer && nodeFor(layer, place);
+	return look.dials.filter((dial) => dial.node === node && dial.param === place.name);
+}
+
+export const hasDial = (look: Look, place: Place) => dialsOf(look, place).length > 0;
+
+/**
+ * Lets every light that runs the effect have a value of its own there. Of a follow it is the one at
+ * loud. label: left out, it is the setting's own name. isMain: it takes the colours of an album and a
+ * change of all effects at once, which go by this id in LedFx. The first that asks for it gets it.
+ */
+export function openDial(
+	look: Look,
+	place: Place,
+	{ label, isMain }: { label?: string; isMain?: boolean } = {}
+): Look {
+	const layer = layerOf(look, place.key);
+	const node = layer && nodeFor(layer, place);
+	if (!node || hasDial(look, place)) return look;
+	const value = paramAt(layer, node, place.name);
+	const id =
+		isMain && !look.dials.some(({ id }) => id === 'gradient') ? 'gradient' : `dial_${newKey()}`;
+	const dial: Dial = {
+		id,
+		node,
+		param: place.name,
+		...(value !== undefined && isFollow(value) && { end: 'to' }),
+		...(label !== undefined && { label })
+	};
+	return { ...look, dials: [...look.dials, dial] };
+}
+
+export function closeDial(look: Look, place: Place): Look {
+	const closed = dialsOf(look, place);
+	if (closed.length === 0) return look;
+	return { ...look, dials: look.dials.filter((dial) => !closed.includes(dial)) };
+}
+
 /** Where a dial's setting is. undefined: the look has no such node. */
 export function placeOfDial({ layers }: Look, { node, param }: Dial): Place | undefined {
 	for (const { key, node: mixing, mask } of layers) {

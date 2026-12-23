@@ -156,6 +156,51 @@ test('an effect is made from nothing, and nothing is saved before it has a name'
 	await expect(page.getByText('are back.')).toBeHidden();
 });
 
+test('chooses which settings every light offers', async ({ page, request }) => {
+	await page.goto(`/#/effect-editor/${SHELF}`);
+	const add = async (name: RegExp) => {
+		await page.getByRole('button', { name: 'Add a layer' }).click();
+		await page.getByRole('menuitem', { name }).click();
+	};
+	await add(/^Waves/);
+	await add(/^Sparks/);
+	const button = page.getByRole('button', { name: 'Settings on the light…' });
+	const none = page.getByText('None yet: a light that runs this has nothing to set.');
+	await expect(none).toBeVisible();
+	await button.click();
+	const dialog = page.getByRole('dialog', { name: 'Settings on the light' });
+	const box = (name: string) => dialog.getByRole('checkbox', { name, exact: true });
+	for (const name of ['Width Waves', 'Colours Waves', 'Colours Sparks']) await box(name).click();
+	await dialog.getByRole('button', { name: 'Done' }).click();
+	await expect(dialog).toBeHidden();
+	await expect(button).toBeFocused();
+	await expect(none).toBeHidden();
+
+	// Two of one name say which layer they are of.
+	await page.getByRole('button', { name: 'Show fewer settings' }).click();
+	await expect(page.getByRole('spinbutton', { name: 'Width' })).toBeVisible();
+	await expect(page.getByText('Colours of Sparks')).toBeVisible();
+	await button.click();
+	await expect(box('Width Waves')).toBeChecked();
+	await box('Colours Waves').click();
+	await dialog.getByRole('button', { name: 'Done' }).click();
+	await expect(page.getByText('Colours of Waves')).toBeHidden();
+	await expect(undo(page)).toHaveAccessibleName('Undo: the settings on the light');
+	await page.getByRole('button', { name: 'Show it on Shelf strip' }).click();
+	await expect(page.getByText('Shelf strip is trying this out')).toBeVisible();
+
+	await page.getByRole('button', { name: 'Save', exact: true }).click();
+	await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
+	await expect(page).toHaveURL(new RegExp(`lights/${SHELF}`));
+	const width = page.getByRole('spinbutton', { name: 'Width' });
+	await width.fill('0.7');
+	await width.press('Tab');
+	const config = async () => (await light(request, SHELF)).effect?.config ?? {};
+	await expect.poll(async () => Object.values(await config())).toContain(0.7);
+	expect(await config()).toHaveProperty('gradient'); // where the colours of an album go
+	await expect(page.getByRole('button', { name: /^Colours of Sparks/ })).toBeVisible();
+});
+
 test('a setting follows the sound, or a formula that LedFx checks', async ({ page, request }) => {
 	await open(page);
 	await page.getByRole('button', { name: 'Follow, for Speed' }).click();

@@ -1,11 +1,14 @@
 import { expect, test } from 'vitest';
 import {
 	add,
+	closeDial,
 	duplicate,
 	follow,
+	hasDial,
 	move,
 	newLayer,
 	newMask,
+	openDial,
 	remove,
 	renameLayer,
 	restore,
@@ -144,13 +147,13 @@ test('nothing to stop: a still value, or a formula with no value from before', (
 });
 
 /** As a saved effect has it. */
-function openDial(value: Look, place: Place, label: string, end?: Dial['end']): Look {
+function savedDial(value: Look, place: Place, label: string, end?: Dial['end']): Look {
 	const layer = value.layers.find(({ key }) => key === place.key)!;
 	const node = { params: layer.key, mask: layer.mask?.key ?? '', layer: layer.node }[place.part];
 	const dial = { id: label.toLowerCase(), node, param: place.name, ...(end && { end }), label };
 	return { ...value, dials: [...value.dials, dial] };
 }
-const open = openDial(look, width, 'Width');
+const open = savedDial(look, width, 'Width');
 const dial = open.dials[0]!;
 
 test.each<[string, (value: Look) => Look]>([
@@ -164,9 +167,9 @@ test.each<[string, (value: Look) => Look]>([
 test('the dials of a mask go with it, and those of an end with the follow', () => {
 	const masked = setMask(look, waves.key, newMask('shape', { size: 1 }));
 	const size = { key: waves.key, part: 'mask', name: 'size' } as const;
-	const onMask = openDial(masked, size, 'Size');
+	const onMask = savedDial(masked, size, 'Size');
 	expect(setMask(onMask, waves.key, newMask('noise')).dials).toEqual([]);
-	const ends = openDial(follow(look, width, 'bass', 0, 1), width, 'Most', 'to');
+	const ends = savedDial(follow(look, width, 'bass', 0, 1), width, 'Most', 'to');
 	expect(follow(ends, width, 'kick', 0, 1).dials).toBe(ends.dials);
 	expect(setFormula(ends, width, 'bass').dials).toEqual([]);
 });
@@ -178,8 +181,8 @@ test('a dial stays when its setting starts to follow: it opens the value at loud
 
 test('and when it stops, the setting has one dial again', () => {
 	const following = follow(look, width, 'bass', 0, 1);
-	const ends = openDial(openDial(following, width, 'Least', 'from'), width, 'Most', 'to');
-	const two = openDial(ends, opacity, 'Strength');
+	const ends = savedDial(savedDial(following, width, 'Least', 'from'), width, 'Most', 'to');
+	const two = savedDial(ends, opacity, 'Strength');
 	const stopped = unfollow(two, width);
 	const [least, , strength] = two.dials;
 	expect(stopped.dials).toEqual([
@@ -193,9 +196,9 @@ test('a removed layer comes back to its place with its dials, and later changes 
 	const three = add(look, sparks, night.key);
 	const rate = { key: sparks.key, part: 'params', name: 'rate' } as const;
 	const color = { key: night.key, part: 'params', name: 'color' } as const;
-	const before = openDial(openDial(openDial(three, width, 'A'), rate, 'B'), color, 'C');
+	const before = savedDial(savedDial(savedDial(three, width, 'A'), rate, 'B'), color, 'C');
 	const removed = remove(before, sparks.key);
-	const later = openDial(setParam(removed, width, 0.9), opacity, 'D');
+	const later = savedDial(setParam(removed, width, 0.9), opacity, 'D');
 	const back = restore(later, before, sparks.key);
 	expect(types(back)).toEqual(['waves', 'sparks', 'solid']);
 	expect(back.dials.map(({ label }) => label)).toEqual(['A', 'B', 'C', 'D']);
@@ -230,12 +233,46 @@ test('other dials stay, and a new value leaves the dial', () => {
 
 test('takes the values that its dials have on a light', () => {
 	const mode = { key: waves.key, part: 'layer', name: 'mode' as 'opacity' } as const;
-	const dials = openDial(openDial(open, opacity, 'Strength'), mode, 'Mix');
+	const dials = savedDial(savedDial(open, opacity, 'Strength'), mode, 'Mix');
 	const next = withDials(dials, { width: 0.9, strength: 0.5, mix: 'add', gone: 1 });
 	expect(widthOf(next)).toBe(0.9);
 	expect(next.layers[0]).toMatchObject({ opacity: 0.5, mode: 'add' });
 	expect(next.dials).toBe(dials.dials);
 	expect(withDials(dials, {})).toBe(dials);
-	const ends = openDial(follow(look, width, 'bass', 0, 1), width, 'Most', 'to');
+	const ends = savedDial(follow(look, width, 'bass', 0, 1), width, 'Most', 'to');
 	expect(widthOf(withDials(ends, { most: 0.6 }))).toMatchObject({ from: 0, to: 0.6, value: 0.3 });
+});
+
+test('a setting is opened with an id that LedFx takes, and closed again', () => {
+	const opened = openDial(look, width);
+	expect(opened.dials).toEqual([
+		{ id: expect.stringMatching(/^[a-z][a-z0-9_]{0,31}$/), node: waves.key, param: 'width' }
+	]);
+	expect(hasDial(opened, width)).toBe(true);
+	expect(hasDial(opened, opacity)).toBe(false);
+	expect(openDial(opened, width)).toBe(opened);
+	expect(closeDial(opened, width).dials).toEqual([]);
+	expect(closeDial(look, width)).toBe(look);
+});
+
+test('of one that follows the value at loud is opened, and both ends are closed', () => {
+	const following = follow(look, width, 'bass', 0, 1);
+	expect(openDial(following, width).dials[0]).toMatchObject({ end: 'to' });
+	const faint = follow(look, opacity, 'bass', 0, 1);
+	const mode = { key: waves.key, part: 'layer', name: 'mode' as 'opacity' } as const;
+	expect(openDial(faint, mode).dials[0]).not.toHaveProperty('end');
+	const ends = savedDial(savedDial(following, width, 'Least', 'from'), width, 'Most', 'to');
+	expect(closeDial(ends, width).dials).toEqual([]);
+});
+
+test('the first gradient takes the colours of an album, and only one can', () => {
+	const colours = { key: waves.key, part: 'params', name: 'gradient' } as const;
+	const others = { ...colours, key: night.key };
+	const both = openDial(openDial(look, colours, { isMain: true }), others, {
+		isMain: true,
+		label: 'Gradient of Colour'
+	});
+	expect(both.dials[0]!.id).toBe('gradient');
+	expect(both.dials[1]).toMatchObject({ label: 'Gradient of Colour' });
+	expect(both.dials[1]!.id).not.toBe('gradient');
 });
