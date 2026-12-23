@@ -1,6 +1,6 @@
 # The new web UI
 
-Svelte 5, TypeScript, Tailwind CSS 4 and shadcn-svelte. LedFx serves it at `/`. The one before it, in `ledfx_frontend/`, is at `/classic/` until the release candidate of LedFx 3.0.0.
+Svelte 5, TypeScript, Tailwind CSS 4 and shadcn-svelte. LedFx serves it at `/`.
 
 It has lights, effects, presets, scenes, playlists, color pads, sound, devices, integrations, settings and the log. It speaks API v2 only.
 

@@ -7,7 +7,6 @@ import type {
 	VenueId,
 	VirtualId
 } from '$lib/api/types';
-import { classicAddress } from '$lib/classic';
 import { closeTopDialog } from '$lib/state/open-dialogs';
 import { hasUnsaved, saved } from '$lib/state/unsaved';
 
@@ -82,24 +81,30 @@ const ROUTES: { name: Address['name']; section: string; params?: (typeof PARAMS)
 ];
 
 /**
- * Where links to the classic page lead here, by its section, which it takes in any case. They go with
- * that page, before the release candidate of 3.0.0.
+ * Where a bookmark of LedFx 2's page leads, by its section, which that page took in any case. What this
+ * page has nothing for leads to the start, as does a light: its id is another one since LedFx 3.
  */
-const CLASSIC_SECTIONS: Record<string, Address> = {
-	home: { name: 'lights' },
-	devices: { name: 'lights' },
-	device: { name: 'lights' },
-	scenes: { name: 'scenes' },
-	playlists: { name: 'scenes' },
-	integrations: { name: 'settings' },
-	settings: { name: 'settings' }
+const OLD_SECTIONS: Record<string, { to: Address; hasMore?: true }> = {
+	home: { to: { name: 'lights' } },
+	devices: { to: { name: 'lights' } },
+	device: { to: { name: 'lights' }, hasMore: true },
+	graph: { to: { name: 'lights' }, hasMore: true },
+	scenes: { to: { name: 'scenes' } },
+	playlists: { to: { name: 'scenes' } },
+	integrations: { to: { name: 'settings' } },
+	settings: { to: { name: 'settings' } },
+	visualiser: { to: { name: 'lights' } },
+	reactflow: { to: { name: 'lights' } },
+	yzflow: { to: { name: 'lights' } },
+	user: { to: { name: 'lights' } },
+	connect: { to: { name: 'lights' }, hasMore: true }
 };
 
 export function parseRoute(hash: string): Route {
 	try {
 		const [section = '', ...values] = hash
 			.replace(/^#?\/?/, '')
-			.replace(/\?.*/, '') // Only the classic page has these: #/Settings?...
+			.replace(/\?.*/, '') // Only LedFx 2's page had these: #/Settings?...
 			.split('/')
 			.map(decodeURIComponent);
 		const route = ROUTES.find(
@@ -109,9 +114,10 @@ export function parseRoute(hash: string): Route {
 			const params = route.params?.map((param, at) => [param, values[at]]) ?? [];
 			return { name: route.name, ...Object.fromEntries(params) } as Route;
 		}
-		const classic = section.toLowerCase();
-		if (Object.hasOwn(CLASSIC_SECTIONS, classic) && (values.length === 0 || classic === 'device')) {
-			return CLASSIC_SECTIONS[classic]!;
+		const old = section.toLowerCase();
+		if (Object.hasOwn(OLD_SECTIONS, old)) {
+			const { to, hasMore } = OLD_SECTIONS[old]!;
+			if (hasMore || values.length === 0) return to;
 		}
 	} catch {
 		// Not percent-encoded text: no link of ours.
@@ -167,12 +173,7 @@ class Router {
 			if (link && link.href === location.href && !opensElsewhere) event.preventDefault();
 		});
 		window.addEventListener('beforeunload', (event) => {
-			// Not again when somebody has said "leave" and goes to the classic page.
-			if (hasUnsaved() && !this.#allowed) event.preventDefault();
-		});
-		window.addEventListener('pageshow', (event) => {
-			// Back from there the browser may show this page as it was, with what "leave" allowed.
-			if (event.persisted) this.#allowed = false;
+			if (hasUnsaved()) event.preventDefault();
 		});
 	}
 
@@ -230,12 +231,6 @@ class Router {
 		} else if (!this.#allowed && step && hasUnsaved()) {
 			void this.#hold(step);
 		} else {
-			const classic = classicAddress(location.hash);
-			if (classic) {
-				// After this event: during it, Firefox keeps the entry, and Back would lead there again.
-				setTimeout(() => location.replace(classic));
-				return;
-			}
 			this.#place = place;
 			this.#held = undefined;
 			this.#show();

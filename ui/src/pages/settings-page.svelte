@@ -6,7 +6,6 @@
 	import PlusIcon from '@lucide/svelte/icons/plus';
 	import RotateCwIcon from '@lucide/svelte/icons/rotate-cw';
 	import type { Settings } from '$lib/api/types';
-	import ClassicLink from '$lib/components/classic-link.svelte';
 	import ConfigBackup from '$lib/components/config-backup.svelte';
 	import ConfirmDialog from '$lib/components/confirm-dialog.svelte';
 	import LanguageChoice from '$lib/components/language-choice.svelte';
@@ -73,10 +72,6 @@
 		</PageSection>
 		<LanguageChoice />
 	</div>
-</div>
-
-<div class="mt-6">
-	<ClassicLink />
 </div>
 
 <ConfirmDialog
