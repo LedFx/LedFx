@@ -26,7 +26,6 @@ Here is a list of tested ESP8266 firmware that works with LedFx:
 >     lots of great firmware effects (ESP32/ESP8266)
 > -   [ESPixelStick](https://github.com/forkineye/ESPixelStick) is a
 >     great E1.31 based firmware
-> -   [Scott's Audio Reactive ESP8266](https://github.com/scottlawsonbc/Reactive-LED) is another option
 
 ## Windows Installation
 
@@ -322,29 +321,8 @@ In LedFx pulseaudio client mode, LedFx container latches on to host's pulseaudio
 
 ## Device Firmware
 
-Please visit one of the following links to obtain firmware for your
-ESP8266/ESP32 device that works with LedFx.
+LedFx sends to a controller with a firmware such as one of these. Then
+[add it as a light](/guide/add_a_light.md).
 
-> -   [ESPixelStick](https://github.com/forkineye/ESPixelStick)
->
->     > -   Compatible Devices:
->     >     -   ESP8266
->     >     -   `Configuration Settings </configuring>`{.interpreted-text
->     >         role="doc"}
->
-> -   [Scott\'s Audio Reactive
->     Firmware](https://github.com/scottlawsonbc/audio-reactive-led-strip)
->
->     > -   Compatible Devices:
->     >     -   ESP8266
->     >     -   `Configuration Settings </configuring>`{.interpreted-text
->     >         role="doc"}
->
-> -   [WLED](https://github.com/Aircoookie/WLED)
->
->     > -   Compatible Devices:
->     >     -   ESP8266
->     >     -   ESP32
->     >     -   `Configuration Settings </configuring>`{.interpreted-text
->     >         role="doc"}
-
+- [WLED](https://github.com/wled/WLED), for ESP32 and ESP8266: the one most people use
+- [ESPixelStick](https://github.com/forkineye/ESPixelStick), for ESP8266 and ESP32

@@ -1,9 +1,55 @@
-# Directing Audio
+# Sound and silence
 
-Here we explain how to pipe your system audio directly to LedFx without
-having to use a microphone or any other peripheral devices.
+The **Audio** page has what LedFx listens to, how it hears that, and what your lights do
+when the sound stops.
 
-## Linux
+## Choose the input
+
+Under **Input**, choose one of these:
+
+- **What the computer plays.** On Windows, LedFx lists each output of the computer as an
+  input too, and takes the usual one by itself. On Linux and macOS you direct the sound to
+  LedFx first: see [below](#what-the-computer-plays).
+- **A microphone or the line in** of the computer that LedFx runs on.
+- **A sound server** in your home, such as Music Assistant ([Sendspin](sendspin.md)) or a
+  Snapserver ([Snapcast](snapcast.md)). Press **Add a sound server**. No cable is needed,
+  and the lights keep time with the speakers.
+
+Play some music. **What LedFx hears** shows how loud it is, and moves with it.
+
+## When it doesn't look right
+
+| What you see | What to do |
+|---|---|
+| Nothing moves | Choose another **Input**. Is the music playing on the computer that LedFx runs on? |
+| The lights react too little | **Should the lights react more?** on the **Audio** page says what helps, and leads to your lights |
+| The lights move while no music plays | Raise **Loudest sound that counts as silence** |
+| They stand still while the music is quiet | Lower it |
+| They are ahead of the music, as with Bluetooth speakers | Raise **Delay of the lights**. 1000 is a second |
+| Beat effects light too late | Raise **Show beats early**, under **Advanced** |
+| They miss the beat | Try the other **How to find the beat**, or choose a **Tempo range**, both under **Advanced** |
+
+[How LedFx finds notes and beats](/configuring.md) has more about the settings under
+**Advanced**.
+
+## When the sound stops
+
+Switch on **Change the lights when the sound stops**, and choose **What to do**:
+
+- **Make the lights dark**
+- **Start a scene**. **Make a warm light**, below, makes one for this: a soft, warm light for
+  when nobody plays anything. You can change it like any other scene.
+- **Let go of the lights**: they show their own effects, or another program. The rest goes
+  dark.
+
+**Seconds of silence** is how long LedFx waits before that. When the sound is back, the
+lights go on with what they did before.
+
+To make it dark yourself, see [Lights off](/guide/lights_off.md).
+
+## What the computer plays
+
+### Linux
 
 Tested on Ubuntu 20.10 64-bit
 
@@ -15,10 +61,7 @@ Tested on Ubuntu 20.10 64-bit
 
 **Instructions**
 
--   In the LedFx UI under \"Settings\" -\> \"Audio\", choose
-    \"pulse\" as the audio device
-
-![image](/_static/audio/direct_audio_linux_new.png)
+-   On the **Audio** page of LedFx, choose \"pulse\" as **Input**
 
 -   In PulseAudio Volume Control under \"Recording\", choose \"ALSA
     plug-in\" and set \"Capture from\" to the audio stream you want to
@@ -26,7 +69,7 @@ Tested on Ubuntu 20.10 64-bit
 
 ![image](/_static/audio/direct_audio_linux_2.png)
 
-## Linux CLI
+### Linux CLI
 
 Tested on Ubuntu 20.10 64-bit, Raspberry Pi OS (32 and 64-Bit)
 
@@ -37,10 +80,7 @@ Tested on Ubuntu 20.10 64-bit, Raspberry Pi OS (32 and 64-Bit)
 
 **Instructions**
 
--   In the LedFx UI under \"Settings\" -\> \"Audio\", choose
-    \"pulse\" as the audio device
-
-![image](/_static/audio/direct_audio_linux_new.png)
+-   On the **Audio** page of LedFx, choose \"pulse\" as **Input**
 
 -   In **Pulsemixer** under **"F1 Output",** choose your audio application and move it to output stream you want to listen on (e.g."Built-in Audio Digital Stereo")
 
@@ -50,7 +90,7 @@ Tested on Ubuntu 20.10 64-bit, Raspberry Pi OS (32 and 64-Bit)
 
 ![image](/_static/audio/direct_audio_linux_cli_in.png)
 
-## macOS
+### macOS
 
 Tested on macOS Catalina 10.15.7
 
@@ -70,10 +110,8 @@ Tested on macOS Catalina 10.15.7
 
 ![image](/_static/audio/directing_audio_macos_2.png)
 
--   In the LedFx UI under \"Settings\" -\> \"Audio Input\", choose
-    \"BlackHole 2ch\" as the current device
-
-![image](/_static/audio/directing_audio_macos_3.png)
+-   On the **Audio** page of LedFx, choose \"BlackHole 2ch\" as
+    **Input**
 
 **Alternatives**
 
@@ -81,12 +119,12 @@ Tested on macOS Catalina 10.15.7
     output of individual applications but requires expensive license to
     run more than 20 minutes.
 
-## Windows
+### Windows
 
 Tested on Windows 10 (21H2)
 
-Windows have output devices and input devices. LedFx works processing an
-input device.
+You rarely need this: LedFx lists each output of the computer among the inputs, with
+\[Loopback\] after its name. If yours is missing there, use one of these.
 
 **Stereo Mix (analog output)**
 
@@ -123,72 +161,3 @@ input device.
     (right-click -\> properties):
 
 ![image](/_static/audio/directing_audio_win10_4.png)
-
-## Webaudio
-
-:::: warning
-::: title
-Warning
-:::
-
-This feature is still in alpha.
-::::
-
-**Enabling**
-
--   First you must have Alpha Mode enabled, see [How To: Enable Alpha Mode](/howto/alpha.md)
--   Open the alpha settings under client features and enable webaudio
-    setting.
-
-**Usage**
-
--   When your main LedFx instance (the one that is connected to all
-    lights) is running, open another instance on another device (make
-    sure webaudio is enabled on new instance).
--   In settings, under core settings, expand audio and you should see an
-    icon that looks like this:
-
-![image](/_static/audio/webaudio_icon.png)
-
--   Click on that icon and a small window should appear where you can
-    enter the name for your device. Enter the name and click on the
-    check mark.
--   In your browser you should get a pop-up which asks you to give
-    permission to the site to use your microphone/other audio input,
-    confirm it.
--   Refresh the webpage of the main LedFx instance and in the audio
-    settings select your newly created device. Now your lights should be
-    visualized from the audio of the other device.
-
-:::: note
-::: title
-Note
-:::
-
-If audio is not being sent or you were not able to allow microphone
-permission, it may be due to running LedFx without HTTPS. In this case
-the solution is either to run LedFx as HTTPS or to allow media devices
-in your browser to be accessed without HTTPS. To fix this:
-
--   Firefox:
-    <https://stackoverflow.com/questions/60957829/navigator-mediadevices-is-undefined/66605018#66605018>
--   Chrome:
-    <https://sites.google.com/a/chromium.org/dev/Home/chromium-security/deprecating-powerful-features-on-insecure-origins>
-    (specifically \"Testing Powerful Features\" section)
-::::
-
-**Type Setting**
-
-When creating a new webaudio device, you may see, below the name
-entering field, an ability to choose between ws-v1 and ws-v2. Unless
-something does not work, you should always use ws-v2. The reason for
-that is ws-v2 using significantly less bandwidth. The ws-v1 setting
-sends audio data (which is float type) as plain text, meaning that for
-each number a byte is sent (can be up to 6 bytes per number), even
-though the audio data being sampled is only 16-bit. The ws-v2 setting
-instead sends the audio data as base64, which is a binary data encoding
-method, greatly reducing the used bandwidth.
-
-## Sendspin
-
-For network-based audio streaming via Sendspin, see the dedicated [Sendspin Audio Streaming](sendspin.md) page.

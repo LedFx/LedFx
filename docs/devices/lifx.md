@@ -38,48 +38,18 @@ LedFx automatically detects your LIFX device type when you add it, including num
 
 ## Setup
 
-### Auto-Discovery (Recommended)
+### Let LedFx find it
 
-LedFx can automatically discover LIFX devices on your network. This is the easiest way to add LIFX devices.
+LedFx looks for LIFX lights by itself. Open **Devices** and press **Add a device**: they
+are under **Found on your network**, where you press **Add**. **Search now** looks again.
 
-#### Using the Setup Wizard
-
-When you first launch LedFx, the setup wizard includes a LIFX option:
-
-1. Enable the **LIFX** toggle in the device discovery section
-2. Optionally configure discovery settings:
-   - **Broadcast Address**: Default `255.255.255.255` works for most networks. For VLANs or specific subnets, enter the appropriate broadcast address (e.g., `192.168.1.255`)
-   - **Timeout**: How long to scan for devices (default: 30 seconds)
-3. Click **Next** to start scanning
-4. Discovered devices are automatically added to LedFx
-
-#### Using the Dashboard
-
-You can scan for LIFX devices at any time from the Dashboard:
-
-1. Click the **lightbulb icon** (💡) in the Dashboard action bar
-2. A popover appears with discovery settings:
-   - **Broadcast Address**: Network broadcast address for discovery
-   - **Discovery Timeout**: Scan duration in seconds (1-120)
-3. Click **Confirm** to start scanning
-4. LedFx will poll for discovered devices during the timeout period
-
-#### Using Global Actions
-
-The Global Actions panel on the Detailed Dashboard also provides LIFX scanning:
-
-1. Expand the **Global Actions** section on the Dashboard
-2. Click **Scan for LIFX devices**
-3. Configure broadcast address and timeout in the popover
-4. Click **Confirm** to begin discovery
-
-```{tip}
-Discovery settings are saved to your LedFx configuration, so you only need to configure them once.
-```
+Are your lights in another network, such as a VLAN? Then change **LIFX broadcast address**
+under **Settings**, **Advanced**, to the broadcast address of that network. **LIFX search
+(seconds)** says how long LedFx waits for an answer.
 
 ### Manual Setup
 
-If auto-discovery doesn't find your device (e.g., on a different VLAN), you can add it manually.
+If LedFx doesn't find your light, add it by hand.
 
 #### Finding Your LIFX Device IP Address
 
@@ -91,11 +61,9 @@ Reserve a static IP address for your LIFX device in your router's DHCP settings.
 
 #### Adding a LIFX Device Manually
 
-1. In LedFx, click the **(+)** icon and select **Add Device**
-2. Select **LIFX** from the device type list
-3. Enter a name for your device
-4. Enter the IP address
-5. Click **Add Device**
+1. Open **Devices**, press **Add a device** and choose **LIFX**
+2. Type a name and the IP address
+3. Press **Add device**
 
 LedFx will automatically:
 
@@ -111,7 +79,7 @@ LedFx will automatically:
 | Parameter        | Description                            | Default  |
 | ---------------- | -------------------------------------- | -------- |
 | **Name**         | Friendly name for the device           | Required |
-| **IP Address**   | IPv4 address of the LIFX device        | Required |
+| **IP address**   | IPv4 address of the LIFX device        | Required |
 | **Pixel Count**  | Number of zones/pixels (auto-detected) | 1        |
 | **Refresh Rate** | Target FPS for effect updates          | 30       |
 
@@ -126,18 +94,6 @@ LedFx uses an optimized animation module for multizone strips and matrix devices
 | Matrix Devices   | No limit | Push as high as your network or device allows |
 
 The default refresh rate is 30 FPS. Single bulbs are automatically capped at 20 FPS to prevent strobing. For strips and matrix devices, you can increase the rate as high as your WiFi network or LIFX device can handle.
-
-### Icon Name
-
-The icon displayed in the LedFx UI. Supports Material Design Icons (MDI) or Material UI Icons (MUI):
-
-- **MDI format**: `mdi:<icon-name-in-kebab-case>`
-  - [Material Design Icons](https://pictogrammers.com/library/mdi/)
-  - Example: `mdi:lightbulb`
-
-- **MUI format**: `<IconNameInCamelCase>`
-  - [Material UI Icons](https://mui.com/material-ui/material-icons/)
-  - Example: `Lightbulb`
 
 ## Technical Details
 

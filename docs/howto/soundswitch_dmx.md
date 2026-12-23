@@ -1,6 +1,6 @@
-# How to: Control LedFx from SoundSwitch (DMX Input)
+# Lighting desk (DMX, SoundSwitch)
 
-The **DMX Input** integration lets an external DMX source drive LedFx in
+The **Lighting desk (DMX)** integration lets an external DMX source drive LedFx in
 real time. It was built for [SoundSwitch](https://www.soundswitch.com/), but
 works with any controller that can emit
 [Art-Net](https://art-net.org.uk/) (QLC+, lighting consoles, DMX-over-Art-Net
@@ -13,22 +13,18 @@ to that Art-Net stream and maps DMX channels to LedFx actions.
 
 ## What you can do with it
 
-Each *mapping* connects one or more DMX channels to a LedFx target. There are
-three mapping types:
+- **Press a pad**: a button on the desk presses a [colour pad](/guide/colour_pads.md), and
+  the lights of its set get that colour until the button is let go.
+- **Give a colour**: faders for red, green and blue give your effects their colour, while
+  they go on.
+- **Be a lamp**: a light shows the desk's colour instead of its effect, with a dimmer. A
+  dimmer at 0 is black. The effect is back when the desk stops sending. The light needs an
+  effect that runs, or it shows nothing.
 
-1. **Trigger** &mdash; a button / static-look channel presses a **color
-   pad**. When the channel goes high the pad's color or gradient is applied to
-   every virtual in its set of pads (a venue in the old web interface); when it
-   goes low the pad is released. Edge detection uses hysteresis (separate on/off thresholds) so a
-   noisy channel does not flicker.
-2. **Color** &mdash; live **R/G/B passthrough**. The target's effect keeps
-   animating, but its colors are recolored to the incoming DMX color in real
-   time (the same mechanism as a color pad).
-3. **Fixture / wash** &mdash; treat a virtual like a dumb DMX wash: a solid
-   color driven by a **dimmer** channel and **R/G/B** channels. The wash takes
-   over as soon as DMX arrives, and a dimmer at 0 is black. The virtual's effect
-   is shown again when the DMX stream stops or the mapping is switched off. The
-   virtual needs an effect that runs, or it shows nothing.
+In the API these are the mapping types `trigger`, `color` and `fixture`, and a set of
+pads is a *pad set* (a *venue* in API v1). A mapping of type `fixture` has one setting
+that the page doesn't show: with a `strobe_probability` below 1, a light leaves out some
+of the flashes when the dimmer strobes, so several of them don't flash in step.
 
 ## Step 1 &mdash; Enable Art-Net output in SoundSwitch
 
@@ -45,84 +41,42 @@ USB-DMX interface, and mirror the universe(s) you want LedFx to see:
 > SoundSwitch's "signal" is just DMX. By mirroring it over Art-Net you get a
 > clean, documented copy of exactly what your faders and buttons are sending.
 
-## Step 2 &mdash; Add the DMX Input integration in LedFx
+## Step 2 &mdash; Add the lighting desk in LedFx
 
-1. Go to **Settings &rarr; Integrations** and add a **DMX Input** integration.
-2. Configuration options:
-   - **bind_address** (default `0.0.0.0`) &mdash; the local address LedFx
-     listens on. `0.0.0.0` accepts Art-Net from any machine on your network;
-     use `127.0.0.1` if SoundSwitch runs on the same machine.
-   - **port** (default `6454`) &mdash; the standard Art-Net UDP port. Only one
-     program on a computer can listen on it. If another one does, the
-     integration stays disconnected and the log says that the port is in use.
-   - **update_fps** (default `60`) &mdash; how often incoming DMX is applied.
-   - **stale_timeout** (default `5.0` s) &mdash; if the Art-Net stream stops,
-     LedFx releases any overrides/washes it owns after this many seconds. Some
-     programs repeat DMX that does not change only every 4 seconds: with a
+1. Open **Settings**, press **Add an integration** and choose **Lighting desk (DMX)**.
+2. Press **Connect**. The settings fit most desks. Under **Advanced**:
+   - **Listen on** (`0.0.0.0`) takes Art-Net from any machine on your network. Use
+     `127.0.0.1` if SoundSwitch runs on the same machine.
+   - **Port** (`6454`) is the one that Art-Net uses. Only one program on a computer can
+     listen there. If another one does, the log says that the port is in use.
+   - **Changes per second** (60) is how often LedFx takes what the desk sends.
+   - **Seconds until a desk counts as gone** (5): after that, the lights go back to their
+     effects. Some programs repeat DMX that does not change only every 4 seconds: with a
      lower value the lights then go back and forth.
-   - **hold_last_look** (default off) &mdash; keep the last look instead of
-     releasing it when the stream stops.
-3. Toggle the integration **on**. The log should show
-   `DMX Input listens for Art-Net on 0.0.0.0:6454`.
+   - **Keep the last colour when the desk stops** leaves the lights as they are instead.
 
-## Step 3 &mdash; Find the right channel (DMX learn)
+## Step 3 &mdash; Choose what the desk does
 
-Not sure which channel a SoundSwitch button uses? Watch the **live DMX**
-values while you press it:
+On the page of the integration, add something for the desk to do. Choose one of these, and
+then move that button or fader on the desk: its numbers fill in by themselves.
 
-- The integration exposes the latest DMX values per universe via its REST
-  endpoint, so you can see which channel jumps when you press a button or push
-  a fader. Use that channel number in your mapping.
+| What it does | On the desk | In LedFx |
+|---|---|---|
+| **Press a pad** | A button | A set of [colour pads](/guide/colour_pads.md) and one of its pads. The pad is on as long as the button is |
+| **Give a colour** | The faders for red, green and blue | A light or a set of pads. The effects go on, in the colour that the desk sends |
+| **Be a lamp** | A dimmer, and red, green and blue | A light. It shows the desk's colour instead of its effect, as long as the desk sends |
 
-## Step 4 &mdash; Create mappings
-
-Add a mapping for each control you want to bridge.
-
-**Trigger (button &rarr; color pad)**
-
-| Field          | Example         |
-| -------------- | --------------- |
-| type           | `trigger`       |
-| universe       | `0`             |
-| channel        | `1`             |
-| set of pads    | your pads       |
-| pad            | pad index       |
-| on / off       | `128` / `96`    |
-
-**Color (live recolor)**
-
-| Field          | Example             |
-| -------------- | ------------------- |
-| type           | `color`             |
-| universe       | `0`                 |
-| channels       | R, G, B (e.g. 1-3)  |
-| target         | a set of pads or a virtual |
-
-**Fixture / wash**
-
-| Field          | Example                       |
-| -------------- | ----------------------------- |
-| type           | `fixture`                     |
-| universe       | `1`                           |
-| channels       | dimmer, R, G, B (e.g. 1-4)    |
-| target virtual | the LED run to use as a wash  |
-| strobe_probability | `1.0`                     |
-
-With a **strobe_probability** below 1, a virtual leaves out some of the flashes
-when the dimmer strobes, so several of them don't flash in step.
+The numbers of the faders after the first one are taken to follow it, unless you change
+them. If nothing comes from the desk yet, you can type the numbers.
 
 ## Tips
 
-- LedFx only changes the **color** of the running effect for trigger/color
-  mappings &mdash; the animation keeps playing. Fixture mode is the only mode
-  that replaces the effect with a solid wash.
-- LedFx releases only the overrides/washes **it** owns, so you can still
-  control effects normally from the LedFx UI alongside DMX control. A pad that
-  you press by hand stays on when the DMX button is let go.
-- To keep your lights for a moment without DMX, pause it: for everything, for
-  one set of pads or for one virtual. SoundSwitch stays connected. Pausing a set
-  also releases the pad that is on; pausing a virtual leaves a pad that you pressed by
-  hand.
+- You can go on using the page beside the desk. A pad that you press by hand stays on
+  when the button on the desk is let go.
+- To keep your lights for a moment without the desk, switch **Lighting desk** off: for
+  everything, for one set of pads or for one light. SoundSwitch stays connected. For a set
+  of pads that also ends the colour of its pad; for a light, a pad that you pressed by hand
+  stays.
 - If a channel is already high when LedFx starts, it will **not** auto-fire;
   LedFx waits for a fresh low&rarr;high edge. A mapping that you save or switch
   on while its channel is high does fire at once.

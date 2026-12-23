@@ -1,92 +1,45 @@
-# How To: Map LEDs onto a Matrix
+# Where the LEDs are
 
-Not every LED layout is a panel with neat rows and columns. The matrix editor lets
-you place LEDs from any of your devices, one by one or in runs, on the cells of a
-grid. An effect is drawn on the whole grid, and each LED shows the cell it sits on.
+An effect for a matrix draws a picture. For it to look right, LedFx has to know where each
+LED is: how a panel is wired, or where your strips hang.
 
-Use it for a strip that bends around a room, letters made of LEDs, or several
-devices that together make one picture. If your panels only need stacking on top of
-each other, segments are simpler: see [How to: Create and Edit Virtuals](virtuals.md).
+A matrix that is set up in WLED before you add it needs nothing: LedFx asks the WLED for
+its rows. If you change it in WLED later, change it here too.
 
-## Create the virtual
+## Open it
 
-Add your devices to LedFx first. Then, on the **Devices** page:
+- For a new light of several devices, press **New light** on the **Lights** page and
+  choose **As one picture**.
+- For a light you have, open its **Light settings**. Under **Where the LEDs are**, press
+  **Change** or **Place them on a picture**. A light that shows **The same on each** of its
+  devices has neither. Set its **Several devices or parts** to **One effect across all of
+  them** first.
 
-1.  Click the large **+** at the bottom and select **Add Virtual**.
-2.  Give the virtual a name.
-3.  Turn on **Complex Segments**. Without it, the matrix editor closes each time you
-    save. It no longer changes how the lights are drawn: see
-    [Complex Segments](complex_segments.md).
-4.  Set **Rows** to 2 or more. This is what makes the virtual a matrix; you set the
-    real size in the next step.
-5.  Click **Add & Setup Segments**.
+![A panel of 16 by 16 LEDs, and the questions about the order of its LEDs](/_static/guide/layout.jpg)
 
-![The Add Virtual Device dialog, with Complex Segments on and Rows set to 2](/_static/howto/mapping/add_virtual.png)
+You see your LEDs from the front. The large dot is the first LED of each device.
 
-The matrix editor opens. A red message, "Cannot activate, no configured device
-segments", can appear here. It only means that no LED is on the grid yet.
+## Place your devices
 
-## Set the size of the grid
+1. Drag each device to where it is. Places without an LED become gaps by themselves.
+2. To add another device, press **Add LEDs**.
+3. If a panel shows a jumble, LedFx has the order of its LEDs wrong. Press the panel, then
+   **Find the order of the LEDs**: some light up, and you say where you see them. Or answer the
+   questions yourself: where the first LED is, which way the wire goes, and where the next
+   line starts.
+4. Press **Check**, then any place. The LED there turns white. Is it where you pressed?
+5. Press **Save**.
 
-1.  Click **Save Changes**, the disk at the bottom. The size is locked while there
-    are unsaved changes; a red disk means that there are some.
-2.  Click the gear at the bottom left, and set **Rows** and **Columns**.
-3.  Click **Save Changes** again.
+**Undo** takes back the last step, and **Cut off empty edges** makes the picture as small
+as your LEDs.
 
-![The matrix editor with an empty grid of 8 rows and 15 columns](/_static/howto/mapping/size.png)
+## Shapes that aren't a rectangle
 
-**Choose the size before you place LEDs.** Changing it later empties the grid, and the
-editor can save the empty grid before you click **Save Changes**. Your map is then gone.
-
-The grid can be larger than the number of LEDs you have. Cells without an LED stay
-empty.
-
-If LedFx says **Not enough Pixels**, the grid has more cells than the browser is set
-to show. This is only about the preview in the browser, not about your LEDs. Choose a
-higher number there, or click **OK** to go on.
-
-## Place your LEDs
-
-In the **Pan** tab, zoom with the mouse wheel and move the grid by dragging it.
-
-1.  Right-click the empty cell where the first LED goes.
-2.  Select the **Device**.
-3.  Select the **Pixel**, or turn on **Assign multiple** to place a run of LEDs.
-4.  For a run, choose the **Fill Direction** and the first and last LED. LEDs are
-    counted from 0.
-5.  Click **Save** in the dialog. This puts the LEDs on the grid.
-6.  Click **Save Changes** at the bottom. This stores the map in LedFx.
-
-![The Assign Pixel dialog, set to place LEDs 0 to 19 of the ceiling strip as a snake](/_static/howto/mapping/assign.png)
-
-The first word of a **Fill Direction** (**Right**, **Down**) is the way the run goes,
-and the second is where it continues at the edge of the grid. **Linear** starts every
-line from the same side. **Snake** turns around at the end of each line, like a strip
-that is folded back and forth.
-
-Here LEDs 0 to 19 start in row 2, column 3, with **Snake Right Down**. The run reaches
-the edge at LED 12, goes down a row and comes back:
-
-![LEDs 0 to 12 go right along row 2, and LEDs 13 to 19 come back along row 3](/_static/howto/mapping/mapped.png)
-
-Repeat this for the other LEDs and devices. A run replaces the LEDs that are already on
-its cells. A **Snake** also mirrors every second line from its start to the edge of the
-grid, with all LEDs on it, even beyond the end of the run. So look over the whole grid
-before you click **Save Changes**.
-
-## Change the map
-
-Right-click a cell that has an LED to edit it, to move it, or to clear it. A run that
-you placed together is a group, which you can move or clear as a whole. The **Move
-Pixel** and **Move Group** tabs let you drag LEDs to another place.
-
-Groups change when you open the editor again: each line of a snake is then a group of
-its own, and a run that goes up or down falls apart into single LEDs.
-
-To come back to the editor later, open the arrow menu on the virtual's card on the
-**Devices** page and select **Edit Virtual**.
+- **A strip around a screen or window**: press it, then **Around a screen or window…**,
+  and count the LEDs on each side.
+- **The wire skips a place**, such as a cut corner: choose **No LED here** and mark it.
+- **An LED should stay dark**: choose **Leave an LED dark** and mark it.
 
 ## Use it
 
-Go back to the **Devices** page, click the virtual and choose an effect. The effects
-under **Matrix** use both the rows and the columns.
+Give the light an effect from **Matrix**. Those use both the rows and the columns.

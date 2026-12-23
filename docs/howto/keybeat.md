@@ -1,12 +1,19 @@
 # How to: Create a Keybeat gif
 
+```{note}
+The pictures here are of the [classic page](/guide/classic_page.md), at `/classic/` until
+the release candidate of LedFx 3.0.0. It also has the frame picker. On the new page, choose the effect
+**Keybeat2d**, press its **Picture** to choose or add one, and type the numbers of the
+frames into **Beat frames**, with spaces between them.
+```
+
 This short guide should outline the basics of using keybeat to
 synchronize your favorite gif or webp animations with the music beat
 
 ## First we need a matrix device
 
-If you don\'t already have one, follow this guide to create a dummy
-matrix device: <a href="dummy_matrix.html">How to: Create a Dummy Matrix</a>
+If you don\'t already have one, make one that isn\'t there: see
+[Try LedFx without lights](dummy_matrix.md).
 
 64 x 64 is the maximum size that can currently be correctly displayed in
 the browser UI due to the limit of 4096 pixels communicated to the front

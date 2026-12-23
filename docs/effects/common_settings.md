@@ -62,11 +62,11 @@ Will flip the 2d matrix in the vertical plane. Reverse the top to bottom renderi
 
 Settings under the advanced switch are hidden unless enabled
 
-### Diag
+### Show the frame rate (`diag`)
 
-Enables diagnostic dialog and adds extra performance logging for the effect rendering.
+Shows how fast LedFx draws the effect, and writes it to the log, too.
 
-See the [LedFx Effect and Device Performance Stats](/troubleshoot/network.md#ledfx-effect-and-device-performance-stats) for more details.
+See [The frame rate of an effect](/troubleshoot/network.md#the-frame-rate-of-an-effect) for more details.
 
 ### Background Mode
 

@@ -90,13 +90,16 @@ The below image describes a basic setup - LedFx running on PC, communicating wit
 #. **Start LedFx.**
       - With any desired launch options. See `Command Line Options <https://ledfx.readthedocs.io/en/latest/launch.html>`_.
       - Use --open-ui to open the web interface automatically in your default browser, or navigate to http://127.0.0.1:8888 directly.
-      - Your WLED devices should appear in LedFx, automagically configured and ready to go! 🎆🔥
-      - If not, on the bottom click Home,  -> ``Scan for WLED devices`` button, or click on the big plus sign and ``Add Device`` to add them manually.
+      - LedFx lists the WLED devices that it finds: press **Add**. 🎆🔥
+      - If yours isn't there, open **Devices** and press **Add a device**, to search again or to type its address.
       - If they're still not showing up, make sure they're powered on and properly connected to your WiFi.
 
 #. **Start using effects!**
-      - Click on the device, select an effect eg ``scroll`` under Classic
+      - Open your light and press the picture of an effect, for example **Scroll**.
       - Your lights should now be reacting realtime to your music! Enjoy the show 🌈
+      - `First steps <https://docs.ledfx.app/en/latest/guide/first_steps.html>`_ goes on from here.
+
+These steps are for the page of LedFx 3.0.0. Until that is out, the latest release has the page before it: see its `guide <https://docs.ledfx.app/en/stable/>`__.
 
 
 🧑‍💻 Join the LedFx Community

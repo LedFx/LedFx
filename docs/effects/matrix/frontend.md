@@ -1,5 +1,10 @@
 # Frontend
 
+```{note}
+The BG Visualiser is only in the [classic page](/guide/classic_page.md), at `/classic/`
+until the release candidate of LedFx 3.0.0. The steps and pictures here are of that page.
+```
+
 ## Overview
 
 Frontend is a **matrix passthrough effect** that displays pixel data captured directly from the LedFx frontend BG Visualiser onto an LED matrix.

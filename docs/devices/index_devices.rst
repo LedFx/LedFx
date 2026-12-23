@@ -14,6 +14,7 @@ Devices
    hue
    lifx
    nanoleaf
+   openrgb
    osc
    spi_ws281x
    twinkly_squares

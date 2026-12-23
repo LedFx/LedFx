@@ -24,20 +24,10 @@ DDP is more efficient than DMX-based protocols (E1.31, Art-Net) for controlling 
 
 Many of the configuration parameters for DDP are common to network-connected devices:
 
-- **Pixel Count** — Number of addressable pixels in device
-- **IP Address** — IPv4 address of device
-- **icon name** - The icon displayed in the UI, select something that makes sense to you. It is a string entry field, from MDI (Material Design Icons) or MUI (Material UI Icons)
-
-    If using MDI the string should be preceded by mdi:
-  -   "mdi: \<icon-name-in-kebab-case\>"
-  -   [Material Design Icons](https://pictogrammers.com/library/mdi/)
-
-    If using MUI the string should be just the icon name without a prefix
-  -   "\<iconNameInCamelCase\>"
-  -   [Material UI Icons](https://mui.com/material-ui/material-icons/)
-
-- **Center Offset** — Simple offset of effect mapping into the device pixel layout
-- **Refresh Rate** — Rate at which the effect will be updated and pushed to the device
+- **Number of LEDs** — Number of addressable pixels in device
+- **IP address** — IPv4 address of device
+- **Shift along the device** — Simple offset of effect mapping into the device pixel layout
+- **Frames per second** — Rate at which the effect will be updated and pushed to the device
 - **Port** — UDP port for transmitted packets. Default: **4048** (DDP standard port)
 
 ### DDP Specific Parameters

@@ -79,5 +79,5 @@ Using max makes the effect more responsive to peaks and transients, while mean p
 
 These settings only apply when FADE OUT is non-zero
 
-- **Background Color**: Sets the color that the waterfall fades toward, default is Black
-- **Background Brightness**: Controls the brightness of the background, default is 1.0
+- **Background color**: Sets the color that the waterfall fades toward, default is Black
+- **Background brightness**: Controls the brightness of the background, default is 1.0

@@ -15,23 +15,21 @@ is needed.
 
 ## Setup
 
-1. In the Hue app, create an Entertainment area and note its name.
-2. Press the link button on the Hue bridge.
-3. Within 30 seconds, in LedFx click the big (+) icon and select
-   **Add Device**, then select **Hue**.
-4. Enter the bridge's IP address or hostname, and the Entertainment area's
-   name as the group name. The name match ignores case.
-5. Save. LedFx pairs with the bridge, stores the credentials, and reads
-   the area's lights.
+1. In the Hue app, create an Entertainment area.
+2. In LedFx, open **Devices** and press **Add a device**. If the bridge is under **Found
+   on your network**, press **Set up**. Otherwise choose **Philips Hue**, type the address
+   of the bridge and press **Connect**.
+3. LedFx asks you to press the round button on top of the bridge. You have a minute.
+4. The page of the bridge opens. **What is behind it** lists its Entertainment areas:
+   press **Add** at the one you want. LedFx makes a light for it.
 
-If the error says to press the link button, press it and add the device
-again. If it says to set up the Entertainment area, check the area exists
-in the Hue app and that its name matches.
+Nothing is listed? Then the bridge has no Entertainment area yet. Make one in the Hue
+app and press **Look again**.
 
 ## Pixels
 
 The device has one pixel per channel of the Entertainment area. LedFx
-sends 30 frames a second. The **Pixel Order** setting (`pixel_order` in
+sends 30 frames a second. The **Pixel order** setting (`pixel_order` in
 the config) decides which light each pixel drives:
 
 - `position` (the default for new devices) orders the lights by where you
@@ -42,9 +40,9 @@ the config) decides which light each pixel drives:
   rarely the order they sit in the room.
 
 Devices that LedFx set up before this setting existed keep `channel`, so an
-update never rearranges a working setup. Set **Pixel Order** to `position`
+update never rearranges a working setup. Set **Pixel order** to `position`
 on those devices to use the layout. A config written by hand, without an
-`entertainment_id`, gets `position`. Set **Pixel Order** to `channel` on
+`entertainment_id`, gets `position`. Set **Pixel order** to `channel` on
 such a device to keep its previous mapping.
 
 If the positions stored for the device are missing or unusable, LedFx
@@ -57,11 +55,7 @@ again. After you add, remove or move lights in the Hue app, restart LedFx.
 
 ## Pairing again
 
-If the bridge forgets LedFx, for example after removing LedFx from the Hue
-app, LedFx pairs again the next time it starts. Press the link button on the
-bridge, then restart LedFx within 30 seconds.
-
-LedFx uses its login only with the bridge that made it. After the bridge was
-replaced, or when it has a new certificate, delete the device and add it again,
-or give it a new login of that bridge; a client of API v2 can pair again and keep
-the device.
+If the bridge forgets LedFx, for example after you removed LedFx in the Hue app, or after
+the bridge was reset or replaced, **Devices** says **Needs pairing**. Press **Pair again**
+there and once more on the page of the bridge, and then the button on the bridge. Your
+lights stay as they are.

@@ -10,31 +10,12 @@ Further reading
 
 ![You think your lost!](../_static/howto/tips/desert.jpg)
 
-## Settings / Pixel Graphs / Frontend Pixels
+## Previews on the page
 
-This parameter limits the number of pixels being sent to the front end for visualisations, keeping local and remote socket traffic down and limiting overheads in the system.
-
-The default value is 81, which comes from LedFx original intent to be driving 1d LED strips. If you run matrix then bump it up! LedFx will send the number of pixels present in the device up to this maximum value and will then downscale content to fit.
-
-![frontend pixels slider](../_static/howto/tips/frontend_pixels.png)
-
-If you are running large matrix then setting to 4096 is advised as a limit. This will directly support 64 x 64 pixel matrix at full resolution.
-
-For any matrix larger that 4096 pixels ( or any value that Frontend pixels is set to ) LedFx will downscale the visualisation data to control bandwidth and processing overheads for the frontend.
-
-HOWEVER: Ledfx supports 16384 ( 16K ), and even upto the max of 65536 ( 65K ) setting for extreme browser visualisation needs. See Orange options in dropdown.
-
-Don't do this unless you REALLY need that higher resolution in the browser, such as setting locally hosted monitors to the fullscreen visualisation ( via double click ) of a dummy device matrix. For example, a dummy device set to 339 x 191 pixels.
-
-![No Really, don't do this!](../_static/howto/tips/big_noise.png)
-
-Why can't I go to full 1080p? Well that's ~2 million pixels. To shovel that around takes a GPU and is not really suitable for the original intent of LedFx, which is pushing pixels in python. There are full PC visualisers out there, go find one!
-
-These large front end visualisation payloads imply a heavy loading on the network infrastructure. This can directly impact the physical performance of the LED endpoints themselves, effectively challanging that critical communication for bandwidth on the network.
-
-Only use these extreme visualisation pixel counts on local browser instances running on the same host as LedFx, even then, use caution!
-
-Also note the value edit field has been removed from this in favour of the dropdown, unless you have enabled Expert Mode.
+The page asks for as many pixels as it can show, so there is nothing to set. On a small
+computer that has to work hard, lower **Most preview frames per second** under
+**Settings**, **Advanced**, or press **Pause previews** in the menu. Your lights
+keep their own frame rate.
 
 ## WLED and pixel counts
 

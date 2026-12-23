@@ -1,16 +1,46 @@
-# General
+# Settings and backup
 
-![General Settings](/_static/settings/general1.png)
+## Backup
 
-- **EXPORT CONFIG** Save the current config to config.yaml into the OS download directory. Do this to backup your config prior to anything questionable!
-- **RESET CONFIG** Reset the config to an empty default. *Warning* This will irreversibly delete all your devices, settings, etc.
-- **IMPORT CONFIG** File select and import a yaml file and overwrite the current config.yaml in the .ledfx working directory.
-- **ABOUT** Front and Back end version information + check for updates.
-- **RESTART** Shutdown and restart LedFx core. May launch a new browser front end.
-- **SHUTDOWN** Shutdown LedFx core.
----
-- **Global Transitions** Enforce common transition time on all virtuals / effects or allow individual configuration.
-- **Scan on startup** Scan for any new WLED devices on every launch of LedFx.
-- **Scene on startup** Force scene selection to selected option on LedFx startup. In this example the scene *elephant* will be activated at startup.
-- **Auto-generate Virtuals for Segments** When adding WLED devices to LedFx will also create individual Virtuals for each Segment defined on the WLED device.
-- **Deactivate to black** When deactivating a virtual, will force pixels to black prior to ceasing data transmission. Prevents orphaned pixel display from last transmitted frame in scenarios such as overriding new virtual segments, deactivating prior virtual segments. Pausing LedFx turns the lights black too, a light that shows a test pattern once that ends, and they stay black until LedFx goes on; without this setting they keep the last frame. A light that has effects of its own, such as a WLED, goes back to them a few seconds after the last frame: so it does in a pause without this setting, and once its virtual is deactivated, also after the black frame.
+Under **Settings**, **Backup** has everything you made in one file: devices, lights,
+scenes, presets and settings.
+
+- **Export…** saves the file. Switch on **With passwords and keys** if another LedFx will
+  get it, or before you replace everything here, and keep such a file to yourself.
+  Without them, you may have to enter them again.
+- **Choose a file…**, under **Import**, replaces everything with such a file. LedFx keeps a
+  copy of what you had, and restarts. If the file has no passwords or keys, the page says
+  which ones to enter again.
+- **Start over…** removes everything you made.
+
+The copies that LedFx keeps are in its folder: see
+[Misc Troubleshooting](/troubleshoot/trouble.md).
+
+To move to another computer, export on the old one and import on the new one. Your own
+[pictures](asset_workflow.md) aren't in the file: copy the folder `assets` too.
+
+## Settings
+
+| Setting | What it does |
+|---|---|
+| **Scene at the start**, **Playlist at the start** | What LedFx starts with |
+| **Look for WLEDs at the start** | LedFx adds each WLED it finds |
+| **Look for devices** | LedFx looks for devices on your network, and lists them under **Add a device**. It adds none by itself |
+| **Crash reports**, **Check for updates** | What LedFx sends to the internet: see [Privacy](/privacy.md) |
+
+Some of those under **Advanced**:
+
+| Setting | What it does |
+|---|---|
+| **Listen on** | `0.0.0.0` lets other devices at home open the page. With `127.0.0.1` only the computer that LedFx runs on can |
+| **Port** | Where LedFx and its page are reached, usually 8888 |
+| **One transition for all lights** | A change to one light's transition changes that of every other light too |
+| **Dark when a light stops** | The LEDs of a light that stops go black. Otherwise they can keep the last picture. A WLED goes back to its own effect a few seconds later either way |
+
+The language of the page isn't among these. LedFx speaks English only for now. Once it has
+been translated, **Language** lets you choose, for each browser by itself.
+
+A setting that says **after a restart** counts once you press **Restart LedFx**.
+
+What LedFx hears, and what your lights do when the sound stops, is under **Audio**: see
+[Sound and silence](directing_audio.md).
