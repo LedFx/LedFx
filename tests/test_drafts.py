@@ -5,7 +5,7 @@ import json
 import threading
 import time
 import timeit
-from collections.abc import AsyncIterator, Callable, Mapping
+from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
 from pathlib import Path
 from unittest.mock import MagicMock
 
@@ -35,6 +35,7 @@ from ledfx.messages import Message
 from ledfx.preview import PreviewFrame, PreviewKind, PreviewSampler, PreviewStream
 from ledfx.saved_effects import Holder
 from ledfx.virtuals import Virtual
+from tests.test_utilities.clock import HandClock
 from tests.test_utilities.virtuals_core import (
     add_virtual,
     cfg,
@@ -115,6 +116,25 @@ def _notices(core: MagicMock, draft: Draft) -> list[str]:
         if isinstance(event, ResourceChangedEvent)
         and (event.resource, event.id) == (Resource.EFFECT_DRAFT, draft.id)
     ]
+
+
+PassTime = Callable[[float], Awaitable[None]]
+
+
+@pytest.fixture
+async def pass_time(monkeypatch: pytest.MonkeyPatch) -> PassTime:
+    """Moves the clock of the loop on by some seconds, which rings the timers that are
+    due by then. So a slow computer can't be late for a draft that lives for 60."""
+    loop = asyncio.get_running_loop()
+    real_time, passed = loop.time, 0.0
+    monkeypatch.setattr(loop, "time", lambda: real_time() + passed)
+
+    async def passes(seconds: float) -> None:
+        nonlocal passed
+        passed += seconds
+        await asyncio.sleep(0.001)  # the timers that were due before this ring first
+
+    return passes
 
 
 def _refuse(monkeypatch: pytest.MonkeyPatch, error: Exception) -> None:
@@ -670,7 +690,7 @@ async def test_while_ledfx_is_paused_the_draft_waits(core: MagicMock) -> None:
 
 @pytest.mark.parametrize("runs_out", [False, True])
 async def test_the_light_goes_back_to_exactly_what_it_ran(
-    core: MagicMock, runs_out: bool
+    core: MagicMock, pass_time: PassTime, runs_out: bool
 ) -> None:
     core.virtuals.set_effect(BIRD, _saved(core, "#00ff00"), cfg({"brightness": 0.5}))
     effect = _effect_of(_light(core))
@@ -678,8 +698,7 @@ async def test_the_light_goes_back_to_exactly_what_it_ran(
     draft = await _start(core)
     _next_color(_light(core))
     if runs_out:
-        await core.drafts.change(draft.id, duration_s=0.01)
-        await asyncio.sleep(0.05)
+        await pass_time(61)
     else:
         core.drafts.end(draft.id)
     assert _light(core).active_effect is effect
@@ -1138,14 +1157,16 @@ async def test_a_slower_pace_is_told(core: MagicMock) -> None:
 # ---- its end -------------------------------------------------------------------
 
 
-async def test_it_ends_when_nobody_renews_it(core: MagicMock) -> None:
-    draft = await core.drafts.create(_solid("#ff0000"), duration_s=0.2, virtual_id=BIRD)
+async def test_it_ends_when_nobody_renews_it(
+    core: MagicMock, pass_time: PassTime
+) -> None:
+    draft = await _start(core)
     for _ in range(3):
-        await asyncio.sleep(0.1)
+        await pass_time(40)
         await core.drafts.change(draft.id)
     assert core.drafts.all() == [draft]
     _notices(core, draft)
-    await asyncio.sleep(0.3)
+    await pass_time(61)
     assert core.drafts.all() == []
     assert not _light(core).runs
     assert _notices(core, draft) == ["removed"]
@@ -1164,10 +1185,12 @@ async def test_moving_it_renews_it(core: MagicMock) -> None:
         assert not draft.end_timer.cancelled()
 
 
-async def test_a_new_duration_counts_at_once(core: MagicMock) -> None:
+async def test_a_new_duration_counts_at_once(
+    core: MagicMock, pass_time: PassTime
+) -> None:
     draft = await _start(core)
-    await core.drafts.change(draft.id, duration_s=0.05)
-    await asyncio.sleep(0.1)
+    await core.drafts.change(draft.id, duration_s=20)
+    await pass_time(21)
     assert core.drafts.all() == []
 
 
@@ -1720,14 +1743,26 @@ async def test_its_time_for_a_frame_is_that_of_the_rate_it_is_drawn_at(
     assert set(rates) == {drawn}
 
 
-async def test_its_time_is_right_in_a_slow_preview(core: MagicMock) -> None:
+async def test_its_time_is_right_in_a_slow_preview(
+    core: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
     draft = await core.drafts.create(_solid("#ff0000"), duration_s=60, shape=STRIP)
+    clock, render = HandClock(), draft.effect._render
+    times: list[tuple[float, float]] = []
+
+    def its_turn() -> None:
+        """A frame, just when it is due."""
+        assert draft.effect._virtual is not None
+        clock.now += 1 / draft.effect._virtual.refresh_rate
+        render()
+        times.append((clock.now, draft.effect._memory.seconds))
+
+    monkeypatch.setattr(timeit, "default_timer", clock)
+    monkeypatch.setattr(draft.effect, "_render", its_turn)
     _watch(core, draft, fps=1)
-    await _until(lambda: draft.effect._memory.seconds > 0)
-    before, began = draft.effect._memory.seconds, time.perf_counter()
-    await asyncio.sleep(1)
-    passed = time.perf_counter() - began
-    assert draft.effect._memory.seconds - before == pytest.approx(passed, abs=0.3)
+    await _until(lambda: len(times) >= 5)
+    (began, before), (ended, after) = times[0], times[4]
+    assert after - before == pytest.approx(ended - began)
 
 
 async def test_a_definition_refused_on_no_light_does_not_name_one(
