@@ -150,7 +150,7 @@ Add the host names you use to reach LedFx, without scheme or port:
 or send them with `PUT /api/config`; changes apply to the next request. `"*"` turns the check off. Typical cases:
 
 - a reverse proxy or DNS name such as `ledfx.example.com`, whether opened in a browser or set in an integration,
-- Home Assistant ingress opened through a remote address: Nabu Casa (`xxxx.ui.nabu.casa`) or your own domain. Ingress through `homeassistant.local` or the Home Assistant IP address needs nothing. Open LedFx once through the local address (or edit `config.json` in the add-on's config folder) to add the remote name.
+- an app (add-on) for Home Assistant that passes the browser's name on to LedFx, when you open Home Assistant through a remote address: Nabu Casa (`xxxx.ui.nabu.casa`) or your own domain. `homeassistant.local` and Home Assistant's IP address need nothing. Open LedFx once through one of these (or edit `config.json` in the app's folder) to add the remote name. [LedFx's own app](https://github.com/LedFx/home-assistant-app), which comes with LedFx 3.0.0, needs none of this: it lets in only Home Assistant, where people have logged in, and calls LedFx by a local name.
 
 A name in `allowed_hosts` also counts as LedFx's own origin, so a page opened through it needs no `allowed_origins` entry.
 
