@@ -6,6 +6,7 @@ import sys
 import threading
 import webbrowser
 from collections.abc import Callable
+from pathlib import Path
 from types import SimpleNamespace
 from typing import TYPE_CHECKING
 from unittest.mock import AsyncMock, MagicMock, Mock, call
@@ -51,6 +52,36 @@ def cli_args(monkeypatch: pytest.MonkeyPatch) -> argparse.Namespace:
     )
     monkeypatch.setattr(cli, "parse_args", lambda: args)
     return args
+
+
+@pytest.fixture
+def closed_folder(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> str:
+    """One in which this user can't open the log."""
+    refused = Mock(side_effect=PermissionError(13, "Permission denied"))
+    monkeypatch.setattr(cli, "RotatingFileHandler", refused)
+    for name in ("getuid", "getgid"):  # Windows has neither
+        monkeypatch.setattr(f"os.{name}", lambda: 1000, raising=False)
+    return str(tmp_path)
+
+
+def test_a_container_that_cannot_write_its_settings_says_what_to_do(
+    closed_folder: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(cli, "runs_in_container", lambda: True)
+    with pytest.raises(SystemExit) as stopped:
+        cli.setup_logging(0, closed_folder)
+    said = stopped.value.code
+    assert isinstance(said, str)  # Python prints it, and the exit code is 1
+    assert said.startswith(f"LedFx can't write to {closed_folder}. ")
+    assert said.endswith(f" chown -R 1000:1000 {closed_folder}")
+
+
+def test_that_advice_is_for_containers_only(
+    closed_folder: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(cli, "runs_in_container", lambda: False)
+    with pytest.raises(PermissionError):
+        cli.setup_logging(0, closed_folder)
 
 
 @pytest.mark.parametrize(

@@ -197,6 +197,30 @@ Tags:
 - `latest` – most recent stable release
 - `edge` – development build from the `main` branch
 
+### The folder with your settings
+
+LedFx keeps its settings in `/home/ledfx/ledfx-config`. Put a volume there, as in the
+samples below, so that they outlive the container.
+
+In the container LedFx runs as the user 1000:1000, and that user has to be able to
+write to the folder. A new volume is right by itself. A folder of your computer is not
+when root made it, and Docker makes one as root when it isn't there yet. So make it
+first:
+
+```bash
+mkdir -p ~/ledfx/config
+sudo chown 1000:1000 ~/ledfx/config
+```
+
+If the log says that LedFx can't write to `/home/ledfx/ledfx-config`, the folder or
+volume belongs to another user, for example because another image used it before. Give
+it to LedFx, and start the container again. If your container isn't called `ledfx`,
+write its name instead:
+
+```bash
+docker run --rm --volumes-from ledfx busybox chown -R 1000:1000 /home/ledfx/ledfx-config
+docker start ledfx
+```
 
 ### Pulseaudio
 

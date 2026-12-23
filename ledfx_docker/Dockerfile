@@ -54,7 +54,10 @@ ENV PULSE_COOKIE="$HOME/.config/pulse/cookie"
 RUN groupadd --gid 1000 ledfx \
   && useradd --uid 1000 --gid 1000 --create-home --home-dir "$HOME" ledfx \
   && usermod -aG audio,pulse,pulse-access ledfx \
+  && install -d "$HOME/ledfx-config" \
   && chown -R ledfx:ledfx "$HOME"
+# Docker gives a new volume the owner that its folder has in the image: without
+# the folder that is root, and LedFx could not write there.
 WORKDIR "$HOME"
 COPY ./ledfx_docker/pulse /etc/pulse
 COPY --chmod=755 --chown=1000:1000 ./ledfx_docker/start.sh $HOME/start.sh
