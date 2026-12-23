@@ -4,6 +4,7 @@ import, see fake_sounddevice.py."""
 from collections.abc import Callable
 from unittest.mock import MagicMock
 
+import numpy as np
 import pytest
 
 from ledfx.effects import audio as audio_module
@@ -17,7 +18,11 @@ class FakeStream:
     def __init__(self, device_name: str) -> None:
         self.device_name = device_name
         self.is_open = True
+        # Stays True when a sound server dies, as PortAudio's does.
+        self.active = True
+        self.ends_on_an_error = True
         self.on_close: Callable[[], object] | None = None
+        self.callback: Callable[..., object] | None = None  # LedFx's
 
     def start(self) -> None:
         """It plays from the start."""
@@ -29,6 +34,16 @@ class FakeStream:
         if self.on_close is not None:
             self.on_close()
         self.is_open = False
+
+    def send_silence(self) -> None:
+        """One block. PortAudio ends a stream whose callback raises, but its
+        PulseAudio backend goes on calling it."""
+        assert self.callback is not None
+        block = np.zeros(800, np.float32)
+        try:
+            self.callback(block, len(block), None, None)
+        except Exception:  # noqa: BLE001
+            self.active = not self.ends_on_an_error
 
 
 class FakePortAudio:
@@ -65,7 +80,13 @@ class FakePortAudio:
             for name in self.listed
         )
 
-    def InputStream(self, *, device: int, **settings: object) -> FakeStream:
+    def InputStream(
+        self,
+        *,
+        device: int,
+        callback: Callable[..., object] | None = None,
+        **settings: object,
+    ) -> FakeStream:
         if not self.runs:
             self.refused_opens += 1
             raise self.PortAudioError("PortAudio not initialized")
@@ -74,6 +95,7 @@ class FakePortAudio:
             self.busy[name] -= 1
             raise self.PortAudioError("Device unavailable")
         stream = FakeStream(name)
+        stream.callback = callback
         self.streams.append(stream)
         return stream
 

@@ -1,0 +1,523 @@
+"""LedFx opens its audio input again when PortAudio's stream ends or sends no more
+blocks, as when a PulseAudio server went away. Before, the lights stayed dark
+until somebody restarted LedFx.
+
+The loop's clock is a fake one: advance moves it and fires the watch's checks.
+"""
+
+import logging
+import threading
+from collections.abc import Callable, Iterator
+from unittest.mock import MagicMock, patch
+
+import pytest
+
+from ledfx.api import websocket
+from ledfx.configuration.models import AudioConfig
+from ledfx.effects.audio import AudioAnalysisSource, AudioInputSource
+from tests.test_utilities.audio_core import (
+    MICROPHONE,
+    a_core,
+    an_effect_callback,
+    short_wait,
+    stop_audio,
+)
+from tests.test_utilities.fake_portaudio import (
+    FakePortAudio,
+    FakeStream,
+    listen,
+    open_devices,
+    portaudio,
+)
+
+__all__ = ["portaudio", "short_wait"]  # fixtures
+
+HOUR = 3600.0
+LOOPBACK = "Speakers [Loopback]"
+
+
+@pytest.fixture
+def core(portaudio: FakePortAudio) -> MagicMock:
+    """A LedFx whose effect listens to the microphone."""
+    core = a_core(always_on=False, audio=MICROPHONE)
+    listen(core)
+    core.loop.run_ready()
+    return core
+
+
+@pytest.fixture
+def loopback_core(
+    portaudio: FakePortAudio, monkeypatch: pytest.MonkeyPatch
+) -> MagicMock:
+    """One that listens to what a Windows computer plays."""
+    monkeypatch.setattr(
+        portaudio, "query_hostapis", lambda: ({"name": "Windows WASAPI"},)
+    )
+    portaudio.plugged_in = [LOOPBACK]
+    chosen = AudioConfig(
+        audio_device=0, audio_device_name=f"Windows WASAPI: {LOOPBACK}"
+    )
+    core = a_core(always_on=False, audio=chosen)
+    assert AudioInputSource.restart_portaudio(core)
+    listen(core)
+    core.loop.run_ready()
+    assert open_devices(portaudio) == [LOOPBACK]
+    return core
+
+
+def source_of(core: MagicMock) -> AudioAnalysisSource:
+    source = core.audio_service.source
+    assert isinstance(source, AudioAnalysisSource)
+    return source
+
+
+def play(core: MagicMock, stream: FakeStream, seconds: float) -> None:
+    """The stream sends blocks for this long, all silent."""
+    for _ in range(int(seconds / 0.5)):
+        stream.send_silence()
+        core.loop.advance(0.5)
+
+
+class Opens:
+    """When LedFx opened a stream, or tried to, in seconds from now."""
+
+    def __init__(self, core: MagicMock, monkeypatch: pytest.MonkeyPatch) -> None:
+        start = core.loop.time()
+        self.times: list[float] = []
+        activate = AudioInputSource.activate
+
+        def open_and_note(source: AudioInputSource) -> None:
+            self.times.append(core.loop.time() - start)
+            activate(source)
+
+        monkeypatch.setattr(AudioInputSource, "activate", open_and_note)
+
+
+def test_a_stream_that_sends_no_more_blocks_is_opened_again_once(
+    core: MagicMock, portaudio: FakePortAudio
+) -> None:
+    [dead] = portaudio.streams
+    play(core, dead, 10)
+
+    core.loop.advance(2.4)  # one check without a block
+    assert dead.is_open
+    core.loop.advance(5.0)
+
+    assert not dead.is_open
+    [_, new] = portaudio.streams
+    play(core, new, 60)
+    assert len(portaudio.streams) == 2
+    assert open_devices(portaudio) == ["mic"]
+
+
+def test_a_silent_room_is_not_a_stall(
+    core: MagicMock, portaudio: FakePortAudio
+) -> None:
+    [stream] = portaudio.streams
+    play(core, stream, 600)
+    assert portaudio.streams == [stream]
+    assert stream.is_open
+
+
+def test_a_stream_that_ended_is_opened_again(
+    core: MagicMock, portaudio: FakePortAudio, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """PortAudio ends a stream whose callback raised."""
+    [ended] = portaudio.streams
+    play(core, ended, 10)
+    with monkeypatch.context() as broken:
+        broken.setattr(
+            source_of(core), "pre_process_audio", MagicMock(side_effect=ValueError)
+        )
+        ended.send_silence()
+    assert not ended.active
+
+    core.loop.advance(5.0)
+
+    assert not ended.is_open
+    assert open_devices(portaudio) == ["mic"]
+
+
+def test_a_loopback_that_ended_is_opened_again(
+    loopback_core: MagicMock, portaudio: FakePortAudio
+) -> None:
+    ended = portaudio.streams[-1]
+    ended.active = False
+
+    loopback_core.loop.advance(5.0)
+
+    assert not ended.is_open
+    assert open_devices(portaudio) == [LOOPBACK]
+
+
+def test_a_loopback_of_a_computer_that_plays_nothing_is_left_alone(
+    loopback_core: MagicMock,
+    portaudio: FakePortAudio,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    caplog.set_level(logging.DEBUG)
+    streams = list(portaudio.streams)
+    caplog.clear()
+
+    loopback_core.loop.advance(HOUR)
+
+    assert portaudio.streams == streams
+    assert open_devices(portaudio) == [LOOPBACK]
+    assert caplog.records == []
+
+
+@pytest.fixture
+def browser() -> Iterator[None]:
+    with patch.dict(websocket.WEB_AUDIO_CLIENTS, {"desk": 48000}, clear=True):
+        yield
+
+
+@pytest.mark.usefixtures("browser")
+def test_a_browser_that_sends_nothing_is_left_alone(
+    portaudio: FakePortAudio, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    core = a_core(
+        always_on=False,
+        audio=AudioConfig(audio_device=1, audio_device_name="WEB AUDIO: desk"),
+    )
+    listen(core)
+    opened = AudioInputSource._stream
+    assert isinstance(opened, websocket.WebAudioStream)
+    opens = Opens(core, monkeypatch)
+
+    core.loop.advance(HOUR)
+
+    assert opens.times == []
+    assert AudioInputSource._stream is opened
+    assert portaudio.streams == []
+
+
+@pytest.mark.usefixtures("browser")
+def test_a_microphone_chosen_again_after_a_browser_starts_over(
+    core: MagicMock, portaudio: FakePortAudio, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    core.loop.advance(35.0)  # three tries
+    core.audio_service.select_device(1)
+    core.loop.run_ready()
+    assert open_devices(portaudio) == []
+    core.audio_service.select_device(0)
+    opens = Opens(core, monkeypatch)
+
+    core.loop.advance(15.0)
+
+    assert opens.times == [5, 15]
+
+
+def test_nothing_is_opened_again_once_nothing_listens(
+    core: MagicMock, portaudio: FakePortAudio
+) -> None:
+    """The stream sends nothing more, and closes as it is idle."""
+    [stream] = portaudio.streams
+    core.loop.advance(2.5)
+    core.audio_service.unsubscribe(an_effect_callback)
+
+    core.loop.advance(HOUR)
+
+    assert portaudio.streams == [stream]
+    assert not stream.is_open
+    assert core.loop.armed_timers == []
+
+
+def test_no_try_goes_on_once_nothing_listens(
+    core: MagicMock, portaudio: FakePortAudio
+) -> None:
+    portaudio.plugged_in = []
+    portaudio.busy["mic"] = 1
+    core.loop.advance(5.0)
+    assert open_devices(portaudio) == []
+    core.audio_service.unsubscribe(an_effect_callback)
+    portaudio.plugged_in = ["mic"]
+
+    core.loop.advance(HOUR)
+
+    assert open_devices(portaudio) == []
+
+
+def test_an_effect_that_hangs_is_not_a_stall(
+    core: MagicMock, portaudio: FakePortAudio
+) -> None:
+    """A close would wait for it, for ever."""
+    [stream] = portaudio.streams
+    play(core, stream, 1)  # the first block is short
+    began, let_go = threading.Event(), threading.Event()
+
+    def hang() -> None:
+        began.set()
+        let_go.wait(timeout=10)
+
+    core.audio_service.subscribe(hang)
+    sending = threading.Thread(target=stream.send_silence, daemon=True)
+    sending.start()
+    assert began.wait(timeout=5)
+
+    core.loop.advance(HOUR)
+    still_open = stream.is_open
+    let_go.set()
+    sending.join(timeout=5)
+
+    assert still_open
+    assert portaudio.streams == [stream]
+
+
+def test_an_input_that_never_sends_is_tried_ever_more_rarely(
+    core: MagicMock,
+    portaudio: FakePortAudio,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    opens = Opens(core, monkeypatch)
+
+    core.loop.advance(1300.0)
+
+    # 5 s, 10 s, 20 s ... and then every 300 s.
+    assert opens.times == [5, 15, 35, 75, 155, 315, 615, 915, 1215]
+    warnings = [r for r in caplog.records if r.levelno >= logging.WARNING]
+    assert len(warnings) == 1
+
+
+def test_the_first_block_makes_the_next_wait_short_again(
+    core: MagicMock,
+    portaudio: FakePortAudio,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    caplog.set_level(logging.INFO, logger="ledfx.stall_watch")
+    core.loop.advance(75.0)  # four tries
+    play(core, portaudio.streams[-1], 2.5)
+    told = [r for r in caplog.records if r.name == "ledfx.stall_watch"]
+    assert [r.levelno for r in told] == [logging.WARNING, logging.INFO]
+    opens = Opens(core, monkeypatch)
+
+    core.loop.advance(15.0)
+
+    assert opens.times == [5, 15]
+
+
+def test_a_stream_that_ends_at_once_each_time_is_tried_ever_more_rarely(
+    core: MagicMock, portaudio: FakePortAudio, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A block before the end doesn't make it a stream that works."""
+
+    def send_a_block_and_end(stream: FakeStream) -> None:
+        stream.send_silence()  # can be short, and is dropped then
+        stream.send_silence()
+        stream.active = False
+
+    monkeypatch.setattr(FakeStream, "start", send_a_block_and_end)
+    opens = Opens(core, monkeypatch)
+
+    core.loop.advance(80.0)
+
+    assert opens.times == [5, 15, 35, 75]
+
+
+@pytest.mark.parametrize("ends_on_an_error", [True, False])
+def test_a_callback_that_fails_on_every_block_is_a_stall(
+    core: MagicMock,
+    portaudio: FakePortAudio,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    ends_on_an_error: bool,
+) -> None:
+    """PortAudio ends the stream, but not with PulseAudio: there it goes on, and
+    says that it is active."""
+    monkeypatch.setattr(
+        source_of(core), "pre_process_audio", MagicMock(side_effect=ValueError)
+    )
+    opens = Opens(core, monkeypatch)
+
+    for _ in range(160):
+        stream = portaudio.streams[-1]
+        stream.ends_on_an_error = ends_on_an_error
+        if stream.active:
+            stream.send_silence()
+        core.loop.advance(0.5)
+
+    assert opens.times == [5, 15, 35, 75]
+    warnings = [r for r in caplog.records if r.levelno >= logging.WARNING]
+    assert len(warnings) == 1
+
+
+def test_a_stream_opened_for_another_reason_gets_the_whole_wait(
+    core: MagicMock, portaudio: FakePortAudio
+) -> None:
+    core.loop.advance(4.0)  # one check without a block
+    source_of(core).reopen_stream()
+    core.loop.advance(4.0)
+    assert len(portaudio.streams) == 2
+    core.loop.advance(1.0)
+    assert len(portaudio.streams) == 3
+
+
+def test_an_open_that_fails_after_a_stall_is_tried_again(
+    core: MagicMock, portaudio: FakePortAudio, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    portaudio.busy["mic"] = 1000
+    opens = Opens(core, monkeypatch)
+    core.loop.advance(20.0)
+    assert opens.times == [5, 15]
+    assert open_devices(portaudio) == []
+
+    portaudio.busy["mic"] = 0
+    core.loop.advance(15.0)
+
+    assert opens.times == [5, 15, 35]
+    assert open_devices(portaudio) == ["mic"]
+
+
+def test_an_input_that_is_listed_again_after_a_stall_is_opened(
+    core: MagicMock, portaudio: FakePortAudio
+) -> None:
+    """The sound server went away, and its inputs with it. PortAudio looks for
+    them only when it starts."""
+    portaudio.busy["mic"] = 1  # the first open: it is still in PortAudio's list
+    portaudio.plugged_in = []
+    core.loop.advance(5.0)
+    assert open_devices(portaudio) == []
+
+    portaudio.plugged_in = ["usb", "mic"]
+    core.loop.advance(10.0)
+
+    assert open_devices(portaudio) == ["mic"]
+
+
+def test_another_input_that_is_chosen_ends_the_tries(
+    portaudio: FakePortAudio, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    portaudio.plugged_in = ["mic", "usb"]
+    core = a_core(always_on=False, audio=MICROPHONE)
+    assert AudioInputSource.restart_portaudio(core)
+    listen(core)
+    portaudio.busy.update(mic=1000, usb=1000)
+    core.loop.advance(5.0)
+    assert open_devices(portaudio) == []
+
+    core.audio_service.select_device(1)
+    opens = Opens(core, monkeypatch)
+    core.loop.advance(HOUR)
+
+    assert opens.times == []
+
+
+class Hold:
+    """A stream change under way until let go."""
+
+    def __init__(self) -> None:
+        self.began = threading.Event()
+        self.let_go = threading.Event()
+
+    def __call__(self) -> None:
+        self.began.set()
+        self.let_go.wait(timeout=10)
+
+
+def while_a_reopening_waits_its_turn(
+    core: MagicMock, meanwhile: Callable[[], object]
+) -> None:
+    """A stall is found just as another stream change begins."""
+    source = source_of(core)
+    seen = source._see_input()
+    assert seen is not None
+    hold = Hold()
+    changing = threading.Thread(target=source._change_stream, args=(hold,), daemon=True)
+    changing.start()
+    assert hold.began.wait(timeout=5)
+    source._change_stream(source._reopen_if_still_stalled, seen)
+    meanwhile()
+    hold.let_go.set()
+    changing.join(timeout=5)
+
+
+def test_a_reopening_that_waited_its_turn_opens_the_input(
+    core: MagicMock, portaudio: FakePortAudio
+) -> None:
+    [dead] = portaudio.streams
+    while_a_reopening_waits_its_turn(core, lambda: None)
+    assert not dead.is_open
+    assert open_devices(portaudio) == ["mic"]
+
+
+def test_an_input_chosen_while_a_reopening_waits_its_turn_wins(
+    portaudio: FakePortAudio,
+) -> None:
+    portaudio.plugged_in = ["mic", "usb"]
+    core = a_core(always_on=False, audio=MICROPHONE)
+    assert AudioInputSource.restart_portaudio(core)
+    listen(core)
+
+    while_a_reopening_waits_its_turn(core, lambda: core.audio_service.select_device(1))
+
+    assert [stream.device_name for stream in portaudio.streams] == ["mic", "usb"]
+    assert open_devices(portaudio) == ["usb"]
+
+
+def test_a_stream_that_sends_again_before_its_turn_is_left_open(
+    core: MagicMock, portaudio: FakePortAudio
+) -> None:
+    [stream] = portaudio.streams
+    play(core, stream, 1)
+    while_a_reopening_waits_its_turn(core, stream.send_silence)
+    assert portaudio.streams == [stream]
+    assert stream.is_open
+
+
+def test_a_change_under_way_is_not_a_stall(
+    core: MagicMock, portaudio: FakePortAudio
+) -> None:
+    """A driver can take long to open."""
+    hold = Hold()
+    source = source_of(core)
+    changing = threading.Thread(target=source._change_stream, args=(hold,), daemon=True)
+    changing.start()
+    assert hold.began.wait(timeout=5)
+    core.loop.advance(60.0)
+    hold.let_go.set()
+    changing.join(timeout=5)
+    assert len(portaudio.streams) == 1
+
+
+@pytest.mark.parametrize("stalled_for", [2.5, 7.5])
+def test_nothing_is_opened_again_after_ledfx_stopped(
+    core: MagicMock, portaudio: FakePortAudio, stalled_for: float
+) -> None:
+    core.loop.advance(stalled_for)
+    opened = len(portaudio.streams)
+
+    stop_audio(core)
+    core.loop.run_ready()
+
+    assert core.loop.armed_timers == []
+    core.loop.advance(HOUR)
+    assert len(portaudio.streams) == opened
+    assert open_devices(portaudio) == []
+
+
+@pytest.mark.usefixtures("short_wait")
+def test_a_stream_opened_as_ledfx_stops_starts_no_watch(
+    portaudio: FakePortAudio,
+) -> None:
+    core = a_core(always_on=False, audio=MICROPHONE)
+    listen(core)  # its hand-offs to the loop have not run yet
+    stop_audio(core)
+    core.loop.run_ready()
+    assert core.loop.armed_timers == []
+
+
+def test_a_stall_of_a_stopped_core_leaves_the_next_cores_stream_alone(
+    core: MagicMock, portaudio: FakePortAudio
+) -> None:
+    core.loop.advance(2.5)
+    stop_audio(core)
+    next_core = a_core(always_on=False, audio=MICROPHONE)
+    listen(next_core)
+    [_, stream] = portaudio.streams
+
+    core.loop.advance(HOUR)
+
+    assert portaudio.streams[1:] == [stream]
+    assert stream.is_open

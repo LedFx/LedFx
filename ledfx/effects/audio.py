@@ -8,7 +8,7 @@ import time
 import timeit
 from collections import deque
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import cache, cached_property, lru_cache, partial
 from typing import (
     TYPE_CHECKING,
@@ -82,6 +82,7 @@ from ledfx.sendspin import SENDSPIN_AVAILABLE
 from ledfx.sendspin.config import is_always_on as is_sendspin_device
 from ledfx.snapcast.config import HOSTAPI_NAME as SNAPCAST_HOSTAPI
 from ledfx.snapcast.stream import SnapcastAudioStream
+from ledfx.stall_watch import SeenInput, StallWatch
 
 if TYPE_CHECKING:
     from ledfx.core import LedFxCore
@@ -209,6 +210,11 @@ def _load_sounddevice():
 
 class HostApi(TypedDict):
     name: str
+
+
+class PortAudioStream(Protocol):
+    @property
+    def active(self) -> bool: ...
 
 
 class PortAudioDevice(TypedDict):
@@ -340,6 +346,15 @@ class AudioInputSource:
     _problem: Told | None = None
     # Why LedFx can't read what the open stream gets, for people, or None.
     _stream_problem: Told | None = None
+    # The PortAudio stream this source opened last: the only kind that can stall.
+    # Web audio pauses, and Sendspin and Snapcast reconnect by themselves.
+    _portaudio_stream: "PortAudioStream | None" = None
+    # A WASAPI loopback can send nothing while the computer plays nothing.
+    _may_pause = False
+    # Written by the audio thread: the blocks it is done with, without those that
+    # failed or were discarded, and whether it is at work on one.
+    _blocks_done = 0
+    _in_callback = False
     # Read from any thread, also while PortAudio restarts.
     _portaudio_devices: ClassVar[PortAudioDevices] = _list_portaudio_devices()
     _class_lock = threading.Lock()  # Class-level lock for shared state
@@ -933,6 +948,9 @@ class AudioInputSource:
         # caller's thread, so a stop still queued for the executor from an
         # earlier one does nothing.
         self._idle_period = Generation()
+        self._stall_watch = StallWatch(
+            ledfx.loop, self._see_input_on_the_loop, self._reopen_after_a_stall
+        )
         self.update_config(config)
 
     def _resolve_device_from_name(self):
@@ -1354,6 +1372,8 @@ class AudioInputSource:
                     # only pass channels if we set it to something other than None
                     **({"channels": channels} if channels is not None else {}),
                 )
+                self._portaudio_stream = stream
+                self._may_pause = channels is None
 
             if self._ledfx.stopping:
                 # The driver was slow to make it. The next core may have
@@ -1385,6 +1405,7 @@ class AudioInputSource:
                 stream.close()
                 return
             self._problem = None
+            call_on_loop(self._ledfx.loop, self._stall_watch.start)
 
         def restart_and_list_again() -> bool:
             """Restart PortAudio (clears poisoned state from WDM-KS devices)
@@ -1702,6 +1723,64 @@ class AudioInputSource:
         self.deactivate()
         self._open_if_wanted()
 
+    def _see_input(self) -> SeenInput | None:
+        """What the stall watch goes by, or None if the open stream isn't
+        PortAudio's, or LedFx is stopping. Safe from any thread."""
+        if self._ledfx.stopping:
+            return None
+        ended = False
+        # A stream is closed only after it was taken from here, under this lock.
+        # So PortAudio still has it while it is asked.
+        with AudioInputSource._class_lock:
+            stream = (
+                AudioInputSource._stream
+                if AudioInputSource._audio_stream_active
+                else None
+            )
+            if stream is not None:
+                own = self._portaudio_stream
+                if own is None or stream is not own:
+                    return None
+                try:
+                    ended = not own.active
+                except Exception as err:  # noqa: BLE001
+                    _LOGGER.debug("PortAudio does not know the stream: %s", err)
+                    ended = True
+        audio = self._ledfx.config.audio
+        return SeenInput(
+            chosen=audio.audio_device_name or audio.audio_device,
+            stream=stream,
+            blocks=self._blocks_done,
+            ended=ended,
+            # A close would wait for a callback at work, for ever if an effect
+            # hangs in it.
+            should_send=self.wants_stream()
+            and not self._in_callback
+            and (ended or stream is None or not self._may_pause),
+        )
+
+    def _see_input_on_the_loop(self) -> SeenInput | None:
+        """The same between two stream changes: during one, no block is due."""
+        seen = self._see_input()
+        if seen is None or not self._changing_stream:
+            return seen
+        return replace(seen, should_send=False)
+
+    def _reopen_after_a_stall(self, seen: SeenInput) -> None:
+        self._change_stream(self._reopen_if_still_stalled, seen)
+
+    def _reopen_if_still_stalled(self, seen: SeenInput) -> None:
+        """A stream change: _reopen, if the input is as the stall watch saw it.
+        A newer choice of input wins, also one still waiting its turn. After an
+        open that failed, PortAudio looks at the devices again first: they can
+        have gone with the sound server, and come back with it."""
+        if self._see_input() != seen:
+            return
+        if seen.stream is None:
+            self._recover_after_device_list_change()
+        else:
+            self._reopen()
+
     def _recover_after_device_list_change(self) -> None:
         """A stream change: a hotplug refresh. Listeners hear of the new
         list once it is rescanned, and a subscriber that came during the
@@ -1787,6 +1866,7 @@ class AudioInputSource:
         finishes first. No stream change runs in the executor, as the stop
         waits for all of its work: a driver can hang."""
         self._cancel_idle_stop()
+        self._stall_watch.stop()
         loop = asyncio.get_running_loop()
         closed = asyncio.Event()
         off_the_loop(loop, self._change_stream, self._close_and_tell, loop, closed)
@@ -1869,6 +1949,13 @@ class AudioInputSource:
 
     def _audio_sample_callback(self, in_data, frame_count, time_info, status):
         """Callback for when a new audio sample is acquired"""
+        self._in_callback = True
+        try:
+            self._take_block(in_data, status)
+        finally:
+            self._in_callback = False
+
+    def _take_block(self, in_data, status):
         # Web audio and Sendspin have no status: only PortAudio reports one.
         if status and status.input_overflow:
             self._input_overflows.count_one()
@@ -1913,6 +2000,7 @@ class AudioInputSource:
             self.pre_process_audio()
             self._invalidate_caches()
             self._invoke_callbacks()
+        self._blocks_done += 1
 
     def _invoke_callbacks(self):
         """Tell every subscriber about the new block.

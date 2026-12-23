@@ -488,6 +488,10 @@ for a step of an effect to end.
   As a config change can run on another thread, its write-back to the
   shared audio config goes through `AudioService.write_back_audio_config`,
   which drops it once the loop has stored a newer config.
+- `StallWatch` (`ledfx/stall_watch.py`): the audio thread counts the blocks it
+  has analysed, and a timer on the loop looks at the count every 2.5 s while a
+  PortAudio stream is open. If none came, or the stream has ended, the reopening
+  is a stream change. It checks in its turn that nothing has changed since.
 - `AudioInputSource.restart_portaudio` (`ledfx/effects/audio.py`): PortAudio looks at the
   devices only when it starts, and the process has one PortAudio. This is the
   only place that restarts it, off the loop, under a lock that an open takes
