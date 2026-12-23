@@ -436,6 +436,8 @@ NOT_CALLED = frozenset(
         "POST /notifications",  # it shows on LedFx's computer
         "POST /pairing",  # test_pairing_routes.py has the notices of what it adds
         "POST /hubs/{hub_id}/pairing",  # the same
+        # test_wled_audio_sync.py has the notices of what it changes
+        "POST /integrations/{integration_id}/devices/{device_id}/set-up",
         "POST /system/restart",  # every websocket ends
         "POST /system/shutdown",  # the same
     }
@@ -738,6 +740,8 @@ async def test_a_change_is_said(v2_client: Client, operation: str) -> None:
         ("/pad-sets", Resource.PAD_SET),
         ("/pad-sets/ven_stage00000", Resource.PAD_SET),
         (f"/virtuals/{IDS.bird}/presets", Resource.PRESET),
+        ("/integrations", Resource.INTEGRATION),
+        ("/integrations/int_desk000000", Resource.INTEGRATION),
     ],
 )
 async def test_a_change_after_a_read_is_one_from_what_it_showed(

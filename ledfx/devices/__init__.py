@@ -2817,7 +2817,11 @@ class DeviceManager(RegistryLoader[Device]):
         part's device, a virtual's own device). An API write may name only
         one of them, or none (""). The core registers it as the "devices"
         enum source."""
-        return EnumSource(options=self.ids, validate=LiveIds("device", self.ids))
+        return EnumSource(
+            options=self.ids,
+            validate=LiveIds("device", self.ids),
+            type_of=lambda device_id: self.get_or_raise(DeviceIdStr(device_id)).type,
+        )
 
     def _refuse_added_multicast_universes(
         self,

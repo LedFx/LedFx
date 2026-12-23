@@ -12366,6 +12366,63 @@
    "name": "Spotify",
    "description": "Activate scenes with Spotify Connect [BETA]. Requires Spotify Premium.",
    "beta": false
+  },
+  "wled_audio_sync": {
+   "schema": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "title": "Name",
+      "description": "Name of this integration instance",
+      "default": "Sound for WLED"
+     },
+     "description": {
+      "type": "string",
+      "title": "Description",
+      "description": "Description of this integration",
+      "default": "Sends what LedFx hears to WLED's sound effects"
+     },
+     "send_to": {
+      "type": "string",
+      "enum": [
+       "all",
+       "chosen"
+      ],
+      "title": "Send To",
+      "description": "Which WLEDs get the sound",
+      "default": "all"
+     },
+     "device_ids": {
+      "type": "list",
+      "validators": [
+       {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 128
+       }
+      ],
+      "title": "Device Ids",
+      "description": "The WLEDs to send to, by the ids of their devices",
+      "default": []
+     },
+     "port": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 65535,
+      "title": "Port",
+      "description": "UDP port of WLED's audio sync",
+      "default": 11988
+     }
+    },
+    "required": [
+     "name",
+     "description"
+    ]
+   },
+   "id": "wled_audio_sync",
+   "name": "WLED Audio Sync",
+   "description": "WLED's own sound effects follow what LedFx hears",
+   "beta": false
   }
  },
  "melbank_collection": {

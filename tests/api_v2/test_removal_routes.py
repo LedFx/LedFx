@@ -68,6 +68,7 @@ NOTHING: dict[str, object] = {
     "pad_set_ids": [],
     "now_playing": [],
     "dmx_mappings": [],
+    "integration_ids": [],
 }
 
 

@@ -19,8 +19,15 @@ def http_answered_by(
 ) -> Callable[..., Awaitable[tuple[int, bytes]]]:
     """Patch ledfx.utils.WLED._http with this."""
 
-    async def http(method: str, url: str, timeout: float) -> tuple[int, bytes]:
+    async def http(
+        method: str,
+        url: str,
+        timeout: float,
+        sent: object = None,
+        form: object = None,
+    ) -> tuple[int, bytes]:
         assert method == "GET"
+        assert (sent, form) == (None, None)
         try:
             reply = await asyncio.to_thread(get, url, timeout=timeout)
         except requests.RequestException as error:

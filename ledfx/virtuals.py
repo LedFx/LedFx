@@ -2326,8 +2326,8 @@ class _ShrinkingVirtual:
 
 @dataclass(frozen=True)
 class VirtualReferences:
-    """What names virtuals, and so changes when they are deleted (see
-    VirtualManager.references_to)."""
+    """What names virtuals, or the devices that go with them, and so changes when
+    they are deleted (see VirtualManager.references_to)."""
 
     scene_ids: list[str]
     venue_ids: list[str]
@@ -2336,6 +2336,7 @@ class VirtualReferences:
     # The ids of the DMX mappings on them, by the integration's id. These stay
     # as they are.
     dmx_mappings: dict[str, list[str]]
+    integration_ids: list[str]  # those whose settings name one of the devices
 
 
 class Removal:
@@ -3316,6 +3317,7 @@ class VirtualManager:
         if self._ledfx.devices.get(device_id) is not None:
             self._ledfx.devices.destroy(device_id)
         self._ledfx.config_store.remove_device(device_id)
+        self._ledfx.integrations.forget_device(device_id)
         self._ledfx.events.fire_event(
             ResourceChangedEvent(Resource.DEVICE, device_id, "removed")
         )
@@ -3491,11 +3493,13 @@ class VirtualManager:
         removal.virtuals_to_remove.append(virtual)
         return removal
 
-    def references_to(self, virtuals: Sequence[Virtual]) -> VirtualReferences:
-        """What _forget_references changes, once these virtuals are deleted,
+    def references_to(self, removal: Removal) -> VirtualReferences:
+        """What _forget_references changes, once the virtuals of removal are deleted,
         of what LedFx shows: not the settings that a virtual remembers for
         effects it doesn't run, nor those of an effect that fades out. And the
-        DMX mappings that then do nothing."""
+        DMX mappings that then do nothing, and the integrations that lose a
+        device."""
+        virtuals = removal.virtuals_to_remove
         virtual_ids = [virtual.id for virtual in virtuals]
         return VirtualReferences(
             scene_ids=self._ledfx.scenes.naming(virtual_ids),
@@ -3509,6 +3513,7 @@ class VirtualManager:
                 self._ledfx, virtual_ids
             ),
             dmx_mappings=self._ledfx.integrations.entries_for_virtuals(virtual_ids),
+            integration_ids=self._ledfx.integrations.using_devices(removal.device_ids),
         )
 
     def _effects_name(

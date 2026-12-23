@@ -39,6 +39,7 @@ from ledfx.utilities.security_utils import url_for_log
 _LOGGER = logging.getLogger(__name__)
 
 X_ENUM_SOURCE = "x-ledfx-enum-source"
+X_ENUM_TYPES = "x-ledfx-enum-types"
 X_PICTURE = "x-ledfx-picture"  # the value names a picture
 X_REQUIRED = "x-ledfx-required"  # legacy: key listed as required although defaulted
 X_OMIT_DEFAULT = "x-ledfx-omit-default"  # legacy: optional key without a default
@@ -285,6 +286,8 @@ class EnumSource:
     options: Callable[[], Sequence[object] | dict[object, str]]
     names: Callable[[], list[str]] | None = None  # legacy /api/schema only
     validate: Callable[[object], object] | None = None
+    # The type of the item with an id that validate has let through.
+    type_of: Callable[[str], str] | None = None
 
 
 _ENUM_SOURCES: dict[str, EnumSource] = {}
@@ -332,11 +335,13 @@ class FromSource:
     legacy=True: the legacy /api/schema lists the source's options, as it did.
     former_unset: what the field held for "none" before its default became "".
     A client may have kept it, so a write may still send it.
+    types: only items of these types fit.
     """
 
     name: str
     legacy: bool = False
     former_unset: str | None = None
+    types: tuple[str, ...] = ()
 
     def __get_pydantic_core_schema__(
         self, source: object, handler: Callable[[object], core_schema.CoreSchema]
@@ -359,7 +364,20 @@ class FromSource:
             return value
         if self.former_unset is not None and value == self.former_unset:
             return value
-        return source.validate(value)
+        value = source.validate(value)
+        if self.types and value != "" and source.type_of is not None:
+            type_id = source.type_of(str(value))
+            if type_id not in self.types:
+                raise BadValue(
+                    Message(
+                        "type_does_not_fit",
+                        "Only these types fit here: {types}. This one is of the type "
+                        "{type}.",
+                        types=", ".join(self.types),
+                        type=type_id,
+                    )
+                )
+        return value
 
     def __get_pydantic_json_schema__(
         self, schema: core_schema.CoreSchema, handler: GetJsonSchemaHandler
@@ -367,6 +385,8 @@ class FromSource:
         json_schema = {**handler(schema), X_ENUM_SOURCE: self.name}
         if self.legacy:
             json_schema[X_LEGACY_SOURCE] = self.name
+        if self.types:
+            json_schema[X_ENUM_TYPES] = list(self.types)
         return json_schema
 
 

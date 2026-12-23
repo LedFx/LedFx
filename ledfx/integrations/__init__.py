@@ -4,7 +4,7 @@
 import asyncio
 import copy
 import logging
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from enum import IntEnum
 from typing import TYPE_CHECKING, ClassVar, TypeVar
 
@@ -267,6 +267,15 @@ class Integration(BaseRegistry):
         """The ids of what the integration keeps for a virtual, and goes on
         keeping once that is deleted: a DMX mapping's. None by default."""
         return []
+
+    def uses_device(self, device_id: str) -> bool:
+        """Whether its settings name the device. None do by default."""
+        return False
+
+    def forget_device(self, device_id: str) -> bool:
+        """Take a deleted device out of its settings. Returns whether they named it;
+        the manager then stores them. Nothing by default."""
+        return False
 
     def forget_scene(self, scene_id: str) -> bool:
         """Drop what the integration's data keeps for a deleted scene.
@@ -582,6 +591,24 @@ class IntegrationManager(RegistryLoader[Integration]):
             for integration in self.values()
         }
         return {integration_id: ids for integration_id, ids in entries.items() if ids}
+
+    def using_devices(self, device_ids: Collection[str]) -> list[str]:
+        """The ids of the integrations whose settings name one of these devices."""
+        return [
+            integration.id
+            for integration in self.values()
+            if any(map(integration.uses_device, device_ids))
+        ]
+
+    def forget_device(self, device_id: str) -> None:
+        """Take a deleted device out of the settings that name it, and store them."""
+        assert_loop_thread(self._ledfx.loop)
+        for integration in list(self.values()):
+            if integration.forget_device(device_id):
+                entry = self._entry(integration.id)
+                if entry is not None:
+                    entry.config = integration.config.as_dict()
+                self._save_change(integration.id)
 
     def forget_scene(self, scene_id: str) -> None:
         """Drop what each integration keeps for a deleted scene (Spotify's

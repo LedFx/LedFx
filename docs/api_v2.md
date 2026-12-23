@@ -457,6 +457,7 @@ Integrations:
 | `POST /integrations` | Add an integration, switched off unless you send `active: true` (`{"type": "mqtt", "config": {"name": "Broker", "topic": "ledfx"}, "active": true}`). The answer does not wait for its connection |
 | `PATCH /integrations/{integration_id}` | Change only what you send: `config` settings, `active`, and `dmx_paused` of a DMX input |
 | `DELETE /integrations/{integration_id}` | Delete an integration |
+| `POST /integrations/{integration_id}/devices/{device_id}/set-up` | Sound for WLED: change what a chosen WLED needs before it can follow the sound, and restart it; answers 202 with a job. Only when a person asks for it |
 | `GET`, `POST /integrations/{integration_id}/triggers` | Spotify: list the song triggers, or let a moment of a song activate a scene (`{"scene_id": "scn_5h2k9w7qxc", "song_id": "…", "song_name": "…", "position_ms": 43764}`) |
 | `PATCH`, `DELETE …/triggers/{trigger_id}` | Spotify: change a trigger's `scene_id` or `song_name`, or delete it |
 | `GET`, `POST /integrations/{integration_id}/listeners` | QLC+: list the event listeners, or send values to QLC+ at each event (`{"event_type": "scene_activated", "filters": [{"name": "scene_id", "value": "scn_5h2k9w7qxc"}], "values": [{"widget_id": "3", "action": "press"}, {"widget_id": "4", "value": 128}]}`) |
@@ -752,6 +753,23 @@ Behaviour worth knowing:
   | QLC+ | QLC+ answered | the address was not found when it was switched on. Else LedFx goes on trying |
   | DMX input | LedFx listens. It doesn't say whether a desk sends: `GET …/dmx` does | LedFx can't listen, for example because another program has the port |
   | Spotify | it is on: LedFx itself connects to nothing | never |
+  | Sound for WLED | LedFx has somewhere to send. Whether each chosen WLED can follow is in `devices` | `send_to` is `chosen`, and `device_ids` is empty. While it is `connecting`, the `trouble` says which WLED was not found, that the computer is on no network, or (`in_use`) that another device sends on the same port. LedFx sends to all it can reach meanwhile |
+
+- The `devices` of a Sound for WLED integration say of each chosen WLED whether it can
+  follow the sound: a `state`, and a `reason` for people. LedFx only reads that from
+  the WLED, every half a minute while the integration is on. `changes` lists the
+  settings that `POST …/devices/{device_id}/set-up` would change (`{"setting": "port",
+  "now": 11988, "then": 11990}`): show them before you offer it. The WLED restarts, which
+  often takes about 20 seconds. Some need minutes to get back into their Wi-Fi: the job waits up
+  to 10 minutes, and the `state` is `restarting` meanwhile. `set_up_job_id` is the last such
+  job, so a client that comes later can follow it too. The WLED then shows what it shows after being switched on: say
+  before the press that an unsaved effect or colour is gone. LedFx then compares all settings of the WLED with those
+  from before: `also_changed` in the job's `result` names each that differs and should
+  not, and is normally empty. LedFx offers no `changes` for a WLED whose version it doesn't
+  know (`unknown_settings`), or that it can't set up without changing something else
+  (`cannot_set_up`): `reason` then says what to choose in the WLED itself.
+  `lit_by_ledfx` is true while a light of LedFx is on on the WLED: its own
+  effects don't show then.
 
 - With `tls: true`, an MQTT or Home Assistant integration connects over TLS, and
   checks the broker's certificate and that it is for the `ip_address`. For a
@@ -891,8 +909,8 @@ Behaviour worth knowing:
   another one on the same pixels after it: that one must be off.
 - `GET …/removal` answers what a `DELETE` would do, and changes nothing. For a
   virtual or a device: the devices and virtuals that go, the virtuals, scenes,
-  sets of pads and parts of now playing that change, and the DMX mappings that then do
-  nothing. For a scene: the playlists that go or lose it, the triggers and
+  sets of pads and parts of now playing that change, the DMX mappings that then do
+  nothing, and the integrations that no longer send to the device. For a scene: the playlists that go or lose it, the triggers and
   listeners that go, and whether LedFx starts with it or shows it in silence. A
   playlist of every scene is not listed.
 - v2 does not show a scene's `scene_midiactivate`, `scene_puturl` and

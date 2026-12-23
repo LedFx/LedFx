@@ -147,4 +147,4 @@ async def get_virtual_removal(virtual_id: VirtualIdParam, ledfx: LedFxDep) -> Re
     own virtual takes its device with it, so it answers as the device does.
     """
     removal = ledfx.virtuals.plan_removal(virtual_id)
-    return Removal.of(removal, ledfx.virtuals.references_to(removal.virtuals_to_remove))
+    return Removal.of(removal, ledfx.virtuals.references_to(removal))

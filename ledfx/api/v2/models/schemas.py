@@ -145,6 +145,13 @@ SchemaNode = TypedDict(
                 "presets: those of the effect_type beside the schema."
             ),
         ],
+        "x-ledfx-enum-types": Annotated[
+            list[str],
+            Field(
+                description="Beside x-ledfx-enum-source: only an item of one of these "
+                "types fits."
+            ),
+        ],
         "x-ledfx-picture": Annotated[
             bool,
             Field(

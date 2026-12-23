@@ -115,7 +115,7 @@ async def get_hub_removal(hub_id: HubIdParam, ledfx: LedFxDep) -> Removal:
     ledfx.hubs.get_or_raise(hub_id)
     behind = map(DeviceIdStr, ledfx.hubs.device_ids_behind(hub_id))
     removal = ledfx.virtuals.plan_removal_of_devices(behind)
-    return Removal.of(removal, ledfx.virtuals.references_to(removal.virtuals_to_remove))
+    return Removal.of(removal, ledfx.virtuals.references_to(removal))
 
 
 @router.delete("/hubs/{hub_id}", status=204)

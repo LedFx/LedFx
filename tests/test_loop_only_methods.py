@@ -97,6 +97,7 @@ NOT_LOOP_ONLY: dict[type, set[str]] = {
         "get_or_raise",
         "loaded_of_type",
         "not_loaded",
+        "using_devices",
     },
     NowPlayingService: {
         "album_gradient_enabled",
