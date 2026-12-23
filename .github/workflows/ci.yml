@@ -1136,10 +1136,10 @@ jobs:
           done
 
   # The one check branch protection requires. Every build/test job belongs in
-  # needs; its name must never change. But GitHub takes a skipped check for a
-  # passed one, so where plan was skipped this has another name (GitHub then
-  # shows the expression itself): "CI passed" stays missing, and the PR can't
-  # be merged on it.
+  # needs and in the first step's list of what the plan runs; its name must
+  # never change. But GitHub takes a skipped check for a passed one, so where
+  # plan was skipped this has another name (GitHub then shows the expression
+  # itself): "CI passed" stays missing, and the PR can't be merged on it.
   ci-passed:
     name: ${{ needs.plan.result == 'skipped' && 'CI not started' || 'CI passed' }}
     if: always() && needs.plan.result != 'skipped'
@@ -1165,27 +1165,76 @@ jobs:
     permissions:
       actions: read # the outcome of this run's jobs
     steps:
-      - name: Fail if any job failed or was cancelled
-        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
-        run: exit 1
-      # GitHub cancels a job that no runner took, and needs doesn't tell: this
-      # check passed without the macOS jobs. A release needs every job, and so
-      # does the nightly run. PRs other than the release PR may be merged
-      # without them, as macOS runners are scarce.
-      - name: Fail if any job did not run
-        id: every-job
-        if: github.event_name != 'pull_request' || startsWith(github.head_ref, 'release-please--')
+      # When no hosted runner takes a job, needs holds "abandoned", which GitHub
+      # doesn't document, not "cancelled". So this compares each job with the
+      # plan. The list says what each job's own condition says.
+      #
+      # PRs other than the release PR may be merged without the macOS jobs that
+      # got no runner, as macOS runners are scarce.
+      - name: Fail unless every planned job succeeded
+        id: as-planned
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+          EVENT: ${{ github.event_name }}
+          REPO: ${{ github.repository }}
+          MACOS_MAY_BE_MISSING: ${{ github.event_name == 'pull_request' && !startsWith(github.head_ref, 'release-please--') }}
+        run: |
+          report=$(jq -r '
+            . as $needs
+            | def on($kind): $needs.plan.outputs[$kind] == "true";
+            {
+              plan: true,
+              lint: on("code"),
+              openapi: (on("tests") and env.EVENT != "schedule"),
+              ui: (on("code") and on("ui")),
+              "web-page": (on("windows_build") or on("docker") or (on("platform") and on("macos"))),
+              "test-linux": on("tests"),
+              "test-windows": on("platform"),
+              "test-macos": (on("platform") and on("macos")),
+              "frozen-windows": on("windows_build"),
+              "smoke-windows": on("windows_build"),
+              "frozen-macos": (on("build") and on("macos")),
+              "smoke-macos": (on("build") and on("macos")),
+              package: on("build"),
+              "smoke-package": on("build"),
+              docker: (on("docker") and env.EVENT != "push"),
+              "docker-publish": (on("docker") and env.EVENT == "push" and env.REPO == "LedFx/LedFx")
+            } as $planned
+            | (if env.MACOS_MAY_BE_MISSING == "true" then
+                ["test-macos", "frozen-macos", "smoke-macos" | select($needs[.].result == "abandoned")]
+                # It tests what frozen-macos builds.
+                | if index("frozen-macos") then . + ["smoke-macos"] else . end
+              else [] end) as $no_runner
+            | to_entries[]
+            | .key as $job
+            | (if $planned[$job] == false then "skipped" else "success" end) as $want
+            | (if .value.result == $want then "ok"
+               elif $no_runner | index($job) then "no runner"
+               else "BAD" end) as $verdict
+            | "\($verdict) \($job): \(.value.result), expected \($want)"
+          ' <<< "$NEEDS")
+          echo "$report"
+          if grep -q '^BAD' <<< "$report"; then
+            echo "::error::A job that this run planned did not succeed. If it got no runner, re-run the failed jobs."
+            exit 1
+          fi
+      # "abandoned" also stands for a matrix in which another job failed.
+      - name: Fail if a job failed beside one that got no runner
+        id: beside-no-runner
+        if: contains(needs.*.result, 'abandoned')
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           RUN_ID: ${{ github.run_id }}
         run: |
           # The jobs of the newest attempt, this one among them (no conclusion yet).
-          missing=$(gh api --paginate "repos/$REPO/actions/runs/$RUN_ID/jobs" \
-            --jq '.jobs[] | select(.conclusion | IN(null, "success", "skipped") | not) | "\(.name): \(.conclusion)"')
-          if [ -n "$missing" ]; then
-            echo "::error::These jobs did not run to the end. Re-run the failed jobs."
-            echo "$missing"
+          failed=$(gh api --paginate "repos/$REPO/actions/runs/$RUN_ID/jobs" --jq '.jobs[]
+            | select(.conclusion | IN(null, "success", "skipped") | not)
+            | select(.conclusion == "cancelled" and (.runner_name // "") == "" | not)
+            | "\(.name): \(.conclusion)"')
+          if [ -n "$failed" ]; then
+            echo "::error::These jobs failed."
+            echo "$failed"
             exit 1
           fi
 

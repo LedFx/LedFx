@@ -767,21 +767,160 @@ def test_a_release_build_needs_the_version_that_its_tag_names(
     assert ("release=true" in output.read_text().splitlines()) is passes
 
 
+def results_of(plan: dict[str, str], event: str) -> dict[str, str]:
+    """How the jobs of "CI passed" end when each one that starts succeeds, by
+    their own conditions."""
+    jobs = mapping(workflow("ci.yml")["jobs"])
+    needed = path(jobs, "ci-passed", "needs")
+    assert isinstance(needed, list)
+    results = {"plan": "success"}
+    for name in map(text, needed[1:]):
+        condition = text(mapping(jobs[name]).get("if", "true"))
+        needs = path(jobs, name, "needs")
+        # Without a status check of its own, a job needs every job before it.
+        starts = "cancelled()" in condition or all(
+            results[text(need)] == "success"
+            for need in (needs if isinstance(needs, list) else [needs])
+        )
+        values = {"!cancelled()": "true"}
+        values |= {f"needs.{job}.result": f"'{end}'" for job, end in results.items()}
+        values |= {f"needs.plan.outputs.{k}": f"'{v}'" for k, v in plan.items()}
+        values |= {
+            "github.event_name": f"'{event}'",
+            "github.repository": "'LedFx/LedFx'",
+        }
+        # Longest first: needs.plan.outputs.ui isn't the start of another name.
+        for expression in sorted(values, key=len, reverse=True):
+            condition = condition.replace(expression, values[expression])
+        assert "github." not in condition and "needs." not in condition, condition
+        # What is left are texts, ==, !=, &&, || and brackets, as in jq.
+        as_jq = condition.replace("&&", " and ").replace("||", " or ").replace("'", '"')
+        answer = subprocess.run(
+            ["jq", "-n", as_jq], capture_output=True, text=True, check=True
+        )
+        starts = starts and answer.stdout.strip() == "true"
+        results[name] = "success" if starts else "skipped"
+    return results
+
+
+def ci_passed(
+    plan: dict[str, str], event: str, results: dict[str, str], *, a_pr: bool
+) -> tuple[bool, str]:
+    """Whether the first step of "CI passed" lets these results through."""
+    steps = steps_for(path(workflow("ci.yml"), "jobs", "ci-passed"))
+    step = next(step for step in steps if step.get("id") == "as-planned")
+    none: dict[str, str] = {}
+    needs = {
+        name: {"result": result, "outputs": plan if name == "plan" else none}
+        for name, result in results.items()
+    }
+    done = subprocess.run(
+        ["bash", "-e", "-c", text(step["run"])],
+        env=os.environ
+        | {
+            "NEEDS": json.dumps(needs),
+            "EVENT": event,
+            "REPO": "LedFx/LedFx",
+            "MACOS_MAY_BE_MISSING": str(a_pr).lower(),
+        },
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    return done.returncode == 0, done.stdout + done.stderr
+
+
+MACOS_JOBS = {"test-macos", "frozen-macos", "smoke-macos"}
+
+
 @on_linux
 @pytest.mark.parametrize(
-    ("macos_job", "passes"),
-    [("success", True), ("skipped", True), ("cancelled", False), ("failure", False)],
+    ("event", "files", "queue"),
+    [
+        pytest.param("workflow_dispatch", (), "", id="everything"),
+        pytest.param("merge_group", (), "", id="merge queue"),
+        pytest.param("push", (), "success", id="main after the queue"),
+        pytest.param("push", (), "", id="main past the queue"),
+        pytest.param("schedule", (), "", id="nightly"),
+        pytest.param("pull_request", (".github/workflows/ci.yml",), "", id="PR: CI"),
+        pytest.param("pull_request", ("ledfx/core.py",), "", id="PR: core"),
+        pytest.param("pull_request", ("ledfx/mac_tray.py",), "", id="PR: macOS"),
+        pytest.param("pull_request", ("ui/src/main.ts",), "", id="PR: web UI"),
+        pytest.param(
+            "pull_request",
+            (".github/scripts/check_setup.ps1",),
+            "",
+            id="PR: a check of the Windows app",
+        ),
+        pytest.param("pull_request", ("docs/index.rst",), "", id="PR: docs"),
+    ],
 )
-def test_a_release_does_not_pass_without_a_job_that_got_no_runner(
-    tmp_path: Path, macos_job: str, passes: bool
+def test_ci_passed_needs_every_planned_job(
+    tmp_path: Path, event: str, files: tuple[str, ...], queue: str
+) -> None:
+    a_pr = event == "pull_request"
+    plan = planned(
+        tmp_path, event, head_ref="fix/x" if a_pr else "", files=files, queue=queue
+    )
+    results = results_of(plan, event)
+    passed, report = ci_passed(plan, event, results, a_pr=a_pr)
+    assert passed, report
+
+    other = {"success": "skipped", "skipped": "success"}
+    for wrong in (
+        dict.fromkeys(results, "failure"),
+        dict.fromkeys(results, "cancelled"),
+        dict.fromkeys(results, "abandoned"),
+        {name: other[result] for name, result in results.items()},
+    ):
+        passed, report = ci_passed(plan, event, wrong, a_pr=a_pr)
+        assert not passed, report
+        let_through = {
+            line.split(":")[0].removeprefix("no runner ")
+            for line in report.splitlines()
+            if not line.startswith(("BAD ", "::error::"))
+        }
+        no_mac = a_pr and wrong["test-macos"] == "abandoned"
+        assert let_through == (MACOS_JOBS if no_mac else set()), report
+
+
+@on_linux
+def test_only_a_pr_passes_without_a_mac(tmp_path: Path) -> None:
+    plan = planned(tmp_path, "workflow_dispatch")
+    results = results_of(plan, "workflow_dispatch")
+    no_mac = {"frozen-macos": "abandoned", "smoke-macos": "skipped"}
+    for a_pr in (True, False):
+        event = "pull_request" if a_pr else "workflow_dispatch"
+        passed, report = ci_passed(plan, event, results | no_mac, a_pr=a_pr)
+        assert passed is a_pr, report
+    # A failed plan has no outputs, so nothing looks planned.
+    nothing = dict.fromkeys(results, "skipped") | {"plan": "failure"}
+    passed, report = ci_passed({}, "pull_request", nothing, a_pr=True)
+    assert not passed, report
+
+
+@on_linux
+@pytest.mark.parametrize(
+    ("conclusion", "runner", "passes"),
+    [
+        pytest.param("success", "GitHub Actions 1", True, id="passed"),
+        pytest.param("cancelled", "", True, id="no runner either"),
+        pytest.param("failure", "GitHub Actions 1", False, id="failed"),
+        pytest.param("cancelled", "GitHub Actions 1", False, id="cancelled at work"),
+    ],
+)
+def test_a_job_without_a_runner_does_not_hide_one_that_failed(
+    tmp_path: Path, conclusion: str, runner: str, passes: bool
 ) -> None:
     steps = steps_for(path(workflow("ci.yml"), "jobs", "ci-passed"))
-    step = next(step for step in steps if step.get("id") == "every-job")
+    step = next(step for step in steps if step.get("id") == "beside-no-runner")
     jobs = [
-        {"name": "Test (Ubuntu, py3.14)", "conclusion": "success"},
-        {"name": "Smoke test (macOS arm64, py3.14)", "conclusion": macos_job},
+        {"name": "Frozen build (macOS arm64)", "conclusion": "cancelled"},
+        {"name": "Frozen build (macOS Intel)", "conclusion": conclusion},
         {"name": "CI passed", "conclusion": None},
     ]
+    jobs = [job | {"runner_name": ""} for job in jobs]
+    jobs[1]["runner_name"] = runner
 
     result = subprocess.run(
         ["bash", "-e", "-c", text(step["run"])],
@@ -793,7 +932,8 @@ def test_a_release_does_not_pass_without_a_job_that_got_no_runner(
     )
 
     assert (result.returncode == 0) is passes, result.stdout + result.stderr
-    assert (f"macOS arm64, py3.14): {macos_job}" in result.stdout) is not passes
+    assert (f"macOS Intel): {conclusion}" in result.stdout) is not passes
+    assert "macOS arm64" not in result.stdout
 
 
 @on_linux

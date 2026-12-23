@@ -52,11 +52,12 @@ gh workflow run ci.yml --repo LedFx/LedFx --ref main
 The tag run then builds every platform again, and nothing is published unless
 all of them pass.
 
-On the release PR and on every run that isn't for a pull request, `CI passed`
-also fails when a job got no machine and GitHub cancelled it. `runner-retry.yml`
-re-runs such jobs up to twice. After that, choose **Re-run failed jobs** on the
-run's page. On other pull requests `CI passed` doesn't wait for a macOS machine
-that never comes.
+`CI passed` compares each job with what the run planned, and its log lists every
+result. It also fails when a job got no machine and GitHub cancelled it.
+`runner-retry.yml` re-runs such jobs up to twice. After that, choose **Re-run
+failed jobs** on the run's page. Pull requests other than the release PR don't
+wait for a macOS machine that never comes, but a macOS job that failed still
+stops them.
 
 ## Credentials and approvals
 
