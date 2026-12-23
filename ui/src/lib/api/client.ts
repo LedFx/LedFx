@@ -109,7 +109,8 @@ import {
 	updateDevice
 } from './v2/devices';
 import { getOnNetwork, ignoreOffer } from './v2/found';
-import { addHub, getBehind, getHubs, pairHub, removeHub, updateHub } from './v2/hubs';
+import { addHub, getBehind, getHubs, removeHub, updateHub } from './v2/hubs';
+import { pair } from './v2/pairing';
 import { getDeviceRemoval, getHubRemoval, getLightRemoval, getSceneRemoval } from './v2/removal';
 import {
 	dismissUpdateReport,
@@ -199,7 +200,7 @@ export const api = {
 	updateHub,
 	removeHub,
 	behind: getBehind,
-	pairHub,
+	pair,
 	onNetwork: getOnNetwork,
 	ignoreOffer,
 	presets: getPresets,

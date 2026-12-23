@@ -1,36 +1,37 @@
-<!-- Pairs with a bridge: says what to press, and leads to its page. -->
+<!-- Pairs with a bridge or a light: says what to press, and leads to its page. -->
 <script lang="ts">
 	import { onDestroy } from 'svelte';
 	import type { HubId } from '$lib/api/types';
+	import type { NewPairing, Paired } from '$lib/api/v2/pairing';
 	import { Button } from '$lib/components/ui/button';
 	import * as Dialog from '$lib/components/ui/dialog';
 	import { m } from '$lib/paraglide/messages.js';
-	import { goTo } from '$lib/router.svelte';
+	import { goTo, type Address } from '$lib/router.svelte';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
 	import { Submission } from '$lib/state/submission.svelte';
 	import ErrorText from './error-text.svelte';
 
 	const ledfx = useLedFx();
 	let open = $state(false);
-	let bridge: HubId | { address: string } | undefined;
+	let last: HubId | NewPairing | undefined;
 	/** Of this pairing: one that was cancelled can still end after the next one has begun. */
 	let submission = $state.raw(new Submission());
 	let whatToDo = $state<string>();
 	let pairing = new AbortController();
 
 	/**
-	 * With one that LedFx has, or the address of a new one. Resolves when LedFx has begun, and this is
-	 * open. Throws when it can't, such as with half an address.
+	 * With a hub that LedFx has, or something new. Resolves when LedFx has begun, and this is open.
+	 * Throws when it can't, such as with half an address.
 	 */
-	export function pair(target: HubId | { address: string }): Promise<void> {
-		bridge = target;
+	export function pair(target: HubId | NewPairing): Promise<void> {
+		last = target;
 		const { signal } = (pairing = new AbortController());
 		whatToDo = undefined;
 		const current = (submission = new Submission());
 		return new Promise((begun, refused) => {
 			void current.run(async () => {
 				try {
-					const id = await ledfx.api.pairHub(
+					const paired = await ledfx.api.pair(
 						target,
 						(words) => {
 							open = true;
@@ -39,9 +40,9 @@
 						},
 						signal
 					);
-					if (id) {
+					if (paired) {
 						open = false;
-						goTo({ name: 'hub', id });
+						goTo(pageOf(paired));
 					}
 					begun();
 				} catch (error) {
@@ -50,6 +51,11 @@
 				}
 			});
 		});
+	}
+	function pageOf(paired: Paired): Address {
+		if ('hub' in paired) return { name: 'hub', id: paired.hub };
+		const { device, light } = paired;
+		return light ? { name: 'light', id: light } : { name: 'device', id: device };
 	}
 	const cancel = () => {
 		open = false;
@@ -81,7 +87,7 @@
 			</Button>
 			{#if !submission.busy && submission.problem}
 				<!-- Why it can't begin again shows here too. -->
-				<Button size="lg" onclick={() => pair(bridge!).catch(() => {})}>
+				<Button size="lg" onclick={() => pair(last!).catch(() => {})}>
 					{m.action_try_again()}
 				</Button>
 			{/if}

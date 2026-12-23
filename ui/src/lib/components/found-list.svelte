@@ -4,6 +4,7 @@
 	import { SvelteMap } from 'svelte/reactivity';
 	import { toast } from 'svelte-sonner';
 	import { searchEach } from '$lib/api/v2/jobs';
+	import { pairingOf } from '$lib/api/v2/pairing';
 	import type { HubTypeId } from '$lib/api/v2/schemas';
 	import type { Offer } from '$lib/api/types';
 	import { Button } from '$lib/components/ui/button';
@@ -171,7 +172,7 @@
 						facts={place(offer)}
 						action={offer.nextStep === 'pair' ? m.found_list_set_up() : m.found_list_choose()}
 						add={offer.nextStep === 'pair'
-							? async () => pairing!.pair({ address: offer.address! })
+							? async () => pairing!.pair(pairingOf(offer))
 							: () => choose(offer)}
 						ignore={() => ignore(offer)}
 					/>
