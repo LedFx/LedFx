@@ -1,4 +1,5 @@
-"""v2 models of the effects that people build and save."""
+"""v2 models of the effects: those that come with LedFx, and those that people
+build and save."""
 
 from collections.abc import Set as AbstractSet
 from typing import TYPE_CHECKING, Annotated, Literal, Self
@@ -11,6 +12,7 @@ from ledfx.api.v2.models.names import Name
 from ledfx.api.v2.models.plugins import ObjectDocumentedAs
 from ledfx.effect_builder.node_types import Suits
 from ledfx.effect_builder.recipes import Recipe
+from ledfx.effects import Effect
 from ledfx.messages import MessageValue
 from ledfx.saved_effects import HolderKind, SavedChange, SavedEntry
 
@@ -43,11 +45,26 @@ class DefinitionProblem(BaseModel):
     )
 
 
-class _Saved(BaseModel):
+class _Effect(BaseModel):
     model_config = _CLOSED
 
     id: str = Field(description="Its effect type, for lights, scenes and presets")
     name: str
+
+
+class BuiltinEffect(_Effect):
+    """An effect that comes with LedFx. It can't change, and has no definition."""
+
+    builtin: Literal[True]
+    available: Literal[True]
+
+    @classmethod
+    def of(cls, type_id: str, effect: type[Effect]) -> Self:
+        return cls(id=type_id, name=effect.NAME, builtin=True, available=True)
+
+
+class _Saved(_Effect):
+    builtin: Literal[False] = Field(description="Somebody built it")
 
 
 MissingPictures = Annotated[
@@ -60,7 +77,7 @@ MissingPictures = Annotated[
 ]
 
 
-class EffectDefinition(_Saved):
+class SavedEffect(_Saved):
     """An effect that somebody built and saved."""
 
     definition: DescriptionDocument = Field(description="As it was sent")
@@ -68,7 +85,7 @@ class EffectDefinition(_Saved):
     missing_pictures: MissingPictures
 
 
-class UnavailableEffectDefinition(_Saved):
+class UnavailableEffect(_Saved):
     """A saved effect that no light can run: a newer LedFx made it, say."""
 
     definition: dict[str, object] = Field(description="As it was stored")
@@ -85,7 +102,7 @@ class SettingsHolder(BaseModel):
     id: str
 
 
-class ChangedEffectDefinition(EffectDefinition):
+class ChangedEffect(SavedEffect):
     """A saved effect after a change."""
 
     adjusted: list[SettingsHolder] = Field(
@@ -95,17 +112,17 @@ class ChangedEffectDefinition(EffectDefinition):
     )
 
 
-AnyEffectDefinition = EffectDefinition | UnavailableEffectDefinition
+AnySavedEffect = SavedEffect | UnavailableEffect
+AnyEffect = BuiltinEffect | AnySavedEffect
 
 
-def shown_definition(
-    entry: SavedEntry, missing: AbstractSet[str]
-) -> AnyEffectDefinition:
+def shown_saved(entry: SavedEntry, missing: AbstractSet[str]) -> AnySavedEffect:
     """missing has the pictures that LedFx doesn't have, of this entry or of more."""
     if entry.problems:
-        return UnavailableEffectDefinition(
+        return UnavailableEffect(
             id=entry.id,
             name=entry.name,
+            builtin=False,
             definition=dict(entry.document),
             available=False,
             problems=[
@@ -118,9 +135,10 @@ def shown_definition(
                 for p in entry.problems
             ],
         )
-    return EffectDefinition(
+    return SavedEffect(
         id=entry.id,
         name=entry.name,
+        builtin=False,
         definition=dict(entry.document),
         available=True,
         missing_pictures=sorted(entry.pictures & missing),
@@ -129,14 +147,15 @@ def shown_definition(
 
 def shown_change(
     change: SavedChange, missing: AbstractSet[str]
-) -> ChangedEffectDefinition | UnavailableEffectDefinition:
-    shown = shown_definition(change.entry, missing)
-    if isinstance(shown, UnavailableEffectDefinition):
+) -> ChangedEffect | UnavailableEffect:
+    shown = shown_saved(change.entry, missing)
+    if isinstance(shown, UnavailableEffect):
         return shown
     adjusted = [SettingsHolder(kind=h.kind, id=h.id) for h in change.adjusted]
-    return ChangedEffectDefinition(
+    return ChangedEffect(
         id=shown.id,
         name=shown.name,
+        builtin=False,
         definition=shown.definition,
         available=True,
         missing_pictures=shown.missing_pictures,
@@ -167,8 +186,8 @@ class EffectRecipe(BaseModel):
         )
 
 
-class EffectDefinitionBody(BaseModel):
-    """POST /effect-definitions and PUT /effect-definitions/{effect_id}."""
+class EffectBody(BaseModel):
+    """POST /effects and PUT /effects/{effect_id}."""
 
     model_config = _CLOSED
 
@@ -177,7 +196,7 @@ class EffectDefinitionBody(BaseModel):
 
 
 class DefinitionToCheck(BaseModel):
-    """POST /effect-definitions/validate."""
+    """POST /effects/validate."""
 
     model_config = _CLOSED
 

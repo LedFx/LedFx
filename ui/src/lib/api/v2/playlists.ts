@@ -131,7 +131,7 @@ export async function startPlaylist(id: PlaylistId): Promise<void> {
 
 /** For the playlist that plays. */
 export async function control(
-	action: 'stop' | 'pause' | 'resume' | 'next' | 'prev'
+	action: 'stop' | 'pause' | 'resume' | 'next' | 'previous'
 ): Promise<void> {
 	if (action === 'pause' || action === 'resume') {
 		const body = { paused: action === 'pause' };

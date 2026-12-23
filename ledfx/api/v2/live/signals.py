@@ -29,7 +29,7 @@ _Sources = Annotated[
 class SubscribeSignals(ClientMessage):
     """Hear what a setting can follow in the sound.
 
-    The sources are those of GET /effect-nodes, as they come from the sound: a
+    The sources are those of GET /effect-node-types, as they come from the sound: a
     setting that follows one takes its own time to rise and to fall. They come only
     while LedFx listens to sound, which it does while an effect needs it. With a
     draft_id it is what that draft hears, so also a made-up beat, until the draft

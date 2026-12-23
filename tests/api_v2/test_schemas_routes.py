@@ -975,7 +975,7 @@ async def test_discoverable_is_true_of_the_devices_that_have_a_search(
         if spec.path.startswith("/discovery/")
     }
     assert discoverable == searches - {"sendspin", "mqtt"}  # these are no devices
-    # GET /hubs/{hub_id}/behind lists these.
+    # GET /hubs/{hub_id}/available-devices lists these.
     assert "openrgb" not in discoverable
     assert "wled" in discoverable
     assert "e131" not in discoverable
@@ -1275,7 +1275,7 @@ async def test_now_playing_has_a_form_for_each_part(v2_client: Client) -> None:
         item["type"]: item for item in await _get(v2_client, f"{SCHEMAS}/now_playing")
     }
     told = {
-        name: (item["name"], item["effect_type"], item["uses_rows"], item["advanced"])
+        name: (item["name"], item["effect_id"], item["uses_rows"], item["advanced"])
         for name, item in parts.items()
     }
     assert told == {

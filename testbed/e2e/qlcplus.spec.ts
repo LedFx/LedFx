@@ -86,8 +86,8 @@ test('a second press turns a toggle button off', async ({ page, ledfx }) => {
 
 test('a button in QLC+ presses a pad in LedFx, over Art-Net', async ({ page, ledfx }) => {
 	const light = await ledfx.addDevice('dummy', { name: 'Desk', pixel_count: 10 });
-	const venue = await ledfx.call('POST', '/api/v2/venues', { name: 'Stage' });
-	await ledfx.call('PATCH', `/api/v2/venues/${venue.id}`, { virtual_ids: [light] });
+	const venue = await ledfx.call('POST', '/api/v2/pad-sets', { name: 'Stage' });
+	await ledfx.call('PATCH', `/api/v2/pad-sets/${venue.id}`, { virtual_ids: [light] });
 
 	await page.goto('/#/add-integration/dmx_input');
 	await page.getByRole('button', { name: 'Connect', exact: true }).click();
@@ -108,7 +108,7 @@ test('a button in QLC+ presses a pad in LedFx, over Art-Net', async ({ page, led
 	await expect(part.getByRole('listitem')).toContainText('Pad 2 of Stage');
 
 	const pressed = async () =>
-		(await ledfx.call('GET', `/api/v2/venues/${venue.id}`)).active_pad as number | null;
+		(await ledfx.call('GET', `/api/v2/pad-sets/${venue.id}`)).active_pad_index as number | null;
 	await expect.poll(pressed).toBe(null);
 	qlc.press(STROBE);
 	await expect.poll(pressed).toBe(1);

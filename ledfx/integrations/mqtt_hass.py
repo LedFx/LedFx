@@ -541,7 +541,7 @@ class MQTT_HASS(Integration):
             # The virtuals of a new device say no more than this.
             if event.resource == Resource.VIRTUAL and event.id is not None:
                 self._keep_light_up_to_date(client, event.id)
-            elif event.resource == Resource.EFFECT_DEFINITION:
+            elif event.resource == Resource.EFFECT:
                 self._offer_effects_again(client)
             elif event.resource == Resource.SYSTEM:
                 self._publish_lights_switch(client)

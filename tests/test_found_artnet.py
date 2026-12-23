@@ -17,7 +17,7 @@ from ledfx.artnet_discovery import ARTNET_PORT, ARTPOLL, QUESTION
 from ledfx.configuration.models import DeviceEntry
 from ledfx.devices.utils.shared_udp_socket import SharedUdpSocket
 from ledfx.errors import Unavailable
-from ledfx.found import Found, FoundList
+from ledfx.found import FoundDevice, FoundList
 from ledfx.integrations.dmx_input import DMXInput, _ArtNetPort, build_artpollreply
 from ledfx.udp_reading import read_packet
 from ledfx.udp_search import OnAnswer, Question
@@ -61,7 +61,7 @@ async def core(
         yield core
 
 
-async def searched(core: MagicMock) -> list[Found]:
+async def searched(core: MagicMock) -> list[FoundDevice]:
     found: FoundList = core.found
     await found._search_for("artnet", found._finders()["artnet"])
     return found.items()
@@ -71,7 +71,7 @@ async def test_a_node_that_answers_is_listed(
     core: MagicMock, network: FakeUdpNetwork
 ) -> None:
     assert await searched(core) == [
-        Found(
+        FoundDevice(
             key="artnet_" + MAC,
             kind="device",
             type="artnet",
@@ -122,7 +122,7 @@ async def test_a_universe_has_15_bits(core: MagicMock, network: FakeUdpNetwork) 
     assert node.add["universe"] == 0x25
 
 
-def addresses(nodes: list[Found]) -> list[str]:
+def addresses(nodes: list[FoundDevice]) -> list[str]:
     return sorted(node.address or "" for node in nodes)
 
 

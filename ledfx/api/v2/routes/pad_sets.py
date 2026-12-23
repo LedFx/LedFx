@@ -32,7 +32,7 @@ def _shown(ledfx: "LedFxCore", pad_set_id: str) -> PadSet:
     return PadSet.of(
         pad_set_id,
         stored,
-        active_pad=ledfx.venues.active_pad(pad_set_id),
+        active_pad_index=ledfx.venues.active_pad(pad_set_id),
         pad_not_shown_on=ledfx.venues.pad_not_shown_on(pad_set_id),
         dmx_mapped=pad_set_id in mapped_venues,
     )

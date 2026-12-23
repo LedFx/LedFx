@@ -104,7 +104,7 @@ class DeviceToAdd(BaseModel):
     config: dict[str, str | int] = Field(description="With a name that no device has")
 
 
-class BehindHub(BaseModel):
+class AvailableDevice(BaseModel):
     """An entertainment area of a Hue bridge, or a device of an OpenRGB server."""
 
     model_config = _CLOSED

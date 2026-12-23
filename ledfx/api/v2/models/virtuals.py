@@ -145,7 +145,7 @@ VirtualIds = Annotated[
     list[VirtualIdParam], Field(min_length=1, max_length=MAX_TARGETS)
 ]
 
-# One entry of GET /virtuals/{virtual_id}/effects: a registered type's
+# One entry of GET /virtuals/{virtual_id}/effect-history: a registered type's
 # settings, or an UnknownPlugin for a type that is gone.
 EffectHistoryItem = EffectState | UnknownPlugin
 
@@ -372,7 +372,7 @@ class Virtual(BaseModel):
         "deleted"
     )
     streaming: bool
-    last_effect_type: str | None
+    last_effect_id: str | None
     effect: EffectState | UnknownPlugin | None
     matching_preset_id: str | None = Field(
         description="The first preset of the effect's type with the settings of "
@@ -423,7 +423,7 @@ class Virtual(BaseModel):
                 SwitchedOff.of(virtual.off_because) if virtual.off_because else None
             ),
             streaming=virtual.streaming,
-            last_effect_type=entry.last_effect if entry is not None else None,
+            last_effect_id=entry.last_effect if entry is not None else None,
             effect=current_effect(virtual, effects),
             matching_preset_id=matching_preset_id,
             color_override=virtual.color_override,
@@ -473,14 +473,14 @@ class EffectPut(BaseModel):
     """PUT /virtuals/{virtual_id}/effect: start an effect.
 
     config is checked against the type's settings; without it the type's
-    stored settings are used. With fallback_s the current effect comes back
+    stored settings are used. With restore_after_s the current effect comes back
     after that many seconds."""
 
     model_config = _LAZY
 
     type: TypeId
     config: EffectConfigBody | None = None
-    fallback_s: Seconds | None = None
+    restore_after_s: Seconds | None = None
 
 
 class EffectPatch(BaseModel):
@@ -565,7 +565,7 @@ class SetEffectAll(BaseModel):
     type: TypeId
     config: EffectConfigBody | None = None
     virtual_ids: VirtualIds | None = None
-    fallback_s: Seconds | None = None
+    restore_after_s: Seconds | None = None
 
 
 class SetEffectAllCounts(BaseModel):
@@ -587,13 +587,12 @@ class ForceColor(BaseModel):
 
 
 class Calibration(BaseModel):
-    """PUT /virtuals/{virtual_id}/calibration: turn calibration mode on, for
-    duration_s seconds, or off."""
+    """PUT /virtuals/{virtual_id}/calibration: calibration mode, for duration_s
+    seconds."""
 
     model_config = _CLOSED
 
-    enabled: bool
-    duration_s: ToolSeconds = 60
+    duration_s: ToolSeconds
 
 
 class Highlight(BaseModel):
@@ -615,11 +614,11 @@ class Highlight(BaseModel):
 
 class CopyEffect(BaseModel):
     """POST /virtuals/{virtual_id}/copy-effect: start this virtual's effect,
-    with its settings, on the targets."""
+    with its settings, on virtual_ids."""
 
     model_config = _CLOSED
 
-    targets: VirtualIds
+    virtual_ids: VirtualIds
 
 
 class VirtualNotSet(BaseModel):
@@ -645,7 +644,7 @@ class VirtualNotSet(BaseModel):
 
 
 class CopyEffectResult(BaseModel):
-    """What copying an effect did not manage; the other targets run it."""
+    """What copying an effect did not manage; the others run it."""
 
     model_config = _CLOSED
 

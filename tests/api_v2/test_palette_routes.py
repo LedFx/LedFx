@@ -228,10 +228,10 @@ async def test_what_uses_an_entry(v2_client: Client) -> None:
             "virtual_ids": ["mirror"],
             "scene_ids": ["evening"],
             "presets": [
-                {"effect_type": "gradient", "preset_id": "soft", "name": "Soft"},
-                {"effect_type": "melt", "preset_id": "soft", "name": "Soft too"},
+                {"effect_id": "gradient", "preset_id": "soft", "name": "Soft"},
+                {"effect_id": "melt", "preset_id": "soft", "name": "Soft too"},
             ],
-            "definition_ids": [],
+            "effect_ids": [],
             "playlist_ids": [],
         },
         # A built-in that nothing uses.
@@ -239,7 +239,7 @@ async def test_what_uses_an_entry(v2_client: Client) -> None:
             "virtual_ids": [],
             "scene_ids": [],
             "presets": [],
-            "definition_ids": [],
+            "effect_ids": [],
             "playlist_ids": [],
         },
     }

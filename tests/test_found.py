@@ -43,7 +43,7 @@ from ledfx.events import (
     ResourceChangedEvent,
 )
 from ledfx.finding import NETWORK_NOT_SEARCHED, Finder, Seen
-from ledfx.found import Found, FoundList, FoundState
+from ledfx.found import FoundDevice, FoundList, FoundState
 from ledfx.log_queue import LogQueue
 from ledfx.udp_search import AnswersGoElsewhere
 from ledfx.utils import WLED, WLEDNoAnswer
@@ -151,7 +151,7 @@ async def until(happened: Callable[[], object]) -> None:
             await asyncio.sleep(0.005)
 
 
-async def searched(core: MagicMock) -> dict[str, Found]:
+async def searched(core: MagicMock) -> dict[str, FoundDevice]:
     """What is listed after one search, by key."""
     await core.found._search()
     return {item.key: item for item in core.found.items()}
@@ -180,7 +180,7 @@ async def test_it_lists_what_announces_itself_and_contacts_nothing(
         network.mdns.appear(service)
     await until(lambda: len(core.found.items()) == 3)
     bridge, lamp, kitchen = core.found.items()
-    assert bridge == Found(
+    assert bridge == FoundDevice(
         key=THE_BRIDGE,
         kind="hub",
         type="hue",
@@ -192,7 +192,7 @@ async def test_it_lists_what_announces_itself_and_contacts_nothing(
         device_count=None,
         ignored=False,
     )
-    assert lamp == Found(
+    assert lamp == FoundDevice(
         key=THE_LAMP,
         kind="device",
         type="lifx",
@@ -204,7 +204,7 @@ async def test_it_lists_what_announces_itself_and_contacts_nothing(
         device_count=None,
         ignored=False,
     )
-    assert kitchen == Found(
+    assert kitchen == FoundDevice(
         key=THE_KITCHEN,
         kind="device",
         type="wled",
@@ -657,7 +657,7 @@ async def test_a_device_that_moves_to_another_address_frees_the_one_it_had(
     await asyncio.sleep(0.01)
     assert [item.key for item in core.found.items()] == [THE_KITCHEN]
     assert (wled.hardware_id, core.config.devices[0].hardware_id) == (None, None)
-    assert Resource.FOUND in [
+    assert Resource.FOUND_DEVICE in [
         event.resource for event in told if isinstance(event, ResourceChangedEvent)
     ]
 
@@ -2036,10 +2036,10 @@ async def test_a_notice_comes_only_when_the_list_changed(
     core.found.note("wled", Seen("aabbccddeeff", "x", "127.0.0.2", {}))
     core.found.note("wled", Seen("aabbccddeeff", "x", "127.0.0.2", {}))
     await asyncio.sleep(0)
-    assert told == [Resource.FOUND]
+    assert told == [Resource.FOUND_DEVICE]
     core.found.ignore(THE_KITCHEN, True)
     await asyncio.sleep(0)
-    assert told == [Resource.FOUND] * 2
+    assert told == [Resource.FOUND_DEVICE] * 2
 
 
 async def test_a_computer_without_midi_is_not_asked_for_a_launchpad(

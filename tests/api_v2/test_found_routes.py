@@ -1,4 +1,4 @@
-"""GET /found and PATCH /found/{key}: what LedFx found by itself."""
+"""GET /found-devices and PATCH /found-devices/{key}: what LedFx found by itself."""
 
 from collections.abc import AsyncIterator
 from unittest.mock import AsyncMock, MagicMock
@@ -16,7 +16,7 @@ from tests.api_v2.virtuals_client import (
 from tests.test_utilities.device_core import core_with_devices
 from tests.test_utilities.virtuals_core import enter_safe_mode
 
-FOUND = "/api/v2/found"
+FOUND = "/api/v2/found-devices"
 BRIDGE = Seen(
     id="001788fffe123456",
     name="Hue Bridge - 123456",

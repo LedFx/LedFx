@@ -32,7 +32,7 @@ export async function getAudio(): Promise<Audio> {
 }
 
 export function readAudio(audio: components['schemas']['AudioDevices']): Audio {
-	const inputs = audio.inputs.map((input) => ({ ...input, system: systemOf(input) }));
+	const inputs = audio.items.map((input) => ({ ...input, system: systemOf(input) }));
 	return {
 		inputs,
 		chosen: inputs.find(({ id }) => id === audio.chosen_id),

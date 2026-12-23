@@ -52,7 +52,7 @@ or `reason`.
   category of that value, as `Intl.PluralRules` gives it, or else `other`. The built-in
   colors are there too, `red` as `color_name_red`. What isn't translated is missing.
 - The texts of the settings come translated: `GET /schemas?language=de`, and the same for
-  `/effect-nodes` and `/effect-recipes`. A text without a translation is in English, and
+  `/effect-node-types` and `/effect-recipes`. A text without a translation is in English, and
   all of them are if LedFx doesn't have the language. `de-AT` gets `de`, and `pt`
   gets `pt-BR` if that is the only Portuguese. The header
   `Content-Language` says which one came. An effect's `category` is always in
@@ -92,14 +92,14 @@ Virtuals:
 | `DELETE /virtuals/{virtual_id}` | Delete a virtual |
 | `GET`, `PUT`, `PATCH`, `DELETE /virtuals/{virtual_id}/effect` | Read, start (`{"type": "rainbow", "config": {…}}`), adjust (`{"config": {"speed": 2}}`; with `"type": "rainbow"` a 409 if another effect runs) or clear the effect |
 | `POST /virtuals/{virtual_id}/effect/randomize`, `…/effect/reset` | Random or default settings for the running effect |
-| `GET /virtuals/{virtual_id}/effects`, `DELETE …/effects/{effect_type}` | The effect types this virtual remembers settings for |
-| `POST /virtuals/{virtual_id}/fallback` | Return now to the effect a timed effect replaced, and to the virtuals it paused |
+| `GET /virtuals/{virtual_id}/effect-history`, `DELETE …/effect-history/{effect_id}` | The effects this virtual remembers settings for |
+| `POST /virtuals/{virtual_id}/restore-effect` | Return now to the effect a timed effect replaced, and to the virtuals it paused |
 | `POST /virtuals/clear-effects`, `/virtuals/apply-config`, `/virtuals/set-effect` | Act on many virtuals (default: all) |
 | `POST /flashes` | Flash virtuals with a colour (default: all): `{"color": "red", "hold_ms": 2000, "fade_ms": 300, "virtual_ids": null}`. The answer has its `id`, the virtuals that took it, and when it ends |
 | `PATCH /flashes/{flash_id}` | Hold a flash for `hold_ms` from now; with 0 it fades out from where it is |
 | `DELETE /flashes/{flash_id}`, `DELETE /flashes` | End a flash, or all of them, at once |
 | `POST /virtuals/force-color`, `/virtuals/{virtual_id}/force-color` | Show one colour |
-| `PUT /virtuals/{virtual_id}/calibration`, `PUT`/`DELETE …/highlight`, `POST …/copy-effect` | Calibration tools, and copying an effect to other virtuals |
+| `PUT`/`DELETE /virtuals/{virtual_id}/calibration`, `PUT`/`DELETE …/highlight`, `POST …/copy-effect` | Calibration tools, and copying an effect to other virtuals |
 
 For a flash that lasts while a finger is on a button, ask for two seconds
 (`"hold_ms": 2000`) and renew it each second with the `PATCH`. Then no light stays on
@@ -124,7 +124,7 @@ Hubs, the bridges and servers that devices are behind:
 | Method and path | What it does |
 |---|---|
 | `GET /hubs`, `GET /hubs/{hub_id}` | List them, or read one: a Philips Hue bridge or an OpenRGB server, its address, whether it is online and why not, and its devices |
-| `GET /hubs/{hub_id}/behind` | List what is behind it now: the entertainment areas of a Hue bridge, or the devices of an OpenRGB server, each with the device that LedFx has for it |
+| `GET /hubs/{hub_id}/available-devices` | List what is behind it now: the entertainment areas of a Hue bridge, or the devices of an OpenRGB server, each with the device that LedFx has for it |
 | `POST /hubs` | Add an OpenRGB server (`{"type": "openrgb", "address": "192.0.2.20"}`), also one that doesn't answer |
 | `PATCH /hubs/{hub_id}` | Change its name, address or port, for all of its devices |
 | `POST /pairing` | Pair with a Hue bridge (`{"type": "hue", "address": "192.0.2.4"}`) or a Nanoleaf; answers 202 with a job |
@@ -146,14 +146,14 @@ Hubs, the bridges and servers that devices are behind:
   `hub_id` of the bridge, or the `device_id` of the Nanoleaf, which the job adds.
   One that LedFx had keeps its id, and all of its devices get the new login.
 - To add a device behind a hub, send the `add` of its entry in
-  `GET /hubs/{hub_id}/behind` to `POST /devices`. It has the `hub_id`, which each
+  `GET /hubs/{hub_id}/available-devices` to `POST /devices`. It has the `hub_id`, which each
   device then shows; a device that LedFx reaches by itself has null there.
   `add` is null for an entertainment area whose name another one has already;
   `cannot_add` says what to do, in words to show.
 - OpenRGB numbers its devices anew when one comes or goes. LedFx finds each by its
   name, serial number and place, and then changes the `openrgb_id` in its `config`.
   Who changes the `openrgb_id` chooses another device. The `key` of an entry in
-  `/behind` stays with its device.
+  `/available-devices` stays with its device.
 - While LedFx can't use a hub, its devices are offline, and their `trouble` has the
   code `hub`. The hub's own `trouble` says why, once for all of them.
 - A hub stays when its last device is deleted here. In v1, which shows no hubs, it
@@ -166,7 +166,7 @@ venue in v1):
 
 | Method and path | What it does |
 |---|---|
-| `GET /pad-sets`, `GET /pad-sets/{pad_set_id}` | List the sets of pads, or read one: its virtuals, its colour pads, which pad is on (`active_pad`), and which virtuals don't show it (`pad_not_shown_on`) |
+| `GET /pad-sets`, `GET /pad-sets/{pad_set_id}` | List the sets of pads, or read one: its virtuals, its colour pads, which pad is on (`active_pad_index`), and which virtuals don't show it (`pad_not_shown_on`) |
 | `POST /pad-sets` | Create a set of pads (`{"name": "Main Stage", "rows": 2, "columns": 4}`) with a rainbow on them, and with the virtuals in `virtual_ids`. A name another set has is a 409, also in a `PATCH` |
 | `PATCH /pad-sets/{pad_set_id}` | Change only what you send: `name`, `virtual_ids` (the whole list; with `"move": true` also those in another set), `grid` (`pads` has one pad for each cell; `rows` or `columns` without it keep the pads that still fit), `dmx_paused` |
 | `DELETE /pad-sets/{pad_set_id}` | Delete a set of pads; its virtuals stay |
@@ -176,8 +176,8 @@ Presets:
 
 | Method and path | What it does |
 |---|---|
-| `GET /effects/{effect_type}/presets`, `GET …/presets/{preset_id}` | List the presets of an effect type, or read one: the built-in ones (`"builtin": true`), then the user's |
-| `POST /effects/{effect_type}/presets` | Create a preset (`{"name": "Slow", "config": {"speed": 0.5}}`) |
+| `GET /effects/{effect_id}/presets`, `GET …/presets/{preset_id}` | List the presets of an effect type, or read one: the built-in ones (`"builtin": true`), then the user's |
+| `POST /effects/{effect_id}/presets` | Create a preset (`{"name": "Slow", "config": {"speed": 0.5}}`) |
 | `PATCH …/presets/{preset_id}` | Change only what you send of a preset of the user's: `name` (`{"name": "Calm"}`), `config` settings. Its id stays |
 | `DELETE …/presets/{preset_id}` | Delete a preset of the user's |
 | `GET /virtuals/{virtual_id}/presets` | List the presets of the effect a virtual runs, each with `active` |
@@ -210,8 +210,8 @@ An entry is `{"id", "name", "value", "builtin"}`. A built-in one can't be change
 or deleted (409), and neither can one be deleted that a light, a scene, a preset
 or a saved effect uses. The answer says what uses it, and so does `GET …/usage`
 before anything changes: `{"virtual_ids", "scene_ids", "presets",
-"definition_ids"}`, each preset as `{"effect_type", "preset_id", "name"}`.
-`definition_ids` has the saved effects that draw with it.
+"effect_ids"}`, each preset as `{"effect_id", "preset_id", "name"}`.
+`effect_ids` has the saved effects that draw with it.
 
 A setting of an effect that holds a colour or a gradient takes a value (`#ff8800`,
 `linear-gradient(90deg, …)`) or the id of a saved or built-in one
@@ -231,7 +231,7 @@ Playlists:
 | `POST /playlists/{playlist_id}/start` | Start a playlist. `{"mode": "shuffle"}` or a `timing` holds until it stops, or until that setting of the playlist is changed |
 | `GET /playlist-player` | What plays now: the playlist, the scenes in the order of this round, where it is and the time left |
 | `PATCH /playlist-player` | Pause, or go on: `{"paused": true}` |
-| `POST /playlist-player/stop`, `…/next`, `…/prev` | Stop, or go to the next or the previous scene |
+| `POST /playlist-player/stop`, `…/next`, `…/previous` | Stop, or go to the next or the previous scene |
 
 - An empty `items` list is refused with a 422, so no playlist plays every scene
   by accident. `{"every_scene": true}` drops the items, and `{"items": […]}`
@@ -245,19 +245,18 @@ Playlists:
 - Starting a playlist with no scene to play is a 409, and so is pausing or
   skipping when nothing plays.
 
-Effects that people build:
+Effects, and how people build their own:
 
 | Method and path | What it does |
 |---|---|
-| `GET`, `POST /effect-definitions` | List the saved effects, or save one (`{"name": "My bass wave", "definition": {…}}`) |
-| `GET`, `PUT`, `DELETE /effect-definitions/{effect_id}` | Read a saved effect, change it, or delete it with its presets |
-| `GET /effect-definitions/{effect_id}/usage` | What uses a saved effect, as for a colour |
-| `POST /effect-definitions/validate` | Check a definition without saving it |
-| `GET /effect-nodes` | What a definition can be made of: the types of node with their settings and defaults, and what a setting can follow in the sound |
+| `GET`, `POST /effects` | List the effects: the built-in ones (`"builtin": true`), then those that people saved. Or save one (`{"name": "My bass wave", "definition": {…}}`) |
+| `GET`, `PUT`, `DELETE /effects/{effect_id}` | Read an effect, change it, or delete it with its presets. A built-in one has no `definition`, and changing or deleting it is a 409 |
+| `GET /effects/{effect_id}/usage` | What uses an effect, as for a colour |
+| `POST /effects/validate` | Check a definition without saving it |
+| `GET /effect-node-types` | What a definition can be made of: the types of node with their settings and defaults, and what a setting can follow in the sound |
 | `GET /effect-recipes` | Ready-made definitions to start from. Save a copy to use one |
 | `GET`, `POST /effect-drafts` | List the effects that are being made, or start one, on a light: `{"definition": {…}, "virtual_id": "vrt_7k2m9x4qwe"}`, or without one: `{"definition": {…}, "shape": {"pixel_count": 256, "rows": 16}}` |
-| `GET`, `PUT`, `DELETE /effect-drafts/{draft_id}` | Read a draft and how it runs, change or renew it, or end it |
-| `PUT /effect-drafts/{draft_id}/output` | Show a draft on another light, or on none (`{"virtual_id": null}`) |
+| `GET`, `PATCH`, `DELETE /effect-drafts/{draft_id}` | Read a draft and how it runs, change or renew it, or end it. `virtual_id` shows it on another light, or on none (`null`) |
 | `POST /effect-drafts/{draft_id}/save` | Save a draft as a new effect (`{"name": "My bass wave"}`) or in place of a saved one (`{"effect_id": "eff_8k3q2m9xwz"}`), and end it |
 
 - **A saved effect is an effect type.** Its id (`eff_8k3q2m9xwz`) works wherever a
@@ -279,19 +278,19 @@ Effects that people build:
 - **A draft shows in place of the light's effect,** which goes on when the draft
   leaves. Everybody else sees the light as before; only `draft` on the virtual says
   that there is one. Nothing of a draft is stored.
-- **A draft ends** `duration_s` seconds after the last `PUT` that was accepted (5 to
-  300, or 60), so none stays when its client is gone. `PUT` with `{}` only renews
-  it. A refused `PUT` changes nothing, and so doesn't renew it either.
+- **A draft ends** `duration_s` seconds after the last `PATCH` that was accepted (5
+  to 300, or 60), so none stays when its client is gone. `PATCH` with `{}` only
+  renews it. A refused `PATCH` changes nothing, and so doesn't renew it either.
 - **Who operates the light gets it:** the draft leaves, and `light_lost` says why.
   A light that is switched off stays dark (`"off"`): switch it on first. Then
-  `PUT …/output` with the same light shows the draft there again.
+  `PATCH` with that light as `virtual_id` shows the draft there again.
 - **A draft needs no light.** `subscribe_draft_preview` shows it on the websocket,
   from its start to its end, wherever it moves. `shape` says what it is drawn on: that
   of its light, as it hangs on the wall, and after that the same, so the preview goes
   on when somebody else gets the light. Send a `shape` for a draft that starts
   without a light, or to see it in another one; it counts while the draft is on no
-  light. A shape is tried out whenever you send it, and refused if it takes too long to
-  draw (422). A definition that only the light can draw in time is taken: after that
+  light. With `null` it keeps the one that it has. A shape is tried out whenever you send
+  it, and refused if it takes too long to draw (422). A definition that only the light can draw in time is taken: after that
   light the draft isn't drawn, and `problem` says why, until a change that fits. On no
   light, a draft is drawn only while somebody watches, at most 60 times a second.
 - **A definition that fails while it is drawn** gives way to the one before:
@@ -305,7 +304,7 @@ Effects that people build:
 - **After saving,** the light runs the saved effect from where the draft was. If it
   has its own settings for that effect, it uses them: with a brightness of 0.2, it
   is darker than the draft was.
-- **While a draft shows,** an effect with `fallback_s` is refused (409, "is being
+- **While a draft shows,** an effect with `restore_after_s` is refused (409, "is being
   streamed to") on the light of a whole device that the draft's light uses, as it is
   while an effect runs there.
 
@@ -332,7 +331,7 @@ Pictures:
 | Method and path | What it does |
 |---|---|
 | `GET /assets` | List the user's pictures and the built-in ones, or with `?source=user` or `?source=builtin` only those |
-| `GET /assets/accepted` | The file types and the size that an upload may have |
+| `GET /assets/accepted-types` | The file types and the size that an upload may have |
 | `POST /assets` | Store a picture: a form (`multipart/form-data`) with the parts `path` (`icons/led.png`) and `file`, up to 10 MB. When the path is taken it gets a free one, such as `icons/led (2).png`: use the `src` of the answer. The part `overwrite=true` replaces the picture instead |
 | `DELETE /assets?path=` | Delete a picture of the user's. Effects that use it lose it |
 | `GET /assets/usage?path=` | What uses a picture of the user's, as for a colour, and the playlists that have it as their image |
@@ -359,8 +358,8 @@ Discovery and jobs:
 
 | Method and path | What it does |
 |---|---|
-| `GET /found` | What LedFx found on the network by itself and doesn't use yet, and whether it looks. The websocket tells of each change |
-| `PATCH /found/{key}` | Don't offer one any more, or bring it back: `{"ignored": true}` |
+| `GET /found-devices` | What LedFx found on the network by itself and doesn't use yet, and whether it looks. The websocket tells of each change |
+| `PATCH /found-devices/{key}` | Don't offer one any more, or bring it back: `{"ignored": true}` |
 | `POST /discovery/wled` | Start a search for WLEDs; answers 202 with a job |
 | `POST /discovery/lifx` | The same for LIFX devices |
 | `POST /discovery/launchpad` | The same for a Launchpad attached to LedFx's machine |
@@ -376,7 +375,7 @@ LedFx itself:
 |---|---|
 | `GET /system` | The version and build, the Python version, the platform and whether LedFx runs as an app or in a container (for a report), the address, what this LedFx can do, why it is in safe mode, whether the lights are off (`lights_off`) or the sending to them is paused (`sending_paused`), what the silence scene is doing, and whether the silence let go of the lights (`lights_let_go`) |
 | `PATCH /system` | Turn the lights off or on: `{"lights_off": true}`. Pause the sending to them, or go on: `{"sending_paused": true}`. LedFx saves neither |
-| `GET /system/updates` | Whether there is a newer release. `status` is `turned_off` when the setting `check_for_updates` is off |
+| `GET /system/update` | Whether there is a newer release. `status` is `turned_off` when the setting `check_for_updates` is off |
 | `GET /system/crash-report-example` | A crash report as LedFx would send it, for an error that did not happen, to show before you ask |
 | `POST /system/shutdown`, `/system/restart` | Stop or restart, at once or after `{"delay_s": 5}` |
 | `GET /clients` | The clients with an open websocket |
@@ -542,7 +541,7 @@ Settings schemas, for making forms (`?language=` for [their texts](#texts-for-pe
   devices, with `POST /discovery/{type}`. An extension can bring a search of its
   own, which doesn't count here.
 - A device type's `found_by_itself` is true when LedFx looks for such devices by
-  itself, or for the hub they are behind: `GET /found` lists them.
+  itself, or for the hub they are behind: `GET /found-devices` lists them.
   `has_to_be_on` says what people have to turn on first, in words to show them.
 - A device type's `ask_when_adding` names the settings that only count while a
   device is added, or that the device doesn't tell. So offer them then, also beside
@@ -552,7 +551,7 @@ Settings schemas, for making forms (`?language=` for [their texts](#texts-for-pe
   answers 422 without it. That is the `pixel_count` of an Art-Net node, and of a Govee,
   whose `pixel_count` is its number of segments.
 - `now_playing` has a schema for each part of `config` in `PATCH /now-playing`:
-  `gradient`, `track_text` and `album_art`. `effect_type` is the effect that LedFx
+  `gradient`, `track_text` and `album_art`. `effect_id` is the effect that LedFx
   starts to show the text or the cover, whose presets `preset_id` takes.
   `uses_rows` says that it is made for a matrix, as for an effect.
 - A `hub` is a type of bridge or server that devices are behind, and a device type
@@ -584,7 +583,7 @@ Behaviour worth knowing:
   searches some seconds after it starts, and then every ten minutes, and within a
   minute after its computer came onto another network. The setting
   `find_devices` turns that off, and so does `--offline`. What it finds is in
-  `GET /found`; it never adds anything by itself. Only `scan_on_startup` does: with that
+  `GET /found-devices`; it never adds anything by itself. Only `scan_on_startup` does: with that
   on, LedFx looks for WLEDs once at its start, asks each one, and adds it, also with
   `find_devices` off, but not with `--offline`. To search now, use
   `POST /discovery/{type}`: what that finds comes into the list too, also with
@@ -595,10 +594,10 @@ Behaviour worth knowing:
   the address and port in `add`, to `POST /pairing`. The job's `progress` says what to
   do, as a Nanoleaf Skylight has no such button. `choose`: a hub
   that needs nothing, an OpenRGB server: send the same to `POST /hubs`, and let the
-  user pick from its devices (`GET /hubs/{hub_id}/behind`).
+  user pick from its devices (`GET /hubs/{hub_id}/available-devices`).
   `change_address`: LedFx has this light, but at an address where it doesn't answer.
   Offer to give the device in `device_id` the entry's `address` as its `ip_address`.
-- `GET /found` leaves out all else that LedFx has already. It knows a WLED by its MAC
+- `GET /found-devices` leaves out all else that LedFx has already. It knows a WLED by its MAC
   address, a LIFX device by its serial number, a Nanoleaf by the name printed on it,
   MagicHome lights, Twinkly Squares and Art-Net nodes by their MAC address and a Govee
   by its device id, so also at a new address, once LedFx has connected to it at the old
@@ -839,9 +838,9 @@ Behaviour worth knowing:
   read must drop such a value or fix it, or the `PATCH` is a 422.
 - New plugins add new branches to response unions. This is additive, so a
   client must treat an unknown `type` as `UnknownPlugin` and not fail.
-- `PUT …/calibration` turns calibration on for `duration_s` seconds (1 to 3600,
-  60 unless you say so), so it ends when the client is gone. Send it again to keep
-  it on: the highlight stays. In v1 it lasts until it is turned off.
+- `PUT …/calibration` turns calibration on for `duration_s` seconds (1 to 3600), so
+  it ends when the client is gone. Send it again to keep it on: the highlight stays.
+  `DELETE` ends it and the highlight. In v1 it lasts until it is turned off.
 - `PUT /devices/{device_id}/test-pattern` shows `parts` in place of what runs on
   the device, also while the lights are off or the sending is paused. `start` and `end` are inclusive and
   numbered as in a virtual's segments, a later part covers an earlier one, and
@@ -855,7 +854,7 @@ Behaviour worth knowing:
   the device's end is a 422 at `body.start` or `body.end` (whichever is past),
   and a negative or reversed range is a 422 at `body.start`. Only then, on a
   virtual that is not calibrating, is it a 409.
-- `copy-effect` with an unknown target is a 404 and nothing is copied, even if
+- `copy-effect` with an unknown id in `virtual_ids` is a 404 and nothing is copied, even if
   the source runs nothing. A source that runs nothing is a 409. A target that
   refuses the effect is passed over: `not_set` names it, and why, as it does when
   a scene is activated. That is a 200 even if no target takes the effect.
@@ -923,7 +922,7 @@ Behaviour worth knowing:
   `by_virtual_id` that took its place, and a `reason`: `same_leds` or `same_device`.
   A light that a scene stops itself is not among them. The light keeps its effect:
   `{"active": true}` brings it back, and switches the other one off. After a
-  `fallback_s` it comes back by itself. Until then the light has the same entry in
+  `restore_after_s` it comes back by itself. Until then the light has the same entry in
   `off_because`, also when no request of yours switched it off, as with the next
   scene of a playlist.
 - `PUT …/effect` without a `config` restores the settings the virtual last used
@@ -1087,7 +1086,7 @@ open, or it sends no sound. It comes once, and the numbers go on with the sound.
 Watching the level doesn't open the input.
 
 **The signals** (`subscribe_signals`) are what a setting of a built effect can follow:
-the sources of `GET /effect-nodes`. `sources` picks some of them. A level or a ramp
+the sources of `GET /effect-node-types`. `sources` picks some of them. A level or a ramp
 is a number from 0 to 1, as it comes from the sound, before `rise_ms` and
 `fall_ms`. A hit is a count, so that none is missed between two messages. With a
 `draft_id` they are what that draft hears, also while its `sound` is `test`.
@@ -1168,17 +1167,17 @@ than one call. The options of a call can differ.
 | `PUT /api/virtuals/{virtual_id}` | `PATCH /virtuals/{virtual_id}` |
 | `POST /api/virtuals/{virtual_id}` | `PATCH /virtuals/{virtual_id}` |
 | `DELETE /api/virtuals/{virtual_id}` | `DELETE /virtuals/{virtual_id}` |
-| `GET /api/virtuals/{virtual_id}/effects` | `GET /virtuals/{virtual_id}/effect`, `GET /virtuals/{virtual_id}/effects` |
+| `GET /api/virtuals/{virtual_id}/effects` | `GET /virtuals/{virtual_id}/effect`, `GET /virtuals/{virtual_id}/effect-history` |
 | `PUT /api/virtuals/{virtual_id}/effects` | `PATCH /virtuals/{virtual_id}/effect`, `PUT /virtuals/{virtual_id}/effect`, `POST /virtuals/{virtual_id}/effect/randomize`, `POST /virtuals/{virtual_id}/effect/reset` |
 | `POST /api/virtuals/{virtual_id}/effects` | `PUT /virtuals/{virtual_id}/effect`, `POST /virtuals/{virtual_id}/effect/randomize` |
 | `DELETE /api/virtuals/{virtual_id}/effects` | `DELETE /virtuals/{virtual_id}/effect` |
-| `POST /api/virtuals/{virtual_id}/effects/delete` | `DELETE /virtuals/{virtual_id}/effects/{effect_type}` |
-| `GET /api/virtuals/{virtual_id}/fallback` | `POST /virtuals/{virtual_id}/fallback` |
+| `POST /api/virtuals/{virtual_id}/effects/delete` | `DELETE /virtuals/{virtual_id}/effect-history/{effect_id}` |
+| `GET /api/virtuals/{virtual_id}/fallback` | `POST /virtuals/{virtual_id}/restore-effect` |
 | `PUT /api/virtuals/{virtual_id}/dmx_pause` | `PATCH /virtuals/{virtual_id}` |
 | `PUT /api/effects` | `POST /virtuals/clear-effects`, `POST /virtuals/apply-config`, `POST /virtuals/set-effect` |
 | `PUT /api/virtuals_tools` | `POST /virtuals/force-color`, `DELETE /flashes` |
 | `POST /api/virtuals_tools` | `POST /flashes` |
-| `PUT /api/virtuals_tools/{virtual_id}` | `POST /virtuals/{virtual_id}/force-color`, `PUT /virtuals/{virtual_id}/calibration`, `PUT /virtuals/{virtual_id}/highlight`, `DELETE /virtuals/{virtual_id}/highlight`, `DELETE /flashes/{flash_id}`, `POST /virtuals/{virtual_id}/copy-effect`. Not carried over: Ending all flashes of one virtual. In v2 each flash has an id, and ends by that |
+| `PUT /api/virtuals_tools/{virtual_id}` | `POST /virtuals/{virtual_id}/force-color`, `PUT /virtuals/{virtual_id}/calibration`, `DELETE /virtuals/{virtual_id}/calibration`, `PUT /virtuals/{virtual_id}/highlight`, `DELETE /virtuals/{virtual_id}/highlight`, `DELETE /flashes/{flash_id}`, `POST /virtuals/{virtual_id}/copy-effect`. Not carried over: Ending all flashes of one virtual. In v2 each flash has an id, and ends by that |
 | `POST /api/virtuals_tools/{virtual_id}` | `POST /flashes` |
 | `GET /api/devices` | `GET /devices` |
 | `POST /api/devices` | `POST /devices` |
@@ -1187,10 +1186,10 @@ than one call. The options of a call can differ.
 | `POST /api/devices/{device_id}` | `POST /devices/{device_id}/activate` |
 | `DELETE /api/devices/{device_id}` | `DELETE /devices/{device_id}` |
 | `GET /api/ping/{device_id}` | `POST /devices/{device_id}/ping` |
-| `GET /api/effects/{effect_id}/presets` | `GET /effects/{effect_type}/presets` |
-| `PUT /api/effects/{effect_id}/presets` | `PATCH /effects/{effect_type}/presets/{preset_id}` |
-| `DELETE /api/effects/{effect_id}/presets` | `DELETE /effects/{effect_type}/presets/{preset_id}` |
-| `DELETE /api/effects/{effect_id}/presets/{preset_id}` | `DELETE /effects/{effect_type}/presets/{preset_id}` |
+| `GET /api/effects/{effect_id}/presets` | `GET /effects/{effect_id}/presets` |
+| `PUT /api/effects/{effect_id}/presets` | `PATCH /effects/{effect_id}/presets/{preset_id}` |
+| `DELETE /api/effects/{effect_id}/presets` | `DELETE /effects/{effect_id}/presets/{preset_id}` |
+| `DELETE /api/effects/{effect_id}/presets/{preset_id}` | `DELETE /effects/{effect_id}/presets/{preset_id}` |
 | `GET /api/virtuals/{virtual_id}/presets` | `GET /virtuals/{virtual_id}/presets` |
 | `PUT /api/virtuals/{virtual_id}/presets` | `POST /virtuals/{virtual_id}/apply-preset` |
 | `POST /api/virtuals/{virtual_id}/presets` | `POST /virtuals/{virtual_id}/save-preset` |
@@ -1201,7 +1200,7 @@ than one call. The options of a call can differ.
 | `GET /api/scenes/{scene_id}` | `GET /scenes/{scene_id}` |
 | `DELETE /api/scenes/{scene_id}` | `DELETE /scenes/{scene_id}` |
 | `GET /api/playlists` | `GET /playlists` |
-| `PUT /api/playlists` | `POST /playlists/{playlist_id}/start`, `GET /playlist-player`, `PATCH /playlist-player`, `POST /playlist-player/stop`, `POST /playlist-player/next`, `POST /playlist-player/prev` |
+| `PUT /api/playlists` | `POST /playlists/{playlist_id}/start`, `GET /playlist-player`, `PATCH /playlist-player`, `POST /playlist-player/stop`, `POST /playlist-player/next`, `POST /playlist-player/previous` |
 | `POST /api/playlists` | `POST /playlists`, `PATCH /playlists/{playlist_id}` |
 | `DELETE /api/playlists` | `DELETE /playlists/{playlist_id}` |
 | `GET /api/playlists/{id}` | `GET /playlists/{playlist_id}` |
@@ -1256,15 +1255,15 @@ than one call. The options of a call can differ.
 | `POST /api/find_devices` | `POST /discovery/wled`, `POST /devices` |
 | `GET /api/find_lifx` | `POST /discovery/lifx`, `POST /devices` |
 | `POST /api/find_lifx` | `POST /devices` |
-| `GET /api/find_openrgb` | `POST /hubs`, `GET /hubs/{hub_id}/behind` |
-| `POST /api/find_openrgb` | `POST /hubs`, `GET /hubs/{hub_id}/behind` |
+| `GET /api/find_openrgb` | `POST /hubs`, `GET /hubs/{hub_id}/available-devices` |
+| `POST /api/find_openrgb` | `POST /hubs`, `GET /hubs/{hub_id}/available-devices` |
 | `GET /api/find_launchpad` | `POST /discovery/launchpad` |
 | `GET /api/sendspin/discover` | `POST /discovery/sendspin` |
 | `POST /api/get_nanoleaf_token` | `POST /devices` |
 | `GET /api/info` | `GET /system` |
 | `GET /api/migration_report` | `GET /system/migration-report` |
 | `POST /api/migration_report/ack` | `PATCH /system/migration-report` |
-| `GET /api/check_for_updates` | `GET /system/updates` |
+| `GET /api/check_for_updates` | `GET /system/update` |
 | `POST /api/power` | `POST /system/shutdown`, `POST /system/restart` |
 | `PUT /api/notify` | `POST /notifications` |
 | `POST /api/log` | `POST /logs` |

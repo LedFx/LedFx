@@ -14,11 +14,11 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 from enum import StrEnum
 from functools import partial
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, TypedDict
 from weakref import WeakKeyDictionary
 
 import numpy as np
-from typing_extensions import override
+from typing_extensions import Unpack, override
 
 from ledfx.configuration.fields import VirtualIdStr
 from ledfx.drawing import Drawn
@@ -229,13 +229,14 @@ class Draft:
     # request that set it: one whose definition took longer to check comes too late.
     changes_sent: int = field(default=0, repr=False)
     set_by: dict[str, int] = field(default_factory=dict, repr=False)
-    # The same of the requests to move it.
-    moves_sent: int = field(default=0, repr=False)
-    moves_done: int = field(default=0, repr=False)
+
+    def may_set(self, thing: str, number: int) -> bool:
+        """Whether no later request than number has set a thing."""
+        return number >= self.set_by.get(thing, 0)
 
     def takes(self, thing: str, number: int) -> bool:
         """Let request number set a thing, unless a later one has set it."""
-        if number < self.set_by.get(thing, 0):
+        if not self.may_set(thing, number):
             return False
         self.set_by[thing] = number
         return True
@@ -252,6 +253,20 @@ class Draft:
         """Not if its last change failed, though the version before it may be drawn."""
         status = self.effect.status
         return not status.is_dark and status.revision == self.revision
+
+
+class DraftChanges(TypedDict, total=False):
+    """What a request changes about a draft. What isn't in it stays."""
+
+    description: Description
+    duration_s: float
+    name: str | None
+    sound: DraftSound
+    # None: on no light.
+    virtual_id: VirtualIdStr | None
+    # For when it is on no light. None: the one that it is drawn on now, until a light
+    # gives it another.
+    shape: Shape | None
 
 
 @dataclass(frozen=True)
@@ -369,60 +384,62 @@ class Drafts:
         self._changed(draft)
         return draft
 
-    async def change(
-        self,
-        draft_id: str,
-        *,
-        description: Description | None = None,
-        duration_s: float | None = None,
-        name: str | None = None,
-        sound: DraftSound | None = None,
-        shape: Shape | None = None,
-    ) -> Draft:
-        """Change what a draft draws, from the next frame on, and renew it. Its time
-        goes on, and so does every node that is still there. A definition that can't be
-        drawn is refused, and so is a shape that takes too long: that changes nothing,
-        so it doesn't renew the draft. Of two that come together the later one counts,
-        for each thing that both change.
+    async def change(self, draft_id: str, **changes: Unpack[DraftChanges]) -> Draft:
+        """Change what is given of a draft, and renew it.
 
-        Raises NotFound, and Invalid as create does."""
+        A new definition is drawn from the next frame on: the draft's time goes on,
+        and so does every node that is still there. It is tried out on the light that
+        it is for, and a shape is tried out in any case. When anything is refused,
+        nothing changes, and the draft isn't renewed. Of two requests that come
+        together the later one counts, for each thing that both change.
+
+        Raises as create does, and Conflict when a definition that isn't new can't be
+        drawn on a new light."""
         assert_loop_thread(self._ledfx.loop)
         draft = self.get_or_raise(draft_id)
+        name = changes.get("name")
         if name is not None:
             ensure_named("effect", name, loc=NAME_IN_BODY)
         draft.changes_sent += 1
         number = draft.changes_sent
-        trial = await self._try_change(draft, description, shape)
-        has_changed = False
+        trial = await self._try_change(draft, changes)
+        virtual_id = changes.get("virtual_id", draft.virtual_id)
+        moves = virtual_id != draft.virtual_id and draft.may_set("light", number)
+        if moves and virtual_id is not None:
+            self._ledfx.virtuals.can_show_draft(virtual_id)
+        # From here on nothing is refused.
+        has_changed = moves
+        if "virtual_id" in changes:
+            draft.takes("light", number)
         with self._between_frames(draft):
-            if (
-                description is not None
-                and trial is not None
-                and draft.takes("definition", number)
-            ):
-                has_changed = True
-                draft.revision += 1
-                draft.description = trial.description
-                draft.screen_problem = trial.screen_problem
-                self._draw(draft, trial)
-            if shape is not None and draft.takes("shape", number):
-                has_changed |= draft.virtual_id is None and shape != draft.shape
-                draft.own_shape = shape
-                if trial is not None:
-                    draft.screen_problem = None
-                    if draft.virtual_id is None:
-                        self._leave_screen(draft)
-                        self._draw_if_it_failed(draft, trial)
+            if moves:
+                self._leave_light(draft)
+                draft.light_lost = None
+                if virtual_id is not None:
+                    self._leave_screen(draft)
             if trial is not None:
+                if "description" in changes and draft.takes("definition", number):
+                    has_changed = True
+                    draft.revision += 1
+                    draft.description = trial.description
+                    draft.screen_problem = trial.screen_problem
+                    self._draw(draft, trial)
+                elif moves:
+                    self._draw_if_it_failed(draft, trial)
+            if "shape" in changes and draft.takes("shape", number):
+                has_changed |= self._take_shape(draft, changes["shape"], trial)
+            if moves and virtual_id is not None:
+                self._show(draft, virtual_id)
+            if moves or trial is not None:
                 self._show_on_screen(draft)
-        if duration_s is not None and draft.takes("duration", number):
-            has_changed |= duration_s != draft.duration_s
-            draft.duration_s = duration_s
-        if sound is not None and draft.takes("sound", number):
-            has_changed |= sound is not draft.effect.sound
-            draft.effect.sound = sound
+        if "duration_s" in changes and draft.takes("duration", number):
+            has_changed |= changes["duration_s"] != draft.duration_s
+            draft.duration_s = changes["duration_s"]
+        if "sound" in changes and draft.takes("sound", number):
+            has_changed |= changes["sound"] is not draft.effect.sound
+            draft.effect.sound = changes["sound"]
         self._renew(draft)
-        if name is not None and draft.takes("name", number) and name != draft.name:
+        if "name" in changes and draft.takes("name", number) and name != draft.name:
             has_changed = True
             draft.name = name
             self._tell_light(draft)
@@ -430,50 +447,17 @@ class Drafts:
             self._changed(draft)
         return draft
 
-    async def move(self, draft_id: str, virtual_id: VirtualIdStr | None) -> Draft:
-        """Show a draft on another light, or on none, and renew it. Of two requests
-        that come together the later one counts. Raises as create does, but Conflict
-        when it can't be drawn there; the draft stays where it is then, and isn't
-        renewed."""
-        assert_loop_thread(self._ledfx.loop)
-        draft = self.get_or_raise(draft_id)
-        draft.moves_sent += 1
-        number = draft.moves_sent
-        trial: _Trial | None = None
-        found: Pictures = {}
-        if virtual_id is not None and virtual_id != draft.virtual_id:
-            # One that was missing can have been uploaded since. One that is shown and
-            # was deleted stays.
-            found = without_missing(
-                await self._ledfx.pictures.load(picture_srcs(draft.description))
-            )
-            draft = self.get_or_raise(draft_id)
-            pictures = {**draft.effect.pictures, **found}
-            version = version_of(draft.description, self._ledfx.palette)
-            pace = await self._try_on_light(
-                virtual_id, version, pictures, _on_this_light
-            )
-            trial = _Trial(version.description, version, pace)
-            draft = self.get_or_raise(draft_id)
-            if number >= draft.moves_done:
-                self._ledfx.virtuals.can_show_draft(virtual_id)
-        self._renew(draft)
-        if number < draft.moves_done:
-            return draft
-        draft.moves_done = number
-        if virtual_id == draft.virtual_id:
-            return draft
-        self._leave_light(draft)
-        draft.light_lost = None
-        if virtual_id is not None:
+    def _take_shape(
+        self, draft: Draft, shape: Shape | None, trial: _Trial | None
+    ) -> bool:
+        """Whether that changes what the draft is drawn on now."""
+        before = draft.shape
+        draft.own_shape = shape
+        draft.screen_problem = None  # a shape that takes too long is refused
+        if draft.virtual_id is None and trial is not None:
             self._leave_screen(draft)
-            if trial is not None:
-                self._draw_if_it_failed(draft, trial)
-            draft.effect.take_pictures(found)
-            self._show(draft, virtual_id)
-        self._show_on_screen(draft)
-        self._changed(draft)
-        return draft
+            self._draw_if_it_failed(draft, trial)
+        return draft.virtual_id is None and draft.shape != before
 
     def end(self, draft_id: str) -> None:
         """Its light shows its own effect again. Raises NotFound."""
@@ -690,7 +674,7 @@ class Drafts:
 
     def _show(self, draft: Draft, virtual_id: VirtualIdStr) -> None:
         """Show draft on a light, but not on one that is switched off: that stays
-        dark until somebody turns it on and moves the draft there again."""
+        dark until somebody turns it on and sends the draft there again."""
         if self._ledfx.virtuals.is_switched_off(virtual_id):
             draft.light_lost = LightLost.OFF
             return
@@ -738,19 +722,26 @@ class Drafts:
 
     # ---- trying out
 
-    async def _try_change(
-        self, draft: Draft, new: Description | None, shape: Shape | None
-    ) -> _Trial | None:
-        """Try out a new definition where the draft is, and in the shape that it has
-        for the time without a light, so that nothing is drawn there unmeasured. A
-        shape that was sent is tried in any case.
+    async def _try_change(self, draft: Draft, changes: DraftChanges) -> _Trial | None:
+        """Try out a new definition where the draft is to be, and in the shape that it
+        has for the time without a light, so that nothing is drawn there unmeasured. A
+        new light and a new shape are tried in any case.
 
-        None when there is neither. Raises NotFound when the draft ends meanwhile."""
-        on_light = draft.virtual_id is not None
-        is_shown_so = draft.frames is not None and shape in (None, draft.shape)
-        if new is None and (shape is None or is_shown_so):
+        None when there is none of these. Raises NotFound when the draft ends
+        meanwhile."""
+        new = changes.get("description")
+        virtual_id = changes.get("virtual_id", draft.virtual_id)
+        on_light = virtual_id is not None
+        moves = virtual_id != draft.virtual_id
+        on_screen = changes.get("shape", draft.own_shape)
+        if on_screen is None and not on_light:
+            on_screen = draft.effect.status.shape
+        is_shown_so = (
+            not on_light and draft.frames is not None and on_screen == draft.shape
+        )
+        is_new_shape = "shape" in changes and on_screen is not None and not is_shown_so
+        if new is None and not (moves and on_light) and not is_new_shape:
             return None
-        on_screen = shape or (draft.own_shape if on_light else draft.shape)
         pace: Pace | None = None
         screen_problem: Told | None = None
         with self._checking(new or draft.description) as sent:
@@ -758,14 +749,20 @@ class Drafts:
             self.get_or_raise(draft.id)
             if new is None:
                 sent.description = draft.description  # it can have changed meanwhile
+                # One that was missing can have been uploaded since. One that is shown
+                # and was deleted stays.
                 pictures = without_missing(pictures)
             with self._between_frames(draft):
                 draft.effect.take_pictures(pictures)
             pictures = draft.effect.pictures
             version = version_of(sent.description, self._ledfx.palette)
-            if new is not None and (on_light or is_shown_so):
+            if virtual_id is not None and moves:
+                refusal = _on_this_light if new is None else _in_definition
+                pace = await self._try_on_light(virtual_id, version, pictures, refusal)
+            elif new is not None and (on_light or is_shown_so):
                 pace = await self._try_where_it_is(draft, version)
-            if on_screen is not None and not is_shown_so:
+            is_tried_on_screen = is_new_shape or (new is not None and not is_shown_so)
+            if on_screen is not None and is_tried_on_screen:
                 is_to_blame = new is not None and not on_light
                 refusal = _in_definition_on_screen if is_to_blame else _in_shape
                 try:
@@ -773,7 +770,7 @@ class Drafts:
                         Screen(on_screen), version, pictures, refusal
                     )
                 except LedFxError as refused:
-                    if shape is not None or not on_light:
+                    if is_new_shape or not on_light:
                         raise
                     screen_problem = refused.told
                 else:

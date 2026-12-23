@@ -3,8 +3,8 @@ import type { components } from '../generated/v2';
 import { answer, v2 } from '../http';
 import type { DeviceId, Settings } from '../types';
 
-type Entry = components['schemas']['Found'];
-type Answer = components['schemas']['FoundAnswer'];
+type Entry = components['schemas']['FoundDevice'];
+type Answer = components['schemas']['FoundDevices'];
 
 export interface Offer {
 	/** The same at another address too. */
@@ -36,7 +36,7 @@ export interface OnNetwork {
 }
 
 export async function getOnNetwork(): Promise<OnNetwork> {
-	const { state, reason, searching, items } = await answer(v2.GET('/api/v2/found'));
+	const { state, reason, searching, items } = await answer(v2.GET('/api/v2/found-devices'));
 	return {
 		state,
 		reason,
@@ -58,6 +58,6 @@ export async function getOnNetwork(): Promise<OnNetwork> {
 /** Offers it no more, also after a restart, or again. */
 export async function ignoreOffer(key: string, ignored: boolean): Promise<void> {
 	await answer(
-		v2.PATCH('/api/v2/found/{key}', { params: { path: { key } }, body: { ignored } })
+		v2.PATCH('/api/v2/found-devices/{key}', { params: { path: { key } }, body: { ignored } })
 	);
 }

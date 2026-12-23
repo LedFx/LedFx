@@ -120,7 +120,7 @@ async def test_what_the_dmx_input_controls(v2_client: Client) -> None:
 
 async def test_pausing_a_venue_clears_the_pad_that_is_on(v2_client: Client) -> None:
     await v2_client.put(f"{STAGE}/active-pad", json={"pad_index": 1})
-    assert (await patch(v2_client, STAGE, PAUSE))["active_pad"] is None
+    assert (await patch(v2_client, STAGE, PAUSE))["active_pad_index"] is None
     assert (await shown(v2_client, BIRD))["color_override"] is None
 
 

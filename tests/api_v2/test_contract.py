@@ -39,7 +39,7 @@ DOWNLOADING = ["refresh_cached_image"]
 
 # These connect to any address that schemathesis makes up. test_hubs_routes.py and
 # test_pairing_routes.py have them, with servers of their own.
-CONNECTING = ["add_hub", "start_pairing"]
+CONNECTING = ["create_hub", "start_pairing"]
 
 # aiohttp refuses a longer URL before any route sees it. A src may have 2048
 # characters, for the long URLs there are; those are ASCII, and schemathesis

@@ -107,7 +107,7 @@ async def test_put_refusals_are_conflicts(v2_client: Client) -> None:
     )
     await _put(v2_client, {"type": "rainbow"})
     resp = await v2_client.put(
-        f"{V}/{IDS.matrix}/effect", json={"type": "single_color", "fallback_s": 5}
+        f"{V}/{IDS.matrix}/effect", json={"type": "single_color", "restore_after_s": 5}
     )
     body = await expect_problem(resp, 409, "conflict")
     assert body["detail"] == '"matrix" is being streamed to.'
@@ -140,7 +140,7 @@ async def test_a_streamed_to_refusal_creates_no_effect(
     create = MagicMock(wraps=core.effects.create)
     monkeypatch.setattr(core.effects, "create", create)
     resp = await v2_client.put(
-        f"{V}/{IDS.matrix}/effect", json={"type": "single_color", "fallback_s": 5}
+        f"{V}/{IDS.matrix}/effect", json={"type": "single_color", "restore_after_s": 5}
     )
     await expect_problem(resp, 409, "conflict")
     create.assert_not_called()
@@ -291,7 +291,7 @@ async def test_patch_for_a_type_means_the_temporary_effect_while_it_runs(
     """The temporary effect is the one a PATCH changes, not the one its end
     brings back."""
     await _put(v2_client, {"type": "rainbow"})
-    await _put(v2_client, {"type": "single_color", "fallback_s": 60})
+    await _put(v2_client, {"type": "single_color", "restore_after_s": 60})
     lasting = await v2_client.patch(
         EFFECT, json={"type": "rainbow", "config": {"speed": 3.0}}
     )
@@ -331,7 +331,7 @@ async def test_a_refusal_has_the_name_of_the_virtual_and_not_its_id(
         return (await expect_problem(resp, 409, "conflict"))["detail"]
 
     await v2_client.patch(BIRD, json={"config": {"name": "Shelf"}})
-    copy = {"targets": [IDS.mirror]}
+    copy = {"virtual_ids": [IDS.mirror]}
     assert await refusal("POST", "/copy-effect", copy) == (
         '"Shelf" has no active effect.'
     )
@@ -368,7 +368,7 @@ async def test_an_unregistered_stored_effect_is_an_unknown_plugin(
     listed = await (await v2_client.get(V)).json()
     assert [v["effect"] for v in listed if v["id"] == OLD] == [unknown]
     assert await (await v2_client.get(f"{V}/{OLD}/effect")).json() == unknown
-    history = await (await v2_client.get(f"{V}/{OLD}/effects")).json()
+    history = await (await v2_client.get(f"{V}/{OLD}/effect-history")).json()
     assert history == [unknown]
     resp = await v2_client.put(f"{V}/{OLD}/effect", json={"type": "gone"})
     body = await expect_problem(resp, 422, "validation")
@@ -412,26 +412,26 @@ async def test_clear_keeps_the_history(v2_client: Client) -> None:
     await _put(v2_client, {"type": "rainbow"})
     assert (await v2_client.delete(EFFECT)).status == 204
     assert await (await v2_client.get(EFFECT)).json() is None
-    history = await (await v2_client.get(f"{BIRD}/effects")).json()
+    history = await (await v2_client.get(f"{BIRD}/effect-history")).json()
     assert [h["type"] for h in history] == ["rainbow"]
 
 
 async def test_delete_from_the_history(v2_client: Client) -> None:
     await _put(v2_client, {"type": "single_color"})
     await _put(v2_client, {"type": "rainbow"})
-    assert (await v2_client.delete(f"{BIRD}/effects/rainbow")).status == 204
+    assert (await v2_client.delete(f"{BIRD}/effect-history/rainbow")).status == 204
     assert await (await v2_client.get(EFFECT)).json() is None
-    history = await (await v2_client.get(f"{BIRD}/effects")).json()
+    history = await (await v2_client.get(f"{BIRD}/effect-history")).json()
     assert [h["type"] for h in history] == ["single_color"]
-    resp = await v2_client.delete(f"{BIRD}/effects/rainbow")
+    resp = await v2_client.delete(f"{BIRD}/effect-history/rainbow")
     body = await expect_problem(resp, 404, "not-found")
     assert body["detail"] == "Effect 'rainbow' not found"
 
 
 async def test_fallback(v2_client: Client) -> None:
-    assert (await v2_client.post(f"{BIRD}/fallback")).status == 204
+    assert (await v2_client.post(f"{BIRD}/restore-effect")).status == 204
     await expect_problem(
-        await v2_client.post(f"{V}/{NO_VIRTUAL}/fallback"), 404, "not-found"
+        await v2_client.post(f"{V}/{NO_VIRTUAL}/restore-effect"), 404, "not-found"
     )
 
 
@@ -440,12 +440,12 @@ async def test_fallback_runs_the_virtual_again_that_the_effect_paused(
 ) -> None:
     await _put(v2_client, {"type": "rainbow"})
     resp = await v2_client.put(
-        f"{V}/{IDS.mirror}/effect", json={"type": "single_color", "fallback_s": 60}
+        f"{V}/{IDS.mirror}/effect", json={"type": "single_color", "restore_after_s": 60}
     )
     assert resp.status == 200, await resp.text()
     assert (await (await v2_client.get(BIRD)).json())["active"] is False
 
-    assert (await v2_client.post(f"{V}/{IDS.mirror}/fallback")).status == 204
+    assert (await v2_client.post(f"{V}/{IDS.mirror}/restore-effect")).status == 204
 
     assert (await (await v2_client.get(BIRD)).json())["active"] is True
     assert (await (await v2_client.get(f"{V}/{IDS.mirror}")).json())["active"] is False
@@ -462,14 +462,14 @@ async def test_safe_mode_refuses_changes_but_serves_reads(v2_client: Client) -> 
         ("DELETE", EFFECT, None),
         ("POST", f"{EFFECT}/randomize", None),
         ("POST", f"{EFFECT}/reset", None),
-        ("DELETE", f"{BIRD}/effects/rainbow", None),
+        ("DELETE", f"{BIRD}/effect-history/rainbow", None),
     ):
         resp = await v2_client.request(method, path, json=body)
         await expect_problem(resp, 409, "safe-mode")
     assert core.config.model_dump() == before
     assert (await v2_client.get(EFFECT)).status == 200
-    assert (await v2_client.get(f"{BIRD}/effects")).status == 200
-    assert (await v2_client.post(f"{BIRD}/fallback")).status == 204
+    assert (await v2_client.get(f"{BIRD}/effect-history")).status == 200
+    assert (await v2_client.post(f"{BIRD}/restore-effect")).status == 204
 
 
 @pytest.mark.parametrize(

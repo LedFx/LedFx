@@ -488,10 +488,10 @@ async def test_a_paused_light_is_saved_with_its_effect(v2_client: Client) -> Non
 
 async def test_a_temporary_effect_is_not_saved(v2_client: Client) -> None:
     """What it replaced is, or "stop" when it replaced nothing."""
-    temporary = {"type": "rainbow", "config": NO_SETTINGS, "fallback_s": 60}
+    temporary = {"type": "rainbow", "config": NO_SETTINGS, "restore_after_s": 60}
     assert (await v2_client.put(f"{BIRD}/effect", json=temporary)).status == 200
     assert (await _saved_for_bird(v2_client))["action"] == "stop"
-    await v2_client.post(f"{BIRD}/fallback")
+    await v2_client.post(f"{BIRD}/restore-effect")
 
     await _run_red_on_bird(v2_client)
     red = await (await v2_client.get(f"{BIRD}/effect")).json()
@@ -501,7 +501,7 @@ async def test_a_temporary_effect_is_not_saved(v2_client: Client) -> None:
     resp = await v2_client.post(path, json={"virtual_ids": [IDS.bird]})
     [entry] = (await resp.json())["virtuals"]
     assert (entry["action"], entry["effect"]) == ("activate", red)
-    await v2_client.post(f"{BIRD}/fallback")
+    await v2_client.post(f"{BIRD}/restore-effect")
 
 
 async def test_create_can_save_the_look_of_some_lights(v2_client: Client) -> None:

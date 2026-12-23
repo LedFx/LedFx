@@ -6,7 +6,7 @@ from typing import Annotated, Literal, Self
 from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator
 
 from ledfx.api.v2.core.message import WHICH_SENTENCE, MessageKey, message_key
-from ledfx.api.v2.models.effect_definitions import DescriptionDocument, MissingPictures
+from ledfx.api.v2.models.effects import DescriptionDocument, MissingPictures
 from ledfx.api.v2.models.ids import SavedEffectIdParam, VirtualIdParam
 from ledfx.api.v2.models.names import Name
 from ledfx.api.v2.models.plugins import MAX_PIXEL, MAX_ROWS
@@ -106,7 +106,7 @@ class EffectDraft(BaseModel):
         "Null when it has had neither, so it isn't drawn"
     )
     duration_s: float = Field(
-        description="It ends this many seconds after the last PUT that was accepted"
+        description="It ends this many seconds after the last PATCH that was accepted"
     )
     sound: DraftSound = Field(
         description="live: the sound that every effect hears. test: a made-up beat of "
@@ -170,24 +170,41 @@ class EffectDraftCreate(BaseModel):
     shape: EffectDraftShape | None = Field(default=None, description=_OWN_SHAPE)
 
 
-class EffectDraftChange(BaseModel):
-    """PUT /effect-drafts/{draft_id}. Without anything, it renews the draft."""
+class EffectDraftUpdate(BaseModel):
+    """PATCH /effect-drafts/{draft_id} (as Partial[EffectDraftUpdate]): any of these.
+    An empty object only renews the draft."""
 
     model_config = _CLOSED
 
-    definition: DescriptionDocument | None = None
-    name: Name | None = None
-    duration_s: Lease | None = None
-    sound: DraftSound | None = None
-    shape: EffectDraftShape | None = Field(default=None, description=_OWN_SHAPE)
+    definition: DescriptionDocument = Field(
+        description="A new one takes the place of the whole one before. So send all "
+        "of it: what POST /effect-drafts requires in it is required here too, even "
+        "where this schema has it as optional"
+    )
+    name: Name | None
+    duration_s: Lease
+    sound: DraftSound
+    virtual_id: VirtualIdParam | None = Field(
+        description="The light to show it on, also one that it lost. Null for none"
+    )
+    shape: EffectDraftShape | None = Field(
+        description="What to draw it on while it is on no light, for "
+        "subscribe_draft_preview. Null: the one that it has, until a light gives it "
+        "another"
+    )
 
-
-class EffectDraftOutput(BaseModel):
-    """PUT /effect-drafts/{draft_id}/output."""
-
-    model_config = _CLOSED
-
-    virtual_id: VirtualIdParam | None = Field(description="Null for no light")
+    @classmethod
+    def of(cls, draft: Draft) -> Self:
+        """The draft as a PATCH finds it. Without its definition: of that, nothing is
+        left under a new one."""
+        return cls.model_construct(
+            definition={},
+            name=draft.name,
+            duration_s=draft.duration_s,
+            sound=draft.effect.sound,
+            virtual_id=draft.virtual_id,
+            shape=EffectDraftShape.of(draft.shape) if draft.shape else None,
+        )
 
 
 class EffectDraftSave(BaseModel):

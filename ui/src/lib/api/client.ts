@@ -37,7 +37,7 @@ import {
 	getSavedEffects,
 	getSavedEffectUse,
 	removeSavedEffect
-} from './v2/effect-definitions';
+} from './v2/effects';
 import { changeDraft, endDraft, getDraft, moveDraft, saveDraft, startDraft } from './v2/effect-drafts';
 import {
 	getDmxLinks,
@@ -184,7 +184,7 @@ export const api = {
 	/** Starts what a virtual does on others too. Those that couldn't are passed over. */
 	copyEffect: async (id: VirtualId, targets: VirtualId[]): Promise<Started> => {
 		const { not_set, switched_off } = await answer(
-			v2.POST('/api/v2/virtuals/{virtual_id}/copy-effect', { ...at(id), body: { targets } })
+			v2.POST('/api/v2/virtuals/{virtual_id}/copy-effect', { ...at(id), body: { virtual_ids: targets } })
 		);
 		return { missed: not_set as NotSet[], switchedOff: switched_off as SwitchedOff[] };
 	},

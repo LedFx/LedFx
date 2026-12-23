@@ -96,11 +96,10 @@ def draw(client: Client, colour: tuple[int, int, int]) -> None:
 async def put(
     client: Client, device_id: str, *parts: object, duration_s: float = 60
 ) -> None:
-    resp = await client.put(
-        f"{D}/{device_id}/test-pattern",
-        json={"parts": list(parts), "duration_s": duration_s},
-    )
-    assert resp.status == 204, await resp.text()
+    pattern = {"parts": list(parts), "duration_s": duration_s}
+    resp = await client.put(f"{D}/{device_id}/test-pattern", json=pattern)
+    assert resp.status == 200, await resp.text()
+    assert await resp.json() == pattern
 
 
 async def expect_shown(

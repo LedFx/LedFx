@@ -6,7 +6,7 @@ export type System = components['schemas']['SystemInfo'];
 /** What the last update of LedFx changed in the config. */
 export type UpdateReport = components['schemas']['MigrationReport'];
 /** Whether there is a newer LedFx. */
-export type Updates = components['schemas']['Updates'];
+export type Updates = components['schemas']['LedFxUpdate'];
 
 /** A report as LedFx would send one, of a fault that didn't happen. */
 export const getCrashReportExample = (): Promise<components['schemas']['CrashReport']> =>
@@ -29,7 +29,7 @@ export async function restart(): Promise<void> {
 }
 
 /** LedFx asks GitHub, so only when somebody wants to know. */
-export const getUpdates = (): Promise<Updates> => answer(v2.GET('/api/v2/system/updates'));
+export const getUpdates = (): Promise<Updates> => answer(v2.GET('/api/v2/system/update'));
 
 /** Null when nothing changed, and once someone has seen it. */
 export async function getUpdateReport(): Promise<UpdateReport | null> {

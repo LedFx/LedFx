@@ -16190,7 +16190,7 @@
     "kind": "now_playing",
     "type": "gradient",
     "name": "Gradient",
-    "effect_type": null,
+    "effect_id": null,
     "uses_rows": false,
     "advanced": []
   },
@@ -16250,7 +16250,7 @@
     "kind": "now_playing",
     "type": "track_text",
     "name": "Track text",
-    "effect_type": "texter2d",
+    "effect_id": "texter2d",
     "uses_rows": true,
     "advanced": []
   },
@@ -16294,7 +16294,7 @@
     "kind": "now_playing",
     "type": "album_art",
     "name": "Album art",
-    "effect_type": "imagespin",
+    "effect_id": "imagespin",
     "uses_rows": true,
     "advanced": []
   },

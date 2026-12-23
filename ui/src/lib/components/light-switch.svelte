@@ -11,7 +11,7 @@
 
 	// A light that never had an effect has nothing to show.
 	const canTurnOn = $derived(
-		light.active || light.effect !== null || light.last_effect_type !== null
+		light.active || light.effect !== null || light.last_effect_id !== null
 	);
 </script>
 

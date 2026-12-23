@@ -41,7 +41,7 @@ _CAUSES = (
 _CAUSING_RESOURCES = (
     Resource.COLOR,
     Resource.DEVICE,
-    Resource.EFFECT_DEFINITION,
+    Resource.EFFECT,
     Resource.GRADIENT,
     Resource.PRESET,
     Resource.SCENE,

@@ -25,7 +25,7 @@ async def list_snapcast_servers(ledfx: LedFxDep) -> list[SnapcastServer]:
 
 
 @router.post("/snapcast-servers", status=201)
-async def add_snapcast_server(
+async def create_snapcast_server(
     body: SnapcastServerCreate, ledfx: LedFxDep
 ) -> SnapcastServer:
     """Add a Snapcast server. It then is one of the audio devices.
@@ -70,7 +70,7 @@ async def update_snapcast_server(
 
 
 @router.delete("/snapcast-servers/{server_id}", status=204)
-async def remove_snapcast_server(server_id: ServerIdParam, ledfx: LedFxDep) -> None:
+async def delete_snapcast_server(server_id: ServerIdParam, ledfx: LedFxDep) -> None:
     """Remove a Snapcast server. Its audio stops if LedFx is taking it."""
     ensure_writable(ledfx)
     ledfx.snapcast_servers.remove(server_id)

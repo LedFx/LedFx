@@ -36,26 +36,26 @@ if TYPE_CHECKING:
 router = Router(tag="presets")
 
 
-def _shown(ledfx: "LedFxCore", effect_type: str, preset_id: str) -> Preset:
-    preset = ledfx.presets.get_or_raise(effect_type, preset_id)
+def _shown(ledfx: "LedFxCore", effect_id: str, preset_id: str) -> Preset:
+    preset = ledfx.presets.get_or_raise(effect_id, preset_id)
     return Preset.of(preset, ledfx.effects)
 
 
-@router.get("/effects/{effect_type}/presets")
-async def list_presets(effect_type: TypeId, ledfx: LedFxDep) -> list[Preset]:
+@router.get("/effects/{effect_id}/presets")
+async def list_presets(effect_id: TypeId, ledfx: LedFxDep) -> list[Preset]:
     """List the presets of an effect type.
 
     The built-in ones come first, starting with "reset": the type's defaults.
     """
     return [
         Preset.of(preset, ledfx.effects)
-        for preset in ledfx.presets.presets_of(effect_type)
+        for preset in ledfx.presets.presets_of(effect_id)
     ]
 
 
-@router.post("/effects/{effect_type}/presets", status=201)
+@router.post("/effects/{effect_id}/presets", status=201)
 async def create_preset(
-    effect_type: TypeId, body: PresetCreate, ledfx: LedFxDep
+    effect_id: TypeId, body: PresetCreate, ledfx: LedFxDep
 ) -> Preset:
     """Create a preset.
 
@@ -64,24 +64,24 @@ async def create_preset(
     a 409.
     """
     ensure_writable(ledfx)  # safe mode answers before a 404 or a 422
-    ledfx.presets.ensure_effect_type(effect_type)
-    variant = effect_variant(effect_type, ledfx.effects)
+    ledfx.presets.ensure_effect_type(effect_id)
+    variant = effect_variant(effect_id, ledfx.effects)
     config = checked_config(variant, body.config, body.config)
-    preset_id = ledfx.presets.create(effect_type, body.name, config)
-    return _shown(ledfx, effect_type, preset_id)
+    preset_id = ledfx.presets.create(effect_id, body.name, config)
+    return _shown(ledfx, effect_id, preset_id)
 
 
-@router.get("/effects/{effect_type}/presets/{preset_id}")
+@router.get("/effects/{effect_id}/presets/{preset_id}")
 async def get_preset(
-    effect_type: TypeId, preset_id: PresetIdParam, ledfx: LedFxDep
+    effect_id: TypeId, preset_id: PresetIdParam, ledfx: LedFxDep
 ) -> Preset:
     """Get a preset."""
-    return _shown(ledfx, effect_type, preset_id)
+    return _shown(ledfx, effect_id, preset_id)
 
 
-@router.patch("/effects/{effect_type}/presets/{preset_id}")
+@router.patch("/effects/{effect_id}/presets/{preset_id}")
 async def update_preset(
-    effect_type: TypeId,
+    effect_id: TypeId,
     preset_id: PresetIdParam,
     body: Partial[PresetUpdate],
     ledfx: LedFxDep,
@@ -100,30 +100,30 @@ async def update_preset(
     not sent has the wrong type.
     """
     ensure_writable(ledfx)  # safe mode answers before a 409 or a 404
-    ledfx.presets.ensure_not_builtin(effect_type, preset_id)
-    preset = ledfx.presets.get_or_raise(effect_type, preset_id)
+    ledfx.presets.ensure_not_builtin(effect_id, preset_id)
+    preset = ledfx.presets.get_or_raise(effect_id, preset_id)
     update = body.apply(StoredPreset(name=preset.name, config={}), view=StoredPreset)
     changed = {path[0] for path in body.changed}
     changes = None
     if "config" in changed:
-        variant = effect_variant(effect_type, ledfx.effects)
+        variant = effect_variant(effect_id, ledfx.effects)
         stored = PluginConfig.model_validate(preset.config)
         changes = checked_change(variant, stored, update.config)
     ledfx.presets.update(
-        effect_type,
+        effect_id,
         preset_id,
         name=update.name if "name" in changed else None,
         changes=changes,
     )
-    return _shown(ledfx, effect_type, preset_id)
+    return _shown(ledfx, effect_id, preset_id)
 
 
-@router.delete("/effects/{effect_type}/presets/{preset_id}", status=204)
+@router.delete("/effects/{effect_id}/presets/{preset_id}", status=204)
 async def delete_preset(
-    effect_type: TypeId, preset_id: PresetIdParam, ledfx: LedFxDep
+    effect_id: TypeId, preset_id: PresetIdParam, ledfx: LedFxDep
 ) -> None:
     """Delete a preset. 409 for a built-in one."""
-    ledfx.presets.delete(effect_type, preset_id)
+    ledfx.presets.delete(effect_id, preset_id)
 
 
 @router.get("/virtuals/{virtual_id}/presets")
@@ -137,7 +137,7 @@ async def list_virtual_presets(
     """
     ledfx.derived_changes.look_at(Resource.PRESET)  # they show active
     try:
-        effect_type, running_config = ledfx.virtuals.running_effect(virtual_id)
+        effect_id, running_config = ledfx.virtuals.running_effect(virtual_id)
     except Conflict:  # it runs none
         return []
     return [
@@ -146,7 +146,7 @@ async def list_virtual_presets(
             ledfx.effects,
             active=ledfx.presets.is_shown_by(preset, running_config),
         )
-        for preset in ledfx.presets.presets_of(effect_type)
+        for preset in ledfx.presets.presets_of(effect_id)
     ]
 
 
@@ -180,6 +180,6 @@ async def save_preset(
     case and surrounding spaces. 409 when the virtual runs no effect.
     """
     ensure_writable(ledfx)  # safe mode answers before a 404 or a 409
-    effect_type, _ = ledfx.virtuals.running_effect(virtual_id)
+    effect_id, _ = ledfx.virtuals.running_effect(virtual_id)
     preset_id = ledfx.presets.save_running_effect(virtual_id, body.name)
-    return _shown(ledfx, effect_type, preset_id)
+    return _shown(ledfx, effect_id, preset_id)

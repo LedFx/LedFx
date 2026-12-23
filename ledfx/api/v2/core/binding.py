@@ -102,7 +102,9 @@ class BoundRoute:
     return_type: object = None  # the return annotation
     patch_model: type[BaseModel] | None = None  # M for a Partial[M] body
     largest_file: UploadFile | None = None  # when the body is a form with a file
-    location: bool = False  # set by link_locations: 201s answer with Location
+    # Set by link_locations. For a 201 that answers with Location: how many segments
+    # of its path are below the collection that has its item.
+    below_collection: int | None = None
 
     @property
     def body_media_type(self) -> str:
@@ -252,9 +254,11 @@ class BoundRoute:
             status=self.spec.status, body=body, content_type="application/json"
         )
         item_id = getattr(result, "id", None)
-        if self.location and item_id is not None:
-            base = request.rel_url.raw_path.rstrip("/")
-            response.headers["Location"] = f"{base}/{quote(str(item_id), safe='')}"
+        if self.below_collection is not None and item_id is not None:
+            segments = request.rel_url.raw_path.rstrip("/").split("/")
+            collection = "/".join(segments[: len(segments) - self.below_collection])
+            item = quote(str(item_id), safe="")
+            response.headers["Location"] = f"{collection}/{item}"
         return response
 
 
@@ -509,11 +513,21 @@ def check_unique(routes: Sequence[BoundRoute]) -> None:
 
 
 def link_locations(routes: Sequence[BoundRoute]) -> None:
-    """Mark each 201 route whose created item has a GET route one level down
-    (POST /things → GET /things/{thing_id}): its response carries Location."""
+    """Mark each 201 route whose created item has a GET route: its response carries
+    Location. That is one level down (POST /things → GET /things/{thing_id}), or the
+    path it is below, if that answers the same kind of item
+    (POST /things/{thing_id}/duplicate → GET /things/{thing_id})."""
     item_gets = {
-        _PLACEHOLDER.sub("{}", r.spec.path) for r in routes if r.spec.method == "GET"
+        _PLACEHOLDER.sub("{}", r.spec.path): r.return_type
+        for r in routes
+        if r.spec.method == "GET"
     }
     for route in routes:
-        shape = _PLACEHOLDER.sub("{}", route.spec.path) + "/{}"
-        route.location = route.spec.status == 201 and shape in item_gets
+        if route.spec.status != 201:
+            continue
+        shape = _PLACEHOLDER.sub("{}", route.spec.path)
+        original = shape.rpartition("/")[0]
+        if f"{shape}/{{}}" in item_gets:
+            route.below_collection = 0
+        elif original in item_gets and item_gets[original] == route.return_type:
+            route.below_collection = 2

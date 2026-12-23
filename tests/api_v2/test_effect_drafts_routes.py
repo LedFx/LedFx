@@ -22,7 +22,8 @@ from tests.test_utilities.virtuals_core import cfg, enter_safe_mode, running_cor
 
 Json = dict[str, object]
 PATH = "/api/v2/effect-drafts"
-DEFINITIONS = "/api/v2/effect-definitions"
+BIRDS_SHAPE = {"pixel_count": 50, "rows": 1}
+DEFINITIONS = "/api/v2/effects"
 GONE = "drf_0000000000"
 
 
@@ -112,7 +113,7 @@ async def test_a_draft_from_its_first_definition_to_its_end(
         {"definition": _solid("#0000ff"), "name": "Mine"},
     ]
     for change in changes:
-        resp = await v2_client.put(where, json=change)
+        resp = await v2_client.patch(where, json=change)
         assert resp.status == 200, await resp.text()
         revision = 2 if "definition" in change else 1
         assert await resp.json() == {
@@ -122,15 +123,15 @@ async def test_a_draft_from_its_first_definition_to_its_end(
             "running_revision": revision,
         }
 
-    resp = await v2_client.put(f"{where}/output", json={"virtual_id": IDS.matrix})
+    resp = await v2_client.patch(where, json={"virtual_id": IDS.matrix})
     assert (await resp.json())["virtual_id"] == IDS.matrix
     assert (await v2_client.delete(where)).status == 204
     renewal: Json = {}
     for gone in (
         await v2_client.get(where),
-        await v2_client.put(where, json=renewal),
+        await v2_client.patch(where, json=renewal),
         await v2_client.delete(where),
-        await v2_client.put(f"{where}/output", json={"virtual_id": None}),
+        await v2_client.patch(where, json={"virtual_id": None}),
         await v2_client.post(f"{where}/save", json={"name": "Mine"}),
     ):
         await expect_problem(gone, 404, "not-found")
@@ -168,7 +169,7 @@ async def test_a_refused_definition_changes_nothing(v2_client: Client) -> None:
     broken["nodes"] = [{"id": "a", "type": "solid", "params": {"brightness": 7}}]
     for resp in (
         await v2_client.post(PATH, json={"definition": broken}),
-        await v2_client.put(f"{PATH}/{draft['id']}", json={"definition": broken}),
+        await v2_client.patch(f"{PATH}/{draft['id']}", json={"definition": broken}),
     ):
         problem = await expect_problem(resp, 422, "validation")
         assert [error["loc"] for error in problem["errors"]] == [
@@ -221,7 +222,7 @@ async def test_a_draft_says_which_of_its_pictures_are_gone(
     [listed] = await (await v2_client.get(PATH)).json()
     assert listed["missing_pictures"] == ["gone.png"]
     where = f"{PATH}/{draft['id']}"
-    resp = await v2_client.put(where, json={"definition": _solid()})
+    resp = await v2_client.patch(where, json={"definition": _solid()})
     assert (await resp.json())["missing_pictures"] == []
 
 
@@ -242,12 +243,14 @@ async def test_saving_answers_with_the_saved_effect(v2_client: Client) -> None:
     definition: Json = {
         "id": saved["id"],
         "name": "Mine",
+        "builtin": False,
         "definition": _solid(),
         "available": True,
         "missing_pictures": [],
     }
     assert saved == {**definition, "adjusted": []}
-    assert await (await v2_client.get(DEFINITIONS)).json() == [definition]
+    listed: list[Json] = await (await v2_client.get(DEFINITIONS)).json()
+    assert [effect for effect in listed if not effect["builtin"]] == [definition]
     light = await (await v2_client.get(BIRD)).json()
     assert light["effect"]["type"] == saved["id"]
     assert (light["active"], light["draft"]) == (True, None)
@@ -289,11 +292,11 @@ async def test_a_draft_that_hears_a_made_up_sound(v2_client: Client) -> None:
     assert draft["sound"] == "test"
     where = f"{PATH}/{draft['id']}"
     for sound in ("live", "test"):
-        resp = await v2_client.put(where, json={"sound": sound})
+        resp = await v2_client.patch(where, json={"sound": sound})
         assert (await resp.json())["sound"] == sound
-    kept: DraftJson = await (await v2_client.put(where, json={})).json()
+    kept: DraftJson = await (await v2_client.patch(where, json={})).json()
     assert kept["sound"] == "test"
-    resp = await v2_client.put(where, json={"sound": "techno"})
+    resp = await v2_client.patch(where, json={"sound": "techno"})
     [error] = (await expect_problem(resp, 422, "validation"))["errors"]
     assert error["loc"] == ["body", "sound"]
 
@@ -304,13 +307,30 @@ async def test_a_draft_without_a_light_has_a_shape(v2_client: Client) -> None:
     assert (draft["virtual_id"], draft["shape"]) == (None, shape)
     where = f"{PATH}/{draft['id']}"
     other = {"pixel_count": 30, "rows": 1}
-    changed = await (await v2_client.put(where, json={"shape": other})).json()
+    changed = await (await v2_client.patch(where, json={"shape": other})).json()
     assert changed == {**draft, "shape": other}
 
-    resp = await v2_client.put(f"{where}/output", json={"virtual_id": IDS.bird})
-    assert (await resp.json())["shape"] == {"pixel_count": 50, "rows": 1}
-    resp = await v2_client.put(f"{where}/output", json={"virtual_id": None})
+    resp = await v2_client.patch(where, json={"virtual_id": IDS.bird})
+    assert (await resp.json())["shape"] == BIRDS_SHAPE
+    resp = await v2_client.patch(where, json={"virtual_id": None})
     assert (await resp.json())["shape"] == other
+
+
+async def test_a_draft_without_a_shape_of_its_own_keeps_that_of_its_light(
+    v2_client: Client,
+) -> None:
+    strip = {"pixel_count": 30, "rows": 1}
+    draft = await _start(v2_client, virtual_id=None, shape=strip)
+    shapes = []
+    changes: list[Json] = [
+        {"shape": None},
+        {"virtual_id": IDS.bird},
+        {"virtual_id": None},
+    ]
+    for change in changes:
+        resp = await v2_client.patch(f"{PATH}/{draft['id']}", json=change)
+        shapes.append((await resp.json())["shape"])
+    assert shapes == [strip, BIRDS_SHAPE, BIRDS_SHAPE]
 
 
 async def test_a_draft_that_never_had_a_light_has_no_shape(v2_client: Client) -> None:
@@ -354,3 +374,59 @@ async def test_a_shape_that_takes_too_long_later_is_told(
             "message": {"key": "effect_too_slow_at_size", "params": {}},
         },
     }
+
+
+async def test_a_field_that_is_left_out_stays(v2_client: Client) -> None:
+    """Null is a value of its own: no name, and no light."""
+    draft = await _start(v2_client, name="Mine")
+    where = f"{PATH}/{draft['id']}"
+    changes: list[Json] = [
+        {"definition": _solid("#0000ff")},
+        {"name": None},
+        {"virtual_id": None},
+        {"virtual_id": IDS.bird, "duration_s": 9},
+    ]
+    expected: Json = {**draft, "revision": 2, "running_revision": 2}
+    for change in changes:
+        resp = await v2_client.patch(where, json=change)
+        assert resp.status == 200, await resp.text()
+        expected |= change
+        assert await resp.json() == expected
+
+
+@pytest.mark.parametrize("field", ["definition", "duration_s", "sound"])
+async def test_what_every_draft_has_can_not_be_null(
+    v2_client: Client, field: str
+) -> None:
+    where = f"{PATH}/{(await _start(v2_client))['id']}"
+    resp = await v2_client.patch(where, json={field: None})
+    problem = await expect_problem(resp, 422, "validation")
+    assert [error["loc"] for error in problem["errors"]] == [["body", field]]
+
+
+async def test_a_definition_is_taken_whole(v2_client: Client) -> None:
+    """Nothing of the one before is left in it."""
+    dial = {"id": "tint", "node": "a", "param": "color"}
+    draft = await _start(v2_client, definition={**_solid(), "dials": [dial]})
+    where = f"{PATH}/{draft['id']}"
+    resp = await v2_client.patch(where, json={"definition": _solid("#0000ff")})
+    assert (await resp.json())["definition"] == _solid("#0000ff")
+    without_output = {"version": 1, "nodes": _solid()["nodes"]}
+    resp = await v2_client.patch(where, json={"definition": without_output})
+    problem = await expect_problem(resp, 422, "validation")
+    assert [e["loc"] for e in problem["errors"]] == [["body", "definition", "output"]]
+
+
+async def test_a_light_that_can_not_show_it_changes_nothing(
+    v2_client: Client,
+) -> None:
+    draft = await _start(v2_client)
+    where = f"{PATH}/{draft['id']}"
+    body = {"definition": _solid("#0000ff"), "name": "Mine"}
+    for virtual_id, status, kind in (
+        (NO_VIRTUAL, 404, "not-found"),
+        (IDS.empty, 409, "conflict"),
+    ):
+        resp = await v2_client.patch(where, json={**body, "virtual_id": virtual_id})
+        await expect_problem(resp, status, kind)
+        assert await _get(v2_client, draft) == draft

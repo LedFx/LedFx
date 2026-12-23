@@ -19,6 +19,10 @@ class Thing(BaseModel):
     size_px: int = Field(ge=0)
 
 
+class Widget(BaseModel):
+    id: str
+
+
 class Aliased(BaseModel):
     kind: str = Field(alias="type")
 
@@ -167,6 +171,14 @@ def _things_router() -> Router:
     async def get_thing(thing_id: str) -> Thing:
         return Thing(id=thing_id, size_px=1)
 
+    @router.post("/things/{thing_id}/duplicate", status=201)
+    async def duplicate_thing(thing_id: str) -> Thing:
+        return Thing(id=f"{thing_id} 2", size_px=1)
+
+    @router.post("/things/{thing_id}/widgets", status=201)
+    async def create_widget_of_thing(thing_id: str) -> Widget:
+        return Widget(id="w")
+
     @router.post("/widgets", status=201)
     async def create_widget() -> Thing:
         return Thing(id="w", size_px=1)
@@ -177,10 +189,12 @@ def _things_router() -> Router:
 def test_link_locations_marks_creates_with_an_item_get() -> None:
     routes = [bind(spec) for spec in _things_router().routes]
     link_locations(routes)
-    assert {r.operation_id: r.location for r in routes} == {
-        "create_thing": True,
-        "get_thing": False,
-        "create_widget": False,
+    assert {r.operation_id: r.below_collection for r in routes} == {
+        "create_thing": 0,
+        "get_thing": None,
+        "duplicate_thing": 2,
+        "create_widget_of_thing": None,
+        "create_widget": None,
     }
 
 
@@ -188,11 +202,16 @@ async def test_a_201_carries_a_percent_encoded_location() -> None:
     router = _things_router()
     routes = [bind(spec) for spec in router.routes]
     link_locations(routes)
-    create_thing, _, create_widget = routes
+    create_thing, _, duplicate_thing, _, create_widget = routes
 
     response = await create_thing(make_mocked_request("POST", "/api/v2/things"))
     assert response.status == 201
     assert response.headers["Location"] == "/api/v2/things/dj%20bird"
+
+    path = "/api/v2/things/dj%20bird/duplicate"
+    request = make_mocked_request("POST", path, match_info={"thing_id": "dj bird"})
+    response = await duplicate_thing(request)
+    assert response.headers["Location"] == "/api/v2/things/dj%20bird%202"
 
     response = await create_widget(make_mocked_request("POST", "/api/v2/widgets"))
     assert "Location" not in response.headers

@@ -49,7 +49,7 @@ export interface AcceptedPictures {
 }
 
 export async function getAcceptedPictures(): Promise<AcceptedPictures> {
-	const { extensions, max_size_bytes } = await answer(v2.GET('/api/v2/assets/accepted'));
+	const { extensions, max_size_bytes } = await answer(v2.GET('/api/v2/assets/accepted-types'));
 	return {
 		endings: extensions,
 		bytes: max_size_bytes,

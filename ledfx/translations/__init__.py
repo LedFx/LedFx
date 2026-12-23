@@ -24,7 +24,7 @@ _LOGGER = logging.getLogger(__name__)
 ENGLISH = "en"
 # The name of a language in that language.
 LANGUAGE_NAME = "language_name"
-# The keys of the texts in GET /schemas, GET /effect-nodes and GET /effect-recipes
+# The keys of the texts in GET /schemas, GET /effect-node-types and GET /effect-recipes
 # start with this. The others are those that a client looks up itself.
 OF_A_SCHEMA = "schemas_"
 

@@ -1,5 +1,5 @@
-// What a setting can follow in the sound, as LedFx lists it (/effect-nodes, "sources").
-import type { getEffectNodes } from '$lib/api/v2/effect-definitions';
+// What a setting can follow in the sound, as LedFx lists it (/effect-node-types, "sources").
+import type { getEffectNodes } from '$lib/api/v2/effects';
 
 export type Signal = Awaited<ReturnType<typeof getEffectNodes>>['signals'][number];
 

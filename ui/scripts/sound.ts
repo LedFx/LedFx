@@ -45,10 +45,8 @@ export async function playBeat(url: string, client: string) {
 
 /** Makes LedFx listen to the input whose name has this text. */
 export async function chooseInput(url: string, name: string) {
-	const { inputs } = await json<Schemas['AudioDevices']>(
-		await fetch(`${url}/api/v2/audio/devices`)
-	);
-	const input = inputs.find((each) => each.name.includes(name));
+	const { items } = await json<Schemas['AudioDevices']>(await fetch(`${url}/api/v2/audio/devices`));
+	const input = items.find((each) => each.name.includes(name));
 	if (!input) throw new Error(`LedFx has no input "${name}"`);
 	const chosen = await fetch(`${url}/api/v2/config`, {
 		method: 'PATCH',

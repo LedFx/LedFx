@@ -56,8 +56,8 @@ NAMED = [
     Named("color", "PATCH", f"/colors/{CORAL}"),
     Named("gradient", "POST", "/gradients", {"value": DAWN_VALUE}),
     Named("gradient", "PATCH", f"/gradients/{DAWN}"),
-    Named("effect", "POST", "/effect-definitions", {"definition": NOTHING}),
-    Named("effect", "PUT", f"/effect-definitions/{WAVE}", {"definition": NOTHING}),
+    Named("effect", "POST", "/effects", {"definition": NOTHING}),
+    Named("effect", "PUT", f"/effects/{WAVE}", {"definition": NOTHING}),
     Named("effect", "POST", "/effect-drafts", {"definition": NOTHING}),
     Named("preset", "POST", "/effects/rainbow/presets", {"config": {"speed": 1.0}}),
     Named("preset", "PATCH", "/effects/rainbow/presets/slow"),
@@ -198,7 +198,7 @@ async def test_a_draft_that_is_changed_or_saved_has_the_same_rule(
     )
     path = f"/effect-drafts/{(await resp.json())['id']}"
     for named in (
-        Named("effect", "PUT", path),
+        Named("effect", "PATCH", path),
         Named("effect", "POST", f"{path}/save"),
     ):
         for refused in ("", "  ", "\u200b", "a\tb"):
@@ -206,7 +206,7 @@ async def test_a_draft_that_is_changed_or_saved_has_the_same_rule(
             assert status == 422
         resp = await v2_client.get(f"/api/v2{path}")
         assert (await resp.json())["name"] == "Glow"
-    _, changed = await Named("effect", "PUT", path).send(v2_client, " Shine ")
+    _, changed = await Named("effect", "PATCH", path).send(v2_client, " Shine ")
     assert changed["name"] == "Shine"
     _, saved = await Named("effect", "POST", f"{path}/save").send(v2_client, " Beam ")
     assert saved["name"] == "Beam"
@@ -221,7 +221,7 @@ async def test_a_blank_stored_name_can_be_sent_back(v2_client: Client) -> None:
 async def test_a_saved_effect_without_a_name_can_be_changed(v2_client: Client) -> None:
     core_of(v2_client).config.effect_definitions[WAVE].name = ""
     body = {"name": "", "definition": NOTHING}
-    resp = await v2_client.put(f"/api/v2/effect-definitions/{WAVE}", json=body)
+    resp = await v2_client.put(f"/api/v2/effects/{WAVE}", json=body)
     assert resp.status == 200, await resp.text()
 
 

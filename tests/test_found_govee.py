@@ -12,7 +12,7 @@ import pytest
 from ledfx import govee_discovery
 from ledfx.configuration.models import DeviceEntry
 from ledfx.errors import Unavailable
-from ledfx.found import Found, FoundList
+from ledfx.found import FoundDevice, FoundList
 from tests.test_utilities.device_core import core_with_devices, find_stand_ins_here
 from tests.test_utilities.fake_udp_network import FakeUdpNetwork
 
@@ -50,7 +50,7 @@ async def core(
         yield core
 
 
-async def searched(core: MagicMock) -> list[Found]:
+async def searched(core: MagicMock) -> list[FoundDevice]:
     found: FoundList = core.found
     await found._search_for("govee", found._finders()["govee"])
     return found.items()
@@ -60,7 +60,7 @@ async def test_a_light_that_answers_is_listed(
     core: MagicMock, network: FakeUdpNetwork
 ) -> None:
     [light] = await searched(core)
-    assert light == Found(
+    assert light == FoundDevice(
         key="govee_" + DEVICE.replace(":", "").lower(),
         kind="device",
         type="govee",

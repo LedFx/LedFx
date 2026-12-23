@@ -52,7 +52,7 @@ test('make a light of two devices, trim it, show its parts, rename it, remove it
 		(each) => isPattern(each, 'PUT') && each.postDataJSON().parts[0].start === 10
 	);
 	await pixels.getByRole('switch', { name: 'Show the parts on the LEDs' }).click();
-	expect((await (await shown).response())?.status()).toBe(204);
+	expect((await (await shown).response())?.status()).toBe(200);
 
 	await save.click();
 	await expect(page.getByText('Saved', { exact: true })).toBeVisible();

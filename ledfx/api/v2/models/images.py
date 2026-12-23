@@ -143,7 +143,7 @@ class AssetUpload(BaseModel):
     )
 
 
-class AcceptedPictures(BaseModel):
+class AcceptedTypes(BaseModel):
     """What POST /assets takes."""
 
     model_config = _CLOSED

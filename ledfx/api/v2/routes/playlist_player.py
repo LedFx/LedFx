@@ -99,7 +99,7 @@ async def play_next_scene(ledfx: LedFxDep) -> PlaylistPlayer:
     return await _shown_once_it_begins(ledfx)
 
 
-@router.post("/playlist-player/prev")
+@router.post("/playlist-player/previous")
 async def play_previous_scene(ledfx: LedFxDep) -> PlaylistPlayer:
     """Go back to the previous scene now. When nothing plays it is a 409."""
     if not await ledfx.playlists.prev():

@@ -14,7 +14,7 @@ from typing_extensions import override
 import ledfx.translations
 from ledfx.api.v2.core import binding
 from ledfx.api.v2.core.router import Router
-from ledfx.api.v2.routes import effect_definitions, schemas, translations
+from ledfx.api.v2.routes import effects, schemas, translations
 from ledfx.translations import ENGLISH, TRANSLATIONS, Translations
 
 Client = TestClient[web.Request, web.Application]
@@ -47,7 +47,7 @@ def german(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Translations:
     (tmp_path / "en.json").write_text(english, "utf-8")
     (tmp_path / "de.json").write_text(json.dumps(GERMAN), "utf-8")
     ours = Translations(tmp_path)
-    for module in (binding, effect_definitions, schemas, translations):
+    for module in (binding, effects, schemas, translations):
         monkeypatch.setattr(module, "TRANSLATIONS", ours)
     return ours
 
@@ -152,7 +152,7 @@ async def test_the_parts_of_an_effect_are_in_the_language_asked_for(
     v2_client: Client,
 ) -> None:
     german = {"language": "de"}
-    resp = await v2_client.get("/api/v2/effect-nodes", params=german)
+    resp = await v2_client.get("/api/v2/effect-node-types", params=german)
     assert resp.headers["Content-Language"] == "de"
     nodes = {node["type"]: node for node in (await resp.json())["nodes"]}
     assert nodes["noise"]["help"] == "Wolken"
@@ -182,7 +182,7 @@ async def test_the_contract_names_the_header(v2_client: Client) -> None:
         in item.get("get", {}).get("responses", {}).get("200", {}).get("headers", {})
     }
     assert localised == {
-        "/api/v2/effect-nodes",
+        "/api/v2/effect-node-types",
         "/api/v2/effect-recipes",
         "/api/v2/schemas",
         "/api/v2/schemas/{kind}",
@@ -199,7 +199,9 @@ async def test_the_longest_tag_is_taken(v2_client: Client) -> None:
         assert resp.status == status, wanted
 
 
-@pytest.mark.parametrize("path", ["schemas/hub", "translations/en", "effect-nodes"])
+@pytest.mark.parametrize(
+    "path", ["schemas/hub", "translations/en", "effect-node-types"]
+)
 async def test_the_loop_does_not_wait_for_the_files(
     v2_client: Client, monkeypatch: pytest.MonkeyPatch, path: str
 ) -> None:
@@ -212,7 +214,7 @@ async def test_the_loop_does_not_wait_for_the_files(
             return super().nearest(wanted)
 
     ours = Noted(FOLDER)
-    for module in (effect_definitions, schemas, translations):
+    for module in (effects, schemas, translations):
         monkeypatch.setattr(module, "TRANSLATIONS", ours)
     assert (await v2_client.get(f"/api/v2/{path}")).status == 200
     assert readers

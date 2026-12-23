@@ -32,7 +32,7 @@ export interface paths {
          *     replaces the picture that is there. Effects that use that one show the new one
          *     when they start again.
          */
-        post: operations["upload_asset"];
+        post: operations["create_asset"];
         /**
          * Delete a picture of the user's.
          * @description LedFx doesn't check whether something uses it, which GET /assets/usage tells:
@@ -46,7 +46,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v2/assets/accepted": {
+    "/api/v2/assets/accepted-types": {
         parameters: {
             query?: never;
             header?: never;
@@ -54,7 +54,7 @@ export interface paths {
             cookie?: never;
         };
         /** Get what POST /assets takes, for a file picker. */
-        get: operations["get_accepted_pictures"];
+        get: operations["get_accepted_types"];
         put?: never;
         post?: never;
         delete?: never;
@@ -403,7 +403,7 @@ export interface paths {
          *     pixels, so without its pixel_count the answer is a 422, not a device with one.
          *
          *     A device behind a bridge or a server needs its hub_id, and has no address of
-         *     its own: add in GET /hubs/{hub_id}/behind is the body to send. A Hue bridge
+         *     its own: add in GET /hubs/{hub_id}/available-devices is the body to send. A Hue bridge
          *     has to be paired with LedFx first, see POST /pairing.
          */
         post: operations["create_device"];
@@ -524,10 +524,10 @@ export interface paths {
          *     parts or others. Nothing is saved. A device that is offline is a 503, and a
          *     part past its last pixel a 422.
          */
-        put: operations["show_test_pattern"];
+        put: operations["replace_test_pattern"];
         post?: never;
         /** End the test pattern (204 whether or not the device shows one). */
-        delete: operations["end_test_pattern"];
+        delete: operations["delete_test_pattern"];
         options?: never;
         head?: never;
         patch?: never;
@@ -670,104 +670,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v2/effect-definitions": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List the effects that people built and saved.
-         * @description Each is an effect type too: its id works wherever a type does, and its dials
-         *     are its settings (GET /schemas/effect/{effect_id}).
-         */
-        get: operations["list_effect_definitions"];
-        put?: never;
-        /**
-         * Save an effect.
-         * @description A 422 names everything that is wrong with the definition at once; in a
-         *     formula, down to the character. A name that another effect has, a built-in
-         *     one too, ignoring case and surrounding spaces, is a 409. A picture that LedFx
-         *     doesn't have is no problem: missing_pictures names it.
-         */
-        post: operations["create_effect_definition"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v2/effect-definitions/validate": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Check a definition without saving it: 204, or a 422 as when saving. */
-        post: operations["validate_effect_definition"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v2/effect-definitions/{effect_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get a saved effect. Its definition is as it was sent. */
-        get: operations["get_effect_definition"];
-        /**
-         * Change a saved effect, on every light and in every scene at once.
-         * @description What moves on a light goes on moving. A dial's id holds its value: under
-         *     another label it keeps it, and a dial that was never turned takes the new
-         *     default on lights and in scenes. Where a dial is gone, or a value is out of its
-         *     new range, LedFx mends the stored settings of virtuals, scenes and presets in
-         *     the same step, and adjusted names them.
-         *
-         *     Refused as when saving. A definition that stays as it is stored is not checked
-         *     again, so an effect that is not available can be renamed.
-         */
-        put: operations["replace_effect_definition"];
-        post?: never;
-        /**
-         * Delete a saved effect, with its presets.
-         * @description 409 while a light or a scene uses it. The answer says which.
-         */
-        delete: operations["delete_effect_definition"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v2/effect-definitions/{effect_id}/usage": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get what uses a saved effect, before it is changed or deleted.
-         * @description A change reaches all of it. While a virtual or a scene uses the effect, it can't
-         *     be deleted. Its presets are deleted with it.
-         */
-        get: operations["get_effect_definition_usage"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v2/effect-drafts": {
         parameters: {
             query?: never;
@@ -789,8 +691,8 @@ export interface paths {
          *     LedFx starts by itself meanwhile, such as the next scene of a playlist, shows
          *     after the draft.
          *
-         *     A draft ends duration_s seconds after the last PUT that was accepted. There can
-         *     be 8.
+         *     A draft ends duration_s seconds after the last PATCH that was accepted. There
+         *     can be 8.
          *
          *     404 for an unknown light or saved effect. 409 for a light that is streamed to or
          *     has no pixels. 422 as when saving a
@@ -812,41 +714,23 @@ export interface paths {
         };
         /** Get a draft, and how it runs. */
         get: operations["get_effect_draft"];
-        /**
-         * Change a draft, or only renew it (an empty object).
-         * @description The light shows a new definition from its next frame on, and what moves goes on
-         *     moving. A definition that can't be drawn, or a shape that takes too long, is refused
-         *     (422), and nothing changes. Of two requests that are sent at once the later one
-         *     counts, for each field that both have.
-         */
-        put: operations["change_effect_draft"];
+        put?: never;
         post?: never;
         /** End a draft. Its light shows its own effect again. */
         delete: operations["delete_effect_draft"];
         options?: never;
         head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v2/effect-drafts/{draft_id}/output": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
         /**
-         * Show a draft on another light, on none, or again on one that it lost.
-         * @description This renews it too. 409 when the light can't show it, and the draft stays where
-         *     it is. Of two that are sent at once the later one counts.
+         * Change a draft, show it on another light, or only renew it (an empty object).
+         * @description The light shows a new definition from its next frame on, and what moves goes on
+         *     moving. With virtual_id the draft goes to that light, also back to one that it
+         *     lost, and with null to none. 422 for a definition that can't be drawn there or a
+         *     shape that takes too long, 409 when the light can't show the draft.
+         *
+         *     A request that is refused changes nothing, and doesn't renew the draft. Of two
+         *     that are sent at once the later one counts, for each field that both have.
          */
-        put: operations["move_effect_draft"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
+        patch: operations["update_effect_draft"];
         trace?: never;
     };
     "/api/v2/effect-drafts/{draft_id}/save": {
@@ -861,7 +745,7 @@ export interface paths {
         /**
          * Save a draft as a new effect, or in place of a saved one, and end it.
          * @description Its light runs the saved effect from now on, and what moves goes on moving. The
-         *     answer is that of PUT /effect-definitions/{effect_id}. When it is refused, the
+         *     answer is that of PUT /effects/{effect_id}. When it is refused, the
          *     draft goes on.
          */
         post: operations["save_effect_draft"];
@@ -871,7 +755,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v2/effect-nodes": {
+    "/api/v2/effect-node-types": {
         parameters: {
             query?: never;
             header?: never;
@@ -883,7 +767,7 @@ export interface paths {
          * @description Each type of node with its settings, and what a setting can follow in the sound.
          *     The answer changes only with the version of LedFx. language: as in GET /schemas.
          */
-        get: operations["list_effect_nodes"];
+        get: operations["list_effect_node_types"];
         put?: never;
         post?: never;
         delete?: never;
@@ -902,7 +786,7 @@ export interface paths {
         /**
          * List the ready-made effects to start from.
          * @description They are no effect types: save a copy of a definition, changed or as it is
-         *     (POST /effect-definitions), and lights can run that. language: as in GET
+         *     (POST /effects), and lights can run that. language: as in GET
          *     /schemas, for the help.
          */
         get: operations["list_effect_recipes"];
@@ -914,7 +798,91 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v2/effects/{effect_type}/presets": {
+    "/api/v2/effects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the effects.
+         * @description First those that come with LedFx, then the ones that people built and saved. The
+         *     id of each works wherever a type of effect does. GET /schemas/effect/{effect_id}
+         *     has its settings, which are the dials of a saved one, and says of a built-in one
+         *     what it shows.
+         */
+        get: operations["list_effects"];
+        put?: never;
+        /**
+         * Save an effect.
+         * @description A 422 names everything that is wrong with the definition at once; in a
+         *     formula, down to the character. A name that another effect has, a built-in
+         *     one too, ignoring case and surrounding spaces, is a 409. A picture that LedFx
+         *     doesn't have is no problem: missing_pictures names it.
+         */
+        post: operations["create_effect"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/effects/validate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Check a definition without saving it: 204, or a 422 as when saving. */
+        post: operations["validate_effect"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/effects/{effect_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get an effect.
+         * @description The definition of a saved one is as it was sent. A built-in one has none.
+         */
+        get: operations["get_effect"];
+        /**
+         * Change a saved effect, on every light and in every scene at once.
+         * @description What moves on a light goes on moving. A dial's id holds its value: under
+         *     another label it keeps it, and a dial that was never turned takes the new
+         *     default on lights and in scenes. Where a dial is gone, or a value is out of its
+         *     new range, LedFx mends the stored settings of virtuals, scenes and presets in
+         *     the same step, and adjusted names them.
+         *
+         *     Refused as when saving, and 409 for a built-in effect. A definition that stays as
+         *     it is stored is not checked again, so an effect that is not available can be
+         *     renamed.
+         */
+        put: operations["replace_effect"];
+        post?: never;
+        /**
+         * Delete a saved effect, with its presets.
+         * @description 409 for a built-in one, and while a light or a scene uses it. The answer says
+         *     which.
+         */
+        delete: operations["delete_effect"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/effects/{effect_id}/presets": {
         parameters: {
             query?: never;
             header?: never;
@@ -940,7 +908,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v2/effects/{effect_type}/presets/{preset_id}": {
+    "/api/v2/effects/{effect_id}/presets/{preset_id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -969,6 +937,27 @@ export interface paths {
          *     not sent has the wrong type.
          */
         patch: operations["update_preset"];
+        trace?: never;
+    };
+    "/api/v2/effects/{effect_id}/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get what uses an effect, for a saved one before it is changed or deleted.
+         * @description A change reaches all of it. While a virtual or a scene uses the effect, it can't
+         *     be deleted. Its presets are deleted with it.
+         */
+        get: operations["get_effect_usage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v2/flashes": {
@@ -1023,7 +1012,7 @@ export interface paths {
         patch: operations["update_flash"];
         trace?: never;
     };
-    "/api/v2/found": {
+    "/api/v2/found-devices": {
         parameters: {
             query?: never;
             header?: never;
@@ -1044,9 +1033,9 @@ export interface paths {
          *     address and no add.
          *
          *     Names come from the network: show them as text only. subscribe_changes tells
-         *     when the list changes, as resource found.
+         *     when the list changes, as resource found_device.
          */
-        get: operations["get_found"];
+        get: operations["list_found_devices"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1055,7 +1044,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v2/found/{key}": {
+    "/api/v2/found-devices/{key}": {
         parameters: {
             query?: never;
             header?: never;
@@ -1073,7 +1062,7 @@ export interface paths {
          * @description An ignored one that isn't heard any more leaves the list when it is brought
          *     back; the answer is what it was.
          */
-        patch: operations["update_found"];
+        patch: operations["update_found_device"];
         trace?: never;
     };
     "/api/v2/gradients": {
@@ -1166,7 +1155,7 @@ export interface paths {
          *     The answer can take some seconds then. A server at the same address and port,
          *     or with the same name, is a 409 that names it.
          */
-        post: operations["add_hub"];
+        post: operations["create_hub"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1190,7 +1179,7 @@ export interface paths {
          *     is true: they go first then, as DELETE /devices/{device_id} removes them. See
          *     GET /hubs/{hub_id}/removal.
          */
-        delete: operations["remove_hub"];
+        delete: operations["delete_hub"];
         options?: never;
         head?: never;
         /**
@@ -1203,7 +1192,7 @@ export interface paths {
         patch: operations["update_hub"];
         trace?: never;
     };
-    "/api/v2/hubs/{hub_id}/behind": {
+    "/api/v2/hubs/{hub_id}/available-devices": {
         parameters: {
             query?: never;
             header?: never;
@@ -1218,7 +1207,7 @@ export interface paths {
          *     type needs-pairing when a bridge does not accept LedFx. When the list is
          *     empty, nothing_behind in GET /schemas/hub says what people can do.
          */
-        get: operations["list_behind_hub"];
+        get: operations["list_available_devices"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1286,7 +1275,7 @@ export interface paths {
          * @description 204 whether or not it was cached. LedFx downloads a picture again when an
          *     effect shows it.
          */
-        delete: operations["clear_image_cache"];
+        delete: operations["delete_image_cache"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2010,7 +1999,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v2/playlist-player/prev": {
+    "/api/v2/playlist-player/previous": {
         parameters: {
             query?: never;
             header?: never;
@@ -2340,7 +2329,7 @@ export interface paths {
          * @description Its id is made from the name (lowercase, other characters as "-") and
          *     stays the same. A name that gives the id of another server is a 409.
          */
-        post: operations["add_sendspin_server"];
+        post: operations["create_sendspin_server"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2359,7 +2348,7 @@ export interface paths {
         put?: never;
         post?: never;
         /** Remove a Sendspin server. Its audio stops if LedFx is taking it. */
-        delete: operations["remove_sendspin_server"];
+        delete: operations["delete_sendspin_server"];
         options?: never;
         head?: never;
         /**
@@ -2407,7 +2396,7 @@ export interface paths {
          *     must use the pcm codec: this LedFx can't decode flac, which is what
          *     snapserver uses unless it is set to another one.
          */
-        post: operations["add_snapcast_server"];
+        post: operations["create_snapcast_server"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2426,7 +2415,7 @@ export interface paths {
         put?: never;
         post?: never;
         /** Remove a Snapcast server. Its audio stops if LedFx is taking it. */
-        delete: operations["remove_snapcast_server"];
+        delete: operations["delete_snapcast_server"];
         options?: never;
         head?: never;
         /**
@@ -2550,7 +2539,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v2/system/updates": {
+    "/api/v2/system/update": {
         parameters: {
             query?: never;
             header?: never;
@@ -2562,7 +2551,7 @@ export interface paths {
          * @description LedFx asks GitHub each time, unless it runs with --offline, the setting
          *     check_for_updates is off, or it is not a release itself.
          */
-        get: operations["get_updates"];
+        get: operations["get_update"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2709,7 +2698,7 @@ export interface paths {
          * Start one effect on these virtuals (default: all).
          * @description Without config the type's defaults start. An unknown virtual id is a 404
          *     and nothing starts. A virtual that refuses the effect (no segments) counts
-         *     as failed; with fallback_s, one that is being streamed to counts as
+         *     as failed; with restore_after_s, one that is being streamed to counts as
          *     blocked.
          */
         post: operations["set_effect_on_virtuals"];
@@ -2788,13 +2777,17 @@ export interface paths {
         };
         get?: never;
         /**
-         * Turn calibration mode, where highlights show, on or off.
+         * Calibrate the virtual: only while it calibrates do highlights show.
          * @description It ends by itself after duration_s seconds. Send the request again before
-         *     then to keep it on; a highlight stays.
+         *     then to go on; a highlight stays.
          */
-        put: operations["set_calibration"];
+        put: operations["replace_calibration"];
         post?: never;
-        delete?: never;
+        /**
+         * End the calibration, and its highlight.
+         * @description 204 whether or not the virtual is calibrating.
+         */
+        delete: operations["delete_calibration"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2810,10 +2803,10 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Start this virtual's effect, with its settings, on the targets.
-         * @description Answers the targets that refused it, and why: one without segments, say.
-         *     The others run it. 404 if a target does not exist, and 409 if this virtual
-         *     runs nothing; nothing is copied then.
+         * Start this virtual's effect, with its settings, on others (virtual_ids).
+         * @description Answers those that refused it, and why: one without segments, say. The others
+         *     run it. 404 if one of them does not exist, and 409 if this virtual runs
+         *     nothing; nothing is copied then.
          */
         post: operations["copy_effect"];
         delete?: never;
@@ -2862,20 +2855,20 @@ export interface paths {
          * @description A stored effect whose type is no longer registered shows as an
          *     UnknownPlugin (available: false); it cannot run.
          */
-        get: operations["get_effect"];
+        get: operations["get_virtual_effect"];
         /**
          * Start an effect.
          * @description config is checked against the type's settings; without it the settings
          *     this virtual last used for the type apply (409 if they no longer pass
-         *     the type's checks). With fallback_s the current effect comes back after
+         *     the type's checks). With restore_after_s the current effect comes back after
          *     that many seconds (409 if the virtual is being streamed to), and so do the
          *     virtuals that it paused to get their pixels: those in switched_off. Starting an
          *     effect makes the virtual active.
          */
-        put: operations["set_effect"];
+        put: operations["replace_virtual_effect"];
         post?: never;
         /** Stop the effect. Its settings stay in the history. */
-        delete: operations["clear_effect"];
+        delete: operations["delete_virtual_effect"];
         options?: never;
         head?: never;
         /**
@@ -2889,7 +2882,44 @@ export interface paths {
          *     change on an effect that blends colours restarts it, so it fades in.
          *     A restart keeps the virtual's pause state.
          */
-        patch: operations["update_effect"];
+        patch: operations["update_virtual_effect"];
+        trace?: never;
+    };
+    "/api/v2/virtuals/{virtual_id}/effect-history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the settings the virtual last used for each effect type. */
+        get: operations["list_effect_history"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/virtuals/{virtual_id}/effect-history/{effect_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Forget an effect type's settings, stopping it if it is running.
+         * @description 404 for a type the virtual has neither stored nor running.
+         */
+        delete: operations["delete_effect_history"];
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v2/virtuals/{virtual_id}/effect/randomize": {
@@ -2929,64 +2959,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v2/virtuals/{virtual_id}/effects": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List the settings the virtual last used for each effect type. */
-        get: operations["list_effect_history"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v2/virtuals/{virtual_id}/effects/{effect_type}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /**
-         * Forget an effect type's settings, stopping it if it is running.
-         * @description 404 for a type the virtual has neither stored nor running.
-         */
-        delete: operations["delete_effect_history"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v2/virtuals/{virtual_id}/fallback": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * End a temporary (fallback_s) effect now: the previous one comes back.
-         * @description So do the virtuals that it paused to get their pixels, unless somebody
-         *     changed them meanwhile. 204 also when no temporary effect runs.
-         */
-        post: operations["fire_fallback"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v2/virtuals/{virtual_id}/force-color": {
         parameters: {
             query?: never;
@@ -3013,10 +2985,10 @@ export interface paths {
         };
         get?: never;
         /** Light a device's pixels on a calibrating virtual (409 otherwise). */
-        put: operations["set_highlight"];
+        put: operations["replace_highlight"];
         post?: never;
         /** Turn the highlight off (204 whether or not the virtual is calibrating). */
-        delete: operations["clear_highlight"];
+        delete: operations["delete_highlight"];
         options?: never;
         head?: never;
         patch?: never;
@@ -3064,6 +3036,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/virtuals/{virtual_id}/restore-effect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * End a temporary (restore_after_s) effect now: the previous one comes back.
+         * @description So do the virtuals that it paused to get their pixels, unless somebody
+         *     changed them meanwhile. 204 also when no temporary effect runs.
+         */
+        post: operations["restore_effect"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/virtuals/{virtual_id}/save-preset": {
         parameters: {
             query?: never;
@@ -3090,10 +3083,10 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /**
-         * AcceptedPictures
+         * AcceptedTypes
          * @description What POST /assets takes.
          */
-        AcceptedPictures: {
+        AcceptedTypes: {
             /**
              * Extensions
              * @description How the name of a file may end, in small or capital letters.
@@ -3321,8 +3314,8 @@ export interface components {
             active_id: string | null;
             /** Chosen */
             chosen_id: string | null;
-            /** Inputs */
-            inputs: components["schemas"]["AudioDevice"][];
+            /** Items */
+            items: components["schemas"]["AudioDevice"][];
             /** @description Which sentence reason is, for a client in another language. Null when there is none, or when it has no key yet: show the English */
             message: components["schemas"]["MessageKey"] | null;
             /** Reason */
@@ -3629,10 +3622,10 @@ export interface components {
             tempo_range?: "auto" | "slow" | "house" | "fast" | "custom";
         };
         /**
-         * BehindHub
+         * AvailableDevice
          * @description An entertainment area of a Hue bridge, or a device of an OpenRGB server.
          */
-        BehindHub: {
+        AvailableDevice: {
             /** @description What to send to POST /devices to have a device for it. Null while it can't be added */
             add: components["schemas"]["DeviceToAdd"] | null;
             /**
@@ -3669,6 +3662,29 @@ export interface components {
              * @description Whether another app streams to it now, which keeps LedFx out. Null when that can't be told: for an OpenRGB server
              */
             used_by_another_app: boolean | null;
+        };
+        /**
+         * BuiltinEffect
+         * @description An effect that comes with LedFx. It can't change, and has no definition.
+         */
+        BuiltinEffect: {
+            /**
+             * Available
+             * @constant
+             */
+            available: true;
+            /**
+             * Builtin
+             * @constant
+             */
+            builtin: true;
+            /**
+             * ID
+             * @description Its effect type, for lights, scenes and presets
+             */
+            id: string;
+            /** Name */
+            name: string;
         };
         /**
          * ByFormula
@@ -3719,20 +3735,18 @@ export interface components {
         };
         /**
          * Calibration
-         * @description PUT /virtuals/{virtual_id}/calibration: turn calibration mode on, for
-         *     duration_s seconds, or off.
+         * @description PUT /virtuals/{virtual_id}/calibration: calibration mode, for duration_s
+         *     seconds.
          */
         Calibration: {
             /** Duration (seconds) */
-            duration_s?: number;
-            /** Enabled */
-            enabled: boolean;
+            duration_s: number;
         };
         /**
-         * ChangedEffectDefinition
+         * ChangedEffect
          * @description A saved effect after a change.
          */
-        ChangedEffectDefinition: {
+        ChangedEffect: {
             /**
              * Adjusted
              * @description The virtuals, scenes and presets that had a value for a dial that is gone, or one out of its new range. LedFx took it out or brought it into the range
@@ -3744,6 +3758,12 @@ export interface components {
              * @constant
              */
             available: true;
+            /**
+             * Builtin
+             * @description Somebody built it
+             * @constant
+             */
+            builtin: false;
             /**
              * Definition
              * @description As it was sent
@@ -4460,15 +4480,15 @@ export interface components {
         /**
          * CopyEffect
          * @description POST /virtuals/{virtual_id}/copy-effect: start this virtual's effect,
-         *     with its settings, on the targets.
+         *     with its settings, on virtual_ids.
          */
         CopyEffect: {
-            /** Targets */
-            targets: string[];
+            /** Lights */
+            virtual_ids: string[];
         };
         /**
          * CopyEffectResult
-         * @description What copying an effect did not manage; the other targets run it.
+         * @description What copying an effect did not manage; the others run it.
          */
         CopyEffectResult: {
             /** Not set */
@@ -4510,7 +4530,7 @@ export interface components {
         };
         /**
          * DefinitionToCheck
-         * @description POST /effect-definitions/validate.
+         * @description POST /effects/validate.
          */
         DefinitionToCheck: {
             /** Definition */
@@ -8459,8 +8479,23 @@ export interface components {
          *     duration_s seconds. A later part covers an earlier one, and the rest is
          *     black.
          */
-        DevicePattern: {
+        "DevicePattern-Input": {
             /** Duration (seconds) */
+            duration_s?: number;
+            /** Parts */
+            parts: components["schemas"]["DevicePatternPart"][];
+        };
+        /**
+         * DevicePattern
+         * @description PUT /devices/{device_id}/test-pattern: what the device shows for
+         *     duration_s seconds. A later part covers an earlier one, and the rest is
+         *     black.
+         */
+        "DevicePattern-Output": {
+            /**
+             * Duration (seconds)
+             * @default 60
+             */
             duration_s?: number;
             /** Parts */
             parts: components["schemas"]["DevicePatternPart"][];
@@ -8496,7 +8531,7 @@ export interface components {
             discoverable: boolean;
             /**
              * Found by itself
-             * @description Whether LedFx looks for these devices by itself, or for the hub they are behind. GET /found lists them
+             * @description Whether LedFx looks for these devices by itself, or for the hub they are behind. GET /found-devices lists them
              */
             found_by_itself: boolean;
             /**
@@ -8511,7 +8546,7 @@ export interface components {
             hidden: string[];
             /**
              * Hub type
-             * @description The type of the bridge or server that these devices are behind, which POST /devices then needs as hub_id. GET /hubs/{hub_id}/behind lists what can be added. Null for a device that LedFx reaches by itself.
+             * @description The type of the bridge or server that these devices are behind, which POST /devices then needs as hub_id. GET /hubs/{hub_id}/available-devices lists what can be added. Null for a device that LedFx reaches by itself.
              */
             hub_type: ("hue" | "openrgb") | null;
             /**
@@ -8925,6 +8960,16 @@ export interface components {
          * @enum {string}
          */
         DraftSound: "live" | "test";
+        /**
+         * EffectBody
+         * @description POST /effects and PUT /effects/{effect_id}.
+         */
+        EffectBody: {
+            /** Definition */
+            definition: components["schemas"]["EffectDescription-Input"];
+            /** Name */
+            name: string;
+        };
         /** EffectConfig_bands */
         EffectConfig_bands: {
             /**
@@ -15445,45 +15490,6 @@ export interface components {
             mirror?: boolean;
         };
         /**
-         * EffectDefinition
-         * @description An effect that somebody built and saved.
-         */
-        EffectDefinition: {
-            /**
-             * Available
-             * @description Lights can run it
-             * @constant
-             */
-            available: true;
-            /**
-             * Definition
-             * @description As it was sent
-             */
-            definition: components["schemas"]["EffectDescription-Output"];
-            /**
-             * ID
-             * @description Its effect type, for lights, scenes and presets
-             */
-            id: string;
-            /**
-             * Missing pictures
-             * @description The pictures in the definition that LedFx doesn't have now, such as one that was deleted. Lights show nothing in their place. One that is uploaded shows when the effect is set, or the draft sent, again
-             */
-            missing_pictures: string[];
-            /** Name */
-            name: string;
-        };
-        /**
-         * EffectDefinitionBody
-         * @description POST /effect-definitions and PUT /effect-definitions/{effect_id}.
-         */
-        EffectDefinitionBody: {
-            /** Definition */
-            definition: components["schemas"]["EffectDescription-Input"];
-            /** Name */
-            name: string;
-        };
-        /**
          * EffectDescription
          * @description What a built effect is made of: nodes that draw images and lay them over
          *     each other.
@@ -15526,6 +15532,27 @@ export interface components {
             version: number;
         };
         /**
+         * EffectDescription
+         * @description What a built effect is made of: nodes that draw images and lay them over
+         *     each other.
+         */
+        EffectDescriptionPartial: {
+            /**
+             * Dials
+             * @description The settings of nodes that the effect shows as its own
+             */
+            dials?: components["schemas"]["Dial"][];
+            /** Nodes */
+            nodes?: (components["schemas"]["EffectNode_solid-Input"] | components["schemas"]["EffectNode_gradient-Input"] | components["schemas"]["EffectNode_waves-Input"] | components["schemas"]["EffectNode_bars-Input"] | components["schemas"]["EffectNode_sparks-Input"] | components["schemas"]["EffectNode_noise-Input"] | components["schemas"]["EffectNode_spectrum-Input"] | components["schemas"]["EffectNode_shape-Input"] | components["schemas"]["EffectNode_text-Input"] | components["schemas"]["EffectNode_picture-Input"] | components["schemas"]["EffectNode_layer-Input"])[];
+            /**
+             * Output
+             * @description The node whose image the lights show. null: they stay dark
+             */
+            output?: string | null;
+            /** Version */
+            version?: number;
+        };
+        /**
          * EffectDraft
          * @description An effect that is being made, and how it runs.
          */
@@ -15537,7 +15564,7 @@ export interface components {
             definition: components["schemas"]["EffectDescription-Output"];
             /**
              * Duration (seconds)
-             * @description It ends this many seconds after the last PUT that was accepted
+             * @description It ends this many seconds after the last PATCH that was accepted
              */
             duration_s: number;
             /**
@@ -15583,21 +15610,6 @@ export interface components {
             virtual_id: string | null;
         };
         /**
-         * EffectDraftChange
-         * @description PUT /effect-drafts/{draft_id}. Without anything, it renews the draft.
-         */
-        EffectDraftChange: {
-            /** Definition */
-            definition?: components["schemas"]["EffectDescription-Input"] | null;
-            /** Duration (seconds) */
-            duration_s?: number | null;
-            /** Name */
-            name?: string | null;
-            /** @description What to draw it on while it is on no light, for subscribe_draft_preview. A light has its own. Without one it keeps that of the light it was on last */
-            shape?: components["schemas"]["EffectDraftShape"] | null;
-            sound?: components["schemas"]["DraftSound"] | null;
-        };
-        /**
          * EffectDraftCreate
          * @description POST /effect-drafts.
          */
@@ -15622,17 +15634,6 @@ export interface components {
              * @description The light to show it on
              */
             virtual_id?: string | null;
-        };
-        /**
-         * EffectDraftOutput
-         * @description PUT /effect-drafts/{draft_id}/output.
-         */
-        EffectDraftOutput: {
-            /**
-             * Light
-             * @description Null for no light
-             */
-            virtual_id: string | null;
         };
         /**
          * EffectDraftSave
@@ -15665,6 +15666,70 @@ export interface components {
              * @description 1 for a strip
              */
             rows: number;
+        };
+        /**
+         * EffectDraftShape
+         * @description What a draft is drawn on.
+         */
+        EffectDraftShapePartial: {
+            /**
+             * Pixel count
+             * @description Those after the last full row aren't drawn
+             */
+            pixel_count?: number;
+            /**
+             * Rows
+             * @description 1 for a strip
+             */
+            rows?: number;
+        };
+        /**
+         * EffectDraftUpdate
+         * @description PATCH /effect-drafts/{draft_id} (as Partial[EffectDraftUpdate]): any of these.
+         *     An empty object only renews the draft.
+         */
+        EffectDraftUpdate: {
+            /**
+             * Definition
+             * @description A new one takes the place of the whole one before. So send all of it: what POST /effect-drafts requires in it is required here too, even where this schema has it as optional
+             */
+            definition: components["schemas"]["EffectDescription-Input"];
+            /** Duration (seconds) */
+            duration_s: number;
+            /** Name */
+            name: string | null;
+            /** @description What to draw it on while it is on no light, for subscribe_draft_preview. Null: the one that it has, until a light gives it another */
+            shape: components["schemas"]["EffectDraftShape"] | null;
+            sound: components["schemas"]["DraftSound"];
+            /**
+             * Light
+             * @description The light to show it on, also one that it lost. Null for none
+             */
+            virtual_id: string | null;
+        };
+        /**
+         * EffectDraftUpdate
+         * @description PATCH /effect-drafts/{draft_id} (as Partial[EffectDraftUpdate]): any of these.
+         *     An empty object only renews the draft.
+         */
+        EffectDraftUpdatePartial: {
+            /**
+             * Definition
+             * @description A new one takes the place of the whole one before. So send all of it: what POST /effect-drafts requires in it is required here too, even where this schema has it as optional
+             */
+            definition?: components["schemas"]["EffectDescriptionPartial"];
+            /** Duration (seconds) */
+            duration_s?: number;
+            /** Name */
+            name?: string | null;
+            /** @description What to draw it on while it is on no light, for subscribe_draft_preview. Null: the one that it has, until a light gives it another */
+            shape?: components["schemas"]["EffectDraftShapePartial"] | null;
+            sound?: components["schemas"]["DraftSound"];
+            /**
+             * Light
+             * @description The light to show it on, also one that it lost. Null for none
+             */
+            virtual_id?: string | null;
         };
         /** EffectNodeParams_bars */
         "EffectNodeParams_bars-Input": {
@@ -16955,14 +17020,14 @@ export interface components {
          * @description PUT /virtuals/{virtual_id}/effect: start an effect.
          *
          *     config is checked against the type's settings; without it the type's
-         *     stored settings are used. With fallback_s the current effect comes back
+         *     stored settings are used. With restore_after_s the current effect comes back
          *     after that many seconds.
          */
         EffectPut: {
             /** Config */
             config?: components["schemas"]["EffectConfig_bands"] | components["schemas"]["EffectConfig_bands_matrix"] | components["schemas"]["EffectConfig_bar"] | components["schemas"]["EffectConfig_blade_power_plus"] | components["schemas"]["EffectConfig_bleep"] | components["schemas"]["EffectConfig_blender"] | components["schemas"]["EffectConfig_block_reflections"] | components["schemas"]["EffectConfig_blocks"] | components["schemas"]["EffectConfig_clone"] | components["schemas"]["EffectConfig_color_chord"] | components["schemas"]["EffectConfig_concentric"] | components["schemas"]["EffectConfig_crawler"] | components["schemas"]["EffectConfig_digitalrain2d"] | components["schemas"]["EffectConfig_drop_pulse"] | components["schemas"]["EffectConfig_energy"] | components["schemas"]["EffectConfig_energy2"] | components["schemas"]["EffectConfig_equalizer"] | components["schemas"]["EffectConfig_equalizer2d"] | components["schemas"]["EffectConfig_fade"] | components["schemas"]["EffectConfig_filter"] | components["schemas"]["EffectConfig_fire"] | components["schemas"]["EffectConfig_flame2d"] | components["schemas"]["EffectConfig_frontend"] | components["schemas"]["EffectConfig_game_of_life"] | components["schemas"]["EffectConfig_gifplayer"] | components["schemas"]["EffectConfig_glitch"] | components["schemas"]["EffectConfig_gradient"] | components["schemas"]["EffectConfig_hierarchy"] | components["schemas"]["EffectConfig_imagespin"] | components["schemas"]["EffectConfig_keybeat2d"] | components["schemas"]["EffectConfig_lava_lamp"] | components["schemas"]["EffectConfig_magnitude"] | components["schemas"]["EffectConfig_marching"] | components["schemas"]["EffectConfig_melt"] | components["schemas"]["EffectConfig_melt_and_sparkle"] | components["schemas"]["EffectConfig_metro"] | components["schemas"]["EffectConfig_multi_bar"] | components["schemas"]["EffectConfig_noise2d"] | components["schemas"]["EffectConfig_number"] | components["schemas"]["EffectConfig_pitch_spectrum"] | components["schemas"]["EffectConfig_pixels"] | components["schemas"]["EffectConfig_plasma2d"] | components["schemas"]["EffectConfig_plasmawled"] | components["schemas"]["EffectConfig_power"] | components["schemas"]["EffectConfig_radial"] | components["schemas"]["EffectConfig_rain"] | components["schemas"]["EffectConfig_rainbow"] | components["schemas"]["EffectConfig_random_flash"] | components["schemas"]["EffectConfig_real_strobe"] | components["schemas"]["EffectConfig_scan"] | components["schemas"]["EffectConfig_scan_and_flare"] | components["schemas"]["EffectConfig_scan_multi"] | components["schemas"]["EffectConfig_scroll"] | components["schemas"]["EffectConfig_scroll_plus"] | components["schemas"]["EffectConfig_single_color"] | components["schemas"]["EffectConfig_smoke2d"] | components["schemas"]["EffectConfig_soap2d"] | components["schemas"]["EffectConfig_spectrum"] | components["schemas"]["EffectConfig_spotlight"] | components["schemas"]["EffectConfig_strobe"] | components["schemas"]["EffectConfig_texter2d"] | components["schemas"]["EffectConfig_twinklefox"] | components["schemas"]["EffectConfig_vumeter"] | components["schemas"]["EffectConfig_water"] | components["schemas"]["EffectConfig_waterfall2d"] | components["schemas"]["EffectConfig_wavelength"] | components["schemas"]["SavedEffectSettings"] | null;
-            /** Fallback (seconds) */
-            fallback_s?: number | null;
+            /** Restore after (seconds) */
+            restore_after_s?: number | null;
             /** Type */
             type: string;
         };
@@ -17881,10 +17946,28 @@ export interface components {
             color: string;
         };
         /**
-         * Found
+         * FoundBroker
+         * @description An MQTT broker on the network. To use it, create an integration with
+         *     this address as its ip_address, and this port.
+         */
+        FoundBroker: {
+            /** Address */
+            address: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            found: "broker";
+            /** Name */
+            name: string;
+            /** Port */
+            port: number;
+        };
+        /**
+         * FoundDevice
          * @description One entry of the list.
          */
-        Found: {
+        FoundDevice: {
             /** Add */
             add: {
                 [key: string]: string | number;
@@ -17915,15 +17998,26 @@ export interface components {
             type: string;
         };
         /**
-         * FoundAnswer
+         * FoundDeviceUpdate
+         * @description PATCH /found-devices/{key}.
+         */
+        FoundDeviceUpdate: {
+            /**
+             * Ignored
+             * @description True: nobody wants to be offered it. It stays in the list, also after a restart, for people to bring it back with false
+             */
+            ignored: boolean;
+        };
+        /**
+         * FoundDevices
          * @description What LedFx found, and whether it looks.
          */
-        FoundAnswer: {
+        FoundDevices: {
             /**
              * Items
              * @description By name
              */
-            items: components["schemas"]["Found"][];
+            items: components["schemas"]["FoundDevice"][];
             /** @description Which sentence reason is, for a client in another language. Null when there is none, or when it has no key yet: show the English */
             message: components["schemas"]["MessageKey"] | null;
             /**
@@ -17942,24 +18036,6 @@ export interface components {
              * @enum {string}
              */
             state: "starting" | "listening" | "off" | "offline" | "failed";
-        };
-        /**
-         * FoundBroker
-         * @description An MQTT broker on the network. To use it, create an integration with
-         *     this address as its ip_address, and this port.
-         */
-        FoundBroker: {
-            /** Address */
-            address: string;
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            found: "broker";
-            /** Name */
-            name: string;
-            /** Port */
-            port: number;
         };
         /**
          * FoundHomeAssistant
@@ -18031,17 +18107,6 @@ export interface components {
             server_id: string | null;
             /** Address */
             server_url: string;
-        };
-        /**
-         * FoundUpdate
-         * @description PATCH /found/{key}.
-         */
-        FoundUpdate: {
-            /**
-             * Ignored
-             * @description True: nobody wants to be offered it. It stays in the list, also after a restart, for people to bring it back with false
-             */
-            ignored: boolean;
         };
         /**
          * FoundWLED
@@ -19204,6 +19269,21 @@ export interface components {
             mask?: string | null;
         };
         /**
+         * LedFxUpdate
+         * @description Whether there is a newer LedFx.
+         */
+        LedFxUpdate: {
+            /** Current version */
+            current_version: string;
+            /** @description The latest release, or null when LedFx did not get one */
+            latest: components["schemas"]["Release"] | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "offline" | "turned_off" | "not_a_release" | "check_failed" | "up_to_date" | "available";
+        };
+        /**
          * LeftOutSecrets
          * @description A device, integration or Sendspin server that needs its secrets entered
          *     again. A Sendspin server's type is "sendspin".
@@ -19996,10 +20076,10 @@ export interface components {
              */
             advanced: string[];
             /**
-             * Effect type
+             * Effect
              * @description The effect that LedFx starts to show it, or null when the running effects show it.
              */
-            effect_type: string | null;
+            effect_id: string | null;
             /**
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
@@ -20259,10 +20339,10 @@ export interface components {
          */
         PadSet: {
             /**
-             * Active pad
+             * Active pad index
              * @description The index of the pad that is on: the one pressed last, until it is released. Null when none is.
              */
-            active_pad: number | null;
+            active_pad_index: number | null;
             /**
              * DMX mapped
              * @description Whether a DMX input controls the set or one of its virtuals
@@ -20706,7 +20786,7 @@ export interface components {
         };
         /**
          * PresetCreate
-         * @description POST /effects/{effect_type}/presets: a new preset. Settings left out of
+         * @description POST /effects/{effect_id}/presets: a new preset. Settings left out of
          *     config take their defaults.
          */
         PresetCreate: {
@@ -20721,8 +20801,8 @@ export interface components {
          *     each have a preset with it.
          */
         PresetInUsage: {
-            /** Effect type */
-            effect_type: string;
+            /** Effect */
+            effect_id: string;
             /** Name */
             name: string;
             /** Preset */
@@ -20741,7 +20821,7 @@ export interface components {
         };
         /**
          * PresetUpdate
-         * @description PATCH /effects/{effect_type}/presets/{preset_id} (as
+         * @description PATCH /effects/{effect_id}/presets/{preset_id} (as
          *     Partial[PresetUpdate]): any of these. config merges into the preset's
          *     settings.
          */
@@ -20753,7 +20833,7 @@ export interface components {
         };
         /**
          * PresetUpdate
-         * @description PATCH /effects/{effect_type}/presets/{preset_id} (as
+         * @description PATCH /effects/{effect_id}/presets/{preset_id} (as
          *     Partial[PresetUpdate]): any of these. config merges into the preset's
          *     settings.
          */
@@ -20939,11 +21019,11 @@ export interface components {
          */
         ReportedThing: {
             /**
-             * Effect type
-             * @description A user preset's: its id is unique in this type.
+             * Effect
+             * @description A user preset's: its id is unique among those of this effect.
              * @default null
              */
-            effect_type?: string | null;
+            effect_id?: string | null;
             /**
              * ID
              * @description Null when it is gone.
@@ -20966,6 +21046,41 @@ export interface components {
          * @description POST /virtuals/{virtual_id}/save-preset: the name to save under.
          */
         SavePreset: {
+            /** Name */
+            name: string;
+        };
+        /**
+         * SavedEffect
+         * @description An effect that somebody built and saved.
+         */
+        SavedEffect: {
+            /**
+             * Available
+             * @description Lights can run it
+             * @constant
+             */
+            available: true;
+            /**
+             * Builtin
+             * @description Somebody built it
+             * @constant
+             */
+            builtin: false;
+            /**
+             * Definition
+             * @description As it was sent
+             */
+            definition: components["schemas"]["EffectDescription-Output"];
+            /**
+             * ID
+             * @description Its effect type, for lights, scenes and presets
+             */
+            id: string;
+            /**
+             * Missing pictures
+             * @description The pictures in the definition that LedFx doesn't have now, such as one that was deleted. Lights show nothing in their place. One that is uploaded shows when the effect is set, or the draft sent, again
+             */
+            missing_pictures: string[];
             /** Name */
             name: string;
         };
@@ -21261,7 +21376,7 @@ export interface components {
             };
             /**
              * X-ledfx-enum-source
-             * @description The value is the id of one of these: audio_devices, com_ports, devices, playlists, presets, scenes or virtuals. presets: those of the effect_type beside the schema.
+             * @description The value is the id of one of these: audio_devices, com_ports, devices, playlists, presets, scenes or virtuals. presets: those of the effect_id beside the schema.
              */
             "x-ledfx-enum-source"?: string;
             /**
@@ -21288,7 +21403,7 @@ export interface components {
             "x-ledfx-picture"?: boolean;
             /**
              * X-ledfx-varies
-             * @description Only in GET /effect-nodes. never: a plain number. time: it can also follow the sound or be a formula, one number for the whole light. pixel: a formula can also differ from pixel to pixel.
+             * @description Only in GET /effect-node-types. never: a plain number. time: it can also follow the sound or be a formula, one number for the whole light. pixel: a formula can also differ from pixel to pixel.
              * @enum {string}
              */
             "x-ledfx-varies"?: "never" | "time" | "pixel";
@@ -21390,8 +21505,8 @@ export interface components {
         SetEffectAll: {
             /** Config */
             config?: components["schemas"]["EffectConfig_bands"] | components["schemas"]["EffectConfig_bands_matrix"] | components["schemas"]["EffectConfig_bar"] | components["schemas"]["EffectConfig_blade_power_plus"] | components["schemas"]["EffectConfig_bleep"] | components["schemas"]["EffectConfig_blender"] | components["schemas"]["EffectConfig_block_reflections"] | components["schemas"]["EffectConfig_blocks"] | components["schemas"]["EffectConfig_clone"] | components["schemas"]["EffectConfig_color_chord"] | components["schemas"]["EffectConfig_concentric"] | components["schemas"]["EffectConfig_crawler"] | components["schemas"]["EffectConfig_digitalrain2d"] | components["schemas"]["EffectConfig_drop_pulse"] | components["schemas"]["EffectConfig_energy"] | components["schemas"]["EffectConfig_energy2"] | components["schemas"]["EffectConfig_equalizer"] | components["schemas"]["EffectConfig_equalizer2d"] | components["schemas"]["EffectConfig_fade"] | components["schemas"]["EffectConfig_filter"] | components["schemas"]["EffectConfig_fire"] | components["schemas"]["EffectConfig_flame2d"] | components["schemas"]["EffectConfig_frontend"] | components["schemas"]["EffectConfig_game_of_life"] | components["schemas"]["EffectConfig_gifplayer"] | components["schemas"]["EffectConfig_glitch"] | components["schemas"]["EffectConfig_gradient"] | components["schemas"]["EffectConfig_hierarchy"] | components["schemas"]["EffectConfig_imagespin"] | components["schemas"]["EffectConfig_keybeat2d"] | components["schemas"]["EffectConfig_lava_lamp"] | components["schemas"]["EffectConfig_magnitude"] | components["schemas"]["EffectConfig_marching"] | components["schemas"]["EffectConfig_melt"] | components["schemas"]["EffectConfig_melt_and_sparkle"] | components["schemas"]["EffectConfig_metro"] | components["schemas"]["EffectConfig_multi_bar"] | components["schemas"]["EffectConfig_noise2d"] | components["schemas"]["EffectConfig_number"] | components["schemas"]["EffectConfig_pitch_spectrum"] | components["schemas"]["EffectConfig_pixels"] | components["schemas"]["EffectConfig_plasma2d"] | components["schemas"]["EffectConfig_plasmawled"] | components["schemas"]["EffectConfig_power"] | components["schemas"]["EffectConfig_radial"] | components["schemas"]["EffectConfig_rain"] | components["schemas"]["EffectConfig_rainbow"] | components["schemas"]["EffectConfig_random_flash"] | components["schemas"]["EffectConfig_real_strobe"] | components["schemas"]["EffectConfig_scan"] | components["schemas"]["EffectConfig_scan_and_flare"] | components["schemas"]["EffectConfig_scan_multi"] | components["schemas"]["EffectConfig_scroll"] | components["schemas"]["EffectConfig_scroll_plus"] | components["schemas"]["EffectConfig_single_color"] | components["schemas"]["EffectConfig_smoke2d"] | components["schemas"]["EffectConfig_soap2d"] | components["schemas"]["EffectConfig_spectrum"] | components["schemas"]["EffectConfig_spotlight"] | components["schemas"]["EffectConfig_strobe"] | components["schemas"]["EffectConfig_texter2d"] | components["schemas"]["EffectConfig_twinklefox"] | components["schemas"]["EffectConfig_vumeter"] | components["schemas"]["EffectConfig_water"] | components["schemas"]["EffectConfig_waterfall2d"] | components["schemas"]["EffectConfig_wavelength"] | components["schemas"]["SavedEffectSettings"] | null;
-            /** Fallback (seconds) */
-            fallback_s?: number | null;
+            /** Restore after (seconds) */
+            restore_after_s?: number | null;
             /** Type */
             type: string;
             /** Lights */
@@ -22044,15 +22159,21 @@ export interface components {
          */
         TroubleCode: "no_answer" | "unknown_host" | "wrong_login" | "refused" | "lost" | "not_this_service" | "too_old" | "unsupported" | "in_use" | "settings" | "local" | "hub" | "other";
         /**
-         * UnavailableEffectDefinition
+         * UnavailableEffect
          * @description A saved effect that no light can run: a newer LedFx made it, say.
          */
-        UnavailableEffectDefinition: {
+        UnavailableEffect: {
             /**
              * Available
              * @constant
              */
             available: false;
+            /**
+             * Builtin
+             * @description Somebody built it
+             * @constant
+             */
+            builtin: false;
             /**
              * Definition
              * @description As it was stored
@@ -22132,31 +22253,16 @@ export interface components {
             type: "unusable";
         };
         /**
-         * Updates
-         * @description Whether there is a newer LedFx.
-         */
-        Updates: {
-            /** Current version */
-            current_version: string;
-            /** @description The latest release, or null when LedFx did not get one */
-            latest: components["schemas"]["Release"] | null;
-            /**
-             * Status
-             * @enum {string}
-             */
-            status: "offline" | "turned_off" | "not_a_release" | "check_failed" | "up_to_date" | "available";
-        };
-        /**
          * Usage
          * @description What uses something: what changes with it, and what keeps it from being
          *     deleted.
          */
         Usage: {
             /**
-             * Definitions
+             * Effects
              * @description The saved effects that draw with a colour, a gradient or a picture, whatever their settings
              */
-            definition_ids: string[];
+            effect_ids: string[];
             /**
              * Playlists
              * @description The playlists that have a picture as their image. Nothing else is used by a playlist
@@ -22214,8 +22320,8 @@ export interface components {
             effect: (components["schemas"]["EffectState_bands"] | components["schemas"]["EffectState_bands_matrix"] | components["schemas"]["EffectState_bar"] | components["schemas"]["EffectState_blade_power_plus"] | components["schemas"]["EffectState_bleep"] | components["schemas"]["EffectState_blender"] | components["schemas"]["EffectState_block_reflections"] | components["schemas"]["EffectState_blocks"] | components["schemas"]["EffectState_clone"] | components["schemas"]["EffectState_color_chord"] | components["schemas"]["EffectState_concentric"] | components["schemas"]["EffectState_crawler"] | components["schemas"]["EffectState_digitalrain2d"] | components["schemas"]["EffectState_drop_pulse"] | components["schemas"]["EffectState_energy"] | components["schemas"]["EffectState_energy2"] | components["schemas"]["EffectState_equalizer"] | components["schemas"]["EffectState_equalizer2d"] | components["schemas"]["EffectState_fade"] | components["schemas"]["EffectState_filter"] | components["schemas"]["EffectState_fire"] | components["schemas"]["EffectState_flame2d"] | components["schemas"]["EffectState_frontend"] | components["schemas"]["EffectState_game_of_life"] | components["schemas"]["EffectState_gifplayer"] | components["schemas"]["EffectState_glitch"] | components["schemas"]["EffectState_gradient"] | components["schemas"]["EffectState_hierarchy"] | components["schemas"]["EffectState_imagespin"] | components["schemas"]["EffectState_keybeat2d"] | components["schemas"]["EffectState_lava_lamp"] | components["schemas"]["EffectState_magnitude"] | components["schemas"]["EffectState_marching"] | components["schemas"]["EffectState_melt"] | components["schemas"]["EffectState_melt_and_sparkle"] | components["schemas"]["EffectState_metro"] | components["schemas"]["EffectState_multi_bar"] | components["schemas"]["EffectState_noise2d"] | components["schemas"]["EffectState_number"] | components["schemas"]["EffectState_pitch_spectrum"] | components["schemas"]["EffectState_pixels"] | components["schemas"]["EffectState_plasma2d"] | components["schemas"]["EffectState_plasmawled"] | components["schemas"]["EffectState_power"] | components["schemas"]["EffectState_radial"] | components["schemas"]["EffectState_rain"] | components["schemas"]["EffectState_rainbow"] | components["schemas"]["EffectState_random_flash"] | components["schemas"]["EffectState_real_strobe"] | components["schemas"]["EffectState_scan"] | components["schemas"]["EffectState_scan_and_flare"] | components["schemas"]["EffectState_scan_multi"] | components["schemas"]["EffectState_scroll"] | components["schemas"]["EffectState_scroll_plus"] | components["schemas"]["EffectState_single_color"] | components["schemas"]["EffectState_smoke2d"] | components["schemas"]["EffectState_soap2d"] | components["schemas"]["EffectState_spectrum"] | components["schemas"]["EffectState_spotlight"] | components["schemas"]["EffectState_strobe"] | components["schemas"]["EffectState_texter2d"] | components["schemas"]["EffectState_twinklefox"] | components["schemas"]["EffectState_vumeter"] | components["schemas"]["EffectState_water"] | components["schemas"]["EffectState_waterfall2d"] | components["schemas"]["EffectState_wavelength"]) | components["schemas"]["SavedEffectState"] | components["schemas"]["UnknownPlugin"] | null;
             /** ID */
             id: string;
-            /** Last effect type */
-            last_effect_type: string | null;
+            /** Last effect */
+            last_effect_id: string | null;
             /**
              * LED count
              * @description How many device pixels the segments hold, without the gaps; a pixel that two segments share counts once
@@ -22617,8 +22723,8 @@ export interface components {
             effect: (components["schemas"]["EffectState_bands"] | components["schemas"]["EffectState_bands_matrix"] | components["schemas"]["EffectState_bar"] | components["schemas"]["EffectState_blade_power_plus"] | components["schemas"]["EffectState_bleep"] | components["schemas"]["EffectState_blender"] | components["schemas"]["EffectState_block_reflections"] | components["schemas"]["EffectState_blocks"] | components["schemas"]["EffectState_clone"] | components["schemas"]["EffectState_color_chord"] | components["schemas"]["EffectState_concentric"] | components["schemas"]["EffectState_crawler"] | components["schemas"]["EffectState_digitalrain2d"] | components["schemas"]["EffectState_drop_pulse"] | components["schemas"]["EffectState_energy"] | components["schemas"]["EffectState_energy2"] | components["schemas"]["EffectState_equalizer"] | components["schemas"]["EffectState_equalizer2d"] | components["schemas"]["EffectState_fade"] | components["schemas"]["EffectState_filter"] | components["schemas"]["EffectState_fire"] | components["schemas"]["EffectState_flame2d"] | components["schemas"]["EffectState_frontend"] | components["schemas"]["EffectState_game_of_life"] | components["schemas"]["EffectState_gifplayer"] | components["schemas"]["EffectState_glitch"] | components["schemas"]["EffectState_gradient"] | components["schemas"]["EffectState_hierarchy"] | components["schemas"]["EffectState_imagespin"] | components["schemas"]["EffectState_keybeat2d"] | components["schemas"]["EffectState_lava_lamp"] | components["schemas"]["EffectState_magnitude"] | components["schemas"]["EffectState_marching"] | components["schemas"]["EffectState_melt"] | components["schemas"]["EffectState_melt_and_sparkle"] | components["schemas"]["EffectState_metro"] | components["schemas"]["EffectState_multi_bar"] | components["schemas"]["EffectState_noise2d"] | components["schemas"]["EffectState_number"] | components["schemas"]["EffectState_pitch_spectrum"] | components["schemas"]["EffectState_pixels"] | components["schemas"]["EffectState_plasma2d"] | components["schemas"]["EffectState_plasmawled"] | components["schemas"]["EffectState_power"] | components["schemas"]["EffectState_radial"] | components["schemas"]["EffectState_rain"] | components["schemas"]["EffectState_rainbow"] | components["schemas"]["EffectState_random_flash"] | components["schemas"]["EffectState_real_strobe"] | components["schemas"]["EffectState_scan"] | components["schemas"]["EffectState_scan_and_flare"] | components["schemas"]["EffectState_scan_multi"] | components["schemas"]["EffectState_scroll"] | components["schemas"]["EffectState_scroll_plus"] | components["schemas"]["EffectState_single_color"] | components["schemas"]["EffectState_smoke2d"] | components["schemas"]["EffectState_soap2d"] | components["schemas"]["EffectState_spectrum"] | components["schemas"]["EffectState_spotlight"] | components["schemas"]["EffectState_strobe"] | components["schemas"]["EffectState_texter2d"] | components["schemas"]["EffectState_twinklefox"] | components["schemas"]["EffectState_vumeter"] | components["schemas"]["EffectState_water"] | components["schemas"]["EffectState_waterfall2d"] | components["schemas"]["EffectState_wavelength"]) | components["schemas"]["SavedEffectState"] | components["schemas"]["UnknownPlugin"] | null;
             /** ID */
             id: string;
-            /** Last effect type */
-            last_effect_type: string | null;
+            /** Last effect */
+            last_effect_id: string | null;
             /**
              * LED count
              * @description How many device pixels the segments hold, without the gaps; a pixel that two segments share counts once
@@ -22786,7 +22892,7 @@ export interface operations {
             };
         };
     };
-    upload_asset: {
+    create_asset: {
         parameters: {
             query?: never;
             header?: never;
@@ -22956,7 +23062,7 @@ export interface operations {
             };
         };
     };
-    get_accepted_pictures: {
+    get_accepted_types: {
         parameters: {
             query?: never;
             header?: never;
@@ -22971,7 +23077,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AcceptedPictures"];
+                    "application/json": components["schemas"]["AcceptedTypes"];
                 };
             };
             /** @description Forbidden */
@@ -24560,7 +24666,7 @@ export interface operations {
             };
         };
     };
-    show_test_pattern: {
+    replace_test_pattern: {
         parameters: {
             query?: never;
             header?: never;
@@ -24571,16 +24677,18 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["DevicePattern"];
+                "application/json": components["schemas"]["DevicePattern-Input"];
             };
         };
         responses: {
-            /** @description No Content */
-            204: {
+            /** @description OK */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["DevicePattern-Output"];
+                };
             };
             /** @description Bad Request */
             400: {
@@ -24665,7 +24773,7 @@ export interface operations {
             };
         };
     };
-    end_test_pattern: {
+    delete_test_pattern: {
         parameters: {
             query?: never;
             header?: never;
@@ -25028,504 +25136,6 @@ export interface operations {
             };
         };
     };
-    list_effect_definitions: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": (components["schemas"]["EffectDefinition"] | components["schemas"]["UnavailableEffectDefinition"])[];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Internal Server Error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    create_effect_definition: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["EffectDefinitionBody"];
-            };
-        };
-        responses: {
-            /** @description Created */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["EffectDefinition"] | components["schemas"]["UnavailableEffectDefinition"];
-                };
-            };
-            /** @description Bad Request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Request Entity Too Large */
-            413: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Unsupported Media Type */
-            415: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Unprocessable Entity */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Internal Server Error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    validate_effect_definition: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DefinitionToCheck"];
-            };
-        };
-        responses: {
-            /** @description No Content */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Bad Request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Request Entity Too Large */
-            413: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Unsupported Media Type */
-            415: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Unprocessable Entity */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Internal Server Error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    get_effect_definition: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                effect_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["EffectDefinition"] | components["schemas"]["UnavailableEffectDefinition"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Unprocessable Entity */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Internal Server Error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    replace_effect_definition: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                effect_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["EffectDefinitionBody"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ChangedEffectDefinition"] | components["schemas"]["UnavailableEffectDefinition"];
-                };
-            };
-            /** @description Bad Request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Request Entity Too Large */
-            413: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Unsupported Media Type */
-            415: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Unprocessable Entity */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Internal Server Error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    delete_effect_definition: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                effect_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description No Content */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Unsupported Media Type */
-            415: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Unprocessable Entity */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Internal Server Error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    get_effect_definition_usage: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                effect_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Usage"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Unprocessable Entity */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Internal Server Error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
     list_effect_drafts: {
         parameters: {
             query?: never;
@@ -25718,104 +25328,6 @@ export interface operations {
             };
         };
     };
-    change_effect_draft: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                draft_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["EffectDraftChange"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["EffectDraft"];
-                };
-            };
-            /** @description Bad Request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Request Entity Too Large */
-            413: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Unsupported Media Type */
-            415: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Unprocessable Entity */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Internal Server Error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
     delete_effect_draft: {
         parameters: {
             query?: never;
@@ -25890,7 +25402,7 @@ export interface operations {
             };
         };
     };
-    move_effect_draft: {
+    update_effect_draft: {
         parameters: {
             query?: never;
             header?: never;
@@ -25901,7 +25413,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["EffectDraftOutput"];
+                "application/json": components["schemas"]["EffectDraftUpdatePartial"];
             };
         };
         responses: {
@@ -26009,7 +25521,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ChangedEffectDefinition"] | components["schemas"]["UnavailableEffectDefinition"];
+                    "application/json": components["schemas"]["ChangedEffect"] | components["schemas"]["UnavailableEffect"];
                 };
             };
             /** @description Bad Request */
@@ -26086,7 +25598,7 @@ export interface operations {
             };
         };
     };
-    list_effect_nodes: {
+    list_effect_node_types: {
         parameters: {
             query?: {
                 language?: string;
@@ -26188,12 +25700,452 @@ export interface operations {
             };
         };
     };
+    list_effects: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": (components["schemas"]["BuiltinEffect"] | components["schemas"]["SavedEffect"] | components["schemas"]["UnavailableEffect"])[];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    create_effect: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EffectBody"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedEffect"] | components["schemas"]["UnavailableEffect"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Request Entity Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unsupported Media Type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    validate_effect: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DefinitionToCheck"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Request Entity Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unsupported Media Type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_effect: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                effect_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BuiltinEffect"] | components["schemas"]["SavedEffect"] | components["schemas"]["UnavailableEffect"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    replace_effect: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                effect_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EffectBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangedEffect"] | components["schemas"]["UnavailableEffect"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Request Entity Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unsupported Media Type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    delete_effect: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                effect_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unsupported Media Type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     list_presets: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                effect_type: string;
+                effect_id: string;
             };
             cookie?: never;
         };
@@ -26251,7 +26203,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                effect_type: string;
+                effect_id: string;
             };
             cookie?: never;
         };
@@ -26349,7 +26301,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                effect_type: string;
+                effect_id: string;
                 preset_id: string;
             };
             cookie?: never;
@@ -26408,7 +26360,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                effect_type: string;
+                effect_id: string;
                 preset_id: string;
             };
             cookie?: never;
@@ -26483,7 +26435,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                effect_type: string;
+                effect_id: string;
                 preset_id: string;
             };
             cookie?: never;
@@ -26550,6 +26502,64 @@ export interface operations {
             };
             /** @description Unsupported Media Type */
             415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_effect_usage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                effect_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Usage"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -26899,7 +26909,7 @@ export interface operations {
             };
         };
     };
-    get_found: {
+    list_found_devices: {
         parameters: {
             query?: never;
             header?: never;
@@ -26914,7 +26924,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["FoundAnswer"];
+                    "application/json": components["schemas"]["FoundDevices"];
                 };
             };
             /** @description Forbidden */
@@ -26937,7 +26947,7 @@ export interface operations {
             };
         };
     };
-    update_found: {
+    update_found_device: {
         parameters: {
             query?: never;
             header?: never;
@@ -26948,7 +26958,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["FoundUpdate"];
+                "application/json": components["schemas"]["FoundDeviceUpdate"];
             };
         };
         responses: {
@@ -26958,7 +26968,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Found"];
+                    "application/json": components["schemas"]["FoundDevice"];
                 };
             };
             /** @description Bad Request */
@@ -27486,7 +27496,7 @@ export interface operations {
             };
         };
     };
-    add_hub: {
+    create_hub: {
         parameters: {
             query?: never;
             header?: never;
@@ -27631,7 +27641,7 @@ export interface operations {
             };
         };
     };
-    remove_hub: {
+    delete_hub: {
         parameters: {
             query?: {
                 with_devices?: boolean;
@@ -27814,7 +27824,7 @@ export interface operations {
             };
         };
     };
-    list_behind_hub: {
+    list_available_devices: {
         parameters: {
             query?: never;
             header?: never;
@@ -27831,7 +27841,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["BehindHub"][];
+                    "application/json": components["schemas"]["AvailableDevice"][];
                 };
             };
             /** @description Forbidden */
@@ -28071,7 +28081,7 @@ export interface operations {
             };
         };
     };
-    clear_image_cache: {
+    delete_image_cache: {
         parameters: {
             query?: {
                 url?: string | null;
@@ -33043,7 +33053,7 @@ export interface operations {
             };
         };
     };
-    add_sendspin_server: {
+    create_sendspin_server: {
         parameters: {
             query?: never;
             header?: never;
@@ -33206,7 +33216,7 @@ export interface operations {
             };
         };
     };
-    remove_sendspin_server: {
+    delete_sendspin_server: {
         parameters: {
             query?: never;
             header?: never;
@@ -33472,7 +33482,7 @@ export interface operations {
             };
         };
     };
-    add_snapcast_server: {
+    create_snapcast_server: {
         parameters: {
             query?: never;
             header?: never;
@@ -33617,7 +33627,7 @@ export interface operations {
             };
         };
     };
-    remove_snapcast_server: {
+    delete_snapcast_server: {
         parameters: {
             query?: never;
             header?: never;
@@ -34265,7 +34275,7 @@ export interface operations {
             };
         };
     };
-    get_updates: {
+    get_update: {
         parameters: {
             query?: never;
             header?: never;
@@ -34280,7 +34290,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Updates"];
+                    "application/json": components["schemas"]["LedFxUpdate"];
                 };
             };
             /** @description Forbidden */
@@ -35232,7 +35242,7 @@ export interface operations {
             };
         };
     };
-    set_calibration: {
+    replace_calibration: {
         parameters: {
             query?: never;
             header?: never;
@@ -35247,12 +35257,14 @@ export interface operations {
             };
         };
         responses: {
-            /** @description No Content */
-            204: {
+            /** @description OK */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["Calibration"];
+                };
             };
             /** @description Bad Request */
             400: {
@@ -35292,6 +35304,80 @@ export interface operations {
             };
             /** @description Request Entity Too Large */
             413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unsupported Media Type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    delete_calibration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                virtual_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -35524,7 +35610,7 @@ export interface operations {
             };
         };
     };
-    get_effect: {
+    get_virtual_effect: {
         parameters: {
             query?: never;
             header?: never;
@@ -35582,7 +35668,7 @@ export interface operations {
             };
         };
     };
-    set_effect: {
+    replace_virtual_effect: {
         parameters: {
             query?: never;
             header?: never;
@@ -35680,7 +35766,7 @@ export interface operations {
             };
         };
     };
-    clear_effect: {
+    delete_virtual_effect: {
         parameters: {
             query?: never;
             header?: never;
@@ -35754,7 +35840,7 @@ export interface operations {
             };
         };
     };
-    update_effect: {
+    update_virtual_effect: {
         parameters: {
             query?: never;
             header?: never;
@@ -35816,6 +35902,139 @@ export interface operations {
             };
             /** @description Request Entity Too Large */
             413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unsupported Media Type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_effect_history: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                virtual_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": ((components["schemas"]["EffectState_bands"] | components["schemas"]["EffectState_bands_matrix"] | components["schemas"]["EffectState_bar"] | components["schemas"]["EffectState_blade_power_plus"] | components["schemas"]["EffectState_bleep"] | components["schemas"]["EffectState_blender"] | components["schemas"]["EffectState_block_reflections"] | components["schemas"]["EffectState_blocks"] | components["schemas"]["EffectState_clone"] | components["schemas"]["EffectState_color_chord"] | components["schemas"]["EffectState_concentric"] | components["schemas"]["EffectState_crawler"] | components["schemas"]["EffectState_digitalrain2d"] | components["schemas"]["EffectState_drop_pulse"] | components["schemas"]["EffectState_energy"] | components["schemas"]["EffectState_energy2"] | components["schemas"]["EffectState_equalizer"] | components["schemas"]["EffectState_equalizer2d"] | components["schemas"]["EffectState_fade"] | components["schemas"]["EffectState_filter"] | components["schemas"]["EffectState_fire"] | components["schemas"]["EffectState_flame2d"] | components["schemas"]["EffectState_frontend"] | components["schemas"]["EffectState_game_of_life"] | components["schemas"]["EffectState_gifplayer"] | components["schemas"]["EffectState_glitch"] | components["schemas"]["EffectState_gradient"] | components["schemas"]["EffectState_hierarchy"] | components["schemas"]["EffectState_imagespin"] | components["schemas"]["EffectState_keybeat2d"] | components["schemas"]["EffectState_lava_lamp"] | components["schemas"]["EffectState_magnitude"] | components["schemas"]["EffectState_marching"] | components["schemas"]["EffectState_melt"] | components["schemas"]["EffectState_melt_and_sparkle"] | components["schemas"]["EffectState_metro"] | components["schemas"]["EffectState_multi_bar"] | components["schemas"]["EffectState_noise2d"] | components["schemas"]["EffectState_number"] | components["schemas"]["EffectState_pitch_spectrum"] | components["schemas"]["EffectState_pixels"] | components["schemas"]["EffectState_plasma2d"] | components["schemas"]["EffectState_plasmawled"] | components["schemas"]["EffectState_power"] | components["schemas"]["EffectState_radial"] | components["schemas"]["EffectState_rain"] | components["schemas"]["EffectState_rainbow"] | components["schemas"]["EffectState_random_flash"] | components["schemas"]["EffectState_real_strobe"] | components["schemas"]["EffectState_scan"] | components["schemas"]["EffectState_scan_and_flare"] | components["schemas"]["EffectState_scan_multi"] | components["schemas"]["EffectState_scroll"] | components["schemas"]["EffectState_scroll_plus"] | components["schemas"]["EffectState_single_color"] | components["schemas"]["EffectState_smoke2d"] | components["schemas"]["EffectState_soap2d"] | components["schemas"]["EffectState_spectrum"] | components["schemas"]["EffectState_spotlight"] | components["schemas"]["EffectState_strobe"] | components["schemas"]["EffectState_texter2d"] | components["schemas"]["EffectState_twinklefox"] | components["schemas"]["EffectState_vumeter"] | components["schemas"]["EffectState_water"] | components["schemas"]["EffectState_waterfall2d"] | components["schemas"]["EffectState_wavelength"]) | components["schemas"]["SavedEffectState"] | components["schemas"]["UnknownPlugin"])[];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    delete_effect_history: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                virtual_id: string;
+                effect_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -36004,213 +36223,6 @@ export interface operations {
             };
         };
     };
-    list_effect_history: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                virtual_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": ((components["schemas"]["EffectState_bands"] | components["schemas"]["EffectState_bands_matrix"] | components["schemas"]["EffectState_bar"] | components["schemas"]["EffectState_blade_power_plus"] | components["schemas"]["EffectState_bleep"] | components["schemas"]["EffectState_blender"] | components["schemas"]["EffectState_block_reflections"] | components["schemas"]["EffectState_blocks"] | components["schemas"]["EffectState_clone"] | components["schemas"]["EffectState_color_chord"] | components["schemas"]["EffectState_concentric"] | components["schemas"]["EffectState_crawler"] | components["schemas"]["EffectState_digitalrain2d"] | components["schemas"]["EffectState_drop_pulse"] | components["schemas"]["EffectState_energy"] | components["schemas"]["EffectState_energy2"] | components["schemas"]["EffectState_equalizer"] | components["schemas"]["EffectState_equalizer2d"] | components["schemas"]["EffectState_fade"] | components["schemas"]["EffectState_filter"] | components["schemas"]["EffectState_fire"] | components["schemas"]["EffectState_flame2d"] | components["schemas"]["EffectState_frontend"] | components["schemas"]["EffectState_game_of_life"] | components["schemas"]["EffectState_gifplayer"] | components["schemas"]["EffectState_glitch"] | components["schemas"]["EffectState_gradient"] | components["schemas"]["EffectState_hierarchy"] | components["schemas"]["EffectState_imagespin"] | components["schemas"]["EffectState_keybeat2d"] | components["schemas"]["EffectState_lava_lamp"] | components["schemas"]["EffectState_magnitude"] | components["schemas"]["EffectState_marching"] | components["schemas"]["EffectState_melt"] | components["schemas"]["EffectState_melt_and_sparkle"] | components["schemas"]["EffectState_metro"] | components["schemas"]["EffectState_multi_bar"] | components["schemas"]["EffectState_noise2d"] | components["schemas"]["EffectState_number"] | components["schemas"]["EffectState_pitch_spectrum"] | components["schemas"]["EffectState_pixels"] | components["schemas"]["EffectState_plasma2d"] | components["schemas"]["EffectState_plasmawled"] | components["schemas"]["EffectState_power"] | components["schemas"]["EffectState_radial"] | components["schemas"]["EffectState_rain"] | components["schemas"]["EffectState_rainbow"] | components["schemas"]["EffectState_random_flash"] | components["schemas"]["EffectState_real_strobe"] | components["schemas"]["EffectState_scan"] | components["schemas"]["EffectState_scan_and_flare"] | components["schemas"]["EffectState_scan_multi"] | components["schemas"]["EffectState_scroll"] | components["schemas"]["EffectState_scroll_plus"] | components["schemas"]["EffectState_single_color"] | components["schemas"]["EffectState_smoke2d"] | components["schemas"]["EffectState_soap2d"] | components["schemas"]["EffectState_spectrum"] | components["schemas"]["EffectState_spotlight"] | components["schemas"]["EffectState_strobe"] | components["schemas"]["EffectState_texter2d"] | components["schemas"]["EffectState_twinklefox"] | components["schemas"]["EffectState_vumeter"] | components["schemas"]["EffectState_water"] | components["schemas"]["EffectState_waterfall2d"] | components["schemas"]["EffectState_wavelength"]) | components["schemas"]["SavedEffectState"] | components["schemas"]["UnknownPlugin"])[];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Unprocessable Entity */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Internal Server Error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    delete_effect_history: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                virtual_id: string;
-                effect_type: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description No Content */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Unsupported Media Type */
-            415: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Unprocessable Entity */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Internal Server Error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    fire_fallback: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                virtual_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description No Content */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Unsupported Media Type */
-            415: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Unprocessable Entity */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Internal Server Error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
     force_virtual_color: {
         parameters: {
             query?: never;
@@ -36307,7 +36319,7 @@ export interface operations {
             };
         };
     };
-    set_highlight: {
+    replace_highlight: {
         parameters: {
             query?: never;
             header?: never;
@@ -36322,12 +36334,14 @@ export interface operations {
             };
         };
         responses: {
-            /** @description No Content */
-            204: {
+            /** @description OK */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": WithRequired<components["schemas"]["Highlight"], "device_id" | "start" | "end" | "invert">;
+                };
             };
             /** @description Bad Request */
             400: {
@@ -36403,7 +36417,7 @@ export interface operations {
             };
         };
     };
-    clear_highlight: {
+    delete_highlight: {
         parameters: {
             query?: never;
             header?: never;
@@ -36566,6 +36580,80 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    restore_effect: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                virtual_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unsupported Media Type */
+            415: {
                 headers: {
                     [name: string]: unknown;
                 };

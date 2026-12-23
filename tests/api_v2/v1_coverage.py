@@ -72,7 +72,7 @@ COVERAGE: Mapping[str, ReplacedBy | NotCarriedOver] = {
     "POST /api/virtuals/{virtual_id}": by("PATCH /virtuals/{virtual_id}"),
     "DELETE /api/virtuals/{virtual_id}": by("DELETE /virtuals/{virtual_id}"),
     "GET /api/virtuals/{virtual_id}/effects": by(
-        "GET /virtuals/{virtual_id}/effect", "GET /virtuals/{virtual_id}/effects"
+        "GET /virtuals/{virtual_id}/effect", "GET /virtuals/{virtual_id}/effect-history"
     ),
     "PUT /api/virtuals/{virtual_id}/effects": by(
         "PATCH /virtuals/{virtual_id}/effect",
@@ -88,10 +88,10 @@ COVERAGE: Mapping[str, ReplacedBy | NotCarriedOver] = {
         "DELETE /virtuals/{virtual_id}/effect"
     ),
     "POST /api/virtuals/{virtual_id}/effects/delete": by(
-        "DELETE /virtuals/{virtual_id}/effects/{effect_type}"
+        "DELETE /virtuals/{virtual_id}/effect-history/{effect_id}"
     ),
     "GET /api/virtuals/{virtual_id}/fallback": by(
-        "POST /virtuals/{virtual_id}/fallback"
+        "POST /virtuals/{virtual_id}/restore-effect"
     ),
     "PUT /api/virtuals/{virtual_id}/dmx_pause": by("PATCH /virtuals/{virtual_id}"),
     "GET /api/effects": NotCarriedOver(
@@ -109,6 +109,7 @@ COVERAGE: Mapping[str, ReplacedBy | NotCarriedOver] = {
     "PUT /api/virtuals_tools/{virtual_id}": by(
         "POST /virtuals/{virtual_id}/force-color",
         "PUT /virtuals/{virtual_id}/calibration",
+        "DELETE /virtuals/{virtual_id}/calibration",
         "PUT /virtuals/{virtual_id}/highlight",
         "DELETE /virtuals/{virtual_id}/highlight",
         "DELETE /flashes/{flash_id}",
@@ -126,15 +127,15 @@ COVERAGE: Mapping[str, ReplacedBy | NotCarriedOver] = {
     "DELETE /api/devices/{device_id}": by("DELETE /devices/{device_id}"),
     "GET /api/ping/{device_id}": by("POST /devices/{device_id}/ping"),
     # Presets
-    "GET /api/effects/{effect_id}/presets": by("GET /effects/{effect_type}/presets"),
+    "GET /api/effects/{effect_id}/presets": by("GET /effects/{effect_id}/presets"),
     "PUT /api/effects/{effect_id}/presets": by(
-        "PATCH /effects/{effect_type}/presets/{preset_id}"
+        "PATCH /effects/{effect_id}/presets/{preset_id}"
     ),
     "DELETE /api/effects/{effect_id}/presets": by(
-        "DELETE /effects/{effect_type}/presets/{preset_id}"
+        "DELETE /effects/{effect_id}/presets/{preset_id}"
     ),
     "DELETE /api/effects/{effect_id}/presets/{preset_id}": by(
-        "DELETE /effects/{effect_type}/presets/{preset_id}"
+        "DELETE /effects/{effect_id}/presets/{preset_id}"
     ),
     "GET /api/virtuals/{virtual_id}/presets": by("GET /virtuals/{virtual_id}/presets"),
     "PUT /api/virtuals/{virtual_id}/presets": by(
@@ -172,7 +173,7 @@ COVERAGE: Mapping[str, ReplacedBy | NotCarriedOver] = {
         "PATCH /playlist-player",
         "POST /playlist-player/stop",
         "POST /playlist-player/next",
-        "POST /playlist-player/prev",
+        "POST /playlist-player/previous",
     ),
     "POST /api/playlists": by("POST /playlists", "PATCH /playlists/{playlist_id}"),
     "DELETE /api/playlists": by("DELETE /playlists/{playlist_id}"),
@@ -297,8 +298,8 @@ COVERAGE: Mapping[str, ReplacedBy | NotCarriedOver] = {
     "GET /api/find_lifx": by("POST /discovery/lifx", "POST /devices"),
     # What is at one address: a LIFX device added by its address alone is asked.
     "POST /api/find_lifx": by("POST /devices"),
-    "GET /api/find_openrgb": by("POST /hubs", "GET /hubs/{hub_id}/behind"),
-    "POST /api/find_openrgb": by("POST /hubs", "GET /hubs/{hub_id}/behind"),
+    "GET /api/find_openrgb": by("POST /hubs", "GET /hubs/{hub_id}/available-devices"),
+    "POST /api/find_openrgb": by("POST /hubs", "GET /hubs/{hub_id}/available-devices"),
     "GET /api/find_launchpad": by("POST /discovery/launchpad"),
     "GET /api/sendspin/discover": by("POST /discovery/sendspin"),
     # A Nanoleaf added without a token asks the panel for one.
@@ -307,7 +308,7 @@ COVERAGE: Mapping[str, ReplacedBy | NotCarriedOver] = {
     "GET /api/info": by("GET /system"),
     "GET /api/migration_report": by("GET /system/migration-report"),
     "POST /api/migration_report/ack": by("PATCH /system/migration-report"),
-    "GET /api/check_for_updates": by("GET /system/updates"),
+    "GET /api/check_for_updates": by("GET /system/update"),
     "POST /api/power": by("POST /system/shutdown", "POST /system/restart"),
     "PUT /api/notify": by("POST /notifications"),
     "POST /api/log": by("POST /logs"),

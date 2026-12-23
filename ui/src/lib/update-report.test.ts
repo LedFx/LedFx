@@ -32,7 +32,7 @@ const thing = (kind: Thing['kind'], id: string | null, name: string | null = nul
 	kind,
 	id,
 	name,
-	effect_type: null
+	effect_id: null
 });
 /** An entry. Its reason and path say nothing that the UI could use. */
 const entry = (

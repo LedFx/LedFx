@@ -17,7 +17,7 @@ from ledfx.configuration.models import DeviceEntry
 from ledfx.devices import Device
 from ledfx.errors import Unavailable
 from ledfx.finding import moved_devices
-from ledfx.found import Found, FoundList
+from ledfx.found import FoundDevice, FoundList
 from ledfx.zengge_discovery import read_answer
 from tests.test_utilities.device_core import core_with_devices, find_stand_ins_here
 from tests.test_utilities.fake_udp_network import FakeUdpNetwork
@@ -45,7 +45,7 @@ async def core(
         yield core
 
 
-async def searched(core: MagicMock) -> list[Found]:
+async def searched(core: MagicMock) -> list[FoundDevice]:
     found: FoundList = core.found
     await found._search_for("zengee", found._finders()["zengee"])
     return found.items()
@@ -65,7 +65,7 @@ async def test_a_light_that_answers_is_listed(
     core: MagicMock, network: FakeUdpNetwork
 ) -> None:
     assert await searched(core) == [
-        Found(
+        FoundDevice(
             key=f"zengee_{MAC}",
             kind="device",
             type="zengee",

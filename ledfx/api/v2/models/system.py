@@ -208,7 +208,7 @@ class Release(BaseModel):
     url: str
 
 
-class Updates(BaseModel):
+class LedFxUpdate(BaseModel):
     """Whether there is a newer LedFx."""
 
     model_config = _CLOSED

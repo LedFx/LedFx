@@ -79,21 +79,19 @@ export async function startDraft(
 export const getDraft = async (id: string): Promise<EffectDraft> =>
 	draftOf(await answer(v2.GET('/api/v2/effect-drafts/{draft_id}', at(id))));
 
+const update = async (id: string, body: Schemas['EffectDraftUpdatePartial']) =>
+	draftOf(await answer(v2.PATCH('/api/v2/effect-drafts/{draft_id}', { ...at(id), body })));
+
 /** Without any changes it only goes on for longer. */
-export async function changeDraft(
+export const changeDraft = (
 	id: string,
 	{ definition, sound }: { definition?: object; sound?: DraftSound } = {}
-): Promise<EffectDraft> {
-	const body = { definition: definition as never, sound, duration_s: DURATION_S };
-	return draftOf(await answer(v2.PUT('/api/v2/effect-drafts/{draft_id}', { ...at(id), body })));
-}
+): Promise<EffectDraft> =>
+	update(id, { definition: definition as never, sound, duration_s: DURATION_S });
 
 /** null: on none, and its light goes on with its own effect. */
-export async function moveDraft(id: string, light: VirtualId | null): Promise<EffectDraft> {
-	const body = { virtual_id: light };
-	const moved = v2.PUT('/api/v2/effect-drafts/{draft_id}/output', { ...at(id), body });
-	return draftOf(await answer(moved));
-}
+export const moveDraft = (id: string, light: VirtualId | null): Promise<EffectDraft> =>
+	update(id, { virtual_id: light });
 
 /** In place of a saved effect, or as a new one. The draft ends, and its light runs what was saved. */
 export async function saveDraft(

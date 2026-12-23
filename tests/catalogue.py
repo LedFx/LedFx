@@ -15,8 +15,8 @@ from pydantic_core import PydanticKnownError
 from pydantic_core.core_schema import ErrorType
 
 from ledfx.api.v2.core.registry import load_plugin_registries
-from ledfx.api.v2.models.effect_definitions import EffectRecipe
 from ledfx.api.v2.models.effect_node_types import effect_node_types
+from ledfx.api.v2.models.effects import EffectRecipe
 from ledfx.api.v2.models.schema_texts import (
     category_name,
     node_types_with_texts,

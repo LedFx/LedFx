@@ -16,7 +16,7 @@ import pytest
 
 from ledfx.configuration.models import DeviceEntry
 from ledfx.devices import Device
-from ledfx.found import Found, FoundList
+from ledfx.found import FoundDevice, FoundList
 from tests.test_utilities.device_core import core_with_devices, find_stand_ins_here
 from tests.test_utilities.fake_mdns import Advertised, FakeMdns
 from tests.test_utilities.fake_nanoleaf import (
@@ -67,7 +67,7 @@ async def panel() -> AsyncIterator[FakeNanoleaf]:
         yield panel
 
 
-async def searched(core: MagicMock) -> list[Found]:
+async def searched(core: MagicMock) -> list[FoundDevice]:
     found: FoundList = core.found
     await found._search_for("nanoleaf", found._finders()["nanoleaf"])
     return found.items()
@@ -85,7 +85,7 @@ def store_device(core: MagicMock, **config: object) -> DeviceEntry:
 
 async def test_a_controller_that_announces_itself_is_listed(core: MagicMock) -> None:
     assert await searched(core) == [
-        Found(
+        FoundDevice(
             key=f"nanoleaf_{NAME}",
             kind="device",
             type="nanoleaf",

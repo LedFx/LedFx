@@ -16,7 +16,7 @@ class PresetInUsage(BaseModel):
 
     model_config = _CLOSED
 
-    effect_type: str
+    effect_id: str
     preset_id: str
     name: str
 
@@ -37,7 +37,7 @@ class Usage(BaseModel):
         "from a preset isn't here: the preset is"
     )
     presets: list[PresetInUsage] = Field(description="The user's presets that use it")
-    definition_ids: list[str] = Field(
+    effect_ids: list[str] = Field(
         description="The saved effects that draw with a colour, a gradient or a "
         "picture, whatever their settings"
     )
@@ -53,10 +53,10 @@ class Usage(BaseModel):
             scene_ids=list(usage.scenes),
             presets=[
                 PresetInUsage(
-                    effect_type=key.effect_type, preset_id=key.preset_id, name=name
+                    effect_id=key.effect_type, preset_id=key.preset_id, name=name
                 )
                 for key, name in usage.presets.items()
             ],
-            definition_ids=list(usage.effects),
+            effect_ids=list(usage.effects),
             playlist_ids=list(usage.playlists),
         )

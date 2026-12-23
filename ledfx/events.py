@@ -725,7 +725,7 @@ class Resource(StrEnum):
     PLAYLIST_PLAYER = "playlist_player"
     COLOR = "color"
     GRADIENT = "gradient"
-    EFFECT_DEFINITION = "effect_definition"
+    EFFECT = "effect"
     EFFECT_DRAFT = "effect_draft"
     # Only a saved effect's changes. Its id is "effect/<the effect's id>".
     SCHEMA = "schema"
@@ -741,7 +741,7 @@ class Resource(StrEnum):
     PAD_SET = "pad_set"
     MIGRATION_REPORT = "migration_report"
     JOB = "job"
-    FOUND = "found"
+    FOUND_DEVICE = "found_device"
 
 
 ResourceChange = Literal["changed", "removed"]

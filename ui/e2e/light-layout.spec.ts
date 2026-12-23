@@ -51,7 +51,7 @@ test('place a panel and a strip, find the wiring on the LEDs, and cut a corner o
 			// Alone: the rest of the light is dark.
 			const [part, ...others] = response.request().postDataJSON()?.parts ?? [];
 			const isIt = part?.start === start && part.end === end && others.length === 0;
-			return isIt && response.status() === 204;
+			return isIt && response.status() === 200;
 		});
 	const first = lit(0, 0);
 	await form.getByRole('button', { name: 'Find the order of the LEDs' }).click();

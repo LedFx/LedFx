@@ -21,7 +21,7 @@ NOTHING: dict[str, list[object]] = {
     "virtual_ids": [],
     "scene_ids": [],
     "presets": [],
-    "definition_ids": [],
+    "effect_ids": [],
     "playlist_ids": [],
 }
 
@@ -82,8 +82,8 @@ async def test_what_uses_a_picture(v2_client: Client) -> None:
     assert await usage_of(v2_client, LED) == {
         "virtual_ids": ["mirror"],
         "scene_ids": ["shows", "looks", "v1"],
-        "presets": [{"effect_type": "keybeat2d", "preset_id": "beat", "name": "Beat"}],
-        "definition_ids": [],
+        "presets": [{"effect_id": "keybeat2d", "preset_id": "beat", "name": "Beat"}],
+        "effect_ids": [],
         "playlist_ids": ["ply_0000000001"],
     }
     assert await usage_of(v2_client, "other.png") == {
@@ -110,11 +110,11 @@ async def test_what_uses_a_picture_of_a_saved_effect(v2_client: Client) -> None:
     assert await usage_of(v2_client, LED) == {
         **NOTHING,
         "virtual_ids": ["mirror"],
-        "definition_ids": [effect_id],
+        "effect_ids": [effect_id],
     }
     assert await usage_of(v2_client, "other.png") == {
         **NOTHING,
-        "presets": [{"effect_type": effect_id, "preset_id": "other", "name": "Other"}],
+        "presets": [{"effect_id": effect_id, "preset_id": "other", "name": "Other"}],
     }
 
 

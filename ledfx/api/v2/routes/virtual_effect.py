@@ -25,7 +25,7 @@ router = Router(tag="virtuals")
 
 
 @router.get("/virtuals/{virtual_id}/effect")
-async def get_effect(
+async def get_virtual_effect(
     virtual_id: VirtualIdParam, ledfx: LedFxDep
 ) -> EffectHistoryItem | None:
     """Get the virtual's effect: its type and settings, or null.
@@ -37,14 +37,14 @@ async def get_effect(
 
 
 @router.put("/virtuals/{virtual_id}/effect")
-async def set_effect(
+async def replace_virtual_effect(
     virtual_id: VirtualIdParam, body: EffectPut, ledfx: LedFxDep
 ) -> EffectStarted:
     """Start an effect.
 
     config is checked against the type's settings; without it the settings
     this virtual last used for the type apply (409 if they no longer pass
-    the type's checks). With fallback_s the current effect comes back after
+    the type's checks). With restore_after_s the current effect comes back after
     that many seconds (409 if the virtual is being streamed to), and so do the
     virtuals that it paused to get their pixels: those in switched_off. Starting an
     effect makes the virtual active.
@@ -59,13 +59,13 @@ async def set_effect(
         )
     with ledfx.virtuals.noting_switched_off() as switched_off:
         virtual = ledfx.virtuals.set_effect(
-            virtual_id, body.type, config, fallback=body.fallback_s
+            virtual_id, body.type, config, fallback=body.restore_after_s
         )
     return EffectStarted.on(virtual, ledfx.effects, switched_off)
 
 
 @router.patch("/virtuals/{virtual_id}/effect")
-async def update_effect(
+async def update_virtual_effect(
     virtual_id: VirtualIdParam, body: EffectPatch, ledfx: LedFxDep
 ) -> EffectHistoryItem:
     """Change some settings of the running effect.
@@ -94,7 +94,7 @@ async def update_effect(
 
 
 @router.delete("/virtuals/{virtual_id}/effect", status=204)
-async def clear_effect(virtual_id: VirtualIdParam, ledfx: LedFxDep) -> None:
+async def delete_virtual_effect(virtual_id: VirtualIdParam, ledfx: LedFxDep) -> None:
     """Stop the effect. Its settings stay in the history."""
     ledfx.virtuals.clear_effect(virtual_id)
 
@@ -118,7 +118,7 @@ async def reset_effect(
     return shown_effect(ledfx.virtuals.reset_effect(virtual_id), ledfx.effects)
 
 
-@router.get("/virtuals/{virtual_id}/effects")
+@router.get("/virtuals/{virtual_id}/effect-history")
 async def list_effect_history(
     virtual_id: VirtualIdParam, ledfx: LedFxDep
 ) -> list[EffectHistoryItem]:
@@ -129,19 +129,19 @@ async def list_effect_history(
     ]
 
 
-@router.delete("/virtuals/{virtual_id}/effects/{effect_type}", status=204)
+@router.delete("/virtuals/{virtual_id}/effect-history/{effect_id}", status=204)
 async def delete_effect_history(
-    virtual_id: VirtualIdParam, effect_type: TypeId, ledfx: LedFxDep
+    virtual_id: VirtualIdParam, effect_id: TypeId, ledfx: LedFxDep
 ) -> None:
     """Forget an effect type's settings, stopping it if it is running.
 
     404 for a type the virtual has neither stored nor running."""
-    ledfx.virtuals.delete_effect_history(virtual_id, effect_type)
+    ledfx.virtuals.delete_effect_history(virtual_id, effect_id)
 
 
-@router.post("/virtuals/{virtual_id}/fallback", status=204)
-async def fire_fallback(virtual_id: VirtualIdParam, ledfx: LedFxDep) -> None:
-    """End a temporary (fallback_s) effect now: the previous one comes back.
+@router.post("/virtuals/{virtual_id}/restore-effect", status=204)
+async def restore_effect(virtual_id: VirtualIdParam, ledfx: LedFxDep) -> None:
+    """End a temporary (restore_after_s) effect now: the previous one comes back.
 
     So do the virtuals that it paused to get their pixels, unless somebody
     changed them meanwhile. 204 also when no temporary effect runs.

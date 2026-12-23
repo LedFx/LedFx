@@ -284,7 +284,7 @@ async def test_patch_refuses_anything_else(
     assert problem["errors"][0]["loc"] == ["body", *body]
 
 
-# --- updates ------------------------------------------------------------------
+# --- a newer release ------------------------------------------------------------
 
 
 def github_answers(
@@ -307,12 +307,12 @@ def github_answers(
 @pytest.mark.parametrize(
     ("version", "status"), [("99.0.0", "available"), (PROJECT_VERSION, "up_to_date")]
 )
-async def test_updates_names_the_latest_release(
+async def test_update_names_the_latest_release(
     v2_client: Client, monkeypatch: pytest.MonkeyPatch, version: str, status: str
 ) -> None:
     github_answers(monkeypatch, version)
 
-    resp = await v2_client.get(f"{SYSTEM}/updates")
+    resp = await v2_client.get(f"{SYSTEM}/update")
 
     assert resp.status == 200
     assert await resp.json() == {
@@ -326,43 +326,43 @@ async def test_updates_names_the_latest_release(
     }
 
 
-async def test_updates_says_when_the_check_failed(
+async def test_update_says_when_the_check_failed(
     v2_client: Client, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     github_answers(monkeypatch, requests.ConnectionError("no network"))
-    body = await (await v2_client.get(f"{SYSTEM}/updates")).json()
+    body = await (await v2_client.get(f"{SYSTEM}/update")).json()
     assert (body["status"], body["latest"]) == ("check_failed", None)
 
 
-async def test_updates_asks_nobody_when_ledfx_is_no_release(
+async def test_update_asks_nobody_when_ledfx_is_no_release(
     v2_client: Client, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     get = github_answers(monkeypatch, "99.0.0")
     monkeypatch.delenv("IS_RELEASE")
-    body = await (await v2_client.get(f"{SYSTEM}/updates")).json()
+    body = await (await v2_client.get(f"{SYSTEM}/update")).json()
     assert (body["status"], body["latest"]) == ("not_a_release", None)
     get.assert_not_called()
 
 
 @pytest.mark.parametrize("is_release", ["true", "false"])
-async def test_updates_asks_nobody_with_offline(
+async def test_update_asks_nobody_with_offline(
     v2_client: Client, monkeypatch: pytest.MonkeyPatch, is_release: str
 ) -> None:
     get = github_answers(monkeypatch, "99.0.0")
     monkeypatch.setenv("IS_RELEASE", is_release)
     core_of(v2_client).offline_mode = True
-    body = await (await v2_client.get(f"{SYSTEM}/updates")).json()
+    body = await (await v2_client.get(f"{SYSTEM}/update")).json()
     assert (body["status"], body["latest"]) == ("offline", None)
     get.assert_not_called()
 
 
-async def test_updates_asks_nobody_with_the_check_turned_off(
+async def test_update_asks_nobody_with_the_check_turned_off(
     v2_client: Client, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     get = github_answers(monkeypatch, "99.0.0")
     resp = await v2_client.patch("/api/v2/config", json={"check_for_updates": False})
     assert resp.status == 200
-    body = await (await v2_client.get(f"{SYSTEM}/updates")).json()
+    body = await (await v2_client.get(f"{SYSTEM}/update")).json()
     assert (body["status"], body["latest"]) == ("turned_off", None)
     get.assert_not_called()
 

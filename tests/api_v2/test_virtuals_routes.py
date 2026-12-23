@@ -780,7 +780,8 @@ async def _duplicate(client: Client, path: str, name: str) -> dict[str, object]:
     resp = await client.post(f"{path}/duplicate", json={"name": name})
     assert resp.status == 201, await resp.text()
     copy: dict[str, object] = await resp.json()
-    assert await (await client.get(f"{V}/{copy['id']}")).json() == copy
+    assert resp.headers["Location"] == f"{V}/{copy['id']}"
+    assert await (await client.get(resp.headers["Location"])).json() == copy
     return copy
 
 
@@ -814,7 +815,8 @@ async def test_a_duplicate_has_what_the_original_has_and_is_off(
     assert original["active"] is True
     # The settings remembered for the other effect too.
     remembered = [
-        await (await v2_client.get(f"{path}/effects")).json() for path in (BIRD, bird_2)
+        await (await v2_client.get(f"{path}/effect-history")).json()
+        for path in (BIRD, bird_2)
     ]
     assert remembered[0] == remembered[1]
     assert {effect["type"] for effect in remembered[1]} == {"single_color", "rainbow"}
@@ -885,7 +887,7 @@ async def test_a_duplicate_has_the_effect_that_a_temporary_one_replaced(
     v2_client: Client,
 ) -> None:
     await v2_client.put(f"{BIRD}/effect", json={"type": "rainbow"})
-    flash = {"type": "single_color", "fallback_s": 60}
+    flash = {"type": "single_color", "restore_after_s": 60}
     await v2_client.put(f"{BIRD}/effect", json=flash)
     effect = (await _duplicate(v2_client, BIRD, "Bird 2"))["effect"]
     assert isinstance(effect, dict) and effect["type"] == "rainbow"
