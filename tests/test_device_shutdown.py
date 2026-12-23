@@ -84,15 +84,20 @@ async def test_a_device_without_hooks_shuts_down_quietly() -> None:
     await device.async_shutdown()
 
 
-async def drain_for_a_while(device: DummyDevice) -> None:
-    """A drain that takes 0.3 s, as Hue's can while a zone stops."""
-    await asyncio.sleep(0.3)
-
-
 async def test_devices_shut_down_together(monkeypatch: pytest.MonkeyPatch) -> None:
     # Each device waits up to its own timeout: three slow ones take as
-    # long as one, not three times as long.
-    monkeypatch.setattr(DummyDevice, "_drain", drain_for_a_while)
+    # long as one, not three times as long. Each drain here ends once all
+    # three have begun. One after the other, each gives up instead, before
+    # its device's timeout.
+    all_draining = asyncio.Barrier(3)
+    drained: list[str] = []
+
+    async def drain_with_the_others(device: DummyDevice) -> None:
+        async with asyncio.timeout(DummyDevice.SHUTDOWN_TIMEOUT_S / 2):
+            await all_draining.wait()
+        drained.append(device.id)
+
+    monkeypatch.setattr(DummyDevice, "_drain", drain_with_the_others)
     ledfx = fake_ledfx()
     ledfx.loop = asyncio.get_running_loop()
     manager = DeviceManager(ledfx, context_of_core(ledfx))
@@ -103,9 +108,8 @@ async def test_devices_shut_down_together(monkeypatch: pytest.MonkeyPatch) -> No
             config={"name": f"strip {number}", "pixel_count": 1},
             context=context_of_core(ledfx),
         )
-    started = time.monotonic()
     await manager.async_shutdown_devices()
-    assert time.monotonic() - started < 0.6
+    assert sorted(drained) == ["strip-0", "strip-1", "strip-2"]
 
 
 @BaseRegistry.no_registration
