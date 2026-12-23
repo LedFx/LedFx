@@ -62,7 +62,7 @@ class SocketLeftOpen:
     def recv(self, buffer_size: int) -> bytes:
         return b""
 
-    def send(self, buffer: bytes) -> int:
+    def send(self, buffer: bytes | bytearray) -> int:
         return len(buffer)
 
     def close(self) -> None:

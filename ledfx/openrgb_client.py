@@ -186,6 +186,7 @@ class EndingOpenRGBClient(OpenRGBClient):
         self.devices = []
         self.profiles = []
         self.plugins = []
+        self.plugin_list_unanswered = False
         self.address = address
         self.port = port
         self.name = name

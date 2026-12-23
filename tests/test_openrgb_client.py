@@ -246,6 +246,7 @@ LIBRARY_INIT = """\
         self.devices: list[Device] = []
         self.profiles: list[utils.Profile] = []
         self.plugins: list[ORGBPlugin] = []
+        self.plugin_list_unanswered = False
         self.comms = NetworkClient(
             self._callback, address, port, name, protocol_version)
         self.address = address
