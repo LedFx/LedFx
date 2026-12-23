@@ -36,6 +36,7 @@ def _is_served_by_pulseaudio() -> bool:
     try:
         for conf in (
             os.environ.get("PULSE_CLIENTCONFIG", ""),
+            "~/.pulse/client.conf",
             "~/.config/pulse/client.conf",
             SYSTEM_CLIENT_CONF,
         ):

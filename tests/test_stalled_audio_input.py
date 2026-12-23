@@ -234,7 +234,8 @@ class Linux:
         )
         for name in ("PULSE_SERVER", "PULSE_RUNTIME_PATH", "PULSE_CLIENTCONFIG"):
             monkeypatch.delenv(name, raising=False)
-        monkeypatch.setenv("HOME", str(folder / "home"))
+        for name in ("HOME", "USERPROFILE"):  # the second on Windows
+            monkeypatch.setenv(name, str(folder / "home"))
         monkeypatch.setenv("XDG_RUNTIME_DIR", str(folder))
 
     def run_pulse_server(self, process: str) -> None:
@@ -325,6 +326,7 @@ NAMES_A_SERVER = "autospawn = no\n default-server = tcp:music.local\n"
     ("place", "text", "expected"),
     [
         (USER_CONF, NAMES_A_SERVER, False),
+        ("home/.pulse/client.conf", NAMES_A_SERVER, False),
         ("etc/client.conf", NAMES_A_SERVER, False),
         ("srv/client.conf", NAMES_A_SERVER, False),  # PULSE_CLIENTCONFIG
         (USER_CONF, "; default-server = a\n# default-server = b\n", True),
