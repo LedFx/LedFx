@@ -179,15 +179,17 @@ class BuiltEffect(AudioReactiveEffect):
         """Whether the last render drew nothing, as at half the rate."""
         return self._skipped_last
 
-    def try_out(self, version: Version) -> Pace:
-        """version.try_out on the light this effect is on, from where it is now.
-        Takes a while, so not on the event loop."""
+    def try_out(self, version: Version, pictures: Pictures | None = None) -> Pace:
+        """version.try_out on the light this effect is on, from where it is now, with
+        pictures in place of its own. Takes a while, so not on the event loop."""
         with self.lock:
             virtual = self._virtual
             if virtual is None:
                 raise RuntimeError("This effect is not on a light")
             grid, budget = grid_of(virtual), budget_of(virtual)
             memory, signals = self._memory.copy(), self._signals
+        if pictures is not None:
+            memory.pictures = pictures
         return try_out(version, grid, budget, memory, signals)
 
     def show(self, version: Version, pace: Pace | None = None) -> None:

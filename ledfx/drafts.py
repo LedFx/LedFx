@@ -11,7 +11,7 @@ import logging
 import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from enum import StrEnum
 from functools import partial
 from typing import TYPE_CHECKING, TypedDict
@@ -229,6 +229,8 @@ class Draft:
     # request that set it: one whose definition took longer to check comes too late.
     changes_sent: int = field(default=0, repr=False)
     set_by: dict[str, int] = field(default_factory=dict, repr=False)
+    # The request that has it is about to be taken, or refused. Others wait.
+    turn: asyncio.Lock = field(default_factory=asyncio.Lock, repr=False)
 
     def may_set(self, thing: str, number: int) -> bool:
         """Whether no later request than number has set a thing."""
@@ -277,8 +279,43 @@ class _Trial:
     version: Version
     # None when there was nothing to measure it on.
     pace: Pace | None
+    # Those that were read for it.
+    pictures: Pictures
     # Its light takes it, but it can't be drawn in the shape for afterwards.
     screen_problem: Told | None = None
+
+
+@dataclass(frozen=True)
+class _Outcome:
+    """What a request makes of a draft, as far as its trial depends on it."""
+
+    # Of the definition that the draft has already. None: the request brings a new one.
+    revision: int | None
+    virtual_id: VirtualIdStr | None
+    # To that light, from another or from none.
+    moves: bool
+    # The shape for the time without a light.
+    on_screen: Shape | None
+    is_new_shape: bool
+    # It is on no light, and drawn in that shape already.
+    is_shown_so: bool
+
+    @property
+    def is_new(self) -> bool:
+        return self.revision is None
+
+    @property
+    def is_to_be_tried(self) -> bool:
+        return self.is_new or self.moves or self.is_new_shape
+
+
+@dataclass(frozen=True)
+class _Tried:
+    """How it went with an outcome. Neither: there was nothing to try."""
+
+    outcome: _Outcome
+    trial: _Trial | None = None
+    refusal: LedFxError | None = None
 
 
 @dataclass(eq=False)
@@ -402,7 +439,7 @@ class Drafts:
             ensure_named("effect", name, loc=NAME_IN_BODY)
         draft.changes_sent += 1
         number = draft.changes_sent
-        trial = await self._try_change(draft, changes)
+        trial = await self._try_change(draft, changes, number)
         virtual_id = changes.get("virtual_id", draft.virtual_id)
         moves = virtual_id != draft.virtual_id and draft.may_set("light", number)
         if moves and virtual_id is not None:
@@ -418,6 +455,7 @@ class Drafts:
                 if virtual_id is not None:
                     self._leave_screen(draft)
             if trial is not None:
+                draft.effect.take_pictures(trial.pictures)
                 if "description" in changes and draft.takes("definition", number):
                     has_changed = True
                     draft.revision += 1
@@ -722,70 +760,123 @@ class Drafts:
 
     # ---- trying out
 
-    async def _try_change(self, draft: Draft, changes: DraftChanges) -> _Trial | None:
-        """Try out a new definition where the draft is to be, and in the shape that it
-        has for the time without a light, so that nothing is drawn there unmeasured. A
-        new light and a new shape are tried in any case.
+    async def _try_change(
+        self, draft: Draft, changes: DraftChanges, number: int
+    ) -> _Trial | None:
+        """Try out what request number makes of draft. When others have changed that
+        meanwhile, it was tried in the wrong place, and what that refused says
+        nothing: then it is tried once more, and the others wait. So nobody who keeps
+        changing a draft holds another up.
 
-        None when there is none of these. Raises NotFound when the draft ends
-        meanwhile."""
-        new = changes.get("description")
-        virtual_id = changes.get("virtual_id", draft.virtual_id)
-        on_light = virtual_id is not None
-        moves = virtual_id != draft.virtual_id
-        on_screen = changes.get("shape", draft.own_shape)
-        if on_screen is None and not on_light:
+        None when there is nothing to try. Raises NotFound when the draft ends
+        meanwhile. Nothing else runs between the last look at the draft and the
+        caller, which has to take the change before it awaits anything."""
+        with self._checking(changes.get("description", draft.description)) as sent:
+            tried = await self._try_out(draft, changes, number, sent)
+            async with draft.turn:
+                self.get_or_raise(draft.id)
+                # More than once only when the draft loses its light, say.
+                while self._outcome(draft, changes, number) != tried.outcome:
+                    tried = await self._try_out(draft, changes, number, sent)
+                    self.get_or_raise(draft.id)
+        if tried.refusal is not None:
+            raise tried.refusal
+        if tried.trial is None:
+            return None
+        return replace(tried.trial, description=sent.description)
+
+    def _outcome(self, draft: Draft, changes: DraftChanges, number: int) -> _Outcome:
+        """A later request may have set the same thing: then that stays."""
+        is_new = "description" in changes and draft.may_set("definition", number)
+        virtual_id = draft.virtual_id
+        if "virtual_id" in changes and draft.may_set("light", number):
+            virtual_id = changes["virtual_id"]
+        on_screen, sets_shape = draft.own_shape, False
+        if "shape" in changes and draft.may_set("shape", number):
+            on_screen, sets_shape = changes["shape"], True
+        if on_screen is None and virtual_id is None:
             on_screen = draft.effect.status.shape
         is_shown_so = (
-            not on_light and draft.frames is not None and on_screen == draft.shape
+            virtual_id is None and draft.frames is not None and on_screen == draft.shape
         )
-        is_new_shape = "shape" in changes and on_screen is not None and not is_shown_so
-        if new is None and not (moves and on_light) and not is_new_shape:
-            return None
+        return _Outcome(
+            revision=None if is_new else draft.revision,
+            virtual_id=virtual_id,
+            moves=virtual_id is not None and virtual_id != draft.virtual_id,
+            on_screen=on_screen,
+            is_new_shape=sets_shape and on_screen is not None and not is_shown_so,
+            is_shown_so=is_shown_so,
+        )
+
+    async def _try_out(
+        self, draft: Draft, changes: DraftChanges, number: int, sent: _Sent
+    ) -> _Tried:
+        outcome = self._outcome(draft, changes, number)
+        if not outcome.is_to_be_tried:
+            return _Tried(outcome)
+        if not outcome.is_new:
+            sent.description = draft.description
+        pictures = await self._ledfx.pictures.load(picture_srcs(sent.description))
+        # The draft can have changed meanwhile, also its definition.
+        outcome = self._outcome(draft, changes, number)
+        if not outcome.is_to_be_tried:
+            return _Tried(outcome)
+        if not outcome.is_new:
+            sent.description = draft.description
+            # One that was missing can have been uploaded since. One that is shown
+            # and was deleted stays.
+            pictures = without_missing(pictures)
+        try:
+            trial = await self._try_outcome(draft, outcome, sent, pictures)
+        except LedFxError as refusal:
+            return _Tried(outcome, refusal=refusal)
+        return _Tried(outcome, trial)
+
+    async def _try_outcome(
+        self, draft: Draft, outcome: _Outcome, sent: _Sent, pictures: Pictures
+    ) -> _Trial:
+        """Try out a new definition where the draft is to be, and in the shape that it
+        has for the time without a light, so that nothing is drawn there unmeasured. A
+        new light and a new shape are tried in any case."""
+        is_new, virtual_id = outcome.is_new, outcome.virtual_id
+        on_light = virtual_id is not None
+        with_its_own = {**draft.effect.pictures, **pictures}
+        version = version_of(sent.description, self._ledfx.palette)
         pace: Pace | None = None
         screen_problem: Told | None = None
-        with self._checking(new or draft.description) as sent:
-            pictures = await self._ledfx.pictures.load(picture_srcs(sent.description))
-            self.get_or_raise(draft.id)
-            if new is None:
-                sent.description = draft.description  # it can have changed meanwhile
-                # One that was missing can have been uploaded since. One that is shown
-                # and was deleted stays.
-                pictures = without_missing(pictures)
-            with self._between_frames(draft):
-                draft.effect.take_pictures(pictures)
-            pictures = draft.effect.pictures
-            version = version_of(sent.description, self._ledfx.palette)
-            if virtual_id is not None and moves:
-                refusal = _on_this_light if new is None else _in_definition
-                pace = await self._try_on_light(virtual_id, version, pictures, refusal)
-            elif new is not None and (on_light or is_shown_so):
-                pace = await self._try_where_it_is(draft, version)
-            is_tried_on_screen = is_new_shape or (new is not None and not is_shown_so)
-            if on_screen is not None and is_tried_on_screen:
-                is_to_blame = new is not None and not on_light
-                refusal = _in_definition_on_screen if is_to_blame else _in_shape
-                try:
-                    screen_pace = await self._try_on(
-                        Screen(on_screen), version, pictures, refusal
-                    )
-                except LedFxError as refused:
-                    if is_new_shape or not on_light:
-                        raise
-                    screen_problem = refused.told
-                else:
-                    pace = pace if on_light else screen_pace
-        self.get_or_raise(draft.id)
-        return _Trial(sent.description, version, pace, screen_problem)
+        if virtual_id is not None and outcome.moves:
+            refusal = _in_definition if is_new else _on_this_light
+            pace = await self._try_on_light(virtual_id, version, with_its_own, refusal)
+        elif is_new and (on_light or outcome.is_shown_so):
+            pace = await self._try_where_it_is(draft, version, with_its_own)
+        is_tried_on_screen = outcome.is_new_shape or (
+            is_new and not outcome.is_shown_so
+        )
+        if outcome.on_screen is not None and is_tried_on_screen:
+            is_to_blame = is_new and not on_light
+            refusal = _in_definition_on_screen if is_to_blame else _in_shape
+            try:
+                screen_pace = await self._try_on(
+                    Screen(outcome.on_screen), version, with_its_own, refusal
+                )
+            except LedFxError as refused:
+                if outcome.is_new_shape or not on_light:
+                    raise
+                screen_problem = refused.told
+            else:
+                pace = pace if on_light else screen_pace
+        return _Trial(sent.description, version, pace, pictures, screen_problem)
 
-    async def _try_where_it_is(self, draft: Draft, version: Version) -> Pace | None:
-        """Try version out where the draft is now. Without a light or a shape, nothing
-        can be measured."""
-        if draft.virtual_id is None and draft.frames is None:
-            return None
+    async def _try_where_it_is(
+        self, draft: Draft, version: Version, pictures: Pictures
+    ) -> Pace | None:
+        """Try version out where the draft is drawn now. None when it is taken from
+        there meanwhile."""
+        with self._between_frames(draft):
+            effect = draft.effect  # not one that is still in a long frame
         try:
             return await self._ledfx.loop.run_in_executor(
-                None, draft.effect.try_out, version
+                None, effect.try_out, version, pictures
             )
         except (NodeFailed, TooHeavy) as error:
             refusal = (
