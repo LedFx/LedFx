@@ -142,6 +142,34 @@ test('one press makes a soft warm light for when the sound stops', async ({ page
 	await request.patch('/api/v2/config', { data: { silence_scene: { action: { type: 'dark' } } } });
 });
 
+test('a scene that somebody chooses while the warm light is made stays', async ({
+	page,
+	request
+}) => {
+	const scene = await addScene(request, 'Quiet', DESK, 'single_color');
+	const before = (await read(request, '/api/v2/scenes')).length;
+	await page.goto('/#/audio');
+	const make = page.getByRole('button', { name: 'Make a warm light' });
+	const what = page
+		.getByRole('region', { name: 'When the sound stops' })
+		.getByRole('combobox', { name: 'Scene', exact: true });
+	await page.route('**/api/v2/scenes', async (route) => {
+		if (route.request().method() !== 'POST') return route.fallback();
+		const action = { type: 'scene', scene_id: scene };
+		const data = { silence_scene: { enabled: true, action } };
+		expect(await request.patch('/api/v2/config', { data })).toBeOK();
+		await expect(what).toContainText('Quiet');
+		await route.continue();
+	});
+	await make.click();
+	await expect(page.getByText('Somebody chose a scene meanwhile')).toBeVisible();
+	await expect(what).toContainText('Quiet');
+	expect(await read(request, '/api/v2/scenes')).toHaveLength(before);
+	await removeScene(request, scene);
+	await request.patch('/api/v2/config', { data: { silence_scene: { action: { type: 'dark' } } } });
+	await request.delete(`/api/v2/virtuals/${DESK}/effect`);
+});
+
 test('change how the sound is split', async ({ page, request }) => {
 	await page.goto('/#/audio');
 	const form = page.getByRole('region', { name: 'How the sound is split' });

@@ -42,11 +42,13 @@
 	const submission = new Submission();
 	/** Until it has faded. What is removed can take this with it before that. */
 	let isUp = false;
+	/** What had the focus may go only when LedFx has done it, after the dialog. */
+	let isConfirmed = false;
 	$effect(() => {
 		if (open) isUp = true;
 	});
 	onDestroy(() => {
-		if (isUp) onclosed();
+		if (isUp || isConfirmed) onclosed();
 	});
 </script>
 
@@ -74,7 +76,10 @@
 				{variant}
 				size="lg"
 				disabled={submission.busy || !canConfirm}
-				onclick={async () => (open = !(await submission.run(confirm)))}
+				onclick={async () => {
+					isConfirmed = await submission.run(confirm);
+					open = !isConfirmed;
+				}}
 			>
 				{action}
 			</Button>

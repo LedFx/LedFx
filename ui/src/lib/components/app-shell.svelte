@@ -41,6 +41,13 @@
 	]);
 
 	const connected = $derived(ledfx.status === 'ready');
+
+	const saysOff = $derived(connected && ledfx.lightsOff);
+	let offLine = $state<HTMLElement>();
+	// Its button goes with the line, also when somebody switches the lights on elsewhere.
+	$effect.pre(() => {
+		if (!saysOff && offLine?.contains(document.activeElement)) void keepFocus();
+	});
 	const isCurrent = (covers: readonly string[]) => covers.includes(router.current.name);
 </script>
 
@@ -120,12 +127,14 @@
 			{/if}
 		</div>
 		<div role="status" class="contents">
-			{#if connected && ledfx.lightsOff}
-				<div class="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 bg-muted banner">
+			{#if saysOff}
+				<div
+					bind:this={offLine}
+					class="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 bg-muted banner"
+				>
 					<!-- The previews go on: they show what runs, not what is lit. -->
-					<p>{m.lights_off_now()}</p>
-					<!-- It goes with the line. -->
-					<LightsOffButton size="sm" ondone={() => void keepFocus()} />
+					<p>{ledfx.paused ? m.lights_off_only() : m.lights_off_now()}</p>
+					<LightsOffButton size="sm" />
 				</div>
 			{/if}
 		</div>

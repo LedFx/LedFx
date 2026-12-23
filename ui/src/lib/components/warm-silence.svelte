@@ -29,6 +29,13 @@
 				made = { scene_id: await ledfx.api.addSceneOf(name, lights, WARM_LIGHT), name };
 			}
 			const { scene_id, name } = made;
+			if (hasScene) {
+				// Somebody chose one meanwhile, and it stays.
+				made = undefined;
+				await ledfx.api.removeScene(scene_id);
+				toast.info(m.warm_silence_chosen());
+				return;
+			}
 			const action = { type: 'scene', scene_id };
 			await ledfx.api.updateConfig({ silence_scene: { enabled: true, action } });
 			made = undefined;

@@ -391,6 +391,7 @@
 	"effect_editor_interrupted": "LedFx stopped in the middle of it. Try again.",
 	"effect_editor_light_about": "The light it is on now goes back to its own effect.",
 	"effect_editor_light_action": "Try it there",
+	"effect_editor_light_only": "It goes back to its own effect when you leave this page.",
 	"effect_editor_light_title": "Try it on another light",
 	"effect_editor_newer": "“{name}” was changed elsewhere meanwhile. Saving takes the place of that version.",
 	"effect_editor_newer_shown": "“{name}” was changed elsewhere. This is the new version.",
@@ -903,6 +904,7 @@
 	"lights_off_cant": "The lights can’t go off",
 	"lights_off_cant_undo": "The lights can’t come on",
 	"lights_off_now": "Your lights are off. What runs on them goes on, as the previews show.",
+	"lights_off_only": "Your lights are off.",
 	"lights_off_undo": "Lights on",
 	"lights_on": [
 		{
@@ -1563,6 +1565,7 @@
 	"venues_page_none_about": "Make a set of pads for the lights that you want to colour together.",
 	"venues_page_yours": "Your sets of pads",
 	"warm_silence_about": "Or a soft warm light, instead of the dark?",
+	"warm_silence_chosen": "Somebody chose a scene meanwhile, so that one stays.",
 	"warm_silence_done": "When the sound stops, your lights turn soft and warm",
 	"warm_silence_done_about": "It is the scene “{name}”, which you can change like any other.",
 	"warm_silence_failed": "The warm light couldn’t be made",

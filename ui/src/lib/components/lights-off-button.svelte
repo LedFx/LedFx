@@ -7,11 +7,7 @@
 	import { attempt } from '$lib/state/attempt';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
 
-	interface Props {
-		size?: ButtonProps['size'];
-		ondone?: () => void;
-	}
-	let { size = 'lg', ondone }: Props = $props();
+	let { size = 'lg' }: Pick<ButtonProps, 'size'> = $props();
 	const ledfx = useLedFx();
 
 	let busy = $state(false);
@@ -19,9 +15,8 @@
 		const off = !ledfx.lightsOff;
 		busy = true;
 		const failure = off ? m.lights_off_cant() : m.lights_off_cant_undo();
-		const done = await attempt(failure, () => ledfx.api.setLightsOff(off));
+		await attempt(failure, () => ledfx.api.setLightsOff(off));
 		busy = false;
-		if (done) ondone?.();
 	}
 </script>
 
