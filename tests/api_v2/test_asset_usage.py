@@ -7,7 +7,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from ledfx.configuration.fields import PlaylistIdStr, VirtualIdStr
+from ledfx.configuration.fields import PlaylistId, VirtualId
 from ledfx.configuration.models import Playlist, Preset, Scene
 from ledfx.effect_builder.description import read_description
 from ledfx.scenes import SceneManager
@@ -58,7 +58,7 @@ def scene(name: str, image: str = "Wallpaper", shows: str | None = None) -> Scen
 async def test_what_uses_a_picture(v2_client: Client) -> None:
     core = core_of(v2_client)
     core.virtuals.set_effect(
-        VirtualIdStr("mirror"), "gifplayer", cfg({"image_location": LED})
+        VirtualId("mirror"), "gifplayer", cfg({"image_location": LED})
     )
     core.config.scenes.update(
         {
@@ -76,7 +76,7 @@ async def test_what_uses_a_picture(v2_client: Client) -> None:
     )
     for playlist_id, image in (("ply_0000000001", LED), ("ply_0000000002", None)):
         core.config.playlists[playlist_id] = Playlist(
-            id=PlaylistIdStr(playlist_id), name=playlist_id, items=[], image=image
+            id=PlaylistId(playlist_id), name=playlist_id, items=[], image=image
         )
 
     assert await usage_of(v2_client, LED) == {
@@ -102,8 +102,8 @@ async def test_what_uses_a_picture_of_a_saved_effect(v2_client: Client) -> None:
     dials = [{"id": "logo", "node": "b", "param": "image"}]
     definition = {"version": 1, "nodes": nodes, "output": "a", "dials": dials}
     effect_id = core.saved_effects.create("Logo", read_description(definition)).id
-    core.virtuals.set_effect(VirtualIdStr("mirror"), effect_id, cfg({"logo": LED}))
-    core.virtuals.set_effect(VirtualIdStr("dj bird"), effect_id, cfg({}))
+    core.virtuals.set_effect(VirtualId("mirror"), effect_id, cfg({"logo": LED}))
+    core.virtuals.set_effect(VirtualId("dj bird"), effect_id, cfg({}))
     core.config.user_presets[effect_id] = {
         "other": Preset(name="Other", config={"logo": "other.png"})
     }

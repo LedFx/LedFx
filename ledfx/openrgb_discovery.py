@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING, Literal
 from openrgb.orgb import Device as ServerDevice
 from typing_extensions import TypedDict
 
-from ledfx.configuration.fields import DeviceIdStr
+from ledfx.configuration.fields import DeviceId
 from ledfx.devices.addresses import Host, address_text
 from ledfx.devices.addresses import look_up as look_up_host
 from ledfx.devices.openrgb import PROTOCOL_VERSION, OpenRGB, has_direct_mode
@@ -92,7 +92,7 @@ class FoundOpenRGB:
     address: Host
     config: OpenRGBConfigToAdd
     # The device LedFx had for it when it was found.
-    device_id: DeviceIdStr | None
+    device_id: DeviceId | None
 
 
 # Where OpenRGB listens on LedFx's own computer. LedFx looks nowhere else by

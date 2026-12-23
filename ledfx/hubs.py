@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from ipaddress import IPv4Address
 from typing import TYPE_CHECKING
 
-from ledfx.configuration.fields import DeviceIdStr
+from ledfx.configuration.fields import DeviceId
 from ledfx.configuration.hubs import HUB_NAMES
 from ledfx.configuration.models import HubEntry, HubLogin, HubType
 from ledfx.devices import Device
@@ -282,7 +282,7 @@ class HubManager:
         for device_id in behind:
             # One can have gone with the one before it.
             if device_id in self.device_ids_behind(hub_id):
-                self._ledfx.virtuals.remove_device(DeviceIdStr(device_id))
+                self._ledfx.virtuals.remove_device(DeviceId(device_id))
         self._ledfx.config_store.drop_unused_hubs([hub_id])
         self._tell()
 

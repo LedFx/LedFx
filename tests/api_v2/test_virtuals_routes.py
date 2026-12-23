@@ -6,7 +6,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from ledfx.configuration.fields import VirtualIdStr
+from ledfx.configuration.fields import VirtualId
 from ledfx.configuration.models import EffectEntry, Scene, replace_model
 from ledfx.ids import IdKind, is_id
 from ledfx.scenes import SceneManager
@@ -31,7 +31,7 @@ from tests.test_utilities.virtuals_core import (
 )
 
 # A virtual whose name was cut in the middle of an emoji.
-CUT = VirtualIdStr("vrt_ha1f000000")
+CUT = VirtualId("vrt_ha1f000000")
 
 
 @pytest.fixture
@@ -233,7 +233,7 @@ async def test_patch_changes_only_what_is_sent(v2_client: Client) -> None:
     body = await resp.json()
     assert body["config"]["max_brightness"] == 0.5
     assert body["config"]["name"] == "dj bird"
-    entry = core_of(v2_client).virtuals.get_or_raise(VirtualIdStr(IDS.bird)).entry
+    entry = core_of(v2_client).virtuals.get_or_raise(VirtualId(IDS.bird)).entry
     assert entry.config.max_brightness == 0.5
 
 
@@ -241,7 +241,7 @@ async def test_complex_segments_is_not_in_v2(v2_client: Client) -> None:
     """LedFx chooses that way itself. v1 still shows the setting, so a change
     through v2 keeps what is stored."""
     virtuals = core_of(v2_client).virtuals
-    bird = virtuals.get_or_raise(VirtualIdStr(IDS.bird))
+    bird = virtuals.get_or_raise(VirtualId(IDS.bird))
     virtuals.set_config(
         bird.id, bird.config.model_copy(update={"complex_segments": True})
     )
@@ -364,7 +364,7 @@ async def test_patch_accepts_a_gap_segment_beyond_any_range(v2_client: Client) -
     assert resp.status == 200
     expected = [{"device_id": "gap", "start": 0, "end": 500, "invert": False}]
     assert (await resp.json())["segments"] == expected
-    virtual = core_of(v2_client).virtuals.get_or_raise(VirtualIdStr(IDS.bird))
+    virtual = core_of(v2_client).virtuals.get_or_raise(VirtualId(IDS.bird))
     assert virtual.segments == [["gap", 0, 500, False]]
     assert virtual.entry is not None
     assert virtual.entry.segments == [["gap", 0, 500, False]]
@@ -420,7 +420,7 @@ async def test_every_saving_route_answers_safe_mode_first(
 
 
 async def test_a_refused_patch_keeps_a_config_v1_stored(v2_client: Client) -> None:
-    virtual = core_of(v2_client).virtuals.get_or_raise(VirtualIdStr(IDS.empty))
+    virtual = core_of(v2_client).virtuals.get_or_raise(VirtualId(IDS.empty))
     virtual._config = replace_model(virtual.config, rows=1, rotate=2)
     assert virtual.entry is not None
     virtual.entry.config = virtual._config
@@ -477,7 +477,7 @@ async def test_a_rule_has_one_error_shape(
 async def test_fewer_rows_under_a_stored_rotate_blames_rows(
     v2_client: Client,
 ) -> None:
-    virtual = core_of(v2_client).virtuals.get_or_raise(VirtualIdStr(IDS.bird))
+    virtual = core_of(v2_client).virtuals.get_or_raise(VirtualId(IDS.bird))
     virtual._config = replace_model(virtual.config, rows=2, rotate=2)
     resp = await v2_client.patch(BIRD, json={"config": {"rows": 1}})
     body = await expect_problem(resp, 422, "validation")
@@ -502,7 +502,7 @@ async def test_null_for_a_setting_is_422_and_changes_nothing(
 async def test_a_stored_setting_beyond_the_bounds_does_not_block_a_patch(
     v2_client: Client,
 ) -> None:
-    virtual = core_of(v2_client).virtuals.get_or_raise(VirtualIdStr(IDS.bird))
+    virtual = core_of(v2_client).virtuals.get_or_raise(VirtualId(IDS.bird))
     virtual._config = replace_model(virtual.config, grouping=5000)  # v2 max 4096
     resp = await v2_client.patch(BIRD, json={"config": {"name": "Bird"}})
     assert resp.status == 200, await resp.text()
@@ -530,7 +530,7 @@ async def test_a_stored_setting_of_the_wrong_type_is_still_a_409(
     v2_client: Client,
 ) -> None:
     core = core_of(v2_client)
-    virtual = core.virtuals.get_or_raise(VirtualIdStr(IDS.bird))
+    virtual = core.virtuals.get_or_raise(VirtualId(IDS.bird))
     stored = {**virtual.config.model_dump(), "grouping": "x"}
     virtual._config = virtual.config.model_construct(**stored)
     resp = await v2_client.patch(BIRD, json={"config": {"name": "Bird"}})
@@ -543,7 +543,7 @@ async def test_a_patch_checks_the_bounds_of_the_fields_it_sets(
     v2_client: Client,
 ) -> None:
     core = core_of(v2_client)
-    virtual = core.virtuals.get_or_raise(VirtualIdStr(IDS.bird))
+    virtual = core.virtuals.get_or_raise(VirtualId(IDS.bird))
     virtual._config = replace_model(virtual.config, grouping=5000)
     before = core.config.model_dump()
     resp = await v2_client.patch(BIRD, json={"config": {"grouping": 6000}})
@@ -559,7 +559,7 @@ async def test_a_stored_rotate_on_one_row_does_not_block_a_patch(
 ) -> None:
     """v1 create can store rows 1 with rotate 2; v2 only refuses a PATCH that
     changes rotate or rows into that state."""
-    virtual = core_of(v2_client).virtuals.get_or_raise(VirtualIdStr(IDS.empty))
+    virtual = core_of(v2_client).virtuals.get_or_raise(VirtualId(IDS.empty))
     virtual._config = replace_model(virtual.config, rows=1, rotate=2)
     assert virtual.entry is not None
     virtual.entry.config = virtual._config
@@ -653,7 +653,7 @@ MIRROR_PATCH = {
 
 
 def _snapshot(core: MagicMock) -> tuple[object, ...]:
-    virtual = core.virtuals.get_or_raise(VirtualIdStr(IDS.mirror))
+    virtual = core.virtuals.get_or_raise(VirtualId(IDS.mirror))
     return (
         virtual.config,
         list(virtual.segments),
@@ -678,7 +678,7 @@ async def test_activating_over_a_stale_stored_config_is_a_clean_409(
     v2_client: Client,
 ) -> None:
     core = core_of(v2_client)
-    virtual = core.virtuals.get_or_raise(VirtualIdStr(IDS.bird))
+    virtual = core.virtuals.get_or_raise(VirtualId(IDS.bird))
     assert virtual.entry is not None
     virtual.entry.last_effect = "rainbow"
     virtual.entry.effects["rainbow"] = EffectEntry(
@@ -870,8 +870,8 @@ async def test_a_duplicate_of_a_devices_virtual_is_the_users(
         {"name": "S", "virtuals": {IDS.matrix: {}}}
     )
     add_venue(core, "ven_stage00000", "Stage", 1, 1)
-    core.venues.add_virtual("ven_stage00000", VirtualIdStr(IDS.matrix))
-    core.virtuals.set_dmx_paused(VirtualIdStr(IDS.matrix), True)
+    core.venues.add_virtual("ven_stage00000", VirtualId(IDS.matrix))
+    core.virtuals.set_dmx_paused(VirtualId(IDS.matrix), True)
 
     copy = await _duplicate(v2_client, f"{V}/{IDS.matrix}", "Matrix 2")
 

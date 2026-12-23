@@ -12,7 +12,7 @@ from ledfx.color import (
     LEDFX_GRADIENT_IDS,
     LEDFX_GRADIENTS,
 )
-from ledfx.configuration.fields import VirtualIdStr
+from ledfx.configuration.fields import VirtualId
 from ledfx.configuration.models import Preset, Scene
 from ledfx.scenes import SceneManager
 from tests.api_v2.virtuals_client import Client, core_of, expect_problem
@@ -176,7 +176,7 @@ async def test_an_entry_in_use(v2_client: Client) -> None:
     core.config.user_gradients.update(saved_gradients({"Dawn": DAWN}))
     (dawn,) = core.config.user_gradients
     bird = core.virtuals.set_effect(
-        VirtualIdStr("dj bird"), "gradient", cfg({"gradient": dawn})
+        VirtualId("dj bird"), "gradient", cfg({"gradient": dawn})
     )
     resp = await v2_client.delete(f"{GRADIENTS}/{dawn}")
     problem = await expect_problem(resp, 409, "conflict")
@@ -218,7 +218,7 @@ async def test_what_uses_an_entry(v2_client: Client) -> None:
             "melt": {"soft": Preset(name="Soft too", config=linked)},
         }
     )
-    core.virtuals.set_effect(VirtualIdStr("mirror"), "gradient", cfg(linked))
+    core.virtuals.set_effect(VirtualId("mirror"), "gradient", cfg(linked))
     shown = {
         path: await (await v2_client.get(f"{path}/usage")).json()
         for path in (f"{GRADIENTS}/{dawn}", f"{COLORS}/{RED}")
@@ -254,7 +254,7 @@ async def test_what_uses_an_entry(v2_client: Client) -> None:
 async def test_a_built_in_has_users_too(v2_client: Client) -> None:
     rainbow = LEDFX_GRADIENT_IDS["Rainbow"]
     core_of(v2_client).virtuals.set_effect(
-        VirtualIdStr("dj bird"), "gradient", cfg({"gradient": rainbow})
+        VirtualId("dj bird"), "gradient", cfg({"gradient": rainbow})
     )
     usage = await (await v2_client.get(f"{GRADIENTS}/{rainbow}/usage")).json()
     assert usage["virtual_ids"] == ["dj bird"]

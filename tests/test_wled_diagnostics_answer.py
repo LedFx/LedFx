@@ -6,11 +6,11 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from ledfx.configuration.fields import VirtualIdStr
+from ledfx.configuration.fields import VirtualId
 from ledfx.effects.utils.logsec_helper import LogSecHelper
 from tests.test_utilities.virtuals_core import cfg, running_core
 
-STRIP = VirtualIdStr("dj bird")
+STRIP = VirtualId("dj bird")
 
 
 @pytest.fixture

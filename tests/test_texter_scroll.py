@@ -5,13 +5,13 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from ledfx.configuration.fields import VirtualIdStr
+from ledfx.configuration.fields import VirtualId
 from ledfx.effects.texter2d import Texter2d
 from ledfx.effects.utils.words import reads_right_to_left
 from ledfx.events import EffectCycleCompleteEvent
 from tests.test_utilities.virtuals_core import cfg, running_core
 
-MATRIX = VirtualIdStr("matrix")
+MATRIX = VirtualId("matrix")
 LEFT_TO_RIGHT = {"scroll_direction": "Left to Right"}
 
 

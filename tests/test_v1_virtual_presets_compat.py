@@ -11,7 +11,7 @@ from aiohttp.test_utils import TestClient, TestServer
 
 import ledfx.api.virtual_presets as presets_module
 from ledfx.api.virtual_presets import VirtualPresetsEndpoint
-from ledfx.configuration.fields import VirtualIdStr
+from ledfx.configuration.fields import VirtualId
 from tests.test_utilities.virtuals_core import enter_safe_mode, running_core
 from tests.v1_golden.harness import build_app
 
@@ -28,7 +28,7 @@ def client(ledfx: MagicMock) -> TestClient[web.Request, web.Application]:
 
 
 def running(ledfx: MagicMock, virtual_id: str) -> str | None:
-    effect = ledfx.virtuals.get_or_raise(VirtualIdStr(virtual_id)).active_effect
+    effect = ledfx.virtuals.get_or_raise(VirtualId(virtual_id)).active_effect
     return effect.type if effect else None
 
 
@@ -44,7 +44,7 @@ async def test_a_refusing_virtual_leaks_no_effect(ledfx: MagicMock) -> None:
 
 async def test_safe_mode_changes_nothing(ledfx: MagicMock) -> None:
     ledfx.virtuals.set_effect("dj bird", "rainbow", None)
-    entry = ledfx.virtuals.get_or_raise(VirtualIdStr("dj bird")).entry
+    entry = ledfx.virtuals.get_or_raise(VirtualId("dj bird")).entry
     assert entry is not None
     stored = entry.model_copy(deep=True)
     enter_safe_mode(ledfx)
@@ -75,9 +75,9 @@ async def test_apply_and_clear_use_the_manager(
         await http.delete("/api/virtuals/dj%20bird/presets")
 
     assert [c.args[:2] for c in set_effect.call_args_list] == [
-        (VirtualIdStr("dj bird"), "single_color")
+        (VirtualId("dj bird"), "single_color")
     ]
-    assert [c.args for c in clear_effect.call_args_list] == [(VirtualIdStr("dj bird"),)]
+    assert [c.args for c in clear_effect.call_args_list] == [(VirtualId("dj bird"),)]
 
 
 def test_source_has_no_direct_effect_calls() -> None:

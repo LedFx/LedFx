@@ -11,7 +11,7 @@ from unittest.mock import MagicMock
 import pytest
 
 from ledfx.api.v2.models.virtuals import current_effect
-from ledfx.configuration.fields import VirtualIdStr
+from ledfx.configuration.fields import VirtualId
 from ledfx.effects import Effect
 from ledfx.scenes import SceneManager
 from ledfx.silence_scene import SilenceSceneController
@@ -19,8 +19,8 @@ from ledfx.temporary_effects import effect_to_bring_back
 from ledfx.virtuals import Virtual
 from tests.test_utilities.virtuals_core import cfg, running_core
 
-BIRD = VirtualIdStr("dj bird")
-MATRIX = VirtualIdStr("matrix")
+BIRD = VirtualId("dj bird")
+MATRIX = VirtualId("matrix")
 DRAWN = "#000000"
 STORED = "#123456"
 

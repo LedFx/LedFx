@@ -10,7 +10,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from ledfx.color import parse_color
-from ledfx.configuration.fields import DeviceIdStr
+from ledfx.configuration.fields import DeviceId
 from ledfx.configuration.models import PatternPart
 from ledfx.errors import Invalid, LedFxError, NotReady
 from ledfx.messages import Message
@@ -48,7 +48,7 @@ class DevicePatterns:
         self._shown: dict[str, _ShownPattern] = {}
 
     async def show(
-        self, device_id: DeviceIdStr, parts: Sequence[PatternPart], duration_s: float
+        self, device_id: DeviceId, parts: Sequence[PatternPart], duration_s: float
     ) -> None:
         """Show parts on a device for duration_s seconds, in place of the
         pattern it shows. Turns the device on. Raises NotReady when it is
@@ -74,7 +74,7 @@ class DevicePatterns:
             self._ledfx.loop.create_task(self._keep_sending(device, parts)),
         )
 
-    def end(self, device_id: DeviceIdStr, *, to_black: bool = False) -> None:
+    def end(self, device_id: DeviceId, *, to_black: bool = False) -> None:
         """Show again what runs on the device, or turn it off. Does nothing
         when it shows no pattern."""
         shown = self._shown.pop(device_id, None)

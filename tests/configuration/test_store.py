@@ -9,7 +9,7 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from ledfx.configuration.fields import SceneIdStr
+from ledfx.configuration.fields import SceneId
 from ledfx.configuration.migrations import CURRENT_SCHEMA_VERSION
 from ledfx.configuration.migrations.new_ids import computed_id
 from ledfx.configuration.migrations.report import MigrationReport
@@ -485,7 +485,7 @@ def test_things_keep_their_order(tmp_path: Path) -> None:
     path = _write(tmp_path, {"schema_version": CURRENT_SCHEMA_VERSION})
     store = ConfigStore.load(str(tmp_path))
     for scene_id, name in (("scn_z", "Bright"), ("scn_a", "Calm"), ("scn_m", "Dark")):
-        store.data.scenes[SceneIdStr(scene_id)] = Scene(name=name)
+        store.data.scenes[SceneId(scene_id)] = Scene(name=name)
     assert store.save_now()
     assert list(json.loads(path.read_text())["scenes"]) == ["scn_z", "scn_a", "scn_m"]
     again = ConfigStore.load(str(tmp_path))

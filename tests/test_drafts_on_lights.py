@@ -8,7 +8,7 @@ from unittest.mock import MagicMock
 import numpy as np
 import pytest
 
-from ledfx.configuration.fields import VirtualIdStr
+from ledfx.configuration.fields import VirtualId
 from ledfx.configuration.models import GlobalEffectUpdate, Segment, replace_model
 from ledfx.drafts import LightLost
 from ledfx.effect_builder.description import Description, read_description
@@ -27,10 +27,10 @@ from tests.test_utilities.virtuals_core import (
     temporary_effects_of,
 )
 
-BIRD = VirtualIdStr("dj bird")  # the whole strip
-MIRROR = VirtualIdStr("mirror")  # its first 10 pixels
-EMPTY = VirtualIdStr("empty")
-MATRIX = VirtualIdStr("matrix")
+BIRD = VirtualId("dj bird")  # the whole strip
+MIRROR = VirtualId("mirror")  # its first 10 pixels
+EMPTY = VirtualId("empty")
+MATRIX = VirtualId("matrix")
 RED = [255.0, 0.0, 0.0]
 GREEN = [0.0, 255.0, 0.0]
 # running_core stops the drawing thread from calling it: here a test asks for each
@@ -64,7 +64,7 @@ def _solid(color: str) -> Description:
 class _Light:
     """A light that shows a draft, and what its owner is told."""
 
-    def __init__(self, core: MagicMock, virtual_id: VirtualIdStr) -> None:
+    def __init__(self, core: MagicMock, virtual_id: VirtualId) -> None:
         self.virtual: Virtual = core.virtuals.get_or_raise(virtual_id)
         self.lost: list[LightLost] = []
         self.draft = BuiltEffect(core, {}, version_of(_solid("#ff0000"), core.palette))
@@ -75,7 +75,7 @@ class _Light:
         return self.virtual.draft is self.draft
 
 
-def _green(core: MagicMock, virtual_id: VirtualIdStr = BIRD) -> Effect:
+def _green(core: MagicMock, virtual_id: VirtualId = BIRD) -> Effect:
     """An effect of the light's own, which draws green with its first frame."""
     saved = core.saved_effects.entries()
     if not saved:
@@ -588,7 +588,7 @@ def test_what_the_draft_displaced_makes_way_again(core: MagicMock) -> None:
     """The draft leaves for a third light. The one it displaced is in the way of
     that too, and must not run beside it."""
     add_virtual(core, "start", "Start", [["strip", 0, 4, False]])
-    start = VirtualIdStr("start")
+    start = VirtualId("start")
     _green(core, MIRROR)
     light = _Light(core, BIRD)
     _green(core, start)
@@ -612,7 +612,7 @@ def test_a_light_without_pixels(core: MagicMock) -> None:
         _Light(core, EMPTY)
     assert not core.virtuals.get_or_raise(EMPTY).runs
     with pytest.raises(NotFound):
-        _Light(core, VirtualIdStr("nope"))
+        _Light(core, VirtualId("nope"))
 
 
 def test_a_light_that_loses_its_pixels(core: MagicMock) -> None:
@@ -624,7 +624,7 @@ def test_a_light_that_loses_its_pixels(core: MagicMock) -> None:
 
 def test_a_light_that_is_streamed_to(core: MagicMock) -> None:
     add_virtual(core, "part", "Part", [["matrix", 0, 9, False]])
-    _green(core, VirtualIdStr("part"))
+    _green(core, VirtualId("part"))
     with pytest.raises(Conflict, match="streamed to"):
         _Light(core, MATRIX)
 
@@ -714,7 +714,7 @@ def test_a_device_that_is_set_up_anew(core: MagicMock, pixel_count: int) -> None
 def test_a_smaller_device_pushes_it_onto_another_light(core: MagicMock) -> None:
     add_virtual(core, "end", "End", [["strip", 40, 49, False]])
     _green(core, MIRROR)
-    light = _Light(core, VirtualIdStr("end"))
+    light = _Light(core, VirtualId("end"))
     _device(core).pixel_count = 10
     core.virtuals.fit_to_device("strip")
     assert light.lost == [LightLost.OTHER_LIGHT]

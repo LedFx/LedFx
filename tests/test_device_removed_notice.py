@@ -7,11 +7,11 @@ from unittest.mock import MagicMock
 import pytest
 
 from ledfx.api.v2.resource_notices import event_types_about, notices_of
-from ledfx.configuration.fields import DeviceIdStr
+from ledfx.configuration.fields import DeviceId
 from ledfx.events import Event, Resource
 from tests.test_utilities.device_core import core_on_a_fake_network
 
-STRIP = DeviceIdStr("strip")
+STRIP = DeviceId("strip")
 
 
 @pytest.fixture

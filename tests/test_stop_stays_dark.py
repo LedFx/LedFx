@@ -14,7 +14,7 @@ import pytest
 from numpy.typing import NDArray
 
 from ledfx.api.virtual_effects import EffectsEndpoint
-from ledfx.configuration.fields import VirtualIdStr
+from ledfx.configuration.fields import VirtualId
 from ledfx.configuration.plugin import PluginConfig
 from ledfx.core import LedFxCore
 from ledfx.devices.dummy import NoOutput
@@ -30,7 +30,7 @@ from tests.test_utilities.mqtt_message import mqtt_message
 from tests.test_utilities.virtuals_core import cfg
 from tests.v1_golden.harness import build_app, replay
 
-STRIP = VirtualIdStr("strip")
+STRIP = VirtualId("strip")
 RED = {"action": "activate", "type": "single_color", "config": {"color": "#ff0000"}}
 DEFAULTS: dict[str, object] = {}
 RAINBOW = {"action": "activate", "type": "rainbow", "config": DEFAULTS}

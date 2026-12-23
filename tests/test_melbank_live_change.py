@@ -9,7 +9,7 @@ import aubio
 import numpy as np
 import pytest
 
-from ledfx.configuration.fields import VirtualIdStr
+from ledfx.configuration.fields import VirtualId
 from ledfx.configuration.models import MelbanksConfig, replace_model
 from ledfx.configuration.plugin import PluginConfig
 from ledfx.effects.audio import (
@@ -22,7 +22,7 @@ from ledfx.effects.melbank import FFT_SIZE, MIC_RATE
 from tests.test_utilities.audio_core import keep_config
 from tests.test_utilities.virtuals_core import running_core
 
-BIRD = VirtualIdStr("dj bird")  # all of the strip (seed_standard)
+BIRD = VirtualId("dj bird")  # all of the strip (seed_standard)
 HOP = MIC_RATE // 60
 
 

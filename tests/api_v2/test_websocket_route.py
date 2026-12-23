@@ -9,7 +9,7 @@ from aiohttp import WSServerHandshakeError, web
 from aiohttp.test_utils import TestClient
 
 from ledfx.api.v2.core.live import LiveMessages, discover_live_routers
-from ledfx.configuration.fields import VirtualIdStr
+from ledfx.configuration.fields import VirtualId
 from ledfx.events import (
     AudioDeviceListChangedEvent,
     BaseConfigUpdateEvent,
@@ -109,7 +109,7 @@ async def test_a_subscriber_hears_which_resources_change(
     v2_ledfx.events.fire_event(VirtualPauseEvent("strip", True))
     v2_ledfx.events.fire_event(VirtualPauseEvent("strip", False))
     v2_ledfx.events.fire_event(ResourceChangedEvent(Resource.PRESET, "single_color"))
-    v2_ledfx.events.fire_event(VirtualRemovedEvent(VirtualIdStr("old")))
+    v2_ledfx.events.fire_event(VirtualRemovedEvent(VirtualId("old")))
     v2_ledfx.events.fire_event(AudioDeviceListChangedEvent())
 
     # All fired before the writer ran, so they come together, each once.

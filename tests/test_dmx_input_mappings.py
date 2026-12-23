@@ -14,7 +14,7 @@ from ledfx.api.integration_dmx_input import DMXInputEndpoint
 from ledfx.api.integration_dmx_input_pause import DMXInputPauseEndpoint
 from ledfx.api.venue_pause import VenuePauseEndpoint
 from ledfx.api.virtual_dmx_pause import VirtualDMXPauseEndpoint
-from ledfx.configuration.fields import VirtualIdStr
+from ledfx.configuration.fields import VirtualId
 from ledfx.configuration.models import IntegrationEntry
 from ledfx.errors import SafeMode
 from ledfx.events import Resource, ResourceChangedEvent
@@ -78,7 +78,7 @@ def core(monkeypatch: pytest.MonkeyPatch, clock: Clock) -> Iterator[MagicMock]:
     for core in running_core(monkeypatch):
         core.venues = VenueManager(core)
         add_venue(core, "stage", "Stage", 1, 2)
-        core.venues.add_virtual("stage", VirtualIdStr("dj bird"))
+        core.venues.add_virtual("stage", VirtualId("dj bird"))
         yield core
 
 
@@ -152,7 +152,7 @@ def test_a_virtual_that_leaves_the_venue_loses_its_wash(core: MagicMock) -> None
     integration = listening(core, on_the_venue)
     send(integration, RED)
     assert wash_of(bird(core)) == [255, 0, 0]
-    core.venues.update("stage", virtual_ids=[VirtualIdStr("matrix")])
+    core.venues.update("stage", virtual_ids=[VirtualId("matrix")])
     integration._process()
     assert wash_of(bird(core)) is None
     assert wash_of(core.virtuals.get("matrix")) == [255, 0, 0]
@@ -358,7 +358,7 @@ def test_a_pause_lets_go_of_the_lights_until_it_ends(
 def test_a_paused_virtual_does_not_show_the_pad_that_dmx_presses(
     core: MagicMock,
 ) -> None:
-    core.venues.add_virtual("stage", VirtualIdStr("matrix"))
+    core.venues.add_virtual("stage", VirtualId("matrix"))
     core.virtuals.set_dmx_paused("dj bird", True)
     integration = listening(core, BUTTON)
     send(integration, RED)
@@ -373,7 +373,7 @@ def test_a_change_to_the_venue_does_not_light_a_paused_virtual(
     core.virtuals.set_dmx_paused("dj bird", True)
     integration = listening(core, BUTTON)
     send(integration, RED)
-    core.venues.add_virtual("stage", VirtualIdStr("matrix"))
+    core.venues.add_virtual("stage", VirtualId("matrix"))
     send(integration, RED)
     assert core.virtuals.get("matrix").color_override is not None
     assert bird(core).color_override is None

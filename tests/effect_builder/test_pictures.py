@@ -18,7 +18,7 @@ from PIL import Image as PilImage
 from pydantic import ValidationError, create_model
 
 from ledfx import assets
-from ledfx.configuration.fields import X_PICTURE, VirtualIdStr
+from ledfx.configuration.fields import X_PICTURE, VirtualId
 from ledfx.effect_builder import pictures
 from ledfx.effect_builder.description import DescriptionRefused, read_description
 from ledfx.effect_builder.dials import dial_fields
@@ -436,13 +436,13 @@ def _version(core: MagicMock, *srcs: str) -> Version:
 
 def _run(core: MagicMock, version: Version, light: str = "matrix") -> BuiltEffect:
     effect = BuiltEffect(core, {}, version)
-    virtual: Virtual = core.virtuals.get_or_raise(VirtualIdStr(light))
+    virtual: Virtual = core.virtuals.get_or_raise(VirtualId(light))
     virtual.set_effect(effect, transition=False)
     return effect
 
 
 def _frame(core: MagicMock, light: str = "matrix") -> NDArray[np.floating]:
-    virtual: Virtual = core.virtuals.get_or_raise(VirtualIdStr(light))
+    virtual: Virtual = core.virtuals.get_or_raise(VirtualId(light))
     with virtual.lock:
         frame = virtual.assemble_frame()
     assert frame is not None

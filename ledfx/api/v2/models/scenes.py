@@ -28,7 +28,7 @@ from ledfx.api.v2.models.virtuals import (
     VirtualIds,
     VirtualNotSet,
 )
-from ledfx.configuration.fields import VirtualIdStr
+from ledfx.configuration.fields import VirtualId
 from ledfx.configuration.models import Scene as StoredScene
 from ledfx.configuration.models import SceneVirtual
 from ledfx.errors import Invalid, NotFound, UnknownId
@@ -50,7 +50,7 @@ EntryName = Annotated[str, Field(max_length=MAX_TEXT)]
 # Not VirtualIdParam: a stored entry can name a virtual that is gone, or have an
 # id that is too long for a path.
 EntryVirtualId = Annotated[
-    VirtualIdStr, Field(min_length=1, max_length=MAX_TEXT, description="A virtual's id")
+    VirtualId, Field(min_length=1, max_length=MAX_TEXT, description="A virtual's id")
 ]
 
 
@@ -130,7 +130,7 @@ _SHOWN: WeakKeyDictionary[StartedEffect, SceneEffect] = WeakKeyDictionary()
 
 
 def _shown_entry(
-    virtual_id: VirtualIdStr,
+    virtual_id: VirtualId,
     entry: SceneVirtual,
     ledfx: "LedFxCore",
     started: StartedEffect | None = None,
@@ -175,7 +175,7 @@ def _shown_entry(
 
 
 def _with_effect(
-    virtual_id: VirtualIdStr,
+    virtual_id: VirtualId,
     effect_type: str,
     preset_id: str | None,
     settings: Mapping[str, object],
@@ -261,13 +261,13 @@ def _check_preset(
 
 def stored_entries(
     sent: list[SceneEffectBody | SceneSwitch],
-    current: Mapping[VirtualIdStr, SceneVirtual],
+    current: Mapping[VirtualId, SceneVirtual],
     ledfx: "LedFxCore",
-) -> dict[VirtualIdStr, SceneVirtual]:
+) -> dict[VirtualId, SceneVirtual]:
     """The entries of a request as they are stored, by virtual id. One that is
     as current shows it stays as it is stored. Invalid for a new one that cannot
     work, and for a second one for the same virtual."""
-    stored: dict[VirtualIdStr, SceneVirtual] = {}
+    stored: dict[VirtualId, SceneVirtual] = {}
     for index, entry in enumerate(sent):
         at = ("body", "virtuals", index)
         virtual_id = entry.virtual_id

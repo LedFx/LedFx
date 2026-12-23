@@ -18,7 +18,7 @@ from lifx_emulator.devices import EmulatedLifxDevice
 from lifx_emulator.factories import create_device
 from lifx_emulator.repositories import DeviceRepository
 
-from ledfx.configuration.fields import DeviceIdStr, VirtualIdStr
+from ledfx.configuration.fields import DeviceId, VirtualId
 from ledfx.devices import DeviceManager, MatrixShape
 from ledfx.devices.lifx import LifxDevice
 from ledfx.virtuals import Virtual, stored_pixel_counts
@@ -279,7 +279,7 @@ async def started_with(
     core.virtuals.create_from_config(core.config.virtuals)
     core.virtuals.add_missing_own_virtuals()
     try:
-        await settle(core.devices.get_or_raise(DeviceIdStr("tiles")))
+        await settle(core.devices.get_or_raise(DeviceId("tiles")))
         yield core
     finally:
         stop_virtuals(core)
@@ -295,7 +295,7 @@ async def until_lit(light: EmulatedLifxDevice, *colors: RGB) -> None:
 
 
 def virtual(core: MagicMock, virtual_id: str) -> Virtual:
-    return core.virtuals.get_or_raise(VirtualIdStr(virtual_id))
+    return core.virtuals.get_or_raise(VirtualId(virtual_id))
 
 
 @pytest.mark.parametrize(

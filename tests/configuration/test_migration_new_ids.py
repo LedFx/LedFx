@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from ledfx.configuration.fields import VirtualIdStr
+from ledfx.configuration.fields import VirtualId
 from ledfx.configuration.lenient import lenient_validate
 from ledfx.configuration.migrations.legacy import legacy_to_v1
 from ledfx.configuration.migrations.new_ids import (
@@ -1177,7 +1177,7 @@ def test_a_config_that_ledfx_2_2_1_wrote() -> None:
     assert radial.config["source_virtual"] == wall.id
 
     party = migrated.config.scenes[ids["scenes"]["party"]]
-    entry = party.virtuals[VirtualIdStr(virtuals["Desk Strip"].id)]
+    entry = party.virtuals[VirtualId(virtuals["Desk Strip"].id)]
     assert entry.preset == ids["user_presets"]["rainbow"]["slow-rainbow"]
     (evening,) = migrated.config.playlists.values()
     assert [item.scene_id for item in evening.items] == [

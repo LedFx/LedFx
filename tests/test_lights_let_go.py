@@ -11,7 +11,7 @@ import pytest
 from numpy.typing import NDArray
 from typing_extensions import override
 
-from ledfx.configuration.fields import DeviceIdStr, VirtualIdStr
+from ledfx.configuration.fields import DeviceId, VirtualId
 from ledfx.configuration.models import PatternPart
 from ledfx.devices import Device
 from ledfx.errors import Invalid
@@ -392,7 +392,7 @@ async def test_a_refused_test_pattern_closes_the_light_again(
 
     past_the_end = PatternPart(start=0, end=9, color="#ffffff")
     with pytest.raises(Invalid):
-        await ledfx.devices.show_pattern(DeviceIdStr("lamp"), [past_the_end], 5)
+        await ledfx.devices.show_pattern(DeviceId("lamp"), [past_the_end], 5)
 
     assert device.is_active() and not device._supervisor.wanted
 
@@ -409,11 +409,11 @@ async def test_a_refused_test_pattern_leaves_the_one_that_shows(
         return MagicMock()
 
     ledfx.loop.create_task.side_effect = not_sent
-    await ledfx.devices.show_pattern(DeviceIdStr("lamp"), [pattern], 5)
+    await ledfx.devices.show_pattern(DeviceId("lamp"), [pattern], 5)
 
     past_the_end = PatternPart(start=0, end=9, color="#ffffff")
     with pytest.raises(Invalid):
-        await ledfx.devices.show_pattern(DeviceIdStr("lamp"), [past_the_end], 5)
+        await ledfx.devices.show_pattern(DeviceId("lamp"), [past_the_end], 5)
 
     assert device.shows_pattern and device._supervisor.wanted
 
@@ -434,7 +434,7 @@ def test_a_virtual_stopped_meanwhile_leaves_the_light_closed(
     add_virtual(ledfx, "strip", "strip", [["lamp", 0, 3, False]], effect=SOLID)
     ledfx.devices.let_go()
 
-    ledfx.virtuals.set_active(VirtualIdStr("strip"), False)
+    ledfx.virtuals.set_active(VirtualId("strip"), False)
     ledfx.devices.take_back()
 
     assert not device.is_active() and not device._supervisor.wanted

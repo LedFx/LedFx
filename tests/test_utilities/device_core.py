@@ -13,7 +13,7 @@ import requests
 from icmplib import Host, SocketPermissionError
 
 from ledfx import finding
-from ledfx.configuration.fields import DeviceIdStr, VirtualIdStr
+from ledfx.configuration.fields import DeviceId, VirtualId
 from ledfx.devices import Device, DeviceManager
 from ledfx.virtuals import Virtual
 from tests.test_utilities.device_context import context_of_core
@@ -38,7 +38,7 @@ def real_devices(core: MagicMock) -> DeviceManager:
 def add_device(core: MagicMock, device_id: str, config: dict[str, object]) -> Device:
     """Add a UDP device when config has an address, else a dummy."""
     device = core.devices.create(
-        id=DeviceIdStr(device_id),
+        id=DeviceId(device_id),
         type="udp" if "ip_address" in config else "dummy",
         config={"name": device_id, **config},
         context=context_of_core(core),
@@ -61,7 +61,7 @@ def core_without_a_loop(
         stop_virtuals(core)
 
 
-ROOM = VirtualIdStr("room")
+ROOM = VirtualId("room")
 # "lamp" is the device that is missing.
 ROOM_SEGMENTS: list[list[object]] = [
     ["strip", 0, 4, False],

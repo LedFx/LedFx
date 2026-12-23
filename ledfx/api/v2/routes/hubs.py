@@ -13,7 +13,7 @@ from ledfx.api.v2.models.hubs import (
 from ledfx.api.v2.models.ids import HubIdParam
 from ledfx.api.v2.models.removal import Removal
 from ledfx.behind_hubs import what_is_behind
-from ledfx.configuration.fields import DeviceIdStr
+from ledfx.configuration.fields import DeviceId
 from ledfx.configuration.models import HubEntry
 from ledfx.core import LedFxCore
 from ledfx.devices.addresses import normalise_host
@@ -117,7 +117,7 @@ async def get_hub_removal(hub_id: HubIdParam, ledfx: LedFxDep) -> Removal:
     nothing. A hub without devices takes nothing with it.
     """
     ledfx.hubs.get_or_raise(hub_id)
-    behind = map(DeviceIdStr, ledfx.hubs.device_ids_behind(hub_id))
+    behind = map(DeviceId, ledfx.hubs.device_ids_behind(hub_id))
     removal = ledfx.virtuals.plan_removal_of_devices(behind)
     return Removal.of(removal, ledfx.virtuals.references_to(removal))
 

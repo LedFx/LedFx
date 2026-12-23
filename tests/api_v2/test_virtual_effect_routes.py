@@ -11,7 +11,7 @@ from ledfx.api.v2.core.partial import PatchValidationError
 from ledfx.api.v2.models.plugins import checked_config, registered_variant
 from ledfx.api.v2.routes import virtual_effect
 from ledfx.color import LEDFX_COLOR_IDS, LEDFX_GRADIENT_IDS
-from ledfx.configuration.fields import VirtualIdStr
+from ledfx.configuration.fields import VirtualId
 from ledfx.configuration.models import EffectEntry, Segment
 from ledfx.configuration.plugin import PluginConfig
 from ledfx.venues import VenueManager
@@ -73,7 +73,7 @@ async def test_put_starts_an_effect(v2_client: Client) -> None:
     assert body["type"] == "rainbow"
     assert body["config"]["speed"] == 2.0
     assert await (await v2_client.get(EFFECT)).json() == body
-    entry = core_of(v2_client).virtuals.get_or_raise(VirtualIdStr(IDS.bird)).entry
+    entry = core_of(v2_client).virtuals.get_or_raise(VirtualId(IDS.bird)).entry
     assert entry.effect.type == "rainbow"
 
 
@@ -102,7 +102,7 @@ async def test_put_refusals_are_conflicts(v2_client: Client) -> None:
     assert "no part on a device" in body["detail"]
     core = core_of(v2_client)
     core.virtuals.set_segments(
-        VirtualIdStr(IDS.bird),
+        VirtualId(IDS.bird),
         [Segment(IDS.strip, 0, 49, False), Segment(IDS.matrix_device, 0, 63, False)],
     )
     await _put(v2_client, {"type": "rainbow"})
@@ -115,7 +115,7 @@ async def test_put_refusals_are_conflicts(v2_client: Client) -> None:
 
 async def test_put_with_a_stale_stored_config_is_a_409(v2_client: Client) -> None:
     core = core_of(v2_client)
-    entry = core.virtuals.get_or_raise(VirtualIdStr(IDS.bird)).entry
+    entry = core.virtuals.get_or_raise(VirtualId(IDS.bird)).entry
     assert entry is not None
     entry.effects["rainbow"] = EffectEntry(type="rainbow", config={"speed": "x"})
     known = len(list(core.effects))
@@ -132,7 +132,7 @@ async def test_a_streamed_to_refusal_creates_no_effect(
 ) -> None:
     core = core_of(v2_client)
     core.virtuals.set_segments(
-        VirtualIdStr(IDS.bird),
+        VirtualId(IDS.bird),
         [Segment(IDS.strip, 0, 49, False), Segment(IDS.matrix_device, 0, 63, False)],
     )
     await _put(v2_client, {"type": "rainbow"})
@@ -168,7 +168,7 @@ async def test_patch_checks_against_the_running_type(
     """PATCH applies to the current type."""
     await _put(v2_client, {"type": "rainbow"})
     core = core_of(v2_client)
-    effect = core.virtuals.get_or_raise(VirtualIdStr(IDS.bird)).active_effect
+    effect = core.virtuals.get_or_raise(VirtualId(IDS.bird)).active_effect
     assert effect is not None
     stored, saved = effect.config, core.config.model_dump()
     core.config_store.request_save.reset_mock()
@@ -185,7 +185,7 @@ async def test_a_stored_text_with_half_an_emoji_does_not_block_a_patch(
 ) -> None:
     text = "Party \ud83d"
     core_of(v2_client).virtuals.set_effect(
-        VirtualIdStr(IDS.bird),
+        VirtualId(IDS.bird),
         "texter2d",
         PluginConfig.model_validate({"text": text}),
     )
@@ -202,7 +202,7 @@ async def test_a_stored_setting_beyond_the_bounds_does_not_block_a_patch(
     core = core_of(v2_client)
     long_text = "x" * 9000
     core.virtuals.set_effect(
-        VirtualIdStr(IDS.bird),
+        VirtualId(IDS.bird),
         "texter2d",
         PluginConfig.model_validate({"text": long_text}),
     )
@@ -234,7 +234,7 @@ async def test_patch_on_an_effect_swapped_after_the_check_is_a_conflict(
         stored: PluginConfig,
         sent: Mapping[str, object],
     ) -> dict[str, object]:
-        core.virtuals.set_effect(VirtualIdStr(IDS.bird), "single_color", None)
+        core.virtuals.set_effect(VirtualId(IDS.bird), "single_color", None)
         return check(variant, stored, sent)
 
     monkeypatch.setattr(virtual_effect, "checked_change", swap_then_check)
@@ -311,7 +311,7 @@ async def test_patch_for_a_type_means_the_effect_under_a_pad(
     core = core_of(v2_client)
     core.venues = VenueManager(core)
     add_venue(core, "ven_stage00000", "Stage", 1, 1)
-    core.venues.add_virtual("ven_stage00000", VirtualIdStr(IDS.bird))
+    core.venues.add_virtual("ven_stage00000", VirtualId(IDS.bird))
     core.venues.activate_override("ven_stage00000", 0)
     resp = await v2_client.patch(
         EFFECT, json={"type": "rainbow", "config": {"speed": 3.0}}
@@ -404,7 +404,7 @@ async def test_a_restart_keeps_a_paused_virtual_paused(
     resp = await v2_client.request(method, path, json=body)
     assert resp.status == 200, await resp.text()
     assert (await (await v2_client.get(BIRD)).json())["active"] is False
-    entry = core_of(v2_client).virtuals.get_or_raise(VirtualIdStr(IDS.bird)).entry
+    entry = core_of(v2_client).virtuals.get_or_raise(VirtualId(IDS.bird)).entry
     assert entry is not None and entry.active is False
 
 
@@ -523,7 +523,7 @@ async def test_a_patch_leaves_a_stored_reference_to_nothing_alone(
     v2_client: Client,
 ) -> None:
     core_of(v2_client).virtuals.set_effect(
-        VirtualIdStr(IDS.matrix),
+        VirtualId(IDS.matrix),
         "blender",
         PluginConfig.model_validate({"mask": "gone"}),
     )
@@ -539,7 +539,7 @@ async def test_a_patch_leaves_a_stored_reference_to_nothing_alone(
 
 async def test_a_patch_is_checked_with_the_stored_settings(v2_client: Client) -> None:
     virtuals = core_of(v2_client).virtuals
-    bird = virtuals.set_effect(VirtualIdStr(IDS.bird), "rainbow", PluginConfig())
+    bird = virtuals.set_effect(VirtualId(IDS.bird), "rainbow", PluginConfig())
     effect = bird.active_effect
     # No config can store a number here, so only this check can meet it.
     effect._stored_config = effect.config.model_copy(update={"background_color": 5})
@@ -569,7 +569,7 @@ async def test_a_setting_can_be_the_id_of_a_saved_gradient(v2_client: Client) ->
     # Another setting is changed, and the id stays.
     resp = await v2_client.patch(EFFECT, json={"config": {"brightness": 0.5}})
     assert (await resp.json())["config"]["gradient"] == dawn.id
-    virtual = core.virtuals.get_or_raise(VirtualIdStr(IDS.bird))
+    virtual = core.virtuals.get_or_raise(VirtualId(IDS.bird))
     assert virtual.active_effect.config.gradient == DAWN
 
 

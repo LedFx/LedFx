@@ -10,7 +10,7 @@ from ledfx.configuration.fields import (
     InForms,
     OneOf,
     VirtualId,
-    VirtualIdStr,
+    VirtualIdSetting,
 )
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.effects.audio import AudioReactiveEffect
@@ -26,7 +26,7 @@ _LOGGER = logging.getLogger(__name__)
 class BlendVirtual:
     def __init__(
         self,
-        virtual_id: VirtualIdStr,
+        virtual_id: VirtualId,
         virtuals: "VirtualManager",
         fallback_shape: tuple[int, int],
     ):
@@ -140,21 +140,21 @@ class Blender(AudioReactiveEffect):
             description="How to stretch the foreground source pixles to the effect pixels",
         )
         mask: Annotated[
-            VirtualId, InForms(help="The light whose picture is the mask.")
+            VirtualIdSetting, InForms(help="The light whose picture is the mask.")
         ] = Field(
-            VirtualIdStr(""),
+            VirtualId(""),
             description="The virtual from which to source the mask",
         )
         foreground: Annotated[
-            VirtualId, InForms(help="The light whose picture is the foreground.")
+            VirtualIdSetting, InForms(help="The light whose picture is the foreground.")
         ] = Field(
-            VirtualIdStr(""),
+            VirtualId(""),
             description="The virtual from which to source the foreground",
         )
         background: Annotated[
-            VirtualId, InForms(help="The light whose picture is the background.")
+            VirtualIdSetting, InForms(help="The light whose picture is the background.")
         ] = Field(
-            VirtualIdStr(""),
+            VirtualId(""),
             description="The virtual from which to source the background",
         )
         invert_mask: bool = Field(False, description="Switch Foreground and Background")

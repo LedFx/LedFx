@@ -12,7 +12,7 @@ from ledfx.api.preset_delete import PresetDeleteEndpoint
 from ledfx.api.presets import PresetsEndpoint
 from ledfx.api.virtual_presets import VirtualPresetsEndpoint
 from ledfx.color import LEDFX_COLORS
-from ledfx.configuration.fields import VirtualIdStr
+from ledfx.configuration.fields import VirtualId
 from ledfx.configuration.models import Preset
 from ledfx.configuration.presets import configs_match
 from ledfx.errors import Conflict, NotFound, SafeMode
@@ -24,7 +24,7 @@ from tests.test_utilities.virtuals_core import enter_safe_mode, running_core
 from tests.v1_golden.harness import Step, build_app, replay
 
 SLOW = Preset(name="Slow", config={"speed": 0.5})
-BIRD = VirtualIdStr("dj bird")
+BIRD = VirtualId("dj bird")
 
 
 @pytest.fixture

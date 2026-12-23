@@ -12,7 +12,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from ledfx.configuration.fields import VirtualIdStr
+from ledfx.configuration.fields import VirtualId
 from ledfx.configuration.models import Segment, replace_model
 from ledfx.effects import DummyEffect, Effect
 from ledfx.effects.audio import AudioInputSource
@@ -43,11 +43,11 @@ from tests.test_utilities.virtuals_core import (
 if TYPE_CHECKING:
     from aiosendspin.models.core import ServerStatePayload
 
-BIRD = VirtualIdStr("dj bird")
-MIRROR = VirtualIdStr("mirror")
-EMPTY = VirtualIdStr("empty")
-MATRIX = VirtualIdStr("matrix")
-TAIL = VirtualIdStr("tail")
+BIRD = VirtualId("dj bird")
+MIRROR = VirtualId("mirror")
+EMPTY = VirtualId("empty")
+MATRIX = VirtualId("matrix")
+TAIL = VirtualId("tail")
 T = TypeVar("T")
 
 
@@ -83,7 +83,7 @@ def end_timer_of(temporary: TemporaryEffect) -> MagicMock:
 
 
 def start_temporary(
-    ledfx: MagicMock, virtual_id: VirtualIdStr, type_id: str, seconds: float = 30.0
+    ledfx: MagicMock, virtual_id: VirtualId, type_id: str, seconds: float = 30.0
 ) -> TemporaryEffect:
     virtual = ledfx.virtuals.set_effect(virtual_id, type_id, cfg({}), fallback=seconds)
     temporary = temporary_effects_of(ledfx).running_on(virtual)
@@ -91,7 +91,7 @@ def start_temporary(
     return temporary
 
 
-def running_type(ledfx: MagicMock, virtual_id: VirtualIdStr) -> str | None:
+def running_type(ledfx: MagicMock, virtual_id: VirtualId) -> str | None:
     effect = ledfx.virtuals.get_or_raise(virtual_id).active_effect
     return effect.type if isinstance(effect, Effect) else None
 
@@ -286,7 +286,7 @@ def add_tail(ledfx: MagicMock) -> None:
     add_virtual(ledfx, TAIL, "Tail", [["strip", 10, 49, False]])
 
 
-def bird_displaced_by(ledfx: MagicMock, virtual_id: VirtualIdStr) -> TemporaryEffect:
+def bird_displaced_by(ledfx: MagicMock, virtual_id: VirtualId) -> TemporaryEffect:
     """A temporary effect on virtual_id, which has paused dj bird for it."""
     ledfx.virtuals.set_effect(BIRD, "single_color", cfg({}))
     temporary = start_temporary(ledfx, virtual_id, "rainbow")
@@ -613,7 +613,7 @@ def test_the_cycle_listener_is_registered(ledfx: MagicMock) -> None:
 
 
 def paused_running(
-    ledfx: MagicMock, type_id: str, virtual_id: VirtualIdStr = BIRD
+    ledfx: MagicMock, type_id: str, virtual_id: VirtualId = BIRD
 ) -> Virtual:
     """The virtual paused, with type_id as its effect."""
     ledfx.virtuals.set_effect(virtual_id, type_id, cfg({}))
@@ -756,7 +756,7 @@ def forget_all(core: MagicMock, virtual: Virtual) -> None:
 
 
 def fire_fallback(core: MagicMock, virtual: Virtual) -> None:
-    core.virtuals.fire_fallback(VirtualIdStr(virtual.id))
+    core.virtuals.fire_fallback(VirtualId(virtual.id))
 
 
 def is_running(core: MagicMock, virtual: Virtual) -> None:

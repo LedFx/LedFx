@@ -6,7 +6,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from ledfx.configuration.fields import VirtualIdStr
+from ledfx.configuration.fields import VirtualId
 from ledfx.configuration.models import Preset, Scene, SceneVirtual
 from ledfx.playlists import PlaylistManager
 from ledfx.scenes import SceneManager
@@ -30,7 +30,7 @@ PARTY = "scn_party00000"
 EVERY = "scn_every00000"
 NO_SCENE = "scn_gh0st00000"
 # A virtual deleted long ago.
-LOST = VirtualIdStr("lost light")
+LOST = VirtualId("lost light")
 
 DUSK = "linear-gradient(90deg, #0000ff 0%, #800080 100%)"
 DAWN = "linear-gradient(90deg, #ff0000 0%, #ffff00 100%)"

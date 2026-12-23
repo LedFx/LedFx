@@ -9,7 +9,7 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 import pytest_asyncio
 
-from ledfx.configuration.fields import DeviceIdStr, VirtualIdStr
+from ledfx.configuration.fields import DeviceId, VirtualId
 from ledfx.configuration.models import OneshotParams, Scene, SilenceSceneConfig
 from ledfx.devices import Device, DeviceManager
 from ledfx.events import EffectCycleCompleteEvent
@@ -32,8 +32,8 @@ from tests.test_utilities.virtuals_core import (
     stop_virtuals,
 )
 
-STRIP = VirtualIdStr("strip")
-OTHER = VirtualIdStr("other")
+STRIP = VirtualId("strip")
+OTHER = VirtualId("other")
 
 
 @pytest_asyncio.fixture
@@ -361,7 +361,7 @@ async def delete_a_virtual(ledfx: MagicMock) -> None:
 
 
 async def delete_a_device(ledfx: MagicMock) -> None:
-    ledfx.virtuals.remove_device(DeviceIdStr("other"))
+    ledfx.virtuals.remove_device(DeviceId("other"))
 
 
 @pytest.mark.parametrize("act", [clear_an_effect, delete_a_virtual, delete_a_device])

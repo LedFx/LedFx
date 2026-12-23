@@ -23,7 +23,7 @@ from ledfx.api.v2.models.virtuals import (
     VirtualSegmentView,
     VirtualUpdate,
 )
-from ledfx.configuration.fields import VirtualIdStr
+from ledfx.configuration.fields import VirtualId
 from ledfx.configuration.plugin import PluginConfig
 from tests.api_v2.virtuals_client import IDS
 from tests.test_utilities.virtuals_core import add_virtual, running_core
@@ -128,7 +128,7 @@ def _round_trip(value: Virtual) -> None:
 
 
 def test_virtual_of_a_running_virtual(ledfx: MagicMock) -> None:
-    bird = ledfx.virtuals.get_or_raise(VirtualIdStr(IDS.bird))
+    bird = ledfx.virtuals.get_or_raise(VirtualId(IDS.bird))
     view = Virtual.of(bird, ledfx.effects, dmx_mapped=False, matching_preset_id=None)
     assert (view.id, view.name, view.effect, view.device_id) == (
         IDS.bird,
@@ -141,7 +141,7 @@ def test_virtual_of_a_running_virtual(ledfx: MagicMock) -> None:
     ]
     _round_trip(view)
     ledfx.virtuals.set_effect(
-        VirtualIdStr(IDS.bird), "rainbow", PluginConfig.model_validate({"speed": 2.0})
+        VirtualId(IDS.bird), "rainbow", PluginConfig.model_validate({"speed": 2.0})
     )
     view = Virtual.of(bird, ledfx.effects, dmx_mapped=False, matching_preset_id=None)
     assert type(view.effect).__name__ == "EffectState_rainbow"
@@ -150,7 +150,7 @@ def test_virtual_of_a_running_virtual(ledfx: MagicMock) -> None:
     _round_trip(view)
     assert (
         Virtual.of(
-            ledfx.virtuals.get_or_raise(VirtualIdStr(IDS.matrix)),
+            ledfx.virtuals.get_or_raise(VirtualId(IDS.matrix)),
             ledfx.effects,
             dmx_mapped=False,
             matching_preset_id=None,
@@ -183,7 +183,7 @@ def test_a_response_says_which_settings_are_always_there(ledfx: MagicMock) -> No
     defs = TypeAdapter(Virtual).json_schema(mode="serialization")["$defs"]
     required = set(defs["VirtualConfigView"]["required"])
     assert required == set(defs["VirtualConfigView"]["properties"])
-    empty = ledfx.virtuals.get_or_raise(VirtualIdStr(IDS.empty))
+    empty = ledfx.virtuals.get_or_raise(VirtualId(IDS.empty))
     assert (
         set(
             Virtual.of(

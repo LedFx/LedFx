@@ -7,7 +7,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from ledfx.configuration.fields import VirtualIdStr
+from ledfx.configuration.fields import VirtualId
 from ledfx.configuration.models import Scene, SceneVirtual
 from ledfx.effect_builder.description import Description, read_description
 from ledfx.events import Resource, ResourceChangedEvent
@@ -18,8 +18,8 @@ from ledfx.virtuals import Virtual
 from tests.test_utilities.virtuals_core import cfg, reload_virtual, running_core
 
 Json = dict[str, object]
-STRIP = VirtualIdStr("dj bird")
-MATRIX = VirtualIdStr("matrix")
+STRIP = VirtualId("dj bird")
+MATRIX = VirtualId("matrix")
 LIGHT = Holder("virtual", "dj bird")
 
 

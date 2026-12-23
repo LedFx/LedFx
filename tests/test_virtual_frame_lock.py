@@ -8,7 +8,7 @@ from unittest.mock import MagicMock
 import numpy as np
 import pytest
 
-from ledfx.configuration.fields import VirtualIdStr
+from ledfx.configuration.fields import VirtualId
 from ledfx.virtuals import Virtual
 from tests.test_utilities.virtuals_core import cfg, running_core
 
@@ -18,7 +18,7 @@ def strip(monkeypatch: pytest.MonkeyPatch) -> Iterator[Virtual]:
     """A virtual of 50 pixels that runs an effect; the tests draw its frames."""
     core = running_core(monkeypatch)
     ledfx: MagicMock = next(core)
-    strip_id = VirtualIdStr("dj bird")
+    strip_id = VirtualId("dj bird")
     ledfx.virtuals.set_effect(strip_id, "single_color", cfg({}), fallback=None)
     yield ledfx.virtuals.get_or_raise(strip_id)
     next(core, None)

@@ -6,12 +6,12 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from ledfx.configuration.fields import VirtualIdStr
+from ledfx.configuration.fields import VirtualId
 from ledfx.configuration.models import GlobalEffectUpdate
 from ledfx.configuration.plugin import PluginConfig
 from tests.test_utilities.virtuals_core import running_core
 
-BIRD = VirtualIdStr("dj bird")
+BIRD = VirtualId("dj bird")
 GRADIENT = "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(0, 0, 255) 100%)"
 
 

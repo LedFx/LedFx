@@ -23,7 +23,7 @@ import psutil
 import pytest
 
 from ledfx import wled_audio_reactive
-from ledfx.configuration.fields import DeviceIdStr
+from ledfx.configuration.fields import DeviceId
 from ledfx.configuration.models import IntegrationEntry
 from ledfx.devices.output_supervisor import OutputNotReady
 from ledfx.effects.audio import AudioInputSource
@@ -142,7 +142,7 @@ async def shelf(
 
 def add_wled(core: MagicMock, device_id: str, address: str = "127.0.0.1") -> None:
     core.devices.create(
-        id=DeviceIdStr(device_id),
+        id=DeviceId(device_id),
         type="wled",
         config={"name": device_id.title(), "ip_address": address},
         context=context_of_core(core),
@@ -677,7 +677,7 @@ async def test_one_answer_can_get_lost(
 
     shelf.is_there = False
     for state in ("ready", "no_answer"):
-        await running(core)._ask(DeviceIdStr("shelf"))
+        await running(core)._ask(DeviceId("shelf"))
         assert told_of(core).state == state
 
 
@@ -692,10 +692,10 @@ async def test_a_person_sets_it_up(
     assert "enter the PIN" in locked.reason
     assert len(locked.changes) == 3
     with pytest.raises(LockedWithPin):
-        await running(core).set_up_wled(DeviceIdStr("shelf"))
+        await running(core).set_up_wled(DeviceId("shelf"))
 
     shelf.has_pin = False
-    done = await running(core).set_up_wled(DeviceIdStr("shelf"))
+    done = await running(core).set_up_wled(DeviceId("shelf"))
     assert (len(done.changed), done.also_changed) == (3, [])
     await until_state(core, "ready")
 
@@ -707,7 +707,7 @@ async def test_it_says_that_a_wled_restarts_while_it_sets_it_up(
     await until_state(core, "off")
     shelf.seconds_away = 3600
     states = states_told(core)
-    press = asyncio.create_task(running(core).set_up_wled(DeviceIdStr("shelf")))
+    press = asyncio.create_task(running(core).set_up_wled(DeviceId("shelf")))
     told = await until_state(core, "restarting")
     assert "It can take some minutes" in told.reason
     assert told.changes == ()
@@ -727,7 +727,7 @@ async def test_a_wled_can_come_back_at_another_address(
     await switch_on(core, send_to="chosen", device_ids=["shelf"])
     await until_state(core, "off")
     shelf.seconds_away = 3600
-    press = asyncio.create_task(running(core).set_up_wled(DeviceIdStr("shelf")))
+    press = asyncio.create_task(running(core).set_up_wled(DeviceId("shelf")))
     await until(lambda: shelf.restarts == 1)
     shelf.address = "127.0.0.9"
     core.devices.get("shelf")._set_config_values(ip_address="127.0.0.9")
@@ -755,7 +755,7 @@ async def test_each_integration_with_the_wled_is_told_of_its_set_up(
         said.append(event.id)
 
     core.events.add_listener(listen, Event.RESOURCE_CHANGED)
-    press = asyncio.create_task(running(core).set_up_wled(DeviceIdStr("shelf")))
+    press = asyncio.create_task(running(core).set_up_wled(DeviceId("shelf")))
     await until(lambda: set(said) == {"sound", other.id})
     await press
     # Without waiting for its next look.
@@ -771,13 +771,13 @@ async def test_a_wled_that_comes_back_after_all_is_ready_without_a_second_press(
     await until_state(core, "off")
     shelf.seconds_away = 3600
     with pytest.raises(NotReady, match="Switch the WLED off and on once"):
-        await running(core).set_up_wled(DeviceIdStr("shelf"))
+        await running(core).set_up_wled(DeviceId("shelf"))
     # Not what LedFx knew before the restart, with the set-up offered again.
     assert (told_of(core).state, told_of(core).changes) == ("no_answer", ())
     await until(lambda: not shelf.is_there)
 
     with pytest.raises(NotReady, match="does not answer"):
-        await running(core).set_up_wled(DeviceIdStr("shelf"))
+        await running(core).set_up_wled(DeviceId("shelf"))
     assert told_of(core).state == "no_answer"
 
     shelf._come_back()
@@ -806,7 +806,7 @@ async def test_one_that_has_not_restarted_since_is_not_ready(
     await until_state(core, "off")
     shelf.ignores_restart = True
     with pytest.raises(NotReady, match="has not restarted"):
-        await running(core).set_up_wled(DeviceIdStr("shelf"))
+        await running(core).set_up_wled(DeviceId("shelf"))
     told = await until_state(core, "not_hearing")
     assert "Switch it off and on again" in str(told.told)
     shelf._come_back()  # somebody did
@@ -820,7 +820,7 @@ async def test_it_does_not_look_at_a_wled_while_it_sets_it_up(
     await switch_on(core, send_to="chosen", device_ids=["shelf"])
     await until_state(core, "off")
     await until_it_rests(monkeypatch, running(core)._ask_now)
-    shelf_id = DeviceIdStr("shelf")
+    shelf_id = DeviceId("shelf")
     goes_on = asyncio.Event()
 
     async def read_slowly(wled: WLED) -> Reading:
@@ -864,7 +864,7 @@ async def test_another_wled_at_its_address_is_left_alone(
         assert not hears_music(receiver)
 
         with pytest.raises(Conflict, match="Another WLED"):
-            await running(core).set_up_wled(DeviceIdStr("shelf"))
+            await running(core).set_up_wled(DeviceId("shelf"))
         assert (shelf.written, shelf.restarts) == ([], 0)
 
         device.hardware_id = shelf.mac
@@ -895,7 +895,7 @@ async def test_what_the_old_address_answers_is_not_told_of_the_new_one(
     await until_state(core, "off")
     await until(lambda: "off" in states_when_told)
     assert states_when_told[0] == "not_checked"
-    assert running(core)._address_of(DeviceIdStr("shelf")) == IPv4Address("127.0.0.9")
+    assert running(core)._address_of(DeviceId("shelf")) == IPv4Address("127.0.0.9")
 
 
 async def test_a_new_address_counts_while_the_old_one_is_asked_for_the_first_time(
@@ -938,7 +938,7 @@ async def test_an_answer_that_comes_after_the_address_has_changed_is_dropped(
 
     await until_it_rests(monkeypatch, running(core)._look_now, running(core)._ask_now)
     monkeypatch.setattr(wled_audio_sync, "read", read_slowly)
-    await running(core)._ask(DeviceIdStr("shelf"))
+    await running(core)._ask(DeviceId("shelf"))
     assert told_of(core).state == "not_checked"
 
 
@@ -950,7 +950,7 @@ async def test_a_set_up_at_the_old_address_says_nothing_of_the_new_one(
 
     async def set_up_while_it_moves(
         wled: WLED,
-        device_id: DeviceIdStr,
+        device_id: DeviceId,
         port: int,
         *,
         mac: str | None,
@@ -961,7 +961,7 @@ async def test_a_set_up_at_the_old_address_says_nothing_of_the_new_one(
         return WledSetUp(device_id, [], [])
 
     monkeypatch.setattr(wled_audio_sync, "set_up", set_up_while_it_moves)
-    await running(core).set_up_wled(DeviceIdStr("shelf"))
+    await running(core).set_up_wled(DeviceId("shelf"))
     assert told_of(core).state == "not_checked"
 
 
@@ -980,7 +980,7 @@ async def test_the_wled_to_set_up_is_the_one_that_was_there_when_asked(
 
     monkeypatch.setattr(wled_audio_sync, "look_up", look_up)
     with pytest.raises(Conflict, match="Another WLED"):
-        await running(core).set_up_wled(DeviceIdStr("shelf"))
+        await running(core).set_up_wled(DeviceId("shelf"))
     assert shelf.written == []
 
 
@@ -1056,7 +1056,7 @@ async def test_each_wled_has_its_time_to_say_that_it_hears(
         chosen = {"device_ids": ["desk", "shelf"]}
         running(core)._config = running(core).config.model_copy(update=chosen)
         await until(lambda: at_the_shelf in told_since)
-        await running(core)._ask(DeviceIdStr("shelf"))
+        await running(core)._ask(DeviceId("shelf"))
         assert told_of(core).state == "ready"
         told_since[at_the_shelf] -= 3600
         await until_state(core, "not_hearing")
@@ -1067,16 +1067,16 @@ async def test_only_a_chosen_wled_of_one_that_is_on_can_be_set_up(
 ) -> None:
     await switch_on(core)
     with pytest.raises(NotFound):
-        running(core).check_can_set_up(DeviceIdStr("shelf"))
+        running(core).check_can_set_up(DeviceId("shelf"))
     await switch_on(core, send_to="chosen", device_ids=["shelf"])
     await until_state(core, "off")
-    running(core).check_can_set_up(DeviceIdStr("shelf"))
+    running(core).check_can_set_up(DeviceId("shelf"))
     running(core)._findings.clear()
     with pytest.raises(Conflict, match="has not looked at this WLED yet"):
-        running(core).check_can_set_up(DeviceIdStr("shelf"))
+        running(core).check_can_set_up(DeviceId("shelf"))
     await core.integrations.set_active("sound", False)
     with pytest.raises(Conflict, match="Switch the integration on first"):
-        running(core).check_can_set_up(DeviceIdStr("shelf"))
+        running(core).check_can_set_up(DeviceId("shelf"))
 
 
 async def test_a_deleted_wled_leaves_the_list(

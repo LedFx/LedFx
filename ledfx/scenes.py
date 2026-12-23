@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 
 from pydantic import ValidationError
 
-from ledfx.configuration.fields import EnumSource, LiveIds, SceneIdStr, VirtualIdStr
+from ledfx.configuration.fields import EnumSource, LiveIds, SceneId, VirtualId
 from ledfx.configuration.models import Scene, SceneVirtual, replace_model
 from ledfx.configuration.presets import (
     filter_config_for_comparison,
@@ -191,7 +191,7 @@ class SceneManager:
         # What started_effect answered last, by scene and virtual.
         self._started: dict[str, dict[str, StartedEffect]] = {}
         # The virtual in which a scene that isn't active differed the last time.
-        self._differs_in: dict[str, VirtualIdStr] = {}
+        self._differs_in: dict[str, VirtualId] = {}
 
     @property
     def _scenes(self) -> dict[str, Scene]:
@@ -278,8 +278,8 @@ class SceneManager:
         }
 
     def current_look(
-        self, virtual_ids: Sequence[VirtualIdStr] | None = None
-    ) -> dict[VirtualIdStr, SceneVirtual]:
+        self, virtual_ids: Sequence[VirtualId] | None = None
+    ) -> dict[VirtualId, SceneVirtual]:
         """The entries, by virtual id, that give these virtuals (None: all) the
         look they have now: the effect that a virtual runs, also when it is
         paused, or "stop" when it runs none. A temporary effect counts as what
@@ -293,7 +293,7 @@ class SceneManager:
             if virtual_ids is None or virtual.id in virtual_ids
         }
 
-    def _look_entry(self, virtual_id: VirtualIdStr) -> SceneVirtual:
+    def _look_entry(self, virtual_id: VirtualId) -> SceneVirtual:
         effect = self._ledfx.virtuals.lasting_effect(virtual_id)
         if effect is None:
             return SceneVirtual(action="stop")
@@ -304,7 +304,7 @@ class SceneManager:
     def take_snapshot(
         self,
         scene_id: str,
-        virtual_ids: Sequence[VirtualIdStr] | None = None,
+        virtual_ids: Sequence[VirtualId] | None = None,
         *,
         name: str | None = None,
     ) -> None:
@@ -439,7 +439,7 @@ class SceneManager:
 
     def _apply(
         self,
-        virtual_id: VirtualIdStr,
+        virtual_id: VirtualId,
         virtual_config: SceneVirtual,
         *,
         persist: bool = True,
@@ -488,7 +488,7 @@ class SceneManager:
 
     def _start(
         self,
-        virtual_id: VirtualIdStr,
+        virtual_id: VirtualId,
         effect_type: str,
         effect_config: Mapping[str, object],
         *,
@@ -520,7 +520,7 @@ class SceneManager:
     def started_effect(
         self,
         scene_id: str,
-        virtual_id: VirtualIdStr,
+        virtual_id: VirtualId,
         presets_of: "Callable[[str], DrawnPresets] | None" = None,
     ) -> StartedEffect | None:
         """What activating the scene starts on the virtual, or None when that is
@@ -651,7 +651,7 @@ class SceneManager:
             self._ledfx.integrations.forget_scene(scene_id)
             self._ledfx.playlists.forget_scene(scene_id)
             if removal.is_startup_scene:
-                config.startup_scene_id = SceneIdStr("")
+                config.startup_scene_id = SceneId("")
             if removal.is_silence_scene:
                 # Enabled with no scene, it would clear every virtual on
                 # silence, which the user never chose.
@@ -678,7 +678,7 @@ class SceneManager:
         await self._ledfx.playlists.follow_deletion()
 
     def _settings_without(
-        self, entry: SceneVirtual, virtual_id: VirtualIdStr
+        self, entry: SceneVirtual, virtual_id: VirtualId
     ) -> dict[str, object]:
         """What to change in entry's effect settings so that none names
         virtual_id."""
@@ -688,7 +688,7 @@ class SceneManager:
             entry.type, entry.config, virtual_id
         )
 
-    def naming(self, virtual_ids: Collection[VirtualIdStr]) -> list[str]:
+    def naming(self, virtual_ids: Collection[VirtualId]) -> list[str]:
         """The ids of the scenes that forget_virtual changes for one of these
         virtuals: they set it, or an effect setting in them names it."""
         return [
@@ -704,7 +704,7 @@ class SceneManager:
             )
         ]
 
-    def forget_virtual(self, virtual_id: VirtualIdStr) -> None:
+    def forget_virtual(self, virtual_id: VirtualId) -> None:
         """Drop a deleted virtual from every scene: its own entry, and the
         effect settings of other entries that name it, which go back to
         their defaults. Does not save: the VirtualManager, which calls this

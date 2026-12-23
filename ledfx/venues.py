@@ -34,7 +34,7 @@ import logging
 from collections.abc import Collection, Sequence
 from typing import TYPE_CHECKING, NamedTuple
 
-from ledfx.configuration.fields import VirtualIdStr
+from ledfx.configuration.fields import VirtualId
 from ledfx.configuration.models import (
     Venue,
     VenueColorPads,
@@ -180,7 +180,7 @@ class VenueManager:
                 return active.shown
         return None
 
-    def pad_for(self, virtual_id: VirtualIdStr) -> str | None:
+    def pad_for(self, virtual_id: VirtualId) -> str | None:
         """As shown_on, but None for a virtual that keeps DMX off when DMX pressed the
         pad."""
         assert_loop_thread(self._ledfx.loop)
@@ -190,7 +190,7 @@ class VenueManager:
                 return active.shown if is_for_it else None
         return None
 
-    def pad_not_shown_on(self, venue_id: str) -> dict[VirtualIdStr, PadNotShown]:
+    def pad_not_shown_on(self, venue_id: str) -> dict[VirtualId, PadNotShown]:
         """The venue's virtuals that don't show the pad that is on, and why. Empty
         when no pad is on."""
         assert_loop_thread(self._ledfx.loop)
@@ -209,7 +209,7 @@ class VenueManager:
         rows: int = 4,
         cols: int = 4,
         *,
-        virtual_ids: Sequence[VirtualIdStr] = (),
+        virtual_ids: Sequence[VirtualId] = (),
         move: bool = False,
     ) -> tuple[str, Venue]:
         """Create a venue with these virtuals, its pads a rainbow; all or
@@ -239,7 +239,7 @@ class VenueManager:
         venue_id: str,
         *,
         name: str | None = None,
-        virtual_ids: Sequence[VirtualIdStr] | None = None,
+        virtual_ids: Sequence[VirtualId] | None = None,
         color_pads: VenueColorPads | None = None,
         resize_to: GridSize | None = None,
         paused: bool | None = None,
@@ -266,8 +266,8 @@ class VenueManager:
         ensure_writable(self._ledfx)
         venue = self.get_or_raise(venue_id)
         changes: dict[str, object] = {}
-        joining: list[VirtualIdStr] = []
-        leaving: list[VirtualIdStr] = []
+        joining: list[VirtualId] = []
+        leaving: list[VirtualId] = []
         if name is not None:
             changes["name"] = name
         if virtual_ids is not None:
@@ -325,7 +325,7 @@ class VenueManager:
         else:
             self._active_pads[venue_id] = active._replace(index=index)
 
-    def _check_joining(self, virtual_ids: list[VirtualIdStr], *, move: bool) -> None:
+    def _check_joining(self, virtual_ids: list[VirtualId], *, move: bool) -> None:
         """Every virtual exists, and none is in a venue unless move takes it out."""
         self._ledfx.virtuals.ensure_known(virtual_ids)
         if move:
@@ -358,9 +358,7 @@ class VenueManager:
         _LOGGER.info("Deleted venue %s", name_and_id(venue.name, venue_id))
         self._changed(venue_id, "removed")
 
-    def _venues_without(
-        self, virtual_ids: Collection[VirtualIdStr]
-    ) -> dict[str, Venue]:
+    def _venues_without(self, virtual_ids: Collection[VirtualId]) -> dict[str, Venue]:
         """The venues that have any of these virtuals, as they are without
         them, by id."""
         return {
@@ -372,14 +370,14 @@ class VenueManager:
             if not set(virtual_ids).isdisjoint(venue.virtual_ids)
         }
 
-    def _find_venue_for_virtual(self, virtual_id: VirtualIdStr) -> str | None:
+    def _find_venue_for_virtual(self, virtual_id: VirtualId) -> str | None:
         """The id of the venue the virtual is in, or None."""
         for venue_id, venue in self._venues.items():
             if virtual_id in venue.virtual_ids:
                 return venue_id
         return None
 
-    def holding(self, virtual_ids: Collection[VirtualIdStr]) -> list[str]:
+    def holding(self, virtual_ids: Collection[VirtualId]) -> list[str]:
         """The ids of the venues that these virtuals are in."""
         return [
             venue_id
@@ -387,7 +385,7 @@ class VenueManager:
             if any(virtual_id in venue.virtual_ids for virtual_id in virtual_ids)
         ]
 
-    def add_virtual(self, venue_id: str, virtual_id: VirtualIdStr) -> Venue:
+    def add_virtual(self, venue_id: str, virtual_id: VirtualId) -> Venue:
         """Add a virtual to the venue; one that is in it already stays."""
         assert_loop_thread(self._ledfx.loop)
         ensure_writable(self._ledfx)
@@ -395,7 +393,7 @@ class VenueManager:
         self._ledfx.virtuals.ensure_known([virtual_id])
         return self.update(venue_id, virtual_ids=[*venue.virtual_ids, virtual_id])
 
-    def remove_virtual(self, venue_id: str, virtual_id: VirtualIdStr) -> Venue:
+    def remove_virtual(self, venue_id: str, virtual_id: VirtualId) -> Venue:
         """Remove a virtual from the venue; it loses the venue's colour."""
         assert_loop_thread(self._ledfx.loop)
         ensure_writable(self._ledfx)
@@ -403,7 +401,7 @@ class VenueManager:
         remaining = [v for v in venue.virtual_ids if v != virtual_id]
         return self.update(venue_id, virtual_ids=remaining)
 
-    def cleanup_virtual(self, virtual_id: VirtualIdStr) -> None:
+    def cleanup_virtual(self, virtual_id: VirtualId) -> None:
         """Remove a virtual that is being deleted from the venue it is in."""
         assert_loop_thread(self._ledfx.loop)
         owner_id = self._find_venue_for_virtual(virtual_id)
@@ -461,8 +459,8 @@ class VenueManager:
         return pressed.press
 
     def _it_is_for(
-        self, pad: ActivePad, virtual_ids: Sequence[VirtualIdStr]
-    ) -> list[VirtualIdStr]:
+        self, pad: ActivePad, virtual_ids: Sequence[VirtualId]
+    ) -> list[VirtualId]:
         virtuals = self._ledfx.virtuals
         return [
             virtual_id
@@ -479,14 +477,14 @@ class VenueManager:
         if self._active_pads.pop(venue_id, None) is not None:
             self._changed(venue_id)
 
-    def _show(self, virtual_ids: Sequence[VirtualIdStr], shown: str) -> None:
+    def _show(self, virtual_ids: Sequence[VirtualId], shown: str) -> None:
         for virtual_id in virtual_ids:
             virtual = self._ledfx.virtuals.get(virtual_id)
             if virtual is not None:
                 virtual.set_color_override(shown)
         self._ledfx.virtuals.follow_pads()
 
-    def _clear_colors(self, virtual_ids: Sequence[VirtualIdStr]) -> None:
+    def _clear_colors(self, virtual_ids: Sequence[VirtualId]) -> None:
         for virtual_id in virtual_ids:
             virtual = self._ledfx.virtuals.get(virtual_id)
             if virtual is not None:

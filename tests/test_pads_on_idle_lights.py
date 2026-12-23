@@ -9,7 +9,7 @@ import pytest
 from aiohttp.test_utils import TestClient, TestServer
 
 from ledfx.api.venue_override import VenueOverrideEndpoint
-from ledfx.configuration.fields import DeviceIdStr, VirtualIdStr
+from ledfx.configuration.fields import DeviceId, VirtualId
 from ledfx.configuration.models import Segment, VenueColorPads, VenuePad, replace_model
 from ledfx.derived_changes import DerivedChanges
 from ledfx.effect_builder.description import read_description
@@ -29,10 +29,10 @@ from tests.test_utilities.virtuals_core import (
 )
 from tests.v1_golden.harness import build_app
 
-BIRD = VirtualIdStr("dj bird")  # the whole strip
-MIRROR = VirtualIdStr("mirror")  # its first 10 pixels
-EMPTY = VirtualIdStr("empty")  # no pixels
-MATRIX = VirtualIdStr("matrix")
+BIRD = VirtualId("dj bird")  # the whole strip
+MIRROR = VirtualId("mirror")  # its first 10 pixels
+EMPTY = VirtualId("empty")  # no pixels
+MATRIX = VirtualId("matrix")
 STAGE = "stage"
 RED = [255.0, 0.0, 0.0]
 BLUE = [0.0, 0.0, 255.0]
@@ -63,15 +63,15 @@ def core(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
         yield ledfx
 
 
-def _have_lights(core: MagicMock, *virtual_ids: VirtualIdStr) -> None:
+def _have_lights(core: MagicMock, *virtual_ids: VirtualId) -> None:
     core.venues.update(STAGE, virtual_ids=virtual_ids)
 
 
-def _light(core: MagicMock, virtual_id: VirtualIdStr = MATRIX) -> Virtual:
+def _light(core: MagicMock, virtual_id: VirtualId = MATRIX) -> Virtual:
     return core.virtuals.get_or_raise(virtual_id)
 
 
-def _start_effect(core: MagicMock, virtual_id: VirtualIdStr = MATRIX) -> None:
+def _start_effect(core: MagicMock, virtual_id: VirtualId = MATRIX) -> None:
     """One that draws green with its first frame."""
     saved = core.saved_effects.entries()
     if not saved:
@@ -257,18 +257,18 @@ def test_a_light_that_is_deleted(
     core: MagicMock, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     own = add_virtual(core, "spare", "Spare", [["strip", 20, 29, False]])
-    _have_lights(core, VirtualIdStr("spare"))
+    _have_lights(core, VirtualId("spare"))
     core.venues.activate_override(STAGE, 0)
     assert own.runs
     forget = core.virtuals._forget_references
     was_dark: list[bool] = []
 
-    def note_and_forget(virtual_id: VirtualIdStr) -> None:
+    def note_and_forget(virtual_id: VirtualId) -> None:
         was_dark.append(_is_dark(own))
         forget(virtual_id)
 
     monkeypatch.setattr(core.virtuals, "_forget_references", note_and_forget)
-    core.virtuals.remove(VirtualIdStr("spare"))
+    core.virtuals.remove(VirtualId("spare"))
     assert was_dark == [True], "dark before its devices are turned off"
     assert _is_dark(own)
 
@@ -424,19 +424,19 @@ def test_a_light_that_waited_for_its_pixels_gets_them_back(core: MagicMock) -> N
     """BIRD runs an effect for a while on the pixels of MIRROR, which has one too. A
     third light, without one, must not take them in between."""
     add_virtual(core, "idle", "Idle", [["strip", 0, 9, False]])
-    _have_lights(core, VirtualIdStr("idle"))
+    _have_lights(core, VirtualId("idle"))
     _start_effect(core, MIRROR)
     core.virtuals.set_effect(BIRD, "single_color", cfg({}), fallback=5.0)
     assert not _light(core, MIRROR).active
     core.venues.activate_override(STAGE, 0)
     core.virtuals.fire_fallback(BIRD)
     assert _light(core, MIRROR).active
-    assert not _light(core, VirtualIdStr("idle")).runs
+    assert not _light(core, VirtualId("idle")).runs
 
 
 def test_it_keeps_no_light_from_running_again(core: MagicMock) -> None:
     idle = add_virtual(core, "idle", "Idle", [["strip", 0, 9, False]])
-    _have_lights(core, VirtualIdStr("idle"))
+    _have_lights(core, VirtualId("idle"))
     _start_effect(core, MIRROR)
     mirror = _light(core, MIRROR)
     mirror.deactivate()  # as for the temporary effect of another light
@@ -483,12 +483,12 @@ def test_a_device_that_gets_smaller_pauses_no_light_for_a_pad(core: MagicMock) -
     """Both lights end on its last pixel then."""
     idle = add_virtual(core, "idle", "Idle", [["strip", 20, 29, False]])
     runs = add_virtual(core, "runs", "Runs", [["strip", 30, 39, False]])
-    _have_lights(core, VirtualIdStr("idle"))
-    _start_effect(core, VirtualIdStr("runs"))
+    _have_lights(core, VirtualId("idle"))
+    _start_effect(core, VirtualId("runs"))
     core.venues.activate_override(STAGE, 0)
     assert idle.runs
     core.devices.get_or_raise("strip").pixel_count = 25
-    core.virtuals.fit_to_device(DeviceIdStr("strip"))
+    core.virtuals.fit_to_device(DeviceId("strip"))
     assert runs.active
     assert _has_its_pixels(runs)
     assert _is_dark(idle)
@@ -496,7 +496,7 @@ def test_a_device_that_gets_smaller_pauses_no_light_for_a_pad(core: MagicMock) -
 
 def test_a_device_that_is_set_up_anew(core: MagicMock) -> None:
     core.venues.activate_override(STAGE, 0)
-    core.virtuals.fit_to_device(DeviceIdStr("matrix"))
+    core.virtuals.fit_to_device(DeviceId("matrix"))
     light = _light(core)
     assert _next_frame(light) == [RED] * light.pixel_count
     (device,) = light._devices

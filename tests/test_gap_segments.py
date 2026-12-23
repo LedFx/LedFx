@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 
 from ledfx.api.virtual import VirtualEndpoint
-from ledfx.configuration.fields import VirtualIdStr
+from ledfx.configuration.fields import VirtualId
 from ledfx.configuration.models import Segment
 from ledfx.errors import Invalid
 from ledfx.virtuals import MAX_GAP_PIXELS
@@ -23,7 +23,7 @@ from tests.test_utilities.virtuals_core import (
     draw_segments,
 )
 
-SIGN = VirtualIdStr("sign")
+SIGN = VirtualId("sign")
 
 
 @pytest.fixture

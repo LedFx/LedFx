@@ -23,7 +23,7 @@ from typing_extensions import TypedDict
 
 from ledfx.api.v2.core.stored import validate_stored, validate_stored_dict
 from ledfx.api.v2.models.plugins import strict_variant
-from ledfx.configuration.fields import X_ENUM_SOURCE, InForms, SceneId
+from ledfx.configuration.fields import X_ENUM_SOURCE, InForms, SceneIdSetting
 from ledfx.configuration.jsonshape import as_dict
 from ledfx.configuration.models import (
     MIN_MELBANKS,
@@ -117,7 +117,7 @@ class ActivateScene(BaseModel):
     model_config = _STRICT
 
     type: Literal["scene"]
-    scene_id: Annotated[SceneId, InForms(title="Scene")]
+    scene_id: Annotated[SceneIdSetting, InForms(title="Scene")]
 
 
 class ActivateSceneBody(BaseModel):
@@ -126,7 +126,9 @@ class ActivateSceneBody(BaseModel):
     model_config = _STRICT
 
     type: Literal["scene"]
-    scene_id: Annotated[SceneId, MinLen(1), MaxLen(MAX_ID), InForms(title="Scene")]
+    scene_id: Annotated[
+        SceneIdSetting, MinLen(1), MaxLen(MAX_ID), InForms(title="Scene")
+    ]
 
 
 class GoDark(BaseModel):

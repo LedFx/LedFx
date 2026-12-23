@@ -7,7 +7,7 @@ from weakref import ref
 
 from pydantic import BaseModel
 
-from ledfx.configuration.fields import VirtualIdStr
+from ledfx.configuration.fields import VirtualId
 from ledfx.configuration.models import Preset
 from ledfx.configuration.plugin import PluginConfig
 from ledfx.configuration.presets import (
@@ -244,7 +244,7 @@ class PresetManager:
         )
         return shown[0] if shown else None
 
-    def matching_running_effect(self, virtual_id: VirtualIdStr) -> ListedPreset | None:
+    def matching_running_effect(self, virtual_id: VirtualId) -> ListedPreset | None:
         """The first preset with the settings of the effect the virtual runs, or
         None: also when it runs none."""
         try:
@@ -255,7 +255,7 @@ class PresetManager:
 
     def apply(
         self,
-        virtual_id: VirtualIdStr,
+        virtual_id: VirtualId,
         effect_type: str,
         preset_id: str,
         category: PresetCategory | None = None,
@@ -275,7 +275,7 @@ class PresetManager:
             self._ledfx.effects.validate_config(effect_type, settings),
         )
 
-    def save_running_effect(self, virtual_id: VirtualIdStr, name: str) -> str:
+    def save_running_effect(self, virtual_id: VirtualId, name: str) -> str:
         """Store the settings of a virtual's running effect as the user preset
         called name, as create_or_replace does. Returns the id.
 

@@ -6,7 +6,7 @@ from pydantic import ValidationError
 
 from ledfx.api import RestEndpoint
 from ledfx.api.virtual import make_virtual_response
-from ledfx.configuration.fields import DeviceIdStr
+from ledfx.configuration.fields import DeviceId
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -127,5 +127,5 @@ class DeviceEndpoint(RestEndpoint):
         # The manager refuses in safe mode; the handler answers its error with
         # the usual v1 failure.
         with self._ledfx.hubs.dropping_those_left_empty():
-            self._ledfx.virtuals.remove_device(DeviceIdStr(device_id))
+            self._ledfx.virtuals.remove_device(DeviceId(device_id))
         return await self.request_success()

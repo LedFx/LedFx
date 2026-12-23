@@ -13,7 +13,7 @@ import pytest
 from ledfx import wled_audio_reactive
 from ledfx.api.v2.core.jobs import JOBS_KEY
 from ledfx.api.v2.routes.integrations import set_up_wled
-from ledfx.configuration.fields import _ENUM_SOURCES, DeviceIdStr
+from ledfx.configuration.fields import _ENUM_SOURCES, DeviceId
 from ledfx.configuration.models import IntegrationEntry
 from ledfx.integrations import IntegrationManager, wled_audio_sync
 from tests.api_v2.virtuals_client import Client, core_of, expect_problem
@@ -22,7 +22,7 @@ from tests.test_utilities.device_core import core_with_devices
 from tests.test_utilities.stand_in_wled import StandInWled, on_loopback
 
 SOUND = "int_s0vnd00000"
-SHELF = DeviceIdStr("dev_she1f00000")
+SHELF = DeviceId("dev_she1f00000")
 STRIP = "dev_str1p00000"
 URL = f"/api/v2/integrations/{SOUND}"
 

@@ -7,7 +7,7 @@ from unittest.mock import MagicMock
 import pytest
 
 from ledfx.color import LEDFX_GRADIENT_IDS, LEDFX_GRADIENTS
-from ledfx.configuration.fields import RUNTIME_CONTEXT, VirtualIdStr
+from ledfx.configuration.fields import RUNTIME_CONTEXT, VirtualId
 from ledfx.configuration.models import GlobalEffectUpdate, Scene
 from ledfx.configuration.plugin import PluginConfig
 from ledfx.effects.gradient import GradientEffect
@@ -27,7 +27,7 @@ from tests.test_utilities.virtuals_core import cfg, running_core
 DAWN = "linear-gradient(90deg, #ff0000 0%, #ffff00 100%)"
 DUSK = "linear-gradient(90deg, #0000ff 0%, #800080 100%)"
 COVER = "linear-gradient(90deg, #00ff00 0%, #ffffff 100%)"
-BIRD = VirtualIdStr("dj bird")
+BIRD = VirtualId("dj bird")
 MINE = color_id(0)
 DAWN_ID = gradient_id(0)
 GONE = gradient_id(9)
@@ -70,7 +70,7 @@ def test_a_change_of_an_entry_reaches_the_lights_that_use_it(
 ) -> None:
     bird = ledfx.virtuals.set_effect(BIRD, "gradient", cfg({"gradient": DAWN_ID}))
     matrix = ledfx.virtuals.set_effect(
-        VirtualIdStr("matrix"), "gradient", cfg({"gradient": DAWN})
+        VirtualId("matrix"), "gradient", cfg({"gradient": DAWN})
     )
     ledfx.palette.gradients.update(DAWN_ID, value=DUSK)
     assert shown(bird).as_dict()["gradient"] == DUSK

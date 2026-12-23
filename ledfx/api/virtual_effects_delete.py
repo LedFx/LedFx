@@ -3,7 +3,7 @@ from json import JSONDecodeError
 from aiohttp import web
 
 from ledfx.api import RestEndpoint
-from ledfx.configuration.fields import VirtualIdStr
+from ledfx.configuration.fields import VirtualId
 from ledfx.errors import NotFound
 from ledfx.old_effect_types import current_effect_type
 
@@ -37,7 +37,7 @@ class EffectsEndpoint(RestEndpoint):
 
         try:
             self._ledfx.virtuals.delete_effect_history(
-                VirtualIdStr(virtual_id), effect_type
+                VirtualId(virtual_id), effect_type
             )
         except NotFound as err:
             # v1-compat: a type the virtual never ran is a success. The

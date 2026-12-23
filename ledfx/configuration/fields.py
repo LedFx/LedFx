@@ -530,14 +530,14 @@ AudioDeviceIndex = Annotated[int | None, FromSource("audio_devices", legacy=True
 # virtual id's place. At runtime each is a plain str: stored configs and v1
 # see no change. No constraints here; the v2 API adds them at its boundary
 # (ledfx.api.v2.models.ids).
-VirtualIdStr = NewType("VirtualIdStr", str)
-SceneIdStr = NewType("SceneIdStr", str)
-PlaylistIdStr = NewType("PlaylistIdStr", str)
-DeviceIdStr = NewType("DeviceIdStr", str)
-VirtualId = Annotated[VirtualIdStr, FromSource("virtuals")]
-SceneId = Annotated[SceneIdStr, FromSource("scenes")]
-PlaylistId = Annotated[PlaylistIdStr, FromSource("playlists")]
-DeviceId = Annotated[DeviceIdStr, FromSource("devices")]
+VirtualId = NewType("VirtualId", str)
+SceneId = NewType("SceneId", str)
+PlaylistId = NewType("PlaylistId", str)
+DeviceId = NewType("DeviceId", str)
+VirtualIdSetting = Annotated[VirtualId, FromSource("virtuals")]
+SceneIdSetting = Annotated[SceneId, FromSource("scenes")]
+PlaylistIdSetting = Annotated[PlaylistId, FromSource("playlists")]
+DeviceIdSetting = Annotated[DeviceId, FromSource("devices")]
 # No scenes, playlists or devices until a core starts: LedFxCore registers
 # its managers' enum_source() in place of these (the "virtuals" one is in
 # ledfx.virtuals).

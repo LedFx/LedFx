@@ -9,7 +9,7 @@ from unittest.mock import MagicMock, patch
 import numpy as np
 import pytest
 
-from ledfx.configuration.fields import VirtualIdStr
+from ledfx.configuration.fields import VirtualId
 from ledfx.effects.gradient import GradientEffect
 from ledfx.virtuals import Virtual
 from tests.test_utilities.virtuals_core import cfg, running_core
@@ -33,7 +33,7 @@ def ledfx(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
 
 
 def virtual_running(ledfx: MagicMock, effect_type: str) -> Virtual:
-    return ledfx.virtuals.set_effect(VirtualIdStr("dj bird"), effect_type, cfg({}))
+    return ledfx.virtuals.set_effect(VirtualId("dj bird"), effect_type, cfg({}))
 
 
 def shown(virtual: Virtual, *drawn: list[float]) -> np.ndarray:

@@ -4,7 +4,7 @@ from json import JSONDecodeError
 from aiohttp import web
 
 from ledfx.api import RestEndpoint
-from ledfx.configuration.fields import VirtualIdStr
+from ledfx.configuration.fields import VirtualId
 from ledfx.configuration.models import Segment
 from ledfx.errors import Conflict, Invalid
 from ledfx.integrations.dmx_input import compute_dmx_mapped
@@ -113,7 +113,7 @@ class VirtualEndpoint(RestEndpoint):
             return await self.invalid_request('"active" must be true or false')
 
         try:
-            virtual = self._ledfx.virtuals.set_active(VirtualIdStr(virtual_id), active)
+            virtual = self._ledfx.virtuals.set_active(VirtualId(virtual_id), active)
         except Conflict as err:
             # v1-compat: v1 words the refusal as a status failure and shows the
             # underlying error's text (the stale-config case has a cleaner v2 detail).
@@ -146,7 +146,7 @@ class VirtualEndpoint(RestEndpoint):
 
         try:
             virtual = self._ledfx.virtuals.set_segments(
-                VirtualIdStr(virtual_id), _v1_segments(virtual, virtual_segments)
+                VirtualId(virtual_id), _v1_segments(virtual, virtual_segments)
             )
         except (ValueError, Invalid) as err:
             detail = str(err)
@@ -173,5 +173,5 @@ class VirtualEndpoint(RestEndpoint):
             return await self.invalid_request(f"Virtual with ID {virtual_id} not found")
 
         with self._ledfx.hubs.dropping_those_left_empty():
-            self._ledfx.virtuals.remove(VirtualIdStr(virtual_id))
+            self._ledfx.virtuals.remove(VirtualId(virtual_id))
         return await self.request_success()

@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 from aiohttp import WSMsgType
 
-from ledfx.configuration.fields import DeviceIdStr, VirtualIdStr
+from ledfx.configuration.fields import DeviceId, VirtualId
 from ledfx.effect_builder.description import read_description
 from ledfx.effect_builder.screen import Shape
 from ledfx.events import LedFxShutdownEvent
@@ -97,7 +97,7 @@ async def test_a_device_shows_what_it_sent(
     await live.ask(
         "subscribe_device_preview", 1, device_id=IDS.matrix_device, max_pixels=16
     )
-    v2_ledfx.virtuals.set_device_rows(DeviceIdStr(IDS.matrix_device), 8)
+    v2_ledfx.virtuals.set_device_rows(DeviceId(IDS.matrix_device), 8)
 
     v2_ledfx.preview_sampler.submit_device(IDS.matrix_device, np.full((64, 3), 7.0))
 
@@ -243,7 +243,7 @@ async def test_an_ended_preview_costs_nothing_more(
 
 def shown(ledfx: MagicMock, colour: int) -> Virtual:
     """dj bird, which showed this colour with the last frame it sent."""
-    virtual: Virtual = ledfx.virtuals.get_or_raise(VirtualIdStr(IDS.bird))
+    virtual: Virtual = ledfx.virtuals.get_or_raise(VirtualId(IDS.bird))
     virtual._fire_update_event(np.full((virtual.pixel_count, 3), colour, float))
     return virtual
 
@@ -271,7 +271,7 @@ async def test_a_new_preview_starts_with_what_the_device_shows(
     live: LiveClient, v2_ledfx: MagicMock
 ) -> None:
     v2_ledfx.devices.get(IDS.matrix_device).shown = np.full((64, 3), 7.0)
-    v2_ledfx.virtuals.set_device_rows(DeviceIdStr(IDS.matrix_device), 8)
+    v2_ledfx.virtuals.set_device_rows(DeviceId(IDS.matrix_device), 8)
 
     await live.ask("subscribe_device_preview", 1, device_id=IDS.matrix_device)
 

@@ -20,7 +20,7 @@ from weakref import WeakKeyDictionary
 import numpy as np
 from typing_extensions import Unpack, override
 
-from ledfx.configuration.fields import VirtualIdStr
+from ledfx.configuration.fields import VirtualId
 from ledfx.drawing import Drawn
 from ledfx.effect_builder.description import (
     Description,
@@ -216,7 +216,7 @@ class Draft:
     duration_s: float
     effect: DraftEffect
     revision: int = 1
-    virtual_id: VirtualIdStr | None = None
+    virtual_id: VirtualId | None = None
     light_lost: LightLost | None = None
     # The shape that a request gave it, for when it is on no light.
     own_shape: Shape | None = None
@@ -265,7 +265,7 @@ class DraftChanges(TypedDict, total=False):
     name: str | None
     sound: DraftSound
     # None: on no light.
-    virtual_id: VirtualIdStr | None
+    virtual_id: VirtualId | None
     # For when it is on no light. None: the one that it is drawn on now, until a light
     # gives it another.
     shape: Shape | None
@@ -291,7 +291,7 @@ class _Outcome:
 
     # Of the definition that the draft has already. None: the request brings a new one.
     revision: int | None
-    virtual_id: VirtualIdStr | None
+    virtual_id: VirtualId | None
     # To that light, from another or from none.
     moves: bool
     # The shape for the time without a light.
@@ -366,7 +366,7 @@ class Drafts:
         duration_s: float,
         name: str | None = None,
         effect_id: str | None = None,
-        virtual_id: VirtualIdStr | None = None,
+        virtual_id: VirtualId | None = None,
         shape: Shape | None = None,
         sound: DraftSound = DraftSound.LIVE,
     ) -> Draft:
@@ -710,7 +710,7 @@ class Drafts:
 
     # ---- its light
 
-    def _show(self, draft: Draft, virtual_id: VirtualIdStr) -> None:
+    def _show(self, draft: Draft, virtual_id: VirtualId) -> None:
         """Show draft on a light, but not on one that is switched off: that stays
         dark until somebody turns it on and sends the draft there again."""
         if self._ledfx.virtuals.is_switched_off(virtual_id):
@@ -888,7 +888,7 @@ class Drafts:
 
     async def _try_on_light(
         self,
-        virtual_id: VirtualIdStr,
+        virtual_id: VirtualId,
         version: Version,
         pictures: Pictures,
         refusal: "Callable[[Description, NodeFailed | TooHeavy], LedFxError]",

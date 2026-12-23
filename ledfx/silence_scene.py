@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING, Literal, NamedTuple, NotRequired, TypedDict, T
 
 from pydantic import ValidationError
 
-from ledfx.configuration.fields import SceneIdStr, VirtualIdStr
+from ledfx.configuration.fields import SceneId, VirtualId
 from ledfx.consts import SILENCE_RECOVERY_FILE_NAME
 from ledfx.effects import without_missing_virtuals
 from ledfx.events import (
@@ -519,7 +519,7 @@ class SilenceSceneController:
             and self._operation is asyncio.current_task()
         )
 
-    def _capture(self, scene_id: SceneIdStr | None) -> SilenceRecoverySnapshot:
+    def _capture(self, scene_id: SceneId | None) -> SilenceRecoverySnapshot:
         return {
             "version": self.JOURNAL_VERSION,
             "phase": "active",
@@ -612,7 +612,7 @@ class SilenceSceneController:
         ]
         with self._ledfx.events.automated():
             for stored_id, saved in virtuals.items():
-                virtual_id = VirtualIdStr(stored_id)
+                virtual_id = VirtualId(stored_id)
                 virtual = self._ledfx.virtuals.get(virtual_id)
                 if virtual is None:
                     _LOGGER.warning(
@@ -649,7 +649,7 @@ class SilenceSceneController:
         return complete
 
     def _restore_effect(
-        self, virtual_id: VirtualIdStr, saved: VirtualRecoverySnapshot
+        self, virtual_id: VirtualId, saved: VirtualRecoverySnapshot
     ) -> None:
         """Put back the effect from before the silence. One this version refuses
         stays off, and the virtual keeps the effect it has."""
@@ -851,7 +851,7 @@ class SilenceSceneController:
         if self._is_dark() and isinstance(
             event, EffectSetEvent | EffectUpdatedEvent | EffectClearedEvent
         ):
-            self._leave_to_the_user(VirtualIdStr(event.virtual_id))
+            self._leave_to_the_user(VirtualId(event.virtual_id))
             return
         _LOGGER.info(
             "Silence override superseded by user operation (event=%s)",
@@ -867,7 +867,7 @@ class SilenceSceneController:
             and self._journal.get("silence_scene_id") is None
         )
 
-    def _leave_to_the_user(self, virtual_id: VirtualIdStr) -> None:
+    def _leave_to_the_user(self, virtual_id: VirtualId) -> None:
         """Somebody changed the effect on this virtual in the dark. It stays as it
         is now when the sound is back; the others stay dark until then."""
         # So that its devices go dark again if it is cleared, also those that were
@@ -889,7 +889,7 @@ class SilenceSceneController:
         self._journal = {**self._journal, "virtuals": others}
         self._start_writing(self._journal)
 
-    def _runs_a_temporary_effect(self, virtual_id: VirtualIdStr) -> bool:
+    def _runs_a_temporary_effect(self, virtual_id: VirtualId) -> bool:
         """Whether one runs that replaced nothing, as nothing runs in the dark."""
         virtual = self._ledfx.virtuals.get(virtual_id)
         return (

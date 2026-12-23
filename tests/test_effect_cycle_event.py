@@ -6,12 +6,12 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from ledfx.configuration.fields import VirtualIdStr
+from ledfx.configuration.fields import VirtualId
 from ledfx.events import EffectCycleCompleteEvent, Event, Events
 from tests.test_utilities.loop_in_thread import loop_running_in_another_thread
 from tests.test_utilities.virtuals_core import cfg, running_core
 
-MATRIX = VirtualIdStr("matrix")
+MATRIX = VirtualId("matrix")
 
 
 @pytest.fixture
@@ -56,9 +56,7 @@ def test_the_cycle_event_reaches_its_listeners_on_the_loop() -> None:
         events = Events(core)
         events.add_listener(listener, Event.EFFECT_CYCLE_COMPLETE)
         # Fired here, as a render thread fires it.
-        events.fire_event(
-            EffectCycleCompleteEvent(VirtualIdStr("matrix"), "texter2d", 1)
-        )
+        events.fire_event(EffectCycleCompleteEvent(VirtualId("matrix"), "texter2d", 1))
         assert received.wait(timeout=5)
         loop_thread = running.thread.ident
     assert received_on == [loop_thread]

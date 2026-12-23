@@ -21,7 +21,7 @@ from ledfx_senders.frames import Frame
 
 from ledfx.assets import AssetWork
 from ledfx.audio_service import AudioService
-from ledfx.configuration.fields import VirtualIdStr
+from ledfx.configuration.fields import VirtualId
 from ledfx.configuration.models import HubEntry, HubLogin
 from ledfx.core import LedFxCore
 from ledfx.devices import DeviceManager
@@ -1822,9 +1822,9 @@ async def test_the_last_virtual_going_interrupts_a_pending_connect(
         assert await asyncio.to_thread(sender.entered.wait, 1)
         assert streaming_to(device, senders) is None
         if remove:
-            core.virtuals.remove(VirtualIdStr("owner"))
+            core.virtuals.remove(VirtualId("owner"))
         else:
-            core.virtuals.set_runtime_active(VirtualIdStr("owner"), False)
+            core.virtuals.set_runtime_active(VirtualId("owner"), False)
         assert not device.is_active()
     finally:
         # Do not let an expected RED leave a blocked worker behind.
@@ -1849,7 +1849,7 @@ async def test_the_last_virtual_going_cancels_the_reopen_of_a_lost_stream(
     flush_and_wait(device, np.zeros((2, 3)))
     await settle(device)
     assert not device.online
-    core.virtuals.set_runtime_active(VirtualIdStr("owner"), False)
+    core.virtuals.set_runtime_active(VirtualId("owner"), False)
     assert not device.is_active()
     # Past the supervisor's retry delays: nothing reopened.
     await asyncio.sleep(0.4)

@@ -7,7 +7,7 @@ from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 
 from ledfx.api import RestEndpoint
 from ledfx.api.v1_compat import v1_color
-from ledfx.configuration.fields import VirtualIdStr
+from ledfx.configuration.fields import VirtualId
 from ledfx.configuration.models import Highlight, OneshotParams
 from ledfx.errors import Conflict, Invalid, ensure_writable
 
@@ -100,7 +100,7 @@ class VirtualsToolsEndpoint(RestEndpoint):
 
         oneshot = OneshotRequest.model_validate(data)
         try:
-            self._ledfx.virtuals.oneshot(VirtualIdStr(virtual_id), oneshot.params())
+            self._ledfx.virtuals.oneshot(VirtualId(virtual_id), oneshot.params())
         except Conflict:
             return await self.invalid_request("oneshot failed")
 
@@ -128,7 +128,7 @@ class VirtualsToolsEndpoint(RestEndpoint):
 
         tool = data.get("tool")
         virtuals = self._ledfx.virtuals
-        vid = VirtualIdStr(virtual_id)
+        vid = VirtualId(virtual_id)
 
         if tool is None:
             return await self.invalid_request(
@@ -234,7 +234,7 @@ class VirtualsToolsEndpoint(RestEndpoint):
                 return await self.invalid_request(
                     "Virtual copy failed, no active effect on source virtual"
                 )
-            known = [VirtualIdStr(t) for t in target if virtuals.get(t) is not None]
+            known = [VirtualId(t) for t in target if virtuals.get(t) is not None]
             not_set = virtuals.copy_effect(vid, known)
             if not_set.keys() == set(known):
                 return await self.invalid_request(

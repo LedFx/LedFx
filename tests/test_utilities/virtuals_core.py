@@ -20,7 +20,7 @@ from ledfx.assets import AssetWork
 from ledfx.configuration.fields import (
     EnumSource,
     LiveIds,
-    VirtualIdStr,
+    VirtualId,
     get_enum_source,
     register_enum_source,
 )
@@ -249,14 +249,14 @@ def add_virtual(
 
 def reload_virtual(ledfx: MagicMock, virtual_id: str) -> Virtual:
     """Restart one virtual from its stored entry, as a restart of LedFx would."""
-    virtual = ledfx.virtuals.get_or_raise(VirtualIdStr(virtual_id))
+    virtual = ledfx.virtuals.get_or_raise(VirtualId(virtual_id))
     stored = virtual.entry
     assert stored is not None
     stored = stored.model_copy(deep=True)
     virtual.deactivate()
     ledfx.virtuals.destroy(virtual_id)
     ledfx.virtuals.create_from_config([stored])
-    return ledfx.virtuals.get_or_raise(VirtualIdStr(virtual_id))
+    return ledfx.virtuals.get_or_raise(VirtualId(virtual_id))
 
 
 def seed_standard(ledfx: MagicMock, ids: CoreIds = PLAIN_IDS) -> None:
@@ -391,5 +391,5 @@ def virtual_called(ledfx: MagicMock, name: str) -> Virtual:
 
 def flashes(ledfx: MagicMock, virtual_id: str) -> list[Flash]:
     """The flashes running on a virtual."""
-    virtual = ledfx.virtuals.get_or_raise(VirtualIdStr(virtual_id))
+    virtual = ledfx.virtuals.get_or_raise(VirtualId(virtual_id))
     return [o for o in virtual.oneshots if isinstance(o, Flash) and o.active]

@@ -10,7 +10,7 @@ from unittest.mock import MagicMock
 import pytest
 
 import ledfx.integrations.mqtt_hass as hass_module
-from ledfx.configuration.fields import VirtualIdStr
+from ledfx.configuration.fields import VirtualId
 from ledfx.configuration.models import Preset, Scene
 from ledfx.effect_builder.description import read_description
 from ledfx.integrations.mqtt_hass import MQTT_HASS
@@ -24,7 +24,7 @@ from tests.test_utilities.virtuals_core import (
     running_core,
 )
 
-BIRD = VirtualIdStr("dj bird")
+BIRD = VirtualId("dj bird")
 # An effect that draws nothing.
 NOTHING = read_description({"version": 1, "nodes": [], "output": None})
 
@@ -48,7 +48,7 @@ def send(integration: MQTT_HASS, target: str, payload: object) -> None:
 
 
 def running(ledfx: MagicMock, virtual_id: str) -> str | None:
-    effect = ledfx.virtuals.get_or_raise(VirtualIdStr(virtual_id)).active_effect
+    effect = ledfx.virtuals.get_or_raise(VirtualId(virtual_id)).active_effect
     return effect.type if effect else None
 
 
@@ -271,7 +271,7 @@ def test_off_reaches_a_virtual_home_assistant_does_not_list(
 
     send(integration, "gap", {"state": "off", "effect": "rainbow"})
 
-    gap = ledfx.virtuals.get_or_raise(VirtualIdStr("gap"))
+    gap = ledfx.virtuals.get_or_raise(VirtualId("gap"))
     assert gap.active is False
 
 

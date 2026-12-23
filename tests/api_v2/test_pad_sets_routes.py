@@ -7,7 +7,7 @@ import pytest
 from aiohttp.test_utils import TestClient, TestServer
 
 from ledfx.api.venues import VenuesEndpoint
-from ledfx.configuration.fields import VirtualIdStr
+from ledfx.configuration.fields import VirtualId
 from ledfx.configuration.models import Venue, VenueColorPads, VenuePad
 from ledfx.ids import IdKind, is_id
 from ledfx.venues import VenueManager, rainbow_pads
@@ -40,12 +40,12 @@ def v2_ledfx(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
         core.config.venues = {
             STAGE_ID: Venue(
                 name="Stage",
-                virtual_ids=[VirtualIdStr(IDS.bird)],
+                virtual_ids=[VirtualId(IDS.bird)],
                 color_pads=rainbow_pads(1, 2),
             ),
             BAR_ID: Venue(
                 name="The Bar",
-                virtual_ids=[VirtualIdStr(IDS.mirror)],
+                virtual_ids=[VirtualId(IDS.mirror)],
                 color_pads=rainbow_pads(1, 1),
             ),
         }
@@ -381,7 +381,7 @@ async def test_press_and_clear(v2_client: Client) -> None:
 
 async def test_a_pad_names_the_lights_that_do_not_show_it(v2_client: Client) -> None:
     core = core_of(v2_client)
-    bird, matrix = VirtualIdStr(IDS.bird), VirtualIdStr(IDS.matrix)
+    bird, matrix = VirtualId(IDS.bird), VirtualId(IDS.matrix)
     core.virtuals.set_effect(bird, "single_color", cfg({}))
     core.virtuals.set_active(bird, False)
     core.venues.update(STAGE_ID, virtual_ids=[bird, matrix])

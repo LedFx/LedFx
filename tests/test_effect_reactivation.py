@@ -7,14 +7,14 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from ledfx.configuration.fields import VirtualIdStr
+from ledfx.configuration.fields import VirtualId
 from ledfx.configuration.models import replace_model
 from ledfx.configuration.plugin import PluginConfig
 from ledfx.effects import Effect, EffectRegistry
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.virtuals_core import running_core
 
-BIRD = VirtualIdStr("dj bird")
+BIRD = VirtualId("dj bird")
 EFFECT_TYPES = sorted(EffectRegistry(fake_ledfx()).types())
 
 

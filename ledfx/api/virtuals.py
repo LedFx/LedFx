@@ -8,7 +8,7 @@ from ledfx.api import RestEndpoint
 from ledfx.api.jsonutil import dumps
 from ledfx.api.v1_compat import repaired_virtual_config
 from ledfx.api.virtual import make_virtual_response
-from ledfx.configuration.fields import VirtualIdStr
+from ledfx.configuration.fields import VirtualId
 from ledfx.configuration.models import VirtualConfig
 from ledfx.integrations.dmx_input import compute_dmx_mapped
 
@@ -91,7 +91,7 @@ class VirtualsEndpoint(RestEndpoint):
             # v1-compat: the manager refuses a frequency range with min >= max
             # and a rotate on one row; v1 swapped, widened and zeroed them.
             config = repaired_virtual_config(config)
-            virtual = virtuals.set_config(VirtualIdStr(virtual_id), config)
+            virtual = virtuals.set_config(VirtualId(virtual_id), config)
             _LOGGER.info(
                 "Updated virtual %s config to %s", virtual.log_name, virtual_config
             )

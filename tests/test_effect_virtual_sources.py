@@ -9,7 +9,7 @@ from unittest.mock import MagicMock
 import numpy as np
 import pytest
 
-from ledfx.configuration.fields import VirtualIdStr
+from ledfx.configuration.fields import VirtualId
 from ledfx.effects.blender import Blender
 from ledfx.effects.radial import Radial2d
 from ledfx.virtuals import Virtual, VirtualManager
@@ -50,7 +50,7 @@ def test_blender_composites_its_sources_through_the_public_lookup(
     show(ledfx.virtuals.get("mirror"), WHITE)
     show(ledfx.virtuals.get("dj bird"), RED)
     ledfx.virtuals.set_effect(
-        VirtualIdStr("matrix"),
+        VirtualId("matrix"),
         "blender",
         cfg({"mask": "mirror", "foreground": "dj bird", "background": "mirror"}),
     )
@@ -68,13 +68,13 @@ def test_blender_skips_a_frame_whose_source_virtual_is_gone(
     ledfx: MagicMock, caplog: pytest.LogCaptureFixture
 ) -> None:
     ledfx.virtuals.set_effect(
-        VirtualIdStr("matrix"),
+        VirtualId("matrix"),
         "blender",
         cfg({"mask": "mirror", "foreground": "dj bird", "background": "mirror"}),
     )
     blender = ledfx.virtuals.get("matrix").active_effect
     assert isinstance(blender, Blender)
-    blender.mask = VirtualIdStr("gone")  # the mask's virtual was removed
+    blender.mask = VirtualId("gone")  # the mask's virtual was removed
 
     with caplog.at_level(logging.WARNING):
         blender.render()
@@ -86,7 +86,7 @@ def test_blender_skips_a_frame_when_a_source_rendered_nothing(
     ledfx: MagicMock, caplog: pytest.LogCaptureFixture
 ) -> None:
     ledfx.virtuals.set_effect(
-        VirtualIdStr("matrix"),
+        VirtualId("matrix"),
         "blender",
         cfg({"mask": "mirror", "foreground": "dj bird", "background": "mirror"}),
     )
@@ -104,7 +104,7 @@ def test_blender_says_once_that_a_source_has_not_drawn_yet(
     ledfx: MagicMock, caplog: pytest.LogCaptureFixture
 ) -> None:
     ledfx.virtuals.set_effect(
-        VirtualIdStr("matrix"),
+        VirtualId("matrix"),
         "blender",
         cfg({"mask": "mirror", "foreground": "dj bird", "background": "mirror"}),
     )
@@ -137,7 +137,7 @@ def test_radial_finds_its_source_through_the_public_lookup(
     bird = ledfx.virtuals.get("dj bird")
     show(bird, RED)
     ledfx.virtuals.set_effect(
-        VirtualIdStr("matrix"), "radial", cfg({"source_virtual": "dj bird"})
+        VirtualId("matrix"), "radial", cfg({"source_virtual": "dj bird"})
     )
     radial = ledfx.virtuals.get("matrix").active_effect
     assert isinstance(radial, Radial2d)
@@ -154,7 +154,7 @@ def test_radial_draws_nothing_without_a_source(
     ledfx: MagicMock, settings: dict[str, object]
 ) -> None:
     show(ledfx.virtuals.get("dj bird"), RED)
-    ledfx.virtuals.set_effect(VirtualIdStr("matrix"), "radial", cfg(settings))
+    ledfx.virtuals.set_effect(VirtualId("matrix"), "radial", cfg(settings))
     radial = ledfx.virtuals.get("matrix").active_effect
     assert isinstance(radial, Radial2d)
 

@@ -21,7 +21,7 @@ from ledfx.api.v2.models.names import Name
 from ledfx.api.v2.models.palette import drawable_gradient
 from ledfx.api.v2.models.virtuals import MAX_TARGETS, ColorStr
 from ledfx.color import RGB, parse_gradient
-from ledfx.configuration.fields import VirtualIdStr
+from ledfx.configuration.fields import VirtualId
 from ledfx.configuration.models import VENUE_GRID_MAX
 from ledfx.configuration.models import Venue as StoredVenue
 from ledfx.configuration.models import VenueColorPads as StoredColorPads
@@ -228,7 +228,7 @@ class PadSet(BaseModel):
         stored: StoredVenue,
         *,
         active_pad_index: int | None,
-        pad_not_shown_on: Mapping[VirtualIdStr, PadNotShown],
+        pad_not_shown_on: Mapping[VirtualId, PadNotShown],
         dmx_mapped: bool,
     ) -> Self:
         return cls.model_construct(

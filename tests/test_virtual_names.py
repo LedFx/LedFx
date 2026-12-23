@@ -7,14 +7,14 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from ledfx.configuration.fields import DeviceIdStr, VirtualIdStr
+from ledfx.configuration.fields import DeviceId, VirtualId
 from ledfx.configuration.models import VirtualConfig, replace_model
 from ledfx.devices import SubVirtual
 from ledfx.errors import Conflict, Invalid
 from ledfx.virtuals import VirtualChanges
 from tests.test_utilities.virtuals_core import add_virtual, entry_ids, running_core
 
-MIRROR = VirtualIdStr("mirror")
+MIRROR = VirtualId("mirror")
 
 
 @pytest.fixture
@@ -46,10 +46,10 @@ def test_a_virtual_needs_a_name(ledfx: MagicMock) -> None:
 def test_a_stored_virtual_without_a_name_stays_editable(ledfx: MagicMock) -> None:
     nameless = add_virtual(ledfx, "default", "", [["strip", 0, 9, False]])
     dimmer = replace_model(nameless.config, max_brightness=0.5)
-    ledfx.virtuals.set_config(VirtualIdStr("default"), dimmer)
+    ledfx.virtuals.set_config(VirtualId("default"), dimmer)
     assert nameless.config.max_brightness == 0.5
     ledfx.virtuals.set_config(
-        VirtualIdStr("default"), replace_model(nameless.config, name="Shelf")
+        VirtualId("default"), replace_model(nameless.config, name="Shelf")
     )
     assert nameless.name == "Shelf"
 
@@ -60,7 +60,7 @@ def test_a_stored_virtual_without_a_name_may_not_get_another_blank_name(
     nameless = add_virtual(ledfx, "default", "", [["strip", 0, 9, False]])
     with pytest.raises(Invalid, match="A virtual needs a name"):
         ledfx.virtuals.set_config(
-            VirtualIdStr("default"), replace_model(nameless.config, name="  ")
+            VirtualId("default"), replace_model(nameless.config, name="  ")
         )
     assert nameless.name == ""
 
@@ -93,13 +93,13 @@ def test_stored_duplicate_names_load_and_stay_editable(ledfx: MagicMock) -> None
     assert (first.name, second.name) == ("Kitchen", " kitchen")
 
     brighter = replace_model(second.config, max_brightness=0.5)
-    ledfx.virtuals.set_config(VirtualIdStr("kitchen-1"), brighter)
+    ledfx.virtuals.set_config(VirtualId("kitchen-1"), brighter)
 
     assert second.config.max_brightness == 0.5
     assert second.name == " kitchen"
 
     ledfx.virtuals.set_config(
-        VirtualIdStr("kitchen-1"), replace_model(second.config, name="KITCHEN")
+        VirtualId("kitchen-1"), replace_model(second.config, name="KITCHEN")
     )
     assert second.name == "KITCHEN"
 
@@ -111,9 +111,9 @@ def test_a_part_takes_the_first_free_name(ledfx: MagicMock) -> None:
     add_virtual(ledfx, "strip-front", "strip-Front", [["strip", 0, 9, False]])
 
     ledfx.virtuals.add_sub_virtuals(
-        DeviceIdStr("strip"), [SubVirtual("front", "Front", None, [(0, 9)], rows=1)]
+        DeviceId("strip"), [SubVirtual("front", "Front", None, [(0, 9)], rows=1)]
     )
 
-    part = ledfx.virtuals.part_virtual(DeviceIdStr("strip"), "front")
+    part = ledfx.virtuals.part_virtual(DeviceId("strip"), "front")
     assert part is not None
     assert part.name == "strip-Front (2)"

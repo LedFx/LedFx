@@ -9,7 +9,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from ledfx.configuration.fields import DeviceIdStr, VirtualIdStr
+from ledfx.configuration.fields import DeviceId, VirtualId
 from ledfx.configuration.models import (
     NowPlayingConfig,
     Preset,
@@ -22,8 +22,8 @@ from ledfx.nowplaying.service import NowPlayingService
 from ledfx.scenes import SceneManager
 from tests.test_utilities.virtuals_core import cfg, running_core
 
-MATRIX = VirtualIdStr("matrix")
-MIRROR = VirtualIdStr("mirror")
+MATRIX = VirtualId("matrix")
+MIRROR = VirtualId("mirror")
 
 
 @pytest.fixture
@@ -52,13 +52,13 @@ def target(ledfx: MagicMock, now_playing: dict[str, dict[str, object]]) -> None:
     ledfx.now_playing = NowPlayingService(ledfx)
 
 
-def running_effect(ledfx: MagicMock, virtual_id: VirtualIdStr) -> Effect:
+def running_effect(ledfx: MagicMock, virtual_id: VirtualId) -> Effect:
     effect = ledfx.virtuals.get_or_raise(virtual_id).active_effect
     assert isinstance(effect, Effect)
     return effect
 
 
-def entry_of(ledfx: MagicMock, virtual_id: VirtualIdStr) -> VirtualEntry:
+def entry_of(ledfx: MagicMock, virtual_id: VirtualId) -> VirtualEntry:
     entry = ledfx.virtuals.get_or_raise(virtual_id).entry
     assert entry is not None
     return entry
@@ -200,7 +200,7 @@ def test_removing_a_device_takes_references_to_its_virtuals(
     )
     saves.reset_mock()
 
-    ledfx.virtuals.remove_device(DeviceIdStr("strip"))
+    ledfx.virtuals.remove_device(DeviceId("strip"))
 
     settings = entry_of(ledfx, MATRIX).effects["blender"].config
     assert (settings["mask"], settings["foreground"]) == ("", "")

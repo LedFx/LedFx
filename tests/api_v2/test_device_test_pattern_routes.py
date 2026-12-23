@@ -10,7 +10,7 @@ import numpy as np
 import pytest
 from numpy.typing import NDArray
 
-from ledfx.configuration.fields import DeviceIdStr, VirtualIdStr
+from ledfx.configuration.fields import DeviceId, VirtualId
 from ledfx.devices import Device
 from ledfx.devices.dummy import NoOutput
 from tests.api_v2.virtuals_client import Client, core_of, expect_problem
@@ -22,7 +22,7 @@ D = "/api/v2/devices"
 DESK = "dev_desk000000"
 LAMP = "dev_1amp000000"
 ATTIC = "dev_att1c00000"
-DESK_LIGHT = VirtualIdStr("vrt_desk000000")
+DESK_LIGHT = VirtualId("vrt_desk000000")
 
 BLACK = (0, 0, 0)
 RED = (255, 0, 0)
@@ -82,7 +82,7 @@ def colours(frame: NDArray[np.float64]) -> list[tuple[int, ...]]:
 
 
 def device_of(client: Client, device_id: str) -> Device:
-    device = core_of(client).devices.get_or_raise(DeviceIdStr(device_id))
+    device = core_of(client).devices.get_or_raise(DeviceId(device_id))
     assert isinstance(device, Device)
     return device
 

@@ -11,7 +11,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from ledfx.configuration.fields import DeviceIdStr
+from ledfx.configuration.fields import DeviceId
 from ledfx.configuration.migrations import CURRENT_SCHEMA_VERSION
 from ledfx.configuration.store import QUARANTINE_FILE_NAME, ConfigStore
 from ledfx.core import LedFxCore
@@ -306,7 +306,7 @@ def test_a_hue_whose_zone_was_never_found_gets_one_with_one_pixel(
 
     # The zone is found, and has four channels.
     core.devices.get("hue")._set_config_values(pixel_count=4)
-    core.virtuals.fit_to_device(DeviceIdStr("hue"))
+    core.virtuals.fit_to_device(DeviceId("hue"))
     assert virtual.segments == [["hue", 0, 3, False]]
 
 

@@ -5,7 +5,7 @@ from aiohttp import web
 
 from ledfx.api import RestEndpoint
 from ledfx.api.presets import v1_category, v1_presets
-from ledfx.configuration.fields import VirtualIdStr
+from ledfx.configuration.fields import VirtualId
 from ledfx.configuration.models import Preset
 from ledfx.configuration.presets import (
     PresetCategory,
@@ -51,7 +51,7 @@ class VirtualPresetsEndpoint(RestEndpoint):
             return await self.invalid_request(f"Virtual with ID {virtual_id} not found")
 
         effect_id, running_config = self._ledfx.virtuals.running_effect(
-            VirtualIdStr(virtual_id)
+            VirtualId(virtual_id)
         )
         presets = self._ledfx.presets.presets_of(effect_id)
         shown = v1_presets(self._ledfx, effect_id, presets)
@@ -120,7 +120,7 @@ class VirtualPresetsEndpoint(RestEndpoint):
 
         try:
             virtual = self._ledfx.presets.apply(
-                VirtualIdStr(virtual_id), effect_id, preset_id, category
+                VirtualId(virtual_id), effect_id, preset_id, category
             )
         except NotFound:  # the preset: the virtual was found above
             return await self.invalid_request(
@@ -160,7 +160,7 @@ class VirtualPresetsEndpoint(RestEndpoint):
         if virtual is None:
             return await self.invalid_request(f"Virtual with ID {virtual_id} not found")
 
-        vid = VirtualIdStr(virtual_id)
+        vid = VirtualId(virtual_id)
         _, running_config = self._ledfx.virtuals.running_effect(vid)
 
         try:
@@ -199,7 +199,7 @@ class VirtualPresetsEndpoint(RestEndpoint):
         if virtual is None:
             return await self.invalid_request(f"Virtual with ID {virtual_id} not found")
 
-        self._ledfx.virtuals.clear_effect(VirtualIdStr(virtual_id))
+        self._ledfx.virtuals.clear_effect(VirtualId(virtual_id))
 
         response = {"status": "success", "effect": {}}
         return await self.bare_request_success(response)
