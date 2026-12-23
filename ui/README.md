@@ -37,7 +37,7 @@ Whatever starts a LedFx starts the one around this folder, or the checkout that 
 | -------------------------- | ---------------------------------------------------------------------------------------------------- |
 | `npm run api:types`        | LedFx's specs in `openapi/` changed: its API, or the messages of its websocket                       |
 | `npm run api:pull`         | The settings of something changed. Review the diff in `api/`, which the unit tests of the forms read |
-| `npm run effects:pictures` | An effect was added or looks different                                                               |
+| `npm run effects:pictures` | An effect, or a ready-made one to start from, was added or looks different                           |
 | `npm run bench:previews`   | How the previews are read or drawn changed. Wants a quiet machine                                    |
 
 ## Where things are
