@@ -24,6 +24,7 @@ from ledfx.nowplaying.providers.sendspin import (
 )
 from ledfx.nowplaying.service import NowPlayingService, PreparedArtwork
 from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.jpegs import jpeg_with_scans
 
 # ------------------------------------------------------------------
 # Stubs mimicking aiosendspin models
@@ -441,8 +442,6 @@ async def test_streamed_album_gradient(
         await covers_are_done(provider)
         provider.on_metadata(_ServerStatePayload(_SessionUpdateMetadata(title="A")))
         provider.on_artwork(0, frame)
-        await covers_are_done(provider)
-        provider.on_artwork(0, b"broken")
         await covers_are_done(provider)
         state = service.get_current()
         assert state.artwork is not None
@@ -992,6 +991,224 @@ async def test_coalesced_clear_retries_only_if_frame_invalid(
         assert art and art.url == (None if valid else url)
 
 
+def _tells(provider: SendspinNowPlayingProvider, title: str, url: str | None) -> None:
+    provider.on_metadata(
+        _ServerStatePayload(_SessionUpdateMetadata(title=title, artwork_url=url))
+    )
+
+
+def _png_broken_in_the_middle() -> bytes:
+    """The part with the pixels says that it is shorter than it is, so that Pillow
+    takes pixels for the name of the next part."""
+    data = bytearray(encoded("PNG"))
+    data[data.index(b"IDAT") - 1] -= 6
+    return bytes(data)
+
+
+_A = "https://example.com/a.png"
+_B = "https://example.com/b.png"
+_UNUSABLE_FRAMES = [
+    pytest.param(b"broken", id="broken"),
+    pytest.param(encoded("PNG")[:-30], id="breaks off"),
+    pytest.param(_png_broken_in_the_middle(), id="broken in the middle"),
+    pytest.param(encoded("PNG", 513, 8), id="too wide"),
+    pytest.param(encoded("GIF"), id="gif"),
+    pytest.param(jpeg_with_scans(31), id="too many scans"),
+    pytest.param(encoded("PNG") + bytes(2000), id="too large"),
+]
+
+
+@pytest.fixture
+def _covers_up_to_2000_bytes(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(sendspin, "MAX_IMAGE_SIZE_BYTES", 2000)
+
+
+@pytest.mark.usefixtures("_covers_up_to_2000_bytes")
+@pytest.mark.parametrize("before_its_track", [False, True])
+@pytest.mark.parametrize("frame", _UNUSABLE_FRAMES)
+async def test_a_streamed_cover_that_is_no_use_takes_the_old_one_off(
+    provider: SendspinNowPlayingProvider,
+    ledfx: _DummyLedFx,
+    frame: bytes,
+    before_its_track: bool,
+) -> None:
+    service = ledfx.now_playing
+    _tells(provider, "A", None)
+    provider.on_artwork(0, encoded("PNG"))
+    await covers_are_done(provider)
+    assert service.get_current().artwork
+
+    if before_its_track:
+        provider.on_artwork(0, frame)
+        await covers_are_done(provider)
+    _tells(provider, "B", None)
+    if not before_its_track:
+        provider.on_artwork(0, frame)
+        await covers_are_done(provider)
+
+    state = service.get_current()
+    assert state.artwork is None
+    assert state.current_gradient is None
+    assert state.metadata and state.metadata.title == "B"
+    provider.on_artwork(0, encoded("PNG"))
+    await covers_are_done(provider)
+    assert state.artwork
+
+
+async def test_the_url_gets_its_turn_when_the_streamed_cover_is_no_use(
+    provider: SendspinNowPlayingProvider,
+    ledfx: _DummyLedFx,
+    url_downloads: _UrlDownloads,
+) -> None:
+    url_downloads.hold()
+    service = ledfx.now_playing
+    _tells(provider, "A", _A)
+    provider.on_artwork(0, encoded("PNG"))
+    assert provider._worker
+    await provider._worker
+    url_downloads.allow()
+
+    with patch.object(
+        service, "_download_image", return_value=(encoded("JPEG"), "image/jpeg")
+    ) as download:
+        provider.on_artwork(0, b"broken")
+        await covers_are_done(provider)
+        await covers_are_done(provider)  # the frame's refusal asked for the URL
+
+        download.assert_called_once_with(_A)
+        artwork = service.get_current().artwork
+        assert artwork and artwork.url == _A
+        # This one is right for the track, whatever the stream sends.
+        provider.on_artwork(0, b"broken")
+        await covers_are_done(provider)
+        assert service.get_current().artwork is artwork
+
+
+_NO_USE = [
+    pytest.param((None, None), id="not downloaded"),
+    pytest.param((b"broken", "image/png"), id="broken"),
+]
+
+
+@pytest.mark.parametrize("answer", _NO_USE)
+async def test_a_url_that_is_no_use_takes_the_last_urls_cover_off(
+    provider: SendspinNowPlayingProvider,
+    ledfx: _DummyLedFx,
+    url_downloads: _UrlDownloads,
+    answer: tuple[bytes, str] | tuple[None, None],
+) -> None:
+    url_downloads.allow()
+    service = ledfx.now_playing
+
+    def download(url: str) -> tuple[bytes, str] | tuple[None, None]:
+        return (encoded("PNG"), "image/png") if url == _A else answer
+
+    async def play(title: str, url: str) -> None:
+        _tells(provider, title, url)
+        await covers_are_done(provider)
+
+    with patch.object(service, "_download_image", download):
+        await play("A", _A)
+        assert service.get_current().artwork
+        await play("B", _B)
+        assert service.get_current().artwork is None
+        # Now B's URL waits for its next try, which must not keep A's cover on.
+        await play("A", _A)
+        assert service.get_current().artwork
+        await play("B", _B)
+        assert service.get_current().artwork is None
+
+
+async def test_a_second_url_that_is_no_use_leaves_the_tracks_cover_on(
+    provider: SendspinNowPlayingProvider,
+    ledfx: _DummyLedFx,
+    url_downloads: _UrlDownloads,
+) -> None:
+    url_downloads.allow()
+    service = ledfx.now_playing
+    with patch.object(
+        service, "_download_image", return_value=(encoded("PNG"), "image/png")
+    ) as download:
+        _tells(provider, "A", _A)
+        await covers_are_done(provider)
+        cover = service.get_current().artwork
+        assert cover
+        download.return_value = (None, None)
+        _tells(provider, "A", f"{_A}?again")
+        await covers_are_done(provider)
+        assert download.call_count == 2
+    assert service.get_current().artwork is cover
+
+
+@pytest.mark.parametrize("third", [b"", b"broken"])
+@pytest.mark.parametrize("cover_first", [False, True])
+async def test_covers_stay_right_after_a_track_without_one(
+    provider: SendspinNowPlayingProvider,
+    ledfx: _DummyLedFx,
+    url_downloads: _UrlDownloads,
+    cover_first: bool,
+    third: bytes,
+) -> None:
+    """The server streams its covers, before or after each track, and tells URLs that
+    only it can reach."""
+    url_downloads.allow()
+    service = ledfx.now_playing
+    frames = [encoded("PNG", width) for width in (10, 20, 30, 40, 50)]
+    frames[2] = third
+    shown: list[int | None] = []
+
+    async def stream(frame: bytes) -> None:
+        provider.on_artwork(0, frame)
+        if provider._worker:
+            await provider._worker
+
+    with patch.object(service, "_download_image", return_value=(None, None)):
+        for number, frame in enumerate(frames):
+            if cover_first:
+                await stream(frame)
+            _tells(provider, f"Track {number}", f"https://example.com/{number}.png")
+            await covers_are_done(provider)
+            if not cover_first:
+                await stream(frame)
+            artwork = service.get_current().artwork
+            shown.append(artwork.width if artwork else None)
+    assert shown == [10, 20, None, 40, 50]
+
+
+@pytest.mark.parametrize("early", [False, True])
+@pytest.mark.parametrize("answer", _NO_USE)
+async def test_a_url_that_is_no_use_leaves_the_tracks_own_cover_on(
+    provider: SendspinNowPlayingProvider,
+    ledfx: _DummyLedFx,
+    url_downloads: _UrlDownloads,
+    answer: tuple[bytes, str] | tuple[None, None],
+    early: bool,
+) -> None:
+    """Some servers stream covers, and tell URLs that only they can reach."""
+    url_downloads.hold()
+    service = ledfx.now_playing
+    with patch.object(service, "_download_image", return_value=answer) as download:
+        _tells(provider, "A", _A)
+        provider.on_artwork(0, encoded("PNG"))
+        assert provider._worker
+        await provider._worker
+        if early:
+            provider.on_artwork(0, encoded("JPEG"))
+            await provider._worker
+        _tells(provider, "B", _B)
+        if not early:
+            provider.on_artwork(0, encoded("JPEG"))
+            await provider._worker
+        cover = service.get_current().artwork
+        assert cover
+        url_downloads.allow()
+        # The same track, at another address
+        _tells(provider, "B", f"{_B}?again")
+        await covers_are_done(provider)
+        download.assert_called_once_with(f"{_B}?again")
+    assert service.get_current().artwork is cover
+
+
 async def test_audio_thread_coalesces_frames_before_core_dispatch(
     provider: SendspinNowPlayingProvider,
     ledfx: _DummyLedFx,
@@ -1404,7 +1621,8 @@ async def test_shared_url_and_superseded_preparation(
             assert provider._worker is not None
             await provider._worker
             await provider._fallback
-        assert service.get_current().artwork is current
+        # It is B's cover too, but not C's, whose URL is no use.
+        assert service.get_current().artwork is (None if reuse_url else current)
         assert Path(current.cache_key).read_bytes() == first
         assert list(Path(current.cache_key).parent.iterdir()) == [
             Path(current.cache_key)

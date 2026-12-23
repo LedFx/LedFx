@@ -273,6 +273,7 @@ Sendspin sends **incremental** updates — `UndefinedField` means "not included 
 Key behaviour:
 - State accumulates across incremental updates
 - A new artwork URL is downloaded in a thread, unless the server streams the cover first; clearing the URL calls `now_playing.clear_artwork()`
+- A streamed cover that LedFx can't use clears the one on show, and the track's URL gets its turn. A URL that is no use clears only a cover that came from the URL of another track: nothing says which track a streamed cover is for
 - `clear()` resets all accumulated state and calls `now_playing.clear()`
 
 Sendspin has `brings_covers` in `_SOURCES` — the album-art resolver is never invoked for it.

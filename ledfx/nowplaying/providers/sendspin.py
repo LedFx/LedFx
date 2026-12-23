@@ -37,6 +37,9 @@ SOURCE_ID = "sendspin"
 # How long the server may take to stream a cover before LedFx gets it from the
 # URL in the metadata.
 STREAMED_COVER_HEAD_START_SECONDS = 0.5
+# Stands for a frame that is too large to keep, and is refused as any other that is
+# no picture.
+_TOO_LARGE_FRAME = b"too large"
 
 
 @dataclass
@@ -187,6 +190,8 @@ class SendspinNowPlayingProvider:
         self._stream_art = _StreamArt.NONE
         self._frame_art = _StreamArt.NONE
         self._hint = _EarlyHint.NONE
+        # The track that the last cover from a URL is right for
+        self._cover_of: tuple[str | None, ...] | None = None
         # Accumulated track state (survives across incremental updates)
         self._title: str | None = None
         self._artist: str | None = None
@@ -247,6 +252,8 @@ class SendspinNowPlayingProvider:
             previous, track_metadata, url_sent, title_sent
         )
         now_playing.set_metadata(SOURCE_ID, track_metadata)
+        if self._shows_the_urls_cover(now_playing):
+            self._cover_of = track_metadata.track_identity()
         self._schedule_fallback(now_playing)
 
     def _invalidate_frames(self) -> None:
@@ -278,11 +285,52 @@ class SendspinNowPlayingProvider:
             if current and current.url:
                 now_playing.clear_artwork(SOURCE_ID)
             return
-        if monotonic() < self._retries.get(self._artwork_url, (0, 0))[0]:
+        if self._has_to_wait(self._artwork_url) and not self._shows_old_cover(
+            now_playing
+        ):
             return
         self._fallback = asyncio.create_task(
             self._fetch_fallback(now_playing, self._artwork_url)
         )
+
+    def _has_to_wait(self, url: str) -> bool:
+        """Its last download failed, and the next try isn't due yet."""
+        return monotonic() < self._retries.get(url, (0, 0))[0]
+
+    def _shows_the_urls_cover(self, service: "NowPlayingService") -> bool:
+        """Did the cover on show come from the URL of the track that plays?"""
+        artwork = service.get_current().artwork
+        return (
+            artwork is not None
+            and artwork.url is not None
+            and artwork.url == self._artwork_url
+        )
+
+    def _shows_old_cover(self, service: "NowPlayingService") -> bool:
+        """Did the cover on show come from the URL of another track? Nothing says which
+        track a streamed one is for, as it can come before its track. So it is never
+        taken for old: some servers stream covers, and tell URLs LedFx can't reach."""
+        state = service.get_current()
+        return (
+            state.artwork is not None
+            and state.artwork.url is not None
+            and state.metadata is not None
+            and state.metadata.track_identity() != self._cover_of
+        )
+
+    def _drop_old_cover(self, service: "NowPlayingService") -> None:
+        """The URL of this track's cover is no use."""
+        if self._shows_old_cover(service):
+            service.clear_artwork(SOURCE_ID)
+
+    def _refuse_frame(self, service: "NowPlayingService") -> None:
+        """The server streamed a new cover that is no use, so the one on show is no
+        longer right, unless it came from the URL of the track that plays."""
+        if self._shows_the_urls_cover(service):
+            return
+        self._stream_art = _StreamArt.NONE
+        service.clear_artwork(SOURCE_ID)
+        self._schedule_fallback(service)
 
     async def _fetch_fallback(self, service: "NowPlayingService", url: str) -> None:
         """Give the binary channel first chance; never block audio on HTTP."""
@@ -292,11 +340,13 @@ class SendspinNowPlayingProvider:
         # download's time limit bounds this wait too.
         if self._download and not self._download.done():
             await asyncio.shield(self._download)
-        if monotonic() < self._retries.get(url, (0, 0))[0]:
+        if self._has_to_wait(url):
+            self._drop_old_cover(service)
             return
         self._download = asyncio.create_task(self._download_url(service, url))
         data, mime = await asyncio.shield(self._download)
         if not data or mime is None:
+            self._drop_old_cover(service)
             return
         self._ready = (data, mime, url)
         await asyncio.shield(self._start_worker(service))
@@ -321,8 +371,10 @@ class SendspinNowPlayingProvider:
 
     def on_artwork(self, channel: int, payload: bytes) -> None:
         """Receive the negotiated album channel. Empty frames clear artwork."""
-        if channel != 0 or len(payload) > MAX_IMAGE_SIZE_BYTES:
+        if channel != 0:
             return
+        if len(payload) > MAX_IMAGE_SIZE_BYTES:
+            payload = _TOO_LARGE_FRAME
         # Bound retained bytes before crossing from the audio thread. Preserve
         # an intervening clear even if a subsequent frame is malformed.
         with self._ingress_lock:
@@ -411,7 +463,8 @@ class SendspinNowPlayingProvider:
                 refuse_too_many_scans(image)
                 image.load()
                 mime = "image/png" if image.format == "PNG" else "image/jpeg"
-        except (OSError, ValueError, Image.DecompressionBombError):
+        # SyntaxError for a PNG that is broken in the middle
+        except (OSError, SyntaxError, ValueError, Image.DecompressionBombError):
             _LOGGER.warning("Ignoring invalid Sendspin album artwork")
             return None
         return service.prepare_artwork(SOURCE_ID, payload, mime)
@@ -449,7 +502,8 @@ class SendspinNowPlayingProvider:
                 if cover:
                     previous = service.get_current().artwork
                     service.publish_artwork(cover, activate=url is None)
-                    if service.get_current().artwork == cover.reference:
+                    state = service.get_current()
+                    if state.artwork == cover.reference:
                         self._hint = _EarlyHint.NONE
                         if url is None:
                             # A late channel copy of a downloaded cover changes
@@ -465,7 +519,13 @@ class SendspinNowPlayingProvider:
                             self.cancel_fallback()
                         else:
                             self._retries.pop(url, None)
+                            if state.metadata:
+                                self._cover_of = state.metadata.track_identity()
                         continue
+                if url:
+                    self._drop_old_cover(service)
+                else:
+                    self._refuse_frame(service)
             except Exception:
                 _LOGGER.exception("Failed to process Sendspin artwork")
             finally:
