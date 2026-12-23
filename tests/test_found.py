@@ -1375,6 +1375,8 @@ async def test_the_pause_holds_up_neither_another_light_nor_the_stop(
     core.devices.create_from_config(core.config.devices)
     core.found.start()
     await until(lambda: hall.config["ip_address"] == "127.0.0.3")
+    # Hall's look can still be ending.
+    await until(lambda: list(core.found._following) == [THE_KITCHEN])
     [waiting] = core.found._following.values()
     # Not a second time while it waits, also not after another search.
     await core.found._search()
