@@ -31,6 +31,8 @@ from ledfx.effect_builder.effect import (
     budget_of,
     grid_of,
 )
+from ledfx.effect_builder.follow import Signals
+from ledfx.effect_builder.made_up_sound import made_up_sound
 from ledfx.effect_builder.pace import Pace
 from ledfx.effect_builder.pictures import Pictures, without_missing
 from ledfx.effect_builder.program import (
@@ -70,6 +72,13 @@ class LightLost(StrEnum):
     TOO_SLOW = "too_slow"  # it takes too long, even drawn with the least work
 
 
+class DraftSound(StrEnum):
+    """What a draft hears."""
+
+    LIVE = "live"  # as every effect does
+    TEST = "test"  # made_up_sound, for when no music plays
+
+
 @dataclass(frozen=True)
 class _Status:
     """What can change with a frame, and is told then."""
@@ -95,6 +104,7 @@ class DraftEffect(BuiltEffect):
     ) -> None:
         self._revisions = WeakKeyDictionary({version: 1})
         self._on_change = on_change  # on the drawing thread
+        self.sound = DraftSound.LIVE  # set on the loop, and read for each frame
         super().__init__(ledfx, {}, version)
         self._status = self._present_status()
 
@@ -131,6 +141,12 @@ class DraftEffect(BuiltEffect):
         super().go_on_from(other)
         with self.lock:
             self._status = self._present_status()
+
+    @override
+    def _present_signals(self) -> Signals:
+        if self.sound is DraftSound.TEST:
+            return made_up_sound(self.now)
+        return super()._present_signals()
 
     @override
     def render(self) -> None:
@@ -219,6 +235,7 @@ class Drafts:
         name: str | None = None,
         effect_id: str | None = None,
         virtual_id: VirtualIdStr | None = None,
+        sound: DraftSound = DraftSound.LIVE,
     ) -> Draft:
         """Make a draft that ends duration_s seconds after its last change, and show
         it on a light. Where that runs the saved effect effect_id, the draft goes on
@@ -248,6 +265,7 @@ class Drafts:
         look = partial(call_on_loop, self._ledfx.loop, self._look_at, draft_id)
         effect = DraftEffect(self._ledfx, version, look)
         effect.show_revision(1, version, pace)
+        effect.sound = sound
         draft = Draft(draft_id, name, effect_id, description, duration_s, effect)
         if virtual_id is not None:
             running = self._ledfx.virtuals.get_or_raise(virtual_id).active_effect
@@ -268,6 +286,7 @@ class Drafts:
         description: Description | None = None,
         duration_s: float | None = None,
         name: str | None = None,
+        sound: DraftSound | None = None,
     ) -> Draft:
         """Change what a draft draws, from the next frame on, and renew it. Its time
         goes on, and so does every node that is still there. A definition that can't be
@@ -301,6 +320,9 @@ class Drafts:
         if duration_s is not None and draft.takes("duration", number):
             has_changed |= duration_s != draft.duration_s
             draft.duration_s = duration_s
+        if sound is not None and draft.takes("sound", number):
+            has_changed |= sound is not draft.effect.sound
+            draft.effect.sound = sound
         self._renew(draft)
         if name is not None and draft.takes("name", number) and name != draft.name:
             has_changed = True

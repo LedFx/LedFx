@@ -8324,6 +8324,15 @@
         "title": "DraftProblem",
         "type": "object"
       },
+      "DraftSound": {
+        "description": "What a draft hears.",
+        "enum": [
+          "live",
+          "test"
+        ],
+        "title": "DraftSound",
+        "type": "string"
+      },
       "EffectConfig_bands": {
         "properties": {
           "advanced": {
@@ -17539,6 +17548,10 @@
             "description": "How it is drawn to stay within the time that its light has for a frame: at half the width and height, and then only every second frame too",
             "title": "Slowed"
           },
+          "sound": {
+            "$ref": "#/components/schemas/DraftSound",
+            "description": "live: the sound that every effect hears. test: a made-up beat of 120 a minute, which only this draft hears"
+          },
           "virtual_id": {
             "anyOf": [
               {
@@ -17564,7 +17577,8 @@
           "slowed",
           "virtual_id",
           "light_lost",
-          "duration_s"
+          "duration_s",
+          "sound"
         ],
         "title": "EffectDraft",
         "type": "object"
@@ -17609,6 +17623,16 @@
               }
             ],
             "title": "Name"
+          },
+          "sound": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DraftSound"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "title": "EffectDraftChange",
@@ -17653,6 +17677,10 @@
               }
             ],
             "title": "Name"
+          },
+          "sound": {
+            "$ref": "#/components/schemas/DraftSound",
+            "description": "test: a made-up beat, for when no music plays"
           },
           "virtual_id": {
             "anyOf": [
