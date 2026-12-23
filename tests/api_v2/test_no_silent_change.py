@@ -123,6 +123,8 @@ NO_NOTICE = frozenset(
         "/images/frames",  # the same
         "/images/gradients",  # the same
         "/images/thumbnail",  # the same
+        # LedFx asks the WLED each time
+        "/integrations/{integration_id}/devices/{device_id}/wled-effect",
         "/integrations/{integration_id}/dmx",  # many times a second
         "/integrations/{integration_id}/event-types",  # it follows the scenes
         "/integrations/{integration_id}/mappings/{mapping_id}",  # the list has it
@@ -437,6 +439,8 @@ NOT_CALLED = frozenset(
         "POST /hubs/{hub_id}/pairing",  # the same
         # test_wled_audio_sync.py has the notices of what it changes
         "POST /integrations/{integration_id}/devices/{device_id}/set-up",
+        # It changes the WLED, and nothing that LedFx keeps
+        "PATCH /integrations/{integration_id}/devices/{device_id}/wled-effect",
         "POST /system/restart",  # every websocket ends
         "POST /system/shutdown",  # the same
     }

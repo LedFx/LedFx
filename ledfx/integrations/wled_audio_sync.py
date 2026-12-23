@@ -66,6 +66,7 @@ from ledfx.wled_audio_reactive import (
     read,
     set_up,
 )
+from ledfx.wled_effects import WledEffects, choose_effect, read_effects
 from ledfx.wled_sound import (
     SILENCE,
     WLED_SOUND_GROUP,
@@ -815,12 +816,7 @@ class WledAudioSync(Integration):
         self._being_set_up.add(device_id)
         self._say_set_up_changed(device_id)
         try:
-            try:
-                wled = await self._wled(device_id)
-            except OutputNotReady as error:
-                raise NotReady(
-                    Message("wled_not_found", "LedFx can't find this WLED.")
-                ) from error
+            wled = await self._wled_for_a_person(device_id)
 
             async def find_again() -> WLED:
                 nonlocal wled, host
@@ -845,14 +841,45 @@ class WledAudioSync(Integration):
             self._being_set_up.discard(device_id)
             self._say_set_up_changed(device_id)
 
+    async def wled_effects(self, device_id: DeviceIdStr) -> WledEffects:
+        """The effects that a chosen WLED draws itself, also while the integration is
+        off. Raises NotFound for one that is not chosen, and as
+        ledfx.wled_effects.read_effects does."""
+        self._check_chosen(device_id)
+        mac = self._mac_of(device_id)  # the device can be deleted meanwhile
+        return await read_effects(await self._wled_for_a_person(device_id), mac)
+
+    async def choose_wled_effect(
+        self, device_id: DeviceIdStr, *, segment_id: int, wled_effect_id: int
+    ) -> WledEffects:
+        """Only for a person who asked for it. Raises as wled_effects, and Invalid for
+        what the WLED doesn't have."""
+        self._check_chosen(device_id)
+        mac = self._mac_of(device_id)  # as above
+        wled = await self._wled_for_a_person(device_id)
+        return await choose_effect(
+            wled, mac, segment_id=segment_id, wled_effect_id=wled_effect_id
+        )
+
+    async def _wled_for_a_person(self, device_id: DeviceIdStr) -> WLED:
+        try:
+            return await self._wled(device_id)
+        except OutputNotReady as error:
+            raise NotReady(
+                Message("wled_not_found", "LedFx can't find this WLED.")
+            ) from error
+
+    def _check_chosen(self, device_id: DeviceIdStr) -> None:
+        if self.config.send_to == "all" or device_id not in self._chosen():
+            raise NotFound("Device", device_id)
+
     def is_setting_up(self, device_id: DeviceIdStr) -> bool:
         return device_id in self._being_set_up
 
     def check_can_set_up(self, device_id: DeviceIdStr) -> None:
         """Raise NotFound for a WLED that is not chosen, and Conflict while LedFx has
         not told what it would change."""
-        if self.config.send_to == "all" or device_id not in self._chosen():
-            raise NotFound("Device", device_id)
+        self._check_chosen(device_id)
         if not self._active:
             raise Conflict(
                 Message(

@@ -101,4 +101,4 @@ LedFx sets up a WLED with what the **Save** button of WLED's own usermods page s
 (`POST /settings/um`), and with every setting on that page as it was. It writes nothing to
 `/json/cfg`: WLED sets much of what such a write leaves out anew, such as its gamma correction, its
 white and its remotes, and can lose its I2C pins. See `ledfx/wled_audio_reactive.py` before you add a
-version of WLED there.
+version of WLED there, and `ledfx/wled_effects.py`, which chooses one of WLED's own effects.

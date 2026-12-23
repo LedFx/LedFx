@@ -88,6 +88,66 @@ def _new_settings() -> WledSettings:
     }
 
 
+class Segment(TypedDict):
+    id: int
+    n: NotRequired[str]
+    on: bool
+    fx: int
+    sx: int
+    pal: int
+    start: int
+    stop: int
+    startY: NotRequired[int]
+    stopY: NotRequired[int]
+
+
+class State(TypedDict):
+    on: bool
+    bri: int
+    ps: int
+    pl: int
+    seg: list[Segment]
+
+
+# A few of WLED's own, with what it says of them in json/fxdata.
+EFFECTS = (
+    "Solid",
+    "Blink@!,Duty cycle;!,!;!;01",
+    "RSVD",
+    "Hiphotic@X scale,Y scale,,,Speed;!;!;2",
+    "Gravcenter@Rate of fall,Sensitivity;!,!;!;12v;ix=128,m12=2,si=0",
+    "GEQ@Fade speed,Ripple decay,# of bands,,,Color bars;!,,Peaks;!;2f;c1=255",
+    "Rocktaves@;!,!;!;1f;m12=1,si=0",
+    "Drip@Gravity,# of drips;!,!;!;;m12=1",
+    "-",
+    "RSVD 2",
+)
+
+
+def _new_state() -> State:
+    first: Segment = {
+        "id": 0,
+        "n": "",
+        "on": True,
+        "fx": 0,
+        "sx": 128,
+        "pal": 0,
+        "start": 0,
+        "stop": 40,
+    }
+    named: Segment = {
+        "id": 2,
+        "n": "Edge",
+        "on": False,
+        "fx": 1,
+        "sx": 90,
+        "pal": 6,
+        "start": 40,
+        "stop": 60,
+    }
+    return {"on": True, "bri": 40, "ps": 3, "pl": -1, "seg": [first, named]}
+
+
 class StandInWled:
     def __init__(self, version: str = "0.15.4") -> None:
         self.version = version
@@ -107,6 +167,13 @@ class StandInWled:
         self.restarts = 0
         self.written: list[Form] = []
         self.changes_by_itself: dict[str, object] = {}  # with the next write
+        # As WLED has them: name@sliders;colours;palette;flags
+        self.effects = list(EFFECTS)
+        self.state = _new_state()
+        self.with_a_choice: Literal[
+            "takes", "ignores", "has no segments", "has strips only"
+        ] = "takes"
+        self.state_writes: list[dict[str, JsonValue]] = []
         self.mac = "aabbccddeeff"
         self.uptime = 5000  # when it started
         self._started_at = time.monotonic()
@@ -128,6 +195,9 @@ class StandInWled:
         app.router.add_get("/json/cfg", self._get_settings)
         app.router.add_get("/settings/s.js", self._page_script)
         app.router.add_post("/settings/um", self._save_page)
+        app.router.add_get("/json/effects", self._effect_names)
+        app.router.add_get("/json/fxdata", self._effect_data)
+        app.router.add_get("/json/state", self._get_state)
         app.router.add_post("/json/state", self._write_state)
         return app
 
@@ -222,9 +292,30 @@ class StandInWled:
     def _store(self) -> None:
         self._stored = copy.deepcopy(self.settings)
 
+    async def _effect_names(self, request: web.Request) -> web.Response:
+        return web.json_response([effect.partition("@")[0] for effect in self.effects])
+
+    async def _effect_data(self, request: web.Request) -> web.Response:
+        return web.json_response([effect.partition("@")[2] for effect in self.effects])
+
+    async def _get_state(self, request: web.Request) -> web.Response:
+        return web.json_response(self.state)
+
     async def _write_state(self, request: web.Request) -> web.Response:
-        assert await request.json() == {"rb": True}
-        self._restart_soon()
+        sent = await request.json()
+        self.state_writes.append(sent)
+        if "rb" in sent:
+            self._restart_soon()
+        if self.with_a_choice == "has no segments":
+            self.state["seg"] = []
+        for segment in self.state["seg"]:
+            if self.with_a_choice == "has strips only":
+                segment["stopY"] = 1
+            if self.with_a_choice == "ignores":
+                continue
+            if "seg" in sent and segment["id"] == sent["seg"]["id"]:
+                segment["fx"] = sent["seg"]["fx"]
+                self.state["pl"] = self.state["ps"] = -1
         return web.json_response({"success": True})
 
     def _restart_soon(self) -> None:

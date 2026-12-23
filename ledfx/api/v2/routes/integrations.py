@@ -12,6 +12,7 @@ from ledfx.api.v2.models.integrations import (
     IntegrationCreate,
     IntegrationNotLoaded,
     IntegrationUpdate,
+    WledEffectUpdate,
     shown_integration,
 )
 from ledfx.api.v2.models.jobs import Job
@@ -23,14 +24,20 @@ from ledfx.api.v2.models.plugins import (
     registered_variant,
 )
 from ledfx.core import LedFxCore
-from ledfx.errors import Conflict, Invalid, ensure_writable
+from ledfx.errors import Conflict, Invalid, NotReady, ensure_writable
 from ledfx.events import Resource
 from ledfx.integrations import Integration as IntegrationObject
 from ledfx.integrations.dmx_input import DMXInput
 from ledfx.integrations.wled_audio_sync import WledAudioSync
-from ledfx.messages import Message
+from ledfx.messages import Message, Sentence
+from ledfx.wled_effects import WledEffects
 
 router = Router(tag="integrations")
+
+_BEING_SET_UP = Sentence(
+    "wled_being_set_up",
+    "LedFx is setting up this WLED already. Try again once that has ended.",
+)
 
 
 def _shown(ledfx: LedFxCore, jobs: Jobs, integration: IntegrationObject) -> Integration:
@@ -197,10 +204,70 @@ async def set_up_wled(
             asked_by=integration,
         )
     if not jobs.was_asked_by(running, integration):
-        raise Conflict(
-            Message(
-                "wled_being_set_up",
-                "LedFx is setting up this WLED already. Try again once that has ended.",
-            )
-        )
+        raise Conflict(_BEING_SET_UP())
     return running
+
+
+def _refuse_while_set_up(jobs: Jobs, device_id: str) -> None:
+    """Whichever integration does it: the restart would end what a person chooses."""
+    if jobs.running("set-up-wled", device_id) is not None:
+        raise Conflict(_BEING_SET_UP())
+
+
+@router.get(
+    "/integrations/{integration_id}/devices/{device_id}/wled-effect",
+    errors=[Conflict, NotReady],
+)
+async def get_wled_effect(
+    integration_id: IntegrationIdParam,
+    device_id: DeviceIdParam,
+    ledfx: LedFxDep,
+    jobs: JobsDep,
+) -> WledEffects:
+    """Get what each segment of a WLED shows by itself, and the effects to choose from.
+
+    For a WLED that Sound for WLED sends to: one that is not chosen is a 404. LedFx asks
+    the WLED anew each time, also while the integration is off, so ask when a person
+    opens the list and not again and again. While LedFx lights the WLED (lit_by_ledfx) it
+    shows none of them.
+
+    A WLED that does not answer is a 503. While LedFx sets it up, or when LedFx doesn't
+    know its version, it is a 409: the effect is then chosen in the WLED itself.
+    """
+    integration = ledfx.integrations.loaded_of_type(integration_id, WledAudioSync)
+    _refuse_while_set_up(jobs, device_id)
+    return await integration.wled_effects(device_id)
+
+
+@router.patch(
+    "/integrations/{integration_id}/devices/{device_id}/wled-effect",
+    errors=[Conflict, NotReady],
+)
+async def update_wled_effect(
+    integration_id: IntegrationIdParam,
+    device_id: DeviceIdParam,
+    body: WledEffectUpdate,
+    ledfx: LedFxDep,
+    jobs: JobsDep,
+) -> WledEffects:
+    """Choose the effect that a segment of a WLED draws itself.
+
+    Only when a person asks for it. The segment keeps its speed, its colours and its
+    palette, and whether it is switched on. A playlist that runs in the WLED ends
+    (runs_playlist), and the WLED no longer counts as showing its preset, as when the
+    effect is chosen in the WLED. The WLED doesn't save the effect: after a restart it
+    shows what it is set to show then. It doesn't pass this change on to other WLEDs, but
+    its next change of its own, of the brightness for example, brings the effect to those
+    that follow its effects.
+
+    Answers as the GET, with what the WLED shows afterwards. A segment or an effect
+    that it doesn't have is a 422. It refuses as the GET does. If the WLED shows another
+    effect afterwards, as when somebody else chose one at the same time, that is a 409.
+    After a 503 the effect can have changed all the same, when only the WLED's answer got
+    lost: read it again.
+    """
+    integration = ledfx.integrations.loaded_of_type(integration_id, WledAudioSync)
+    _refuse_while_set_up(jobs, device_id)
+    return await integration.choose_wled_effect(
+        device_id, segment_id=body.segment_id, wled_effect_id=body.wled_effect_id
+    )
