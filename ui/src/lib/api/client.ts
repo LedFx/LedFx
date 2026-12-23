@@ -109,6 +109,7 @@ import {
 	updateDevice
 } from './v2/devices';
 import { getOnNetwork, ignoreOffer } from './v2/found';
+import { holdFlash, startFlash } from './v2/flashes';
 import { addHub, getBehind, getHubs, removeHub, updateHub } from './v2/hubs';
 import { pair } from './v2/pairing';
 import { getDeviceRemoval, getHubRemoval, getLightRemoval, getSceneRemoval } from './v2/removal';
@@ -281,6 +282,8 @@ export const api = {
 	system: getSystem,
 	crashReportExample: getCrashReportExample,
 	setLightsOff,
+	startFlash,
+	holdFlash,
 	setPaused,
 	restart,
 	updates: getUpdates,

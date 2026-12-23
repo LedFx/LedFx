@@ -33,7 +33,7 @@ export const SECTIONS: {
 		name: m.page_scenes,
 		route: { name: 'scenes' },
 		icon: SparklesIcon,
-		covers: ['scenes', 'playlist', 'venues', 'venue']
+		covers: ['scenes', 'live', 'playlist', 'venues', 'venue']
 	},
 	{
 		name: m.page_audio,

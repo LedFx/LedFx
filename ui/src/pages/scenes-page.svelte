@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { m } from '$lib/paraglide/messages.js';
 	import GridIcon from '@lucide/svelte/icons/grid-2x2';
+	import PartyIcon from '@lucide/svelte/icons/party-popper';
 	import PlusIcon from '@lucide/svelte/icons/plus';
 	import type { Snippet } from 'svelte';
 	import type { Playlist, Scene } from '$lib/api/types';
@@ -24,6 +25,11 @@
 </script>
 
 <PageHeader title={m.page_scenes()} summary={m.scenes_page_about()}>
+	{#if scenes.length > 0}
+		<Button variant="ghost" size="lg" class="text-muted-foreground" href={href({ name: 'live' })}>
+			<PartyIcon />{m.page_live()}
+		</Button>
+	{/if}
 	<Button variant="ghost" size="lg" class="text-muted-foreground" href={href({ name: 'venues' })}>
 		<GridIcon />{m.page_venues()}
 	</Button>

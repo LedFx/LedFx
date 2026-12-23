@@ -139,6 +139,14 @@
 	}
 }
 
+/* For whoever asks their system for less motion: what opens is there at once. */
+@media (prefers-reduced-motion: reduce) {
+	[data-state] {
+		animation-duration: 0s !important;
+		transition-duration: 0s !important;
+	}
+}
+
 /* Looks that several components share. */
 @utility panel {
 	@apply rounded-xl border bg-card;

@@ -28,6 +28,7 @@
 	import LightPage from './pages/light-page.svelte';
 	import LightSettingsPage from './pages/light-settings-page.svelte';
 	import LightsPage from './pages/lights-page.svelte';
+	import LivePage from './pages/live-page.svelte';
 	import LogPage from './pages/log-page.svelte';
 	import PlaylistPage from './pages/playlist-page.svelte';
 	import SettingsPage from './pages/settings-page.svelte';
@@ -50,6 +51,7 @@
 		playlist: PlaylistPage,
 		venues: VenuesPage,
 		venue: VenuePage,
+		live: LivePage,
 		audio: AudioPage,
 		'now-playing': NowPlayingPage,
 		'sound-server': SoundServerPage,

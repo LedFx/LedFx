@@ -1,13 +1,12 @@
 <!-- A scene: what its lights will look like. Press it to start. -->
 <script lang="ts">
-	import { toast } from 'svelte-sonner';
 	import type { Scene, VirtualId } from '$lib/api/types';
 	import * as DropdownMenu from '$lib/components/ui/dropdown-menu';
 	import { m } from '$lib/paraglide/messages.js';
 	import { sceneRemovalSentences } from '$lib/removal';
-	import { tellSwitchedOff } from '$lib/switched-off';
-	import { listed, whyNot } from '$lib/text';
+	import { listed } from '$lib/text';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
+	import { startScene } from '$lib/state/start-scene';
 	import NameDialog from './name-dialog.svelte';
 	import RemovalList from './removal-list.svelte';
 	import ConfirmDialog from './confirm-dialog.svelte';
@@ -33,19 +32,14 @@
 	const others = $derived(
 		ledfx.scenes.filter((each) => each.id !== scene.id).map(({ name }) => name)
 	);
-
-	async function start() {
-		const { missed, switchedOff } = await ledfx.api.startScene(scene.id);
-		tellSwitchedOff(ledfx, switchedOff);
-		if (missed.length > 0) {
-			toast.warning(m.scene_card_missed({ name: scene.name }), {
-				description: whyNot(missed, nameOf)
-			});
-		}
-	}
 </script>
 
-<StartCard name={scene.name} {summary} current={scene.active} {start}>
+<StartCard
+	name={scene.name}
+	{summary}
+	current={scene.active}
+	start={() => startScene(ledfx, scene)}
+>
 	<ScenePicture {scene} />
 	{#snippet menu()}
 		<DropdownMenu.Item onSelect={() => (changing = true)}>

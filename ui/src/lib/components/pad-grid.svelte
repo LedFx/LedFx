@@ -6,18 +6,20 @@
 
 	interface Props {
 		grid: Grid;
+		/** For where there are several. */
+		label?: string;
 		/** Counted from 0. */
 		pressed: number | null | undefined;
 		onpress: (pad: number) => void;
 		/** The widest that a pad gets. */
 		size?: string;
 	}
-	let { grid, pressed, onpress, size = '7rem' }: Props = $props();
+	let { grid, label = m.shared_pads(), pressed, onpress, size = '7rem' }: Props = $props();
 </script>
 
 <div
 	role="group"
-	aria-label={m.shared_pads()}
+	aria-label={label}
 	class="grid gap-1 sm:gap-2"
 	style:grid-template-columns="repeat({grid.columns}, minmax(0, {size}))"
 >
