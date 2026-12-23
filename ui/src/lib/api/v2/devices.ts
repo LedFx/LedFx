@@ -15,6 +15,8 @@ export interface Device {
 	isLoaded: boolean;
 	/** False once LedFx failed to reach it. It only tries while a light uses it. */
 	online: boolean;
+	/** Nothing answered when LedFx last asked it something, which can be long ago. Not a fault yet. */
+	isSilent: boolean;
 	/** Why it is offline, and since when. It can be old: LedFx only tries while a light uses it. */
 	trouble?: Trouble;
 	/** The bridge or server that it is behind. */
@@ -42,6 +44,7 @@ function read(device: Shown | NotLoaded): Device {
 		type: device.type,
 		isLoaded: shown !== undefined,
 		online: shown?.online ?? false,
+		isSilent: !!shown?.online && shown.contact === 'no_answer',
 		trouble: shown?.trouble ?? undefined,
 		hub: ('hub_id' in device ? device.hub_id : null) as HubId | null,
 		address: shown?.address ?? null,

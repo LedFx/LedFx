@@ -4,13 +4,12 @@
 	import StatusText from './status-text.svelte';
 
 	let { device }: { device: Device } = $props();
-	const text = $derived(
-		!device.isLoaded
-			? m.shared_not_usable()
-			: device.online
-				? m.device_status_online()
-				: m.device_status_offline()
-	);
+	const status = $derived.by(() => {
+		if (!device.isLoaded) return { tone: 'bad', text: m.shared_not_usable() } as const;
+		if (!device.online) return { tone: 'bad', text: m.device_status_offline() } as const;
+		if (device.isSilent) return { tone: 'neutral', text: m.device_status_silent() } as const;
+		return { tone: 'good', text: m.device_status_online() } as const;
+	});
 </script>
 
-<StatusText tone={device.online ? 'good' : 'bad'} {text} />
+<StatusText {...status} />
