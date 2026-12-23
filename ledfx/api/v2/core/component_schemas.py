@@ -6,15 +6,12 @@ import inspect
 from collections.abc import Iterable
 
 from pydantic import TypeAdapter
-from pydantic.json_schema import (
-    GenerateJsonSchema,
-    JsonSchemaMode,
-    JsonSchemaValue,
-)
+from pydantic.json_schema import JsonSchemaMode, JsonSchemaValue
 from pydantic_core import core_schema
 from typing_extensions import override
 
 from ledfx.api.v2.core.binding import BuildError
+from ledfx.configuration.schema import MarksMadeTitles
 
 COMPONENT_REF = "#/components/schemas/{model}"
 # Core-schema node types that become named components. A tuple, not a set:
@@ -26,7 +23,7 @@ _NAMED = ("model", "dataclass", "typed-dict", "enum")
 SchemaInput = tuple[str, JsonSchemaMode, TypeAdapter[object]]
 
 
-class _OpenResponses(GenerateJsonSchema):
+class _OpenResponses(MarksMadeTitles):
     """Response schemas stay open: a client that validates a response must not
     reject a field added later. Request schemas stay closed."""
 

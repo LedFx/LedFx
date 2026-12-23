@@ -8,7 +8,7 @@ export interface components {
          * @description How loud the sound is that LedFx hears now.
          */
         AudioLevel: {
-            /** Id */
+            /** ID */
             id: number;
             /**
              * Level
@@ -29,7 +29,7 @@ export interface components {
         Changes: {
             /** Changes */
             changes: components["schemas"]["ResourceNotice"][];
-            /** Id */
+            /** ID */
             id: number;
             /**
              * Type
@@ -47,7 +47,7 @@ export interface components {
          */
         Close: {
             /**
-             * Id
+             * ID
              * @description Chosen by the client. It names what this message opens until a close or the end of the connection; used again, it replaces that.
              */
             id: number;
@@ -64,31 +64,31 @@ export interface components {
          *     never the last known value.
          */
         DeviceDiagnostics: {
-            /** Device Id */
+            /** Device */
             device_id: string;
-            /** Firmware Version */
+            /** Firmware version */
             firmware_version: string | null;
             /**
-             * Fps
+             * FPS
              * @description Frames a second that it shows
              */
             fps: number | null;
             /** Name */
             name: string | null;
-            /** Pixel Count */
+            /** Pixel count */
             pixel_count: number | null;
             /**
-             * Rssi Dbm
+             * Rssi dbm
              * @description Strength of its Wi-Fi signal
              */
             rssi_dbm: number | null;
             /**
-             * Sent Fps
+             * Sent FPS
              * @description Frames a second that LedFx sent to it, from all virtuals. Lower than fps of the virtual for a still picture: the sync mode UDP leaves out a frame that repeats the one before, but for a few that keep the light listening, which don't count here. Null until it is counted for a second, and while the device is offline.
              */
             sent_fps: number | null;
             /**
-             * Signal Percent
+             * Signal (%)
              * @description Quality of its Wi-Fi signal
              */
             signal_percent: number | null;
@@ -98,7 +98,7 @@ export interface components {
          * @description The DMX that a DMX input hears.
          */
         Dmx: {
-            /** Id */
+            /** ID */
             id: number;
             /**
              * Type
@@ -117,9 +117,9 @@ export interface components {
          * @description Always the first message.
          */
         Hello: {
-            /** Api Version */
+            /** API version */
             api_version: string;
-            /** Client Id */
+            /** Client */
             client_id: string;
             /**
              * Type
@@ -133,7 +133,7 @@ export interface components {
          * @description What has the thing that only one can have.
          */
         InUseBy: {
-            /** Id */
+            /** ID */
             id: string;
             /**
              * Kind
@@ -146,7 +146,7 @@ export interface components {
          * @description New lines of LedFx's log, oldest first.
          */
         Log: {
-            /** Id */
+            /** ID */
             id: number;
             /** Lines */
             lines: components["schemas"]["LogLine"][];
@@ -214,12 +214,12 @@ export interface components {
          */
         Ok: {
             /**
-             * Fps
+             * FPS
              * @description For a preview, the most frames a second it gets: the lowest of what it asked for, the setting preview_max_fps and the light's refresh rate. For the spectrum and the signals, the lower of what it asked for and how often LedFx reads the sound. Else null
              * @default null
              */
             fps: number | null;
-            /** Id */
+            /** ID */
             id: number;
             /**
              * Type
@@ -287,7 +287,7 @@ export interface components {
          */
         Refused: {
             /**
-             * Id
+             * ID
              * @description Null when the message had no valid id
              */
             id: number | null;
@@ -316,7 +316,7 @@ export interface components {
              */
             change: "changed" | "removed";
             /**
-             * Id
+             * ID
              * @description Null for a resource that exists once, or for all of them
              */
             id: string | null;
@@ -340,7 +340,7 @@ export interface components {
             hits: {
                 [key: string]: number;
             };
-            /** Id */
+            /** ID */
             id: number;
             /**
              * Levels
@@ -362,11 +362,11 @@ export interface components {
          */
         SpectrumBands: {
             /**
-             * Frequencies Hz
+             * Frequencies hz
              * @description The middle of each band, from low to high: one for each column of the SpectrumFrames that follow
              */
             frequencies_hz: number[];
-            /** Id */
+            /** ID */
             id: number;
             /**
              * Type
@@ -386,7 +386,7 @@ export interface components {
          */
         SubscribeAudioLevel: {
             /**
-             * Id
+             * ID
              * @description Chosen by the client. It names what this message opens until a close or the end of the connection; used again, it replaces that.
              */
             id: number;
@@ -411,7 +411,7 @@ export interface components {
          */
         SubscribeChanges: {
             /**
-             * Id
+             * ID
              * @description Chosen by the client. It names what this message opens until a close or the end of the connection; used again, it replaces that.
              */
             id: number;
@@ -436,21 +436,21 @@ export interface components {
          *     first frame.
          */
         SubscribeDevicePreview: {
-            /** Device Id */
+            /** Device */
             device_id: string;
             /**
-             * Fps
+             * FPS
              * @description The most frames a second. LedFx's setting preview_max_fps can lower it, and so does a light that is drawn at a lower rate: the ok says what it gets.
              * @default 30
              */
             fps?: number;
             /**
-             * Id
+             * ID
              * @description Chosen by the client. It names what this message opens until a close or the end of the connection; used again, it replaces that.
              */
             id: number;
             /**
-             * Max Pixels
+             * Max pixels
              * @description The most pixels in a frame. A larger light is scaled down in its own proportions; a smaller one is never enlarged. Null for as many as the light has.
              * @default null
              */
@@ -470,11 +470,11 @@ export interface components {
          */
         SubscribeDmx: {
             /**
-             * Id
+             * ID
              * @description Chosen by the client. It names what this message opens until a close or the end of the connection; used again, it replaces that.
              */
             id: number;
-            /** Integration Id */
+            /** Integration */
             integration_id: string;
             /**
              * Type
@@ -491,7 +491,7 @@ export interface components {
          */
         SubscribeLog: {
             /**
-             * Id
+             * ID
              * @description Chosen by the client. It names what this message opens until a close or the end of the connection; used again, it replaces that.
              */
             id: number;
@@ -513,18 +513,18 @@ export interface components {
          */
         SubscribeSignals: {
             /**
-             * Draft Id
+             * Draft
              * @default null
              */
             draft_id?: string | null;
             /**
-             * Fps
+             * FPS
              * @description The most messages a second. The ok says what it gets.
              * @default 30
              */
             fps?: number;
             /**
-             * Id
+             * ID
              * @description Chosen by the client. It names what this message opens until a close or the end of the connection; used again, it replaces that.
              */
             id: number;
@@ -550,13 +550,13 @@ export interface components {
          */
         SubscribeSpectrum: {
             /**
-             * Fps
+             * FPS
              * @description The most frames a second. The ok says what it gets.
              * @default 30
              */
             fps?: number;
             /**
-             * Id
+             * ID
              * @description Chosen by the client. It names what this message opens until a close or the end of the connection; used again, it replaces that.
              */
             id: number;
@@ -576,7 +576,7 @@ export interface components {
          */
         SubscribeVirtualDiagnostics: {
             /**
-             * Id
+             * ID
              * @description Chosen by the client. It names what this message opens until a close or the end of the connection; used again, it replaces that.
              */
             id: number;
@@ -585,7 +585,7 @@ export interface components {
              * @constant
              */
             type: "subscribe_virtual_diagnostics";
-            /** Virtual Id */
+            /** Light */
             virtual_id: string;
         };
         /**
@@ -601,18 +601,18 @@ export interface components {
          */
         SubscribeVirtualPreview: {
             /**
-             * Fps
+             * FPS
              * @description The most frames a second. LedFx's setting preview_max_fps can lower it, and so does a light that is drawn at a lower rate: the ok says what it gets.
              * @default 30
              */
             fps?: number;
             /**
-             * Id
+             * ID
              * @description Chosen by the client. It names what this message opens until a close or the end of the connection; used again, it replaces that.
              */
             id: number;
             /**
-             * Max Pixels
+             * Max pixels
              * @description The most pixels in a frame. A larger light is scaled down in its own proportions; a smaller one is never enlarged. Null for as many as the light has.
              * @default null
              */
@@ -622,7 +622,7 @@ export interface components {
              * @constant
              */
             type: "subscribe_virtual_preview";
-            /** Virtual Id */
+            /** Light */
             virtual_id: string;
         };
         /**
@@ -649,45 +649,45 @@ export interface components {
              */
             devices: components["schemas"]["DeviceDiagnostics"][];
             /**
-             * Fps
+             * FPS
              * @description Frames a second that were drawn
              */
             fps: number;
-            /** Id */
+            /** ID */
             id: number;
             /**
-             * Late Ms Average
+             * Late (ms) average
              * @description How long after it was due a frame was begun: high when LedFx is busy with other lights
              */
             late_ms_average: number;
-            /** Late Ms Max */
+            /** Late (ms) max */
             late_ms_max: number;
             /**
-             * Longest Gap Ms
+             * Longest gap (ms)
              * @description The longest time from the start of a frame to the start of the next
              */
             longest_gap_ms: number;
             /**
-             * Render Ms Average
+             * Render (ms) average
              * @description What its effect took for a frame, with its blur and mirror
              */
             render_ms_average: number;
-            /** Render Ms Max */
+            /** Render (ms) max */
             render_ms_max: number;
-            /** Render Ms Min */
+            /** Render (ms) min */
             render_ms_min: number;
             /**
-             * Sends Frames
+             * Sends frames
              * @description False while it is drawn for its preview only: sending_paused of GET /system or preview_only is on
              */
             sends_frames: boolean;
             /**
-             * Slow Lane
+             * Slow lane
              * @description True while it takes so long to draw (25 ms or more) that LedFx draws it on a second thread, so that the other lights don't wait for it
              */
             slow_lane: boolean;
             /**
-             * Target Fps
+             * Target FPS
              * @description Frames a second that it aims for: the lowest refresh rate of its devices
              */
             target_fps: number;

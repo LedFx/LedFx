@@ -76,7 +76,9 @@ from ledfx.devices import Device
 from ledfx.effects import Effect
 from ledfx.effects.audio import AudioReactiveEffect
 from ledfx.effects.scan_multi import ScanMultiAudioEffect
+from ledfx.effects.texter2d import Texter2d
 from ledfx.integrations import Integration
+from ledfx.utils import generate_title, plain_title
 from tests.api_v2.virtuals_client import Client, expect_problem
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.v1_golden.harness import build_app
@@ -194,9 +196,22 @@ _IN_CORE = {
 }
 
 
+def _with_plain_titles(v1_schema: object) -> dict[str, object]:
+    """v1's schema, with v2's title for each setting that has none of its own."""
+    schema = dict(as_dict(v1_schema))
+    if "properties" in schema:
+        schema["properties"] = {
+            name: {**as_dict(setting), "title": plain_title(name)}
+            if as_dict(setting).get("title") == generate_title(name)
+            else setting
+            for name, setting in as_dict(schema["properties"]).items()
+        }
+    return schema
+
+
 def _as_v2_says(v1_schema: object, model: type[BaseModel]) -> dict[str, object]:
     """v1's schema, with what InForms says for v2."""
-    schema = dict(as_dict(v1_schema))
+    schema = _with_plain_titles(v1_schema)
     settings = dict(as_dict(schema["properties"]))
     for name, shown in in_forms(model).items():
         if name not in settings:
@@ -215,7 +230,9 @@ def _as_v2_says(v1_schema: object, model: type[BaseModel]) -> dict[str, object]:
     schema["properties"] = settings
     if "$defs" in schema:
         schema["$defs"] = {
-            name: _as_v2_says(part, _IN_CORE[name]) if name in _IN_CORE else part
+            name: _as_v2_says(part, _IN_CORE[name])
+            if name in _IN_CORE
+            else _with_plain_titles(part)
             for name, part in as_dict(schema["$defs"]).items()
         }
     return schema
@@ -650,6 +667,62 @@ async def test_v2_has_a_text_of_its_own_and_v1_keeps_its(v2_client: Client) -> N
         "title": "Samples",
         "type": "integer",
     }
+
+
+async def test_titles_are_in_sentence_case_and_name_no_id(v2_client: Client) -> None:
+    """A name that is written like a word, such as Snapcast, keeps its capital."""
+    names = {"LedFx", "Nanoleaf", "Sendspin", "Snapcast"}
+    titles = {
+        str(as_dict(setting)["title"])
+        for item in await _get(v2_client, SCHEMAS)
+        for part in (
+            item["schema"],
+            *as_dict(as_dict(item["schema"]).get("$defs")).values(),
+        )
+        for setting in as_dict(as_dict(part).get("properties")).values()
+        if "title" in as_dict(setting)
+    }
+    assert "Flip horizontal" in titles
+    capital = {
+        title
+        for title in titles
+        if any(w[:1].isupper() and w[1:].islower() for w in title.split()[1:])
+        and names.isdisjoint(title.split())
+    }
+    assert not capital
+    # An id that people compare with one that they see elsewhere.
+    ids = {"Bridge ID", "DDP destination ID", "Hardware ID"}
+    assert {title for title in titles if title.endswith((" ID", " Id"))} == ids
+
+
+@pytest.mark.parametrize(
+    ("name", "title"),
+    [
+        ("flip_horizontal", "Flip horizontal"),
+        ("ip_address", "IP address"),
+        ("scene_id", "Scene"),
+        ("virtual_ids", "Lights"),
+        ("entry_ids", "Entries"),
+        ("venue_ids", "Pads"),
+        ("id", "ID"),
+        ("fade_ms", "Fade (ms)"),
+        ("decay_per_sec", "Decay per second"),
+        ("grad_power", "Gradient power"),
+        ("max_size_mb", "Max size (MB)"),
+        ("destination_id", "DDP destination ID"),
+    ],
+)
+def test_a_setting_without_a_title_gets_a_plain_one(name: str, title: str) -> None:
+    assert plain_title(name) == title
+
+
+async def test_a_switch_that_does_nothing_is_hidden_in_v2_alone(
+    v2_client: Client,
+) -> None:
+    texter = await (await v2_client.get("/api/v2/schemas/effect/texter2d")).json()
+    assert "option_2" in texter["hidden"]
+    assert "option_2" in texter["schema"]["properties"]  # a stored one still loads
+    assert "option_2" not in Texter2d.HIDDEN_KEYS  # v1's
 
 
 async def test_the_texts_of_a_form_are_in_a_persons_words(v2_client: Client) -> None:

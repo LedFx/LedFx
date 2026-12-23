@@ -482,7 +482,7 @@ Settings schemas, for making forms:
   several, `allOf` has one pair for each. A config without the setting is a 422
   at `body.config.<setting>`, together with whatever else is wrong.
 - `x-ledfx-labels` says what people call the values of a choice, by value:
-  `{"span": "Across all segments", "copy": "The same on each segment"}`.
+  `{"span": "One effect across all of them", "copy": "The same on each"}`.
   `x-ledfx-choice-help` has a line of help for the values that need one.
 - `x-ledfx-leads` marks a switch that the other settings beside it depend on: they
   only matter while it is on. The silence scene's `enabled` has it.

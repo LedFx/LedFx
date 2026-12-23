@@ -63,7 +63,7 @@ from ledfx.snapcast.config import (
     checked_client_name,
     checked_host,
 )
-from ledfx.utils import generate_title
+from ledfx.utils import MadeTitle, generate_title
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -73,7 +73,7 @@ _RO: JsonDict = {X_READONLY: True}
 
 
 def _field_title(name: str, _info: FieldInfo | ComputedFieldInfo) -> str:
-    return generate_title(name)
+    return MadeTitle(generate_title(name))
 
 
 def _is_none(value: object) -> bool:
@@ -635,7 +635,11 @@ class VirtualConfig(LedFxModel):
     mapping: Annotated[
         Literal["span", "copy"],
         InForms(
-            labels={"span": "Across all segments", "copy": "The same on each segment"}
+            title="Several devices or parts",
+            labels={
+                "span": "One effect across all of them",
+                "copy": "The same on each",
+            },
         ),
     ] = Field(
         "span",
@@ -1197,6 +1201,7 @@ class LedFxConfig(HoldsSecrets):
     port_s: Annotated[
         int,
         InForms(
+            title="HTTPS port",
             help="LedFx is reached here over HTTPS as well, if it has a certificate.",
             advanced=True,
         ),

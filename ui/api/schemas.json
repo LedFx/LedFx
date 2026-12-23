@@ -34,14 +34,14 @@
           "maximum": 1.0
         },
         "background_color": {
-          "title": "Background Color",
+          "title": "Background color",
           "description": "Apply a background color",
           "type": "string",
           "format": "color",
           "default": "#000000"
         },
         "background_brightness": {
-          "title": "Background Brightness",
+          "title": "Background brightness",
           "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
@@ -179,14 +179,14 @@
           "maximum": 1.0
         },
         "background_color": {
-          "title": "Background Color",
+          "title": "Background color",
           "description": "Apply a background color",
           "type": "string",
           "format": "color",
           "default": "#000000"
         },
         "background_brightness": {
-          "title": "Background Brightness",
+          "title": "Background brightness",
           "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
@@ -265,13 +265,13 @@
           "default": false
         },
         "flip_gradient": {
-          "title": "Flip Gradient",
+          "title": "Flip gradient",
           "description": "Flip Gradient",
           "type": "boolean",
           "default": false
         },
         "flip_horizontal": {
-          "title": "Flip Horizontal",
+          "title": "Flip horizontal",
           "description": "Flip horizontally",
           "type": "boolean",
           "default": false
@@ -336,14 +336,14 @@
           "maximum": 1.0
         },
         "background_color": {
-          "title": "Background Color",
+          "title": "Background color",
           "description": "Apply a background color",
           "type": "string",
           "format": "color",
           "default": "#000000"
         },
         "background_brightness": {
-          "title": "Background Brightness",
+          "title": "Background brightness",
           "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
@@ -419,7 +419,7 @@
           ]
         },
         "ease_method": {
-          "title": "Ease Method",
+          "title": "Ease method",
           "description": "Acceleration profile of bar",
           "type": "string",
           "default": "ease_out",
@@ -431,7 +431,7 @@
           ]
         },
         "color_step": {
-          "title": "Color Step",
+          "title": "Color step",
           "description": "Amount of color change per beat",
           "type": "number",
           "default": 0.125,
@@ -439,7 +439,7 @@
           "maximum": 0.5
         },
         "beat_skip": {
-          "title": "Beat Skip",
+          "title": "Beat skip",
           "description": "Skips odd or even beats",
           "type": "string",
           "default": "none",
@@ -450,7 +450,7 @@
           ]
         },
         "beat_offset": {
-          "title": "Beat Offset",
+          "title": "Beat offset",
           "description": "Offset the beat",
           "type": "number",
           "default": 0,
@@ -458,7 +458,7 @@
           "maximum": 1.0
         },
         "skip_every": {
-          "title": "Skip Every",
+          "title": "Skip every",
           "description": "If skipping beats, skip every",
           "type": "integer",
           "default": 1,
@@ -521,7 +521,7 @@
           "maximum": 1.0
         },
         "background_brightness": {
-          "title": "Background Brightness",
+          "title": "Background brightness",
           "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
@@ -622,14 +622,14 @@
           "maximum": 1.0
         },
         "background_color": {
-          "title": "Background Color",
+          "title": "Background color",
           "description": "Color of Background",
           "type": "string",
           "format": "color",
           "default": "#000000"
         },
         "frequency_range": {
-          "title": "Frequency Range",
+          "title": "Frequency range",
           "description": "Frequency range for the beat detection",
           "type": "string",
           "default": "Lows (beat+bass)",
@@ -701,14 +701,14 @@
           "maximum": 1.0
         },
         "background_color": {
-          "title": "Background Color",
+          "title": "Background color",
           "description": "Apply a background color",
           "type": "string",
           "format": "color",
           "default": "#000000"
         },
         "background_brightness": {
-          "title": "Background Brightness",
+          "title": "Background brightness",
           "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
@@ -773,13 +773,13 @@
           "maximum": 10
         },
         "flip_horizontal": {
-          "title": "Flip Horizontal",
+          "title": "Flip horizontal",
           "description": "flip the image horizontally",
           "type": "boolean",
           "default": false
         },
         "flip_vertical": {
-          "title": "Flip Vertical",
+          "title": "Flip vertical",
           "description": "flip the image vertically",
           "type": "boolean",
           "default": false
@@ -793,19 +793,19 @@
           "maximum": 3
         },
         "test": {
-          "title": "Test",
+          "title": "Show a test pattern",
           "description": "ignore audio input",
           "type": "boolean",
           "default": false
         },
         "dump": {
-          "title": "Dump",
+          "title": "Show a frame on LedFx's computer",
           "description": "dump image",
           "type": "boolean",
           "default": false
         },
         "background_mode": {
-          "title": "Background Mode",
+          "title": "Background mode",
           "type": "string",
           "default": "additive",
           "enum": [
@@ -814,19 +814,19 @@
           ]
         },
         "mirror_effect": {
-          "title": "Mirror Effect",
+          "title": "Mirror effect",
           "description": "mirror effect",
           "type": "boolean",
           "default": false
         },
         "grad_power": {
-          "title": "Grad Power",
+          "title": "Gradient power",
           "description": "Use gradient in power dimension instead of time",
           "type": "boolean",
           "default": false
         },
         "scroll_time": {
-          "title": "Scroll Time",
+          "title": "Scroll time",
           "description": "Time to scroll the bleep",
           "type": "number",
           "default": 1.0,
@@ -834,7 +834,7 @@
           "maximum": 5.0
         },
         "frequency_range": {
-          "title": "Frequency Range",
+          "title": "Frequency range",
           "description": "Frequency range for the beat detection",
           "type": "string",
           "default": "Lows (beat+bass)",
@@ -944,14 +944,14 @@
           "maximum": 1.0
         },
         "background_color": {
-          "title": "Background Color",
+          "title": "Background color",
           "description": "Apply a background color",
           "type": "string",
           "format": "color",
           "default": "#000000"
         },
         "background_brightness": {
-          "title": "Background Brightness",
+          "title": "Background brightness",
           "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
@@ -977,7 +977,7 @@
           ]
         },
         "mask_stretch": {
-          "title": "Mask Stretch",
+          "title": "Mask stretch",
           "description": "How to stretch the mask source pixles to the effect pixels",
           "type": "string",
           "default": "2d full",
@@ -987,7 +987,7 @@
           ]
         },
         "background_stretch": {
-          "title": "Background Stretch",
+          "title": "Background stretch",
           "description": "How to stretch the background source pixles to the effect pixels",
           "type": "string",
           "default": "2d full",
@@ -997,7 +997,7 @@
           ]
         },
         "foreground_stretch": {
-          "title": "Foreground Stretch",
+          "title": "Foreground stretch",
           "description": "How to stretch the foreground source pixles to the effect pixels",
           "type": "string",
           "default": "2d full",
@@ -1028,13 +1028,13 @@
           "x-ledfx-enum-source": "virtuals"
         },
         "invert_mask": {
-          "title": "Invert Mask",
+          "title": "Invert mask",
           "description": "Switch Foreground and Background",
           "type": "boolean",
           "default": false
         },
         "mask_cutoff": {
-          "title": "Mask Cutoff",
+          "title": "Mask cutoff",
           "description": "1 default = luminance as alpha, anything below 1 is mask cutoff",
           "type": "number",
           "default": 1.0,
@@ -1102,14 +1102,14 @@
           "maximum": 1.0
         },
         "background_color": {
-          "title": "Background Color",
+          "title": "Background color",
           "description": "Apply a background color",
           "type": "string",
           "format": "color",
           "default": "#000000"
         },
         "background_brightness": {
-          "title": "Background Brightness",
+          "title": "Background brightness",
           "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
@@ -1255,14 +1255,14 @@
           "maximum": 1.0
         },
         "background_color": {
-          "title": "Background Color",
+          "title": "Background color",
           "description": "Apply a background color",
           "type": "string",
           "format": "color",
           "default": "#000000"
         },
         "background_brightness": {
-          "title": "Background Brightness",
+          "title": "Background brightness",
           "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
@@ -1394,14 +1394,14 @@
           "maximum": 1.0
         },
         "background_color": {
-          "title": "Background Color",
+          "title": "Background color",
           "description": "Apply a background color",
           "type": "string",
           "format": "color",
           "default": "#000000"
         },
         "background_brightness": {
-          "title": "Background Brightness",
+          "title": "Background brightness",
           "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
@@ -1427,13 +1427,13 @@
           ]
         },
         "flip_horizontal": {
-          "title": "Flip Horizontal",
+          "title": "Flip horizontal",
           "description": "flip the image horizontally",
           "type": "boolean",
           "default": false
         },
         "flip_vertical": {
-          "title": "Flip Vertical",
+          "title": "Flip vertical",
           "description": "flip the image vertically",
           "type": "boolean",
           "default": false
@@ -1447,19 +1447,19 @@
           "maximum": 3
         },
         "test": {
-          "title": "Test",
+          "title": "Show a test pattern",
           "description": "ignore audio input",
           "type": "boolean",
           "default": false
         },
         "dump": {
-          "title": "Dump",
+          "title": "Show a frame on LedFx's computer",
           "description": "dump image",
           "type": "boolean",
           "default": false
         },
         "background_mode": {
-          "title": "Background Mode",
+          "title": "Background mode",
           "type": "string",
           "default": "additive",
           "enum": [
@@ -1476,7 +1476,7 @@
           "maximum": 4
         },
         "down": {
-          "title": "Down",
+          "title": "Vertical offset (pixels)",
           "description": "pixels down offset of grab",
           "type": "integer",
           "default": 0,
@@ -1484,7 +1484,7 @@
           "maximum": 1080
         },
         "across": {
-          "title": "Across",
+          "title": "Horizontal offset (pixels)",
           "description": "pixels across offset of grab",
           "type": "integer",
           "default": 0,
@@ -1581,14 +1581,14 @@
           "maximum": 1.0
         },
         "background_color": {
-          "title": "Background Color",
+          "title": "Background color",
           "description": "Apply a background color",
           "type": "string",
           "format": "color",
           "default": "#000000"
         },
         "background_brightness": {
-          "title": "Background Brightness",
+          "title": "Background brightness",
           "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
@@ -1622,7 +1622,7 @@
           "maximum": 0.5
         },
         "level_decay_s": {
-          "title": "Level Decay S",
+          "title": "Level decay (seconds)",
           "description": "Seconds for the levels the notes are measured against to fall by half",
           "type": "number",
           "default": 4.0,
@@ -1702,14 +1702,14 @@
           "maximum": 1.0
         },
         "background_color": {
-          "title": "Background Color",
+          "title": "Background color",
           "description": "Apply a background color",
           "type": "string",
           "format": "color",
           "default": "#000000"
         },
         "background_brightness": {
-          "title": "Background Brightness",
+          "title": "Background brightness",
           "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
@@ -1774,13 +1774,13 @@
           "maximum": 10
         },
         "flip_horizontal": {
-          "title": "Flip Horizontal",
+          "title": "Flip horizontal",
           "description": "flip the image horizontally",
           "type": "boolean",
           "default": false
         },
         "flip_vertical": {
-          "title": "Flip Vertical",
+          "title": "Flip vertical",
           "description": "flip the image vertically",
           "type": "boolean",
           "default": false
@@ -1794,19 +1794,19 @@
           "maximum": 3
         },
         "test": {
-          "title": "Test",
+          "title": "Show a test pattern",
           "description": "ignore audio input",
           "type": "boolean",
           "default": false
         },
         "dump": {
-          "title": "Dump",
+          "title": "Show a frame on LedFx's computer",
           "description": "dump image",
           "type": "boolean",
           "default": false
         },
         "background_mode": {
-          "title": "Background Mode",
+          "title": "Background mode",
           "type": "string",
           "default": "additive",
           "enum": [
@@ -1815,7 +1815,7 @@
           ]
         },
         "frequency_range": {
-          "title": "Frequency Range",
+          "title": "Frequency range",
           "description": "Frequency range for beat detection",
           "type": "string",
           "default": "Lows (beat+bass)",
@@ -1834,7 +1834,7 @@
           "default": false
         },
         "power_multiplier": {
-          "title": "Power Multiplier",
+          "title": "Power multiplier",
           "description": "Frequency range's power multiplier",
           "type": "number",
           "default": 0.5,
@@ -1842,7 +1842,7 @@
           "maximum": 1.0
         },
         "gradient_scale": {
-          "title": "Gradient Scale",
+          "title": "Gradient scale",
           "description": "Scales the gradient",
           "type": "number",
           "default": 1,
@@ -1850,7 +1850,7 @@
           "maximum": 10.0
         },
         "stretch_height": {
-          "title": "Stretch Height",
+          "title": "Stretch height",
           "description": "Stretches the gradient vertically",
           "type": "number",
           "default": 1,
@@ -1858,7 +1858,7 @@
           "maximum": 5.0
         },
         "center_smoothing": {
-          "title": "Center Smoothing",
+          "title": "Center smoothing",
           "description": "Soften the center point",
           "type": "number",
           "default": 0.5,
@@ -1866,7 +1866,7 @@
           "maximum": 5.0
         },
         "idle_speed": {
-          "title": "Idle Speed",
+          "title": "Idle speed",
           "description": "Idle motion speed",
           "type": "number",
           "default": 1,
@@ -1948,14 +1948,14 @@
           "maximum": 1.0
         },
         "background_color": {
-          "title": "Background Color",
+          "title": "Background color",
           "description": "Apply a background color",
           "type": "string",
           "format": "color",
           "default": "#000000"
         },
         "background_brightness": {
-          "title": "Background Brightness",
+          "title": "Background brightness",
           "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
@@ -2050,7 +2050,7 @@
           "maximum": 50
         },
         "chop": {
-          "title": "Chop",
+          "title": "Chop speed",
           "description": "Chop modifier",
           "type": "number",
           "default": 30,
@@ -2125,14 +2125,14 @@
           "maximum": 1.0
         },
         "background_color": {
-          "title": "Background Color",
+          "title": "Background color",
           "description": "Apply a background color",
           "type": "string",
           "format": "color",
           "default": "#000000"
         },
         "background_brightness": {
-          "title": "Background Brightness",
+          "title": "Background brightness",
           "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
@@ -2190,13 +2190,13 @@
           "maximum": 10
         },
         "flip_horizontal": {
-          "title": "Flip Horizontal",
+          "title": "Flip horizontal",
           "description": "flip the image horizontally",
           "type": "boolean",
           "default": false
         },
         "flip_vertical": {
-          "title": "Flip Vertical",
+          "title": "Flip vertical",
           "description": "flip the image vertically",
           "type": "boolean",
           "default": false
@@ -2210,19 +2210,19 @@
           "maximum": 3
         },
         "test": {
-          "title": "Test",
+          "title": "Show a test pattern",
           "description": "ignore audio input",
           "type": "boolean",
           "default": false
         },
         "dump": {
-          "title": "Dump",
+          "title": "Show a frame on LedFx's computer",
           "description": "dump image",
           "type": "boolean",
           "default": false
         },
         "background_mode": {
-          "title": "Background Mode",
+          "title": "Background mode",
           "type": "string",
           "default": "additive",
           "enum": [
@@ -2246,7 +2246,7 @@
           "maximum": 4.0
         },
         "add_speed": {
-          "title": "Add Speed",
+          "title": "Add speed",
           "description": "Number of code lines to add per second",
           "type": "number",
           "default": 30.0,
@@ -2262,7 +2262,7 @@
           "maximum": 30
         },
         "run_seconds": {
-          "title": "Run Seconds",
+          "title": "Shortest time to fall (seconds)",
           "description": "Minimum number of seconds for a code line to run from top to bottom",
           "type": "number",
           "default": 2.0,
@@ -2278,7 +2278,7 @@
           "maximum": 100
         },
         "tail_segments": {
-          "title": "Tail Segments",
+          "title": "Tail segments",
           "description": "Number of tail segments",
           "type": "integer",
           "default": 10,
@@ -2286,7 +2286,7 @@
           "maximum": 30
         },
         "impulse_decay": {
-          "title": "Impulse Decay",
+          "title": "Impulse decay",
           "description": "Decay filter applied to the impulse for development",
           "type": "number",
           "default": 0.01,
@@ -2375,14 +2375,14 @@
           "maximum": 1.0
         },
         "background_color": {
-          "title": "Background Color",
+          "title": "Background color",
           "description": "Apply a background color",
           "type": "string",
           "format": "color",
           "default": "#000000"
         },
         "background_brightness": {
-          "title": "Background Brightness",
+          "title": "Background brightness",
           "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
@@ -2477,14 +2477,14 @@
           "maximum": 1.0
         },
         "background_color": {
-          "title": "Background Color",
+          "title": "Background color",
           "description": "Apply a background color",
           "type": "string",
           "format": "color",
           "default": "#000000"
         },
         "background_brightness": {
-          "title": "Background Brightness",
+          "title": "Background brightness",
           "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
@@ -2524,27 +2524,27 @@
           "default": true
         },
         "color_cycler": {
-          "title": "Color Cycler",
+          "title": "Color cycler",
           "description": "Change colors in time with the beat",
           "type": "boolean",
           "default": false
         },
         "color_lows": {
-          "title": "Color Lows",
+          "title": "Color lows",
           "description": "Color of low, bassy sounds",
           "type": "string",
           "format": "color",
           "default": "#FF0000"
         },
         "color_mids": {
-          "title": "Color Mids",
+          "title": "Color mids",
           "description": "Color of midrange sounds",
           "type": "string",
           "format": "color",
           "default": "#00FF00"
         },
         "color_high": {
-          "title": "Color High",
+          "title": "Color high",
           "description": "Color of high sounds",
           "type": "string",
           "format": "color",
@@ -2559,7 +2559,7 @@
           "maximum": 0.99
         },
         "mixing_mode": {
-          "title": "Mixing Mode",
+          "title": "Mixing mode",
           "description": "Mode of combining each frequencies' colors",
           "type": "string",
           "default": "additive",
@@ -2627,14 +2627,14 @@
           "maximum": 1.0
         },
         "background_color": {
-          "title": "Background Color",
+          "title": "Background color",
           "description": "Apply a background color",
           "type": "string",
           "format": "color",
           "default": "#000000"
         },
         "background_brightness": {
-          "title": "Background Brightness",
+          "title": "Background brightness",
           "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
@@ -2779,14 +2779,14 @@
           "maximum": 1.0
         },
         "background_color": {
-          "title": "Background Color",
+          "title": "Background color",
           "description": "Apply a background color",
           "type": "string",
           "format": "color",
           "default": "#000000"
         },
         "background_brightness": {
-          "title": "Background Brightness",
+          "title": "Background brightness",
           "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
@@ -2863,7 +2863,7 @@
           ]
         },
         "gradient_repeat": {
-          "title": "Gradient Repeat",
+          "title": "Gradient repeat",
           "description": "Repeat the gradient into segments",
           "type": "integer",
           "default": 6,
@@ -2930,14 +2930,14 @@
           "maximum": 1.0
         },
         "background_color": {
-          "title": "Background Color",
+          "title": "Background color",
           "description": "Apply a background color",
           "type": "string",
           "format": "color",
           "default": "#000000"
         },
         "background_brightness": {
-          "title": "Background Brightness",
+          "title": "Background brightness",
           "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
@@ -3002,13 +3002,13 @@
           "maximum": 10
         },
         "flip_horizontal": {
-          "title": "Flip Horizontal",
+          "title": "Flip horizontal",
           "description": "flip the image horizontally",
           "type": "boolean",
           "default": false
         },
         "flip_vertical": {
-          "title": "Flip Vertical",
+          "title": "Flip vertical",
           "description": "flip the image vertically",
           "type": "boolean",
           "default": false
@@ -3022,19 +3022,19 @@
           "maximum": 3
         },
         "test": {
-          "title": "Test",
+          "title": "Show a test pattern",
           "description": "ignore audio input",
           "type": "boolean",
           "default": false
         },
         "dump": {
-          "title": "Dump",
+          "title": "Show a frame on LedFx's computer",
           "description": "dump image",
           "type": "boolean",
           "default": false
         },
         "background_mode": {
-          "title": "Background Mode",
+          "title": "Background mode",
           "type": "string",
           "default": "additive",
           "enum": [
@@ -3043,7 +3043,7 @@
           ]
         },
         "peak_percent": {
-          "title": "Peak Percent",
+          "title": "Size of the peak marks (%)",
           "description": "Size of the tracer bar that follows a filtered value",
           "type": "integer",
           "default": 1,
@@ -3051,7 +3051,7 @@
           "maximum": 5
         },
         "peak_decay": {
-          "title": "Peak Decay",
+          "title": "Peak decay",
           "description": "Decay filter applied to the peak value",
           "type": "number",
           "default": 0.03,
@@ -3059,13 +3059,13 @@
           "maximum": 0.1
         },
         "peak_marks": {
-          "title": "Peak Marks",
+          "title": "Peak marks",
           "description": "Turn on white peak markers that follow a freq value filtered with decay",
           "type": "boolean",
           "default": false
         },
         "peak_color": {
-          "title": "Peak Color",
+          "title": "Peak color",
           "description": "Peak mark color",
           "type": "string",
           "format": "color",
@@ -3078,7 +3078,7 @@
           "default": false
         },
         "max_vs_mean": {
-          "title": "Max Vs Mean",
+          "title": "Loudest value, not the average",
           "description": "Use max or mean value for bar size",
           "type": "boolean",
           "default": false
@@ -3104,7 +3104,7 @@
           "maximum": 64
         },
         "frequency_range": {
-          "title": "Frequency Range",
+          "title": "Frequency range",
           "description": "Frequency range for spin impulse",
           "type": "string",
           "default": "Lows (beat+bass)",
@@ -3117,7 +3117,7 @@
           ]
         },
         "spin_multiplier": {
-          "title": "Spin Multiplier",
+          "title": "Spin multiplier",
           "description": "Spin impulse multiplier",
           "type": "number",
           "default": 1.0,
@@ -3125,7 +3125,7 @@
           "maximum": 5
         },
         "spin_decay": {
-          "title": "Spin Decay",
+          "title": "Spin decay",
           "description": "Decay filter applied to the spin impulse",
           "type": "number",
           "default": 0.1,
@@ -3133,7 +3133,7 @@
           "maximum": 0.3
         },
         "power_gradient": {
-          "title": "Power Gradient",
+          "title": "Power gradient",
           "description": "Color bars by power level: various algorithms",
           "type": "string",
           "default": "Off",
@@ -3229,14 +3229,14 @@
           "maximum": 1.0
         },
         "background_color": {
-          "title": "Background Color",
+          "title": "Background color",
           "description": "Apply a background color",
           "type": "string",
           "format": "color",
           "default": "#000000"
         },
         "background_brightness": {
-          "title": "Background Brightness",
+          "title": "Background brightness",
           "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
@@ -3371,14 +3371,14 @@
           "maximum": 1.0
         },
         "background_color": {
-          "title": "Background Color",
+          "title": "Background color",
           "description": "Apply a background color",
           "type": "string",
           "format": "color",
           "default": "#000000"
         },
         "background_brightness": {
-          "title": "Background Brightness",
+          "title": "Background brightness",
           "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
@@ -3450,7 +3450,7 @@
           "default": "#FF0000"
         },
         "frequency_range": {
-          "title": "Frequency Range",
+          "title": "Frequency range",
           "description": "Frequency range for derived brightness",
           "type": "string",
           "default": "Lows (beat+bass)",
@@ -3463,13 +3463,13 @@
           ]
         },
         "use_gradient": {
-          "title": "Use Gradient",
+          "title": "Use gradient",
           "description": "Use gradient instead of color",
           "type": "boolean",
           "default": false
         },
         "roll_speed": {
-          "title": "Roll Speed",
+          "title": "Roll speed",
           "description": "0= no gradient roll, range 60 secs to 1 sec",
           "type": "number",
           "default": 0.0,
@@ -3551,14 +3551,14 @@
           "maximum": 1.0
         },
         "background_color": {
-          "title": "Background Color",
+          "title": "Background color",
           "description": "Apply a background color",
           "type": "string",
           "format": "color",
           "default": "#000000"
         },
         "background_brightness": {
-          "title": "Background Brightness",
+          "title": "Background brightness",
           "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
@@ -3636,7 +3636,7 @@
           "maximum": 0.5
         },
         "color_shift": {
-          "title": "Color Shift",
+          "title": "Color shift",
           "type": "number",
           "default": 0.15,
           "minimum": 0,
@@ -3650,7 +3650,7 @@
           "maximum": 30
         },
         "fade_chance": {
-          "title": "Fade Chance",
+          "title": "Fade chance",
           "type": "number",
           "default": 0.5,
           "minimum": 0.05,
@@ -3716,14 +3716,14 @@
           "maximum": 1.0
         },
         "background_color": {
-          "title": "Background Color",
+          "title": "Background color",
           "description": "Apply a background color",
           "type": "string",
           "format": "color",
           "default": "#000000"
         },
         "background_brightness": {
-          "title": "Background Brightness",
+          "title": "Background brightness",
           "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
@@ -3749,13 +3749,13 @@
           ]
         },
         "flip_horizontal": {
-          "title": "Flip Horizontal",
+          "title": "Flip horizontal",
           "description": "flip the image horizontally",
           "type": "boolean",
           "default": false
         },
         "flip_vertical": {
-          "title": "Flip Vertical",
+          "title": "Flip vertical",
           "description": "flip the image vertically",
           "type": "boolean",
           "default": false
@@ -3769,19 +3769,19 @@
           "maximum": 3
         },
         "test": {
-          "title": "Test",
+          "title": "Show a test pattern",
           "description": "ignore audio input",
           "type": "boolean",
           "default": false
         },
         "dump": {
-          "title": "Dump",
+          "title": "Show a frame on LedFx's computer",
           "description": "dump image",
           "type": "boolean",
           "default": false
         },
         "background_mode": {
-          "title": "Background Mode",
+          "title": "Background mode",
           "type": "string",
           "default": "additive",
           "enum": [
@@ -3790,7 +3790,7 @@
           ]
         },
         "spawn_rate": {
-          "title": "Spawn Rate",
+          "title": "Spawn rate",
           "description": "Particles spawn rate",
           "type": "number",
           "default": 0.5,
@@ -3814,7 +3814,7 @@
           "maximum": 1.0
         },
         "blur_amount": {
-          "title": "Blur Amount",
+          "title": "Blur amount",
           "description": "Blur radius in pixels",
           "type": "integer",
           "default": 2,
@@ -3822,21 +3822,21 @@
           "maximum": 5
         },
         "low_band": {
-          "title": "Low Band",
+          "title": "Low band",
           "description": "low band flame",
           "type": "string",
           "format": "color",
           "default": "#FF0000"
         },
         "mid_band": {
-          "title": "Mid Band",
+          "title": "Mid band",
           "description": "mid band flame",
           "type": "string",
           "format": "color",
           "default": "#00FF00"
         },
         "high_band": {
-          "title": "High Band",
+          "title": "High band",
           "description": "high band flame",
           "type": "string",
           "format": "color",
@@ -3914,14 +3914,14 @@
           "maximum": 1.0
         },
         "background_color": {
-          "title": "Background Color",
+          "title": "Background color",
           "description": "Apply a background color",
           "type": "string",
           "format": "color",
           "default": "#000000"
         },
         "background_brightness": {
-          "title": "Background Brightness",
+          "title": "Background brightness",
           "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
@@ -3947,13 +3947,13 @@
           ]
         },
         "flip_horizontal": {
-          "title": "Flip Horizontal",
+          "title": "Flip horizontal",
           "description": "flip the image horizontally",
           "type": "boolean",
           "default": false
         },
         "flip_vertical": {
-          "title": "Flip Vertical",
+          "title": "Flip vertical",
           "description": "flip the image vertically",
           "type": "boolean",
           "default": false
@@ -3967,19 +3967,19 @@
           "maximum": 3
         },
         "test": {
-          "title": "Test",
+          "title": "Show a test pattern",
           "description": "ignore audio input",
           "type": "boolean",
           "default": false
         },
         "dump": {
-          "title": "Dump",
+          "title": "Show a frame on LedFx's computer",
           "description": "dump image",
           "type": "boolean",
           "default": false
         },
         "background_mode": {
-          "title": "Background Mode",
+          "title": "Background mode",
           "type": "string",
           "default": "additive",
           "enum": [
@@ -4058,14 +4058,14 @@
           "maximum": 1.0
         },
         "background_color": {
-          "title": "Background Color",
+          "title": "Background color",
           "description": "Apply a background color",
           "type": "string",
           "format": "color",
           "default": "#000000"
         },
         "background_brightness": {
-          "title": "Background Brightness",
+          "title": "Background brightness",
           "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
@@ -4091,13 +4091,13 @@
           ]
         },
         "flip_horizontal": {
-          "title": "Flip Horizontal",
+          "title": "Flip horizontal",
           "description": "flip the image horizontally",
           "type": "boolean",
           "default": false
         },
         "flip_vertical": {
-          "title": "Flip Vertical",
+          "title": "Flip vertical",
           "description": "flip the image vertically",
           "type": "boolean",
           "default": false
@@ -4111,19 +4111,19 @@
           "maximum": 3
         },
         "test": {
-          "title": "Test",
+          "title": "Show a test pattern",
           "description": "ignore audio input",
           "type": "boolean",
           "default": false
         },
         "dump": {
-          "title": "Dump",
+          "title": "Show a frame on LedFx's computer",
           "description": "dump image",
           "type": "boolean",
           "default": false
         },
         "background_mode": {
-          "title": "Background Mode",
+          "title": "Background mode",
           "type": "string",
           "default": "additive",
           "enum": [
@@ -4132,7 +4132,7 @@
           ]
         },
         "health_checks": {
-          "title": "Health Checks",
+          "title": "Health checks",
           "description": "Check for and correct common unhealthy states",
           "type": "string",
           "default": "All",
@@ -4144,7 +4144,7 @@
           ]
         },
         "base_game_speed": {
-          "title": "Base Game Speed",
+          "title": "Base game speed",
           "description": "Base number of steps per second to run",
           "type": "integer",
           "default": 30,
@@ -4152,7 +4152,7 @@
           "maximum": 60
         },
         "health_check_interval": {
-          "title": "Health Check Interval",
+          "title": "Health check interval",
           "description": "Number of seconds between health checks",
           "type": "integer",
           "default": 5,
@@ -4160,7 +4160,7 @@
           "maximum": 30
         },
         "frequency_range": {
-          "title": "Frequency Range",
+          "title": "Frequency range",
           "description": "Frequency range for life generation impulse",
           "type": "string",
           "default": "Lows (beat+bass)",
@@ -4173,13 +4173,13 @@
           ]
         },
         "beat_inject": {
-          "title": "Beat Inject",
+          "title": "Beat inject",
           "description": "Generate entities on beat",
           "type": "boolean",
           "default": true
         },
         "impulse_decay": {
-          "title": "Impulse Decay",
+          "title": "Impulse decay",
           "description": "Decay filter applied to the life generation impulse",
           "type": "number",
           "default": 0.05,
@@ -4259,14 +4259,14 @@
           "maximum": 1.0
         },
         "background_color": {
-          "title": "Background Color",
+          "title": "Background color",
           "description": "Apply a background color",
           "type": "string",
           "format": "color",
           "default": "#000000"
         },
         "background_brightness": {
-          "title": "Background Brightness",
+          "title": "Background brightness",
           "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
@@ -4292,7 +4292,7 @@
           ]
         },
         "resize_method": {
-          "title": "Resize Method",
+          "title": "Resize method",
           "description": "What strategy to use when resizing GIF",
           "type": "string",
           "default": "Slow",
@@ -4304,13 +4304,13 @@
           ]
         },
         "flip_horizontal": {
-          "title": "Flip Horizontal",
+          "title": "Flip horizontal",
           "description": "flip the image horizontally",
           "type": "boolean",
           "default": false
         },
         "flip_vertical": {
-          "title": "Flip Vertical",
+          "title": "Flip vertical",
           "description": "flip the image vertically",
           "type": "boolean",
           "default": false
@@ -4324,19 +4324,19 @@
           "maximum": 3
         },
         "test": {
-          "title": "Test",
+          "title": "Show a test pattern",
           "description": "ignore audio input",
           "type": "boolean",
           "default": false
         },
         "dump": {
-          "title": "Dump",
+          "title": "Show a frame on LedFx's computer",
           "description": "dump image",
           "type": "boolean",
           "default": false
         },
         "background_mode": {
-          "title": "Background Mode",
+          "title": "Background mode",
           "type": "string",
           "default": "additive",
           "enum": [
@@ -4358,7 +4358,7 @@
           "default": false
         },
         "gif_fps": {
-          "title": "Gif Fps",
+          "title": "Frames per second",
           "description": "How fast to play the gif",
           "type": "integer",
           "default": 10,
@@ -4440,14 +4440,14 @@
           "maximum": 1.0
         },
         "background_color": {
-          "title": "Background Color",
+          "title": "Background color",
           "description": "Apply a background color",
           "type": "string",
           "format": "color",
           "default": "#000000"
         },
         "background_brightness": {
-          "title": "Background Brightness",
+          "title": "Background brightness",
           "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
@@ -4534,7 +4534,7 @@
           "maximum": 1.0
         },
         "saturation_threshold": {
-          "title": "Saturation Threshold",
+          "title": "Saturation threshold",
           "description": "Ensure the saturation is above this value",
           "type": "number",
           "default": 1,
@@ -4601,14 +4601,14 @@
           "maximum": 1.0
         },
         "background_color": {
-          "title": "Background Color",
+          "title": "Background color",
           "description": "Apply a background color",
           "type": "string",
           "format": "color",
           "default": "#000000"
         },
         "background_brightness": {
-          "title": "Background Brightness",
+          "title": "Background brightness",
           "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
@@ -4640,7 +4640,7 @@
           "default": false
         },
         "modulation_effect": {
-          "title": "Modulation Effect",
+          "title": "Modulation effect",
           "description": "Choose an animation",
           "type": "string",
           "default": "sine",
@@ -4650,7 +4650,7 @@
           ]
         },
         "modulation_speed": {
-          "title": "Modulation Speed",
+          "title": "Modulation speed",
           "description": "Animation speed",
           "type": "number",
           "default": 0.5,
@@ -4766,14 +4766,14 @@
           "maximum": 1.0
         },
         "background_color": {
-          "title": "Background Color",
+          "title": "Background color",
           "description": "Apply a background color",
           "type": "string",
           "format": "color",
           "default": "#000000"
         },
         "background_brightness": {
-          "title": "Background Brightness",
+          "title": "Background brightness",
           "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
@@ -4799,28 +4799,28 @@
           ]
         },
         "color_lows": {
-          "title": "Color Lows",
+          "title": "Color lows",
           "description": "Color of low, bassy sounds",
           "type": "string",
           "format": "color",
           "default": "#FF0000"
         },
         "color_mids": {
-          "title": "Color Mids",
+          "title": "Color mids",
           "description": "Color of midrange sounds",
           "type": "string",
           "format": "color",
           "default": "#00FF00"
         },
         "color_high": {
-          "title": "Color High",
+          "title": "Color high",
           "description": "Color of high sounds",
           "type": "string",
           "format": "color",
           "default": "#0000FF"
         },
         "brightness_boost": {
-          "title": "Brightness Boost",
+          "title": "Brightness boost",
           "description": "Boost the brightness of the effect on a parabolic curve",
           "type": "number",
           "default": 0.0,
@@ -4828,7 +4828,7 @@
           "maximum": 1.0
         },
         "threshold_lows": {
-          "title": "Threshold Lows",
+          "title": "Threshold lows",
           "description": "If Lows are below this value, Mids are used.",
           "type": "number",
           "default": 0.05,
@@ -4836,7 +4836,7 @@
           "maximum": 1.0
         },
         "threshold_mids": {
-          "title": "Threshold Mids",
+          "title": "Threshold mids",
           "description": "If Mids are below this value, Highs are used",
           "type": "number",
           "default": 0.05,
@@ -4844,7 +4844,7 @@
           "maximum": 1.0
         },
         "switch_time": {
-          "title": "Switch Time",
+          "title": "Switch time",
           "description": "Time Lows/Mids have to be below threshold before switch",
           "type": "number",
           "default": 0.1,
@@ -4914,14 +4914,14 @@
           "maximum": 1.0
         },
         "background_color": {
-          "title": "Background Color",
+          "title": "Background color",
           "description": "Apply a background color",
           "type": "string",
           "format": "color",
           "default": "#000000"
         },
         "background_brightness": {
-          "title": "Background Brightness",
+          "title": "Background brightness",
           "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
@@ -4947,13 +4947,13 @@
           ]
         },
         "flip_horizontal": {
-          "title": "Flip Horizontal",
+          "title": "Flip horizontal",
           "description": "flip the image horizontally",
           "type": "boolean",
           "default": false
         },
         "flip_vertical": {
-          "title": "Flip Vertical",
+          "title": "Flip vertical",
           "description": "flip the image vertically",
           "type": "boolean",
           "default": false
@@ -4967,19 +4967,19 @@
           "maximum": 3
         },
         "test": {
-          "title": "Test",
+          "title": "Show a test pattern",
           "description": "ignore audio input",
           "type": "boolean",
           "default": false
         },
         "dump": {
-          "title": "Dump",
+          "title": "Show a frame on LedFx's computer",
           "description": "dump image",
           "type": "boolean",
           "default": false
         },
         "background_mode": {
-          "title": "Background Mode",
+          "title": "Background mode",
           "type": "string",
           "default": "additive",
           "enum": [
@@ -4994,7 +4994,7 @@
           "default": false
         },
         "frequency_range": {
-          "title": "Frequency Range",
+          "title": "Frequency range",
           "description": "Frequency range for the beat detection",
           "type": "string",
           "default": "Lows (beat+bass)",
@@ -5015,7 +5015,7 @@
           "maximum": 1.0
         },
         "min_size": {
-          "title": "Min Size",
+          "title": "Min size",
           "description": "The minimum size multiplier for the image",
           "type": "number",
           "default": 0.3,
@@ -5048,7 +5048,7 @@
           "x-ledfx-picture": true
         },
         "album_art": {
-          "title": "Album Art",
+          "title": "Album art",
           "description": "Configuration for Album art display",
           "type": "boolean",
           "default": false
@@ -5124,14 +5124,14 @@
           "maximum": 1.0
         },
         "background_color": {
-          "title": "Background Color",
+          "title": "Background color",
           "description": "Apply a background color",
           "type": "string",
           "format": "color",
           "default": "#000000"
         },
         "background_brightness": {
-          "title": "Background Brightness",
+          "title": "Background brightness",
           "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
@@ -5157,7 +5157,7 @@
           ]
         },
         "resize_method": {
-          "title": "Resize Method",
+          "title": "Resize method",
           "description": "What strategy to use when resizing GIF",
           "type": "string",
           "default": "Slow",
@@ -5169,13 +5169,13 @@
           ]
         },
         "flip_horizontal": {
-          "title": "Flip Horizontal",
+          "title": "Flip horizontal",
           "description": "flip the image horizontally",
           "type": "boolean",
           "default": false
         },
         "flip_vertical": {
-          "title": "Flip Vertical",
+          "title": "Flip vertical",
           "description": "flip the image vertically",
           "type": "boolean",
           "default": false
@@ -5189,19 +5189,19 @@
           "maximum": 3
         },
         "test": {
-          "title": "Test",
+          "title": "Show a test pattern",
           "description": "ignore audio input",
           "type": "boolean",
           "default": false
         },
         "dump": {
-          "title": "Dump",
+          "title": "Show a frame on LedFx's computer",
           "description": "dump image",
           "type": "boolean",
           "default": false
         },
         "background_mode": {
-          "title": "Background Mode",
+          "title": "Background mode",
           "type": "string",
           "default": "additive",
           "enum": [
@@ -5210,7 +5210,7 @@
           ]
         },
         "stretch_horizontal": {
-          "title": "Stretch Horizontal",
+          "title": "Stretch horizontal",
           "description": "Percentage of original to matrix width",
           "type": "integer",
           "default": 100,
@@ -5218,7 +5218,7 @@
           "maximum": 200
         },
         "stretch_vertical": {
-          "title": "Stretch Vertical",
+          "title": "Stretch vertical",
           "description": "Percentage of original to matrix height",
           "type": "integer",
           "default": 100,
@@ -5226,7 +5226,7 @@
           "maximum": 200
         },
         "center_horizontal": {
-          "title": "Center Horizontal",
+          "title": "Horizontal shift (%)",
           "description": "Center offset in horizontal direction percent of matrix width",
           "type": "integer",
           "default": 0,
@@ -5234,7 +5234,7 @@
           "maximum": 95
         },
         "center_vertical": {
-          "title": "Center Vertical",
+          "title": "Vertical shift (%)",
           "description": "Center offset in vertical direction percent of matrix height",
           "type": "integer",
           "default": 0,
@@ -5249,61 +5249,61 @@
           "x-ledfx-picture": true
         },
         "beat_frames": {
-          "title": "Beat Frames",
+          "title": "Beat frames",
           "description": "Frame index to interpolate beats between",
           "type": "string",
           "default": ""
         },
         "skip_frames": {
-          "title": "Skip Frames",
+          "title": "Skip frames",
           "description": "Frames to remove from gif animation",
           "type": "string",
           "default": ""
         },
         "deep_diag": {
-          "title": "Deep Diag",
+          "title": "Draw diagnostics on the light",
           "description": "Diagnostic overlayed on matrix",
           "type": "boolean",
           "default": false
         },
         "fake_beat": {
-          "title": "Fake Beat",
+          "title": "Fake beat",
           "description": "Trigger test code with 0.05 beat per frame",
           "type": "boolean",
           "default": false
         },
         "keep_aspect_ratio": {
-          "title": "Keep Aspect Ratio",
+          "title": "Keep aspect ratio",
           "description": "Preserve aspect ratio if force fit",
           "type": "boolean",
           "default": false
         },
         "force_fit": {
-          "title": "Force Fit",
+          "title": "Force fit",
           "description": "Force fit to matrix",
           "type": "boolean",
           "default": false
         },
         "ping_pong_skip": {
-          "title": "Ping Pong Skip",
+          "title": "Ping pong skip",
           "description": "When ping pong, skip the first beat key frame on both ends, use when key beat frames are very close to start and ends only",
           "type": "boolean",
           "default": false
         },
         "ping_pong": {
-          "title": "Ping Pong",
+          "title": "Ping pong",
           "description": "Play gif forward and reverse, not just loop",
           "type": "boolean",
           "default": false
         },
         "half_beat": {
-          "title": "Half Beat",
+          "title": "Half beat",
           "description": "half the beat input impulse, slow things down",
           "type": "boolean",
           "default": false
         },
         "image_brightness": {
-          "title": "Image Brightness",
+          "title": "Image brightness",
           "description": "Image brightness",
           "type": "number",
           "default": 1.0,
@@ -5387,14 +5387,14 @@
           "maximum": 1.0
         },
         "background_color": {
-          "title": "Background Color",
+          "title": "Background color",
           "description": "Apply a background color",
           "type": "string",
           "format": "color",
           "default": "#000000"
         },
         "background_brightness": {
-          "title": "Background Brightness",
+          "title": "Background brightness",
           "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
@@ -5550,14 +5550,14 @@
           "maximum": 1.0
         },
         "background_color": {
-          "title": "Background Color",
+          "title": "Background color",
           "description": "Apply a background color",
           "type": "string",
           "format": "color",
           "default": "#000000"
         },
         "background_brightness": {
-          "title": "Background Brightness",
+          "title": "Background brightness",
           "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
@@ -5622,7 +5622,7 @@
           "maximum": 10
         },
         "frequency_range": {
-          "title": "Frequency Range",
+          "title": "Frequency range",
           "description": "Frequency range for the beat detection",
           "type": "string",
           "default": "Lows (beat+bass)",
@@ -5694,14 +5694,14 @@
           "maximum": 1.0
         },
         "background_color": {
-          "title": "Background Color",
+          "title": "Background color",
           "description": "Apply a background color",
           "type": "string",
           "format": "color",
           "default": "#000000"
         },
         "background_brightness": {
-          "title": "Background Brightness",
+          "title": "Background brightness",
           "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
@@ -5847,14 +5847,14 @@
           "maximum": 1.0
         },
         "background_color": {
-          "title": "Background Color",
+          "title": "Background color",
           "description": "Apply a background color",
           "type": "string",
           "format": "color",
           "default": "#000000"
         },
         "background_brightness": {
-          "title": "Background Brightness",
+          "title": "Background brightness",
           "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
@@ -6000,14 +6000,14 @@
           "maximum": 1.0
         },
         "background_color": {
-          "title": "Background Color",
+          "title": "Background color",
           "description": "Apply a background color",
           "type": "string",
           "format": "color",
           "default": "#000000"
         },
         "background_brightness": {
-          "title": "Background Brightness",
+          "title": "Background brightness",
           "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
@@ -6094,7 +6094,7 @@
           "maximum": 1
         },
         "bg_bright": {
-          "title": "Bg Bright",
+          "title": "Background bright",
           "description": "Brightness of the melt effect",
           "type": "number",
           "default": 0.4,
@@ -6102,7 +6102,7 @@
           "maximum": 1
         },
         "lava_width": {
-          "title": "Lava Width",
+          "title": "Lava width",
           "description": "Size of the melting lava sections",
           "type": "number",
           "default": 0.5,
@@ -6110,7 +6110,7 @@
           "maximum": 1
         },
         "strobe_threshold": {
-          "title": "Strobe Threshold",
+          "title": "Strobe threshold",
           "description": "Cutoff for quiet sounds. Higher -> only loud sounds are detected",
           "type": "number",
           "default": 0.75,
@@ -6118,7 +6118,7 @@
           "maximum": 1
         },
         "strobe_rate": {
-          "title": "Strobe Rate",
+          "title": "Strobe rate",
           "description": "Higher numbers -> more strobes",
           "type": "number",
           "default": 0.75,
@@ -6126,7 +6126,7 @@
           "maximum": 1
         },
         "strobe_width": {
-          "title": "Strobe Width",
+          "title": "Strobe width",
           "description": "Percussive strobe width, from one pixel to the full length",
           "type": "number",
           "default": 0.3,
@@ -6134,7 +6134,7 @@
           "maximum": 1.0
         },
         "strobe_decay_rate": {
-          "title": "Strobe Decay Rate",
+          "title": "Strobe decay rate",
           "description": "Percussive strobe decay rate. Higher -> decays faster.",
           "type": "number",
           "default": 0.25,
@@ -6142,7 +6142,7 @@
           "maximum": 1
         },
         "strobe_blur": {
-          "title": "Strobe Blur",
+          "title": "Strobe blur",
           "description": "How much to blur the strobes",
           "type": "number",
           "default": 3.5,
@@ -6210,7 +6210,7 @@
           "maximum": 1.0
         },
         "background_brightness": {
-          "title": "Background Brightness",
+          "title": "Background brightness",
           "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
@@ -6236,7 +6236,7 @@
           ]
         },
         "pulse_period": {
-          "title": "Pulse Period",
+          "title": "Pulse period",
           "description": "Time between flash in seconds",
           "type": "integer",
           "default": 1,
@@ -6244,7 +6244,7 @@
           "maximum": 10
         },
         "pulse_ratio": {
-          "title": "Pulse Ratio",
+          "title": "Pulse ratio",
           "description": "Flash to blank ratio",
           "type": "number",
           "default": 0.3,
@@ -6260,14 +6260,14 @@
           "maximum": 6
         },
         "background_color": {
-          "title": "Background Color",
+          "title": "Background color",
           "description": "Background color",
           "type": "string",
           "format": "color",
           "default": "#000000"
         },
         "flash_color": {
-          "title": "Flash Color",
+          "title": "Flash color",
           "description": "Flash color",
           "type": "string",
           "format": "color",
@@ -6280,7 +6280,7 @@
           "default": false
         },
         "cpu_secs": {
-          "title": "Cpu Secs",
+          "title": "Measure the CPU over (seconds)",
           "description": "Window over which to measure CPU usage",
           "type": "number",
           "default": 1.0,
@@ -6349,14 +6349,14 @@
           "maximum": 1.0
         },
         "background_color": {
-          "title": "Background Color",
+          "title": "Background color",
           "description": "Apply a background color",
           "type": "string",
           "format": "color",
           "default": "#000000"
         },
         "background_brightness": {
-          "title": "Background Brightness",
+          "title": "Background brightness",
           "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
@@ -6431,7 +6431,7 @@
           ]
         },
         "ease_method": {
-          "title": "Ease Method",
+          "title": "Ease method",
           "description": "Acceleration profile of bar",
           "type": "string",
           "default": "linear",
@@ -6443,7 +6443,7 @@
           ]
         },
         "color_step": {
-          "title": "Color Step",
+          "title": "Color step",
           "description": "Amount of color change per beat",
           "type": "number",
           "default": 0.125,
@@ -6512,14 +6512,14 @@
           "maximum": 1.0
         },
         "background_color": {
-          "title": "Background Color",
+          "title": "Background color",
           "description": "Apply a background color",
           "type": "string",
           "format": "color",
           "default": "#000000"
         },
         "background_brightness": {
-          "title": "Background Brightness",
+          "title": "Background brightness",
           "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
@@ -6584,13 +6584,13 @@
           "maximum": 10
         },
         "flip_horizontal": {
-          "title": "Flip Horizontal",
+          "title": "Flip horizontal",
           "description": "flip the image horizontally",
           "type": "boolean",
           "default": false
         },
         "flip_vertical": {
-          "title": "Flip Vertical",
+          "title": "Flip vertical",
           "description": "flip the image vertically",
           "type": "boolean",
           "default": false
@@ -6604,19 +6604,19 @@
           "maximum": 3
         },
         "test": {
-          "title": "Test",
+          "title": "Show a test pattern",
           "description": "ignore audio input",
           "type": "boolean",
           "default": false
         },
         "dump": {
-          "title": "Dump",
+          "title": "Show a frame on LedFx's computer",
           "description": "dump image",
           "type": "boolean",
           "default": false
         },
         "background_mode": {
-          "title": "Background Mode",
+          "title": "Background mode",
           "type": "string",
           "default": "additive",
           "enum": [
@@ -6657,7 +6657,7 @@
           "maximum": 20
         },
         "impulse_decay": {
-          "title": "Impulse Decay",
+          "title": "Impulse decay",
           "description": "Decay filter applied to the impulse for development",
           "type": "number",
           "default": 0.06,
@@ -6747,14 +6747,14 @@
           "maximum": 1.0
         },
         "background_color": {
-          "title": "Background Color",
+          "title": "Background color",
           "description": "Apply a background color",
           "type": "string",
           "format": "color",
           "default": "#000000"
         },
         "background_brightness": {
-          "title": "Background Brightness",
+          "title": "Background brightness",
           "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
@@ -6819,13 +6819,13 @@
           "maximum": 10
         },
         "flip_horizontal": {
-          "title": "Flip Horizontal",
+          "title": "Flip horizontal",
           "description": "flip the image horizontally",
           "type": "boolean",
           "default": false
         },
         "flip_vertical": {
-          "title": "Flip Vertical",
+          "title": "Flip vertical",
           "description": "flip the image vertically",
           "type": "boolean",
           "default": false
@@ -6839,19 +6839,19 @@
           "maximum": 3
         },
         "test": {
-          "title": "Test",
+          "title": "Show a test pattern",
           "description": "ignore audio input",
           "type": "boolean",
           "default": false
         },
         "dump": {
-          "title": "Dump",
+          "title": "Show a frame on LedFx's computer",
           "description": "dump image",
           "type": "boolean",
           "default": false
         },
         "background_mode": {
-          "title": "Background Mode",
+          "title": "Background mode",
           "type": "string",
           "default": "additive",
           "enum": [
@@ -6866,7 +6866,7 @@
           "default": false
         },
         "option_1": {
-          "title": "Option 1",
+          "title": "Extra movement",
           "description": "Text effect specific option switch",
           "type": "boolean",
           "default": false
@@ -6878,7 +6878,7 @@
           "default": false
         },
         "value_option_1": {
-          "title": "Value Option 1",
+          "title": "Time per word",
           "description": "general value slider for text effects",
           "type": "number",
           "default": 0.5,
@@ -6908,7 +6908,7 @@
           "default": "Your text here"
         },
         "height_percent": {
-          "title": "Height Percent",
+          "title": "Height (%)",
           "description": "Font size as a percentage of the display height, fonts are unpredictable!",
           "type": "integer",
           "default": 100,
@@ -6916,14 +6916,14 @@
           "maximum": 150
         },
         "text_color": {
-          "title": "Text Color",
+          "title": "Text color",
           "description": "Color of text",
           "type": "string",
           "format": "color",
           "default": "#FFFFFF"
         },
         "resize_method": {
-          "title": "Resize Method",
+          "title": "Resize method",
           "description": "What aliasing strategy to use when manipulating text elements",
           "type": "string",
           "default": "Fast",
@@ -6934,7 +6934,7 @@
           ]
         },
         "text_effect": {
-          "title": "Text Effect",
+          "title": "Text effect",
           "description": "Text effect to apply to configuration",
           "type": "string",
           "default": "Side Scroll",
@@ -6948,19 +6948,19 @@
           ]
         },
         "deep_diag": {
-          "title": "Deep Diag",
+          "title": "Draw diagnostics on the light",
           "description": "Diagnostic overlayed on matrix",
           "type": "boolean",
           "default": false
         },
         "use_gradient": {
-          "title": "Use Gradient",
+          "title": "Use gradient",
           "description": "Use gradient for word colors",
           "type": "boolean",
           "default": false
         },
         "impulse_decay": {
-          "title": "Impulse Decay",
+          "title": "Impulse decay",
           "description": "Decay filter applied to the impulse for development",
           "type": "number",
           "default": 0.1,
@@ -6976,7 +6976,7 @@
           "maximum": 10
         },
         "speed_option_1": {
-          "title": "Speed Option 1",
+          "title": "Scroll speed",
           "description": "general speed slider for text effects",
           "type": "number",
           "default": 1,
@@ -6984,7 +6984,7 @@
           "maximum": 3
         },
         "scroll_direction": {
-          "title": "Scroll Direction",
+          "title": "Scroll direction",
           "description": "Which way Side Scroll moves the text",
           "type": "string",
           "default": "Right to Left",
@@ -6994,7 +6994,7 @@
           ]
         },
         "value_source": {
-          "title": "Value Source",
+          "title": "Value source",
           "description": "Source of the value to display",
           "type": "string",
           "default": "BPM",
@@ -7006,7 +7006,7 @@
           ]
         },
         "whole_digits": {
-          "title": "Whole Digits",
+          "title": "Whole digits",
           "description": "Number of digits to reserve before decimal point (for stable text size)",
           "type": "integer",
           "default": 3,
@@ -7014,7 +7014,7 @@
           "maximum": 10
         },
         "decimal_digits": {
-          "title": "Decimal Digits",
+          "title": "Decimal digits",
           "description": "Number of digits to display after decimal point (for stable text size)",
           "type": "integer",
           "default": 2,
@@ -7106,14 +7106,14 @@
           "maximum": 1.0
         },
         "background_color": {
-          "title": "Background Color",
+          "title": "Background color",
           "description": "Apply a background color",
           "type": "string",
           "format": "color",
           "default": "#000000"
         },
         "background_brightness": {
-          "title": "Background Brightness",
+          "title": "Background brightness",
           "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
@@ -7192,7 +7192,7 @@
           "default": true
         },
         "fade_rate": {
-          "title": "Fade Rate",
+          "title": "Fade rate",
           "description": "Rate at which notes fade",
           "type": "number",
           "default": 0.15,
@@ -7267,7 +7267,7 @@
           "maximum": 1.0
         },
         "background_brightness": {
-          "title": "Background Brightness",
+          "title": "Background brightness",
           "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
@@ -7301,7 +7301,7 @@
           "maximum": 20
         },
         "step_period": {
-          "title": "Step Period",
+          "title": "Step period",
           "description": "Time between each pixel step to light up",
           "type": "number",
           "default": 1.0,
@@ -7317,27 +7317,27 @@
           "maximum": 32
         },
         "background_color": {
-          "title": "Background Color",
+          "title": "Background color",
           "description": "Background color",
           "type": "string",
           "format": "color",
           "default": "#000000"
         },
         "pixel_color": {
-          "title": "Pixel Color",
+          "title": "Pixel color",
           "description": "Pixel color to light up",
           "type": "string",
           "format": "color",
           "default": "#FFFFFF"
         },
         "build_up": {
-          "title": "Build Up",
+          "title": "Build up",
           "description": "Single or building pixels",
           "type": "boolean",
           "default": false
         },
         "color_blend": {
-          "title": "Color Blend",
+          "title": "Color blend",
           "description": "Restart effect on color change, for transitions",
           "type": "boolean",
           "default": false
@@ -7405,14 +7405,14 @@
           "maximum": 1.0
         },
         "background_color": {
-          "title": "Background Color",
+          "title": "Background color",
           "description": "Apply a background color",
           "type": "string",
           "format": "color",
           "default": "#000000"
         },
         "background_brightness": {
-          "title": "Background Brightness",
+          "title": "Background brightness",
           "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
@@ -7477,13 +7477,13 @@
           "maximum": 10
         },
         "flip_horizontal": {
-          "title": "Flip Horizontal",
+          "title": "Flip horizontal",
           "description": "flip the image horizontally",
           "type": "boolean",
           "default": false
         },
         "flip_vertical": {
-          "title": "Flip Vertical",
+          "title": "Flip vertical",
           "description": "flip the image vertically",
           "type": "boolean",
           "default": false
@@ -7497,19 +7497,19 @@
           "maximum": 3
         },
         "test": {
-          "title": "Test",
+          "title": "Show a test pattern",
           "description": "ignore audio input",
           "type": "boolean",
           "default": false
         },
         "dump": {
-          "title": "Dump",
+          "title": "Show a frame on LedFx's computer",
           "description": "dump image",
           "type": "boolean",
           "default": false
         },
         "background_mode": {
-          "title": "Background Mode",
+          "title": "Background mode",
           "type": "string",
           "default": "additive",
           "enum": [
@@ -7518,7 +7518,7 @@
           ]
         },
         "frequency_range": {
-          "title": "Frequency Range",
+          "title": "Frequency range",
           "description": "Frequency range for the beat detection",
           "type": "string",
           "default": "Lows (beat+bass)",
@@ -7531,7 +7531,7 @@
           ]
         },
         "density_vertical": {
-          "title": "Density Vertical",
+          "title": "Density vertical",
           "description": "Lets pretend its vertical density",
           "type": "number",
           "default": 0.1,
@@ -7644,14 +7644,14 @@
           "maximum": 1.0
         },
         "background_color": {
-          "title": "Background Color",
+          "title": "Background color",
           "description": "Apply a background color",
           "type": "string",
           "format": "color",
           "default": "#000000"
         },
         "background_brightness": {
-          "title": "Background Brightness",
+          "title": "Background brightness",
           "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
@@ -7716,13 +7716,13 @@
           "maximum": 10
         },
         "flip_horizontal": {
-          "title": "Flip Horizontal",
+          "title": "Flip horizontal",
           "description": "flip the image horizontally",
           "type": "boolean",
           "default": false
         },
         "flip_vertical": {
-          "title": "Flip Vertical",
+          "title": "Flip vertical",
           "description": "flip the image vertically",
           "type": "boolean",
           "default": false
@@ -7736,19 +7736,19 @@
           "maximum": 3
         },
         "test": {
-          "title": "Test",
+          "title": "Show a test pattern",
           "description": "ignore audio input",
           "type": "boolean",
           "default": false
         },
         "dump": {
-          "title": "Dump",
+          "title": "Show a frame on LedFx's computer",
           "description": "dump image",
           "type": "boolean",
           "default": false
         },
         "background_mode": {
-          "title": "Background Mode",
+          "title": "Background mode",
           "type": "string",
           "default": "additive",
           "enum": [
@@ -7757,7 +7757,7 @@
           ]
         },
         "frequency_range": {
-          "title": "Frequency Range",
+          "title": "Frequency range",
           "description": "Frequency range for the beat detection",
           "type": "string",
           "default": "Lows (beat+bass)",
@@ -7778,7 +7778,7 @@
           "maximum": 255
         },
         "stretch_horizontal": {
-          "title": "Stretch Horizontal",
+          "title": "Stretch horizontal",
           "description": "Smaller is less block in horizontal dimension",
           "type": "integer",
           "default": 128,
@@ -7786,7 +7786,7 @@
           "maximum": 255
         },
         "stretch_vertical": {
-          "title": "Stretch Vertical",
+          "title": "Stretch vertical",
           "description": "Smaller is less block in vertical dimension",
           "type": "integer",
           "default": 128,
@@ -7794,7 +7794,7 @@
           "maximum": 255
         },
         "size_multiplication": {
-          "title": "Size Multiplication",
+          "title": "Size multiplication",
           "description": "Sound to size multiplier",
           "type": "number",
           "default": 0.4,
@@ -7802,7 +7802,7 @@
           "maximum": 1.0
         },
         "speed_multiplication": {
-          "title": "Speed Multiplication",
+          "title": "Speed multiplication",
           "description": "Sound to speed multiplier",
           "type": "number",
           "default": 0.4,
@@ -7869,14 +7869,14 @@
           "maximum": 1.0
         },
         "background_color": {
-          "title": "Background Color",
+          "title": "Background color",
           "description": "Apply a background color",
           "type": "string",
           "format": "color",
           "default": "#000000"
         },
         "background_brightness": {
-          "title": "Background Brightness",
+          "title": "Background brightness",
           "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
@@ -7955,14 +7955,14 @@
           "maximum": 10
         },
         "sparks_color": {
-          "title": "Sparks Color",
+          "title": "Sparks color",
           "description": "Flash on percussive hits",
           "type": "string",
           "format": "color",
           "default": "#ffffff"
         },
         "bass_decay_rate": {
-          "title": "Bass Decay Rate",
+          "title": "Bass decay rate",
           "description": "Bass decay rate. Higher -> decays faster.",
           "type": "number",
           "default": 0.05,
@@ -7970,7 +7970,7 @@
           "maximum": 1
         },
         "sparks_decay_rate": {
-          "title": "Sparks Decay Rate",
+          "title": "Sparks decay rate",
           "description": "Sparks decay rate. Higher -> decays faster.",
           "type": "number",
           "default": 0.15,
@@ -8038,14 +8038,14 @@
           "maximum": 1.0
         },
         "background_color": {
-          "title": "Background Color",
+          "title": "Background color",
           "description": "Apply a background color",
           "type": "string",
           "format": "color",
           "default": "#000000"
         },
         "background_brightness": {
-          "title": "Background Brightness",
+          "title": "Background brightness",
           "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
@@ -8071,13 +8071,13 @@
           ]
         },
         "flip_horizontal": {
-          "title": "Flip Horizontal",
+          "title": "Flip horizontal",
           "description": "flip the image horizontally",
           "type": "boolean",
           "default": false
         },
         "flip_vertical": {
-          "title": "Flip Vertical",
+          "title": "Flip vertical",
           "description": "flip the image vertically",
           "type": "boolean",
           "default": false
@@ -8091,19 +8091,19 @@
           "maximum": 3
         },
         "test": {
-          "title": "Test",
+          "title": "Show a test pattern",
           "description": "ignore audio input",
           "type": "boolean",
           "default": false
         },
         "dump": {
-          "title": "Dump",
+          "title": "Show a frame on LedFx's computer",
           "description": "dump image",
           "type": "boolean",
           "default": false
         },
         "background_mode": {
-          "title": "Background Mode",
+          "title": "Background mode",
           "type": "string",
           "default": "additive",
           "enum": [
@@ -8127,7 +8127,7 @@
           "maximum": 8
         },
         "x_offset": {
-          "title": "X Offset",
+          "title": "X offset",
           "description": "X offset for center point",
           "type": "number",
           "default": 0.5,
@@ -8135,7 +8135,7 @@
           "maximum": 1.0
         },
         "y_offset": {
-          "title": "Y Offset",
+          "title": "Y offset",
           "description": "Y offset for center point",
           "type": "number",
           "default": 0.5,
@@ -8173,7 +8173,7 @@
           "maximum": 1.0
         },
         "frequency_range": {
-          "title": "Frequency Range",
+          "title": "Frequency range",
           "description": "Frequency range for the spin impulse",
           "type": "string",
           "default": "Lows (beat+bass)",
@@ -8259,14 +8259,14 @@
           "maximum": 1.0
         },
         "background_color": {
-          "title": "Background Color",
+          "title": "Background color",
           "description": "Apply a background color",
           "type": "string",
           "format": "color",
           "default": "#000000"
         },
         "background_brightness": {
-          "title": "Background Brightness",
+          "title": "Background brightness",
           "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
@@ -8298,14 +8298,14 @@
           "default": true
         },
         "lows_color": {
-          "title": "Lows Color",
+          "title": "Lows color",
           "description": "color for low sounds, ie beats",
           "type": "string",
           "format": "color",
           "default": "white"
         },
         "pulse_strip": {
-          "title": "Pulse Strip",
+          "title": "Pulse strip",
           "description": "Pulse the entire strip to the beat",
           "type": "string",
           "default": "Off",
@@ -8317,21 +8317,21 @@
           ]
         },
         "mids_color": {
-          "title": "Mids Color",
+          "title": "Mids color",
           "description": "color for mid sounds, ie vocals",
           "type": "string",
           "format": "color",
           "default": "red"
         },
         "high_color": {
-          "title": "High Color",
+          "title": "High color",
           "description": "color for high sounds, ie hi hat",
           "type": "string",
           "format": "color",
           "default": "blue"
         },
         "lows_sensitivity": {
-          "title": "Lows Sensitivity",
+          "title": "Lows sensitivity",
           "description": "Sensitivity to low sounds",
           "type": "number",
           "default": 0.1,
@@ -8339,7 +8339,7 @@
           "maximum": 0.3
         },
         "mids_sensitivity": {
-          "title": "Mids Sensitivity",
+          "title": "Mids sensitivity",
           "description": "Sensitivity to mid sounds",
           "type": "number",
           "default": 0.05,
@@ -8347,7 +8347,7 @@
           "maximum": 0.3
         },
         "high_sensitivity": {
-          "title": "High Sensitivity",
+          "title": "High sensitivity",
           "description": "Sensitivity to high sounds",
           "type": "number",
           "default": 0.1,
@@ -8355,7 +8355,7 @@
           "maximum": 0.3
         },
         "raindrop_animation": {
-          "title": "Raindrop Animation",
+          "title": "Raindrop animation",
           "description": "Droplet animation style",
           "type": "string",
           "default": "Ripple",
@@ -8423,14 +8423,14 @@
           "maximum": 1.0
         },
         "background_color": {
-          "title": "Background Color",
+          "title": "Background color",
           "description": "Apply a background color",
           "type": "string",
           "format": "color",
           "default": "#000000"
         },
         "background_brightness": {
-          "title": "Background Brightness",
+          "title": "Background brightness",
           "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
@@ -8530,14 +8530,14 @@
           "maximum": 1.0
         },
         "background_color": {
-          "title": "Background Color",
+          "title": "Background color",
           "description": "Apply a background color",
           "type": "string",
           "format": "color",
           "default": "#000000"
         },
         "background_brightness": {
-          "title": "Background Brightness",
+          "title": "Background brightness",
           "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
@@ -8571,14 +8571,14 @@
           "maximum": 10
         },
         "hit_color": {
-          "title": "Hit Color",
+          "title": "Hit color",
           "description": "Hit color",
           "type": "string",
           "format": "color",
           "default": "#FFFFFF"
         },
         "hit_duration": {
-          "title": "Hit Duration",
+          "title": "Hit duration",
           "description": "Hit duration",
           "type": "number",
           "default": 0.5,
@@ -8586,7 +8586,7 @@
           "maximum": 5.0
         },
         "hit_probability_per_sec": {
-          "title": "Hit Probability Per Sec",
+          "title": "Hit probability per second",
           "description": "Probability of hit per second",
           "type": "number",
           "default": 0.1,
@@ -8594,7 +8594,7 @@
           "maximum": 1.0
         },
         "hit_relative_size": {
-          "title": "Hit Relative Size",
+          "title": "Hit relative size",
           "description": "Hit size relative to LED strip",
           "type": "integer",
           "default": 10,
@@ -8662,14 +8662,14 @@
           "maximum": 1.0
         },
         "background_color": {
-          "title": "Background Color",
+          "title": "Background color",
           "description": "Apply a background color",
           "type": "string",
           "format": "color",
           "default": "#000000"
         },
         "background_brightness": {
-          "title": "Background Brightness",
+          "title": "Background brightness",
           "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
@@ -8734,7 +8734,7 @@
           "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 0, 178) 50%, rgb(0, 0, 255) 100%)"
         },
         "color_step": {
-          "title": "Color Step",
+          "title": "Color step",
           "description": "Amount of color change per bass strobe",
           "type": "number",
           "default": 0.0625,
@@ -8742,7 +8742,7 @@
           "maximum": 0.25
         },
         "bass_strobe_decay_rate": {
-          "title": "Bass Strobe Decay Rate",
+          "title": "Bass strobe decay rate",
           "description": "Bass strobe decay rate. Higher -> decays faster.",
           "type": "number",
           "default": 0.5,
@@ -8750,14 +8750,14 @@
           "maximum": 1
         },
         "strobe_color": {
-          "title": "Strobe Color",
+          "title": "Strobe color",
           "description": "color for percussive strobes",
           "type": "string",
           "format": "color",
           "default": "#FFFFFF"
         },
         "strobe_width": {
-          "title": "Strobe Width",
+          "title": "Strobe width",
           "description": "Percussive strobe width, in pixels",
           "type": "integer",
           "default": 10,
@@ -8765,7 +8765,7 @@
           "maximum": 1000
         },
         "strobe_decay_rate": {
-          "title": "Strobe Decay Rate",
+          "title": "Strobe decay rate",
           "description": "Percussive strobe decay rate. Higher -> decays faster.",
           "type": "number",
           "default": 0.5,
@@ -8773,7 +8773,7 @@
           "maximum": 1
         },
         "color_shift_delay": {
-          "title": "Color Shift Delay",
+          "title": "Color shift delay",
           "description": "color shift delay for percussive strobes. Lower -> more shifts",
           "type": "number",
           "default": 1,
@@ -8781,7 +8781,7 @@
           "maximum": 1
         },
         "bass_strobe_trigger": {
-          "title": "Bass Strobe Trigger",
+          "title": "Bass strobe trigger",
           "description": "What fires the bass strobe. volume beat: a jump in the loudness of the lowest melbank bands; tempo beat: the beat tracker's beats, steady on the tempo; onset: any new note or hit; kick, snare, hi-hat: that drum's hits (on dense music the bassline also fires kick); kick (filtered): kick hits only, ignoring bass notes (about 33 ms later than kick)",
           "type": "string",
           "default": "tempo beat",
@@ -8796,7 +8796,7 @@
           ]
         },
         "strobe_trigger": {
-          "title": "Strobe Trigger",
+          "title": "Strobe trigger",
           "description": "What fires the percussive strobe. volume beat: a jump in the loudness of the lowest melbank bands; tempo beat: the beat tracker's beats, steady on the tempo; onset: any new note or hit; kick, snare, hi-hat: that drum's hits (on dense music the bassline also fires kick); kick (filtered): kick hits only, ignoring bass notes (about 33 ms later than kick)",
           "type": "string",
           "default": "onset",
@@ -8860,14 +8860,14 @@
           "maximum": 1.0
         },
         "background_color": {
-          "title": "Background Color",
+          "title": "Background color",
           "description": "Apply a background color",
           "type": "string",
           "format": "color",
           "default": "#000000"
         },
         "background_brightness": {
-          "title": "Background Brightness",
+          "title": "Background brightness",
           "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
@@ -8899,7 +8899,7 @@
           "default": false
         },
         "modulation_effect": {
-          "title": "Modulation Effect",
+          "title": "Modulation effect",
           "description": "Choose an animation",
           "type": "string",
           "default": "sine",
@@ -8909,7 +8909,7 @@
           ]
         },
         "modulation_speed": {
-          "title": "Modulation Speed",
+          "title": "Modulation speed",
           "description": "Animation speed",
           "type": "number",
           "default": 0.5,
@@ -8976,7 +8976,7 @@
           "default": true
         },
         "scan_width": {
-          "title": "Scan Width",
+          "title": "Scan width",
           "description": "Width of scan eye in %",
           "type": "integer",
           "default": 30,
@@ -8992,14 +8992,14 @@
           "maximum": 100
         },
         "color_scan": {
-          "title": "Color Scan",
+          "title": "Color scan",
           "description": "Color of scan",
           "type": "string",
           "format": "color",
           "default": "#FF0000"
         },
         "frequency_range": {
-          "title": "Frequency Range",
+          "title": "Frequency range",
           "description": "Frequency range for the beat detection",
           "type": "string",
           "default": "Lows (beat+bass)",
@@ -9020,19 +9020,19 @@
           "maximum": 5.0
         },
         "color_intensity": {
-          "title": "Color Intensity",
+          "title": "Color intensity",
           "description": "Adjust color intensity based on audio power",
           "type": "boolean",
           "default": true
         },
         "use_grad": {
-          "title": "Use Grad",
+          "title": "Use gradient",
           "description": "Use colors from gradient selector",
           "type": "boolean",
           "default": false
         },
         "full_grad": {
-          "title": "Full Grad",
+          "title": "Full gradient",
           "description": "spread the gradient colors across the scan",
           "type": "boolean",
           "default": false
@@ -9098,14 +9098,14 @@
           "maximum": 1.0
         },
         "background_color": {
-          "title": "Background Color",
+          "title": "Background color",
           "description": "Apply a background color",
           "type": "string",
           "format": "color",
           "default": "#000000"
         },
         "background_brightness": {
-          "title": "Background Brightness",
+          "title": "Background brightness",
           "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
@@ -9190,7 +9190,7 @@
           "default": true
         },
         "scan_width": {
-          "title": "Scan Width",
+          "title": "Scan width",
           "description": "Width of scan eye in %",
           "type": "integer",
           "default": 30,
@@ -9206,7 +9206,7 @@
           "maximum": 100
         },
         "sparkles_max": {
-          "title": "Sparkles Max",
+          "title": "Sparkles max",
           "description": "max number of sparkles",
           "type": "integer",
           "default": 10,
@@ -9214,7 +9214,7 @@
           "maximum": 20
         },
         "sparkles_size": {
-          "title": "Sparkles Size",
+          "title": "Sparkles size",
           "description": "of scan size ",
           "type": "number",
           "default": 0.1,
@@ -9222,7 +9222,7 @@
           "maximum": 0.3
         },
         "sparkles_time": {
-          "title": "Sparkles Time",
+          "title": "Sparkles time",
           "description": "secs to die off",
           "type": "number",
           "default": 1.0,
@@ -9230,7 +9230,7 @@
           "maximum": 2
         },
         "sparkles_threshold": {
-          "title": "Sparkles Threshold",
+          "title": "Sparkles threshold",
           "description": "level to trigger",
           "type": "number",
           "default": 0.6,
@@ -9238,14 +9238,14 @@
           "maximum": 0.9
         },
         "color_scan": {
-          "title": "Color Scan",
+          "title": "Color scan",
           "description": "Color of scan",
           "type": "string",
           "format": "color",
           "default": "#FF0000"
         },
         "frequency_range": {
-          "title": "Frequency Range",
+          "title": "Frequency range",
           "description": "Frequency range for the beat detection",
           "type": "string",
           "default": "Lows (beat+bass)",
@@ -9266,13 +9266,13 @@
           "maximum": 5.0
         },
         "color_intensity": {
-          "title": "Color Intensity",
+          "title": "Color intensity",
           "description": "Adjust color intensity based on audio power",
           "type": "boolean",
           "default": true
         },
         "use_grad": {
-          "title": "Use Grad",
+          "title": "Use gradient",
           "description": "Use colors from gradient selector",
           "type": "boolean",
           "default": false
@@ -9326,14 +9326,14 @@
           "maximum": 1.0
         },
         "background_color": {
-          "title": "Background Color",
+          "title": "Background color",
           "description": "Apply a background color",
           "type": "string",
           "format": "color",
           "default": "#000000"
         },
         "background_brightness": {
-          "title": "Background Brightness",
+          "title": "Background brightness",
           "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
@@ -9418,7 +9418,7 @@
           "default": true
         },
         "scan_width": {
-          "title": "Scan Width",
+          "title": "Scan width",
           "description": "Width of scan eye in %",
           "type": "integer",
           "default": 30,
@@ -9434,21 +9434,21 @@
           "maximum": 100
         },
         "color_low": {
-          "title": "Color Low",
+          "title": "Color low",
           "description": "Color of low power scan",
           "type": "string",
           "format": "color",
           "default": "#FF0000"
         },
         "color_mid": {
-          "title": "Color Mid",
+          "title": "Color mid",
           "description": "Color of mid power scan",
           "type": "string",
           "format": "color",
           "default": "#00FF00"
         },
         "color_high": {
-          "title": "Color High",
+          "title": "Color high",
           "description": "Color of high power scan",
           "type": "string",
           "format": "color",
@@ -9463,19 +9463,19 @@
           "maximum": 5.0
         },
         "color_intensity": {
-          "title": "Color Intensity",
+          "title": "Color intensity",
           "description": "Adjust color intensity based on audio power",
           "type": "boolean",
           "default": true
         },
         "use_grad": {
-          "title": "Use Grad",
+          "title": "Use gradient",
           "description": "Use colors from gradient selector",
           "type": "boolean",
           "default": false
         },
         "input_source": {
-          "title": "Input Source",
+          "title": "Input source",
           "description": "Audio processing source for low, mid, high",
           "type": "string",
           "default": "Power",
@@ -9558,14 +9558,14 @@
           "maximum": 1.0
         },
         "background_color": {
-          "title": "Background Color",
+          "title": "Background color",
           "description": "Apply a background color",
           "type": "string",
           "format": "color",
           "default": "#000000"
         },
         "background_brightness": {
-          "title": "Background Brightness",
+          "title": "Background brightness",
           "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
@@ -9629,21 +9629,21 @@
           "maximum": 1
         },
         "color_lows": {
-          "title": "Color Lows",
+          "title": "Color lows",
           "description": "Color of low, bassy sounds",
           "type": "string",
           "format": "color",
           "default": "#FF0000"
         },
         "color_mids": {
-          "title": "Color Mids",
+          "title": "Color mids",
           "description": "Color of midrange sounds",
           "type": "string",
           "format": "color",
           "default": "#00FF00"
         },
         "color_high": {
-          "title": "Color High",
+          "title": "Color high",
           "description": "Color of high sounds",
           "type": "string",
           "format": "color",
@@ -9693,14 +9693,14 @@
           "maximum": 1.0
         },
         "background_color": {
-          "title": "Background Color",
+          "title": "Background color",
           "description": "Apply a background color",
           "type": "string",
           "format": "color",
           "default": "#000000"
         },
         "background_brightness": {
-          "title": "Background Brightness",
+          "title": "Background brightness",
           "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
@@ -9740,7 +9740,7 @@
           "default": true
         },
         "scroll_per_sec": {
-          "title": "Scroll Per Sec",
+          "title": "Scroll per second",
           "description": "Device width to scroll per second",
           "type": "number",
           "default": 0.7,
@@ -9748,7 +9748,7 @@
           "maximum": 2
         },
         "decay_per_sec": {
-          "title": "Decay Per Sec",
+          "title": "Decay per second",
           "description": "Decay rate of the scroll per second, kind of",
           "type": "number",
           "default": 0.5,
@@ -9764,21 +9764,21 @@
           "maximum": 1
         },
         "color_lows": {
-          "title": "Color Lows",
+          "title": "Color lows",
           "description": "Color of low, bassy sounds",
           "type": "string",
           "format": "color",
           "default": "#FF0000"
         },
         "color_mids": {
-          "title": "Color Mids",
+          "title": "Color mids",
           "description": "Color of midrange sounds",
           "type": "string",
           "format": "color",
           "default": "#00FF00"
         },
         "color_high": {
-          "title": "Color High",
+          "title": "Color high",
           "description": "Color of high sounds",
           "type": "string",
           "format": "color",
@@ -9842,14 +9842,14 @@
           "maximum": 1.0
         },
         "background_color": {
-          "title": "Background Color",
+          "title": "Background color",
           "description": "Apply a background color",
           "type": "string",
           "format": "color",
           "default": "#000000"
         },
         "background_brightness": {
-          "title": "Background Brightness",
+          "title": "Background brightness",
           "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
@@ -9881,7 +9881,7 @@
           "default": false
         },
         "modulation_effect": {
-          "title": "Modulation Effect",
+          "title": "Modulation effect",
           "description": "Choose an animation",
           "type": "string",
           "default": "sine",
@@ -9891,7 +9891,7 @@
           ]
         },
         "modulation_speed": {
-          "title": "Modulation Speed",
+          "title": "Modulation speed",
           "description": "Animation speed",
           "type": "number",
           "default": 0.5,
@@ -9972,14 +9972,14 @@
           "maximum": 1.0
         },
         "background_color": {
-          "title": "Background Color",
+          "title": "Background color",
           "description": "Apply a background color",
           "type": "string",
           "format": "color",
           "default": "#000000"
         },
         "background_brightness": {
-          "title": "Background Brightness",
+          "title": "Background brightness",
           "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
@@ -10044,13 +10044,13 @@
           "maximum": 10
         },
         "flip_horizontal": {
-          "title": "Flip Horizontal",
+          "title": "Flip horizontal",
           "description": "flip the image horizontally",
           "type": "boolean",
           "default": false
         },
         "flip_vertical": {
-          "title": "Flip Vertical",
+          "title": "Flip vertical",
           "description": "flip the image vertically",
           "type": "boolean",
           "default": false
@@ -10064,19 +10064,19 @@
           "maximum": 3
         },
         "test": {
-          "title": "Test",
+          "title": "Show a test pattern",
           "description": "ignore audio input",
           "type": "boolean",
           "default": false
         },
         "dump": {
-          "title": "Dump",
+          "title": "Show a frame on LedFx's computer",
           "description": "dump image",
           "type": "boolean",
           "default": false
         },
         "background_mode": {
-          "title": "Background Mode",
+          "title": "Background mode",
           "type": "string",
           "default": "additive",
           "enum": [
@@ -10109,7 +10109,7 @@
           "maximum": 15
         },
         "impulse_decay": {
-          "title": "Impulse Decay",
+          "title": "Impulse decay",
           "description": "Decay filter applied to the impulse for development",
           "type": "number",
           "default": 0.06,
@@ -10200,14 +10200,14 @@
           "maximum": 1.0
         },
         "background_color": {
-          "title": "Background Color",
+          "title": "Background color",
           "description": "Apply a background color",
           "type": "string",
           "format": "color",
           "default": "#000000"
         },
         "background_brightness": {
-          "title": "Background Brightness",
+          "title": "Background brightness",
           "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
@@ -10272,13 +10272,13 @@
           "maximum": 10
         },
         "flip_horizontal": {
-          "title": "Flip Horizontal",
+          "title": "Flip horizontal",
           "description": "flip the image horizontally",
           "type": "boolean",
           "default": false
         },
         "flip_vertical": {
-          "title": "Flip Vertical",
+          "title": "Flip vertical",
           "description": "flip the image vertically",
           "type": "boolean",
           "default": false
@@ -10292,19 +10292,19 @@
           "maximum": 3
         },
         "test": {
-          "title": "Test",
+          "title": "Show a test pattern",
           "description": "ignore audio input",
           "type": "boolean",
           "default": false
         },
         "dump": {
-          "title": "Dump",
+          "title": "Show a frame on LedFx's computer",
           "description": "dump image",
           "type": "boolean",
           "default": false
         },
         "background_mode": {
-          "title": "Background Mode",
+          "title": "Background mode",
           "type": "string",
           "default": "additive",
           "enum": [
@@ -10337,7 +10337,7 @@
           "maximum": 2.0
         },
         "frequency_range": {
-          "title": "Frequency Range",
+          "title": "Frequency range",
           "description": "Frequency range for the audio impulse",
           "type": "string",
           "default": "Lows (beat+bass)",
@@ -10425,14 +10425,14 @@
           "maximum": 1.0
         },
         "background_color": {
-          "title": "Background Color",
+          "title": "Background color",
           "description": "Apply a background color",
           "type": "string",
           "format": "color",
           "default": "#000000"
         },
         "background_brightness": {
-          "title": "Background Brightness",
+          "title": "Background brightness",
           "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
@@ -10458,7 +10458,7 @@
           ]
         },
         "rgb_mix": {
-          "title": "Rgb Mix",
+          "title": "RGB mix",
           "description": "How the melbank filters are applied to the RGB values",
           "type": "integer",
           "default": 0,
@@ -10524,14 +10524,14 @@
           "maximum": 1.0
         },
         "background_color": {
-          "title": "Background Color",
+          "title": "Background color",
           "description": "Apply a background color",
           "type": "string",
           "format": "color",
           "default": "#000000"
         },
         "background_brightness": {
-          "title": "Background Brightness",
+          "title": "Background brightness",
           "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
@@ -10596,7 +10596,7 @@
           "maximum": 10
         },
         "spot_width": {
-          "title": "Spot Width",
+          "title": "Spot width",
           "description": "Spotlight width relative to strip length (%)",
           "type": "number",
           "default": 8.0,
@@ -10604,7 +10604,7 @@
           "maximum": 100.0
         },
         "fade_time": {
-          "title": "Fade Time",
+          "title": "Fade time",
           "description": "How long a spotlight fades out in seconds",
           "type": "number",
           "default": 0.8,
@@ -10612,7 +10612,7 @@
           "maximum": 8.0
         },
         "max_active_spots": {
-          "title": "Max Active Spots",
+          "title": "Max active spots",
           "description": "Maximum simultaneous fading spotlights",
           "type": "integer",
           "default": 28,
@@ -10620,13 +10620,13 @@
           "maximum": 128
         },
         "use_gradient": {
-          "title": "Use Gradient",
+          "title": "Use gradient",
           "description": "Use LedFx gradient instead of fixed spotlight colors",
           "type": "boolean",
           "default": true
         },
         "gradient_speed": {
-          "title": "Gradient Speed",
+          "title": "Gradient speed",
           "description": "How fast the gradient color advances (cycles per second)",
           "type": "number",
           "default": 0.12,
@@ -10634,7 +10634,7 @@
           "maximum": 3.0
         },
         "spot_color_span": {
-          "title": "Spot Color Span",
+          "title": "Spot color span",
           "description": "Color spread from center to edge when using gradient",
           "type": "number",
           "default": 0.08,
@@ -10642,14 +10642,14 @@
           "maximum": 1.0
         },
         "center_color": {
-          "title": "Center Color",
+          "title": "Center color",
           "description": "Color at spotlight center when gradient is disabled",
           "type": "string",
           "format": "color",
           "default": "#FFFFFF"
         },
         "edge_color": {
-          "title": "Edge Color",
+          "title": "Edge color",
           "description": "Color at spotlight edge when gradient is disabled",
           "type": "string",
           "format": "color",
@@ -10723,14 +10723,14 @@
           "maximum": 1.0
         },
         "background_color": {
-          "title": "Background Color",
+          "title": "Background color",
           "description": "Apply a background color",
           "type": "string",
           "format": "color",
           "default": "#000000"
         },
         "background_brightness": {
-          "title": "Background Brightness",
+          "title": "Background brightness",
           "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
@@ -10795,7 +10795,7 @@
           "maximum": 10
         },
         "strobe_frequency": {
-          "title": "Strobe Frequency",
+          "title": "Strobe frequency",
           "description": "How many strobes per beat",
           "type": "string",
           "default": "1/2 (.-. )",
@@ -10809,7 +10809,7 @@
           ]
         },
         "strobe_decay": {
-          "title": "Strobe Decay",
+          "title": "Strobe decay",
           "description": "How rapidly a single strobe hit fades. Higher -> faster fade",
           "type": "number",
           "default": 1.5,
@@ -10817,7 +10817,7 @@
           "maximum": 10
         },
         "beat_decay": {
-          "title": "Beat Decay",
+          "title": "Beat decay",
           "description": "How much the strobes fade across the beat. Higher -> less bright strobes towards end of beat",
           "type": "number",
           "default": 2,
@@ -10825,7 +10825,7 @@
           "maximum": 10
         },
         "strobe_pattern": {
-          "title": "Strobe Pattern",
+          "title": "Strobe pattern",
           "description": "When to fire (*) or skip (.) the strobe (Note that beat 1 is arbitrary)",
           "type": "string",
           "default": "****",
@@ -10900,14 +10900,14 @@
           "maximum": 1.0
         },
         "background_color": {
-          "title": "Background Color",
+          "title": "Background color",
           "description": "Apply a background color",
           "type": "string",
           "format": "color",
           "default": "#000000"
         },
         "background_brightness": {
-          "title": "Background Brightness",
+          "title": "Background brightness",
           "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
@@ -10972,13 +10972,13 @@
           "maximum": 10
         },
         "flip_horizontal": {
-          "title": "Flip Horizontal",
+          "title": "Flip horizontal",
           "description": "flip the image horizontally",
           "type": "boolean",
           "default": false
         },
         "flip_vertical": {
-          "title": "Flip Vertical",
+          "title": "Flip vertical",
           "description": "flip the image vertically",
           "type": "boolean",
           "default": false
@@ -10992,19 +10992,19 @@
           "maximum": 3
         },
         "test": {
-          "title": "Test",
+          "title": "Show a test pattern",
           "description": "ignore audio input",
           "type": "boolean",
           "default": false
         },
         "dump": {
-          "title": "Dump",
+          "title": "Show a frame on LedFx's computer",
           "description": "dump image",
           "type": "boolean",
           "default": false
         },
         "background_mode": {
-          "title": "Background Mode",
+          "title": "Background mode",
           "type": "string",
           "default": "additive",
           "enum": [
@@ -11019,7 +11019,7 @@
           "default": false
         },
         "option_1": {
-          "title": "Option 1",
+          "title": "Extra movement",
           "description": "Text effect specific option switch",
           "type": "boolean",
           "default": false
@@ -11031,7 +11031,7 @@
           "default": false
         },
         "value_option_1": {
-          "title": "Value Option 1",
+          "title": "Time per word",
           "description": "general value slider for text effects",
           "type": "number",
           "default": 0.5,
@@ -11061,7 +11061,7 @@
           "default": "Your text here"
         },
         "height_percent": {
-          "title": "Height Percent",
+          "title": "Height (%)",
           "description": "Font size as a percentage of the display height, fonts are unpredictable!",
           "type": "integer",
           "default": 100,
@@ -11069,14 +11069,14 @@
           "maximum": 150
         },
         "text_color": {
-          "title": "Text Color",
+          "title": "Text color",
           "description": "Color of text",
           "type": "string",
           "format": "color",
           "default": "#FFFFFF"
         },
         "resize_method": {
-          "title": "Resize Method",
+          "title": "Resize method",
           "description": "What aliasing strategy to use when manipulating text elements",
           "type": "string",
           "default": "Fast",
@@ -11087,7 +11087,7 @@
           ]
         },
         "text_effect": {
-          "title": "Text Effect",
+          "title": "Text effect",
           "description": "Text effect to apply to configuration",
           "type": "string",
           "default": "Side Scroll",
@@ -11101,19 +11101,19 @@
           ]
         },
         "deep_diag": {
-          "title": "Deep Diag",
+          "title": "Draw diagnostics on the light",
           "description": "Diagnostic overlayed on matrix",
           "type": "boolean",
           "default": false
         },
         "use_gradient": {
-          "title": "Use Gradient",
+          "title": "Use gradient",
           "description": "Use gradient for word colors",
           "type": "boolean",
           "default": false
         },
         "impulse_decay": {
-          "title": "Impulse Decay",
+          "title": "Impulse decay",
           "description": "Decay filter applied to the impulse for development",
           "type": "number",
           "default": 0.1,
@@ -11129,7 +11129,7 @@
           "maximum": 10
         },
         "speed_option_1": {
-          "title": "Speed Option 1",
+          "title": "Scroll speed",
           "description": "general speed slider for text effects",
           "type": "number",
           "default": 1,
@@ -11137,7 +11137,7 @@
           "maximum": 3
         },
         "scroll_direction": {
-          "title": "Scroll Direction",
+          "title": "Scroll direction",
           "description": "Which way Side Scroll moves the text",
           "type": "string",
           "default": "Right to Left",
@@ -11181,6 +11181,7 @@
       "flip",
       "blur",
       "dump",
+      "option_2",
       "advanced"
     ]
   },
@@ -11219,14 +11220,14 @@
           "maximum": 1.0
         },
         "background_color": {
-          "title": "Background Color",
+          "title": "Background color",
           "description": "Apply a background color",
           "type": "string",
           "format": "color",
           "default": "#000000"
         },
         "background_brightness": {
-          "title": "Background Brightness",
+          "title": "Background brightness",
           "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
@@ -11305,7 +11306,7 @@
           "maximum": 1.0
         },
         "phase_peak": {
-          "title": "Phase Peak",
+          "title": "Phase peak",
           "description": "When in a twinkle the pixel is brightest: 0 flashes on and fades out, 1 fades in and goes out at once",
           "type": "number",
           "default": 0.33,
@@ -11321,7 +11322,7 @@
           "maximum": 1.0
         },
         "frequency_range": {
-          "title": "Frequency Range",
+          "title": "Frequency range",
           "description": "Frequency range the twinkles react to",
           "type": "string",
           "default": "Lows (beat+bass)",
@@ -11334,7 +11335,7 @@
           ]
         },
         "speed_reactivity": {
-          "title": "Speed Reactivity",
+          "title": "Speed reactivity",
           "description": "How much sound speeds the twinkles up",
           "type": "number",
           "default": 0.25,
@@ -11342,7 +11343,7 @@
           "maximum": 1.0
         },
         "density_reactivity": {
-          "title": "Density Reactivity",
+          "title": "Density reactivity",
           "description": "How much sound adds to the number of lit pixels",
           "type": "number",
           "default": 0.8,
@@ -11410,14 +11411,14 @@
           "maximum": 1.0
         },
         "background_color": {
-          "title": "Background Color",
+          "title": "Background color",
           "description": "Apply a background color",
           "type": "string",
           "format": "color",
           "default": "#000000"
         },
         "background_brightness": {
-          "title": "Background Brightness",
+          "title": "Background brightness",
           "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
@@ -11443,7 +11444,7 @@
           ]
         },
         "peak_decay": {
-          "title": "Peak Decay",
+          "title": "Peak decay",
           "description": "Decay filter applied to raw volume to track peak, 0 is None",
           "type": "number",
           "default": 0.1,
@@ -11451,35 +11452,35 @@
           "maximum": 0.3
         },
         "color_min": {
-          "title": "Color Min",
+          "title": "Color min",
           "description": "Color of min volume cutoff",
           "type": "string",
           "format": "color",
           "default": "#0000FF"
         },
         "color_max": {
-          "title": "Color Max",
+          "title": "Color max",
           "description": "Color of max volume warning",
           "type": "string",
           "format": "color",
           "default": "#FF0000"
         },
         "color_mid": {
-          "title": "Color Mid",
+          "title": "Color mid",
           "description": "Color of heathy volume range",
           "type": "string",
           "format": "color",
           "default": "#00FF00"
         },
         "color_peak": {
-          "title": "Color Peak",
+          "title": "Color peak",
           "description": "Color of peak inidicator",
           "type": "string",
           "format": "color",
           "default": "#FFFFFF"
         },
         "peak_percent": {
-          "title": "Peak Percent",
+          "title": "Size of the peak marks (%)",
           "description": "% size of peak indicator that follows the filtered volume",
           "type": "integer",
           "default": 1,
@@ -11487,7 +11488,7 @@
           "maximum": 5
         },
         "max_volume": {
-          "title": "Max Volume",
+          "title": "Max volume",
           "description": "Cut off limit for max volume warning",
           "type": "number",
           "default": 0.8,
@@ -11554,14 +11555,14 @@
           "maximum": 1.0
         },
         "background_color": {
-          "title": "Background Color",
+          "title": "Background color",
           "description": "Apply a background color",
           "type": "string",
           "format": "color",
           "default": "#000000"
         },
         "background_brightness": {
-          "title": "Background Brightness",
+          "title": "Background brightness",
           "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
@@ -11640,7 +11641,7 @@
           "maximum": 3
         },
         "vertical_shift": {
-          "title": "Vertical Shift",
+          "title": "Vertical shift",
           "description": "Vertical Shift",
           "type": "number",
           "default": 0.12,
@@ -11648,7 +11649,7 @@
           "maximum": 1
         },
         "bass_size": {
-          "title": "Bass Size",
+          "title": "Bass size",
           "description": "Size of bass ripples",
           "type": "number",
           "default": 8,
@@ -11656,7 +11657,7 @@
           "maximum": 15
         },
         "mids_size": {
-          "title": "Mids Size",
+          "title": "Mids size",
           "description": "Size of mids ripples",
           "type": "number",
           "default": 6,
@@ -11664,7 +11665,7 @@
           "maximum": 15
         },
         "high_size": {
-          "title": "High Size",
+          "title": "High size",
           "description": "Size of high ripples",
           "type": "number",
           "default": 3,
@@ -11741,14 +11742,14 @@
           "maximum": 1.0
         },
         "background_color": {
-          "title": "Background Color",
+          "title": "Background color",
           "description": "Apply a background color",
           "type": "string",
           "format": "color",
           "default": "#000000"
         },
         "background_brightness": {
-          "title": "Background Brightness",
+          "title": "Background brightness",
           "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
@@ -11813,13 +11814,13 @@
           "maximum": 10
         },
         "flip_horizontal": {
-          "title": "Flip Horizontal",
+          "title": "Flip horizontal",
           "description": "flip the image horizontally",
           "type": "boolean",
           "default": false
         },
         "flip_vertical": {
-          "title": "Flip Vertical",
+          "title": "Flip vertical",
           "description": "flip the image vertically",
           "type": "boolean",
           "default": false
@@ -11833,19 +11834,19 @@
           "maximum": 3
         },
         "test": {
-          "title": "Test",
+          "title": "Show a test pattern",
           "description": "ignore audio input",
           "type": "boolean",
           "default": false
         },
         "dump": {
-          "title": "Dump",
+          "title": "Show a frame on LedFx's computer",
           "description": "dump image",
           "type": "boolean",
           "default": false
         },
         "background_mode": {
-          "title": "Background Mode",
+          "title": "Background mode",
           "type": "string",
           "default": "additive",
           "enum": [
@@ -11860,7 +11861,7 @@
           "default": false
         },
         "max_vs_mean": {
-          "title": "Max Vs Mean",
+          "title": "Loudest value, not the average",
           "description": "Use max or mean value for bar size",
           "type": "boolean",
           "default": false
@@ -11874,7 +11875,7 @@
           "maximum": 64
         },
         "drop_secs": {
-          "title": "Drop Secs",
+          "title": "Time to fall (seconds)",
           "description": "Seconds for the waterfall to drop from the top to bottom of the matrix",
           "type": "number",
           "default": 3.0,
@@ -11882,7 +11883,7 @@
           "maximum": 10.0
         },
         "fade_out": {
-          "title": "Fade Out",
+          "title": "Fade out",
           "description": "Fade out the waterfall effect",
           "type": "number",
           "default": 0.0,
@@ -11954,14 +11955,14 @@
           "maximum": 1.0
         },
         "background_color": {
-          "title": "Background Color",
+          "title": "Background color",
           "description": "Apply a background color",
           "type": "string",
           "format": "color",
           "default": "#000000"
         },
         "background_brightness": {
-          "title": "Background Brightness",
+          "title": "Background brightness",
           "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
@@ -12070,7 +12071,7 @@
           "type": "string"
         },
         "icon_name": {
-          "title": "Icon Name",
+          "title": "Icon name",
           "description": "https://material-ui.com/components/material-icons/",
           "type": "string",
           "default": "mdi:led-strip"
@@ -12136,14 +12137,14 @@
           ]
         },
         "com_port": {
-          "title": "Com Port",
+          "title": "COM port",
           "description": "COM port for Adalight compatible device",
           "type": "string",
           "default": "",
           "x-ledfx-enum-source": "com_ports"
         },
         "baudrate": {
-          "title": "Baudrate",
+          "title": "Baud rate",
           "description": "baudrate",
           "type": "integer",
           "default": 500000,
@@ -12157,7 +12158,7 @@
           "minimum": 1
         },
         "color_order": {
-          "title": "Color Order",
+          "title": "Color order",
           "description": "Color order",
           "type": "string",
           "default": "RGB",
@@ -12204,7 +12205,7 @@
           "type": "string"
         },
         "icon_name": {
-          "title": "Icon Name",
+          "title": "Icon name",
           "description": "https://material-ui.com/components/material-icons/",
           "type": "string",
           "default": "mdi:led-strip"
@@ -12270,7 +12271,7 @@
           ]
         },
         "ip_address": {
-          "title": "Ip Address",
+          "title": "IP address",
           "description": "Hostname or IP address of the device",
           "type": "string",
           "minLength": 1
@@ -12289,7 +12290,7 @@
           "minimum": 0
         },
         "packet_size": {
-          "title": "Packet Size",
+          "title": "Packet size",
           "description": "Size of each DMX universe",
           "type": "integer",
           "default": 510,
@@ -12297,26 +12298,26 @@
           "maximum": 512
         },
         "pre_amble": {
-          "title": "Pre Amble",
+          "title": "Bytes before the LEDs",
           "description": "Channel bytes to insert before the RGB data",
           "type": "string",
           "default": ""
         },
         "post_amble": {
-          "title": "Post Amble",
+          "title": "Bytes after the LEDs",
           "description": "Channel bytes to insert after the RGB data",
           "type": "string",
           "default": ""
         },
         "pixels_per_device": {
-          "title": "Pixels Per Device",
+          "title": "Pixels per device",
           "description": "If several Art-Net devices share these pixels: how many each one takes. The pre and post amble are sent for each. 0: one device takes them all.",
           "type": "integer",
           "default": 0,
           "minimum": 0
         },
         "dmx_start_address": {
-          "title": "Dmx Start Address",
+          "title": "DMX start address",
           "description": "The start address within the universe",
           "type": "integer",
           "default": 1,
@@ -12324,13 +12325,13 @@
           "maximum": 512
         },
         "even_packet_size": {
-          "title": "Even Packet Size",
+          "title": "Even packet size",
           "description": "Whether to use even packet size",
           "type": "boolean",
           "default": true
         },
         "rgb_order": {
-          "title": "Rgb Order",
+          "title": "RGB order",
           "description": "RGB data order mode, supported for physical hardware that just doesn't play by the rules",
           "type": "string",
           "default": "RGB",
@@ -12344,7 +12345,7 @@
           ]
         },
         "white_mode": {
-          "title": "White Mode",
+          "title": "White mode",
           "description": "White channel handling mode, if RGB leave as None. Commonly written as RGBW or RGBA",
           "type": "string",
           "default": "None",
@@ -12399,7 +12400,7 @@
           "type": "string"
         },
         "icon_name": {
-          "title": "Icon Name",
+          "title": "Icon name",
           "description": "https://material-ui.com/components/material-icons/",
           "type": "string",
           "default": "mdi:led-strip"
@@ -12465,7 +12466,7 @@
           ]
         },
         "ip_address": {
-          "title": "Ip Address",
+          "title": "IP address",
           "description": "Hostname or IP address of the device",
           "type": "string",
           "minLength": 1
@@ -12486,7 +12487,7 @@
           "maximum": 65535
         },
         "destination_id": {
-          "title": "Destination Id",
+          "title": "DDP destination ID",
           "description": "DDP destination ID (1=default, 2-249=custom, 250=config, 251=status, 254=DMX, 255=all)",
           "type": "integer",
           "default": 1,
@@ -12528,7 +12529,7 @@
           "type": "string"
         },
         "icon_name": {
-          "title": "Icon Name",
+          "title": "Icon name",
           "description": "https://material-ui.com/components/material-icons/",
           "type": "string",
           "default": "mdi:led-strip"
@@ -12634,7 +12635,7 @@
           "type": "string"
         },
         "icon_name": {
-          "title": "Icon Name",
+          "title": "Icon name",
           "description": "https://material-ui.com/components/material-icons/",
           "type": "string",
           "default": "mdi:led-strip"
@@ -12714,7 +12715,7 @@
           }
         },
         "ip_address": {
-          "title": "Ip Address",
+          "title": "IP address",
           "description": "Hostname or IP address of the device (unicast only)",
           "default": null,
           "anyOf": [
@@ -12741,21 +12742,21 @@
           "minimum": 1
         },
         "universe_size": {
-          "title": "Universe Size",
+          "title": "Universe size",
           "description": "Size of each DMX universe",
           "type": "integer",
           "default": 510,
           "minimum": 1
         },
         "channel_offset": {
-          "title": "Channel Offset",
+          "title": "Channel offset",
           "description": "Channel offset within the DMX universe",
           "type": "integer",
           "default": 0,
           "minimum": 0
         },
         "packet_priority": {
-          "title": "Packet Priority",
+          "title": "Packet priority",
           "description": "Priority given to the sACN packets for this device",
           "type": "integer",
           "default": 100,
@@ -12814,7 +12815,7 @@
           "type": "string"
         },
         "icon_name": {
-          "title": "Icon Name",
+          "title": "Icon name",
           "description": "https://material-ui.com/components/material-icons/",
           "type": "string",
           "default": "mdi:led-strip"
@@ -12826,7 +12827,7 @@
           "default": 0
         },
         "ip_address": {
-          "title": "Ip Address",
+          "title": "IP address",
           "description": "Hostname or IP address of the device",
           "type": "string",
           "minLength": 1
@@ -12893,13 +12894,13 @@
           ]
         },
         "ignore_status": {
-          "title": "Ignore Status",
+          "title": "Ignore status",
           "description": "Bypass check for device status check response on port 4003",
           "type": "boolean",
           "default": false
         },
         "stretch_to_fit": {
-          "title": "Stretch To Fit",
+          "title": "Stretch to fit",
           "description": "Some archane setting to make the pixel pattern stretch to fit the device",
           "type": "boolean",
           "default": false
@@ -12942,7 +12943,7 @@
           "type": "string"
         },
         "icon_name": {
-          "title": "Icon Name",
+          "title": "Icon name",
           "description": "https://material-ui.com/components/material-icons/",
           "type": "string",
           "default": "mdi:led-strip"
@@ -13008,18 +13009,18 @@
           ]
         },
         "group_name": {
-          "title": "Group Name",
+          "title": "Group name",
           "description": "Entertainment zone group name",
           "type": "string"
         },
         "udp_port": {
-          "title": "Udp Port",
+          "title": "UDP port",
           "description": "port",
           "type": "integer",
           "default": 2100
         },
         "pixel_order": {
-          "title": "Pixel Order",
+          "title": "Pixel order",
           "description": "Order of the zone's lights as pixels. 'position' sorts them left to right by the positions set in the Hue app (ties are broken by depth, then height). 'channel' follows the order the lights were added to the Entertainment area",
           "type": "string",
           "default": "position",
@@ -13141,7 +13142,7 @@
           "minimum": 1
         },
         "icon_name": {
-          "title": "Icon Name",
+          "title": "Icon name",
           "description": "Icon for the device*",
           "type": "string",
           "default": "launchpad"
@@ -13153,13 +13154,13 @@
           "default": false
         },
         "alpha_options": {
-          "title": "Alpha Options",
+          "title": "Alpha options",
           "description": "Dark and dangerous features of the damned",
           "type": "boolean",
           "default": false
         },
         "diag": {
-          "title": "Diag",
+          "title": "Log how long drawing takes",
           "description": "enable timing diagnostics in logger",
           "type": "boolean",
           "default": false
@@ -13200,7 +13201,7 @@
           "type": "string"
         },
         "icon_name": {
-          "title": "Icon Name",
+          "title": "Icon name",
           "description": "https://material-ui.com/components/material-icons/",
           "type": "string",
           "default": "mdi:led-strip"
@@ -13212,7 +13213,7 @@
           "default": 0
         },
         "ip_address": {
-          "title": "Ip Address",
+          "title": "IP address",
           "description": "Hostname or IP address of the device",
           "type": "string",
           "minLength": 1
@@ -13293,7 +13294,7 @@
           ]
         },
         "lifx_class": {
-          "title": "Lifx Class",
+          "title": "LIFX class",
           "description": "lifx-async device class (detected)",
           "default": null,
           "readOnly": true,
@@ -13307,7 +13308,7 @@
           ]
         },
         "lifx_type": {
-          "title": "Lifx Type",
+          "title": "LIFX type",
           "description": "Light, strip, matrix or mirror (detected)",
           "default": null,
           "readOnly": true,
@@ -13321,7 +13322,7 @@
           ]
         },
         "matrix_width": {
-          "title": "Matrix Width",
+          "title": "Matrix width",
           "description": "Matrix width (detected)",
           "default": null,
           "readOnly": true,
@@ -13335,7 +13336,7 @@
           ]
         },
         "matrix_height": {
-          "title": "Matrix Height",
+          "title": "Matrix height",
           "description": "Matrix height (detected)",
           "default": null,
           "readOnly": true,
@@ -13383,7 +13384,7 @@
           "type": "string"
         },
         "icon_name": {
-          "title": "Icon Name",
+          "title": "Icon name",
           "description": "https://material-ui.com/components/material-icons/",
           "type": "string",
           "default": "mdi:led-strip"
@@ -13449,7 +13450,7 @@
           ]
         },
         "ip_address": {
-          "title": "Ip Address",
+          "title": "IP address",
           "description": "Hostname or IP address of the device",
           "type": "string",
           "minLength": 1
@@ -13461,13 +13462,13 @@
           "default": 16021
         },
         "udp_port": {
-          "title": "Udp Port",
+          "title": "UDP port",
           "description": "port",
           "type": "integer",
           "default": 60222
         },
         "auth_token": {
-          "title": "Auth Token",
+          "title": "Auth token",
           "description": "Auth token",
           "default": null,
           "writeOnly": true,
@@ -13527,7 +13528,7 @@
           "type": "string"
         },
         "icon_name": {
-          "title": "Icon Name",
+          "title": "Icon name",
           "description": "https://material-ui.com/components/material-icons/",
           "type": "string",
           "default": "mdi:led-strip"
@@ -13593,7 +13594,7 @@
           ]
         },
         "ip_address": {
-          "title": "Ip Address",
+          "title": "IP address",
           "description": "Hostname or IP address of the device",
           "type": "string",
           "minLength": 1
@@ -13643,7 +13644,7 @@
       "type": "object",
       "properties": {
         "icon_name": {
-          "title": "Icon Name",
+          "title": "Icon name",
           "description": "https://material-ui.com/components/material-icons/",
           "type": "string",
           "default": "mdi:led-strip"
@@ -13769,7 +13770,7 @@
           "type": "string"
         },
         "icon_name": {
-          "title": "Icon Name",
+          "title": "Icon name",
           "description": "https://material-ui.com/components/material-icons/",
           "type": "string",
           "default": "mdi:led-strip"
@@ -13835,7 +13836,7 @@
           ]
         },
         "ip_address": {
-          "title": "Ip Address",
+          "title": "IP address",
           "description": "Hostname or IP address of the device",
           "type": "string",
           "minLength": 1
@@ -13856,7 +13857,7 @@
           "minimum": 1
         },
         "send_type": {
-          "title": "Send Type",
+          "title": "Send type",
           "description": "One_Argument -> <addr> [R, G, B]; Three_Arguments -> <addr> R G B; Three_Addresses -> <addr> R, <addr+1> G, <addr+2> B; All_To_One -> <addr> [[R, G, B], [R, G, B], [R, G, B]]",
           "type": "string",
           "default": "One_Argument",
@@ -13868,7 +13869,7 @@
           ]
         },
         "starting_addr": {
-          "title": "Starting Addr",
+          "title": "Starting address",
           "description": "Starting address/id of the OSC device",
           "type": "integer",
           "default": 0,
@@ -13915,7 +13916,7 @@
           "type": "string"
         },
         "icon_name": {
-          "title": "Icon Name",
+          "title": "Icon name",
           "description": "https://material-ui.com/components/material-icons/",
           "type": "string",
           "default": "mdi:led-strip"
@@ -13988,7 +13989,7 @@
           "minimum": 1
         },
         "gpio_pin": {
-          "title": "Gpio Pin",
+          "title": "GPIO pin",
           "description": "Raspberry Pi GPIO pin your LEDs are connected to",
           "type": "integer",
           "default": 10,
@@ -14001,7 +14002,7 @@
           ]
         },
         "color_order": {
-          "title": "Color Order",
+          "title": "Color order",
           "description": "RGB data order mode, supported for physical hardware that just doesn't play by the rules",
           "type": "string",
           "default": "RGB",
@@ -14015,7 +14016,7 @@
           ]
         },
         "white_mode": {
-          "title": "White Mode",
+          "title": "White mode",
           "description": "White channel handling mode, if RGB leave as None. Commonly written as RGBW or RGBA",
           "type": "string",
           "default": "None",
@@ -14060,7 +14061,7 @@
           "type": "string"
         },
         "icon_name": {
-          "title": "Icon Name",
+          "title": "Icon name",
           "description": "https://material-ui.com/components/material-icons/",
           "type": "string",
           "default": "mdi:led-strip"
@@ -14133,7 +14134,7 @@
           "minimum": 1
         },
         "spi_bus": {
-          "title": "Spi Bus",
+          "title": "SPI bus",
           "description": "SPI bus the LEDs are connected to: bus 0 is GPIO 10 (pin 19), bus 1 is GPIO 20 (pin 38) and needs extra setup",
           "type": "integer",
           "default": 0,
@@ -14143,7 +14144,7 @@
           ]
         },
         "color_order": {
-          "title": "Color Order",
+          "title": "Color order",
           "description": "Order the strip takes its colors in, GRB for most strips. White always comes last",
           "type": "string",
           "default": "GRB",
@@ -14157,7 +14158,7 @@
           ]
         },
         "white_mode": {
-          "title": "White Mode",
+          "title": "White mode",
           "description": "None for an RGB strip (WS2812B). For an RGBW strip (SK6812), how its white LED is used: Zero leaves it off, Brighter adds it to the colors, Accurate replaces the white in them",
           "type": "string",
           "default": "None",
@@ -14202,7 +14203,7 @@
           "type": "string"
         },
         "icon_name": {
-          "title": "Icon Name",
+          "title": "Icon name",
           "description": "https://material-ui.com/components/material-icons/",
           "type": "string",
           "default": "mdi:led-strip"
@@ -14268,13 +14269,13 @@
           ]
         },
         "ip_address": {
-          "title": "Ip Address",
+          "title": "IP address",
           "description": "Hostname or IP address of the device",
           "type": "string",
           "minLength": 1
         },
         "panel_count": {
-          "title": "Panel Count",
+          "title": "Panel count",
           "description": "Number of 8x8 Twinkly Squares panels",
           "type": "integer",
           "default": 1,
@@ -14315,7 +14316,7 @@
           "type": "string"
         },
         "icon_name": {
-          "title": "Icon Name",
+          "title": "Icon name",
           "description": "https://material-ui.com/components/material-icons/",
           "type": "string",
           "default": "mdi:led-strip"
@@ -14381,7 +14382,7 @@
           ]
         },
         "ip_address": {
-          "title": "Ip Address",
+          "title": "IP address",
           "description": "Hostname or IP address of the device",
           "type": "string",
           "minLength": 1
@@ -14402,7 +14403,7 @@
           "maximum": 65535
         },
         "udp_packet_type": {
-          "title": "Udp Packet Type",
+          "title": "UDP packet type",
           "description": "RGB packet encoding",
           "type": "string",
           "default": "DRGB",
@@ -14424,7 +14425,7 @@
           "maximum": 255
         },
         "minimise_traffic": {
-          "title": "Minimise Traffic",
+          "title": "Minimise traffic",
           "description": "Won't send updates if nothing has changed on the LED device",
           "type": "boolean",
           "default": true
@@ -14524,7 +14525,7 @@
           ]
         },
         "ip_address": {
-          "title": "Ip Address",
+          "title": "IP address",
           "description": "Hostname or IP address of the device",
           "type": "string",
           "minLength": 1
@@ -14555,7 +14556,7 @@
           "default": false
         },
         "icon_name": {
-          "title": "Icon Name",
+          "title": "Icon name",
           "description": "Icon for the device*",
           "type": "string",
           "default": "wled"
@@ -14599,7 +14600,7 @@
           "type": "string"
         },
         "icon_name": {
-          "title": "Icon Name",
+          "title": "Icon name",
           "description": "https://material-ui.com/components/material-icons/",
           "type": "string",
           "default": "mdi:led-strip"
@@ -14665,7 +14666,7 @@
           ]
         },
         "ip_address": {
-          "title": "Ip Address",
+          "title": "IP address",
           "description": "Hostname or IP address of the device",
           "type": "string",
           "minLength": 1
@@ -14811,7 +14812,7 @@
           "maximum": 65535
         },
         "username": {
-          "title": "User name",
+          "title": "Username",
           "description": "Leave it empty if the broker asks for none.",
           "type": "string",
           "default": ""
@@ -14890,7 +14891,7 @@
           "maximum": 65535
         },
         "username": {
-          "title": "User name",
+          "title": "Username",
           "description": "Leave it empty if the broker asks for none.",
           "type": "string",
           "default": ""
@@ -15438,7 +15439,7 @@
           ]
         },
         "onset_method": {
-          "title": "Onset Method",
+          "title": "Onset method",
           "description": "Method used to detect onsets. superflux reports onsets sooner than hfc but misses more of them in full mixes; for faster onsets on most music, use hfc (with onset_low_latency on or auto).",
           "type": "string",
           "default": "hfc",
@@ -15475,7 +15476,7 @@
           }
         },
         "pitch_tolerance": {
-          "title": "Pitch Tolerance",
+          "title": "Pitch tolerance",
           "description": "Pitch detection tolerance. Has no effect with pyinfft.",
           "type": "number",
           "default": 0.8,
@@ -15483,7 +15484,7 @@
           "maximum": 2
         },
         "tempo_range": {
-          "title": "Tempo Range",
+          "title": "Tempo range",
           "description": "So that the beat is found at the right speed, not at double or half of it.",
           "type": "string",
           "default": "auto",
@@ -15551,7 +15552,7 @@
           "readOnly": true
         },
         "mic_rate": {
-          "title": "Mic Rate",
+          "title": "Mic rate",
           "type": "integer",
           "default": 44100,
           "readOnly": true
@@ -15572,7 +15573,7 @@
           "maximum": 1.0
         },
         "audio_device_name": {
-          "title": "Audio Device Name",
+          "title": "Audio device name",
           "type": "string",
           "default": "",
           "readOnly": true
@@ -15649,7 +15650,7 @@
           "maximum": 100
         },
         "peak_isolation": {
-          "title": "Peak Isolation",
+          "title": "Peak isolation",
           "description": "How far loud bands stand out from the ones beside them.",
           "type": "number",
           "default": 0.4,
@@ -15762,14 +15763,14 @@
           ]
         },
         "min_frequency": {
-          "title": "Min Frequency",
+          "title": "Min frequency",
           "type": "integer",
           "default": 20,
           "minimum": 20,
           "maximum": 14999
         },
         "max_frequency": {
-          "title": "Max Frequency",
+          "title": "Max frequency",
           "type": "integer",
           "default": 15000,
           "minimum": 20,
@@ -15800,7 +15801,7 @@
       "type": "object",
       "properties": {
         "wled_preferred_mode": {
-          "title": "Wled Preferred Mode",
+          "title": "WLED preferred mode",
           "default": {
             "setting": "UDP",
             "user_enabled": false
@@ -15808,7 +15809,7 @@
           "$ref": "#/$defs/WledStrSetting"
         },
         "realtime_gamma_enabled": {
-          "title": "Realtime Gamma Enabled",
+          "title": "Realtime gamma enabled",
           "default": {
             "setting": false,
             "user_enabled": false
@@ -15816,7 +15817,7 @@
           "$ref": "#/$defs/WledBoolSetting"
         },
         "force_max_brightness": {
-          "title": "Force Max Brightness",
+          "title": "Force max brightness",
           "default": {
             "setting": false,
             "user_enabled": false
@@ -15824,7 +15825,7 @@
           "$ref": "#/$defs/WledBoolSetting"
         },
         "realtime_dmx_mode": {
-          "title": "Realtime Dmx Mode",
+          "title": "Realtime DMX mode",
           "default": {
             "setting": "MultiRGB",
             "user_enabled": false
@@ -15832,7 +15833,7 @@
           "$ref": "#/$defs/WledStrSetting"
         },
         "start_universe_setting": {
-          "title": "Start Universe Setting",
+          "title": "Start universe setting",
           "default": {
             "setting": 1,
             "user_enabled": false
@@ -15840,7 +15841,7 @@
           "$ref": "#/$defs/WledIntSetting"
         },
         "dmx_address_start": {
-          "title": "Dmx Address Start",
+          "title": "DMX start address",
           "default": {
             "setting": 1,
             "user_enabled": false
@@ -15848,7 +15849,7 @@
           "$ref": "#/$defs/WledIntSetting"
         },
         "inactivity_timeout": {
-          "title": "Inactivity Timeout",
+          "title": "Inactivity timeout",
           "default": {
             "setting": 1,
             "user_enabled": false
@@ -15876,7 +15877,7 @@
               ]
             },
             "user_enabled": {
-              "title": "User Enabled",
+              "title": "User enabled",
               "default": null,
               "anyOf": [
                 {
@@ -15907,7 +15908,7 @@
               ]
             },
             "user_enabled": {
-              "title": "User Enabled",
+              "title": "User enabled",
               "default": null,
               "anyOf": [
                 {
@@ -15938,7 +15939,7 @@
               ]
             },
             "user_enabled": {
-              "title": "User Enabled",
+              "title": "User enabled",
               "default": null,
               "anyOf": [
                 {
@@ -15972,7 +15973,7 @@
           "type": "string"
         },
         "mapping": {
-          "title": "Mapping",
+          "title": "Several devices or parts",
           "description": "Span: Effect spans all segments. Copy: Effect copied on each segment",
           "type": "string",
           "default": "span",
@@ -15981,8 +15982,8 @@
             "copy"
           ],
           "x-ledfx-labels": {
-            "copy": "The same on each segment",
-            "span": "Across all segments"
+            "copy": "The same on each",
+            "span": "One effect across all of them"
           }
         },
         "grouping": {
@@ -15993,7 +15994,7 @@
           "minimum": 0
         },
         "icon_name": {
-          "title": "Icon Name",
+          "title": "Icon name",
           "description": "The icon of the light.",
           "type": "string",
           "default": "mdi:led-strip-variant"
@@ -16013,13 +16014,13 @@
           "default": 0
         },
         "preview_only": {
-          "title": "Preview Only",
+          "title": "Preview only",
           "description": "Preview the pixels without updating the devices",
           "type": "boolean",
           "default": false
         },
         "transition_time": {
-          "title": "Transition Time",
+          "title": "Transition time",
           "description": "Length of transition between effects",
           "type": "number",
           "default": 0.4,
@@ -16027,7 +16028,7 @@
           "maximum": 5
         },
         "transition_mode": {
-          "title": "Transition Mode",
+          "title": "Transition mode",
           "description": "Type of transition between effects",
           "type": "string",
           "default": "Add",
@@ -16043,7 +16044,7 @@
           ]
         },
         "frequency_min": {
-          "title": "Frequency Min",
+          "title": "Frequency min",
           "description": "The lowest sound that the light reacts to, in Hz.",
           "type": "integer",
           "default": 20,
@@ -16051,7 +16052,7 @@
           "maximum": 15000
         },
         "frequency_max": {
-          "title": "Frequency Max",
+          "title": "Frequency max",
           "description": "The highest sound that the light reacts to, in Hz.",
           "type": "integer",
           "default": 15000,
@@ -16114,7 +16115,7 @@
           "default": 8888
         },
         "port_s": {
-          "title": "HTTPS Port",
+          "title": "HTTPS port",
           "description": "LedFx is reached here over HTTPS as well, if it has a certificate.",
           "type": "integer",
           "default": 8443
@@ -16142,7 +16143,7 @@
           }
         },
         "virtuals": {
-          "title": "Virtuals",
+          "title": "Lights",
           "type": "array",
           "default": [],
           "items": {
@@ -16172,7 +16173,7 @@
           "$ref": "#/$defs/AudioConfig"
         },
         "silence_scene": {
-          "title": "Silence Scene",
+          "title": "Silence scene",
           "default": {
             "enabled": false,
             "timeout_s": 5.0,
@@ -16183,7 +16184,7 @@
           "$ref": "#/$defs/SilenceSceneSettings"
         },
         "melbank_collection": {
-          "title": "Melbank Collection",
+          "title": "Melbank collection",
           "type": "array",
           "default": [],
           "items": {
@@ -16208,7 +16209,7 @@
           "$ref": "#/$defs/MelbanksConfig"
         },
         "user_presets": {
-          "title": "User Presets",
+          "title": "User presets",
           "type": "object",
           "default": {},
           "additionalProperties": {
@@ -16257,7 +16258,7 @@
           "default": true
         },
         "user_colors": {
-          "title": "User Colors",
+          "title": "User colors",
           "type": "object",
           "default": {},
           "additionalProperties": {
@@ -16265,7 +16266,7 @@
           }
         },
         "user_gradients": {
-          "title": "User Gradients",
+          "title": "User gradients",
           "type": "object",
           "default": {},
           "additionalProperties": {
@@ -16273,7 +16274,7 @@
           }
         },
         "effect_definitions": {
-          "title": "Effect Definitions",
+          "title": "Effect definitions",
           "type": "object",
           "default": {},
           "additionalProperties": {
@@ -16293,7 +16294,7 @@
           "default": true
         },
         "ignored_found": {
-          "title": "Ignored Found",
+          "title": "Found devices to ignore",
           "type": "object",
           "default": {},
           "additionalProperties": {
@@ -16319,7 +16320,7 @@
           "default": false
         },
         "wled_preferences": {
-          "title": "Wled Preferences",
+          "title": "WLED preferences",
           "default": {
             "wled_preferred_mode": {
               "setting": "UDP",
@@ -16389,13 +16390,13 @@
           "maximum": 120
         },
         "instance_id": {
-          "title": "Instance Id",
+          "title": "ID of this LedFx",
           "type": "string",
           "default": "",
           "readOnly": true
         },
         "sendspin_servers": {
-          "title": "Sendspin Servers",
+          "title": "Sendspin servers",
           "type": "object",
           "default": {},
           "additionalProperties": {
@@ -16409,7 +16410,7 @@
           "default": true
         },
         "snapcast_servers": {
-          "title": "Snapcast Servers",
+          "title": "Snapcast servers",
           "type": "object",
           "default": {},
           "additionalProperties": {
@@ -16423,7 +16424,7 @@
           "default": true
         },
         "now_playing": {
-          "title": "Now Playing",
+          "title": "Now playing",
           "default": {
             "gradient": {
               "enabled": false,
@@ -16445,7 +16446,7 @@
           "$ref": "#/$defs/NowPlayingConfig"
         },
         "crash_reports": {
-          "title": "Crash Reports",
+          "title": "Crash reports",
           "description": "Send a report to LedFx's developers, at sentry.io, when something goes wrong in LedFx. A report holds the version of LedFx and Python, the kind of system, the kind of error, where in the code it happened, and which steps in the code came before it. Messages are left out, as they can hold names of devices, addresses, files and settings. Until you choose, LedFx sends nothing",
           "default": null,
           "anyOf": [
@@ -16458,13 +16459,13 @@
           ]
         },
         "check_for_updates": {
-          "title": "Check For Updates",
+          "title": "Check for updates",
           "description": "Ask GitHub for the newest release of LedFx when it starts and when a client looks for updates",
           "type": "boolean",
           "default": true
         },
         "venues": {
-          "title": "Venues",
+          "title": "Pads",
           "type": "object",
           "default": {},
           "additionalProperties": {
@@ -16472,7 +16473,7 @@
           }
         },
         "allowed_origins": {
-          "title": "Allowed Origins",
+          "title": "Allowed origins",
           "description": "Extra web origins (e.g. \"https://ledfx.example.com\") allowed to use the API from a browser. \"*\" allows every origin",
           "type": "array",
           "default": [],
@@ -16481,7 +16482,7 @@
           }
         },
         "allowed_hosts": {
-          "title": "Allowed Hosts",
+          "title": "Allowed hosts",
           "description": "Extra host names (e.g. \"ledfx.example.com\") that browsers may use to reach LedFx. \"*\" allows every name",
           "type": "array",
           "default": [],
@@ -16490,19 +16491,19 @@
           }
         },
         "allow_null_origin": {
-          "title": "Allow Null Origin",
+          "title": "Allow null origin",
           "description": "Accept browser requests whose Origin is \"null\"",
           "type": "boolean",
           "default": false
         },
         "debug_asyncio": {
-          "title": "Debug Asyncio",
+          "title": "Debug mode of asyncio",
           "type": "boolean",
           "default": false,
           "readOnly": true
         },
         "image_cache": {
-          "title": "Image Cache",
+          "title": "Image cache",
           "default": {
             "max_size_mb": 500,
             "max_items": 500
@@ -16510,7 +16511,7 @@
           "$ref": "#/$defs/ImageCacheConfig"
         },
         "migration_report": {
-          "title": "Migration Report",
+          "title": "Migration report",
           "default": null,
           "anyOf": [
             {
@@ -16553,7 +16554,7 @@
               ]
             },
             "onset_method": {
-              "title": "Onset Method",
+              "title": "Onset method",
               "description": "Method used to detect onsets. superflux reports onsets sooner than hfc but misses more of them in full mixes; for faster onsets on most music, use hfc (with onset_low_latency on or auto).",
               "type": "string",
               "default": "hfc",
@@ -16590,7 +16591,7 @@
               }
             },
             "pitch_tolerance": {
-              "title": "Pitch Tolerance",
+              "title": "Pitch tolerance",
               "description": "Pitch detection tolerance. Has no effect with pyinfft.",
               "type": "number",
               "default": 0.8,
@@ -16598,7 +16599,7 @@
               "maximum": 2
             },
             "tempo_range": {
-              "title": "Tempo Range",
+              "title": "Tempo range",
               "description": "So that the beat is found at the right speed, not at double or half of it.",
               "type": "string",
               "default": "auto",
@@ -16666,7 +16667,7 @@
               "readOnly": true
             },
             "mic_rate": {
-              "title": "Mic Rate",
+              "title": "Mic rate",
               "type": "integer",
               "default": 44100,
               "readOnly": true
@@ -16687,7 +16688,7 @@
               "maximum": 1.0
             },
             "audio_device_name": {
-              "title": "Audio Device Name",
+              "title": "Audio device name",
               "type": "string",
               "default": "",
               "readOnly": true
@@ -16722,7 +16723,7 @@
           "additionalProperties": false,
           "properties": {
             "id": {
-              "title": "Id",
+              "title": "ID",
               "type": "string"
             },
             "type": {
@@ -16730,7 +16731,7 @@
               "type": "string"
             },
             "hub_id": {
-              "title": "Hub Id",
+              "title": "Hub",
               "default": null,
               "anyOf": [
                 {
@@ -16747,7 +16748,7 @@
               "additionalProperties": true
             },
             "hardware_id": {
-              "title": "Hardware Id",
+              "title": "Hardware ID",
               "default": null,
               "anyOf": [
                 {
@@ -16772,7 +16773,7 @@
           "additionalProperties": false,
           "properties": {
             "device_id": {
-              "title": "Device Id",
+              "title": "Device",
               "type": "string",
               "x-ledfx-enum-source": "devices"
             },
@@ -16841,7 +16842,7 @@
           "additionalProperties": false,
           "properties": {
             "id": {
-              "title": "Id",
+              "title": "ID",
               "type": "string"
             },
             "type": {
@@ -16879,7 +16880,7 @@
               ]
             },
             "bridge_id": {
-              "title": "Bridge Id",
+              "title": "Bridge ID",
               "default": null,
               "anyOf": [
                 {
@@ -16932,7 +16933,7 @@
               ]
             },
             "clientkey": {
-              "title": "Clientkey",
+              "title": "Client key",
               "default": null,
               "writeOnly": true,
               "anyOf": [
@@ -16972,12 +16973,12 @@
           "additionalProperties": true,
           "properties": {
             "max_size_mb": {
-              "title": "Max Size Mb",
+              "title": "Max size (MB)",
               "type": "integer",
               "default": 500
             },
             "max_items": {
-              "title": "Max Items",
+              "title": "Max items",
               "type": "integer",
               "default": 500
             }
@@ -16989,7 +16990,7 @@
           "additionalProperties": false,
           "properties": {
             "id": {
-              "title": "Id",
+              "title": "ID",
               "type": "string"
             },
             "type": {
@@ -17038,13 +17039,13 @@
               "default": false
             },
             "factor_min": {
-              "title": "Factor Min",
+              "title": "Factor min",
               "type": "number",
               "default": 1.0,
               "minimum": 0.0
             },
             "factor_max": {
-              "title": "Factor Max",
+              "title": "Factor max",
               "type": "number",
               "default": 1.0,
               "minimum": 0.0
@@ -17057,7 +17058,7 @@
           "additionalProperties": false,
           "properties": {
             "id": {
-              "title": "Id",
+              "title": "ID",
               "type": "string"
             },
             "config": {
@@ -17088,14 +17089,14 @@
               ]
             },
             "min_frequency": {
-              "title": "Min Frequency",
+              "title": "Min frequency",
               "type": "integer",
               "default": 20,
               "minimum": 20,
               "maximum": 14999
             },
             "max_frequency": {
-              "title": "Max Frequency",
+              "title": "Max frequency",
               "type": "integer",
               "default": 15000,
               "minimum": 20,
@@ -17117,7 +17118,7 @@
               "maximum": 100
             },
             "peak_isolation": {
-              "title": "Peak Isolation",
+              "title": "Peak isolation",
               "description": "How far loud bands stand out from the ones beside them.",
               "type": "number",
               "default": 0.4,
@@ -17201,11 +17202,11 @@
               "type": "string"
             },
             "from_version": {
-              "title": "From Version",
+              "title": "From version",
               "type": "integer"
             },
             "to_version": {
-              "title": "To Version",
+              "title": "To version",
               "type": "integer"
             },
             "created": {
@@ -17243,7 +17244,7 @@
               "maximum": 60
             },
             "virtual_ids": {
-              "title": "Virtual Ids",
+              "title": "Lights",
               "type": "array",
               "default": [],
               "items": {
@@ -17268,7 +17269,7 @@
               "$ref": "#/$defs/NowPlayingGradient"
             },
             "track_text": {
-              "title": "Track Text",
+              "title": "Track text",
               "default": {
                 "enabled": false,
                 "duration": 60,
@@ -17278,7 +17279,7 @@
               "$ref": "#/$defs/NowPlayingTrackText"
             },
             "album_art": {
-              "title": "Album Art",
+              "title": "Album art",
               "default": {
                 "enabled": false,
                 "duration": 10,
@@ -17309,7 +17310,7 @@
               ]
             },
             "virtual_ids": {
-              "title": "Virtual Ids",
+              "title": "Lights",
               "type": "array",
               "default": [],
               "items": {
@@ -17337,7 +17338,7 @@
               "maximum": 60
             },
             "virtual_ids": {
-              "title": "Virtual Ids",
+              "title": "Lights",
               "type": "array",
               "default": [],
               "items": {
@@ -17358,7 +17359,7 @@
           "additionalProperties": true,
           "properties": {
             "id": {
-              "title": "Id",
+              "title": "ID",
               "type": "string"
             },
             "name": {
@@ -17373,7 +17374,7 @@
               }
             },
             "default_duration_ms": {
-              "title": "Default Duration Ms",
+              "title": "Default duration (ms)",
               "type": "integer",
               "default": 500,
               "minimum": 500
@@ -17429,12 +17430,12 @@
           "additionalProperties": false,
           "properties": {
             "scene_id": {
-              "title": "Scene Id",
+              "title": "Scene",
               "type": "string",
               "x-ledfx-enum-source": "scenes"
             },
             "duration_ms": {
-              "title": "Duration Ms",
+              "title": "Duration (ms)",
               "default": null,
               "anyOf": [
                 {
@@ -17536,12 +17537,12 @@
               "type": "string"
             },
             "scene_image": {
-              "title": "Scene Image",
+              "title": "Scene image",
               "type": "string",
               "default": "Wallpaper"
             },
             "scene_tags": {
-              "title": "Scene Tags",
+              "title": "Scene tags",
               "default": null,
               "anyOf": [
                 {
@@ -17553,7 +17554,7 @@
               ]
             },
             "scene_puturl": {
-              "title": "Scene Puturl",
+              "title": "URL to call with the scene",
               "default": null,
               "anyOf": [
                 {
@@ -17565,7 +17566,7 @@
               ]
             },
             "scene_payload": {
-              "title": "Scene Payload",
+              "title": "What to send to the URL",
               "default": null,
               "anyOf": [
                 {
@@ -17577,7 +17578,7 @@
               ]
             },
             "scene_midiactivate": {
-              "title": "Scene Midiactivate",
+              "title": "MIDI trigger of the scene",
               "default": null,
               "anyOf": [
                 {
@@ -17589,7 +17590,7 @@
               ]
             },
             "virtuals": {
-              "title": "Virtuals",
+              "title": "Lights",
               "type": "object",
               "default": {},
               "propertyNames": {
@@ -17666,12 +17667,12 @@
           "additionalProperties": false,
           "properties": {
             "server_url": {
-              "title": "Server Url",
+              "title": "Address",
               "type": "string",
               "default": "ws://192.0.2.1:8927/sendspin"
             },
             "client_name": {
-              "title": "Client Name",
+              "title": "Client name",
               "type": "string",
               "default": "LedFx"
             }
@@ -17683,7 +17684,7 @@
           "additionalProperties": false,
           "properties": {
             "host": {
-              "title": "Host",
+              "title": "Address",
               "type": "string"
             },
             "port": {
@@ -17694,7 +17695,7 @@
               "maximum": 65535
             },
             "client_name": {
-              "title": "Client Name",
+              "title": "Client name",
               "type": "string",
               "default": "LedFx"
             }
@@ -17713,7 +17714,7 @@
               "type": "string"
             },
             "virtual_ids": {
-              "title": "Virtual Ids",
+              "title": "Lights",
               "type": "array",
               "default": [],
               "items": {
@@ -17727,7 +17728,7 @@
               "default": false
             },
             "color_pads": {
-              "title": "Color Pads",
+              "title": "Color pads",
               "default": {
                 "rows": 4,
                 "cols": 4,
@@ -17753,7 +17754,7 @@
               "maximum": 16
             },
             "cols": {
-              "title": "Cols",
+              "title": "Columns",
               "type": "integer",
               "default": 4,
               "minimum": 1,
@@ -17812,7 +17813,7 @@
               "type": "string"
             },
             "mapping": {
-              "title": "Mapping",
+              "title": "Several devices or parts",
               "description": "Span: Effect spans all segments. Copy: Effect copied on each segment",
               "type": "string",
               "default": "span",
@@ -17821,8 +17822,8 @@
                 "copy"
               ],
               "x-ledfx-labels": {
-                "copy": "The same on each segment",
-                "span": "Across all segments"
+                "copy": "The same on each",
+                "span": "One effect across all of them"
               }
             },
             "grouping": {
@@ -17833,7 +17834,7 @@
               "minimum": 0
             },
             "icon_name": {
-              "title": "Icon Name",
+              "title": "Icon name",
               "description": "The icon of the light.",
               "type": "string",
               "default": "mdi:led-strip-variant"
@@ -17853,13 +17854,13 @@
               "default": 0
             },
             "preview_only": {
-              "title": "Preview Only",
+              "title": "Preview only",
               "description": "Preview the pixels without updating the devices",
               "type": "boolean",
               "default": false
             },
             "transition_time": {
-              "title": "Transition Time",
+              "title": "Transition time",
               "description": "Length of transition between effects",
               "type": "number",
               "default": 0.4,
@@ -17867,7 +17868,7 @@
               "maximum": 5
             },
             "transition_mode": {
-              "title": "Transition Mode",
+              "title": "Transition mode",
               "description": "Type of transition between effects",
               "type": "string",
               "default": "Add",
@@ -17883,7 +17884,7 @@
               ]
             },
             "frequency_min": {
-              "title": "Frequency Min",
+              "title": "Frequency min",
               "description": "The lowest sound that the light reacts to, in Hz.",
               "type": "integer",
               "default": 20,
@@ -17891,7 +17892,7 @@
               "maximum": 15000
             },
             "frequency_max": {
-              "title": "Frequency Max",
+              "title": "Frequency max",
               "description": "The highest sound that the light reacts to, in Hz.",
               "type": "integer",
               "default": 15000,
@@ -17924,7 +17925,7 @@
           "additionalProperties": false,
           "properties": {
             "id": {
-              "title": "Id",
+              "title": "ID",
               "type": "string"
             },
             "config": {
@@ -17941,7 +17942,7 @@
               }
             },
             "is_device": {
-              "title": "Is Device",
+              "title": "Light of the device",
               "default": false,
               "anyOf": [
                 {
@@ -17955,12 +17956,12 @@
               ]
             },
             "auto_generated": {
-              "title": "Auto Generated",
+              "title": "Auto generated",
               "type": "boolean",
               "default": false
             },
             "part_of": {
-              "title": "Part Of",
+              "title": "Part of the device",
               "default": null,
               "anyOf": [
                 {
@@ -18004,7 +18005,7 @@
               }
             },
             "last_effect": {
-              "title": "Last Effect",
+              "title": "Last effect",
               "default": null,
               "anyOf": [
                 {
@@ -18016,7 +18017,7 @@
               ]
             },
             "dmx_paused": {
-              "title": "Dmx Paused",
+              "title": "DMX paused",
               "default": null,
               "anyOf": [
                 {
@@ -18051,7 +18052,7 @@
               ]
             },
             "user_enabled": {
-              "title": "User Enabled",
+              "title": "User enabled",
               "default": null,
               "anyOf": [
                 {
@@ -18082,7 +18083,7 @@
               ]
             },
             "user_enabled": {
-              "title": "User Enabled",
+              "title": "User enabled",
               "default": null,
               "anyOf": [
                 {
@@ -18101,7 +18102,7 @@
           "additionalProperties": false,
           "properties": {
             "wled_preferred_mode": {
-              "title": "Wled Preferred Mode",
+              "title": "WLED preferred mode",
               "default": {
                 "setting": "UDP",
                 "user_enabled": false
@@ -18109,7 +18110,7 @@
               "$ref": "#/$defs/WledStrSetting"
             },
             "realtime_gamma_enabled": {
-              "title": "Realtime Gamma Enabled",
+              "title": "Realtime gamma enabled",
               "default": {
                 "setting": false,
                 "user_enabled": false
@@ -18117,7 +18118,7 @@
               "$ref": "#/$defs/WledBoolSetting"
             },
             "force_max_brightness": {
-              "title": "Force Max Brightness",
+              "title": "Force max brightness",
               "default": {
                 "setting": false,
                 "user_enabled": false
@@ -18125,7 +18126,7 @@
               "$ref": "#/$defs/WledBoolSetting"
             },
             "realtime_dmx_mode": {
-              "title": "Realtime Dmx Mode",
+              "title": "Realtime DMX mode",
               "default": {
                 "setting": "MultiRGB",
                 "user_enabled": false
@@ -18133,7 +18134,7 @@
               "$ref": "#/$defs/WledStrSetting"
             },
             "start_universe_setting": {
-              "title": "Start Universe Setting",
+              "title": "Start universe setting",
               "default": {
                 "setting": 1,
                 "user_enabled": false
@@ -18141,7 +18142,7 @@
               "$ref": "#/$defs/WledIntSetting"
             },
             "dmx_address_start": {
-              "title": "Dmx Address Start",
+              "title": "DMX start address",
               "default": {
                 "setting": 1,
                 "user_enabled": false
@@ -18149,7 +18150,7 @@
               "$ref": "#/$defs/WledIntSetting"
             },
             "inactivity_timeout": {
-              "title": "Inactivity Timeout",
+              "title": "Inactivity timeout",
               "default": {
                 "setting": 1,
                 "user_enabled": false
@@ -18176,7 +18177,7 @@
               ]
             },
             "user_enabled": {
-              "title": "User Enabled",
+              "title": "User enabled",
               "default": null,
               "anyOf": [
                 {

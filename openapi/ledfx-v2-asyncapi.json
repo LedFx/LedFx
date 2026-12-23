@@ -316,7 +316,7 @@
           "id": {
             "maximum": 4294967295,
             "minimum": 0,
-            "title": "Id",
+            "title": "ID",
             "type": "integer"
           },
           "level": {
@@ -359,7 +359,7 @@
           "id": {
             "maximum": 4294967295,
             "minimum": 0,
-            "title": "Id",
+            "title": "ID",
             "type": "integer"
           },
           "type": {
@@ -385,7 +385,7 @@
             "description": "Chosen by the client. It names what this message opens until a close or the end of the connection; used again, it replaces that.",
             "maximum": 4294967295,
             "minimum": 0,
-            "title": "Id",
+            "title": "ID",
             "type": "integer"
           },
           "type": {
@@ -405,7 +405,7 @@
         "description": "A WLED that a virtual sends to. All but its device_id and sent_fps is what\nit says of itself, and null while it has not answered or no longer does:\nnever the last known value.",
         "properties": {
           "device_id": {
-            "title": "Device Id",
+            "title": "Device",
             "type": "string"
           },
           "firmware_version": {
@@ -417,7 +417,7 @@
                 "type": "null"
               }
             ],
-            "title": "Firmware Version"
+            "title": "Firmware version"
           },
           "fps": {
             "anyOf": [
@@ -429,7 +429,7 @@
               }
             ],
             "description": "Frames a second that it shows",
-            "title": "Fps"
+            "title": "FPS"
           },
           "name": {
             "anyOf": [
@@ -451,7 +451,7 @@
                 "type": "null"
               }
             ],
-            "title": "Pixel Count"
+            "title": "Pixel count"
           },
           "rssi_dbm": {
             "anyOf": [
@@ -463,7 +463,7 @@
               }
             ],
             "description": "Strength of its Wi-Fi signal",
-            "title": "Rssi Dbm"
+            "title": "Rssi dbm"
           },
           "sent_fps": {
             "anyOf": [
@@ -475,7 +475,7 @@
               }
             ],
             "description": "Frames a second that LedFx sent to it, from all virtuals. Lower than fps of the virtual for a still picture: the sync mode UDP leaves out a frame that repeats the one before, but for a few that keep the light listening, which don't count here. Null until it is counted for a second, and while the device is offline.",
-            "title": "Sent Fps"
+            "title": "Sent FPS"
           },
           "signal_percent": {
             "anyOf": [
@@ -487,7 +487,7 @@
               }
             ],
             "description": "Quality of its Wi-Fi signal",
-            "title": "Signal Percent"
+            "title": "Signal (%)"
           }
         },
         "required": [
@@ -509,7 +509,7 @@
           "id": {
             "maximum": 4294967295,
             "minimum": 0,
-            "title": "Id",
+            "title": "ID",
             "type": "integer"
           },
           "type": {
@@ -539,11 +539,11 @@
         "description": "Always the first message.",
         "properties": {
           "api_version": {
-            "title": "Api Version",
+            "title": "API version",
             "type": "string"
           },
           "client_id": {
-            "title": "Client Id",
+            "title": "Client",
             "type": "string"
           },
           "type": {
@@ -565,7 +565,7 @@
         "description": "What has the thing that only one can have.",
         "properties": {
           "id": {
-            "title": "Id",
+            "title": "ID",
             "type": "string"
           },
           "kind": {
@@ -587,7 +587,7 @@
           "id": {
             "maximum": 4294967295,
             "minimum": 0,
-            "title": "Id",
+            "title": "ID",
             "type": "integer"
           },
           "lines": {
@@ -707,12 +707,12 @@
             ],
             "default": null,
             "description": "For a preview, the most frames a second it gets: the lowest of what it asked for, the setting preview_max_fps and the light's refresh rate. For the spectrum and the signals, the lower of what it asked for and how often LedFx reads the sound. Else null",
-            "title": "Fps"
+            "title": "FPS"
           },
           "id": {
             "maximum": 4294967295,
             "minimum": 0,
-            "title": "Id",
+            "title": "ID",
             "type": "integer"
           },
           "type": {
@@ -874,7 +874,7 @@
               }
             ],
             "description": "Null when the message had no valid id",
-            "title": "Id"
+            "title": "ID"
           },
           "problem": {
             "$ref": "#/components/schemas/Problem"
@@ -947,7 +947,7 @@
               }
             ],
             "description": "Null for a resource that exists once, or for all of them",
-            "title": "Id"
+            "title": "ID"
           },
           "resource": {
             "anyOf": [
@@ -1000,7 +1000,7 @@
           "id": {
             "maximum": 4294967295,
             "minimum": 0,
-            "title": "Id",
+            "title": "ID",
             "type": "integer"
           },
           "levels": {
@@ -1051,13 +1051,13 @@
             "items": {
               "type": "integer"
             },
-            "title": "Frequencies Hz",
+            "title": "Frequencies hz",
             "type": "array"
           },
           "id": {
             "maximum": 4294967295,
             "minimum": 0,
-            "title": "Id",
+            "title": "ID",
             "type": "integer"
           },
           "type": {
@@ -1083,7 +1083,7 @@
             "description": "Chosen by the client. It names what this message opens until a close or the end of the connection; used again, it replaces that.",
             "maximum": 4294967295,
             "minimum": 0,
-            "title": "Id",
+            "title": "ID",
             "type": "integer"
           },
           "type": {
@@ -1107,7 +1107,7 @@
             "description": "Chosen by the client. It names what this message opens until a close or the end of the connection; used again, it replaces that.",
             "maximum": 4294967295,
             "minimum": 0,
-            "title": "Id",
+            "title": "ID",
             "type": "integer"
           },
           "resources": {
@@ -1147,7 +1147,7 @@
         "properties": {
           "device_id": {
             "pattern": "^dev_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
-            "title": "Device Id",
+            "title": "Device",
             "type": "string",
             "x-ledfx-enum-source": "devices"
           },
@@ -1156,14 +1156,14 @@
             "description": "The most frames a second. LedFx's setting preview_max_fps can lower it, and so does a light that is drawn at a lower rate: the ok says what it gets.",
             "maximum": 120,
             "minimum": 1,
-            "title": "Fps",
+            "title": "FPS",
             "type": "integer"
           },
           "id": {
             "description": "Chosen by the client. It names what this message opens until a close or the end of the connection; used again, it replaces that.",
             "maximum": 4294967295,
             "minimum": 0,
-            "title": "Id",
+            "title": "ID",
             "type": "integer"
           },
           "max_pixels": {
@@ -1179,7 +1179,7 @@
             ],
             "default": null,
             "description": "The most pixels in a frame. A larger light is scaled down in its own proportions; a smaller one is never enlarged. Null for as many as the light has.",
-            "title": "Max Pixels"
+            "title": "Max pixels"
           },
           "type": {
             "const": "subscribe_device_preview",
@@ -1203,12 +1203,12 @@
             "description": "Chosen by the client. It names what this message opens until a close or the end of the connection; used again, it replaces that.",
             "maximum": 4294967295,
             "minimum": 0,
-            "title": "Id",
+            "title": "ID",
             "type": "integer"
           },
           "integration_id": {
             "pattern": "^int_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
-            "title": "Integration Id",
+            "title": "Integration",
             "type": "string"
           },
           "type": {
@@ -1233,7 +1233,7 @@
             "description": "Chosen by the client. It names what this message opens until a close or the end of the connection; used again, it replaces that.",
             "maximum": 4294967295,
             "minimum": 0,
-            "title": "Id",
+            "title": "ID",
             "type": "integer"
           },
           "type": {
@@ -1264,21 +1264,21 @@
               }
             ],
             "default": null,
-            "title": "Draft Id"
+            "title": "Draft"
           },
           "fps": {
             "default": 30,
             "description": "The most messages a second. The ok says what it gets.",
             "maximum": 120,
             "minimum": 1,
-            "title": "Fps",
+            "title": "FPS",
             "type": "integer"
           },
           "id": {
             "description": "Chosen by the client. It names what this message opens until a close or the end of the connection; used again, it replaces that.",
             "maximum": 4294967295,
             "minimum": 0,
-            "title": "Id",
+            "title": "ID",
             "type": "integer"
           },
           "sources": {
@@ -1335,14 +1335,14 @@
             "description": "The most frames a second. The ok says what it gets.",
             "maximum": 120,
             "minimum": 1,
-            "title": "Fps",
+            "title": "FPS",
             "type": "integer"
           },
           "id": {
             "description": "Chosen by the client. It names what this message opens until a close or the end of the connection; used again, it replaces that.",
             "maximum": 4294967295,
             "minimum": 0,
-            "title": "Id",
+            "title": "ID",
             "type": "integer"
           },
           "type": {
@@ -1366,7 +1366,7 @@
             "description": "Chosen by the client. It names what this message opens until a close or the end of the connection; used again, it replaces that.",
             "maximum": 4294967295,
             "minimum": 0,
-            "title": "Id",
+            "title": "ID",
             "type": "integer"
           },
           "type": {
@@ -1376,7 +1376,7 @@
           },
           "virtual_id": {
             "pattern": "^vrt_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
-            "title": "Virtual Id",
+            "title": "Light",
             "type": "string",
             "x-ledfx-enum-source": "virtuals"
           }
@@ -1398,14 +1398,14 @@
             "description": "The most frames a second. LedFx's setting preview_max_fps can lower it, and so does a light that is drawn at a lower rate: the ok says what it gets.",
             "maximum": 120,
             "minimum": 1,
-            "title": "Fps",
+            "title": "FPS",
             "type": "integer"
           },
           "id": {
             "description": "Chosen by the client. It names what this message opens until a close or the end of the connection; used again, it replaces that.",
             "maximum": 4294967295,
             "minimum": 0,
-            "title": "Id",
+            "title": "ID",
             "type": "integer"
           },
           "max_pixels": {
@@ -1421,7 +1421,7 @@
             ],
             "default": null,
             "description": "The most pixels in a frame. A larger light is scaled down in its own proportions; a smaller one is never enlarged. Null for as many as the light has.",
-            "title": "Max Pixels"
+            "title": "Max pixels"
           },
           "type": {
             "const": "subscribe_virtual_preview",
@@ -1430,7 +1430,7 @@
           },
           "virtual_id": {
             "pattern": "^vrt_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
-            "title": "Virtual Id",
+            "title": "Light",
             "type": "string",
             "x-ledfx-enum-source": "virtuals"
           }
@@ -1480,55 +1480,55 @@
           },
           "fps": {
             "description": "Frames a second that were drawn",
-            "title": "Fps",
+            "title": "FPS",
             "type": "number"
           },
           "id": {
             "maximum": 4294967295,
             "minimum": 0,
-            "title": "Id",
+            "title": "ID",
             "type": "integer"
           },
           "late_ms_average": {
             "description": "How long after it was due a frame was begun: high when LedFx is busy with other lights",
-            "title": "Late Ms Average",
+            "title": "Late (ms) average",
             "type": "number"
           },
           "late_ms_max": {
-            "title": "Late Ms Max",
+            "title": "Late (ms) max",
             "type": "number"
           },
           "longest_gap_ms": {
             "description": "The longest time from the start of a frame to the start of the next",
-            "title": "Longest Gap Ms",
+            "title": "Longest gap (ms)",
             "type": "number"
           },
           "render_ms_average": {
             "description": "What its effect took for a frame, with its blur and mirror",
-            "title": "Render Ms Average",
+            "title": "Render (ms) average",
             "type": "number"
           },
           "render_ms_max": {
-            "title": "Render Ms Max",
+            "title": "Render (ms) max",
             "type": "number"
           },
           "render_ms_min": {
-            "title": "Render Ms Min",
+            "title": "Render (ms) min",
             "type": "number"
           },
           "sends_frames": {
             "description": "False while it is drawn for its preview only: sending_paused of GET /system or preview_only is on",
-            "title": "Sends Frames",
+            "title": "Sends frames",
             "type": "boolean"
           },
           "slow_lane": {
             "description": "True while it takes so long to draw (25 ms or more) that LedFx draws it on a second thread, so that the other lights don't wait for it",
-            "title": "Slow Lane",
+            "title": "Slow lane",
             "type": "boolean"
           },
           "target_fps": {
             "description": "Frames a second that it aims for: the lowest refresh rate of its devices",
-            "title": "Target Fps",
+            "title": "Target FPS",
             "type": "integer"
           },
           "type": {

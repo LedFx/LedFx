@@ -24,6 +24,7 @@ from ledfx.api.v2.core.problem import (
 )
 from ledfx.api.v2.core.stored import validate_stored
 from ledfx.configuration.fields import RUNTIME_CONTEXT
+from ledfx.configuration.schema import MarksMadeTitles
 from ledfx.messages import Message
 
 M = TypeVar("M", bound=BaseModel)
@@ -189,7 +190,7 @@ def partial_schema(model: type[BaseModel]) -> dict[str, object]:
     union with a discriminator, replace wholesale (_merge), so each keeps
     "required"; a $def used both ways gets a second, complete copy named
     <name>__item."""
-    schema = model.model_json_schema()
+    schema = model.model_json_schema(schema_generator=MarksMadeTitles)
     defs = schema.pop("$defs", {})
     needed: dict[tuple[str, bool], object] = {}
     todo: list[tuple[str, bool]] = []
