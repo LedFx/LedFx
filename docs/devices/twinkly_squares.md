@@ -42,6 +42,8 @@ The Twinkly Squares must be preconfigured via the Twinkly app to have generated 
 
 ### Finding Your Twinkly Device IP Address
 
+LedFx [finds Twinkly Squares](finding_devices.md) by itself, with their name, address and number of panels. If yours aren't found, add them by hand:
+
 1. Open the Twinkly app on your smartphone
 2. Select your Twinkly Squares device
 3. Go to device settings

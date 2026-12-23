@@ -29,6 +29,7 @@ from ledfx.devices.output_supervisor import (
 )
 from ledfx.devices.session_watch import SessionAnswer, SessionWatch
 from ledfx.events import DeviceGeometryChangedEvent
+from ledfx.twinkly_discovery import TWINKLY_SQUARES_FINDER
 
 _LOGGER = logging.getLogger(__name__)
 # LEDs in one 8x8 panel.
@@ -262,6 +263,7 @@ class TwinklySquaresDevice(NetworkedDevice[ConnectionlessOutput[TwinklyOutput]])
 
     NAME = "Twinkly Squares"
     SUMMARY = "Twinkly Squares panels."
+    FINDER = TWINKLY_SQUARES_FINDER
     # A UDP send never waits.
     SENDS_CAN_WAIT = False
 

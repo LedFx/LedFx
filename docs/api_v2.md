@@ -546,9 +546,9 @@ Behaviour worth knowing:
   Offer to give the device in `device_id` the entry's `address` as its `ip_address`.
 - `GET /found` leaves out all else that LedFx has already. It knows a WLED by its MAC
   address, a LIFX device by its serial number, a Nanoleaf by the name printed on it,
-  a MagicHome light by its MAC address and a Govee by its device id, so also at a new
-  address. When LedFx has two devices for one light, neither is listed, as it can't tell
-  which one moved.
+  MagicHome lights and Twinkly Squares by their MAC address and a Govee by its device id,
+  so also at a new address. When LedFx has two devices for one light, neither is listed,
+  as it can't tell which one moved.
 - LedFx gives a WLED or a LIFX device its new address by itself, once a further search
   finds the light at that one address only, and the old one doesn't answer as that light.
   Whether the device is `online` doesn't count: LedFx doesn't notice of every kind that

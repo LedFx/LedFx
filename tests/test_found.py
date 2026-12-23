@@ -22,6 +22,7 @@ from ledfx import (
     launchpad_discovery,
     lifx_discovery,
     openrgb_discovery,
+    twinkly_discovery,
     utils,
     zengge_discovery,
 )
@@ -77,6 +78,11 @@ GOVEE_ANSWER = (
     b'{"msg": {"cmd": "scan", "data": '
     b'{"device": "1F:80:C5:32:32:36:72:4E", "sku": "H6047"}}}'
 )
+TWINKLY_ANSWER = b"\x07\x00\x00\x7fOKTwinkly_A1234B\x00"
+SQUARES = (
+    b'{"product_code": "TWQ064STW", "device_name": "Squares", '
+    b'"number_of_led": 384, "mac": "98:f4:ab:00:00:01"}'
+)
 HAS_MIDI = launchpad_discovery._has_midi  # which the network fixture replaces
 
 
@@ -96,7 +102,7 @@ def network(monkeypatch: pytest.MonkeyPatch) -> Network:
     openrgb = FakeOpenRGB("127.0.0.1", 6742)
     openrgb.install(monkeypatch, openrgb_discovery)
     udp = FakeUdpNetwork()
-    udp.install(monkeypatch, govee_discovery, zengge_discovery)
+    udp.install(monkeypatch, govee_discovery, twinkly_discovery, zengge_discovery)
     midi_ports(monkeypatch, [])
     resolve_only(monkeypatch, {"wled-kitchen.local": "127.0.0.2"})
     monkeypatch.setattr(WLED, "get_config", AsyncMock(side_effect=AssertionError))
@@ -747,8 +753,9 @@ async def test_a_twin_of_a_light_that_ledfx_followed_is_not_offered(
     [
         ("zengee", "dc4f22e6462e", b"127.0.0.7,DC4F22E6462E,AK001-ZJ200"),
         ("govee", "1f80c5323236724e", GOVEE_ANSWER),
+        ("twinkly_squares", "98f4ab000001", TWINKLY_ANSWER),
     ],
-    ids=["zengee", "govee"],
+    ids=["zengee", "govee", "twinkly_squares"],
 )
 async def test_it_only_offers_the_new_address_of_a_light_that_it_asks_for(
     core: MagicMock,
@@ -763,6 +770,8 @@ async def test_it_only_offers_the_new_address_of_a_light_that_it_asks_for(
     device.store_hardware_id(id)
     monkeypatch.setattr(device.__class__, "online", True)  # LedFx only sends to it
     network.udp.answers.append((answer, "127.0.0.7"))
+    describe = AsyncMock(return_value=SQUARES)
+    monkeypatch.setattr(twinkly_discovery, "describe", describe)
     core.found.start()
     await until(lambda: core.found._looked_for)
     await followed(core)
