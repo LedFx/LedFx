@@ -26,6 +26,7 @@ from ledfx.api.v2.models.dmx_input import (
 from ledfx.api.v2.models.ids import IntegrationIdParam, MappingIdParam
 from ledfx.errors import Conflict, Invalid, UnknownId, ensure_writable
 from ledfx.integrations.dmx_input import DMXInput
+from ledfx.messages import Message
 
 if TYPE_CHECKING:
     from ledfx.core import LedFxCore
@@ -52,7 +53,10 @@ def _check_lights(
             raise UnknownId("virtual", virtual_id, loc=("body", "virtual_id"))
         case TriggerMappingBody(venue_id=None, pad_index=int()):
             # v1 stores one, which does nothing.
-            raise Invalid("A pad needs a venue_id", loc=("body", "pad_index"))
+            raise Invalid(
+                Message("pad_without_pads_id", "A pad needs a venue_id"),
+                loc=("body", "pad_index"),
+            )
         case TriggerMappingBody(venue_id=str(venue_id), pad_index=int(pad_index)):
             if not has_venue:
                 raise UnknownId("venue", venue_id, loc=("body", "pad_index"))

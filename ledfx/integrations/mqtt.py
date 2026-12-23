@@ -15,6 +15,7 @@ from paho.mqtt.reasoncodes import ReasonCode
 from pydantic import Field, JsonValue
 from typing_extensions import override
 
+from ledfx import messages
 from ledfx.api.jsonutil import dumps
 from ledfx.configuration.fields import (
     X_REQUIRED,
@@ -605,17 +606,13 @@ def payload_text(message: mqtt.MQTTMessage) -> str | None:
         return None
 
 
-def wildcard_in_topic(config: Mapping[str, object], called: str) -> dict[str, str]:
+def wildcard_in_topic(config: Mapping[str, object], told: Told) -> dict[str, Told]:
     """For Integration.unusable_settings: + and # are for subscribing, and paho
-    raises ValueError for a message to a topic with one. called is what people
-    call the setting."""
+    raises ValueError for a message to a topic with one. told says so."""
     topic = str(config.get("topic", ""))
     if "+" not in topic and "#" not in topic:
         return {}
-    return {
-        "topic": f"{called} can't have + or # in it: a broker takes no message for "
-        "it then"
-    }
+    return {"topic": told}
 
 
 # v2 needs a topic, so that two LedFx on one broker don't share the default one.
@@ -702,8 +699,15 @@ class MQTT(Integration):
 
     @classmethod
     @override
-    def unusable_settings(cls, config: Mapping[str, object]) -> dict[str, str]:
-        return wildcard_in_topic(config, "The topic")
+    def unusable_settings(cls, config: Mapping[str, object]) -> dict[str, Told]:
+        return wildcard_in_topic(
+            config,
+            messages.Message(
+                "mqtt_topic_has_wildcard",
+                "The topic can't have + or # in it: a broker takes no message for "
+                "it then",
+            ),
+        )
 
     def __init__(self, ledfx, config, active, data):
         super().__init__(ledfx, config, active, data)

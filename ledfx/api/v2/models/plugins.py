@@ -56,6 +56,7 @@ from pydantic_core import (
 )
 from typing_extensions import TypeForm
 
+from ledfx.api.v2.core.message import as_params
 from ledfx.api.v2.core.partial import PatchValidationError
 from ledfx.api.v2.core.problem import (
     ProblemDetailError,
@@ -76,7 +77,7 @@ from ledfx.configuration.fields import (
 from ledfx.configuration.models import HUB_SETTINGS
 from ledfx.configuration.plugin import PluginConfig
 from ledfx.devices.addresses import empty_text_as_no_host
-from ledfx.errors import Invalid
+from ledfx.errors import Invalid, unknown_type
 from ledfx.ids import IdKind, id_pattern
 from ledfx.left_out_secrets import secrets_to_send_again
 from ledfx.utilities.security_utils import address_without_login, is_host
@@ -375,7 +376,7 @@ def registered_variant(
     type of what the request has at at) for any other."""
     variant = variants(kind).get(type_id)
     if variant is None:
-        raise Invalid(f"Unknown {kind} type: {type_id}", loc=(*at, "type"))
+        raise Invalid(unknown_type(kind, type_id), loc=(*at, "type"))
     return variant
 
 
@@ -635,12 +636,15 @@ def checked_config(
         name_at = len(at)
         # The stored settings go together, so one that is missing now is missing
         # because of what was sent.
+        made_necessary = {
+            e["loc"][0] for e in err.errors() if e["type"] == REQUIRED_WHEN_ERROR
+        }
         mine = [
             e
             for e in errors
             if len(e.loc) <= name_at
             or e.loc[name_at] in sent
-            or e.type == REQUIRED_WHEN_ERROR
+            or e.loc[name_at] in made_necessary
         ]
         if mine:
             raise PatchValidationError(mine, None) from None
@@ -708,7 +712,12 @@ def check_secrets_came_along(
     without its secrets: a 422 at each. Not for devices: a Hue bridge gets new
     addresses from the router, and would have to be paired again each time."""
     errors = [
-        ProblemDetailError(loc=["body", "config", name], msg=why, type="secret_needed")
+        ProblemDetailError(
+            loc=["body", "config", name],
+            msg=str(why),
+            type=why.key,
+            params=as_params(why.values),
+        )
         for name, why in secrets_to_send_again(stored, changes).items()
     ]
     if errors:

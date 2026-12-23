@@ -577,10 +577,10 @@ async def test_widgets_of_a_qlc_that_does_not_answer(v2_client: Client) -> None:
 @pytest.mark.parametrize(
     ("widget_id", "action", "detail"),
     [
-        ("1", "release", "Widget 1 takes press, not release"),
-        ("2", "on", "Widget 2 takes press or release, not on"),
+        ("1", "release", "Widget 1 can't do release. It takes: press"),
+        ("2", "on", "Widget 2 can't do on. It takes: press, release"),
         ("3", "press", "Widget 3 takes a value, not press"),
-        ("4", "press", "Widget 4 takes on or off, not press"),
+        ("4", "press", "Widget 4 can't do press. It takes: on, off"),
     ],
 )
 async def test_an_action_the_widget_does_not_have(

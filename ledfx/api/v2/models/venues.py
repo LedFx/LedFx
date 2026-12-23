@@ -23,6 +23,7 @@ from ledfx.configuration.models import VENUE_GRID_MAX
 from ledfx.configuration.models import Venue as StoredVenue
 from ledfx.configuration.models import VenueColorPads as StoredColorPads
 from ledfx.configuration.models import VenuePad as StoredPad
+from ledfx.messages import BadValue, Message
 from ledfx.venues import pad_shows
 
 _CLOSED = ConfigDict(extra="forbid", frozen=True)
@@ -35,7 +36,9 @@ def _is_color(color_or_gradient: str) -> bool:
 def _validate_gradient(value: str) -> str:
     drawable_gradient(value)
     if _is_color(value):
-        raise ValueError("This is a colour: send it as color")
+        raise BadValue(
+            Message("gradient_is_a_color", "This is a colour: send it as color")
+        )
     return value
 
 
@@ -80,7 +83,11 @@ class VenuePadPut(BaseModel):
     @model_validator(mode="after")
     def _one_of_them(self) -> Self:
         if (self.color is None) == (self.gradient is None):
-            raise ValueError("A pad needs a color or a gradient, not both")
+            raise BadValue(
+                Message(
+                    "pad_not_one_color", "A pad needs a color or a gradient, not both"
+                )
+            )
         return self
 
 

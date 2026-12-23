@@ -24,8 +24,9 @@ from ledfx.errors import (
     LedFxError,
     NotFound,
     UnknownId,
+    told_in,
 )
-from ledfx.messages import Message, Sentence, message_in
+from ledfx.messages import BadValue, Message, Sentence, message_in
 from ledfx.trouble import Trouble, trouble_after_failure
 from tests.test_utilities.boundary_scan import (
     load_allowlist,
@@ -33,6 +34,7 @@ from tests.test_utilities.boundary_scan import (
     stale_entries,
 )
 from tests.test_utilities.sentence_scan import (
+    custom_errors,
     keyed_sentences,
     plain_sentences,
     scan,
@@ -106,6 +108,18 @@ def test_an_unknown_id_keeps_its_key_whatever_is_in_it() -> None:
     assert str(error) == 'No device has the id "it\'s\\n"'  # v1's, as before
 
 
+def test_a_bad_value_is_a_value_error_with_a_message():
+    error = BadValue(NOT_ACTIVE)
+    assert (str(error), error.told, told_in(error)) == (
+        '"Sofa" is not active',
+        NOT_ACTIVE,
+        NOT_ACTIVE,
+    )
+    assert str(BadValue(NOT_ACTIVE, v1_text="'Sofa' is off")) == "'Sofa' is off"
+    assert told_in(ValueError("Something")) == "Something"
+    assert pickle.loads(pickle.dumps(error)).told == NOT_ACTIVE
+
+
 def test_a_trouble_keeps_its_message():
     trouble = trouble_after_failure(None, NOT_ACTIVE)
     assert (trouble.reason, trouble.message) == ('"Sofa" is not active', NOT_ACTIVE)
@@ -119,6 +133,11 @@ def test_no_new_sentence_without_a_key():
         "Give these sentences a key, as docs/developer/messages.md says "
         f"(found, by file): {new}"
     )
+
+
+def test_a_refused_field_always_has_a_key():
+    """It is the type of the error, which clients may go by."""
+    assert not [place for place in scan() if place.endswith(":field")]
 
 
 def test_the_list_gets_shorter_with_each_key():
@@ -137,6 +156,19 @@ def test_a_key_has_one_sentence_and_a_sentence_one_key():
         keys[keyed.english].add(keyed.key)
     assert not {key: many for key, many in sentences.items() if len(many) > 1}
     assert not {english: many for english, many in keys.items() if len(many) > 1}
+
+
+def test_a_type_of_our_own_for_pydantic_has_one_sentence():
+    """PydanticCustomError("one_of", "…"): its type reaches clients as a key does."""
+    sentences = defaultdict(set)
+    for text in sources().values():
+        for error_type, sentence in custom_errors(text):
+            sentences[error_type].add(sentence)
+    for borrowed in get_args(ErrorType):
+        sentences.pop(borrowed, None)
+    assert sentences
+    assert not {key: many for key, many in sentences.items() if len(many) > 1}
+    assert not sentences.keys() & {keyed.key for keyed in _all_keyed()}
 
 
 def test_the_values_are_those_in_the_sentence():
@@ -179,7 +211,7 @@ class Named(Conflict):
     ("source", "expected"),
     [
         ('raise Conflict("No")', {"refusal": 1}),
-        ('raise Conflict(f"No {x}", loc=("a",))', {"refusal": 1}),
+        ('raise Conflict(f"No {x}", loc=("a",))', {"field": 1}),
         ('raise Conflict(detail="No")', {"refusal": 1}),
         ('raise Conflict("No" if x else other)', {"refusal": 1}),
         ("raise Conflict(str(err))", {"refusal": 1}),
@@ -229,6 +261,8 @@ def test_a_key_is_written_out():
         list(keyed_sentences(ours + 'Message("not_so", "No {a}", **values)'))
     another = "from elsewhere import Message\nMessage(topic, 1)"
     assert not list(keyed_sentences(another))
+    [keyed] = keyed_sentences(another + '\nmessages.Message("not_so", "No")')
+    assert keyed.key == "not_so"
 
 
 if __name__ == "__main__":

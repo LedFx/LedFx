@@ -32,6 +32,7 @@ from ledfx.configuration.fields import VirtualIdStr
 from ledfx.configuration.models import Scene as StoredScene
 from ledfx.configuration.models import SceneVirtual
 from ledfx.errors import Invalid, NotFound, UnknownId
+from ledfx.messages import BadValue, Message
 from ledfx.scenes import StartedEffect, scene_action
 
 if TYPE_CHECKING:
@@ -219,7 +220,10 @@ def _new_entry(
             action="activate", type=sent.preset.type, preset=sent.preset.preset_id
         )
     if sent.effect is None:
-        raise Invalid("Send effect, or a preset to follow", loc=at)
+        raise Invalid(
+            Message("scene_entry_without_effect", "Send effect, or a preset to follow"),
+            loc=at,
+        )
     variant = effect_variant(sent.effect.type, ledfx.effects, at=(*at, "effect"))
     config = checked_config(
         variant, sent.effect.config, sent.effect.config, at=(*at, "effect", "config")
@@ -245,8 +249,12 @@ def _check_preset(
         preset, ledfx.presets.every_setting(effect.type, effect.config)
     ):
         raise Invalid(
-            f'These are not the settings of the preset "{preset.name}": '
-            "send preset null to use these settings",
+            Message(
+                "settings_not_of_preset",
+                'These are not the settings of the preset "{preset}": '
+                "send preset null to use these settings",
+                preset=preset.name,
+            ),
             loc=(*at, "effect"),
         )
 
@@ -264,7 +272,10 @@ def stored_entries(
         at = ("body", "virtuals", index)
         virtual_id = entry.virtual_id
         if virtual_id in stored:
-            raise Invalid("This light has an entry already", loc=(*at, "virtual_id"))
+            raise Invalid(
+                Message("light_listed_twice", "This light has an entry already"),
+                loc=(*at, "virtual_id"),
+            )
         kept = current.get(virtual_id)
         if kept is not None and _is_as_shown(
             entry, _shown_entry(virtual_id, kept, ledfx)
@@ -328,7 +339,11 @@ class SceneCreate(BaseModel):
     @model_validator(mode="after")
     def _one_way_to_choose(self) -> Self:
         if self.virtuals is not None and self.virtual_ids is not None:
-            raise ValueError("Send virtuals or virtual_ids, not both")
+            raise BadValue(
+                Message(
+                    "scene_lights_sent_twice", "Send virtuals or virtual_ids, not both"
+                )
+            )
         return self
 
 

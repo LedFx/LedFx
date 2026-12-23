@@ -9,6 +9,7 @@ from ledfx.api.v2.models.names import Name
 from ledfx.api.v2.models.virtuals import ColorStr
 from ledfx.color import Gradient as ParsedGradient
 from ledfx.color import parse_gradient
+from ledfx.messages import BadValue, Message
 from ledfx.palette import PaletteEntry
 
 _CLOSED = ConfigDict(extra="forbid", frozen=True)
@@ -20,9 +21,18 @@ def drawable_gradient(value: str) -> str:
     parsed = parse_gradient(value)
     if isinstance(parsed, ParsedGradient):
         if not parsed.colors:
-            raise ValueError("A gradient needs at least one colour")
+            raise BadValue(
+                Message(
+                    "gradient_without_colors", "A gradient needs at least one colour"
+                )
+            )
         if not all(math.isfinite(position) for _, position in parsed.colors):
-            raise ValueError("Each colour of a gradient needs a position")
+            raise BadValue(
+                Message(
+                    "gradient_position_missing",
+                    "Each colour of a gradient needs a position",
+                )
+            )
     return value
 
 

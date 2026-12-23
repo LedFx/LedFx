@@ -73,6 +73,8 @@ from ledfx.errors import (
     NotReady,
     RefusedConfig,
     ensure_writable,
+    told_in,
+    unknown_type,
 )
 from ledfx.events import (
     DeviceCreatedEvent,
@@ -91,7 +93,7 @@ from ledfx.loop_thread import (
     assert_loop_thread,
     start_on_loop,
 )
-from ledfx.messages import Told
+from ledfx.messages import BadValue, Message, Told
 from ledfx.names import (
     ensure_unique_name,
     first_free_name,
@@ -1773,7 +1775,14 @@ def available_com_ports() -> list[str]:
 
 def _available_com_port(value: object) -> object:
     if value not in available_com_ports():
-        raise ValueError(f"{value!r} is not an available serial port")
+        raise BadValue(
+            Message(
+                "serial_port_not_available",
+                "'{port}' is not an available serial port",
+                port=str(value),
+            ),
+            v1_text=f"{value!r} is not an available serial port",
+        )
     return value
 
 
@@ -2142,7 +2151,9 @@ class DeviceManager(RegistryLoader[Device]):
         if device is not None:
             return device
         if self._ledfx.config_store.device_entry(device_id) is not None:
-            raise Conflict("The device could not be loaded")
+            raise Conflict(
+                Message("device_not_loaded", "The device could not be loaded")
+            )
         raise NotFound("Device", device_id)
 
     def not_loaded(self) -> list[DeviceEntry]:
@@ -2278,7 +2289,7 @@ class DeviceManager(RegistryLoader[Device]):
         try:
             device_class = self.get_class(device_type)
         except (KeyError, TypeError):
-            raise ValueError(f"Unknown device type: {device_type}") from None
+            raise BadValue(unknown_type("device", device_type)) from None
         if device_config.get("ip_address") is not None:
             if not isinstance(device_config["ip_address"], str):
                 raise ValueError("ip_address must be a string")
@@ -2321,7 +2332,12 @@ class DeviceManager(RegistryLoader[Device]):
                     "Discarding device %s as it could not be resolved.", device_ip
                 )
                 raise RefusedConfig(
-                    f"Could not resolve {device_ip}", setting="ip_address"
+                    Message(
+                        "device_address_not_found",
+                        "Could not resolve {address}",
+                        address=device_ip,
+                    ),
+                    setting="ip_address",
                 ) from None
             gone = await self._not_listed_by(hub)
             self.check_shared_address(device_type, checked, resolved_dest, gone)
@@ -2331,7 +2347,10 @@ class DeviceManager(RegistryLoader[Device]):
         if device_type == "wled":
             if resolved_dest is None:
                 raise RefusedConfig(
-                    "WLED devices require an ip_address", setting="ip_address"
+                    Message(
+                        "wled_address_missing", "WLED devices require an ip_address"
+                    ),
+                    setting="ip_address",
                 )
             # Here: that module needs this one.
             from ledfx.devices.wled import reported_matrix
@@ -2621,7 +2640,7 @@ class DeviceManager(RegistryLoader[Device]):
         except (LedFxError, ValidationError):
             raise
         except ValueError as err:
-            raise RefusedConfig(str(err)) from err
+            raise RefusedConfig(told_in(err)) from err
         if new_name is not None:
             self._rename_own_virtual(device)
         self._ledfx.config_store.store_device_settings(

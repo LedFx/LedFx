@@ -24,6 +24,7 @@ from ledfx.devices.output_supervisor import (
 )
 from ledfx.errors import RefusedConfig
 from ledfx.loop_thread import wait_despite_cancel
+from ledfx.messages import BadValue, Message
 from ledfx.utils import check_if_ip_is_broadcast
 
 _LOGGER = logging.getLogger(__name__)
@@ -141,7 +142,11 @@ class E131Device(AddressLookupDevice[ConnectionlessOutput[E131Output]]):
         ip_address: Annotated[
             OptionalHost,
             OutputSetting(),
-            RequiredWhen("transmission", "unicast", "unicast needs an ip_address"),
+            RequiredWhen(
+                "transmission",
+                "unicast",
+                Message("unicast_address_missing", "unicast needs an ip_address"),
+            ),
         ] = Field(
             None, description="Hostname or IP address of the device (unicast only)"
         )
@@ -238,7 +243,7 @@ class E131Device(AddressLookupDevice[ConnectionlessOutput[E131Output]]):
         refused, typed in or found by looking up a host name."""
         if destination.is_multicast:
             raise OutputUnsupported(
-                not_unicast_message(destination),
+                str(not_unicast_message(destination)),
                 told="Its address is a multicast group, not one device. Set the "
                 "transmission setting to multicast",
             )
@@ -286,13 +291,15 @@ def check_unicast_address(address: Host) -> None:
     a device stored with one still loads, and is refused when its output
     opens (_connect_to)."""
     if address == "multicast" or is_sacn_group(address):
-        raise ValueError(not_unicast_message(address))
+        raise BadValue(not_unicast_message(address))
 
 
-def not_unicast_message(address: Host | IPv4Address) -> str:
-    return (
-        f'{address} is not a unicast address: set transmission "multicast" '
-        "to send each universe to its sACN multicast group"
+def not_unicast_message(address: Host | IPv4Address) -> Message:
+    return Message(
+        "address_is_multicast",
+        '{address} is not a unicast address: set transmission "multicast" '
+        "to send each universe to its sACN multicast group",
+        address=str(address),
     )
 
 
@@ -318,7 +325,11 @@ def channel_layout(config: E131Device.Config) -> ChannelLayout:
             config.channel_offset,
         )
     except ValueError as err:
-        raise RefusedConfig(str(err)) from err
+        # The settings' own limits leave only this one.
+        raise RefusedConfig(
+            Message("universes_out_of_range", "layout exceeds E1.31 universe range"),
+            with_ids=str(err),
+        ) from err
 
 
 def e131_sender(

@@ -76,7 +76,7 @@ from ledfx.loop_thread import (
     call_on_loop,
     off_the_loop,
 )
-from ledfx.messages import Told
+from ledfx.messages import BadValue, Message, Told
 from ledfx.portaudio_retry import PortAudioRetry
 from ledfx.sendspin import SENDSPIN_AVAILABLE
 from ledfx.sendspin.config import is_always_on as is_sendspin_device
@@ -2050,7 +2050,13 @@ def known_tempo_method(name: str) -> str:
         aubio.tempo(name, FFT_SIZE, MIC_RATE // 60, MIC_RATE)
     except RuntimeError:
         offered = ", ".join(TEMPO_METHODS)
-        raise ValueError(f"LedFx knows no such tempo method. Use {offered}") from None
+        raise BadValue(
+            Message(
+                "tempo_method_unknown",
+                "LedFx knows no such tempo method. Use {methods}",
+                methods=offered,
+            )
+        ) from None
     return name
 
 

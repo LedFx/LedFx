@@ -10,14 +10,15 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from pydantic_core import ErrorDetails, from_json
 
 from ledfx.api.v2.core.encode import as_json
-from ledfx.api.v2.core.message import MessageKey, message_key, params_of
+from ledfx.api.v2.core.message import MessageKey, as_params, message_key
 from ledfx.errors import (
     Conflict,
     InUse,
     Invalid,
     LedFxError,
     NotFound,
-    told_by,
+    RefusedSetting,
+    field_error,
 )
 from ledfx.messages import MessageValue, Told, message_in
 
@@ -137,12 +138,12 @@ def validation_errors(
 def _pydantic_error(
     error: ErrorDetails, prefix: tuple[str | int, ...]
 ) -> ProblemDetailError:
-    loc = [*prefix, *error["loc"]]
-    told = told_by(error)
-    if message_in(told) is not None:
-        return _error_at(loc, told, error["type"])
+    found = field_error(error)
     return ProblemDetailError(
-        loc=loc, msg=str(told), type=error["type"], params=_params(error)
+        loc=[*prefix, *error["loc"]],
+        msg=str(found.told),
+        type=found.type,
+        params=as_params(found.params),
     )
 
 
@@ -155,26 +156,8 @@ def _error_at(
         loc=loc,
         msg=str(told),
         type=type_without_key if message is None else message.key,
-        params={} if message is None else params_of(message),
+        params={} if message is None else as_params(message.values),
     )
-
-
-def _params(error: ErrorDetails) -> dict[str, MessageValue]:
-    """The values that pydantic put into its sentence. Not what it calls error:
-    that is an exception, or the text of one."""
-    return {
-        name: _param(value)
-        for name, value in error.get("ctx", {}).items()
-        if name != "error"
-    }
-
-
-def _param(value: object) -> MessageValue:
-    if isinstance(value, (str, int, float, bool)):
-        return value
-    if isinstance(value, (list, tuple, set, frozenset)):
-        return ", ".join(map(str, value))
-    return str(value)
 
 
 MAX_PROBLEM_ERRORS = 100  # a big body must not make a bigger response
@@ -227,7 +210,9 @@ def problem_for(exc: BaseException, instance: str) -> Problem:
         )
     if isinstance(exc, LedFxError):
         errors = None
-        if exc.loc and exc.status == 422:
+        if isinstance(exc, RefusedSetting):
+            errors = [_pydantic_error(exc.first, exc.AT)]
+        elif exc.loc and exc.status == 422:
             errors = [_error_at(list(exc.loc), exc.told, exc.problem)]
         elif isinstance(exc, NotFound) and len(exc.ids) > 1:
             # The detail names only the first few; each id is listed here.

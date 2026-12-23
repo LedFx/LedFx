@@ -1,5 +1,6 @@
 """How v2 says which sentence it answers, beside the English."""
 
+from collections.abc import Mapping
 from typing import Self
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -31,14 +32,14 @@ class MessageKey(BaseModel):
 
     @classmethod
     def of(cls, message: Message) -> Self:
-        return cls(key=message.key, params=params_of(message))
+        return cls(key=message.key, params=as_params(message.values))
 
 
-def params_of(message: Message) -> dict[str, MessageValue]:
-    """The values of message, as an answer can hold them."""
+def as_params(values: Mapping[str, MessageValue]) -> dict[str, MessageValue]:
+    """The values of a sentence, as an answer can hold them."""
     return {
         name: without_half_characters(value) if isinstance(value, str) else value
-        for name, value in message.values.items()
+        for name, value in values.items()
     }
 
 

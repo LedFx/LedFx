@@ -14,7 +14,14 @@ from ledfx.configuration.presets import (
     filter_config_for_comparison,
     resolve_preset,
 )
-from ledfx.errors import Conflict, Invalid, NotFound, SafeMode, ensure_writable
+from ledfx.errors import (
+    Conflict,
+    Invalid,
+    NotFound,
+    SafeMode,
+    ensure_writable,
+    unknown_type,
+)
 from ledfx.events import (
     BaseConfigUpdateEvent,
     Resource,
@@ -451,7 +458,7 @@ class SceneManager:
             if not effect_type:
                 raise Invalid("Its entry has no effect type")
             if not self._ledfx.effects.knows(effect_type):
-                raise Invalid(f"Unknown effect type: {effect_type}")
+                raise Invalid(unknown_type("effect", effect_type))
 
             effect_config = self._activate_settings(
                 effect_type, virtual_config, warn_if_preset_is_gone=True

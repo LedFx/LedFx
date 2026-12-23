@@ -20,6 +20,7 @@ from ledfx.api.v2.models.plugins import (
 )
 from ledfx.errors import Invalid, ensure_writable
 from ledfx.integrations.dmx_input import DMXInput
+from ledfx.messages import Message
 
 router = Router(tag="integrations")
 
@@ -101,7 +102,10 @@ async def update_integration(
     active = update.active if ("active",) in body.changed else None
     sets_the_pause = ("dmx_paused",) in body.changed
     if sets_the_pause and not is_dmx_input:
-        raise Invalid("Only a DMX input can be paused", loc=("body", "dmx_paused"))
+        raise Invalid(
+            Message("integration_not_pausable", "Only a DMX input can be paused"),
+            loc=("body", "dmx_paused"),
+        )
     if update.config:
         variant = registered_variant("integration", integration.type)
         changes = checked_change(variant, integration.config, update.config)

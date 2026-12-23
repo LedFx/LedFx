@@ -23,6 +23,7 @@ from ledfx.images import (
     is_url,
 )
 from ledfx.libraries.cache import CachedImage
+from ledfx.messages import BadValue, Message
 from ledfx.utilities.gradient_extraction import PictureGradients
 
 _CLOSED = ConfigDict(extra="forbid", frozen=True)
@@ -44,7 +45,12 @@ def _no_folder_above(src: str) -> str:
     shows one, and after a link in the folder it would name another picture
     than it reads as."""
     if not is_url(src) and ".." in re.split(r"[\\/]", src.removeprefix(BUILTIN_PREFIX)):
-        raise ValueError("'..' is not allowed in a path in the assets")
+        raise BadValue(
+            Message(
+                "picture_path_names_folder_above",
+                "'..' is not allowed in a path in the assets",
+            )
+        )
     return src
 
 

@@ -43,6 +43,7 @@ from ledfx.errors import Invalid, LedFxError, NotFound
 from ledfx.events import Resource, ResourceChange, ResourceChangedEvent
 from ledfx.fsutil import fsync_directory
 from ledfx.loop_thread import assert_loop_thread
+from ledfx.messages import Message
 from ledfx.utilities.gradient_extraction import (
     PictureGradients,
     extract_gradient_metadata,
@@ -352,19 +353,31 @@ def validate_asset_extension(file_path: str) -> tuple[bool, str | None]:
     return True, None
 
 
+# What is wrong is in the text for v1: who gets here has no use for it.
+_PATH_NOT_ALLOWED = Message(
+    "picture_path_not_allowed",
+    "LedFx can't use this path. It has to lead to a place in the folder of pictures.",
+)
+
+
 def check_picture_name(file_path: str, *, loc: tuple[str | int, ...] = ()) -> None:
     """Raise Invalid for a file whose ending isn't one of a picture."""
     is_valid, error = validate_asset_extension(file_path)
     if is_valid:
         return
     _, ending = os.path.splitext(file_path)
-    raise Invalid(
-        f"LedFx doesn't take {ending} files. Save the picture as a PNG or JPEG."
-        if ending
-        else "The name of a picture needs an ending, such as .png.",
-        loc=loc,
-        with_ids=error,
-    )
+    if ending:
+        refusal = Message(
+            "picture_ending_not_supported",
+            "LedFx doesn't take {ending} files. Save the picture as a PNG or JPEG.",
+            ending=ending,
+        )
+    else:
+        refusal = Message(
+            "picture_ending_missing",
+            "The name of a picture needs an ending, such as .png.",
+        )
+    raise Invalid(refusal, loc=loc, with_ids=error)
 
 
 def validate_asset_content(
@@ -437,7 +450,7 @@ def validate_asset_content(
         return False, f"Not a valid image file: {e}", None
 
 
-def _why_it_is_no_picture(data: bytes, file_path: str) -> str:
+def _why_it_is_no_picture(data: bytes, file_path: str) -> Message:
     """What validate_asset_content() refused, and what helps, for people."""
     try:
         with Image.open(io.BytesIO(data)) as image:
@@ -449,25 +462,40 @@ def _why_it_is_no_picture(data: bytes, file_path: str) -> str:
     except Exception:  # noqa: BLE001 - whatever Pillow makes of a broken file
         format_, pixels, frames = "", 0, 0
     if pixels > MAX_IMAGE_PIXELS:
-        return (
-            "This picture has too many pixels. LedFx takes as many as 4096 × 4096:"
-            " make it smaller."
+        return Message(
+            "picture_too_many_pixels",
+            "This picture has too many pixels. LedFx takes as many as {width} ×"
+            " {height}: make it smaller.",
+            width=4096,
+            height=MAX_IMAGE_PIXELS // 4096,
         )
     if format_ and format_ not in ALLOWED_PIL_FORMATS:
-        return f"LedFx doesn't take {format_} pictures. Save it as a PNG or JPEG."
+        return Message(
+            "picture_format_not_supported",
+            "LedFx doesn't take {format} pictures. Save it as a PNG or JPEG.",
+            format=format_,
+        )
     _, ending = os.path.splitext(file_path)
     endings = _ENDINGS.get(format_)
     if endings and ending.lower().lstrip(".") not in endings:
         name = "WebP" if format_ == "WEBP" else format_
-        return f"This is a {name} with the ending {ending}: rename it to .{endings[0]}."
-    if frames > 1:
-        return (
-            "This animation has too many frames, or too large ones: make it shorter or"
-            " smaller."
+        return Message(
+            "picture_ending_wrong",
+            "This is a {format} with the ending {ending}: rename it to {right_ending}.",
+            format=name,
+            ending=ending,
+            right_ending=f".{endings[0]}",
         )
-    return (
+    if frames > 1:
+        return Message(
+            "animation_too_large",
+            "This animation has too many frames, or too large ones: make it shorter or"
+            " smaller.",
+        )
+    return Message(
+        "picture_not_readable",
         "LedFx can't read this file as a picture. It is damaged, or another kind of"
-        " file."
+        " file.",
     )
 
 
@@ -602,20 +630,31 @@ def _check_new_name(relative_path: str) -> None:
     """Raise Invalid for a path that would not come back as it was given, on this
     system or on one that the folder is copied to."""
     if "\0" in relative_path:
-        raise Invalid("A NUL character is not allowed in a path", loc=("body", "path"))
+        raise Invalid(
+            Message("picture_path_has_nul", "A NUL character is not allowed in a path"),
+            loc=("body", "path"),
+        )
     if "://" in relative_path:
         return  # an address, which resolve_safe_asset_path() refuses
     names = listed_path(relative_path).split("/")
     if names[-1].startswith(STAGED_PREFIX):
         raise Invalid(
-            f"Names that start with {STAGED_PREFIX} are for LedFx's own files",
+            Message(
+                "picture_name_reserved",
+                "Names that start with {start} are for LedFx's own files",
+                start=STAGED_PREFIX,
+            ),
             loc=("body", "path"),
         )
     for name in names:
         if name not in (".", "..") and _OTHER_NAME_ON_WINDOWS.fullmatch(name):
             raise Invalid(
-                f"This name is not allowed, for it means something else to Windows:"
-                f" {name}",
+                Message(
+                    "picture_name_not_for_windows",
+                    "This name is not allowed, for it means something else to Windows:"
+                    " {name}",
+                    name=name,
+                ),
                 loc=("body", "path"),
             )
 
@@ -644,12 +683,20 @@ def stage_asset(
             config_dir, relative_path, create_dirs=True
         )
     if not is_valid or absolute_path is None:
-        raise Invalid(error or "Invalid path", loc=("body", "path"))
+        raise Invalid(
+            _PATH_NOT_ALLOWED,
+            loc=("body", "path"),
+            with_ids=error or "Invalid path",
+        )
     check_picture_name(absolute_path, loc=("body", "path"))
     is_valid, error = validate_asset_size(data, max_size)
     if not is_valid:
         raise Invalid(
-            f"This picture is larger than {max_size // 1024**2} MB.",
+            Message(
+                "picture_file_too_large",
+                "This picture is larger than {most_mb} MB.",
+                most_mb=max_size // 1024**2,
+            ),
             loc=("body", "file"),
             with_ids=error,
         )
@@ -766,7 +813,10 @@ def store_asset(
         if e.errno not in _NO_FILE_NAME:
             raise
         raise Invalid(
-            "LedFx can't store a picture with this name: give it another one.",
+            Message(
+                "picture_name_not_storable",
+                "LedFx can't store a picture with this name: give it another one.",
+            ),
             loc=("body", "path"),
             with_ids=f"Write failed: {e.strerror}",
         ) from e
@@ -1167,7 +1217,7 @@ def _find_file(kind: str, root: str, relative_path: str) -> str:
         directory_name="assets" if kind == "Asset" else "built-in assets",
     )
     if not is_valid or absolute_path is None:
-        raise Invalid(error or "Invalid path")
+        raise Invalid(_PATH_NOT_ALLOWED, with_ids=error or "Invalid path")
     if not os.path.exists(absolute_path):
         raise NotFound(kind, relative_path)
     if not os.path.isfile(absolute_path):
@@ -1200,7 +1250,10 @@ class Assets:
         that plays, too: LedFx replaces and deletes what is there."""
         if is_now_playing_cover(path):
             raise Invalid(
-                "This path is for the cover of the track that plays",
+                Message(
+                    "picture_path_reserved",
+                    "This path is for the cover of the track that plays",
+                ),
                 loc=("body", "path"),
             )
         stored = await self._ledfx.asset_work.decode(  # it may have to turn a photo

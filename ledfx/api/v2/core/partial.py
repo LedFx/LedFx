@@ -24,6 +24,7 @@ from ledfx.api.v2.core.problem import (
 )
 from ledfx.api.v2.core.stored import validate_stored
 from ledfx.configuration.fields import RUNTIME_CONTEXT
+from ledfx.messages import Message
 
 M = TypeVar("M", bound=BaseModel)
 
@@ -54,7 +55,13 @@ class PatchValidationError(ProblemError):
             )
         else:
             super().__init__(
-                409, "conflict", f"Stored field {stored_field!r} is invalid"
+                409,
+                "conflict",
+                Message(
+                    "stored_setting_not_valid",
+                    "Stored field '{setting}' is invalid",
+                    setting=str(stored_field),
+                ),
             )
 
 

@@ -17,7 +17,8 @@ from collections.abc import Iterable, Mapping
 
 from typing_extensions import override
 
-from ledfx.errors import InUse, Invalid, for_people
+from ledfx.errors import InUse, Invalid
+from ledfx.messages import Sentence
 
 # Where a clash is reported: the name inside a config object (virtuals,
 # devices), or at the top of the request body (scenes, playlists).
@@ -92,11 +93,56 @@ def keeps_its_name(stored_name: str, name: str) -> bool:
     return not is_blank(name) and is_same_name(stored_name, name)
 
 
+# By kind.
+_NAME_MISSING = {
+    "color": Sentence("color_name_missing", "A color needs a name"),
+    "device": Sentence("device_name_missing", "A device needs a name"),
+    "effect": Sentence("effect_name_missing", "An effect needs a name"),
+    "gradient": Sentence("gradient_name_missing", "A gradient needs a name"),
+    "hub": Sentence("hub_name_missing", "A bridge or server needs a name"),
+    "integration": Sentence("integration_name_missing", "An integration needs a name"),
+    "playlist": Sentence("playlist_name_missing", "A playlist needs a name"),
+    "preset": Sentence("preset_name_missing", "A preset needs a name"),
+    "scene": Sentence("scene_name_missing", "A scene needs a name"),
+    "Sendspin server": Sentence(
+        "sendspin_server_name_missing", "A Sendspin server needs a name"
+    ),
+    "Snapcast server": Sentence(
+        "snapcast_server_name_missing", "A Snapcast server needs a name"
+    ),
+    "venue": Sentence("pads_name_missing", "A set of pads needs a name"),
+    "virtual": Sentence("light_name_missing", "A light needs a name"),
+}
+_NAME_TAKEN = {
+    "color": Sentence("color_name_taken", 'A color called "{name}" already exists'),
+    "device": Sentence("device_name_taken", 'A device called "{name}" already exists'),
+    "effect": Sentence("effect_name_taken", 'An effect called "{name}" already exists'),
+    "gradient": Sentence(
+        "gradient_name_taken", 'A gradient called "{name}" already exists'
+    ),
+    "hub": Sentence(
+        "hub_name_taken", 'A bridge or server called "{name}" already exists'
+    ),
+    "integration": Sentence(
+        "integration_name_taken", 'An integration called "{name}" already exists'
+    ),
+    "playlist": Sentence(
+        "playlist_name_taken", 'A playlist called "{name}" already exists'
+    ),
+    "preset": Sentence("preset_name_taken", 'A preset called "{name}" already exists'),
+    "scene": Sentence("scene_name_taken", 'A scene called "{name}" already exists'),
+    "venue": Sentence(
+        "pads_name_taken", 'A set of pads called "{name}" already exists'
+    ),
+    "virtual": Sentence("light_name_taken", 'A light called "{name}" already exists'),
+}
+
+
 def ensure_named(kind: str, name: str, *, loc: tuple[str | int, ...]) -> None:
     """Raise Invalid, at loc, when the name of a {kind} is blank."""
     if is_blank(name):
         raise Invalid(
-            f"{_with_article(for_people(kind))} needs a name",
+            _NAME_MISSING[kind](),
             loc=loc,
             with_ids=f"{_with_article(kind)} needs a name",
         )
@@ -149,7 +195,7 @@ class NameInUse(InUse):
         loc: tuple[str | int, ...] = NAME_IN_CONFIG,
     ) -> None:
         super().__init__(
-            f'{_with_article(for_people(kind))} called "{holder_name}" already exists',
+            _NAME_TAKEN[kind](name=holder_name),
             kind,
             holder_id,
             loc=loc,

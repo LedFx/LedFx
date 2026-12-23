@@ -41,6 +41,7 @@ from ledfx.consts import LEDFX_ASSETS_PATH
 from ledfx.errors import Invalid, LedFxError, NotReady, RefusedConfig
 from ledfx.libraries.cache import ImageCache
 from ledfx.loop_thread import assert_loop_thread
+from ledfx.messages import Message, Told
 from ledfx.names import stored_name_and_id
 from ledfx.utilities.security_utils import (
     DOWNLOAD_TIMEOUT,
@@ -343,7 +344,11 @@ class WLED:
 
         if "brand" not in wled_config:
             raise RefusedConfig(
-                f"WLED {self.ip_address}: Device is not WLED compatible",
+                Message(
+                    "device_not_wled",
+                    "WLED {address}: Device is not WLED compatible",
+                    address=self.ip_address,
+                ),
                 setting="ip_address",
             )
 
@@ -510,18 +515,29 @@ def generate_title(id):
 GAP = "gap"
 
 
+START_AFTER_END = Message("range_start_after_end", "start must not be after end")
+
+
 def pixel_range_problem(
     pixel_count: int, start: int, end: int
-) -> tuple[str, str] | None:
+) -> tuple[str, Told] | None:
     """What is wrong with a range (inclusive) of a device's pixels: (field,
     reason), or None."""
     last = pixel_count - 1
     if start > end:
-        return "start", "start must not be after end"
+        return "start", START_AFTER_END
     if start < 0 or start > last:
-        return "start", f"start must be within the device's pixels 0..{last}"
+        return "start", Message(
+            "range_start_outside_device",
+            "start must be within the device's pixels 0..{last}",
+            last=last,
+        )
     if end > last:
-        return "end", f"end must be within the device's pixels 0..{last}"
+        return "end", Message(
+            "range_end_outside_device",
+            "end must be within the device's pixels 0..{last}",
+            last=last,
+        )
     return None
 
 

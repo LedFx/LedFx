@@ -1,23 +1,49 @@
 """Shared fixtures for the v2 API tests."""
 
-from collections.abc import AsyncIterator, Awaitable, Callable
+import traceback
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
+from pathlib import Path
 from unittest.mock import MagicMock
 
 import pytest
 from aiohttp import web
 from aiohttp.test_utils import TestClient, TestServer
+from pydantic_core import ErrorDetails
 
 from ledfx.api.origin_policy import origin_middleware
 from ledfx.api.v2 import mount_v2
+from ledfx.api.v2.core import problem
 from ledfx.api.v2.core import router as router_module
 from ledfx.api.v2.core.binding import LEDFX_KEY, bind
 from ledfx.api.v2.core.problem import problem_for, problem_response
 from ledfx.api.v2.core.router import Router
+from ledfx.errors import FieldError, field_error
+from tests.test_utilities.boundary_scan import SRC_DIR
 from tests.test_utilities.fake_ledfx import fake_ledfx
 
 Client = TestClient[web.Request, web.Application]
 ServeRoutes = Callable[[Router], Awaitable[Client]]
 ServeCore = Callable[[MagicMock], Awaitable[Client]]
+
+
+@pytest.fixture(autouse=True)
+def every_type_says_what_is_wrong(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    """A ValueError of one of LedFx's validators needs a key (BadValue): it is the
+    type of the error, which clients may go by. Of value_error they learn nothing."""
+    without_key: list[str] = []
+
+    def noted(error: ErrorDetails) -> FieldError:
+        found = field_error(error)
+        raised = error.get("ctx", {}).get("error")
+        if found.type == "value_error" and isinstance(raised, ValueError):
+            place = traceback.extract_tb(raised.__traceback__)[-1]
+            if Path(place.filename).is_relative_to(SRC_DIR):
+                without_key.append(f"{place.filename}:{place.lineno}: {raised}")
+        return found
+
+    monkeypatch.setattr(problem, "field_error", noted)
+    yield
+    assert not without_key
 
 
 @web.middleware

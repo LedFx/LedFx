@@ -24,6 +24,7 @@ from ledfx.api.v2.models.qlc import (
 from ledfx.effects import Effect
 from ledfx.errors import Conflict, InUse, Invalid, NotReady, ensure_writable
 from ledfx.integrations.qlc import QLC, StoredEvent
+from ledfx.messages import Message
 
 if TYPE_CHECKING:
     from ledfx.core import LedFxCore
@@ -75,12 +76,22 @@ def _check_filters(
     for index, chosen in enumerate(filters):
         if chosen.name not in choices:
             raise Invalid(
-                f"{event_type} has no filter {chosen.name}",
+                Message(
+                    "event_filter_unknown",
+                    "{event} has no filter {filter}",
+                    event=event_type,
+                    filter=chosen.name,
+                ),
                 loc=("body", "filters", index, "name"),
             )
         if chosen.value not in choices[chosen.name]:
             raise Invalid(
-                f"{chosen.name} can't be {chosen.value}",
+                Message(
+                    "event_filter_value_unknown",
+                    "{filter} can't be {value}",
+                    filter=chosen.name,
+                    value=chosen.value,
+                ),
                 loc=("body", "filters", index, "value"),
             )
 
@@ -100,11 +111,22 @@ async def _check_actions(qlc: QLC, values: list[WidgetValue]) -> None:
             continue
         possible = actions[value.widget_id]
         if value.action not in possible:
-            takes = " or ".join(possible) or "a value"
-            raise Invalid(
-                f"Widget {value.widget_id} takes {takes}, not {value.action}",
-                loc=("body", "values", index, "action"),
-            )
+            if possible:
+                refusal = Message(
+                    "widget_action_not_possible",
+                    "Widget {widget} can't do {action}. It takes: {actions}",
+                    widget=value.widget_id,
+                    action=value.action,
+                    actions=", ".join(possible),
+                )
+            else:
+                refusal = Message(
+                    "widget_takes_a_value",
+                    "Widget {widget} takes a value, not {action}",
+                    widget=value.widget_id,
+                    action=value.action,
+                )
+            raise Invalid(refusal, loc=("body", "values", index, "action"))
 
 
 def _filter_of(filters: Sequence[ListenerFilter | ShownFilter]) -> dict[str, object]:

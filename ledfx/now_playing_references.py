@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Literal
 from ledfx.configuration.fields import VirtualIdStr
 from ledfx.configuration.models import NowPlayingConfig
 from ledfx.errors import Invalid, UnknownId
+from ledfx.messages import Message
 
 if TYPE_CHECKING:
     from ledfx.core import LedFxCore
@@ -45,7 +46,12 @@ def ensure_references_exist(
         and ledfx.presets.resolve(TRACK_TEXT_EFFECT_TYPE, preset) is None
     ):
         raise Invalid(
-            f"{TRACK_TEXT_EFFECT_TYPE} has no preset {preset!r}",
+            Message(
+                "effect_preset_unknown",
+                "{effect_type} has no preset '{preset}'",
+                effect_type=TRACK_TEXT_EFFECT_TYPE,
+                preset=preset,
+            ),
             loc=(*loc, "track_text", "preset_id"),
         )
 

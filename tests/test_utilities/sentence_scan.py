@@ -326,11 +326,18 @@ class _Finder(ast.NodeVisitor):
             case func:
                 name = last_name(func) or ""
                 takes = self._index.of_class(name) or self._index.of_function(name)
-        return takes, "refusal" if self._index.is_error(name) else "reason"
+        if not self._index.is_error(name):
+            return takes, "reason"
+        # At a field, the key is the error's type, which must never change.
+        at_a_field = name == "RefusedConfig" or any(
+            keyword.arg == "loc" for keyword in node.keywords
+        )
+        return takes, "field" if at_a_field else "refusal"
 
 
 def plain_sentences(source: str, index: Index | None = None) -> Counter[str]:
-    """How many plain sentences source has: refusals, and other reasons."""
+    """How many plain sentences source has: refusals of a field and others, and
+    other reasons."""
     tree = ast.parse(source)
     finder = _Finder(index or Index({"": tree}), tree)
     finder.visit(tree)
@@ -363,6 +370,30 @@ def scan() -> dict[str, int]:
     }
 
 
+def custom_errors(source: str) -> Iterator[tuple[str, str]]:
+    """The type and the sentence of every PydanticCustomError(...) that has both
+    written out."""
+    for node in ast.walk(ast.parse(source)):
+        if (
+            isinstance(node, ast.Call)
+            and last_name(node.func) == "PydanticCustomError"
+            and isinstance(node.args[0], ast.Constant)
+            and isinstance(node.args[1], ast.Constant)
+        ):
+            yield str(node.args[0].value), str(node.args[1].value)
+
+
+def _makes_a_sentence(maker: ast.expr, imported: set[str]) -> bool:
+    """Whether it is Message or Sentence: by its name, or as messages.Message
+    where another class has that name."""
+    match maker:
+        case ast.Name(id="Message" | "Sentence" as name):
+            return name in imported
+        case ast.Attribute(value=ast.Name(id="messages"), attr="Message" | "Sentence"):
+            return True
+    return False
+
+
 def keyed_sentences(source: str, path: str = "") -> Iterator[Keyed]:
     """Every Message(...) and Sentence(...) in source. Raises ValueError for one
     whose key or English is not written out."""
@@ -374,9 +405,7 @@ def keyed_sentences(source: str, path: str = "") -> Iterator[Keyed]:
         for alias in node.names
     }
     for node in ast.walk(tree):
-        if not isinstance(node, ast.Call) or last_name(node.func) not in (
-            imported & {"Message", "Sentence"}
-        ):
+        if not isinstance(node, ast.Call) or not _makes_a_sentence(node.func, imported):
             continue
         where = f"{path}:{node.lineno}"
         match node.args:

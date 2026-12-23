@@ -53,7 +53,7 @@ from ledfx.events import (
     ResourceChangedEvent,
 )
 from ledfx.loop_thread import assert_loop_thread, call_on_loop, off_the_loop
-from ledfx.messages import Told
+from ledfx.messages import Message, Told
 from ledfx.pipewire_watch import PipeWireWatch, pipewire_socket
 from ledfx.sound_watch import SoundWatch
 
@@ -381,7 +381,14 @@ class AudioService:
             isinstance(index, bool)
             or index not in AudioInputSource.valid_device_indexes()
         ):
-            raise Invalid(f"Invalid device index [{index}]", loc=loc)
+            raise Invalid(
+                Message(
+                    "audio_input_index_unknown",
+                    "Invalid device index [{index}]",
+                    index=index,
+                ),
+                loc=loc,
+            )
 
     def _store_audio_config(self, audio: AudioConfig) -> Mapping[str, object]:
         """Make audio the shared audio config, and return it to hand to the

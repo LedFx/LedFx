@@ -18,7 +18,7 @@ from pydantic import (
     ValidationError,
     model_validator,
 )
-from pydantic_core import InitErrorDetails, PydanticCustomError
+from pydantic_core import InitErrorDetails
 
 from ledfx.api.v2.core.message import WHICH_SENTENCE, MessageKey, message_key
 from ledfx.api.v2.models.ids import (
@@ -40,11 +40,13 @@ from ledfx.api.v2.models.plugins import (
 )
 from ledfx.color import validate_color
 from ledfx.configuration.fields import PaletteSetting
+from ledfx.configuration.models import LOWEST_FREQUENCY_TOO_HIGH, ROTATE_WITHOUT_ROWS
 from ledfx.configuration.models import VirtualConfig as StoredVirtualConfig
 from ledfx.configuration.schema import V1_ONLY_SETTINGS
-from ledfx.errors import Conflict
+from ledfx.errors import Conflict, as_pydantic
 from ledfx.ids import IdKind
-from ledfx.messages import Told
+from ledfx.messages import BadValue, Message, Told
+from ledfx.utils import START_AFTER_END
 
 if TYPE_CHECKING:
     from ledfx.drafts import Draft
@@ -90,23 +92,21 @@ else:
                     (
                         "frequency_min",
                         self.frequency_min,
-                        "The lowest frequency must be below the highest",
+                        LOWEST_FREQUENCY_TOO_HIGH,
                     )
                 )
             if self.rotate != 0 and self.rows <= 1:
-                problems.append(
-                    ("rotate", self.rotate, "rotate needs more than one row")
-                )
+                problems.append(("rotate", self.rotate, ROTATE_WITHOUT_ROWS))
             if problems:
                 raise ValidationError.from_exception_data(
                     "VirtualConfig",
                     [
                         InitErrorDetails(
-                            type=PydanticCustomError("validation", msg),
+                            type=as_pydantic(told),
                             loc=(field,),
                             input=value,
                         )
-                        for field, value, msg in problems
+                        for field, value, told in problems
                     ],
                 )
             return self
@@ -155,7 +155,7 @@ def start_after_end(model: str, start: int) -> ValidationError:
         model,
         [
             InitErrorDetails(
-                type=PydanticCustomError("inconsistent", "start must not be after end"),
+                type=as_pydantic(START_AFTER_END),
                 loc=("start",),
                 input=start,
             )
@@ -532,7 +532,13 @@ class ApplyConfig(BaseModel):
     @model_validator(mode="after")
     def _one_setting(self) -> Self:
         if all(getattr(self, name) is None for name in _GLOBAL_SETTINGS):
-            raise ValueError(f"Give at least one of {', '.join(_GLOBAL_SETTINGS)}")
+            raise BadValue(
+                Message(
+                    "light_settings_missing",
+                    "Give at least one of {settings}",
+                    settings=", ".join(_GLOBAL_SETTINGS),
+                )
+            )
         return self
 
 

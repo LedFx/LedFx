@@ -37,6 +37,8 @@ from ledfx.configuration.fields import (
     register_enum_source,
 )
 from ledfx.configuration.models import (
+    LOWEST_FREQUENCY_TOO_HIGH,
+    ROTATE_WITHOUT_ROWS,
     ApplyConfigResult,
     DeviceEntry,
     DevicePart,
@@ -69,9 +71,11 @@ from ledfx.errors import (
     Conflict,
     Invalid,
     NotFound,
+    RefusedSetting,
     UnknownId,
     ensure_writable,
-    reason_for_people,
+    told_in,
+    unknown_type,
 )
 from ledfx.events import (
     DeviceGeometryChangedEvent,
@@ -90,7 +94,7 @@ from ledfx.events import (
 from ledfx.ids import IdKind, is_id, new_id
 from ledfx.keep_sending import Repeater
 from ledfx.loop_thread import assert_loop_thread, call_on_loop
-from ledfx.messages import Told
+from ledfx.messages import Message, Told
 from ledfx.names import (
     NAME_IN_BODY,
     NAME_IN_CONFIG,
@@ -109,6 +113,7 @@ from ledfx.temporary_effects import (
 from ledfx.transitions import Transitions
 from ledfx.utils import (
     GAP,
+    START_AFTER_END,
     Teleplot,
     fps_to_sleep_interval,
     get_icon_name,
@@ -212,16 +217,13 @@ def stale_stored(err: ValidationError) -> Conflict:
     """A stored effect config that no longer validates: the stored field is the
     problem, not the request."""
     loc = ("config", *err.errors()[0]["loc"])
-    return Conflict(f"Stored field '{'.'.join(map(str, loc))}' is invalid", loc=loc)
-
-
-def _invalid_config(err: ValidationError) -> Invalid:
-    """The first problem of a config that failed its type's model, as Invalid."""
-    first = err.errors()[0]
-    return Invalid(
-        reason_for_people(first),
-        loc=("body", "config", *first["loc"]),
-        with_ids=first["msg"],
+    return Conflict(
+        Message(
+            "stored_setting_not_valid",
+            "Stored field '{setting}' is invalid",
+            setting=".".join(map(str, loc)),
+        ),
+        loc=loc,
     )
 
 
@@ -3757,9 +3759,7 @@ class VirtualManager:
             # Blame rows when only rows changed (the rotate was stored).
             stored = current is not None and config.rotate == current.rotate
             field = "rows" if stored else "rotate"
-            raise Invalid(
-                "rotate needs more than one row", loc=("body", "config", field)
-            )
+            raise Invalid(ROTATE_WITHOUT_ROWS, loc=("body", "config", field))
 
     def _check_frequency(
         self, config: VirtualConfig, current: VirtualConfig | None
@@ -3772,7 +3772,7 @@ class VirtualManager:
             != (current.frequency_min, current.frequency_max)
         ) and config.frequency_min >= config.frequency_max:
             raise Invalid(
-                "The lowest frequency must be below the highest",
+                LOWEST_FREQUENCY_TOO_HIGH,
                 loc=("body", "config", "frequency_min"),
                 with_ids="frequency_min must be below frequency_max",
             )
@@ -3819,15 +3819,16 @@ class VirtualManager:
             if is_gap(segment.device_id):
                 gap_pixels += segment.end - segment.start + 1
                 if segment.start > segment.end:
-                    problem = Invalid(
-                        "start must not be after end", loc=(*loc, "start")
-                    )
+                    problem = Invalid(START_AFTER_END, loc=(*loc, "start"))
                 elif gap_pixels > MAX_GAP_PIXELS:
-                    limit = f"gaps take at most {MAX_GAP_PIXELS} pixels"
                     raise Invalid(
-                        f"a light's {limit}",
+                        Message(
+                            "gaps_too_long",
+                            "a light's gaps take at most {most} pixels",
+                            most=MAX_GAP_PIXELS,
+                        ),
                         loc=(*loc, "end"),
-                        with_ids=f"a virtual's {limit}",
+                        with_ids=f"a virtual's gaps take at most {MAX_GAP_PIXELS} pixels",
                     )
             if problem is not None:
                 raise problem
@@ -3841,7 +3842,7 @@ class VirtualManager:
                 # update_segments validates first and restores on a failure.
                 virtual.update_segments(segments)
         except ValueError as err:
-            raise Invalid(str(err), loc=("body", "segments")) from err
+            raise Invalid(told_in(err), loc=("body", "segments")) from err
         entry = virtual.entry
         if entry is not None:
             entry.segments = virtual.segments
@@ -4051,7 +4052,7 @@ class VirtualManager:
             try:
                 merged = effect.stored_config.with_values(**patch.as_dict())
             except ValidationError as err:
-                raise _invalid_config(err) from err
+                raise RefusedSetting(err.errors()[0]) from err
             self._start_effect(
                 virtual, self._create_effect(effect.type, merged), keep_active=True
             )
@@ -4059,9 +4060,9 @@ class VirtualManager:
             try:
                 effect.update_config(patch.as_dict())
             except ValidationError as err:
-                raise _invalid_config(err) from err
+                raise RefusedSetting(err.errors()[0]) from err
             except (ValueError, RuntimeError) as err:
-                raise Invalid(str(err), loc=("body", "config")) from err
+                raise Invalid(told_in(err), loc=("body", "config")) from err
             if self._temporary_effects.is_running(virtual):
                 virtual.remember_settings(effect)
             else:
@@ -4097,7 +4098,7 @@ class VirtualManager:
 
     def _ensure_type(self, type_id: str) -> None:
         if not self._ledfx.effects.knows(type_id):
-            raise Invalid(f"Unknown effect type: {type_id}", loc=("body", "type"))
+            raise Invalid(unknown_type("effect", type_id), loc=("body", "type"))
 
     def _defaults(self, type_id: str) -> PluginConfig:
         return self._ledfx.effects.validate_config(type_id, {})
@@ -4118,7 +4119,7 @@ class VirtualManager:
         try:
             self._ledfx.effects.validate_config(type_id, config.as_dict())
         except ValidationError as err:
-            raise _invalid_config(err) from err
+            raise RefusedSetting(err.errors()[0]) from err
 
     def _create_effect(self, type_id: str, config: PluginConfig) -> Effect:
         try:
@@ -4126,7 +4127,7 @@ class VirtualManager:
                 ledfx=self._ledfx, type=type_id, config=config
             )
         except ValidationError as err:
-            raise _invalid_config(err) from err
+            raise RefusedSetting(err.errors()[0]) from err
 
     def clear_effect(self, virtual_id: VirtualIdStr, *, store: bool = True) -> Virtual:
         """Stop the running effect (it stays in the history)."""
@@ -4611,7 +4612,7 @@ class VirtualManager:
                     )
                 )
             except ValueError as err:
-                raise Invalid(str(err), loc=("body", "gradient")) from err
+                raise Invalid(told_in(err), loc=("body", "gradient")) from err
             if saved is not None:
                 changes["gradient"] = saved.id
         result = _apply_to_running_effects(
@@ -4725,7 +4726,7 @@ class VirtualManager:
         try:
             rgb = parse_color(validate_color(color))
         except ValueError as err:
-            raise Invalid(str(err), loc=("body", "color")) from err
+            raise Invalid(told_in(err), loc=("body", "color")) from err
         self.ask_for_light()
         if target is not None:
             target.force_frame(rgb)

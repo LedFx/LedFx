@@ -30,7 +30,7 @@ from ledfx.color import (
 from ledfx.configuration.fields import EnumSource, LiveIds, palette_settings
 from ledfx.configuration.models import SavedColor, SavedGradient
 from ledfx.configuration.plugin import PluginConfig
-from ledfx.errors import Conflict, InUse, Invalid, NotFound
+from ledfx.errors import Conflict, InUse, Invalid, NotFound, told_in
 from ledfx.events import ColorsUpdatedEvent, Resource, ResourceChangedEvent
 from ledfx.ids import IdKind, new_id
 from ledfx.loop_thread import assert_loop_thread
@@ -209,7 +209,7 @@ class PaletteEntries(ABC, Generic[Saved]):
         try:
             return self._checked(value)
         except ValueError as err:
-            raise Invalid(str(err), loc=("body", "value")) from err
+            raise Invalid(told_in(err), loc=("body", "value")) from err
 
     def _add(self, name: str, value: str) -> PaletteEntry:
         entry_id = new_id(self.id_kind, self.ids())

@@ -5,6 +5,7 @@ import time
 from typing import ClassVar
 
 from ledfx.errors import Invalid, LedFxError
+from ledfx.messages import Message
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -35,7 +36,9 @@ class ClientLog:
         line = "".join(char for char in text.strip() if 32 <= ord(char) < 127)
         line = line[:MAX_LINE_LENGTH]
         if not line:
-            raise Invalid("Text must contain ASCII characters.")
+            raise Invalid(
+                Message("log_text_not_ascii", "Text must contain ASCII characters.")
+            )
         now = time.monotonic()
         self._last_line_at = {
             other: at
