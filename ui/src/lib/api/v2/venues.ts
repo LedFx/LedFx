@@ -13,6 +13,8 @@ export interface Venue extends Grid {
 	lights: VirtualId[];
 	/** The pad that is on, counted from 0. */
 	pressed: number | null;
+	/** Those that don't show it. */
+	notShownOn: { light: VirtualId; reason: components['schemas']['PadNotShown'] }[];
 	/** A lighting desk has a say in it, and doesn't while it is paused. */
 	desk: { isPaused: boolean } | undefined;
 }
@@ -22,7 +24,16 @@ const at = (id: VenueId) => ({ params: { path: { pad_set_id: id } } });
 export async function getVenues(): Promise<Venue[]> {
 	const venues = await answer(v2.GET('/api/v2/pad-sets'));
 	return venues.map(
-		({ id, name, virtual_ids, grid: { rows, columns, pads }, active_pad, dmx_mapped, dmx_paused }) => ({
+		({
+			id,
+			name,
+			virtual_ids,
+			grid: { rows, columns, pads },
+			active_pad,
+			pad_not_shown_on,
+			dmx_mapped,
+			dmx_paused
+		}) => ({
 		id: id as VenueId,
 		name,
 		lights: virtual_ids as VirtualId[],
@@ -30,6 +41,10 @@ export async function getVenues(): Promise<Venue[]> {
 		columns,
 		pads: pads.map(({ color, gradient }) => (color ?? gradient)!), // always one of them
 		pressed: active_pad,
+		notShownOn: pad_not_shown_on.map(({ virtual_id, reason }) => ({
+			light: virtual_id as VirtualId,
+			reason
+		})),
 		desk: dmx_mapped ? { isPaused: dmx_paused } : undefined
 	})
 	);
