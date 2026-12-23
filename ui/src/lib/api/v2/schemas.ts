@@ -17,6 +17,10 @@ interface PluginType extends SettingsSchema {
 }
 export interface EffectType extends PluginType {
 	category: string;
+	/** What it shows, and what in the music it follows. Not of a saved one. */
+	summary: string | null;
+	/** What else people may look for when they want it. */
+	searchWords: string[];
 }
 export interface DeviceType extends PluginType {
 	/** LedFx can search for them. */
@@ -126,7 +130,11 @@ type Schema = Answer[
 ];
 type Kind = Schema['kind'];
 
-const effectTypeOf = ({ type, ...rest }: Answer['EffectSchema']) => ({ id: type, ...rest });
+const effectTypeOf = ({ type, search_words, ...rest }: Answer['EffectSchema']): EffectType => ({
+	id: type,
+	...rest,
+	searchWords: search_words
+});
 
 /** One type of effect. None when there is no such effect (any more). */
 export async function getEffectType(type: string) {

@@ -184,8 +184,8 @@ test('with many pictures, a search doesn’t hide what was added, nor stay unsee
 	await page.getByRole('button', { name: /^Picture/ }).click();
 	const dialog = page.getByRole('dialog', { name: 'Choose a picture' });
 	const search = dialog.getByRole('searchbox');
-	await search.fill('Star 7');
-	await expect(dialog.getByRole('region').getByRole('button')).toHaveText(['Star 7']);
+	await search.fill('Star 17');
+	await expect(dialog.getByRole('region').getByRole('button')).toHaveText(['Star 17']);
 	const add = (name: string) =>
 		page.getByLabel('Picture file').setInputFiles({ name, mimeType: 'image/gif', buffer: pixel });
 	await add('moon.gif');

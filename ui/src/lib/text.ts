@@ -26,9 +26,14 @@ export function freeName(name: string, taken: readonly string[]): string {
 	return free;
 }
 
-/** Whether a search finds something with these texts. */
-export const isFound = (search: string, ...texts: string[]) =>
-	texts.join(' ').toLowerCase().includes(search.trim().toLowerCase());
+/** Whether a search finds something with these texts: each of its words is in one of them. */
+export function isFound(search: string, ...texts: string[]): boolean {
+	const text = texts.join('\n').toLowerCase();
+	return search
+		.toLowerCase()
+		.split(/\s+/)
+		.every((word) => text.includes(word));
+}
 
 /** Why lights didn't get an effect or their part of a scene, in LedFx's words. */
 export const whyNot = (

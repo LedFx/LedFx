@@ -377,7 +377,7 @@ test('the colours of a picture that come after Cancel are let go', async ({ page
 	await expect(dialog).toBeHidden();
 	const answered = page.waitForResponse('**/api/v2/images/gradients?*');
 	answer();
-	await answered;
+	await (await answered).finished();
 	await make.click();
 	await expect(dialog.getByRole('slider')).toHaveCount(2); // red to blue, as at first
 });
