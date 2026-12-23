@@ -1415,7 +1415,7 @@
 	"split_light_about": "Each part becomes a new light, and this one stays. Two lights on the same LEDs can’t be on at once, so a part takes over once you give it an effect.",
 	"split_light_button": "Split into several lights",
 	"split_light_title": "Split “{name}” into several lights",
-	"split_lights_left": "{error}. Remove {names} by hand.",
+	"split_lights_left": "{error} Remove {names} by hand.",
 	"split_missing_device": "LedFx can’t make a light with a device that it doesn’t have. Bring the device back, or remove that part under “Where the LEDs are”.",
 	"split_picture_border": "Border between part {first} and part {second}",
 	"split_picture_devices": "Its devices, in order",

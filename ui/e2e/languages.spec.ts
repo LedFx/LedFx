@@ -69,8 +69,11 @@ test('somebody chooses a language, and every text of the page is in it', async (
 	};
 	page.on('response', async (response) => {
 		const isJson = response.headers()['content-type']?.includes('json');
-		if (response.url().includes('/api/v2/') && isJson)
-			remember(await response.json().catch(() => null));
+		if (!response.url().includes('/api/v2/') || !isJson) return;
+		const body = await response.json().catch(() => null);
+		// LedFx's own colours are translated, unlike its gradients.
+		const isColors = new URL(response.url()).pathname.endsWith('/colors');
+		remember(isColors && Array.isArray(body) ? body.filter(({ builtin }) => !builtin) : body);
 	});
 
 	await page.goto('/#/settings');

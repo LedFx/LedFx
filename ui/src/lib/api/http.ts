@@ -18,17 +18,26 @@ interface Answer<Data> {
 export const inPageLanguage = () =>
 	getLocale() === baseLocale ? undefined : { language: getLocale() };
 
+/** Every answer waits for the sentences, but no longer than this: rather English than nothing. */
+const PATIENCE_MS = 5000;
+
 let asked: Promise<Sentences> | undefined;
 /** LedFx's sentences in the language of the page. LedFx may not have it: then there are none. */
 function sentences(): Promise<Sentences> {
+	const without = (): Sentences => {
+		asked = undefined; // the next answer asks again
+		return {};
+	};
 	const params = { path: { language: getLocale() } };
-	asked ??= v2.GET('/api/v2/translations/{language}', { params }).then(
-		({ data }) => data?.messages ?? {},
-		() => {
-			asked = undefined; // no answer came: the next one asks again
-			return {};
-		}
-	);
+	asked ??= v2
+		.GET('/api/v2/translations/{language}', {
+			params,
+			signal: AbortSignal.timeout(PATIENCE_MS)
+		})
+		.then(
+			({ data, response }) => data?.messages ?? (response.status === 404 ? {} : without()),
+			without
+		);
 	return asked;
 }
 

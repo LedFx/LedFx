@@ -26,10 +26,10 @@ export async function getPalette(): Promise<Palette> {
 	return { colors: ownFirst(colors), gradients: ownFirst(gradients) };
 }
 
-/** LedFx's own colours have a name in each language. */
+/** LedFx's own colours have a name in each language, by their English one. */
 async function named(color: Entry): Promise<Entry> {
 	if (!color.builtin) return color;
-	const key = `color_name_${color.id.replace(/[^a-z0-9]+/g, '_')}`;
+	const key = `color_name_${color.name.replace(/[^a-z0-9]+/g, '_')}`;
 	return { ...color, name: (await textOf(key)) ?? color.name };
 }
 
