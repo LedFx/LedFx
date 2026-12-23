@@ -285,6 +285,48 @@ test('from an address, it opens without touching the light', async ({ page, requ
 	await expect(page.getByText('Shelf strip is dark: no layer shows.')).toBeVisible();
 });
 
+test('work that was not saved is there again after the browser threw the page away', async ({
+	page,
+	context,
+	request
+}) => {
+	const address = `/#/effect-editor/${SHELF}/${mine}`;
+	const widthOn = async (page: Page) => {
+		await page.getByRole('button', { name: 'Show the layers' }).click();
+		return page.getByRole('spinbutton', { name: 'Width' });
+	};
+	const back = (page: Page) => page.getByText('Your unsaved changes to “Mine” are back.');
+	await open(page);
+	const first = await widthOn(page);
+	await first.fill('0.2');
+	await first.press('Tab');
+	await expect(page.getByText('Not saved', { exact: true })).toBeVisible();
+	await page.close();
+	await saveElsewhere(request, 0.6);
+
+	const second = await context.newPage();
+	await second.goto(address);
+	await expect(back(second)).toBeVisible();
+	const width = await widthOn(second);
+	await expect(width).toHaveValue('0.2');
+	// The light waits until somebody asks, and the other version isn't lost without a word.
+	await expect(second.getByText('Not tried out on Shelf strip yet.')).toBeVisible();
+	await expect(second.getByText('“Mine” was changed elsewhere meanwhile.')).toBeVisible();
+	await undo(second).click();
+	await expect(width).toHaveValue('0.6');
+	await expect(second.getByText('Saved', { exact: true })).toBeVisible();
+
+	// Whoever leaves without saving means it.
+	await width.fill('0.3');
+	await width.press('Tab');
+	await second.getByRole('link', { name: 'Scenes' }).first().click();
+	await second.getByRole('button', { name: 'Leave' }).click();
+	await expect(second.getByRole('heading', { name: 'Scenes', level: 1 })).toBeVisible();
+	await second.goto(address);
+	await expect(await widthOn(second)).toHaveValue('0.6');
+	await expect(back(second)).toBeHidden();
+});
+
 test('what somebody else saved meanwhile is not lost without a word', async ({ page, request }) => {
 	await open(page);
 	await page.getByRole('button', { name: 'Show the layers' }).click();
