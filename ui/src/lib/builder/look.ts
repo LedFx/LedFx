@@ -383,11 +383,14 @@ export function openDial(look: Look, place: Place, saved?: Look): Look {
 	if (!node || hasDial(look, place)) return look;
 	const value = paramAt(layer, node, place.name);
 	const follows = value !== undefined && isFollow(value);
-	const before = (saved ? dialsOf(saved, place) : []).filter(
-		(dial) => !!dial.end === follows && !look.dials.some(({ id }) => id === dial.id)
+	const before = (saved?.dials ?? []).filter(
+		(dial) =>
+			dial.node === node && // another mask has another one
+			dial.param === place.name &&
+			!!dial.end === follows &&
+			!look.dials.some(({ id }) => id === dial.id)
 	);
-	if (before.length > 0)
-		return { ...look, dials: [...look.dials, ...before.map((dial) => ({ ...dial, node }))] };
+	if (before.length > 0) return { ...look, dials: [...look.dials, ...before] };
 	const dial: Dial = {
 		id: `dial_${newKey()}`,
 		node,

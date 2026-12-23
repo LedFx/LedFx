@@ -275,6 +275,11 @@ test('one that is opened again is the one that was saved', () => {
 	// Of a follow, a light sets another thing.
 	const following = openDial(follow(closed, width, 'bass', 0, 1), width, saved);
 	expect(following.dials[0]!.id).not.toBe(saved.dials[0]!.id);
+	// Nor of another mask.
+	const size = { key: waves.key, part: 'mask', name: 'size' } as const;
+	const masked = openDial(setMask(look, waves.key, newMask('shape')), size);
+	const other = setMask(masked, waves.key, newMask('noise'));
+	expect(openDial(other, size, masked).dials[0]!.id).not.toBe(masked.dials[0]!.id);
 	const taken = { ...closed, dials: [{ ...saved.dials[0]!, node: night.key }] };
 	expect(new Set(openDial(taken, width, saved).dials.map(({ id }) => id)).size).toBe(2);
 });
