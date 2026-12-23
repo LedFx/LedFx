@@ -3815,7 +3815,7 @@ export interface components {
             device_id: string;
             /**
              * Lit by ledfx
-             * @description Whether a light of LedFx is on on it, whatever its state: its own effects don't show then
+             * @description Whether LedFx lights it, whatever its state: with a light that is on, or with a draft or a pad on one that is off. Its own effects don't show then
              */
             lit_by_ledfx: boolean;
             /** @description Which sentence reason is, for a client in another language. Null when there is none, or when it has no key yet: show the English */

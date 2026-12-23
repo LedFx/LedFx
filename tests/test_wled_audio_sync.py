@@ -607,18 +607,22 @@ async def test_it_says_when_ledfx_itself_lights_the_wled(
     await switch_on(core, send_to="chosen", device_ids=["shelf"])
     assert not (await until_state(core, "ready")).lit_by_ledfx
 
-    light = MagicMock(active=True)
+    light = MagicMock(runs=True)
+    light.config.preview_only = False
     light.name = "Kitchen"
     core.virtuals.on_device.side_effect = {"shelf": [light]}.get
     lit = told_of(core)
     assert (lit.state, lit.lit_by_ledfx) == ("lit_by_ledfx", True)
-    assert lit.reason.startswith('The light "Kitchen" is on in LedFx')
+    assert lit.reason.startswith('LedFx lights this WLED with "Kitchen"')
 
     # What is wrong comes first.
     shelf.set_audio(enabled=False, mode=2, port=port)
     assert (await until_state(core, "off")).lit_by_ledfx
 
-    light.active = False
+    light.config.preview_only = True  # it sends nothing to the WLED
+    assert not told_of(core).lit_by_ledfx
+    light.config.preview_only = False
+    light.runs = False
     assert not told_of(core).lit_by_ledfx
 
 

@@ -96,8 +96,9 @@ class ChosenWled(BaseModel):
     )
     message: MessageKey | None = Field(description=WHICH_SENTENCE.format("reason"))
     lit_by_ledfx: bool = Field(
-        description="Whether a light of LedFx is on on it, whatever its state: its own "
-        "effects don't show then"
+        description="Whether LedFx lights it, whatever its state: with a light that is "
+        "on, or with a draft or a pad on one that is off. Its own effects don't show "
+        "then"
     )
     changes: list[SettingChange] = Field(
         description="What POST …/devices/{device_id}/set-up would change in its "

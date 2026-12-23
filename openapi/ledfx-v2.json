@@ -1587,7 +1587,7 @@
             "type": "string"
           },
           "lit_by_ledfx": {
-            "description": "Whether a light of LedFx is on on it, whatever its state: its own effects don't show then",
+            "description": "Whether LedFx lights it, whatever its state: with a light that is on, or with a draft or a pad on one that is off. Its own effects don't show then",
             "title": "Lit by ledfx",
             "type": "boolean"
           },

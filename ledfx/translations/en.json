@@ -2118,7 +2118,7 @@
 	"wled_in_another_network": "This WLED takes settings only from a computer in its own network. To do it yourself, open Config, Usermods, AudioReactive in the WLED. Switch it on, set the sync mode to Receive and the sync port to {port}, save, and restart the WLED.",
 	"wled_is_another": "Another WLED answers at this address.",
 	"wled_led_count_not_usable": "The WLED at {address} reports no LEDs that LedFx can use. Try again once it has started.",
-	"wled_lit_by_light": "The light \"{light}\" is on in LedFx, so the own effects of this WLED don't show. They do once that light is off.",
+	"wled_lit_by_light": "LedFx lights this WLED with \"{light}\", so its own effects don't show. They do once LedFx no longer does.",
 	"wled_needs_restart": "The settings of this WLED are right, but it has not restarted since they changed. Switch it off and on again.",
 	"wled_not_answering": "This WLED does not answer.",
 	"wled_not_at_address": "What answers at this address is not a WLED.",

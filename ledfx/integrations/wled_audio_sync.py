@@ -306,8 +306,8 @@ _CANNOT_SEND = _Finding(
 )
 _LIT_BY_LEDFX = Sentence(
     "wled_lit_by_light",
-    'The light "{light}" is on in LedFx, so the own effects of this WLED don\'t show. '
-    "They do once that light is off.",
+    'LedFx lights this WLED with "{light}", so its own effects don\'t show. They do once '
+    "LedFx no longer does.",
 )
 
 
@@ -647,15 +647,16 @@ class WledAudioSync(Integration):
         return [self._shown(id, lights.get(id)) for id in self._chosen()]
 
     def lights_on(self) -> dict[DeviceIdStr, str]:
-        """The name of a light that is on, by the id of the chosen WLED that it is on.
-        That one doesn't show its own effects."""
+        """The name of a light with which LedFx lights a chosen WLED, by the id of the
+        WLED. That one doesn't show its own effects."""
         if self.config.send_to == "all":
             return {}
         return {
             device_id: virtual.name
             for device_id in self._chosen()
             for virtual in self._ledfx.virtuals.on_device(device_id)
-            if virtual.active
+            # A light that is off can show a draft or a pad. A preview sends nothing.
+            if virtual.runs and not virtual.config.preview_only
         }
 
     def _shown(self, device_id: DeviceIdStr, light: str | None) -> ChosenWled:
