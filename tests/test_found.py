@@ -135,6 +135,7 @@ async def core(
 ) -> AsyncIterator[MagicMock]:
     monkeypatch.setattr(found_module, "FIRST_SEARCH_AFTER_S", 0)
     monkeypatch.setattr(found_module, "MDNS_SEARCH_S", 0.01)
+    monkeypatch.setattr(found_module, "PAUSE_BETWEEN_QUESTIONS_S", 0)
     monkeypatch.setattr(lifx_discovery, "BROADCAST_SEARCH_S", 0.05)
     async with core_with_devices(monkeypatch) as core:
         core.found = FoundList(core)  # which hears of this core's events
@@ -696,7 +697,7 @@ def address_of(device: Device) -> object:
 async def followed(core: MagicMock) -> None:
     """Wait until LedFx has looked again for each light that moved."""
     await until(lambda: not core.found.state().searching)
-    await until(lambda: core.found._following is None or core.found._following.done())
+    await until(lambda: not core.found._following)
 
 
 @pytest.mark.parametrize(
@@ -1328,11 +1329,60 @@ async def test_an_address_that_somebody_gives_a_lifx_meanwhile_stays(
 
 
 async def test_a_stop_ends_the_second_look(core: MagicMock, looking: Device) -> None:
-    following = core.found._following
+    [following] = core.found._following.values()
     core.events.fire_event(LedFxShutdownEvent())
     await until(following.done)
     assert following.cancelled()
     assert address_of(looking) == "127.0.0.99"
+
+
+async def test_a_light_that_is_away_for_a_moment_is_asked_again_later(
+    core: MagicMock,
+    network: Network,
+    lost: Callable[..., Device],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The operating system refuses a question at once after one without an answer."""
+    device = lost()
+    is_back = asyncio.Event()
+
+    async def get_config(wled: WLED) -> dict[str, object]:
+        if not is_back.is_set():
+            asyncio.get_running_loop().call_later(0.05, is_back.set)
+            raise WLEDNoAnswer("no route to host")
+        return {"mac": "AABBCCDDEEFF"}
+
+    monkeypatch.setattr(WLED, "get_config", get_config)
+    monkeypatch.setattr(found_module, "PAUSE_BETWEEN_QUESTIONS_S", 0.1)
+    network.mdns.appear(KITCHEN)
+    core.found.start()
+    await until(lambda: core.found._looked_for)
+    await followed(core)
+    assert address_of(device) == "127.0.0.99"
+
+
+async def test_the_pause_holds_up_neither_another_light_nor_the_stop(
+    core: MagicMock,
+    network: Network,
+    macs: dict[str, str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    kitchen = stored_wled(core, "kitchen", "127.0.0.98", "aabbccddeeff")
+    hall = stored_wled(core, "hall", "127.0.0.99", "0011223344aa")
+    macs["127.0.0.99"] = "0000000000AA"  # who has Hall's old address answers at once
+    monkeypatch.setattr(found_module, "PAUSE_BETWEEN_QUESTIONS_S", 60)
+    network.mdns.services = {KITCHEN.name: KITCHEN, HALL.name: HALL}
+    core.devices.create_from_config(core.config.devices)
+    core.found.start()
+    await until(lambda: hall.config["ip_address"] == "127.0.0.3")
+    [waiting] = core.found._following.values()
+    # Not a second time while it waits, also not after another search.
+    await core.found._search()
+    assert list(core.found._following.values()) == [waiting]
+    core.events.fire_event(LedFxShutdownEvent())
+    await until(waiting.done)
+    assert waiting.cancelled()
+    assert kitchen.config["ip_address"] == "127.0.0.98"
 
 
 async def test_a_network_that_goes_meanwhile_is_no_fault(

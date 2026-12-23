@@ -54,6 +54,8 @@ LOOK_AT_NETWORKS_EVERY_S = 60.0
 MDNS_SEARCH_S = 3.0
 # How often a light's old address is asked before LedFx takes the new one.
 QUESTIONS_TO_OLD_ADDRESS = 3
+# Between them: the light may be starting, or out of reach for a moment.
+PAUSE_BETWEEN_QUESTIONS_S = 5.0
 # After so many searches in a row that it didn't answer, it leaves the list.
 SEARCHES_UNTIL_GONE = 3
 # Anybody on the network can announce things, as many and as long as they like.
@@ -136,8 +138,8 @@ class FoundList:
         self._answered: dict[str, set[str]] = {}
         # One search at a time: they share _answered.
         self._search_lock = asyncio.Lock()
-        # The search for lights that got another address.
-        self._following: asyncio.Task[None] | None = None
+        # The looks that run for lights that got another address, by key.
+        self._following: dict[str, asyncio.Task[None]] = {}
         # Those it has looked for since the last search of all.
         self._looked_for: set[str] = set()
         # The lights that then answered only at another address than LedFx has.
@@ -353,10 +355,7 @@ class FoundList:
         if self._listening is not None:
             self._listening.cancel()
             self._listening = None
-        if self._following is not None:
-            self._following.cancel()
-            self._following = None
-        for task in self._reading:
+        for task in (*self._following.values(), *self._reading):
             task.cancel()
         self._searching = False
 
@@ -550,43 +549,43 @@ class FoundList:
     def _follow_lights(self) -> None:
         """Look again for each light that turned up at another address than LedFx
         has for it, and give its device the new one."""
-        if self._listening is None or self._next_to_look_for() is None:
+        if self._listening is None:
             return
-        if self._following is None or self._following.done():
-            self._following = asyncio.create_task(self._look_again_and_follow())
-            log_failure_of(self._following)
-
-    def _next_to_look_for(self) -> tuple[str, _Entry, "list[Device]"] | None:
         for key, entry in self._entries.items():
-            if key not in self._looked_for:
-                devices = moved_devices(self._ledfx, entry.type, entry.seen)
-                if devices:
-                    return key, entry, devices
-        return None
+            if key in self._looked_for or key in self._following:
+                continue
+            devices = moved_devices(self._ledfx, entry.type, entry.seen)
+            if not devices:
+                continue
+            self._looked_for.add(key)
+            # One for each light, so that none waits for another's pauses.
+            look = asyncio.create_task(self._look_again_and_follow(key, entry, devices))
+            self._following[key] = look
+            look.add_done_callback(lambda _, key=key: self._following.pop(key))
+            log_failure_of(look)
 
-    async def _look_again_and_follow(self) -> None:
+    async def _look_again_and_follow(
+        self, key: str, entry: _Entry, devices: "list[Device]"
+    ) -> None:
         """Whether LedFx shows the device as online doesn't count: it only sends to
         some lights, and doesn't notice that they are gone."""
-        while (found := self._next_to_look_for()) is not None:
-            key, entry, devices = found
-            self._looked_for.add(key)
-            before = _stored_address(devices[0])  # and that of the others
-            address = await self._new_address(key, entry, devices[0])
-            seen = replace(entry.seen, address=address, addresses=())
-            # Somebody may have changed or deleted a device meanwhile.
-            if (
-                address
-                and _stored_address(devices[0]) == before
-                and moved_devices(self._ledfx, entry.type, seen) == devices
+        before = _stored_address(devices[0])  # and that of the others
+        address = await self._new_address(key, entry, devices[0])
+        seen = replace(entry.seen, address=address, addresses=())
+        # Somebody may have changed or deleted a device meanwhile.
+        if (
+            address
+            and _stored_address(devices[0]) == before
+            and moved_devices(self._ledfx, entry.type, seen) == devices
+        ):
+            self._moved.add(key)
+            if self._may_follow(entry.type, devices[0]) and self._move_all(
+                devices, address
             ):
-                self._moved.add(key)
-                if self._may_follow(entry.type, devices[0]) and self._move_all(
-                    devices, address
-                ):
-                    self._moved.discard(key)
-            else:
                 self._moved.discard(key)
-            self._tell()
+        else:
+            self._moved.discard(key)
+        self._tell()
 
     async def _new_address(
         self, key: str, entry: _Entry, device: "Device"
@@ -617,7 +616,9 @@ class FoundList:
         if len(addresses) != 1:
             return None
         if who_is_at is not None:
-            for _ in range(QUESTIONS_TO_OLD_ADDRESS):
+            for question in range(QUESTIONS_TO_OLD_ADDRESS):
+                if question:
+                    await asyncio.sleep(PAUSE_BETWEEN_QUESTIONS_S)
                 answers = await who_is_at(self._ledfx, old)
                 if answers == entry.seen.id:
                     return None

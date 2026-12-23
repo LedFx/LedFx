@@ -16,6 +16,7 @@ from ledfx import zengge_discovery
 from ledfx.configuration.models import DeviceEntry
 from ledfx.devices import Device
 from ledfx.errors import Unavailable
+from ledfx.finding import moved_devices
 from ledfx.found import Found, FoundList
 from ledfx.zengge_discovery import read_answer
 from tests.test_utilities.device_core import core_with_devices, find_stand_ins_here
@@ -144,6 +145,13 @@ async def test_a_light_that_ledfx_has_is_known_also_at_another_address(
     assert (moved.address, moved.add) == ("127.0.0.6", None)
 
 
+async def look_again(core: MagicMock) -> None:
+    """For the one light that is listed."""
+    [(key, entry)] = core.found._entries.items()
+    devices = moved_devices(core, entry.type, entry.seen)
+    await core.found._look_again_and_follow(key, entry, devices)
+
+
 async def test_two_devices_for_one_light_both_follow_it(
     core: MagicMock, network: FakeUdpNetwork
 ) -> None:
@@ -157,7 +165,7 @@ async def test_two_devices_for_one_light_both_follow_it(
     assert (first.hardware_id, second.hardware_id) == (MAC, MAC)
     network.answers[:] = [(BULB, "127.0.0.6")]
     await searched(core)
-    await core.found._look_again_and_follow()
+    await look_again(core)
     assert [device.config.ip_address for device in core.devices.values()] == [
         "127.0.0.6",
         "127.0.0.6",
@@ -231,7 +239,7 @@ async def test_an_address_that_one_of_two_gets_by_hand_meanwhile_stays(
         return address
 
     monkeypatch.setattr(core.found, "_new_address", look_while_somebody_types)
-    await core.found._look_again_and_follow()
+    await look_again(core)
     assert core.devices.get("twice").config.ip_address == "127.0.0.9"
 
 
