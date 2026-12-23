@@ -23,8 +23,11 @@
 	async function make() {
 		busy = true;
 		await attempt(m.warm_silence_failed(), async () => {
-			if (!made || !ledfx.scenes.some(({ id }) => id === made?.scene_id)) {
-				const names = ledfx.scenes.map(({ name }) => name);
+			// Asked, as the page's own list may have missed the one that was made.
+			const scenes = await ledfx.api.scenes();
+			if (!scenes.some(({ id }) => id === made?.scene_id)) made = undefined;
+			if (!made) {
+				const names = scenes.map(({ name }) => name);
 				const name = freeName(m.warm_silence_name(), names);
 				made = { scene_id: await ledfx.api.addSceneOf(name, lights, WARM_LIGHT), name };
 			}

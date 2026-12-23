@@ -34,6 +34,7 @@
 	/** Leaving the field, or pressing Enter, doesn't wait. */
 	function report() {
 		clearTimeout(timer);
+		timer = undefined;
 		if (text !== value) onchange(text);
 	}
 	function type(next: string) {
@@ -41,7 +42,10 @@
 		clearTimeout(timer);
 		timer = setTimeout(report, PAUSE_MS);
 	}
-	$effect(() => () => clearTimeout(timer));
+	// Some browsers don't say that it is left when it goes.
+	$effect(() => () => {
+		if (timer) report();
+	});
 
 	function insert(name: string) {
 		const field = input!;

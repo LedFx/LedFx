@@ -111,9 +111,18 @@ export function toDefinition({ layers, dials, kept }: Look): Definition {
 		below = layer.node;
 	}
 
-	// A spare node may have named one that has been removed since.
-	const ids = new Set([...nodes, ...(unused ?? [])].map(({ id }) => id));
-	for (const spare of unused ?? []) {
+	// A spare node may have named one that has been removed since. LedFx takes no layer without its
+	// picture, so that one goes too.
+	const spares = new Map(unused?.map((spare) => [spare.id, spare]));
+	const isThere = (id: string) => spares.has(id) || nodes.some((node) => node.id === id);
+	for (let before = -1; before !== spares.size;) {
+		before = spares.size;
+		for (const { id, inputs } of spares.values()) {
+			if (inputs?.image !== undefined && !isThere(inputs.image)) spares.delete(id);
+		}
+	}
+	const ids = new Set([...nodes.map(({ id }) => id), ...spares.keys()]);
+	for (const spare of spares.values()) {
 		if (!spare.inputs) nodes.push(spare);
 		else {
 			const inputs = Object.entries(spare.inputs).filter(([, id]) => ids.has(id));
@@ -132,7 +141,9 @@ export function toDefinition({ layers, dials, kept }: Look): Definition {
 		...(!(noOutput && output === null) && { output }),
 		...part(
 			'dials',
-			dials.map(({ end, ...dial }) => given({ ...dial, part: end })),
+			dials
+				.filter(({ node }) => !unused?.some(({ id }) => id === node && !ids.has(id)))
+				.map(({ end, ...dial }) => given({ ...dial, part: end })),
 			'dials',
 			emptied
 		)

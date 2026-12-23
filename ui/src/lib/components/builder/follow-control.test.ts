@@ -51,6 +51,12 @@ test('a follow is a sentence, and opens to change how quickly', async () => {
 	expect(onstop).toHaveBeenCalled();
 });
 
+test('it opens at the signal that is chosen', async () => {
+	const { user } = show({ ...follow, follow: 'kick' });
+	await user.click(screen.getByRole('button', { name: 'Edit how Width follows' }));
+	expect(screen.getByRole('radio', { name: 'Kick' })).toHaveFocus();
+});
+
 test('a formula is the last thing to choose', async () => {
 	const { onformula, user } = show(0.3);
 	await user.click(screen.getByRole('button', { name: 'Follow, for Width' }));

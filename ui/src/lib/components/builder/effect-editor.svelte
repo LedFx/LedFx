@@ -1,6 +1,6 @@
 <!-- Changes what an effect is made of, while a light shows it. Make a new one ({#key}) for another. -->
 <script lang="ts">
-	import { onDestroy, onMount, untrack } from 'svelte';
+	import { onDestroy, onMount, tick, untrack } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import type { SavedEffect, Use, Virtual, VirtualId } from '$lib/api/types';
 	import { DraftSession } from '$lib/builder/draft-session.svelte';
@@ -156,11 +156,13 @@
 
 	async function save(name?: string) {
 		let shows: VirtualId | null;
+		const focused = document.activeElement as HTMLElement | null;
 		isSaving = true;
 		try {
 			shows = await session.save(name);
 		} catch (error) {
 			isSaving = false;
+			void tick().then(() => focused?.focus()); // nothing could have it meanwhile
 			throw error;
 		}
 		toast.success(m.effect_editor_saved({ name: name ?? base.effect.name }), {
@@ -187,6 +189,7 @@
 
 <EditorLayout
 	{history}
+	busy={isSaving}
 	{types}
 	{mixing}
 	masks={types}
@@ -194,7 +197,9 @@
 	sources={ledfx.sources}
 	{problems}
 	{draft}
-	onotherlight={ledfx.virtuals.length > 1 ? () => (dialog = 'light') : undefined}
+	onotherlight={ledfx.virtuals.some((each) => each.id !== lightId)
+		? () => (dialog = 'light')
+		: undefined}
 	onputback={putBack}
 	onshow={putOn}
 	status={history.value === base.saved

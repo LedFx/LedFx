@@ -296,7 +296,7 @@ function stillOf(look: Look, place: Place): { value?: Plain } {
 	const layer = layerOf(look, place.key);
 	const now = layer && effective(layer, place);
 	const value = now !== undefined && (isFollow(now) || isFormula(now)) ? now.value : now;
-	return value === undefined ? {} : { value };
+	return value === undefined || value === null ? {} : { value };
 }
 
 /**
@@ -324,8 +324,8 @@ export function unfollow(look: Look, place: Place, step?: number): Look {
 	const layer = layerOf(look, place.key);
 	const now = layer && valueOf(layer, place);
 	if (now === undefined || !(isFollow(now) || isFormula(now))) return look;
-	let value = now.value;
-	if (value === undefined) {
+	let { value } = now;
+	if (value === undefined || value === null) {
 		if (!isFollow(now)) return look;
 		const middle = (now.from + now.to) / 2;
 		value = Number((step ? Math.round(middle / step) * step : middle).toPrecision(12));

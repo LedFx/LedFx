@@ -41,6 +41,8 @@
 		onotherlight?: () => void;
 		onputback: () => void;
 		onshow: () => void;
+		/** While it is being saved, as what changes then would be lost. */
+		busy?: boolean;
 		/** Whether it is saved, in words. */
 		status: string;
 		/** What there is to know or to decide about the saved one. */
@@ -54,6 +56,7 @@
 		back: { to: string; label: string };
 	}
 	let {
+		busy = false,
 		history,
 		types,
 		mixing,
@@ -173,7 +176,8 @@
 		const place = { key: layer.key, part, name: field.key } as Place;
 		const was = valueAt(layer, part, field.key);
 		// A formula that came with no value before it goes back to the schema's default.
-		const bare = was !== undefined && looks.isFormula(was) && was.value === undefined;
+		const bare =
+			was !== undefined && looks.isFormula(was) && (was.value ?? undefined) === undefined;
 		const next = bare
 			? looks.unsetParam(look, place)
 			: looks.unfollow(look, place, field.kind === 'slider' ? field.step : undefined);
@@ -209,11 +213,13 @@
 			action: {
 				label: m.action_undo(),
 				// Also after other changes: the layer goes back where it was, and they stay.
-				onClick: () =>
+				onClick: () => {
+					if (busy) return;
 					commit(
 						looks.restore(history.value, before, key),
 						m.editor_layout_change_restore({ name })
-					)
+					);
+				}
 			}
 		});
 	}
@@ -242,7 +248,7 @@
 		if (what) said = m.editor_layout_done_again({ what });
 	}
 	function keys(event: KeyboardEvent) {
-		if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
+		if (busy || !(event.ctrlKey || event.metaKey) || event.altKey) return;
 		const key = event.key.toLowerCase();
 		if (key !== 'z' && key !== 'y') return;
 		// A field that is typed in has an undo of its own.
@@ -267,7 +273,7 @@
 
 <svelte:window onkeydown={keys} onpointerup={() => history.settle()} />
 
-<div bind:this={root} onfocusout={() => history.settle()}>
+<div bind:this={root} inert={busy} onfocusout={() => history.settle()}>
 	<PageHeader {back} title={look.name} summary={status}>
 		<Button
 			variant="ghost"

@@ -23,7 +23,7 @@ export interface EffectDraft {
 
 /** Longer than the minute after which a browser wakes a page that nobody looks at. */
 const DURATION_S = 150;
-/** Until the page has the draft's id. A page that goes before that can't end it. */
+/** Until the page renews it. One that goes before it has the draft's id can't end it. */
 const START_S = 5;
 
 const at = (id: string) => ({ params: { path: { draft_id: id } } });
@@ -38,7 +38,10 @@ const draftOf = (draft: Schemas['EffectDraft']): EffectDraft => ({
 	problem: draft.problem
 });
 
-/** What to change, and where to show it. effect: the saved one that it is to change, if any. */
+/**
+ * What to change, and where to show it. effect: the saved one that it is to change, if any. It has to be
+ * renewed at once.
+ */
 export async function startDraft(
 	definition: object,
 	effect: string | null,
@@ -50,8 +53,7 @@ export async function startDraft(
 		virtual_id: light,
 		duration_s: START_S
 	};
-	const { id } = await answer(v2.POST('/api/v2/effect-drafts', { body }));
-	return changeDraft(id);
+	return draftOf(await answer(v2.POST('/api/v2/effect-drafts', { body })));
 }
 
 export const getDraft = async (id: string): Promise<EffectDraft> =>

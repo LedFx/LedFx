@@ -29,7 +29,10 @@ function pretend(on: VirtualId | null = SHELF) {
 		startDraft: vi.fn(async (_: object, _effect: string | null, light: VirtualId | null) =>
 			answer(light)
 		),
-		changeDraft: vi.fn(async () => answer(session.draft?.light)),
+		changeDraft: vi.fn(async (id: string, ...definition: object[]): Promise<EffectDraft> => {
+			void definition;
+			return { ...answer(session.draft?.light), id };
+		}),
 		moveDraft: vi.fn(async (_: string, light: VirtualId | null) => answer(light)),
 		draft: vi.fn(async () => answer()),
 		saveDraft: vi.fn(async () => 'eff_1'),
@@ -54,7 +57,7 @@ test('the first change starts a draft, and what changes meanwhile goes in one re
 	for (const width of [1, 2, 3, 4]) session.change(numbered(width));
 	await later();
 	expect(api.startDraft).toHaveBeenCalledExactlyOnceWith(numbered(1), 'eff_1', SHELF);
-	expect(api.changeDraft).toHaveBeenCalledExactlyOnceWith('drf_1', numbered(4));
+	expect(api.changeDraft.mock.calls).toEqual([['drf_1'], ['drf_1', numbered(4)]]);
 	expect(session.draft?.light).toBe(SHELF);
 });
 
@@ -62,11 +65,11 @@ test('it goes on for as long as the page is open', async () => {
 	const { api, session } = pretend();
 	session.change(numbered(1));
 	await later(125_000);
-	expect(api.changeDraft.mock.calls).toEqual([['drf_1'], ['drf_1']]);
+	expect(api.changeDraft.mock.calls).toEqual([['drf_1'], ['drf_1'], ['drf_1']]);
 	session.close();
 	expect(api.endDraft).toHaveBeenCalledExactlyOnceWith('drf_1');
 	await later(125_000);
-	expect(api.changeDraft).toHaveBeenCalledTimes(2);
+	expect(api.changeDraft).toHaveBeenCalledTimes(3);
 });
 
 test('a page that goes while LedFx starts the draft leaves none behind', async () => {
@@ -297,4 +300,78 @@ test('a page that is left before the first answer leaves none behind, and can co
 	await later();
 	await showing;
 	expect(session.draft?.light).toBe(SHELF);
+});
+
+test('put back while LedFx still starts it, the light gets its own effect', async () => {
+	const { api, session } = pretend();
+	session.change(numbered(1));
+	const showing = session.show(null);
+	await later();
+	await showing;
+	expect(api.moveDraft).toHaveBeenCalledExactlyOnceWith('drf_1', null);
+	expect(session.draft?.light).toBe(null);
+});
+
+test('what comes late for a draft says nothing about the one that replaced it', async () => {
+	for (const late of [gone, async () => ({ light: DESK }) as EffectDraft]) {
+		const { api, session, answer } = pretend();
+		session.change(numbered(1));
+		await later();
+		api.moveDraft.mockImplementationOnce(async () => {
+			await new Promise((done) => setTimeout(done, 500));
+			return late();
+		});
+		const moving = session.show(null);
+		session.end();
+		api.startDraft.mockResolvedValueOnce({ ...answer(), id: 'drf_2' });
+		const showing = session.show(SHELF);
+		await later(1000);
+		await Promise.all([moving, showing]);
+		expect(session.draft).toMatchObject({ id: 'drf_2', light: SHELF });
+		expect(session.hasEnded).toBe(false);
+	}
+});
+
+test('of two answers about the light, the one that was asked for last counts', async () => {
+	const { api, session, tell } = pretend();
+	session.change(numbered(1));
+	await later();
+	const before = session.draft!;
+	api.draft.mockImplementationOnce(async () => {
+		await new Promise((done) => setTimeout(done, 300));
+		return before;
+	});
+	tell();
+	api.moveDraft.mockResolvedValueOnce({ ...before, light: null });
+	await session.show(null);
+	await later(500);
+	expect(session.draft?.light).toBe(null);
+});
+
+test('a new draft lives for seconds, so its first renewal goes again until LedFx answers', async () => {
+	const { api, session } = pretend();
+	api.changeDraft.mockRejectedValueOnce(new ApiError(500, 'Busy.'));
+	session.change(numbered(1));
+	await later(1500);
+	expect(api.changeDraft.mock.calls).toEqual([['drf_1'], ['drf_1']]);
+	expect(session.reasons).toEqual([]);
+	expect(session.draft?.light).toBe(SHELF);
+});
+
+test('a page that goes during the first renewal ends the draft', async () => {
+	const { api, session } = pretend();
+	api.changeDraft.mockImplementationOnce(() => new Promise(() => {}));
+	session.change(numbered(1));
+	await later();
+	session.end();
+	expect(api.endDraft).toHaveBeenCalledExactlyOnceWith('drf_1');
+});
+
+test('a renewal that comes too late ends the draft, and starts no other', async () => {
+	const { api, session } = pretend();
+	api.changeDraft.mockImplementationOnce(gone);
+	session.change(numbered(1));
+	await later();
+	expect(session.hasEnded).toBe(true);
+	expect(api.startDraft).toHaveBeenCalledOnce();
 });

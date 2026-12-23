@@ -3,11 +3,12 @@
 	import LayersIcon from '@lucide/svelte/icons/layers';
 	import type { SavedEffect, Use, Virtual } from '$lib/api/types';
 	import { askFor } from '$lib/builder/asked';
+	import type { Look } from '$lib/builder/look';
 	import { lookOn } from '$lib/builder/on-light';
 	import { toDefinition } from '$lib/builder/wire';
 	import { Button } from '$lib/components/ui/button';
 	import { m } from '$lib/paraglide/messages.js';
-	import { href } from '$lib/router.svelte';
+	import { goTo, href, type Address } from '$lib/router.svelte';
 	import { attempt } from '$lib/state/attempt';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
 	import ConfirmDialog from './confirm-dialog.svelte';
@@ -25,27 +26,36 @@
 	const looks = $derived(lookOn(effect, light, ledfx.effectFields(effect.id)));
 	const differs = $derived(!!looks && looks.now !== looks.saved);
 
+	const editor = $derived<Address>({ name: 'effect-editor', id: light.id, effect: effect.id });
+	async function open(event: MouseEvent & { currentTarget: EventTarget & Element }) {
+		// With one of these it opens elsewhere.
+		if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+		event.preventDefault();
+		const link = event.currentTarget;
+		// The editor begins with the settings of the light, so with the last change of them too.
+		await settled();
+		if (!link.isConnected) return;
+		askFor(light.id, effect.id);
+		goTo(editor);
+	}
+
 	let asking = $state(false);
+	/** What the question is about, whatever the light is set to meanwhile. */
+	let kept = $state.raw<Look>();
 	let use = $state.raw<Partial<Use>>({});
 	const ask = () =>
 		attempt(m.own_effect_not_kept(), async () => {
 			await settled();
 			const { lights, scenes } = await ledfx.api.savedEffectUse(effect.id);
 			use = { lights: lights.filter((id) => id !== light.id), scenes };
-			asking = true;
+			kept = looks?.now;
+			asking = !!kept;
 		});
 </script>
 
 {#if looks}
 	<div class="mb-4 flex flex-wrap gap-2">
-		<Button
-			variant="outline"
-			href={href({ name: 'effect-editor', id: light.id, effect: effect.id })}
-			onclick={({ ctrlKey, metaKey, shiftKey, altKey }: MouseEvent) => {
-				// With one of these it opens elsewhere.
-				if (!ctrlKey && !metaKey && !shiftKey && !altKey) askFor(light.id, effect.id);
-			}}
-		>
+		<Button variant="outline" href={href(editor)} onclick={open}>
 			<LayersIcon />{m.own_effect_layers()}
 		</Button>
 		{#if differs}
@@ -58,7 +68,7 @@
 		description={m.own_effect_keep_about()}
 		action={m.own_effect_keep_action()}
 		variant="default"
-		confirm={() => ledfx.api.changeSavedEffect(effect, { definition: toDefinition(looks.now) })}
+		confirm={() => ledfx.api.changeSavedEffect(effect, { definition: toDefinition(kept!) })}
 	>
 		<UseList {use} />
 	</ConfirmDialog>

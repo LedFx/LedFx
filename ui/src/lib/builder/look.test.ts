@@ -136,6 +136,11 @@ test('nothing to stop: a still value, or a formula with no value from before', (
 	expect(unfollow(look, width)).toBe(look);
 	const formula = setParam(look, width, { formula: 'bass * 2' });
 	expect(unfollow(formula, width)).toBe(formula);
+	// LedFx also takes one that says so itself.
+	const none = setParam(look, width, { formula: 'bass * 2', value: null });
+	expect(unfollow(none, width)).toBe(none);
+	const follows = setParam(look, width, { follow: 'bass', from: 0, to: 1, value: null });
+	expect(widthOf(unfollow(follows, width))).toBe(0.5);
 });
 
 /** As a saved effect has it. */

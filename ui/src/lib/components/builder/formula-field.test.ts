@@ -9,9 +9,9 @@ afterEach(() => vi.useRealTimers());
 function show(value = '', refused?: FormulaProblem) {
 	const onchange = vi.fn();
 	const names = [{ id: 'bass', name: 'Bass' }];
-	render(FormulaField, { label: 'Opacity', value, names, refused, onchange });
+	const { unmount } = render(FormulaField, { label: 'Opacity', value, names, refused, onchange });
 	const input = screen.getByRole<HTMLInputElement>('textbox', { name: 'Opacity, formula' });
-	return { onchange, input, user: userEvent.setup() };
+	return { onchange, input, unmount, user: userEvent.setup() };
 }
 
 test('reports once, when typing pauses', async () => {
@@ -20,6 +20,13 @@ test('reports once, when typing pauses', async () => {
 	await user.type(input, '1+2');
 	expect(onchange).not.toHaveBeenCalled();
 	await vi.advanceTimersByTimeAsync(600);
+	expect(onchange).toHaveBeenCalledExactlyOnceWith('1+2');
+});
+
+test('what was typed just before it goes is reported, once', async () => {
+	const { onchange, user, input, unmount } = show();
+	await user.type(input, '1+2');
+	unmount();
 	expect(onchange).toHaveBeenCalledExactlyOnceWith('1+2');
 });
 

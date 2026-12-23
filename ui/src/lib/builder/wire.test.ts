@@ -119,10 +119,19 @@ test('an edit keeps the order and the ids of what is there', () => {
 
 test('nodes that nothing uses outlive edits, without inputs that name nothing', () => {
 	const document = theirs();
-	document.nodes.push({ id: 'other', type: 'layer', inputs: { image: 'blue', below: 'l1' } });
+	document.nodes.push(
+		{ id: 'own', type: 'solid' },
+		{ id: 'other', type: 'layer', inputs: { image: 'own', below: 'l1' } },
+		// These two can't be without the picture that goes.
+		{ id: 'bare', type: 'layer', inputs: { image: 'blue' } },
+		{ id: 'on it', type: 'layer', inputs: { image: 'own', below: 'bare' } }
+	);
+	document.dials = [{ id: 'dim', node: 'bare', param: 'opacity' }];
 	const next = toDefinition(remove(opened(document), 'blue'));
-	expect(ids(next)).toEqual(['wave', 'edges', 'l2', 'other']);
-	expect(next.nodes.at(-1)).toEqual({ id: 'other', type: 'layer', inputs: {} });
+	expect(ids(next)).toEqual(['wave', 'edges', 'l2', 'own', 'other', 'on it']);
+	expect(next.nodes.at(-2)!.inputs).toEqual({ image: 'own' });
+	expect(next.nodes.at(-1)!.inputs).toEqual({ image: 'own' });
+	expect(next.dials ?? []).toEqual([]);
 });
 
 const sparks = newLayer('sparks', { amount: { formula: '0.2 + bass' }, colors: [1, 2] });

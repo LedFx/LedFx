@@ -10,6 +10,8 @@ import { errorsOf, type Definition, type Reason } from './wire';
 const PAUSE_MS = 50;
 /** LedFx ends a draft that nobody renews. */
 const RENEW_MS = 50_000;
+/** Until a renewal without an answer goes again: a new draft lives for a few seconds only. */
+const RETRY_MS = 1000;
 
 const isGone = (error: unknown) => error instanceof ApiError && error.status === 404;
 
@@ -29,6 +31,10 @@ export class DraftSession {
 	#isClosed = false;
 	#isStarting = false;
 	#startedOn: VirtualId | null = null;
+	/** Counts what is sent. */
+	#turn = 0;
+	/** Which of them the draft is the answer to. */
+	#taken = 0;
 	#stopHearing?: () => void;
 	#timer: ReturnType<typeof setInterval>;
 
@@ -61,22 +67,19 @@ export class DraftSession {
 	/** Puts it on a light, or takes it off with null. Rejects when the light can't show it. */
 	async show(light: VirtualId | null): Promise<void> {
 		if (light) this.#light = light;
-		if (this.draft) {
-			try {
-				this.#take(await this.#ledfx.api.moveDraft(this.draft.id, light));
-				return;
-			} catch (error) {
-				if (!isGone(error)) throw error;
-				this.#end();
+		if (!this.draft) {
+			if (light) this.hasEnded = false;
+			else if (!this.#isStarting) return;
+			await this.#sync();
+			if (!this.draft) {
+				if (!light) return;
+				throw new Error(this.reasons[0]?.message);
 			}
+			// Else it was being started already, for another light or for none.
+			if (this.#startedOn === light) return;
 		}
-		if (!light) return;
-		this.hasEnded = false;
-		await this.#sync();
-		const { draft } = this;
-		if (!draft) throw new Error(this.reasons[0]?.message);
-		// It was being started already, for another light or for none.
-		if (this.#startedOn !== light) this.#take(await this.#ledfx.api.moveDraft(draft.id, light));
+		const isMoved = await this.#tell((id) => this.#ledfx.api.moveDraft(id, light));
+		if (!isMoved && light) await this.show(light);
 	}
 
 	/** In place of the effect, or as a new one under a name. Gives the light that runs it now. */
@@ -108,8 +111,7 @@ export class DraftSession {
 			return { light: draft.light };
 		} catch (error) {
 			this.#hear(draft.id);
-			await this.#read((id) => api.draft(id));
-			if (this.draft) throw error;
+			if (await this.#tell((id) => api.draft(id)).catch(() => true)) throw error;
 			return undefined;
 		}
 	}
@@ -135,62 +137,84 @@ export class DraftSession {
 	#sync = latest(async () => {
 		if (this.#isClosed || this.hasEnded) return;
 		const sent = this.#wanted;
-		const { draft } = this;
-		const hasGone = () => !!draft && this.draft?.id !== draft.id;
 		try {
-			const answer = await (draft
-				? this.#ledfx.api.changeDraft(draft.id, sent)
-				: this.#start(sent));
-			if (hasGone()) return;
-			this.#take(answer);
+			if (!this.draft) await this.#start(sent);
+			else if (!(await this.#tell((id) => this.#ledfx.api.changeDraft(id, sent)))) return;
 			this.reasons = [];
 		} catch (error) {
-			if (hasGone()) return;
-			if (draft && isGone(error)) this.#end();
-			else this.reasons = reasonsOf(error, sent);
+			this.reasons = reasonsOf(error, sent);
 		}
 		await new Promise((done) => setTimeout(done, PAUSE_MS));
 	});
 
-	async #start(definition: Definition): Promise<EffectDraft> {
+	async #start(definition: Definition): Promise<void> {
 		const { api } = this.#ledfx;
 		const light = this.#light;
+		const turn = ++this.#turn;
 		this.#isStarting = true;
 		this.#startedOn = light;
 		try {
-			return await api.startDraft(definition, this.#effect, light).catch((error) => {
+			const draft = await api.startDraft(definition, this.#effect, light).catch((error) => {
 				if (!isGone(error)) throw error;
 				// Somebody removed the saved effect. The work on it can still become a new one.
 				return api.startDraft(definition, null, light);
 			});
+			if (this.#isClosed || this.hasEnded) {
+				// The page went meanwhile.
+				void api.endDraft(draft.id).catch(() => undefined);
+				return;
+			}
+			this.#hear(draft.id);
+			this.#take(draft, turn);
+			void this.#renew();
 		} finally {
 			this.#isStarting = false;
 		}
 	}
 
-	#renew = () => this.#read((id) => this.#ledfx.api.changeDraft(id));
-	#refresh = latest(() => this.#read((id) => this.#ledfx.api.draft(id)));
-
-	async #read(ask: (id: string) => Promise<EffectDraft>): Promise<void> {
+	/** Until LedFx has answered about this draft. */
+	#renew = latest(async () => {
 		const id = this.draft?.id;
-		if (!id || this.#isClosed) return;
+		while (id && this.draft?.id === id && !this.#isClosed) {
+			try {
+				await this.#tell(() => this.#ledfx.api.changeDraft(id));
+				return;
+			} catch {
+				await new Promise((done) => setTimeout(done, RETRY_MS));
+			}
+		}
+	});
+	// Without an answer nothing is known: the next one tells.
+	#refresh = latest(async () => {
+		await this.#tell((id) => this.#ledfx.api.draft(id)).catch(() => undefined);
+	});
+
+	/**
+	 * Sends something about the draft, and takes the answer. False once LedFx has ended it. What comes
+	 * for one that another has replaced meanwhile says nothing about that.
+	 */
+	async #tell(send: (id: string) => Promise<EffectDraft>): Promise<boolean> {
+		const id = this.draft?.id;
+		if (!id) return false;
+		const turn = ++this.#turn;
 		try {
-			const answer = await ask(id);
-			if (this.draft?.id === id) this.#take(answer);
+			const answer = await send(id);
+			if (this.draft?.id !== id) return false;
+			this.#take(answer, turn);
+			return true;
 		} catch (error) {
-			// Without an answer nothing is known: the next one tells.
-			if (isGone(error) && this.draft?.id === id) this.#end();
+			if (this.draft?.id !== id) return false;
+			if (!isGone(error)) throw error;
+			this.#end();
+			return false;
 		}
 	}
 
-	#take(draft: EffectDraft): void {
-		if (this.#isClosed || this.hasEnded) {
-			// The page went while LedFx began it.
-			if (!this.draft) void this.#ledfx.api.endDraft(draft.id).catch(() => undefined);
-			return;
-		}
-		if (this.draft && draft.revision < this.draft.revision) return; // overtaken
-		if (!this.draft) this.#hear(draft.id);
+	/** Unless a newer one is there. A light that comes or goes changes no revision, so the turn tells. */
+	#take(draft: EffectDraft, turn: number): void {
+		const now = this.draft?.revision ?? -1;
+		if (draft.revision < now || (draft.revision === now && turn < this.#taken)) return;
+		this.#taken = turn;
 		this.draft = draft;
 	}
 

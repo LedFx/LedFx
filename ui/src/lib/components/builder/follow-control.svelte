@@ -74,13 +74,15 @@
 	});
 
 	let root = $state<HTMLElement>();
-	async function focus(part: string) {
+	/** The first of these that is there. */
+	async function focus(...parts: string[]) {
 		await tick();
-		root?.querySelector<HTMLElement>(part)?.focus();
+		const found = parts.map((part) => root?.querySelector<HTMLElement>(part));
+		found.find((each) => each)?.focus();
 	}
 	async function show() {
 		open = true;
-		await focus('input[type="radio"]:checked, input[type="radio"]');
+		await focus('input[type="radio"]:checked', 'input[type="radio"]');
 	}
 	async function close() {
 		open = false;

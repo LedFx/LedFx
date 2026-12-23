@@ -112,6 +112,15 @@ test('one press makes a soft warm light for when the sound stops', async ({ page
 		refused = true;
 		return route.fulfill({ status: 500, json: {} });
 	});
+	// Nor does the page get the list with it, so that it doesn’t know of the scene.
+	let missed = false;
+	await page.route('**/api/v2/scenes', async (route) => {
+		if (route.request().method() === 'POST') {
+			await route.continue();
+			missed = true;
+		} else if (missed && !refused) await route.fulfill({ status: 500, json: {} });
+		else await route.continue();
+	});
 	await make.click();
 	await expect(page.getByText('The warm light couldn’t be made')).toBeVisible();
 	await expect(make).toBeEnabled();

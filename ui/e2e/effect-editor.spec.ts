@@ -189,8 +189,14 @@ test('settings that a light has can be kept in the effect, for every light that 
 	await keep.click();
 	const dialog = page.getByRole('dialog', { name: 'Keep these settings in “Mine”?' });
 	await expect(dialog.getByRole('listitem')).toHaveText(['Desk']);
+	// What somebody else sets meanwhile isn’t what was asked about.
+	const config = { waves_speed: 3 };
+	const url = `/api/v2/virtuals/${SHELF}/effect`;
+	expect(await request.patch(url, { data: { config } })).toBeOK();
+	await expect(speed).toHaveValue('3');
 	await dialog.getByRole('button', { name: 'Keep them' }).click();
-	await expect(keep).toBeHidden();
+	await expect(dialog).toBeHidden();
+	await expect(keep).toBeVisible();
 	expect((await saved(request)).waves).toMatchObject({ speed: 2 });
 	await expect
 		.poll(async () => JSON.stringify((await light(request, DESK)).effect))
@@ -314,6 +320,45 @@ test('a page that goes before LedFx answers leaves the light only for a moment',
 		}
 	});
 	await open(page);
+	await expect.poll(async () => (await drafts(request))[0].duration_s).toBe(150);
 	expect(durations.slice(0, 2)).toEqual([5, 150]);
-	expect((await drafts(request))[0].duration_s).toBe(150);
+});
+
+test('the editor begins with a setting that was changed just before', async ({ page }) => {
+	await page.goto(`/#/lights/${SHELF}`);
+	const speed = page.getByRole('spinbutton', { name: 'Speed' });
+	await expect(speed).toBeVisible();
+	await page.route(`**/virtuals/${SHELF}/effect`, async (route) => {
+		if (route.request().method() === 'PATCH') await new Promise((done) => setTimeout(done, 1000));
+		await route.continue();
+	});
+	await speed.fill('2');
+	await speed.press('Tab');
+	await page.getByRole('link', { name: 'Change its layers' }).click();
+	await expect(page.getByText('With the settings of Shelf strip')).toBeVisible();
+	await expect(page.getByRole('spinbutton', { name: 'Speed' })).toHaveValue('2');
+});
+
+test('nothing changes while it is saved, and when that fails the work is there', async ({
+	page
+}) => {
+	await open(page);
+	await page.getByRole('button', { name: 'Show the layers' }).click();
+	await page.getByRole('button', { name: 'Hide Waves' }).click();
+	let answer = () => {};
+	const held = new Promise<void>((done) => (answer = done));
+	await page.route('**/effect-drafts/*/save', async (route) => {
+		await held;
+		await route.fulfill({ status: 500, json: {} });
+	});
+	const asked = page.waitForRequest('**/effect-drafts/*/save');
+	const save = page.getByRole('button', { name: 'Save', exact: true });
+	await save.focus();
+	await page.keyboard.press('Enter');
+	await asked;
+	await page.keyboard.press('ControlOrMeta+z');
+	answer();
+	await expect(page.getByText('It wasn’t saved')).toBeVisible();
+	await expect(save).toBeFocused();
+	await expect(page.getByRole('button', { name: 'Show Waves' })).toBeVisible();
 });
