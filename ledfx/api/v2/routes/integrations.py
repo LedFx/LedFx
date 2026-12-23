@@ -191,9 +191,12 @@ async def set_up_wled(
     running = jobs.running("set-up-wled", device_id)
     if running is None:
         return jobs.start(
-            "set-up-wled", integration.set_up_wled(device_id), target=device_id
+            "set-up-wled",
+            integration.set_up_wled(device_id),
+            target=device_id,
+            asked_by=integration,
         )
-    if not integration.is_setting_up(device_id):
+    if not jobs.was_asked_by(running, integration):
         raise Conflict(
             Message(
                 "wled_being_set_up",
