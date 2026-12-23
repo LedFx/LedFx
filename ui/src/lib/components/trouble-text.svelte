@@ -3,7 +3,7 @@
 	import { ParaglideMessage } from '@inlang/paraglide-js-svelte';
 	import type { Trouble } from '$lib/api/types';
 	import { m } from '$lib/paraglide/messages.js';
-	import { region } from '$lib/text';
+	import { withStop, region } from '$lib/text';
 
 	let { trouble }: { trouble: Trouble } = $props();
 	const since = $derived(new Date(trouble.since));
@@ -17,7 +17,7 @@
 
 <ParaglideMessage
 	message={m.trouble_text_since}
-	inputs={{ reason: trouble.reason.replace(/\.$/, ''), when: shown }}
+	inputs={{ reason: withStop(trouble.reason), when: shown }}
 >
 	{#snippet time({ children })}
 		<time datetime={trouble.since}>{@render children?.()}</time>

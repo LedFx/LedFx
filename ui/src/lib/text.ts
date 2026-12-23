@@ -12,6 +12,10 @@ const written = () => (getLocale() === 'en' ? 'en-GB' : getLocale());
 export const region = () =>
 	navigator.languages.find((each) => each.split('-')[0] === getLocale()) ?? written();
 
+/** A sentence of LedFx's with a mark at its end, so that another can follow it. */
+export const withStop = (sentence: string) =>
+	/[.!?…。！？]$/.test(sentence) ? sentence : `${sentence}.`;
+
 /** "A, B, C": a bare list, in a card or a table. */
 export const listed = (names: string[]) => names.join(', ');
 
@@ -47,6 +51,6 @@ export const whyNot = (
 ) =>
 	missed
 		.map(({ virtual_id: id, reason }) =>
-			m.shared_reason({ name: nameOf(id) ?? m.shared_removed_light(), reason })
+			withStop(m.shared_reason({ name: nameOf(id) ?? m.shared_removed_light(), reason }))
 		)
 		.join(' ');

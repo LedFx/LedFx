@@ -96,11 +96,9 @@ export function parseFields(
 					: own['x-ledfx-picture'] === true
 						? { kind: 'picture' }
 						: (variantIn(root, own) ?? shapeOf(property, own['x-ledfx-enum-source']));
-			const label = sentenceCase(asText(own.title) ?? asText(property.title) ?? key);
 			return {
 				key,
-				// Chosen by name, so nobody has to know that there is an id.
-				label: shape.kind === 'reference' ? label.replace(/ IDs?$/, '') : label,
+				label: asText(own.title) ?? asText(property.title) ?? key,
 				help: asText(own.description),
 				default:
 					shape.kind === 'secret' ? undefined : (own.default ?? (nullable ? null : undefined)),
@@ -242,20 +240,6 @@ function unwrapNull(root: Json, property: Json): { property: Json; nullable: boo
 		return { property: resolve(root, others[0]!), nullable: true };
 	}
 	return { property, nullable: false };
-}
-
-const ACRONYMS = /^(dmx|fps|gpio|id|ip|led|osc|rgb|udp|url|usb)$/i;
-
-/** "Background Color" as "Background color"; "BPM" and "RGB Order" keep their capitals. */
-function sentenceCase(title: string): string {
-	return title
-		.split(' ')
-		.map((word, i) => {
-			if (ACRONYMS.test(word)) return word.toUpperCase();
-			if (word === '(Hz)') return word;
-			return i === 0 || /[A-Z0-9].*[A-Z0-9]/.test(word) ? word : word.toLowerCase();
-		})
-		.join(' ');
 }
 
 function asObject(value: unknown): Json {
