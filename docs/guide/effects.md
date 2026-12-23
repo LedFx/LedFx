@@ -75,10 +75,10 @@ can tell them what it hears, so the WLED needs no microphone.
    press **Choose its effect**. The list has the effects that follow the sound, and with
    **All** the others too.
 
-Both buttons restart the WLED. That takes some seconds, or a few minutes until it is back in
-the Wi-Fi, and you can leave the page meanwhile. After that it shows what it shows whenever you
-switch it on: an effect or a colour that isn't saved in it is gone. **Choose its effect**
-doesn't save one either. You can do that in WLED, as a preset.
+**Set it up** and **Restart it** restart the WLED. That takes some seconds, or a few minutes
+until it is back in the Wi-Fi, and you can leave the page meanwhile. After that it shows what
+it shows whenever you switch it on: an effect or a colour that isn't saved in it is gone.
+**Choose its effect** doesn't save one either. You can do that in WLED, as a preset.
 
 [Let WLED's own sound effects follow LedFx](/howto/wled_sound_effects.md) says which WLEDs can
 do it, and what helps if they don't follow.
