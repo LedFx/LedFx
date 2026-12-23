@@ -19,7 +19,15 @@ export const SECTIONS: {
 		name: m.page_lights,
 		route: { name: 'lights' },
 		icon: LightbulbIcon,
-		covers: ['lights', 'light', 'light-settings', 'light-layout', 'own-effects', 'colors']
+		covers: [
+			'lights',
+			'light',
+			'light-settings',
+			'light-layout',
+			'own-effects',
+			'effect-editor',
+			'colors'
+		]
 	},
 	{
 		name: m.page_scenes,

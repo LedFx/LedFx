@@ -15,6 +15,7 @@
 	import DevicePage from './pages/device-page.svelte';
 	import ScenesPage from './pages/scenes-page.svelte';
 	import DevicesPage from './pages/devices-page.svelte';
+	import EffectEditorPage from './pages/effect-editor-page.svelte';
 	import ExplorePage from './pages/explore-page.svelte';
 	import AddIntegrationPage from './pages/add-integration-page.svelte';
 	import AddSoundServerPage from './pages/add-sound-server-page.svelte';
@@ -42,6 +43,7 @@
 		'light-settings': LightSettingsPage,
 		'light-layout': LightLayoutPage,
 		'own-effects': OwnEffectsPage,
+		'effect-editor': EffectEditorPage,
 		integration: IntegrationPage,
 		'add-integration': AddIntegrationPage,
 		scenes: ScenesPage,

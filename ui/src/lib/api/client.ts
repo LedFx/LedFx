@@ -29,13 +29,14 @@ import {
 import { addVirtual, addVirtuals, removeVirtual } from './v2/virtuals';
 import {
 	addSavedEffect,
+	changeSavedEffect,
 	getEffectNodes,
 	getEffectRecipes,
 	getSavedEffects,
 	getSavedEffectUse,
-	removeSavedEffect,
-	renameSavedEffect
+	removeSavedEffect
 } from './v2/effect-definitions';
+import { changeDraft, endDraft, getDraft, moveDraft, saveDraft, startDraft } from './v2/effect-drafts';
 import {
 	getDmxLinks,
 	removeDmxLink,
@@ -287,11 +288,17 @@ export const api = {
 
 	savedEffects: getSavedEffects,
 	addSavedEffect,
-	renameSavedEffect,
+	changeSavedEffect,
 	removeSavedEffect,
 	savedEffectUse: getSavedEffectUse,
 	effectRecipes: getEffectRecipes,
 	effectNodes: getEffectNodes,
+	draft: getDraft,
+	startDraft,
+	changeDraft,
+	moveDraft,
+	saveDraft,
+	endDraft,
 	updateReport: getUpdateReport,
 	dismissUpdateReport
 };

@@ -24,12 +24,16 @@ export async function addSavedEffect(name: string, definition: Definition): Prom
 	return (await answer(saved)).id;
 }
 
-/** LedFx takes the whole effect, and leaves a definition that stays as it is unchecked. */
-export async function renameSavedEffect(effect: SavedEffect, name: string): Promise<void> {
+/** Everywhere it is used. LedFx takes the whole effect, and leaves a definition that stays unchecked. */
+export async function changeSavedEffect(
+	{ id, name, definition }: SavedEffect,
+	changes: { name: string } | { definition: object }
+): Promise<void> {
+	const next = { name, definition, ...changes };
 	await answer(
 		v2.PUT('/api/v2/effect-definitions/{effect_id}', {
-			...at(effect.id),
-			body: body(name, effect.definition)
+			...at(id),
+			body: body(next.name, next.definition as Definition)
 		})
 	);
 }

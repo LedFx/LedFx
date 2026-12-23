@@ -1,0 +1,68 @@
+import { render, screen } from '@testing-library/svelte';
+import userEvent from '@testing-library/user-event';
+import { expect, test, vi } from 'vitest';
+import DraftBar from './draft-bar.svelte';
+import type { DraftState } from './types';
+
+function show(state: Partial<DraftState>) {
+	const calls = { onotherlight: vi.fn(), onputback: vi.fn(), onshow: vi.fn() };
+	const draft = {
+		light: 'Shelf',
+		isSameEffect: false,
+		isOn: true,
+		wasShown: true,
+		isStale: false,
+		isDark: false,
+		...state
+	};
+	render(DraftBar, { draft, ...calls });
+	return { ...calls, user: userEvent.setup() };
+}
+
+test('says what pressing it does, by what the light does by itself', async () => {
+	const { onputback, user } = show({ before: 'Rainbow' });
+	expect(screen.getAllByRole('status')[0]).toHaveTextContent('Shelf is trying this out');
+	await user.click(screen.getByRole('button', { name: 'Put back Rainbow' }));
+	expect(onputback).toHaveBeenCalled();
+});
+
+test('a light that runs the effect as it was saved can show that to compare', () => {
+	show({ before: 'Bass wave', isSameEffect: true });
+	expect(screen.getByRole('button', { name: 'Show the saved version' })).toBeVisible();
+});
+
+test('a light without an effect is turned off again', () => {
+	show({});
+	expect(screen.getByRole('button', { name: 'Turn Shelf off again' })).toBeVisible();
+});
+
+test('off its light it says why, and offers the way back', async () => {
+	const { onshow, user } = show({ isOn: false, lost: 'effect', isDark: true });
+	expect(screen.getAllByRole('status')[0]).toHaveTextContent('Shelf does something else now.');
+	expect(screen.getAllByRole('status')[1]).toHaveTextContent(/^$/);
+	expect(screen.queryByRole('button', { name: /Turn Shelf off/ })).toBeNull();
+	await user.click(screen.getByRole('button', { name: 'Put it on Shelf again' }));
+	expect(onshow).toHaveBeenCalled();
+});
+
+test('before it was on its light, it offers that', () => {
+	show({ isOn: false, wasShown: false, before: 'Rainbow' });
+	expect(screen.getAllByRole('status')[0]).toHaveTextContent('Not tried out on Shelf yet.');
+	expect(screen.getByRole('button', { name: 'Show it on Shelf' })).toBeVisible();
+});
+
+test('no way back to a light that is gone', async () => {
+	const { onotherlight, user } = show({ isOn: false, lost: 'gone' });
+	expect(screen.getAllByRole('button')).toHaveLength(1);
+	await user.click(screen.getByRole('button', { name: 'Other light' }));
+	expect(onotherlight).toHaveBeenCalled();
+});
+
+test('a refused, slowed or dark draft says so', () => {
+	show({ isStale: true, slowed: 'half_size', isDark: true });
+	// The second one is for what comes below the buttons.
+	const notes = screen.getAllByRole('status')[1];
+	expect(notes).toHaveTextContent('Shelf shows it as it was before this change.');
+	expect(notes).toHaveTextContent('coarser');
+	expect(notes).toHaveTextContent('no layer shows');
+});

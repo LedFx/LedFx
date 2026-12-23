@@ -75,6 +75,16 @@ test('a line that goes leaves the focus where somebody put it, or on the title',
 		await expect(goesOn ? scenes : audio).toBeFocused();
 		await page.unroute('**/api/v2/system');
 	}
+
+	// Also when somebody switches them on elsewhere.
+	for (const link of [undefined, scenes]) {
+		await request.patch('/api/v2/system', { data: { lights_off: true } });
+		await on.focus();
+		await link?.focus();
+		await request.patch('/api/v2/system', { data: { lights_off: false } });
+		await expect(on).toBeHidden();
+		await expect(link ?? audio).toBeFocused();
+	}
 });
 
 test('one press leads from an effect to its settings', async ({ page }) => {
@@ -114,6 +124,11 @@ test('saving, discarding and removing leave the focus near', async ({ page, requ
 	await page.keyboard.press('Enter');
 	await page.getByRole('menuitem', { name: 'Remove…' }).focus();
 	await page.keyboard.press('Enter');
+	// The scene goes from the list after the dialog is gone.
+	await page.route('**/api/v2/scenes', async (route) => {
+		await new Promise((done) => setTimeout(done, 1000));
+		await route.continue();
+	});
 	const question = page.getByRole('dialog');
 	await question.getByRole('button', { name: 'Remove' }).focus();
 	await page.keyboard.press('Enter');

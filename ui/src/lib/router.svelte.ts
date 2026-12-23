@@ -17,6 +17,7 @@ export type Route =
 	| { name: 'light-settings'; id: VirtualId }
 	| { name: 'light-layout'; id: VirtualId }
 	| { name: 'own-effects'; id?: VirtualId }
+	| { name: 'effect-editor'; id: VirtualId; effect: string }
 	| { name: 'scenes' }
 	| { name: 'playlist'; id: PlaylistId }
 	| { name: 'venues' }
@@ -39,38 +40,40 @@ export type Route =
 export type Address = Exclude<Route, { name: 'not-found' }>;
 
 /**
- * #/section or #/section/param. An id can be any text, so what isn't an id never shares a section
+ * #/section, with a value for each of its params after it: #/section/param. An id can be any text, so what isn't an id never shares a section
  * with one: a device made by an older LedFx may be called "add".
  */
-const ROUTES: { name: Address['name']; section: string; param?: 'id' | 'type' }[] = [
+const PARAMS = ['id', 'type', 'effect'] as const;
+const ROUTES: { name: Address['name']; section: string; params?: (typeof PARAMS)[number][] }[] = [
 	{ name: 'lights', section: '' },
 	{ name: 'colors', section: 'colors' },
-	{ name: 'light', section: 'lights', param: 'id' },
-	{ name: 'light-settings', section: 'light-settings', param: 'id' },
-	{ name: 'light-layout', section: 'light-layout', param: 'id' },
+	{ name: 'light', section: 'lights', params: ['id'] },
+	{ name: 'light-settings', section: 'light-settings', params: ['id'] },
+	{ name: 'light-layout', section: 'light-layout', params: ['id'] },
 	{ name: 'own-effects', section: 'own-effects' },
-	{ name: 'own-effects', section: 'own-effects', param: 'id' },
+	{ name: 'own-effects', section: 'own-effects', params: ['id'] },
+	{ name: 'effect-editor', section: 'effect-editor', params: ['id', 'effect'] },
 	{ name: 'scenes', section: 'scenes' },
-	{ name: 'playlist', section: 'playlists', param: 'id' },
+	{ name: 'playlist', section: 'playlists', params: ['id'] },
 	{ name: 'venues', section: 'pads' },
-	{ name: 'venue', section: 'pads', param: 'id' },
+	{ name: 'venue', section: 'pads', params: ['id'] },
 	{ name: 'audio', section: 'audio' },
 	{ name: 'now-playing', section: 'now-playing' },
-	{ name: 'sound-server', section: 'sound-servers', param: 'id' },
+	{ name: 'sound-server', section: 'sound-servers', params: ['id'] },
 	{ name: 'add-sound-server', section: 'add-sound-server' },
-	{ name: 'add-sound-server', section: 'add-sound-server', param: 'type' },
+	{ name: 'add-sound-server', section: 'add-sound-server', params: ['type'] },
 	{ name: 'explore', section: 'explore' },
 	{ name: 'settings', section: 'settings' },
 	{ name: 'log', section: 'log' },
 	{ name: 'about', section: 'about' },
-	{ name: 'integration', section: 'integrations', param: 'id' },
+	{ name: 'integration', section: 'integrations', params: ['id'] },
 	{ name: 'add-integration', section: 'add-integration' },
-	{ name: 'add-integration', section: 'add-integration', param: 'type' },
+	{ name: 'add-integration', section: 'add-integration', params: ['type'] },
 	{ name: 'devices', section: 'devices' },
-	{ name: 'device', section: 'devices', param: 'id' },
-	{ name: 'hub', section: 'hubs', param: 'id' },
+	{ name: 'device', section: 'devices', params: ['id'] },
+	{ name: 'hub', section: 'hubs', params: ['id'] },
 	{ name: 'add-device', section: 'add-device' },
-	{ name: 'add-device', section: 'add-device', param: 'type' }
+	{ name: 'add-device', section: 'add-device', params: ['type'] }
 ];
 
 /**
@@ -89,17 +92,20 @@ const CLASSIC_SECTIONS: Record<string, Address> = {
 
 export function parseRoute(hash: string): Route {
 	try {
-		const [section = '', value, ...rest] = hash
+		const [section = '', ...values] = hash
 			.replace(/^#?\/?/, '')
 			.replace(/\?.*/, '') // Only the classic page has these: #/Settings?...
 			.split('/')
 			.map(decodeURIComponent);
-		const route = ROUTES.find((each) => each.section === section && !each.param === !value);
-		if (route && value !== '' && rest.length === 0) {
-			return { name: route.name, ...(route.param && { [route.param]: value }) } as Route;
+		const route = ROUTES.find(
+			({ section: each, params = [] }) => each === section && params.length === values.length
+		);
+		if (route && !values.includes('')) {
+			const params = route.params?.map((param, at) => [param, values[at]]) ?? [];
+			return { name: route.name, ...Object.fromEntries(params) } as Route;
 		}
 		const classic = section.toLowerCase();
-		if (Object.hasOwn(CLASSIC_SECTIONS, classic) && (value === undefined || classic === 'device')) {
+		if (Object.hasOwn(CLASSIC_SECTIONS, classic) && (values.length === 0 || classic === 'device')) {
 			return CLASSIC_SECTIONS[classic]!;
 		}
 	} catch {
@@ -109,16 +115,16 @@ export function parseRoute(hash: string): Route {
 }
 
 export function href(address: Address): string {
-	const values: { name: string; id?: string; type?: string } = address;
-	const { section, param } = ROUTES.find(
-		(each) => each.name === address.name && !each.param === !(values.id ?? values.type)
+	const values: { name: string } & { [Param in (typeof PARAMS)[number]]?: string } = address;
+	const given = PARAMS.filter((param) => values[param]);
+	const { section, params = [] } = ROUTES.find(
+		(each) => each.name === address.name && (each.params ?? []).length === given.length
 	)!;
-	const value = param && values[param];
-	return `#/${section}${value ? `/${encodeURIComponent(value)}` : ''}`;
+	return `#/${[section, ...params.map((param) => encodeURIComponent(values[param]!))].join('/')}`;
 }
 
 /** The pages that need nothing to be named. */
-export const PLAIN_PAGES = ROUTES.filter(({ param }) => !param).map(({ name }) => name);
+export const PLAIN_PAGES = ROUTES.filter(({ params }) => !params).map(({ name }) => name);
 
 /** Goes to a page. replace: the one before it is no use to come back to, so nothing is asked. */
 export function goTo(address: Address, { replace = false } = {}): void {

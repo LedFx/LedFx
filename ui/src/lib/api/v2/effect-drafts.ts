@@ -1,0 +1,88 @@
+// Effects that somebody is making. LedFx draws one on a light in place of the light's own, stores
+// nothing of it, and ends it when nobody has renewed it for a while.
+import type { components } from '../generated/v2';
+import { answer, v2 } from '../http';
+import type { VirtualId } from '../types';
+
+type Schemas = components['schemas'];
+export type LightLost = Schemas['LightLost'];
+
+export interface EffectDraft {
+	id: string;
+	/** The light that shows it. */
+	light: VirtualId | null;
+	/** Why it no longer does, unless it was taken off here. */
+	lost: LightLost | null;
+	/** Goes up with each change that LedFx takes. */
+	revision: number;
+	/** The last change can't be drawn, so the one before it shows. */
+	isStale: boolean;
+	slowed: Schemas['EffectDraft']['slowed'];
+	problem: Schemas['DraftProblem'] | null;
+}
+
+/** Longer than the minute after which a browser wakes a page that nobody looks at. */
+const DURATION_S = 150;
+/** Until the page renews it. One that goes before it has the draft's id can't end it. */
+const START_S = 5;
+
+const at = (id: string) => ({ params: { path: { draft_id: id } } });
+
+const draftOf = (draft: Schemas['EffectDraft']): EffectDraft => ({
+	id: draft.id,
+	light: draft.virtual_id as VirtualId | null,
+	lost: draft.light_lost,
+	revision: draft.revision,
+	isStale: draft.running_revision < draft.revision,
+	slowed: draft.slowed,
+	problem: draft.problem
+});
+
+/**
+ * What to change, and where to show it. effect: the saved one that it is to change, if any. It has to be
+ * renewed at once.
+ */
+export async function startDraft(
+	definition: object,
+	effect: string | null,
+	light: VirtualId | null
+): Promise<EffectDraft> {
+	const body = {
+		definition: definition as never,
+		effect_id: effect,
+		virtual_id: light,
+		duration_s: START_S
+	};
+	return draftOf(await answer(v2.POST('/api/v2/effect-drafts', { body })));
+}
+
+export const getDraft = async (id: string): Promise<EffectDraft> =>
+	draftOf(await answer(v2.GET('/api/v2/effect-drafts/{draft_id}', at(id))));
+
+/** Without a definition it only goes on for longer. */
+export async function changeDraft(id: string, definition?: object): Promise<EffectDraft> {
+	const body = { definition: definition as never, duration_s: DURATION_S };
+	return draftOf(await answer(v2.PUT('/api/v2/effect-drafts/{draft_id}', { ...at(id), body })));
+}
+
+/** null: on none, and its light goes on with its own effect. */
+export async function moveDraft(id: string, light: VirtualId | null): Promise<EffectDraft> {
+	const body = { virtual_id: light };
+	const moved = v2.PUT('/api/v2/effect-drafts/{draft_id}/output', { ...at(id), body });
+	return draftOf(await answer(moved));
+}
+
+/** In place of a saved effect, or as a new one. The draft ends, and its light runs what was saved. */
+export async function saveDraft(
+	id: string,
+	as: { effect: string } | { name: string }
+): Promise<string> {
+	const body = 'effect' in as ? { effect_id: as.effect } : { name: as.name };
+	const saved = v2.POST('/api/v2/effect-drafts/{draft_id}/save', { ...at(id), body });
+	return (await answer(saved)).id;
+}
+
+/** Also while the page goes. */
+export async function endDraft(id: string): Promise<void> {
+	await answer(v2.DELETE('/api/v2/effect-drafts/{draft_id}', { ...at(id), keepalive: true }));
+}

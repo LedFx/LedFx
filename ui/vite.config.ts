@@ -69,7 +69,7 @@ export default defineConfig(({ mode }) => ({
 	resolve: {
 		alias: [
 			...(testLanguage
-				? [{ find: /^(\$lib|\.\.?)\/paraglide\//, replacement: `${testLanguage}/paraglide/` }]
+				? [{ find: /^(\$lib\/|(\.\.?\/)+)paraglide\//, replacement: `${testLanguage}/paraglide/` }]
 				: []),
 			{ find: '$lib', replacement: here('./src/lib') }
 		],

@@ -8,6 +8,7 @@
 	import FrameRate from '$lib/components/frame-rate.svelte';
 	import LightPreview from '$lib/components/light-preview.svelte';
 	import LightSwitch from '$lib/components/light-switch.svelte';
+	import DraftNote from '$lib/components/draft-note.svelte';
 	import DeskSwitch from '$lib/components/desk-switch.svelte';
 	import PageHeader from '$lib/components/page-header.svelte';
 	import RemoveLight from '$lib/components/remove-light.svelte';
@@ -111,6 +112,7 @@
 				class="sticky top-0 z-10 -mx-4 bg-background px-4 pb-3 md:mx-0 md:px-0 lg:static lg:pb-6"
 			>
 				<LightPreview {light} large />
+				<DraftNote {light} />
 				<FrameRate light={id} />
 				<Switcher
 					bind:value={panel}

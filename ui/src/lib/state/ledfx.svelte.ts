@@ -261,6 +261,11 @@ export class LedFx {
 		return this.#live.onPresetsChanged(type, listener);
 	}
 
+	/** Calls the listener when an effect that is being made shows otherwise, or has ended. */
+	onDraftChanged(id: string, listener: () => void): () => void {
+		return this.#live.onDraftChanged(id, listener);
+	}
+
 	/** Calls the listener when a picture was added, replaced or removed. */
 	onPicturesChanged(listener: () => void): () => void {
 		return this.#live.onPicturesChanged(listener);
