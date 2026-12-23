@@ -367,7 +367,9 @@ class Govee(NetworkedDevice[GoveeOutput]):
                 async with udp.turn:
                     reply = await self._run_blocking(output.status_reply)
                 if reply is None:
+                    self._note_contact(destination, "no_answer")
                     raise OutputNotReady("did not answer the status enquiry")
+                self._note_contact(destination, "answered")
                 _LOGGER.info("%s status: %s", self.name, reply)
             await asyncio.sleep(ACTIVATION_DELAY_S)
             with self.device_lock:

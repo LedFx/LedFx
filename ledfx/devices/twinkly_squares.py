@@ -7,6 +7,7 @@ from ipaddress import IPv4Address
 
 import aiohttp
 import numpy as np
+import requests
 import xled
 from ledfx_senders.encoders import RGBGather
 from numpy.typing import NDArray
@@ -46,6 +47,10 @@ QUESTION_TIMEOUT_S = 2.0
 # Python 3.11), and as a share, as no two run at the same speed.
 UPTIME_SLACK_S = 0.1
 UPTIME_SLACK_SHARE = 0.001
+
+
+# What a question to Squares raises when they do not answer.
+NO_SQUARES_ANSWERED = (requests.ConnectionError, requests.Timeout)
 
 
 class ModeReply(TypedDict):
@@ -335,9 +340,10 @@ class TwinklySquaresDevice(NetworkedDevice[ConnectionlessOutput[TwinklyOutput]])
     ) -> None:
         """Read the LED layout, and store the pixel count it gives."""
         try:
-            coordinates = await self._run_blocking(
-                read_led_coordinates, str(destination)
-            )
+            with self._asking(destination, no_answer=NO_SQUARES_ANSWERED):
+                coordinates = await self._run_blocking(
+                    read_led_coordinates, str(destination)
+                )
         except (OSError, ValueError, KeyError) as error:
             raise OutputNotReady(f"could not read its layout: {error}") from error
         layout = self._layout_from(coordinates)
@@ -398,9 +404,10 @@ class TwinklySquaresDevice(NetworkedDevice[ConnectionlessOutput[TwinklyOutput]])
             raise OutputNotReady("its layout has not been read")
         started_at = time.monotonic()
         try:
-            ctrl = await self._run_blocking(
-                start_real_time, str(destination), discard=leave_real_time
-            )
+            with self._asking(destination, no_answer=NO_SQUARES_ANSWERED):
+                ctrl = await self._run_blocking(
+                    start_real_time, str(destination), discard=leave_real_time
+                )
         except (OSError, ValueError) as error:
             raise OutputNotReady(f"could not start real-time mode: {error}") from error
         output = ConnectionlessOutput(

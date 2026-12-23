@@ -813,7 +813,8 @@ class HueDevice(NetworkedDevice[HueOutput]):
                 ),
             )
         try:
-            zone = await self._run_blocking(self._discover_zone, settings)
+            with self._asking(destination, no_answer=OSError):
+                zone = await self._run_blocking(self._discover_zone, settings)
         except (HueRejected, HueAppNeeded) as error:
             raise OutputUnsupported(str(error), told=error.told) from None
         except ValueError as problem:
@@ -892,7 +893,8 @@ class HueDevice(NetworkedDevice[HueOutput]):
         self._leases.add(lease)
         sender: HueSender | None = None
         try:
-            await self._run_blocking(self._start_zone_sync, lease)
+            with self._asking(destination, no_answer=OSError):
+                await self._run_blocking(self._start_zone_sync, lease)
             with self.device_lock:
                 # The zone start can take seconds: don't connect if the
                 # attempt went stale meanwhile (deactivate, a config
@@ -1155,11 +1157,10 @@ class HueDevice(NetworkedDevice[HueOutput]):
             )
             pairing_config = self._supervisor.config_ticket()
         try:
-            credentials = (
-                None
-                if settings is None
-                else await self._run_blocking(self._hue_register, settings)
-            )
+            credentials = None
+            if settings is not None and destination is not None:
+                with self._asking(destination, no_answer=OSError):
+                    credentials = await self._run_blocking(self._hue_register, settings)
         except ConnectionError as error:
             # The bridge did not answer: show the device offline until a
             # lookup or an open reaches it. Unless its config changed

@@ -6,6 +6,7 @@ Kept in memory only: after a restart of LedFx it starts again."""
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from enum import StrEnum
+from typing import Literal
 
 from ledfx.messages import Message, Sentence, Told, message_in
 
@@ -13,6 +14,12 @@ from ledfx.messages import Message, Sentence, Told, message_in
 NO_ANSWER = Sentence("address_not_answering", "No answer from {address}.")
 CONNECTION_LOST = Sentence("connection_lost", "The connection to {address} was lost.")
 NOT_CONNECTED = Sentence("connection_not_made", "LedFx could not connect to {address}.")
+
+
+# What came of the last question that LedFx asked a device: unknown if it asked
+# none, as a device is only asked when it is set up and when it connects, and
+# most that take UDP never answer.
+Contact = Literal["answered", "no_answer", "unknown"]
 
 
 class TroubleCode(StrEnum):

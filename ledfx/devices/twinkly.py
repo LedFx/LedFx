@@ -421,7 +421,8 @@ class TwinklyDevice(NetworkedDevice[ConnectionlessOutput[TwinklyOutput]]):
         with self.device_lock:
             layout = self.config.layout
         try:
-            light = await self._read_light(destination, layout)
+            with self._asking(destination, no_answer=NoAnswer):
+                light = await self._read_light(destination, layout)
         except TwinklyError as error:
             if (
                 isinstance(error, RequestRefused)
@@ -503,7 +504,8 @@ class TwinklyDevice(NetworkedDevice[ConnectionlessOutput[TwinklyOutput]]):
         if light is None:
             raise OutputNotReady("it has not been read")
         try:
-            stream = await self._start_real_time(light, white_mode)
+            with self._asking(destination, no_answer=NoAnswer):
+                stream = await self._start_real_time(light, white_mode)
         except TwinklyError as error:
             told = what_went_wrong(error)
             raise OutputNotReady(

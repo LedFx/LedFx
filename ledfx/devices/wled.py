@@ -103,6 +103,15 @@ WLED_PROBE_PERIOD_S = 30.0
 PROBE_PERIOD_VARIABLE = "LEDFX_WLED_PROBE_PERIOD_S"
 
 
+class AnotherWLED(OutputNotReady):
+    """The WLED that answers is not the device's own."""
+
+
+# What a question to a WLED raises when the device does not answer: also when
+# something else does, such as a router's page.
+NO_WLED_ANSWERED = (WLEDNoAnswer, RefusedConfig, json.JSONDecodeError, AnotherWLED)
+
+
 def wled_probe_period() -> float:
     """The seconds between probes of a streaming WLED device: those
     LEDFX_WLED_PROBE_PERIOD_S gives, if it gives a positive, finite
@@ -428,11 +437,13 @@ class WLEDDevice(NativePacketDevice[WLEDSender]):
         _can_connect_before_preparing)."""
         wled = WLED(address_text(destination))
         try:
-            wled_config = await wled.get_config()
+            with self._asking(destination, no_answer=NO_WLED_ANSWERED):
+                wled_config = await wled.get_config()
+                mac = mac_or_none(wled_config.get("mac"))
+                has_new_board = await self._has_new_board(mac)
             led_count = wled_config["leds"]["count"]
             rgbw = wled_config["leds"]["rgbw"]
             matrix_shape = reported_matrix(wled_config["leds"])
-            mac = mac_or_none(wled_config.get("mac"))
         # None of these is a bug: the probe is retried with backoff.
         except WLEDNoAnswer as error:
             raise OutputNotReady(f"probing it failed: {error}") from error
@@ -462,7 +473,6 @@ class WLEDDevice(NativePacketDevice[WLEDSender]):
                 f"probing it failed: it reported {led_count!r} LEDs",
                 told=Message("wled_without_leds", "The WLED reports no LEDs."),
             )
-        has_new_board = await self._has_new_board(mac)
         with self.device_lock:
             if not preparation.is_current():
                 raise OutputNotReady("superseded while probing")
@@ -489,7 +499,7 @@ class WLEDDevice(NativePacketDevice[WLEDSender]):
 
     async def _has_new_board(self, mac: str | None) -> bool:
         """Whether the WLED that answers with this MAC address replaces the one the
-        device had. Raises OutputNotReady when it is another light: a router can
+        device had. Raises AnotherWLED when it is another light: a router can
         give one the address that another had."""
         its_own = self.hardware_id
         if mac is None or its_own is None or mac == its_own:
@@ -503,7 +513,7 @@ class WLEDDevice(NativePacketDevice[WLEDSender]):
             output = self.open_output
             if output is not None:  # which sends to the other one
                 self._supervisor.report_lost(output, "another WLED answers", told=told)
-            raise OutputNotReady("probing it failed: another WLED answers", told=told)
+            raise AnotherWLED("probing it failed: another WLED answers", told=told)
         return True
 
     @override

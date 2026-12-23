@@ -35,6 +35,7 @@ from ledfx.api.v2.models.virtuals import (
 )
 from ledfx.configuration.models import DeviceEntry
 from ledfx.messages import Told
+from ledfx.trouble import Contact
 from ledfx.trouble import Trouble as KnownTrouble
 
 if TYPE_CHECKING:
@@ -86,7 +87,16 @@ class DeviceBase(BaseModel):
         description="False when LedFx last failed to reach the device, or the bridge "
         "or server that it is behind. LedFx "
         "only tries while something uses the device, so on an unused one true "
-        "means that nothing is known to be wrong."
+        "means that nothing is known to be wrong. contact says whether it answered."
+    )
+    contact: Contact = Field(
+        description="Whether the device, or the bridge or server that it is behind, "
+        "answered when LedFx last asked it something: when LedFx started or the "
+        "device was added, when something began to use it, and for a WLED also "
+        "while it is used. It can be old, and online says how it goes now. unknown: "
+        "LedFx has not asked at this address, or can't tell. Some types are only "
+        "asked once something uses them, and with most that take plain UDP, such as "
+        "Art-Net, DDP and E1.31, nothing ever answers."
     )
     trouble: Trouble | None = Field(
         description="Why the device is offline, and since when. Null exactly "
@@ -174,6 +184,7 @@ def shown_device(
         hub_id=hub_id,
         config=shown_config("device", device.type, device.config.as_dict(mode="json")),
         online=trouble is None,
+        contact=device.contact,
         trouble=Trouble.of(trouble),
         address=device.address,
         pixel_count=device.known_pixel_count,

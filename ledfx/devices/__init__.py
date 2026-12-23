@@ -115,7 +115,7 @@ from ledfx.names import (
     stored_name_and_id,
 )
 from ledfx.preview import PreviewKind
-from ledfx.trouble import NO_ANSWER, Trouble
+from ledfx.trouble import NO_ANSWER, Contact, Trouble
 from ledfx.utils import (
     AVAILABLE_FPS,
     WLED,
@@ -1262,6 +1262,12 @@ class Device(BaseRegistry, Generic[OutputT]):
         being sent."""
         return self._supervisor.trouble
 
+    @property
+    def contact(self) -> Contact:
+        """Whether the device answered when LedFx last asked it something.
+        By default LedFx asks nothing, and can't know."""
+        return "unknown"
+
     @cached_property
     def virtuals(self):
         return [segment[0] for segment in self._segments]
@@ -1432,9 +1438,54 @@ class AddressLookupDevice(Device[OutputT]):
         # next open to connect to without looking it up again. Guarded by
         # device_lock.
         self._refreshed_destination: IPv4Address | None = None
+        # What came of the last question (_asking), and the address that it
+        # went to: another one may be another device. Guarded by device_lock.
+        self._last_contact: tuple[IPv4Address, Contact] | None = None
 
     async def async_initialize(self):
         await self.resolve_address()
+
+    @property
+    @override
+    def contact(self) -> Contact:
+        with self.device_lock:
+            if self._last_contact is None:
+                return "unknown"
+            asked_at, contact = self._last_contact
+            return contact if asked_at == self._destination else "unknown"
+
+    def _note_contact(self, asked_at: IPv4Address, contact: Contact) -> None:
+        """What came of a question to the device at this address. Only v2 shows
+        it, so only v2's clients hear of a change. Loop only."""
+        with self.device_lock:
+            if asked_at != self._destination:
+                return  # it has another address by now
+            before = self.contact
+            self._last_contact = (asked_at, contact)
+        if contact != before and not self._deleted:
+            self._context.events.fire_event(
+                ResourceChangedEvent(Resource.DEVICE, self.id)
+            )
+
+    @contextmanager
+    def _asking(
+        self,
+        destination: IPv4Address,
+        *,
+        no_answer: type[Exception] | tuple[type[Exception], ...],
+    ) -> Generator[None, None, None]:
+        """Around one question to the device at destination, and nothing else:
+        notes whether it answered. no_answer is what the question raises when
+        the device does not. Any other error is about its answer. Loop only."""
+        try:
+            yield
+        except no_answer:
+            self._note_contact(destination, "no_answer")
+            raise
+        except Exception:
+            self._note_contact(destination, "answered")
+            raise
+        self._note_contact(destination, "answered")
 
     def _address(self) -> Host | None:
         """The address to look up, or None if the output needs none. Called

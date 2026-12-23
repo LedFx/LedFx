@@ -4605,6 +4605,12 @@ export interface components {
              */
             columns: number | null;
             /**
+             * Contact
+             * @description Whether the device, or the bridge or server that it is behind, answered when LedFx last asked it something: when LedFx started or the device was added, when something began to use it, and for a WLED also while it is used. It can be old, and online says how it goes now. unknown: LedFx has not asked at this address, or can't tell. Some types are only asked once something uses them, and with most that take plain UDP, such as Art-Net, DDP and E1.31, nothing ever answers.
+             * @enum {string}
+             */
+            contact: "answered" | "no_answer" | "unknown";
+            /**
              * Hub
              * @description The bridge or server that it is behind, which has its address. Null for one that LedFx reaches by itself
              */
@@ -4615,7 +4621,7 @@ export interface components {
             name: string;
             /**
              * Online
-             * @description False when LedFx last failed to reach the device, or the bridge or server that it is behind. LedFx only tries while something uses the device, so on an unused one true means that nothing is known to be wrong.
+             * @description False when LedFx last failed to reach the device, or the bridge or server that it is behind. LedFx only tries while something uses the device, so on an unused one true means that nothing is known to be wrong. contact says whether it answered.
              */
             online: boolean;
             /**

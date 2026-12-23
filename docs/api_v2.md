@@ -110,7 +110,7 @@ Devices:
 
 | Method and path | What it does |
 |---|---|
-| `GET /devices`, `GET /devices/{device_id}` | List devices, or read one: settings, address, whether it is online and why not, its virtuals |
+| `GET /devices`, `GET /devices/{device_id}` | List devices, or read one: settings, address, whether it is online and why not, whether it answered, its virtuals |
 | `POST /devices` | Add a device (`{"type": "wled", "config": {"ip_address": "192.0.2.7"}}`) and a virtual for its pixels, whose id is `own_virtual_id` |
 | `PATCH /devices/{device_id}` | Change only the settings you send |
 | `GET /devices/{device_id}/removal` | What deleting the device would delete and change |
@@ -821,6 +821,14 @@ Behaviour worth knowing:
 - A device's `online` is false when LedFx last failed to reach it. LedFx only
   tries while something uses the device, so `true` on an unused one means that
   nothing is known to be wrong. `POST …/ping` asks the device itself.
+- `contact` says what came of LedFx's last question to the device, or to the
+  bridge or server that it is behind: `answered`, `no_answer`, or `unknown`. LedFx
+  asks nothing more for it. It asks a WLED, a LIFX, a Nanoleaf and a Hue bridge
+  when it starts and when they are added, and other types only once something
+  uses them. Most that take plain UDP, such as Art-Net, DDP and E1.31, never
+  answer, and stay `unknown`. So a light that nothing uses can be `online` with
+  the contact `no_answer`: nobody answered at its address. That can be old: LedFx
+  asks again when something uses the light.
 - An offline device has a `trouble`: a `reason` in one sentence for people, and
   `since`, the time it stopped working. Its `code` is `hub` when the
   bridge or server that it is behind can't be used, or null: devices don't name
