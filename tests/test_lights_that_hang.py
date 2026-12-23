@@ -41,6 +41,9 @@ STRIP = VirtualId("strip")
 # How long a frame or a step may take here before it hangs. What waits for it
 # until it ends takes far longer.
 HANGS_AFTER_S = 0.6
+# So long that it surely hangs: on Windows with Python 3.11, asyncio.sleep may end
+# a tick of 16 ms too early.
+LONG_ENOUGH_S = HANGS_AFTER_S + 0.1
 AT_ONCE_S = 0.45
 
 
@@ -151,7 +154,7 @@ async def until(done: Callable[[], object]) -> None:
 async def hangs(hang: Hang, *, for_long: bool = True) -> None:
     assert await asyncio.to_thread(hang.began.wait, 5)
     if for_long:
-        await asyncio.sleep(HANGS_AFTER_S)
+        await asyncio.sleep(LONG_ENOUGH_S)
 
 
 def ends_once_it_is_waited_for(
@@ -425,7 +428,7 @@ async def test_a_step_that_hangs_does_not_hold_up_a_new_effect(
     _, sent = strip_of(core, monkeypatch, transition_time=0.0)
     core.virtuals.set_effect(STRIP, "rainbow", cfg({}))
     assert await asyncio.to_thread(steps.acquire, timeout=5)
-    await asyncio.sleep(HANGS_AFTER_S)
+    await asyncio.sleep(LONG_ENOUGH_S)
 
     asked_at = time.perf_counter()
     start(core, "#00ff00")
@@ -444,7 +447,7 @@ async def test_a_step_that_was_given_up_on_fails_unseen(
     light, _ = strip_of(core, monkeypatch, transition_time=0.0)
     core.virtuals.set_effect(STRIP, "rainbow", cfg({}))
     assert await asyncio.to_thread(steps.acquire, timeout=5)
-    await asyncio.sleep(HANGS_AFTER_S)
+    await asyncio.sleep(LONG_ENOUGH_S)
     rainbow = light.active_effect
     assert isinstance(rainbow, Effect)
     start(core, "#00ff00")
@@ -472,7 +475,7 @@ async def test_steps_that_hang_are_waited_for_at_the_same_time_at_the_stop(
     for _ in lights:
         assert await asyncio.to_thread(steps.acquire, timeout=5)
     if for_long:
-        await asyncio.sleep(HANGS_AFTER_S)
+        await asyncio.sleep(LONG_ENOUGH_S)
 
     asked_at = time.perf_counter()
     core.virtuals._on_shutdown(LedFxShutdownEvent())
@@ -831,7 +834,7 @@ async def test_other_settings_for_an_effect_whose_step_hangs(
     light, _ = strip_of(core, monkeypatch)
     core.virtuals.set_effect(STRIP, "rainbow", cfg({}))
     assert await asyncio.to_thread(steps.acquire, timeout=5)
-    await asyncio.sleep(HANGS_AFTER_S)
+    await asyncio.sleep(LONG_ENOUGH_S)
     hung = light.active_effect
     asked_at = time.perf_counter()
     patch(core, speed=2.0)
