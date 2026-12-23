@@ -1,10 +1,10 @@
-from typing import Annotated
+from typing import Annotated, Literal
 
 import numpy as np
 from PIL import Image, ImageFilter
 from pydantic import Field
 
-from ledfx.configuration.fields import CoercedFloat, OneOf
+from ledfx.configuration.fields import HIDDEN, CoercedFloat, OneOf
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.effects.audio import AudioReactiveEffect
 from ledfx.effects.gradient import GradientEffect
@@ -31,6 +31,12 @@ class Concentric(Twod, GradientEffect):
     )
 
     class Config(Twod.Config, GradientEffect.Config):
+        # Its rings cover the whole matrix, and its forms have no background color:
+        # only a client that sends one all the same sees a difference.
+        # HIDDEN_KEYS would take it out of v1's forms as well.
+        background_mode: Annotated[Literal["additive", "overwrite"], HIDDEN] = Field(
+            "additive"
+        )
         frequency_range: Annotated[
             str, OneOf(list(AudioReactiveEffect.POWER_FUNCS_MAPPING.keys()))
         ] = Field("Lows (beat+bass)", description="Frequency range for beat detection")

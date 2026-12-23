@@ -233,7 +233,6 @@ Melbank frequency bins are **static after initialization** and only change when:
    - `samples` (number of bins)
    - `coeffs_type` (mel scale algorithm)
    - `max_frequencies` (melbank boundaries)
-   - `min_frequency` (global minimum)
 
 2. **LedFx restarts** with a different configuration
 

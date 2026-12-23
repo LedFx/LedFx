@@ -1897,10 +1897,7 @@
      "overwrite"
     ],
     "title": "Background Mode",
-    "type": "string",
-    "x-ledfx-v2": {
-     "description": "Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black."
-    }
+    "type": "string"
    },
    "frequency_range": {
     "default": "Lows (beat+bass)",

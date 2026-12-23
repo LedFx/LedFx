@@ -9494,7 +9494,6 @@ export interface components {
             background_color?: string;
             /**
              * Background mode
-             * @description Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black.
              * @enum {string}
              */
             background_mode?: "additive" | "overwrite";

@@ -1820,7 +1820,6 @@
         },
         "background_mode": {
           "title": "Background mode",
-          "description": "Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black.",
           "type": "string",
           "default": "additive",
           "enum": [
@@ -1924,6 +1923,7 @@
       "background_color",
       "background_brightness",
       "test",
+      "background_mode",
       "advanced"
     ]
   },
@@ -15825,7 +15825,9 @@
       "normalization",
       "pcen_time_constant"
     ],
-    "hidden": [],
+    "hidden": [
+      "min_frequency"
+    ],
     "changeable": [
       "coeffs_type",
       "max_frequencies",

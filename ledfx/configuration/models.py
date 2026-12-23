@@ -547,6 +547,7 @@ class MelbanksConfig(LedFxModel):
             title="Lowest frequency (Hz)",
             help="Changes nothing: the bands start at 20 Hz, or where "
             "melbank_collection says.",
+            hidden=True,
         ),
     ] = Field(20, ge=0, le=15000)
     normalization: Annotated[
