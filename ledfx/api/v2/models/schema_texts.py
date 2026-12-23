@@ -9,7 +9,7 @@ from pydantic import BaseModel
 
 from ledfx.api.v2.models.effect_definitions import EffectRecipe
 from ledfx.api.v2.models.effect_node_types import EffectNodeTypes
-from ledfx.api.v2.models.schemas import SettingsSchema
+from ledfx.api.v2.models.schemas import DialWords, SettingsSchema
 from ledfx.configuration.fields import X_CHOICE_HELP, X_LABELS
 from ledfx.translations import ENGLISH, OF_A_SCHEMA, Translations
 
@@ -23,14 +23,47 @@ _OF_A_CHOICE = {X_LABELS: "choice", X_CHOICE_HELP: "choice_help"}
 
 
 def with_texts(schema: SettingsSchema, say: Say) -> SettingsSchema:
-    """schema with what say gives for each of its texts. The names of effects,
-    devices, integrations and servers are the same in every language."""
+    """schema with what say gives for each text of LedFx's (schema.origin). The names
+    of effects, devices, integrations and servers are the same in every language."""
     of_type = f"{schema.kind}_{schema.type}"
     texts = [*_OWN_TEXTS, *(["name"] if schema.kind == "now_playing" else [])]
-    return schema.model_copy(
-        update=_own_texts(schema, of_type, texts, say)
-        | {"json_schema": _with_texts(schema.json_schema, (of_type,), say)}
-    )
+    form = {"json_schema": _form_with_texts(schema, of_type, say)}
+    if not schema.origin.is_ledfx:
+        return schema.model_copy(update=form)
+    return schema.model_copy(update={**_own_texts(schema, of_type, texts, say), **form})
+
+
+def _form_with_texts(
+    schema: SettingsSchema, of_type: str, say: Say
+) -> dict[str, object]:
+    origin = schema.origin
+
+    def setting(name: str, node: object) -> object:
+        if name in origin.of_extension:
+            return node
+        if (words := origin.dials.get(name)) is not None:
+            return _dial(node, words, say)
+        return _setting(name, node, (of_type,), say)
+
+    form: dict[str, object] = dict(schema.json_schema)
+    settings = schema.json_schema["properties"]
+    form["properties"] = {name: setting(name, node) for name, node in settings.items()}
+    if not origin.is_ledfx:
+        return form
+    if "$defs" in schema.json_schema:
+        form["$defs"] = _definitions(schema.json_schema["$defs"], (of_type,), say)
+    # What the config's own models say of themselves is for developers.
+    if schema.kind != "config" and (text := schema.json_schema.get("description")):
+        form["description"] = say((_key(of_type, "form_help"),), text)
+    return form
+
+
+def _dial(node: object, words: DialWords, say: Say) -> object:
+    """It has the texts of the node's setting, but for the label that a person gave."""
+    said = _setting(words.param, node, (f"node_{words.node_type}",), say)
+    if words.has_label and isinstance(said, dict) and isinstance(node, Mapping):
+        said["title"] = node["title"]
+    return said
 
 
 def node_types_with_texts(types: EffectNodeTypes, say: Say) -> EffectNodeTypes:
@@ -96,11 +129,17 @@ def _with_texts(node: object, within: tuple[str, ...], say: Say) -> object:
             for name, setting in settings.items()
         }
     if isinstance(definitions := node.get("$defs"), Mapping):
-        out["$defs"] = {
-            name: _with_texts(definition, (*within, name), say)
-            for name, definition in definitions.items()
-        }
+        out["$defs"] = _definitions(definitions, within, say)
     return out
+
+
+def _definitions(
+    definitions: Mapping[str, object], within: tuple[str, ...], say: Say
+) -> dict[str, object]:
+    return {
+        name: _with_texts(definition, (*within, name), say)
+        for name, definition in definitions.items()
+    }
 
 
 def _setting(name: str, setting: object, within: tuple[str, ...], say: Say) -> object:
@@ -136,8 +175,8 @@ def translator(translations: Translations, wanted: str) -> Say | None:
 
 
 def in_language(translations: Translations, language: str) -> Say:
-    """Says a text in language if the catalogue has it: the same English at one of
-    its keys. So what somebody typed, and what an extension says, stays."""
+    """Says a text of LedFx's in language. The English tells which of its keys it
+    has: the setting's, or that of one type."""
     english = translations.texts(ENGLISH)
     translated = translations.texts(language)
 

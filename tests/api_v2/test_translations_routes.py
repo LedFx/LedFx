@@ -2,13 +2,16 @@
 routes that answer with texts of settings."""
 
 import json
+import threading
 from collections.abc import Mapping
 from pathlib import Path
 
 import pytest
 from aiohttp import web
 from aiohttp.test_utils import TestClient
+from typing_extensions import override
 
+import ledfx.translations
 from ledfx.api.v2.core import binding
 from ledfx.api.v2.core.router import Router
 from ledfx.api.v2.routes import effect_definitions, schemas, translations
@@ -16,6 +19,7 @@ from ledfx.translations import ENGLISH, TRANSLATIONS, Translations
 
 Client = TestClient[web.Request, web.Application]
 
+FOLDER = Path(ledfx.translations.__file__).parent
 FORMS = {"one": "Ein Bild", "few": "{most} Bilder", "other": "{most} Bilder!"}
 GERMAN = {
     "language_name": "Deutsch",
@@ -182,3 +186,31 @@ async def test_the_contract_names_the_header(v2_client: Client) -> None:
         "/api/v2/schemas/{kind}/{type}",
         "/api/v2/translations/{language}",
     }
+
+
+async def test_the_longest_tag_is_taken(v2_client: Client) -> None:
+    longest = "de-" + "-".join(["a" * 7] * 4)
+    assert len(longest) == 35 - 1
+    for wanted, status in ((longest + "a", 200), (longest + "ab", 422)):
+        resp = await v2_client.get("/api/v2/schemas/hub", params={"language": wanted})
+        assert resp.status == status, wanted
+
+
+@pytest.mark.parametrize("path", ["schemas/hub", "translations/en", "effect-nodes"])
+async def test_the_loop_does_not_wait_for_the_files(
+    v2_client: Client, monkeypatch: pytest.MonkeyPatch, path: str
+) -> None:
+    readers: set[int] = set()
+
+    class Noted(Translations):
+        @override
+        def nearest(self, wanted: str) -> str | None:
+            readers.add(threading.get_ident())
+            return super().nearest(wanted)
+
+    ours = Noted(FOLDER)
+    for module in (effect_definitions, schemas, translations):
+        monkeypatch.setattr(module, "TRANSLATIONS", ours)
+    assert (await v2_client.get(f"/api/v2/{path}")).status == 200
+    assert readers
+    assert threading.get_ident() not in readers

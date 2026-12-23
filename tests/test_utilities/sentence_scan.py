@@ -406,16 +406,21 @@ def scan() -> dict[str, int]:
 
 
 def custom_errors(source: str) -> Iterator[tuple[str, str]]:
-    """The type and the sentence of every PydanticCustomError(...) that has both
-    written out."""
+    """The type and the sentence of every PydanticCustomError(...) and
+    ProblemDetailError(...) that has both written out."""
     for node in ast.walk(ast.parse(source)):
-        if (
-            isinstance(node, ast.Call)
-            and last_name(node.func) == "PydanticCustomError"
-            and isinstance(node.args[0], ast.Constant)
-            and isinstance(node.args[1], ast.Constant)
-        ):
-            yield str(node.args[0].value), str(node.args[1].value)
+        if not isinstance(node, ast.Call):
+            continue
+        match last_name(node.func), node.args:
+            case "PydanticCustomError", [error_type, sentence, *_]:
+                pass
+            case "ProblemDetailError", _:
+                named = {keyword.arg: keyword.value for keyword in node.keywords}
+                error_type, sentence = named.get("type"), named.get("msg")
+            case _:
+                continue
+        if isinstance(error_type, ast.Constant) and isinstance(sentence, ast.Constant):
+            yield str(error_type.value), str(sentence.value)
 
 
 def _makes_a_sentence(maker: ast.expr, imported: set[str]) -> bool:

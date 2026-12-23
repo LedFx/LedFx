@@ -86,7 +86,9 @@ def _sentences() -> Iterable[tuple[str, str]]:
     for path, source in sources().items():
         for keyed in keyed_sentences(source, path):
             yield keyed.key, keyed.english
-        yield from custom_errors(source)
+        for error_type, text in custom_errors(source):
+            if error_type not in OF_PYDANTIC:  # one that LedFx raises itself
+                yield error_type, text
 
 
 def _errors_of_pydantic() -> Iterable[tuple[str, str]]:

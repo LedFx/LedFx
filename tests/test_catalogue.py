@@ -4,22 +4,33 @@ That en.json is what the code has now is held by tests/api_v2/test_committed_spe
 in the environment that has every plugin.
 """
 
+import copy
 import json
 import re
 from collections.abc import Callable, Iterator, Mapping
 from pathlib import Path
 
 import pytest
+from pydantic import Field
 
 from ledfx.api.v2.core.registry import load_plugin_registries
 from ledfx.api.v2.models.effect_node_types import effect_node_types
 from ledfx.api.v2.models.schema_texts import (
+    Say,
     in_language,
     node_types_with_texts,
     with_texts,
 )
-from ledfx.api.v2.models.schemas import SettingsSchema, all_schemas
+from ledfx.api.v2.models.schemas import EffectSchema, SettingsSchema, all_schemas
 from ledfx.configuration.fields import X_CHOICE_HELP, X_LABELS
+from ledfx.effect_builder.description import read_description
+from ledfx.effect_builder.recipes import RECIPES, Recipe
+from ledfx.effect_builder.saved_type import (
+    SavedEffect,
+    SavedEffectConfig,
+    become,
+    new_saved_type,
+)
 from ledfx.effects import EffectRegistry
 from ledfx.translations import (
     ENGLISH,
@@ -118,6 +129,9 @@ def made_up(tmp_path: Path) -> MakeLanguage:
 @pytest.mark.parametrize("language", TRANSLATIONS.languages)
 def test_a_language_fits_the_english(language: str) -> None:
     texts = TRANSLATIONS.texts(language)
+    # What is not as it should be, LedFx leaves out.
+    in_file = json.loads((FOLDER / f"{language}.json").read_text("utf-8"))
+    assert texts.keys() == in_file.keys() - {"$schema"}
     assert not _wrong_in(language, texts, TRANSLATIONS.texts(ENGLISH))
     assert LANGUAGE_NAME in texts
 
@@ -180,13 +194,17 @@ def test_plural_forms_are_read_as_translators_write_them(made_up: MakeLanguage) 
         [{"match": {}}],
         [*_plural("n", other="x"), "y"],
         [{"declarations": ["input n"], "selectors": ["form"], "match": {}}],
+        _plural("most", one="Ein Bild"),
+        _plural("most", other="x", dozen="y"),
+        [*_plural("most", other="x"), *_plural("most", other="y")],
     ],
 )
-def test_a_message_that_is_neither_is_refused(
-    made_up: MakeLanguage, message: object
+def test_a_message_that_is_neither_costs_only_itself(
+    made_up: MakeLanguage, message: object, caplog: pytest.LogCaptureFixture
 ) -> None:
-    with pytest.raises(ValueError):
-        made_up({"too_many_pictures": message}).texts("xx")
+    ours = made_up({"too_many_pictures": message, "missing": "Fehlt"})
+    assert ours.texts("xx") == {"missing": "Fehlt"}
+    assert "too_many_pictures" in caplog.text
 
 
 @pytest.mark.parametrize(
@@ -205,6 +223,88 @@ def test_a_region_gets_its_language(
     made_up: MakeLanguage, wanted: str, found: str | None
 ) -> None:
     assert made_up({}).nearest(wanted) == found
+
+
+@pytest.mark.parametrize(
+    ("files", "wanted", "found"),
+    [
+        (["pt-BR"], "pt", "pt-BR"),
+        (["pt-BR"], "pt-PT", "pt-BR"),
+        (["zh-Hant"], "zh-CN", "zh-Hant"),
+        (["pt-BR", "pt-PT"], "pt", None),
+        (["pt-BR", "pt"], "pt-PT", "pt"),
+        (["pt-BR"], "p", None),
+    ],
+)
+def test_the_only_one_of_a_language_will_do(
+    tmp_path: Path, files: list[str], wanted: str, found: str | None
+) -> None:
+    for language in ("en", *files):
+        (tmp_path / f"{language}.json").write_text("{}", "utf-8")
+    assert Translations(tmp_path).nearest(wanted) == found
+
+
+@pytest.mark.parametrize(
+    "damaged",
+    [b"", b"{", b"[]", b"3", b"\xef\xbb\xbf{}", b'{"a": "\xff"}', None],
+    ids=["empty", "cut", "list", "number", "bom", "not utf-8", "folder"],
+)
+def test_a_file_that_cannot_be_read_costs_its_language(
+    tmp_path: Path, damaged: bytes | None, caplog: pytest.LogCaptureFixture
+) -> None:
+    (tmp_path / "en.json").write_text('{"missing": "Field required"}', "utf-8")
+    (tmp_path / "de.json").write_text('{"missing": "Fehlt"}', "utf-8")
+    if damaged is None:
+        (tmp_path / "xx.json").mkdir()
+    else:
+        (tmp_path / "xx.json").write_bytes(damaged)
+    ours = Translations(tmp_path)
+    assert ours.languages == ours.languages == ("en", "de")
+    assert ours.nearest("xx") is None
+    assert caplog.text.count("xx.json") == 1
+
+
+def test_without_english_ledfx_goes_on(tmp_path: Path) -> None:
+    assert Translations(tmp_path).languages == ("en",)
+    assert Translations(tmp_path).texts("en") == {}
+
+
+def test_each_file_is_read_once(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (tmp_path / "en.json").write_text("{}", "utf-8")
+    read: list[Path] = []
+    read_bytes = Path.read_bytes
+
+    def noted(path: Path) -> bytes:
+        read.append(path)
+        return read_bytes(path)
+
+    monkeypatch.setattr(Path, "read_bytes", noted)
+    ours = Translations(tmp_path)
+    for _ in range(2):
+        assert ours.texts("en") == {}
+        assert ours.nearest("en-GB") == "en"
+    assert read == [tmp_path / "en.json"]
+
+
+def test_a_star_stands_for_every_other_number(made_up: MakeLanguage) -> None:
+    [plural] = _plural("most", one="Ein Bild")
+    assert isinstance(plural, dict)
+    plural["match"]["form=*"] = "{most} Bilder"
+    expected = Plural("most", {"one": "Ein Bild", "other": "{most} Bilder"})
+    assert made_up({"too_many_pictures": [plural]}).texts("xx") == {
+        "too_many_pictures": expected
+    }
+
+
+def test_a_name_with_plural_forms_is_no_name(made_up: MakeLanguage) -> None:
+    assert made_up({LANGUAGE_NAME: _plural("n", other="x")}).name("xx") == "xx"
+
+
+def test_a_setting_has_no_plural(made_up: MakeLanguage) -> None:
+    ours = made_up({"schemas_speed_title": _plural("n", other="Tempo")})
+    assert in_language(ours, "xx")(("schemas_speed_title",), "Speed") == "Speed"
 
 
 def test_no_key_of_a_sentence_looks_like_one_of_a_schema() -> None:
@@ -273,6 +373,9 @@ def test_what_is_around_the_settings_is_translated_but_for_names() -> None:
         for name in ("summary", "has_to_be_on", "nothing_behind", "word"):
             text = before.get(name)
             assert said.get(name) == (None if text is None else f"[{text}]")
+        if schema.kind != "config" and "description" in schema.json_schema:
+            text = schema.json_schema["description"]
+            assert said["json_schema"]["description"] == f"[{text}]"
         if schema.kind != "now_playing":  # its parts have names of LedFx's own
             assert said.get("name") == before.get("name")
 
@@ -301,14 +404,83 @@ def test_a_schema_stays_as_it_is_in_english() -> None:
         assert with_texts(schema, say) == schema
 
 
-def test_only_a_text_that_the_catalogue_has_is_replaced(made_up: MakeLanguage) -> None:
-    """What a person typed, or an extension says, stays; and a text without a
-    translation is English."""
+def test_a_text_without_a_translation_is_english(made_up: MakeLanguage) -> None:
     say = in_language(made_up({"schemas_speed_title": "Tempo"}), "xx")
     assert say(("schemas_speed_title",), "Speed") == "Tempo"
-    assert say(("schemas_speed_title",), "My speed") == "My speed"
     assert say(("schemas_blur_title",), "Blur") == "Blur"
     assert say(("schemas_no_such_setting_title",), "Speed") == "Speed"
+
+
+# ---- whose texts they are
+
+
+def _bracketed(made_up: MakeLanguage) -> Say:
+    """A language with every text of the catalogue, in brackets."""
+    english = TRANSLATIONS.texts(ENGLISH)
+    return in_language(made_up({k: f"[{text}]" for k, text in english.items()}), "xx")
+
+
+def _saved(definition: Mapping[str, object]) -> EffectSchema:
+    saved_type = new_saved_type("eff_0000000001")
+    become(saved_type, "Rainbow", read_description(definition))
+    return EffectSchema.of_saved("eff_0000000001", saved_type)
+
+
+@pytest.mark.parametrize("recipe", RECIPES, ids=lambda recipe: recipe.id)
+def test_a_label_that_a_person_gave_a_dial_stays(
+    made_up: MakeLanguage, recipe: Recipe
+) -> None:
+    """Also when it is what LedFx calls a setting."""
+    definition = copy.deepcopy(dict(recipe.definition))
+    dials = definition["dials"]
+    assert isinstance(dials, list)
+    for dial, label in zip(dials, ("Speed", "Size", "Color", "Blur"), strict=False):
+        dial["label"] = label
+    schema = _saved(definition)
+    said = with_texts(schema, _bracketed(made_up)).json_schema["properties"]
+    for dial in dials:
+        if dial.get("label"):
+            assert said[dial["id"]]["title"] == dial["label"]
+    assert said["brightness"]["title"] == "[Brightness]"
+
+
+@pytest.mark.parametrize("recipe", RECIPES, ids=lambda recipe: recipe.id)
+def test_ledfx_s_own_words_for_a_dial_are_translated(
+    made_up: MakeLanguage, recipe: Recipe
+) -> None:
+    """Whatever the dial's id is."""
+    definition = copy.deepcopy(dict(recipe.definition))
+    dials = definition["dials"]
+    assert isinstance(dials, list)
+    for number, dial in enumerate(dials):
+        dial.pop("label", None)
+        dial["id"] = f"my_{number}"
+    schema = _saved(definition)
+    said = with_texts(schema, _bracketed(made_up)).json_schema["properties"]
+    for dial in dials:
+        texts = [said[dial["id"]].get(what) for what in ("title", "description")]
+        assert texts[0]
+        assert all(text is None or str(text).startswith("[") for text in texts), texts
+
+
+def test_an_extension_s_words_stay_and_what_it_inherits_is_translated(
+    made_up: MakeLanguage,
+) -> None:
+    class Config(SavedEffectConfig):
+        speed: float = Field(1.0, title="Speed", description="Blur")
+
+    class OfExtension(SavedEffect):  # no other effect stays out of the registry
+        NAME = "Mine"
+        SUMMARY = str(TRANSLATIONS.texts(ENGLISH)["schemas_effect_rainbow_summary"])
+        CONFIG_MODEL = Config
+
+    schema = EffectSchema.of("rainbow", OfExtension)
+    said = with_texts(schema, _bracketed(made_up))
+    assert isinstance(said, EffectSchema)
+    assert said.summary == schema.summary
+    speed = said.json_schema["properties"]["speed"]
+    assert (speed["title"], speed["description"]) == ("Speed", "Blur")
+    assert said.json_schema["properties"]["brightness"]["title"] == "[Brightness]"
 
 
 # ---- the tool

@@ -6,16 +6,19 @@ is a language, and has what somebody has translated so far. They are in the inla
 message format, which translators can edit in the browser.
 """
 
+import logging
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 from functools import cached_property
 from pathlib import Path
 from types import MappingProxyType
-from typing import Annotated
+from typing import Annotated, Literal, get_args
 
 from annotated_types import Len
-from pydantic import BaseModel, TypeAdapter
+from pydantic import BaseModel, TypeAdapter, ValidationError
+
+_LOGGER = logging.getLogger(__name__)
 
 ENGLISH = "en"
 # The name of a language in that language.
@@ -34,6 +37,8 @@ class Plural:
 
 
 Text = str | Plural
+# Those of Unicode's CLDR. A language has some of them, and always other.
+PluralCategory = Literal["zero", "one", "two", "few", "many", "other"]
 
 
 class _Choice(BaseModel):
@@ -48,55 +53,80 @@ class _Choice(BaseModel):
     match: dict[str, str]
 
 
-_MESSAGES = TypeAdapter[dict[str, str | list[_Choice]]](
-    dict[str, str | Annotated[list[_Choice], Len(1, 1)]]
-)
+_FILE = TypeAdapter(dict[str, object])
+_MESSAGE = TypeAdapter[str | list[_Choice]](str | Annotated[list[_Choice], Len(1, 1)])
 _LOCAL = re.compile(r"local (\w+) = (\w+): plural")
 
 
 class Translations:
-    """The languages of a folder. Reads each file once, so call it off the loop."""
+    """The languages of a folder. Reads each file once, so call it off the loop at
+    first."""
 
     def __init__(self, folder: Path) -> None:
         self._folder = folder
-        self._read: dict[str, Mapping[str, Text]] = {}
 
     @cached_property
+    def _read(self) -> Mapping[str, Mapping[str, Text]]:
+        """The texts of each language, English first. A file that can't be read costs
+        its language, and a message that is wrong only itself."""
+        files = sorted(self._folder.glob("*.json"), key=lambda path: path.stem)
+        read = {path.stem: _texts_in(path) for path in files}
+        others = {tag: texts for tag, texts in read.items() if texts is not None}
+        return {ENGLISH: others.pop(ENGLISH, {}), **others}
+
+    @property
     def languages(self) -> tuple[str, ...]:
         """English first."""
-        others = {path.stem for path in self._folder.glob("*.json")} - {ENGLISH}
-        return (ENGLISH, *sorted(others))
+        return tuple(self._read)
 
     def nearest(self, wanted: str) -> str | None:
         """The language that LedFx has for a tag such as de-AT: that one, or else
-        de. None if it has neither."""
+        de. For pt it is pt-BR if LedFx has no other Portuguese. None if there is
+        nothing like it."""
         have = {language.lower(): language for language in self.languages}
         tag = wanted.lower()
         while tag not in have:
             tag, separator, _ = tag.rpartition("-")
             if not separator:
-                return None
+                return self._only_one_of(wanted.lower().partition("-")[0])
         return have[tag]
+
+    def _only_one_of(self, language: str) -> str | None:
+        found = [
+            tag for tag in self.languages if tag.lower().startswith(f"{language}-")
+        ]
+        return found[0] if len(found) == 1 else None
 
     def texts(self, language: str) -> Mapping[str, Text]:
         """What is translated, by key. language is one of languages."""
-        if language not in self._read:
-            path = self._folder / f"{language}.json"
-            messages = _MESSAGES.validate_json(path.read_bytes())
-            self._read[language] = MappingProxyType(
-                {
-                    key: _text(message)
-                    for key, message in messages.items()
-                    if key != "$schema"
-                }
-            )
         return self._read[language]
 
     def name(self, language: str) -> str:
-        return str(self.texts(language).get(LANGUAGE_NAME, language))
+        name = self.texts(language).get(LANGUAGE_NAME)
+        return name if isinstance(name, str) else language
 
 
-def _text(message: "str | list[_Choice]") -> Text:
+def _texts_in(path: Path) -> Mapping[str, Text] | None:
+    try:
+        messages = _FILE.validate_json(path.read_bytes())
+    except (OSError, ValidationError):
+        _LOGGER.warning("Left out the language in %s: it can't be read", path)
+        return None
+    texts: dict[str, Text] = {}
+    wrong: list[str] = []
+    for key, message in messages.items():
+        if key == "$schema":
+            continue
+        try:
+            texts[key] = _text(_MESSAGE.validate_python(message))
+        except ValueError:
+            wrong.append(key)
+    if wrong:
+        _LOGGER.warning("In %s, these are not as they should be: %s", path, wrong)
+    return MappingProxyType(texts)
+
+
+def _text(message: str | list[_Choice]) -> Text:
     if isinstance(message, str):
         return message
     (choice,), form = message, message[0].selectors[0]
@@ -107,6 +137,8 @@ def _text(message: "str | list[_Choice]") -> Text:
         case.removeprefix(f"{form}=").replace("*", "other"): text
         for case, text in choice.match.items()
     }
+    if "other" not in forms or not forms.keys() <= set(get_args(PluralCategory)):
+        raise ValueError(f"these are not the forms of a plural: {sorted(forms)}")
     return Plural(number[2], forms)
 
 

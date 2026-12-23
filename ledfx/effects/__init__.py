@@ -32,6 +32,7 @@ from ledfx.palette import palette_ids_in
 from ledfx.utils import BaseRegistry, RegistryLoader
 
 if TYPE_CHECKING:
+    from ledfx.effect_builder.saved_type import SavedEffect
     from ledfx.effects.audio import AudioAnalysisSource
     from ledfx.virtuals import Virtual
 
@@ -646,20 +647,20 @@ class EffectRegistry(RegistryLoader[Effect]):
         super().__init__(ledfx=ledfx, cls=Effect, package=self.PACKAGE_NAME)
         # The effects that people saved (ledfx.saved_effects). types() and
         # classes() leave them out: those are the same for every LedFx.
-        self._saved_types: dict[str, type[Effect]] = {}
+        self._saved_types: dict[str, type[SavedEffect]] = {}
 
-    def add_type(self, type_id: str, effect: type[Effect]) -> None:
+    def add_type(self, type_id: str, effect: "type[SavedEffect]") -> None:
         """Let lights run a saved effect."""
         self._saved_types[type_id] = effect
 
     def remove_type(self, type_id: str) -> None:
         self._saved_types.pop(type_id, None)
 
-    def saved_types(self) -> Mapping[str, type[Effect]]:
+    def saved_types(self) -> "Mapping[str, type[SavedEffect]]":
         """The class of each saved effect that can run, by its id."""
         return self._saved_types
 
-    def saved_type(self, type_id: str) -> "type[Effect] | None":
+    def saved_type(self, type_id: str) -> "type[SavedEffect] | None":
         """The class of a saved effect that can run. None for any other type."""
         return self._saved_types.get(type_id)
 

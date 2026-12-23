@@ -29,11 +29,17 @@ its key: `schemas_effect_soap2d_speed_help`.
 The names of effects, devices and integrations, and of the presets that come with LedFx,
 are the same in every language, so that guides fit. They are not in the catalogue.
 
+What a person or an extension wrote is never translated, even if LedFx has a setting of
+the same name with the same text. A setting that an extension takes over from one of
+LedFx's effects is.
+
 ## A language
 
 A language is a file beside the English one, such as `de.json`, and its tag in
 `project.inlang/settings.json`. It can have as few texts as it likes: what is missing
-shows in English. Its `language_name` is what people choose it by, such as "Deutsch".
+shows in English. If it is the only one of its kind, such as `pt-BR`, everyone who asks
+for Portuguese gets it. A file that LedFx can't read is left out, and the log says so. Its
+`language_name` is what people choose it by, such as "Deutsch".
 
 The files are in the [inlang message format](https://inlang.com/m/reootnfj/plugin-inlang-messageFormat),
 as those of the web page. They can be edited by hand, or in the browser with

@@ -1,22 +1,30 @@
 """v2 models of LedFx's texts in other languages."""
 
-from typing import Annotated, Literal, Self
+from typing import Annotated, Self
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
-from ledfx.translations import OF_A_SCHEMA, Plural, Text, Translations
+from ledfx.configuration.fields import JsonExtra
+from ledfx.translations import (
+    OF_A_SCHEMA,
+    Plural,
+    PluralCategory,
+    Text,
+    Translations,
+)
 
 _CLOSED = ConfigDict(extra="forbid", frozen=True)
 
 LanguageTag = Annotated[
     str,
     StringConstraints(pattern=r"^[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8})*$", max_length=35),
-    Field(
-        description="A language tag, such as de or pt-BR. de-AT gets de if LedFx has "
-        "no de-AT"
+    JsonExtra(
+        {
+            "description": "A language tag, such as de or pt-BR. de-AT gets de if "
+            "LedFx has no de-AT, and pt gets pt-BR if that is the only Portuguese"
+        }
     ),
 ]
-PluralCategory = Literal["zero", "one", "two", "few", "many", "other"]
 
 
 class Language(BaseModel):

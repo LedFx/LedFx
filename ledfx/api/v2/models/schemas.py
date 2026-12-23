@@ -11,19 +11,21 @@ keys.
 
 import logging
 from collections.abc import Callable, Container, Mapping
+from dataclasses import dataclass, field
 from functools import cache
-from typing import Annotated, Literal, Required
+from typing import Annotated, Literal, Required, Self
 
 from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
+    PrivateAttr,
     PydanticUserError,
     TypeAdapter,
     ValidationError,
     with_config,
 )
-from typing_extensions import TypeAliasType, TypedDict
+from typing_extensions import Format, TypeAliasType, TypedDict, get_annotations
 
 import ledfx.sendspin
 from ledfx.api.v2.models.config import (
@@ -75,6 +77,7 @@ from ledfx.configuration.schema import (
     registered,
 )
 from ledfx.devices import Device
+from ledfx.effect_builder.saved_type import SavedEffect
 from ledfx.effects import Effect, EffectRegistry
 from ledfx.errors import NotFound
 from ledfx.hubs import HUB_KINDS
@@ -285,12 +288,68 @@ def _core_schema() -> ObjectSchema:
     )
 
 
+@dataclass(frozen=True)
+class DialWords:
+    """Where the words of a saved effect's dial come from: the setting of a node, and
+    for the title a person, who may have given it a label."""
+
+    node_type: str
+    param: str
+    has_label: bool
+
+
+@dataclass(frozen=True)
+class Origin:
+    """Who wrote the texts of a schema. Only LedFx's own are ever translated, so
+    nothing that a person or an extension wrote."""
+
+    is_ledfx: bool = True  # the type itself, with what it says of itself
+    of_extension: frozenset[str] = frozenset()  # settings that one declares
+    dials: Mapping[str, DialWords] = field(default_factory=dict[str, DialWords])
+
+    @classmethod
+    def of(cls, plugin: type[RegistryObject], model: type[BaseModel]) -> "Origin":
+        """An extension's type can have settings of LedFx's too, by inheriting."""
+        return cls(
+            is_ledfx=_is_ledfx(plugin),
+            of_extension=frozenset(
+                name
+                for name in model.model_fields
+                if not _is_ledfx(_declares(name, model))
+            ),
+        )
+
+
+def _is_ledfx(cls: type) -> bool:
+    return cls.__module__.partition(".")[0] == "ledfx"
+
+
+def _declares(name: str, model: type[BaseModel]) -> type:
+    """The class whose field name of model is: the nearest that annotates it."""
+    return next(
+        cls
+        for cls in model.__mro__
+        if name in get_annotations(cls, format=Format.FORWARDREF)
+    )
+
+
 class _SettingsSchema(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     json_schema: ObjectSchema = Field(
         alias="schema", description="The settings, as JSON Schema (draft 2020-12)."
     )
+    _origin: Origin = PrivateAttr(default_factory=Origin)
+
+    @property
+    def origin(self) -> Origin:
+        return self._origin
+
+    def from_origin(self, origin: Origin) -> Self:
+        # Pydantic lets a frozen model change what is private.
+        # pyrefly: ignore[read-only]
+        self._origin = origin
+        return self
 
 
 _SecretSettings = Annotated[
@@ -359,13 +418,22 @@ class EffectSchema(_SettingsSchema):
 
     @classmethod
     def of(cls, type_id: str, effect: type[Effect]) -> "EffectSchema":
-        schema = _schema_of_settings("effect", type_id, effect.config_model())
-        return cls._with(type_id, effect, schema)
+        model = effect.config_model()
+        schema = _schema_of_settings("effect", type_id, model)
+        return cls._with(type_id, effect, schema).from_origin(Origin.of(effect, model))
 
     @classmethod
-    def of_saved(cls, type_id: str, effect: type[Effect]) -> "EffectSchema":
+    def of_saved(cls, type_id: str, effect: type[SavedEffect]) -> "EffectSchema":
         exported = export_changing_schema(effect.config_model())
-        return cls._with(type_id, effect, _OBJECT_SCHEMA.validate_python(exported))
+        schema = _OBJECT_SCHEMA.validate_python(exported)
+        node_types = {node.id: node.type for node in effect.DESCRIPTION.nodes}
+        dials = {
+            dial.id: DialWords(
+                node_types[dial.node], dial.param, has_label=bool(dial.label)
+            )
+            for dial in effect.DESCRIPTION.dials
+        }
+        return cls._with(type_id, effect, schema).from_origin(Origin(dials=dials))
 
     @classmethod
     def _with(
@@ -447,7 +515,7 @@ class DeviceSchema(_SettingsSchema):
             ask_when_adding=[*device.ONLY_COUNT_WHEN_ADDED, *device.not_told()],
             hub_type=_HUB_TYPES.get(type_id),
             schema=_schema_of_settings("device", type_id, model, device.not_told()),
-        )
+        ).from_origin(Origin.of(device, model))
 
 
 class IntegrationSchema(_SettingsSchema):
@@ -485,7 +553,7 @@ class IntegrationSchema(_SettingsSchema):
             hidden=_hidden(model),
             secret=secrets_of("integration", type_id, model),
             schema=_schema_of_settings("integration", type_id, model),
-        )
+        ).from_origin(Origin.of(integration, model))
 
 
 class HubSchema(_SettingsSchema):
