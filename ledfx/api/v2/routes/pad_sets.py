@@ -10,14 +10,17 @@ from ledfx.api.v2.core.router import Router
 from ledfx.api.v2.models.ids import PadSetIdParam
 from ledfx.api.v2.models.pad_sets import (
     ActivePadPut,
+    PadChange,
     PadSet,
     PadSetCreate,
     PadSetUpdate,
     PadSetUpdateView,
 )
-from ledfx.errors import NotFound, ensure_writable
+from ledfx.configuration.models import VenuePad
+from ledfx.errors import Invalid, NotFound, ensure_writable
 from ledfx.events import Resource
 from ledfx.integrations.dmx_input import compute_dmx_mapped
+from ledfx.messages import Message
 from ledfx.venues import GridSize
 
 if TYPE_CHECKING:
@@ -36,6 +39,20 @@ def _shown(ledfx: "LedFxCore", pad_set_id: str) -> PadSet:
         pad_not_shown_on=ledfx.venues.pad_not_shown_on(pad_set_id),
         dmx_mapped=pad_set_id in mapped_venues,
     )
+
+
+def _by_index(changes: list[PadChange]) -> dict[int, VenuePad]:
+    """The pads that change, by their index. Raises Invalid for a pad that is in the
+    list again."""
+    pads: dict[int, VenuePad] = {}
+    for place, change in enumerate(changes):
+        if change.pad_index in pads:
+            raise Invalid(
+                Message("pad_changed_twice", "Each pad can be in this list only once"),
+                loc=("body", "changed_pads", place, "pad_index"),
+            )
+        pads[change.pad_index] = change.stored()
+    return pads
 
 
 @router.get("/pad-sets")
@@ -80,12 +97,16 @@ async def update_pad_set(
 ) -> PadSet:
     """Change the name, virtuals or pads of a set, or pause DMX for it.
 
-    Only the fields sent change; virtual_ids and pads replace their list. All
+    Only the fields sent change; virtual_ids and grid.pads replace their list. All
     or nothing: a 4xx means nothing changed. A name another set has, ignoring
     case and surrounding spaces, is a 409. A virtual in another set is a
     409 that names that set; with move, it leaves that set in the same
     step. While a pad is on, a virtual that joins gets its colour at once, and
     one that leaves loses it. Changed pads count from the next press.
+
+    To change some pads, send them in changed_pads: two clients that change
+    different pads then don't undo each other, as they do with all pads in grid. A
+    pad_index the grid does not have is a 422, and so is changed_pads beside grid.
 
     With rows or columns and no pads, the pads that still fit stay at their row
     and column, and new cells get a colour of the rainbow. A pads list that does
@@ -99,6 +120,15 @@ async def update_pad_set(
     current = PadSetUpdateView.of(ledfx.venues.get_or_raise(pad_set_id))
     update = body.apply(current, view=PadSetUpdateView)
     changed = {path[0] for path in body.changed}
+    if "grid" in body.data and "changed_pads" in body.data:
+        raise Invalid(
+            Message(
+                "pads_changed_beside_grid",
+                "Change the grid or some of its pads, not both at once",
+            ),
+            loc=("body", "changed_pads"),
+        )
+    changed_pads = _by_index(update.changed_pads)
     if "name" in changed:
         ledfx.venues.ensure_free_name(update.name, renamed_id=pad_set_id)
     new_pads = ("grid", "pads") in body.changed
@@ -110,6 +140,7 @@ async def update_pad_set(
         virtual_ids=update.virtual_ids if "virtual_ids" in changed else None,
         color_pads=grid.stored() if new_pads else None,
         resize_to=GridSize(grid.rows, grid.columns) if new_size else None,
+        changed_pads=changed_pads,
         paused=update.dmx_paused if "dmx_paused" in changed else None,
         move=update.move,
     )

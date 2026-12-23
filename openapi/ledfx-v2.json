@@ -31710,6 +31710,50 @@
         "title": "Pad",
         "type": "object"
       },
+      "PadChange": {
+        "additionalProperties": false,
+        "description": "One pad of the grid, and what it is to give the lights.",
+        "properties": {
+          "color": {
+            "anyOf": [
+              {
+                "maxLength": 256,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Color"
+          },
+          "gradient": {
+            "anyOf": [
+              {
+                "maxLength": 4096,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gradient"
+          },
+          "pad_index": {
+            "description": "Counted from 0, row by row",
+            "exclusiveMaximum": 256,
+            "minimum": 0,
+            "title": "Pad index",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "pad_index"
+        ],
+        "title": "PadChange",
+        "type": "object"
+      },
       "PadGrid": {
         "description": "The grid of pads, row by row.",
         "properties": {
@@ -31988,6 +32032,25 @@
         "additionalProperties": false,
         "description": "PATCH /pad-sets/{pad_set_id} (as Partial[PadSetUpdate]): any of these.",
         "properties": {
+          "changed_pads": {
+            "description": "Only these pads change, and all others stay, also those that another client has just changed. Not together with grid",
+            "items": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/PadChange"
+                }
+              ],
+              "required": [
+                "color",
+                "gradient",
+                "pad_index"
+              ],
+              "type": "object"
+            },
+            "maxItems": 256,
+            "title": "Changed pads",
+            "type": "array"
+          },
           "dmx_paused": {
             "title": "DMX paused",
             "type": "boolean"
@@ -32023,6 +32086,7 @@
           "virtual_ids",
           "move",
           "grid",
+          "changed_pads",
           "dmx_paused"
         ],
         "title": "PadSetUpdate",
@@ -32032,6 +32096,15 @@
         "additionalProperties": false,
         "description": "PATCH /pad-sets/{pad_set_id} (as Partial[PadSetUpdate]): any of these.",
         "properties": {
+          "changed_pads": {
+            "description": "Only these pads change, and all others stay, also those that another client has just changed. Not together with grid",
+            "items": {
+              "$ref": "#/components/schemas/PadChange"
+            },
+            "maxItems": 256,
+            "title": "Changed pads",
+            "type": "array"
+          },
           "dmx_paused": {
             "title": "DMX paused",
             "type": "boolean"
@@ -52495,7 +52568,7 @@
         ]
       },
       "patch": {
-        "description": "Only the fields sent change; virtual_ids and pads replace their list. All\nor nothing: a 4xx means nothing changed. A name another set has, ignoring\ncase and surrounding spaces, is a 409. A virtual in another set is a\n409 that names that set; with move, it leaves that set in the same\nstep. While a pad is on, a virtual that joins gets its colour at once, and\none that leaves loses it. Changed pads count from the next press.\n\nWith rows or columns and no pads, the pads that still fit stay at their row\nand column, and new cells get a colour of the rainbow. A pads list that does\nnot have one pad for each cell is a 422. In a grid that only gets another\nsize, the pad that is on stays on at its row and column, or goes off with them.\n\ndmx_paused keeps the DMX input off the set's virtuals. Pausing also clears\nthe pad that is on.",
+        "description": "Only the fields sent change; virtual_ids and grid.pads replace their list. All\nor nothing: a 4xx means nothing changed. A name another set has, ignoring\ncase and surrounding spaces, is a 409. A virtual in another set is a\n409 that names that set; with move, it leaves that set in the same\nstep. While a pad is on, a virtual that joins gets its colour at once, and\none that leaves loses it. Changed pads count from the next press.\n\nTo change some pads, send them in changed_pads: two clients that change\ndifferent pads then don't undo each other, as they do with all pads in grid. A\npad_index the grid does not have is a 422, and so is changed_pads beside grid.\n\nWith rows or columns and no pads, the pads that still fit stay at their row\nand column, and new cells get a colour of the rainbow. A pads list that does\nnot have one pad for each cell is a 422. In a grid that only gets another\nsize, the pad that is on stays on at its row and column, or goes off with them.\n\ndmx_paused keeps the DMX input off the set's virtuals. Pausing also clears\nthe pad that is on.",
         "operationId": "update_pad_set",
         "parameters": [
           {

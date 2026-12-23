@@ -47,6 +47,9 @@ def _validate_gradient(value: str) -> str:
 
 
 GridSide = Annotated[int, Field(ge=1, le=VENUE_GRID_MAX)]
+PadIndex = Annotated[
+    int, Field(ge=0, lt=VENUE_GRID_MAX**2, description="Counted from 0, row by row")
+]
 PadSetVirtualIds = Annotated[list[ListedVirtualIdParam], Field(max_length=MAX_TARGETS)]
 Move = Annotated[
     bool,
@@ -94,6 +97,26 @@ class PadPut(BaseModel):
             )
         return self
 
+    def stored(self) -> StoredPad:
+        """This as LedFx stores it, and v1 shows it."""
+        return StoredPad(color=self.color, gradient=self.gradient)
+
+
+class PadChange(PadPut):
+    """One pad of the grid, and what it is to give the lights."""
+
+    pad_index: PadIndex
+
+
+ChangedPads = Annotated[
+    list[PadChange],
+    Field(
+        max_length=VENUE_GRID_MAX**2,
+        description="Only these pads change, and all others stay, also those that "
+        "another client has just changed. Not together with grid",
+    ),
+]
+
 
 class PadGrid(BaseModel):
     """The grid of pads, row by row."""
@@ -127,7 +150,7 @@ class PadGridPut(BaseModel):
         return StoredColorPads(
             rows=self.rows,
             cols=self.columns,
-            pads=[StoredPad(color=p.color, gradient=p.gradient) for p in self.pads],
+            pads=[pad.stored() for pad in self.pads],
         )
 
 
@@ -152,13 +175,14 @@ class PadSetUpdate(BaseModel):
     virtual_ids: PadSetVirtualIds
     move: Move
     grid: PadGridPut
+    changed_pads: ChangedPads
     dmx_paused: bool
 
 
 class PadSetUpdateView(BaseModel):
     """What a PATCH is applied to, and checked against for what it does not
-    change: PadSetUpdate without the request bounds. A set has no move: it
-    is off unless the request turns it on."""
+    change: PadSetUpdate without the request bounds. A set has no move and no
+    changed_pads: they are off and empty unless the request has them."""
 
     model_config = _CLOSED
 
@@ -166,6 +190,7 @@ class PadSetUpdateView(BaseModel):
     virtual_ids: list[str]
     move: bool
     grid: PadGrid
+    changed_pads: list[PadChange]
     dmx_paused: bool
 
     @classmethod
@@ -175,6 +200,7 @@ class PadSetUpdateView(BaseModel):
             virtual_ids=list(stored.virtual_ids),
             move=False,
             grid=PadGrid.of(stored.color_pads),
+            changed_pads=[],
             dmx_paused=stored.paused,
         )
 
@@ -251,6 +277,4 @@ class ActivePadPut(BaseModel):
 
     model_config = _CLOSED
 
-    pad_index: int = Field(
-        ge=0, lt=VENUE_GRID_MAX**2, description="Counted from 0, row by row"
-    )
+    pad_index: PadIndex

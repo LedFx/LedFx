@@ -43,7 +43,7 @@ purpose, with the reason. What the routes do is in [the API v2 reference](../api
 |---|---|---|
 | `GET` | Read. Changes nothing, ever | `200` |
 | `POST` on a collection | Create. LedFx makes the id | `201`, the item, and `Location` |
-| `PATCH` | Change what is sent, and leave the rest. A list is sent whole | `200`, the item |
+| `PATCH` | Change what is sent, and leave the rest. A list is sent whole. Where people change different items of it at the same time, a second field takes only those: `changed_pads` | `200`, the item |
 | `PUT` | Put a whole thing in place. What is left out is gone or back at its default | `200`, the item |
 | `DELETE` | Delete, or end | `204` |
 | `POST` on a verb | An action | `200` with what came of it, or `204` |

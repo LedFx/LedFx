@@ -31,7 +31,8 @@ from __future__ import annotations
 import colorsys
 import itertools
 import logging
-from collections.abc import Collection, Sequence
+from collections.abc import Collection, Mapping, Sequence
+from types import MappingProxyType
 from typing import TYPE_CHECKING, NamedTuple
 
 from ledfx.configuration.fields import VirtualId
@@ -242,6 +243,7 @@ class VenueManager:
         virtual_ids: Sequence[VirtualId] | None = None,
         color_pads: VenueColorPads | None = None,
         resize_to: GridSize | None = None,
+        changed_pads: Mapping[int, VenuePad] = MappingProxyType({}),
         paused: bool | None = None,
         move: bool = False,
     ) -> Venue:
@@ -261,6 +263,9 @@ class VenueManager:
         resize_to, in place of color_pads, keeps the pads that still fit (see
         resized_pads). The pad that is on goes with its row and column, and off
         when the grid loses those.
+
+        changed_pads, in place of both, has the pads that change, by their index.
+        Raises Invalid (loc body.changed_pads, as in v2) for one that isn't there.
         """
         assert_loop_thread(self._ledfx.loop)
         ensure_writable(self._ledfx)
@@ -282,6 +287,15 @@ class VenueManager:
         elif resize_to is not None:
             changes["color_pads"] = resized_pads(
                 venue.color_pads, resize_to
+            ).model_dump()
+        elif changed_pads:
+            pads = list(venue.color_pads.pads)
+            for place, (index, pad) in enumerate(changed_pads.items()):
+                loc = ("body", "changed_pads", place, "pad_index")
+                self.pad_or_raise(venue_id, index, loc=loc)
+                pads[index] = pad
+            changes["color_pads"] = replace_model(
+                venue.color_pads, pads=pads
             ).model_dump()
         if paused is not None:
             changes["paused"] = paused
@@ -418,9 +432,15 @@ class VenueManager:
         venue = self._venues.get(venue_id)
         return venue is not None and venue.paused
 
-    def pad_or_raise(self, venue_id: str, pad_index: int) -> VenuePad:
-        """The venue's pad with this index. Raises Invalid (loc body.pad_index)
-        when there is no such pad, and NotFound when there is no such venue."""
+    def pad_or_raise(
+        self,
+        venue_id: str,
+        pad_index: int,
+        *,
+        loc: tuple[str | int, ...] = ("body", "pad_index"),
+    ) -> VenuePad:
+        """The venue's pad with this index. Raises Invalid (at loc) when there is no
+        such pad, and NotFound when there is no such venue."""
         venue = self.get_or_raise(venue_id)
         pads = venue.color_pads.pads
         if 0 <= pad_index < len(pads):
@@ -432,7 +452,7 @@ class VenueManager:
                 name=venue.name,
                 count=len(pads),
             ),
-            loc=("body", "pad_index"),
+            loc=loc,
             with_ids=f"Pad index {pad_index} out of range (0-{len(pads) - 1})",
         )
 
