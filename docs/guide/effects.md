@@ -59,6 +59,30 @@ saving.
 - **Save** changes the effect for every light that runs it. **Save as new…** leaves the old
   one as it is.
 
+## WLED's own sound effects
+
+A WLED has effects of its own, and those with ♪ or ♫ beside their name follow sound. LedFx
+can tell them what it hears, so the WLED needs no microphone.
+
+1. Open **Devices** and press your WLED. Under **Sound for WLED**, press **Set this up**, and
+   then **Connect**. If you have it already, press its name there, and switch it on.
+2. Check which WLEDs are chosen to get the sound. The first time, those that LedFx has are
+   chosen already. For one that comes to LedFx later, look here again.
+3. Each says how it is. If it still needs something, press **Set it up**: LedFx shows
+   beforehand what it changes in the WLED. If only a restart is missing, the button is
+   **Restart it**.
+4. Switch all lights that use this WLED off in LedFx, or it shows what LedFx draws. Then
+   press **Choose its effect**. The list has the effects that follow the sound, and with
+   **All** the others too.
+
+Both buttons restart the WLED. That takes some seconds, or a few minutes until it is back in
+the Wi-Fi, and you can leave the page meanwhile. After that it shows what it shows whenever you
+switch it on: an effect or a colour that isn't saved in it is gone. **Choose its effect**
+doesn't save one either. You can do that in WLED, as a preset.
+
+[Let WLED's own sound effects follow LedFx](/howto/wled_sound_effects.md) says which WLEDs can
+do it, and what helps if they don't follow.
+
 ## Pictures
 
 Effects such as **Image**, **GIF Player** and **Keybeat2d** show a picture. Press the
