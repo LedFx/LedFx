@@ -78,6 +78,7 @@ from ledfx.loop_thread import (
     off_the_loop,
 )
 from ledfx.messages import BadValue, Message, Told
+from ledfx.pipewire_route import is_stalled_when_quiet
 from ledfx.portaudio_retry import PortAudioRetry
 from ledfx.sendspin import SENDSPIN_AVAILABLE
 from ledfx.sendspin.config import is_always_on as is_sendspin_device
@@ -370,7 +371,8 @@ class AudioInputSource:
     # The PortAudio stream this source opened last: the only kind that can stall.
     # Web audio pauses, and Sendspin and Snapcast reconnect by themselves.
     _portaudio_stream: "PortAudioStream | None" = None
-    # A WASAPI loopback can send nothing while the computer plays nothing.
+    # Whether it can be well and send nothing: a WASAPI loopback while the computer
+    # plays nothing, or one that may come through PipeWire (is_stalled_when_quiet).
     _may_pause = False
     # Whether the input stalled and has not opened again since. LedFx then waits
     # for it: each open lists the devices again, and takes no stand-in. For stream
@@ -1056,6 +1058,9 @@ class AudioInputSource:
             self._report_server_missing(kind, server_id)
             return
 
+        if self._input_away:
+            return  # no stand-in is opened for it
+
         # Do not discard the preferred name or persist the fallback as identity.
         default_idx = self.default_device_index()
         _LOGGER.warning(
@@ -1121,6 +1126,12 @@ class AudioInputSource:
             new_config.audio_device_name != old_config.audio_device_name
         ):
             self._input_away = False
+            if not AudioInputSource._audio_stream_active:
+                # What was open before says nothing of the new choice, and is no
+                # stand-in for it.
+                self._may_pause = False
+                with AudioInputSource._class_lock:
+                    AudioInputSource._last_device_name = None
         self._config = new_config
         # Resolve device by name if available (handles index drift across restarts)
         self._resolve_device_from_name()
@@ -1167,14 +1178,19 @@ class AudioInputSource:
             and new.audio_device_name != AudioInputSource.active_device_name()
         )
 
-    def activate(self):
+    def activate(self, list_again: bool = True):
         """Open the stream. A stream change (_change_stream): one at a time.
-        If the input is away, PortAudio looks at the devices again first: they can
-        have gone with the sound server, and come back with it."""
+        If the input is away, PortAudio looks at the devices again first, unless
+        list_again is False: they can have gone with the sound server, and come
+        back with it."""
         was_away = self._input_away
         listed_before = AudioInputSource._portaudio_devices
         try:
-            if not was_away or self.recover_device_after_list_change():
+            if (
+                not was_away
+                or not list_again
+                or self.recover_device_after_list_change()
+            ):
                 self._activate_inner()
         except Exception:
             self._note_problem(_cannot_open(self._config.audio_device_name))
@@ -1436,7 +1452,11 @@ class AudioInputSource:
                     **({"channels": channels} if channels is not None else {}),
                 )
                 self._portaudio_stream = stream
-                self._may_pause = channels is None
+                # Until now the answer for the last stream stood here, but the stall
+                # watch reopens nothing during a stream change.
+                self._may_pause = channels is None or not is_stalled_when_quiet(
+                    hostapis[device["hostapi"]]["name"], device["name"]
+                )
 
             if self._ledfx.stopping:
                 # The driver was slow to make it. The next core may have
@@ -1551,6 +1571,10 @@ class AudioInputSource:
         _LOGGER.warning(
             "All audio devices failed - please retry or select a different device."
         )
+        if self._input_away:
+            # Another input can have its index by now.
+            found_idx = self._index_of_chosen(configured_name)
+            self._update_device_config(None if found_idx == -1 else found_idx)
         self.deactivate()
         self._note_problem(_cannot_open(configured_name))
 
@@ -1794,8 +1818,9 @@ class AudioInputSource:
         self._open_if_wanted()
 
     def _see_input(self) -> SeenInput | None:
-        """What the stall watch goes by, or None if the open stream isn't
-        PortAudio's, or LedFx is stopping. Safe from any thread."""
+        """What the stall watch goes by, or None if the open stream or, without
+        one, the chosen input isn't PortAudio's, or LedFx is stopping. Safe from
+        any thread."""
         if self._ledfx.stopping:
             return None
         ended = False
@@ -1817,17 +1842,27 @@ class AudioInputSource:
                     _LOGGER.debug("PortAudio does not know the stream: %s", err)
                     ended = True
         audio = self._ledfx.config.audio
+        host_api, _name = split_name(audio.audio_device_name)
+        if stream is None and host_api in _OWN_HOST_APIS:
+            return None
         return SeenInput(
             chosen=audio.audio_device_name or audio.audio_device,
             stream=stream,
             blocks=self._blocks_done,
             ended=ended,
-            # A close would wait for a callback at work, for ever if an effect
-            # hangs in it.
-            should_send=self.wants_stream()
-            and not self._in_callback
-            and (ended or stream is None or not self._may_pause),
+            should_send=self._should_send(is_open=stream is not None and not ended),
         )
+
+    def _should_send(self, is_open: bool) -> bool:
+        """Whether something is wrong if no block comes."""
+        # A close would wait for a callback at work, for ever if an effect hangs
+        # in it.
+        if not self.wants_stream() or self._in_callback:
+            return False
+        if not self._may_pause:
+            return True
+        # While PipeWire is away, PipeWireWatch goes first.
+        return not is_open and not self._ledfx.audio_service.pipewire_is_away()
 
     def _see_input_on_the_loop(self) -> SeenInput | None:
         """The same between two stream changes: during one, no block is due."""
@@ -1855,7 +1890,12 @@ class AudioInputSource:
         repeated = (logging.WARNING,) if self._input_away else ()
         self._input_away = True
         with _logged_at_debug(logging.INFO, *repeated):
-            self._reopen()
+            self.deactivate()
+            # An open that fails restarts PortAudio by itself, so it is needed at
+            # once only if the last one failed. But pipewire-pulse takes the name of
+            # a source that is gone, and gives the default one.
+            self.activate(list_again=seen.stream is None or self._may_pause)
+        call_on_loop(self._ledfx.loop, self._arm_idle_stop)
 
     def _recover_after_device_list_change(self) -> None:
         """A stream change: a hotplug refresh. Listeners hear of the new

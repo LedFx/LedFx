@@ -8,14 +8,18 @@ The loop's clock is a fake one: advance moves it and fires the watch's checks.
 import logging
 import threading
 from collections.abc import Callable, Iterator
+from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 import pytest
 
+from ledfx import pipewire_route
 from ledfx.api import websocket
 from ledfx.configuration.models import AudioConfig
 from ledfx.effects.audio import AudioAnalysisSource, AudioInputSource
 from ledfx.events import Event
+from ledfx.pipewire_route import is_stalled_when_quiet
 from tests.test_utilities.audio_core import (
     MICROPHONE,
     a_core,
@@ -35,6 +39,13 @@ __all__ = ["portaudio", "short_wait"]  # fixtures
 
 HOUR = 3600.0
 LOOPBACK = "Speakers [Loopback]"
+
+
+@pytest.fixture(autouse=True)
+def not_linux(monkeypatch: pytest.MonkeyPatch) -> None:
+    """There a quiet stream has always stalled, but for a loopback. The tests about
+    Linux say so (Linux)."""
+    monkeypatch.setattr(pipewire_route, "sys", SimpleNamespace(platform="darwin"))
 
 
 @pytest.fixture
@@ -87,9 +98,9 @@ class Opens:
         self.times: list[float] = []
         activate = AudioInputSource.activate
 
-        def open_and_note(source: AudioInputSource) -> None:
+        def open_and_note(source: AudioInputSource, list_again: bool = True) -> None:
             self.times.append(core.loop.time() - start)
-            activate(source)
+            activate(source, list_again)
 
         monkeypatch.setattr(AudioInputSource, "activate", open_and_note)
 
@@ -209,6 +220,280 @@ def test_a_microphone_chosen_again_after_a_browser_starts_over(
     assert opens.times == [5, 15]
 
 
+class Linux:
+    """A Linux with these sound servers, as LedFx can see them."""
+
+    def __init__(self, folder: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        self._folder = folder
+        self._monkeypatch = monkeypatch
+        self.pipewire_is_away = False
+        monkeypatch.setattr(pipewire_route, "sys", SimpleNamespace(platform="linux"))
+        monkeypatch.setattr(pipewire_route, "PROC", folder / "proc")
+        monkeypatch.setattr(
+            pipewire_route, "SYSTEM_CLIENT_CONF", str(folder / "etc" / "client.conf")
+        )
+        for name in ("PULSE_SERVER", "PULSE_RUNTIME_PATH", "PULSE_CLIENTCONFIG"):
+            monkeypatch.delenv(name, raising=False)
+        monkeypatch.setenv("HOME", str(folder / "home"))
+        monkeypatch.setenv("XDG_RUNTIME_DIR", str(folder))
+
+    def run_pulse_server(self, process: str) -> None:
+        command = self._folder / "proc" / "42" / "comm"
+        command.parent.mkdir(parents=True)
+        command.write_text(f"{process}\n")
+        (self._folder / "pulse").mkdir()
+        (self._folder / "pulse" / "pid").write_text("42\n")
+
+    def listen_to(
+        self, portaudio: FakePortAudio, full_name: str, *others: str
+    ) -> MagicMock:
+        host_api, name = full_name.split(": ", 1)
+        self._monkeypatch.setattr(
+            portaudio, "query_hostapis", lambda: ({"name": host_api},)
+        )
+        portaudio.plugged_in = [name, *others]
+        chosen = AudioConfig(audio_device=0, audio_device_name=full_name)
+        core = a_core(always_on=False, audio=chosen)
+        self._monkeypatch.setattr(
+            core.audio_service, "pipewire_is_away", lambda: self.pipewire_is_away
+        )
+        assert AudioInputSource.restart_portaudio(core)
+        listen(core)
+        core.loop.run_ready()
+        assert open_devices(portaudio) == [name]
+        return core
+
+
+@pytest.fixture
+def linux(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Linux:
+    return Linux(tmp_path, monkeypatch)
+
+
+CARD = "USB Audio: - (hw:1,0)"
+MONITOR = "speakers.monitor"
+
+
+@pytest.mark.parametrize(
+    ("host_api", "name", "server", "address", "expected"),
+    [
+        ("ALSA", CARD, None, None, True),
+        ("JACK Audio Connection Kit", CARD, None, None, False),
+        ("PulseAudio", MONITOR, "pulseaudio", None, True),
+        ("PulseAudio", MONITOR, "pipewire-pulse", None, False),
+        # A server that LedFx doesn't know: elsewhere, or seen from a container.
+        ("PulseAudio", MONITOR, "pulseaudio", "tcp:music.local", False),
+        ("PulseAudio", MONITOR, None, None, False),
+        # These can lead to PipeWire, and end by themselves when PulseAudio goes.
+        ("ALSA", "pulse", "pulseaudio", None, False),
+        ("ALSA", "default", "pulseaudio", None, False),
+    ],
+)
+def test_where_a_quiet_stream_has_stalled_on_linux(
+    linux: Linux,
+    monkeypatch: pytest.MonkeyPatch,
+    host_api: str,
+    name: str,
+    server: str | None,
+    address: str | None,
+    expected: bool,
+) -> None:
+    if server is not None:
+        linux.run_pulse_server(server)
+    if address is not None:
+        monkeypatch.setenv("PULSE_SERVER", address)
+    assert is_stalled_when_quiet(host_api, name) == expected
+
+
+@pytest.mark.parametrize(
+    ("platform", "expected"),
+    # FreeBSD has PipeWire too.
+    [("win32", True), ("darwin", True), ("freebsd14", False)],
+)
+@pytest.mark.parametrize("name", ["default", "Microphone", CARD])
+def test_where_a_quiet_stream_has_stalled_on_other_systems(
+    platform: str, expected: bool, name: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(pipewire_route, "sys", SimpleNamespace(platform=platform))
+    assert is_stalled_when_quiet("ALSA", name) == expected
+
+
+USER_CONF = "home/.config/pulse/client.conf"
+NAMES_A_SERVER = "autospawn = no\n default-server = tcp:music.local\n"
+
+
+@pytest.mark.parametrize(
+    ("place", "text", "expected"),
+    [
+        (USER_CONF, NAMES_A_SERVER, False),
+        ("etc/client.conf", NAMES_A_SERVER, False),
+        ("srv/client.conf", NAMES_A_SERVER, False),  # PULSE_CLIENTCONFIG
+        (USER_CONF, "; default-server = a\n# default-server = b\n", True),
+        (USER_CONF, None, False),  # it can't be read
+    ],
+)
+def test_a_client_conf_can_name_another_pulse_server(
+    linux: Linux,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    place: str,
+    text: str | None,
+    expected: bool,
+) -> None:
+    linux.run_pulse_server("pulseaudio")
+    monkeypatch.setenv("PULSE_CLIENTCONFIG", str(tmp_path / "srv" / "client.conf"))
+    conf = tmp_path / place
+    conf.parent.mkdir(parents=True)
+    if text is None:
+        conf.mkdir()
+    else:
+        conf.write_text(text)
+    assert is_stalled_when_quiet("PulseAudio", MONITOR) == expected
+
+
+def test_pulseaudio_can_have_another_folder(
+    linux: Linux, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    linux.run_pulse_server("pulseaudio")
+    monkeypatch.delenv("XDG_RUNTIME_DIR")
+    assert not is_stalled_when_quiet("PulseAudio", MONITOR)
+    monkeypatch.setenv("PULSE_RUNTIME_PATH", str(tmp_path / "pulse"))
+    assert is_stalled_when_quiet("PulseAudio", MONITOR)
+
+
+def test_a_pipewire_stream_that_nobody_linked_is_left_alone(
+    linux: Linux, portaudio: FakePortAudio, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Also while LedFx doesn't watch PipeWire. PipeWire would link a new one to
+    the default source, a microphone, say."""
+    core = linux.listen_to(portaudio, "ALSA: pipewire")
+    streams = list(portaudio.streams)
+    caplog.clear()
+
+    core.loop.advance(HOUR)
+
+    assert portaudio.streams == streams
+    assert streams[-1].is_open
+    assert caplog.records == []
+
+
+def test_a_stream_of_a_real_pulseaudio_that_went_is_opened_again(
+    linux: Linux, portaudio: FakePortAudio
+) -> None:
+    linux.run_pulse_server("pulseaudio")
+    core = linux.listen_to(portaudio, f"PulseAudio: {MONITOR}")
+    dead = portaudio.streams[-1]
+
+    core.loop.advance(5.0)
+
+    assert not dead.is_open
+    assert open_devices(portaudio) == [MONITOR]
+
+
+def test_an_alsa_stream_whose_pulseaudio_went_is_opened_again(
+    linux: Linux, portaudio: FakePortAudio
+) -> None:
+    """It ends with its server. PipeWire is there, and only shares the screen."""
+    linux.run_pulse_server("pulseaudio")
+    core = linux.listen_to(portaudio, "ALSA: pulse")
+    ended = portaudio.streams[-1]
+    core.loop.advance(60.0)
+    assert ended.is_open  # quiet, and left alone
+    ended.active = False
+
+    core.loop.advance(5.0)
+
+    assert not ended.is_open
+    assert open_devices(portaudio) == ["pulse"]
+
+
+def test_a_card_chosen_instead_of_pipewire_does_not_wait_for_it(
+    linux: Linux, portaudio: FakePortAudio
+) -> None:
+    core = linux.listen_to(portaudio, "ALSA: pipewire", CARD)
+    portaudio.busy = {"pipewire": 1000, CARD: 1000}
+    portaudio.streams[-1].active = False
+    core.loop.advance(5.0)
+    linux.pipewire_is_away = True
+
+    core.audio_service.select_device(1)
+    assert open_devices(portaudio) == []
+    portaudio.busy = {"pipewire": 1000}
+    core.loop.advance(60.0)
+
+    assert open_devices(portaudio) == [CARD]
+
+
+def test_an_ended_stream_is_opened_again_once_pipewire_is_there(
+    linux: Linux, portaudio: FakePortAudio
+) -> None:
+    """The watch on PipeWire goes first."""
+    core = linux.listen_to(portaudio, "ALSA: pipewire")
+    ended = portaudio.streams[-1]
+    ended.active = False
+    linux.pipewire_is_away = True
+    core.loop.advance(60.0)
+    assert ended.is_open
+
+    linux.pipewire_is_away = False
+    core.loop.advance(5.0)
+
+    assert not ended.is_open
+    assert open_devices(portaudio) == ["pipewire"]
+
+
+@pytest.mark.parametrize("ends", [True, False])
+def test_a_sound_card_does_not_wait_for_pipewire(
+    linux: Linux, portaudio: FakePortAudio, ends: bool
+) -> None:
+    core = linux.listen_to(portaudio, f"ALSA: {CARD}")
+    linux.pipewire_is_away = True
+    dead = portaudio.streams[-1]
+    dead.active = not ends
+
+    core.loop.advance(5.0)
+
+    assert not dead.is_open
+    assert open_devices(portaudio) == [CARD]
+
+
+def test_a_source_that_is_gone_is_not_opened_by_its_old_name(
+    linux: Linux, portaudio: FakePortAudio
+) -> None:
+    """A Bluetooth speaker went, and its stream ended. pipewire-pulse would take
+    the name and give the default source."""
+    core = linux.listen_to(portaudio, "PulseAudio: bluetooth.monitor")
+    ended = portaudio.streams[-1]
+    ended.active = False
+    portaudio.plugged_in = ["Default Source"]
+
+    core.loop.advance(60.0)
+
+    assert portaudio.streams[-1] is ended
+    assert not ended.is_open
+    portaudio.plugged_in = ["Default Source", "bluetooth.monitor"]
+    core.loop.advance(60.0)
+    assert open_devices(portaudio) == ["bluetooth.monitor"]
+
+
+def test_a_stream_that_portaudio_no_longer_knows_has_ended(
+    loopback_core: MagicMock,
+    portaudio: FakePortAudio,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def ask(_stream: FakeStream) -> bool:
+        raise portaudio.PortAudioError("Invalid stream pointer")
+
+    stream = portaudio.streams[-1]
+    monkeypatch.setattr(
+        FakeStream, "active", property(ask, lambda _stream, _value: None), raising=False
+    )
+
+    loopback_core.loop.advance(5.0)
+
+    assert not stream.is_open
+    assert open_devices(portaudio) == [LOOPBACK]
+
+
 def test_nothing_is_opened_again_once_nothing_listens(
     core: MagicMock, portaudio: FakePortAudio
 ) -> None:
@@ -272,11 +557,14 @@ def test_an_input_that_never_sends_is_tried_ever_more_rarely(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     opens = Opens(core, monkeypatch)
+    portaudio.during_a_restart = MagicMock()
 
     core.loop.advance(300.0)
 
     # 5 s, 10 s, 20 s, 40 s, and then every 60 s.
     assert opens.times == [5, 15, 35, 75, 135, 195, 255]
+    # Each open succeeds, so PortAudio needs no restart.
+    portaudio.during_a_restart.assert_not_called()
     warnings = [r for r in caplog.records if r.levelno >= logging.WARNING]
     assert len(warnings) == 1
 
@@ -568,7 +856,9 @@ def test_an_open_between_two_tries_opens_no_other_input(
 ) -> None:
     core = three_inputs_core
     outage.begin("mic")
-    core.loop.advance(20.0)
+    core.loop.advance(5.0)
+    assert core.config.audio.audio_device == (1 if outage.is_listed else None)
+    core.loop.advance(15.0)
     opens = Opens(core, monkeypatch)
 
     ask_for_sound(core)
@@ -705,22 +995,56 @@ def test_a_try_that_is_skipped_does_not_make_the_next_wait_longer(
     assert opens.times == ([5, 15] if ends else [10, 20])
 
 
-def test_another_input_that_is_chosen_ends_the_tries(
-    portaudio: FakePortAudio, monkeypatch: pytest.MonkeyPatch
+def test_another_input_chosen_during_an_outage_is_tried_from_then_on(
+    three_inputs_core: MagicMock, portaudio: FakePortAudio
 ) -> None:
-    portaudio.plugged_in = ["mic", "usb"]
-    core = a_core(always_on=False, audio=MICROPHONE)
-    assert AudioInputSource.restart_portaudio(core)
-    listen(core)
-    portaudio.busy.update(mic=1000, usb=1000)
-    core.loop.advance(5.0)
+    core = three_inputs_core
+    portaudio.busy.update(line=1000, mic=1000, aux=1000)
+    core.loop.advance(20.0)
+    core.audio_service.select_device(2)
     assert open_devices(portaudio) == []
 
-    core.audio_service.select_device(1)
+    # Neither the one from before nor the default one takes its place.
+    portaudio.busy = {"aux": 1000}
+    core.loop.advance(60.0)
+    assert open_devices(portaudio) == []
+
+    portaudio.busy = {}
+    core.loop.advance(60.0)
+    assert open_devices(portaudio) == ["aux"]
+
+
+def test_a_server_chosen_during_an_outage_ends_the_tries(
+    three_inputs_core: MagicMock,
+    portaudio: FakePortAudio,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """It connects again by itself."""
+    core = three_inputs_core
+    portaudio.busy["mic"] = 1000
+    core.loop.advance(20.0)
+    kitchen = AudioConfig(audio_device=3, audio_device_name="SENDSPIN: kitchen")
+    core.audio_service.apply_audio_config(kitchen)
+    portaudio.busy.clear()
     opens = Opens(core, monkeypatch)
+
     core.loop.advance(HOUR)
 
     assert opens.times == []
+    assert open_devices(portaudio) == []
+
+
+def test_a_delay_changed_during_an_outage_tells_of_no_stand_in(
+    three_inputs_core: MagicMock,
+    portaudio: FakePortAudio,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    Outage(portaudio, is_listed=False).begin("mic")
+    three_inputs_core.loop.advance(20.0)
+
+    change_the_delay(three_inputs_core)
+
+    assert "temporary default device" not in caplog.text
 
 
 class Hold:

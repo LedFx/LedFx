@@ -497,8 +497,16 @@ for a step of an effect to end.
   the log; the others say it at debug. Until the input opens
   (`_input_away`), an effect that starts and a config change do the same. A
   device list change and a choice of another input end that.
-  When PipeWire is away for longer than about 3 s, this watch and
-  `PipeWireWatch` can each reopen the input, one after the other.
+  An open that fails after a choice of another input is tried on in the same way.
+  PipeWire sends nothing to a stream that nobody has linked to a source, and would
+  link a new one to the default source. So on Linux a quiet stream that is open
+  counts only where LedFx knows that PipeWire has no part in it: on a sound card
+  (`hw:`), and on an input of PortAudio's PulseAudio backend with a real PulseAudio
+  of the same user. That is decided once the stream is open
+  (`ledfx/pipewire_route.py`). On every other input only a stream that has ended or
+  didn't open counts, and while PipeWire is away, `PipeWireWatch` goes first there.
+  ALSA's `pulse` and `default` are among those: PulseAudio's going ends their
+  streams.
 - `AudioInputSource.restart_portaudio` (`ledfx/effects/audio.py`): PortAudio looks at the
   devices only when it starts, and the process has one PortAudio. This is the
   only place that restarts it, off the loop, under a lock that an open takes

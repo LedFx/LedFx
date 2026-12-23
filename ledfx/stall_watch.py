@@ -85,7 +85,10 @@ class StallWatch:
             return
         if seen.chosen != self._chosen:
             self._chosen = seen.chosen
+            did_not_open = self._stalled and seen.stream is None
             self._forget()
+            # An input chosen meanwhile, which is not there either.
+            self._stalled = did_not_open
         if seen.stream is None and not self._stalled:
             return
         self._wait()

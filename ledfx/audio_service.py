@@ -321,6 +321,11 @@ class AudioService:
         )
         self._pipewire.start()
 
+    def pipewire_is_away(self) -> bool:
+        """Whether PipeWire has stopped, and LedFx waits for it to come back. Safe
+        from any thread."""
+        return self._pipewire is not None and self._pipewire.is_away
+
     def _refresh_without_a_source(self, on_done: OnDone | None) -> None:
         """Refresh the device list. Off the loop."""
         try:
