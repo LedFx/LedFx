@@ -7,6 +7,7 @@ import copy
 import errno
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
 from ipaddress import IPv4Address, IPv4Interface
+from itertools import groupby
 from unittest.mock import MagicMock
 
 import numpy as np
@@ -157,6 +158,19 @@ async def until(is_so: Callable[[], bool]) -> None:
     async with asyncio.timeout(5):
         while not is_so():
             await asyncio.sleep(0.01)
+
+
+def states_told(core: MagicMock) -> list[WledState]:
+    """What it says of the shelf whenever a notice tells that it changed, from now on.
+    A state can be there before its notice, and another change can have one between."""
+    states: list[WledState] = []
+
+    def note(event: ResourceChangedEvent) -> None:
+        if (event.resource, event.id) == (Resource.INTEGRATION, "sound"):
+            states.append(told_of(core).state)
+
+    core.events.add_listener(note, Event.RESOURCE_CHANGED)
+    return states
 
 
 async def switch_on(core: MagicMock, **settings: object) -> None:
@@ -549,16 +563,11 @@ async def test_it_follows_a_wled_that_gets_another_address(
 async def test_it_tells_what_each_chosen_wled_still_needs(
     core: MagicMock, port: int, shelf: StandInWled
 ) -> None:
-    said: list[str | None] = []
-
-    def listen(event: ResourceChangedEvent) -> None:
-        said.append(event.id)
-
-    core.events.add_listener(listen, Event.RESOURCE_CHANGED)
     config = {**running(core).config.as_dict(), "send_to": "chosen"}
     await core.integrations.update("sound", {**config, "device_ids": ["shelf"]})
     assert told_of(core).state == "not_checked"
 
+    told = states_told(core)
     await switch_on(core)
     off = await until_state(core, "off")
     assert off.reason == "AudioReactive is switched off in this WLED."
@@ -568,11 +577,9 @@ async def test_it_tells_what_each_chosen_wled_still_needs(
         SettingChange("port", 11988, port),
     ]
 
-    said.clear()
     shelf.set_audio(enabled=True, mode=1, port=port)
-    await until_state(core, "not_receiving")
-    await until(lambda: said != [])
-    assert said == ["sound"]
+    await until(lambda: "not_receiving" in told)
+    assert told.count("not_receiving") == 1
 
     shelf.set_audio(enabled=True, mode=2, port=11988)
     other_port = await until_state(core, "other_port")
@@ -666,19 +673,16 @@ async def test_it_says_that_a_wled_restarts_while_it_sets_it_up(
     await switch_on(core, send_to="chosen", device_ids=["shelf"])
     await until_state(core, "off")
     shelf.seconds_away = 0.5
-    states: list[str] = []
-
-    def note(event: Event) -> None:
-        states.append(told_of(core).state)
-
-    core.events.add_listener(note, Event.RESOURCE_CHANGED)
+    states = states_told(core)
     press = asyncio.create_task(running(core).set_up_wled(DeviceIdStr("shelf")))
     told = await until_state(core, "restarting")
     assert "It can take some minutes" in told.reason
     assert told.changes == ()
     await press
     assert told_of(core).state == "ready"
-    await until(lambda: states == ["restarting", "ready"])
+    await until(
+        lambda: [state for state, _ in groupby(states)][-2:] == ["restarting", "ready"]
+    )
 
 
 async def test_a_wled_can_come_back_at_another_address(
@@ -846,13 +850,7 @@ async def test_what_the_old_address_answers_is_not_told_of_the_new_one(
     device.hardware_id = "112233445566"
     await switch_on(core, send_to="chosen", device_ids=["shelf"])
     assert "Another WLED" in (await until_state(core, "no_answer")).reason
-    states_when_told: list[WledState] = []
-
-    def note(event: ResourceChangedEvent) -> None:
-        if event.resource is Resource.INTEGRATION:
-            states_when_told.append(told_of(core).state)
-
-    core.events.add_listener(note, Event.RESOURCE_CHANGED)
+    states_when_told = states_told(core)
 
     shelf.address = "127.0.0.9"
     shelf.mac = device.hardware_id
