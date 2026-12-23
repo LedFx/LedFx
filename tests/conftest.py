@@ -1,6 +1,7 @@
 import asyncio
 import atexit
 import faulthandler
+import gc
 import os
 import shutil
 import signal
@@ -345,6 +346,16 @@ def nothing_is_frozen(monkeypatch: pytest.MonkeyPatch) -> None:
     This one also holds what thousands of tests left behind: collecting that
     first takes seconds, and frozen it would stay."""
     monkeypatch.setattr("ledfx.core.freeze_what_stays", lambda: None)
+
+
+@pytest.fixture
+def collects_no_garbage() -> Iterator[None]:
+    """For a test that goes to the recursion limit, as with JSON nested too deep.
+    Garbage of earlier tests that is collected there, such as an effect that is
+    still on, can't clean up after itself, and pytest fails this test for it."""
+    gc.disable()
+    yield
+    gc.enable()
 
 
 @pytest.fixture

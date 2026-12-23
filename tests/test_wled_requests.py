@@ -102,6 +102,7 @@ async def test_an_answer_that_never_ends_is_given_up(
         (an_error, "API Error - 501"),
     ],
 )
+@pytest.mark.usefixtures("collects_no_garbage")
 async def test_a_bad_answer_is_a_value_error(answer: Answer, reason: str) -> None:
     async with wled_that(answer) as wled:
         with pytest.raises(ValueError, match=reason):

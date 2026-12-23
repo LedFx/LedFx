@@ -231,6 +231,7 @@ def test_text_with_a_mark_or_zeros_in_it_is_text(
 @pytest.mark.parametrize(
     "payload", [b"1" * 5000, b"[" * 200_000], ids=["digits", "nested lists"]
 )
+@pytest.mark.usefixtures("collects_no_garbage")
 def test_json_that_python_refuses_is_text(payload: bytes) -> None:
     """A number with too many digits, and lists nested too deep."""
     integration, client = _playing_integration()
