@@ -1509,13 +1509,16 @@ export interface paths {
         head?: never;
         /**
          * Choose the effect that a segment of a WLED draws itself.
-         * @description Only when a person asks for it. The segment keeps its speed, its colours and its
-         *     palette, and whether it is switched on. A playlist that runs in the WLED ends
-         *     (runs_playlist), and the WLED no longer counts as showing its preset, as when the
-         *     effect is chosen in the WLED. The WLED doesn't save the effect: after a restart it
-         *     shows what it is set to show then. It doesn't pass this change on to other WLEDs, but
-         *     its next change of its own, of the brightness for example, brings the effect to those
-         *     that follow its effects.
+         * @description Only when a person asks for it. As in WLED, the effect comes with its own speed,
+         *     intensity and other settings, and with its own palette if it has one: the segment
+         *     loses those that it had. If it shows this effect already, it keeps them. Its colours
+         *     stay, and so do the other segments, the brightness, and what is switched on or off.
+         *
+         *     A playlist that runs in the WLED ends (runs_playlist), and the WLED no longer counts
+         *     as showing its preset, as when the effect is chosen in the WLED. The WLED doesn't save
+         *     the effect: after a restart it shows what it is set to show then. It doesn't pass this
+         *     change on to other WLEDs, but its next change of its own, of the brightness for
+         *     example, brings the effect to those that follow its effects.
          *
          *     Answers as the GET, with what the WLED shows afterwards. A segment or an effect
          *     that it doesn't have is a 422. It refuses as the GET does. If the WLED shows another

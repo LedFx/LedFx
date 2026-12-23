@@ -334,10 +334,27 @@ async def test_an_effect_is_chosen_for_one_segment(
     ]
     # Nothing else goes along, and this change isn't passed on to other WLEDs.
     [write] = shelf.state_writes
-    assert write == {"seg": {"id": 2, "fx": 4}, "udpn": {"nn": True}}
-    before["seg"][1]["fx"] = 4
+    assert write == {"seg": {"id": 2, "fx": 4, "fxdef": True}, "udpn": {"nn": True}}
+    # Its colours, the other segment, the brightness and on or off stay.
+    before["seg"][1].update({"fx": 4, "sx": 128, "ix": 128})
     before["ps"] = -1  # it no longer shows its preset as it is saved
     assert shelf.state == before
+
+
+async def test_an_effect_comes_with_its_own_settings(
+    v2_client: Client, shelf: StandInWled
+) -> None:
+    """As in WLED. In WLED 16 Pixelwave is dark at half the volume with another
+    sensitivity than its own."""
+    shelf.effects[6] = "Pixelwave@!,Sensitivity;!,!;!;1v;ix=64,m12=2,si=0"
+    shelf.effects[7] = "Fire 2012@Cooling,Spark rate;;!;1;pal=35,sx=64,ix=160,m12=1"
+    _, edge = shelf.state["seg"]
+    shown: list[tuple[int, int, int]] = []
+    for effect in (6, 7):
+        body = {"segment_id": 2, "wled_effect_id": effect}
+        assert (await v2_client.patch(WLED_EFFECT_URL, json=body)).status == 200
+        shown.append((edge["sx"], edge["ix"], edge["pal"]))
+    assert shown == [(128, 64, 6), (64, 160, 35)]  # one brings a palette
 
 
 @pytest.mark.parametrize("playlist", [0, 7])  # 0 is one that isn't saved

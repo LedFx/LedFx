@@ -431,9 +431,10 @@ class WLED:
         return await self._read_json("json/state", timeout=WLED_INFO_TIMEOUT_S)
 
     async def choose_effect(self, segment_id: int, effect_id: int) -> None:
-        """Of one segment, and nothing else of it. The WLED doesn't pass this change on
-        to others. Raises WLEDNoAnswer and WLEDRefused."""
-        state = {"seg": {"id": segment_id, "fx": effect_id}, "udpn": {"nn": True}}
+        """For one segment, with the settings that the effect comes with (fxdef). The WLED
+        doesn't pass this change on to others. Raises WLEDNoAnswer and WLEDRefused."""
+        segment = {"id": segment_id, "fx": effect_id, "fxdef": True}
+        state = {"seg": segment, "udpn": {"nn": True}}
         await WLED._wled_request(
             "POST", self.ip_address, "json/state", WLED_INFO_TIMEOUT_S, state
         )
