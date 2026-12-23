@@ -128,7 +128,7 @@ async def test_v1_apply_global_reports_a_refusing_effect_as_skipped(
     effect = ledfx.virtuals.get_or_raise(BIRD).active_effect
     assert effect is not None
 
-    def refuse(config: object) -> None:
+    def refuse(config: object, timeout: float = -1) -> None:
         raise ValueError("refused")
 
     monkeypatch.setattr(effect, "update_config", refuse)

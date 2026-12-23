@@ -60,7 +60,7 @@ from ledfx.configuration.randomize import randomize_effect_config
 from ledfx.configuration.store import QUARANTINE_FILE_NAME
 from ledfx.devices import Device, MatrixShape, SegmentPixels, SubVirtual
 from ledfx.drafts import LightLost
-from ledfx.drawing import ON_TIME, Drawn
+from ledfx.drawing import HANG_AFTER_S, ON_TIME, Drawn
 from ledfx.effect_builder.effect import BuiltEffect
 from ledfx.effects import DummyEffect, Effect, settings_without_virtual
 from ledfx.effects.math import CalibratorPatternCache, interpolate_pixels
@@ -83,6 +83,7 @@ from ledfx.events import (
     DeviceGeometryChangedEvent,
     EffectClearedEvent,
     EffectSetEvent,
+    EffectUpdatedEvent,
     Event,
     GlobalPauseEvent,
     Resource,
@@ -826,7 +827,14 @@ class Virtual:
 
         self._device_remap = device_remap
 
-    def set_effect(self, effect, *, transition: bool = True, run: bool = True):
+    def set_effect(
+        self,
+        effect,
+        *,
+        transition: bool = True,
+        run: bool = True,
+        only_settings_change: bool = False,
+    ):
         """
         Sets the active effect for the virtual device.
 
@@ -836,6 +844,9 @@ class Virtual:
                         virtual's transition settings).
             run: Whether to run the virtual, which takes its pixels. Without
                  it a paused virtual gets the effect and stays paused.
+            only_settings_change: Whether it is the running effect started anew
+                 with other settings, and told as a change of those: nobody
+                 chose an effect.
 
         A primitive: only the VirtualManager calls it (TemporaryEffects
         changes effects through the manager), and the manager decides the
@@ -901,7 +912,9 @@ class Virtual:
             if self._color_override is not None:
                 self._apply_color_override_to_effect()
             self._ledfx.events.fire_event(
-                EffectSetEvent(
+                EffectUpdatedEvent(self._active_effect.id, self.id)
+                if only_settings_change
+                else EffectSetEvent(
                     self._active_effect.name,
                     self._active_effect.id,
                     self.id,
@@ -959,20 +972,8 @@ class Virtual:
     def shown_effects(self) -> list[Effect]:
         """The running effect and the one fading out. A transition's
         placeholder (DummyEffect) is none."""
-        with self.lock:
-            shown = (self._active_effect, self._transition_effect)
+        shown = (self._active_effect, self._transition_effect)
         return [effect for effect in shown if isinstance(effect, Effect)]
-
-    def reset_effect_settings_naming(self, deleted_id: VirtualId) -> None:
-        """Give each setting that names a deleted virtual its default, in
-        the running effect and in the one fading out. Stores nothing."""
-        assert_loop_thread(self._ledfx.loop)
-        for effect in self.shown_effects():
-            changes = settings_without_virtual(
-                effect.config_model(), effect.config.as_dict(), deleted_id
-            )
-            if changes:
-                effect.update_config(changes)
 
     def clear_transition_effect(self):
         assert_loop_thread(self._ledfx.loop)
@@ -1012,15 +1013,32 @@ class Virtual:
         """Hold self.lock, for a change of the effect. A frame that hangs holds it
         too, perhaps for good. That one is left behind: the light goes on with a
         new lock and new frames."""
-        frames = self._frames
-        drawn_for = 0.0 if frames is None else self._ledfx.drawing.has_run_for(frames)
         lock = self.lock
-        if not lock.acquire(timeout=max(FRAME_STOP_SECONDS - drawn_for, 0.0)):
+        if not lock.acquire(timeout=self._longest_wait()):
             lock = self._leave_frame_behind()
         try:
             yield
         finally:
             lock.release()
+
+    def _longest_wait(self) -> float:
+        """How long to wait for the frame that is drawn at this moment, in seconds.
+        Not long while an earlier one still hangs: whoever drags a slider asks for
+        many changes, and each may hang again."""
+        hangs_after = HANG_AFTER_S if self._left_behind else FRAME_STOP_SECONDS
+        frames = self._frames
+        drawn_for = 0.0 if frames is None else self._ledfx.drawing.has_run_for(frames)
+        return max(hangs_after - drawn_for, 0.0)
+
+    def try_to_change(self, effect: Effect, changes: Mapping[str, object]) -> bool:
+        """Change some settings of effect, which this light shows. False if it
+        hangs, and then nothing is changed: a frame that hangs holds its lock.
+        Raises as Effect.update_config."""
+        assert_loop_thread(self._ledfx.loop)
+        has_run_for = self._ledfx.drawing.has_run_for
+        if any(has_run_for(d) >= FRAME_STOP_SECONDS for d in effect.own_draws):
+            return False  # its step holds no lock, but goes on hanging
+        return effect.update_config(changes, timeout=self._longest_wait())
 
     def _leave_frame_behind(self) -> threading.Lock:
         """Draw this light anew, while a frame of it hangs. Returns the new
@@ -3821,7 +3839,7 @@ class VirtualManager:
         with self._ledfx.events.automated():
             for virtual, effect in concerned:
                 try:
-                    effect.update_config(changes_of(effect))
+                    self._change_settings(virtual, effect, changes_of(effect))
                 except (ValueError, RuntimeError) as err:
                     _LOGGER.warning(
                         "The effect on %s refused a change of what it draws: %s",
@@ -3884,9 +3902,20 @@ class VirtualManager:
         now_playing_references.forget_virtual(self._ledfx, virtual_id)
         self._temporary_effects.forget_virtual(virtual_id)
         for virtual in self.values():
-            virtual.reset_effect_settings_naming(virtual_id)
+            self._reset_shown_settings_naming(virtual_id, virtual)
             if virtual.entry is not None:
                 self._reset_stored_settings_naming(virtual_id, virtual.entry)
+
+    def _reset_shown_settings_naming(
+        self, deleted_id: VirtualId, virtual: Virtual
+    ) -> None:
+        """In the running effect and in the one fading out. Stores nothing."""
+        for effect in virtual.shown_effects():
+            changes = settings_without_virtual(
+                effect.config_model(), effect.config.as_dict(), deleted_id
+            )
+            if changes:
+                self._change_settings(virtual, effect, changes)
 
     def _reset_stored_settings_naming(
         self, deleted_id: VirtualId, entry: VirtualEntry
@@ -4257,7 +4286,8 @@ class VirtualManager:
         patch holds only the settings to change, already validated. A colour
         change on an effect that blends colours restarts it, so the change
         transitions (see restarts_effect and, for the pause state,
-        _start_effect). type_id is the type the caller
+        _start_effect). One that hangs is restarted by any change
+        (_change_settings). type_id is the type the caller
         checked the patch against. Raises Conflict when no effect runs or
         another type runs (a fallback can end in between), Invalid when the
         effect refuses a value, and EffectRejected when the virtual refuses
@@ -4277,7 +4307,7 @@ class VirtualManager:
             )
         else:
             try:
-                effect.update_config(patch.as_dict())
+                effect = self._change_settings(virtual, effect, patch.as_dict())
             except ValidationError as err:
                 raise RefusedSetting(err.errors()[0]) from err
             except (ValueError, RuntimeError) as err:
@@ -4289,6 +4319,35 @@ class VirtualManager:
             self._draft_makes_way(virtual)
         self._ledfx.config_store.request_save()
         return virtual
+
+    def _change_settings(
+        self, virtual: Virtual, effect: Effect, changes: Mapping[str, object]
+    ) -> Effect:
+        """Change some settings of an effect that virtual shows, and return the
+        effect that has them now. One that hangs is started anew with them, on a
+        light that keeps its pause state and its temporary effect. Stores nothing.
+        Raises as Effect.update_config."""
+        if virtual.try_to_change(effect, changes):
+            return effect
+        if effect is not virtual.running_effect:
+            return effect  # it hangs as it fades out: a new effect ends that
+        anew = self._ledfx.effects.create(
+            ledfx=self._ledfx,
+            type=effect.type,
+            # Not its with_values: a saved effect that has just changed has another
+            # model now.
+            config={**effect.stored_config.as_dict(), **changes},
+        )
+        anew.runs_unstored = effect.runs_unstored
+        try:
+            virtual.set_effect(
+                anew, transition=False, run=False, only_settings_change=True
+            )
+        except Exception:
+            self._discard_refused(virtual, anew)
+            raise
+        self._temporary_effects.restarted(virtual, anew)
+        return anew
 
     def randomize_effect(self, virtual_id: VirtualId) -> Virtual:
         """Random values for the running effect's settings (not brightness)."""
@@ -4939,7 +4998,11 @@ class VirtualManager:
             if saved is not None:
                 changes["gradient"] = saved.id
         result = _apply_to_running_effects(
-            self.values(), changes, target_ids=virtual_ids, automatic=automatic
+            self.values(),
+            changes,
+            self._change_settings,
+            target_ids=virtual_ids,
+            automatic=automatic,
         )
         if result.updated > 0:
             self._ledfx.config_store.request_save()
@@ -5510,6 +5573,7 @@ def _has_pixels(virtual: Virtual) -> bool:
 def _apply_to_running_effects(
     virtuals,
     config_updates: dict,
+    change_settings: Callable[[Virtual, Effect, Mapping[str, object]], Effect],
     target_ids: Collection[str] | None = None,
     automatic: bool = False,
 ) -> ApplyConfigResult:
@@ -5520,12 +5584,14 @@ def _apply_to_running_effects(
     2. Skips virtuals that run no effect.
     3. Filters *config_updates* against the effect's schema and
        ``HIDDEN_KEYS``.
-    4. Calls ``update_config``, and ``update_effect_config`` unless the
+    4. Calls ``change_settings``, and ``update_effect_config`` unless the
        effect runs unstored.
 
     Args:
         virtuals: iterable of ``Virtual`` instances (e.g. ``ledfx.virtuals.values()``).
         config_updates: key/value pairs to push into each compatible effect.
+        change_settings: gives an effect the settings, and returns the effect
+            that has them (``VirtualManager._change_settings``).
         target_ids: when not ``None``, only update virtuals whose ``.id``
             is in this set.
         automatic: skip effects whose ``gradient_source`` isn't "auto".
@@ -5568,7 +5634,7 @@ def _apply_to_running_effects(
             continue
 
         try:
-            eff.update_config(effect_config_update)
+            eff = change_settings(virtual, eff, effect_config_update)
             if not eff.runs_unstored:
                 virtual.update_effect_config(eff)
             updated += 1

@@ -696,6 +696,25 @@ def test_a_draw_is_waited_for_from_when_it_began(real: Drawing) -> None:
     assert real.has_run_for(light) == 0
 
 
+def test_one_that_hangs_is_not_waited_for_beside_one_that_has_just_begun(
+    real: Drawing,
+) -> None:
+    log = Log(lambda: 0.0)
+    hanging, quick = Hang(log, "hanging"), Hang(log, "quick")
+    lights = [Drawn("hanging", hanging.draw), Drawn("quick", quick.draw)]
+    real.add(lights[0])
+    assert hanging.hangs.wait(WAIT_S)
+    time.sleep(1)
+    real.add(lights[1])
+    assert quick.hangs.wait(WAIT_S)
+    threading.Timer(0.05, quick.let_go.set).start()
+
+    asked_at = time.perf_counter()
+    assert real.remove_all(lights, 1) == [lights[0]]
+    assert time.perf_counter() - asked_at < 0.6
+    hanging.let_go.set()
+
+
 def test_one_added_again_while_its_draw_hangs_comes_back_after_it(
     real: Drawing,
 ) -> None:

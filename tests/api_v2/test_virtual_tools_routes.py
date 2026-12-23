@@ -96,7 +96,7 @@ async def test_apply_config_counts_a_refusing_effect_as_failed(
     )
     assert effect is not None
 
-    def refuse(config: object) -> None:
+    def refuse(config: object, timeout: float = -1) -> None:
         raise ValueError("refused")
 
     monkeypatch.setattr(effect, "update_config", refuse)
@@ -113,7 +113,7 @@ async def test_apply_config_answers_500_for_a_real_error(
     effect = effect.active_effect
     assert effect is not None
 
-    def bug(config: object) -> None:
+    def bug(config: object, timeout: float = -1) -> None:
         raise TypeError("bug")
 
     monkeypatch.setattr(effect, "update_config", bug)

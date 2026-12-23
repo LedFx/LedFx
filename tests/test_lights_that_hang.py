@@ -5,6 +5,7 @@ Real managers and a real drawing thread. The frame that hangs holds the lock of
 its light and of its effect, as in LedFx."""
 
 import asyncio
+import gc
 import threading
 import time
 from collections.abc import AsyncIterator, Callable, Iterable, Iterator
@@ -15,36 +16,46 @@ import pytest
 from numpy.typing import NDArray
 
 from ledfx.configuration.fields import VirtualId
+from ledfx.configuration.models import GlobalEffectUpdate
 from ledfx.devices import Device, DeviceManager
 from ledfx.drawing import Drawn
 from ledfx.effect_builder.effect import BuiltEffect
 from ledfx.effects import Effect, EffectRegistry
 from ledfx.effects.rainbow import RainbowEffect
 from ledfx.effects.single_color import SingleColorEffect
-from ledfx.events import Events, LedFxShutdownEvent
+from ledfx.errors import Invalid, RefusedSetting
+from ledfx.events import Event, Events, LedFxShutdownEvent
 from ledfx.virtuals import Virtual, VirtualManager
 from tests.test_utilities.device_context import context_of_core
 from tests.test_utilities.fake_ledfx import core_device_frames, fake_ledfx
-from tests.test_utilities.virtuals_core import add_virtual, cfg, stop_virtuals
+from tests.test_utilities.virtuals_core import (
+    add_virtual,
+    cfg,
+    stop_virtuals,
+    temporary_effects_of,
+)
 
 RED, GREEN = [255.0, 0.0, 0.0], [0.0, 255.0, 0.0]
+HALF_RED = [127.5, 0.0, 0.0]
 STRIP = VirtualId("strip")
 # How long a frame or a step may take here before it hangs. What waits for it
 # until it ends takes far longer.
-HANGS_AFTER_S = 0.3
-AT_ONCE_S = 0.2
+HANGS_AFTER_S = 0.6
+AT_ONCE_S = 0.45
 
 
 class Hang:
-    """A red Single Color hangs as it is drawn, until let_go."""
+    """A red Single Color at full brightness hangs as it is drawn, until let_go."""
 
     def __init__(self) -> None:
         self.began = threading.Event()
+        self.each_began = threading.Semaphore(0)
         self.let_go = threading.Event()
         self.raises = False
 
     def wait(self) -> None:
         self.began.set()
+        self.each_began.release()
         self.let_go.wait(20)
         if self.raises:
             raise ValueError("it broke")
@@ -56,7 +67,7 @@ def hang(monkeypatch: pytest.MonkeyPatch) -> Iterator[Hang]:
     draw = SingleColorEffect.render
 
     def render(self: SingleColorEffect) -> None:
-        if self.config.color == "#ff0000":
+        if self.config.color == "#ff0000" and self.config.brightness == 1.0:
             hang.wait()
         draw(self)
 
@@ -66,7 +77,12 @@ def hang(monkeypatch: pytest.MonkeyPatch) -> Iterator[Hang]:
     # So that a test of code that waits for the frame fails, and does not hang.
     release = threading.Timer(5, hang.let_go.set)
     release.start()
+    # After thousands of other tests, one collection takes 0.3 s and more. In the
+    # middle of a frame it looks like one that hangs.
+    gc.collect()
+    gc.disable()
     yield hang
+    gc.enable()
     release.cancel()
     hang.let_go.set()
 
@@ -138,6 +154,19 @@ async def hangs(hang: Hang, *, for_long: bool = True) -> None:
         await asyncio.sleep(HANGS_AFTER_S)
 
 
+def ends_once_it_is_waited_for(
+    hang: Hang, light: Virtual, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Not before: then nobody would have had to wait."""
+    longest_wait = light._longest_wait
+
+    def wait() -> float:
+        threading.Timer(0.05, hang.let_go.set).start()
+        return longest_wait()
+
+    monkeypatch.setattr(light, "_longest_wait", wait)
+
+
 def shows(sent: Frames, color: list[float]) -> bool:
     return bool(sent) and sent[-1].tolist() == [color] * 10
 
@@ -183,7 +212,7 @@ async def test_a_frame_that_has_just_begun_is_waited_for(
     start(core, "#ff0000")
     await hangs(hang, for_long=False)
     lock = light.lock
-    threading.Timer(0.05, hang.let_go.set).start()
+    ends_once_it_is_waited_for(hang, light, monkeypatch)
 
     start(core, "#00ff00")
 
@@ -449,7 +478,7 @@ async def test_steps_that_hang_are_waited_for_at_the_same_time_at_the_stop(
     core.virtuals._on_shutdown(LedFxShutdownEvent())
     took = time.perf_counter() - asked_at
 
-    # Once for all of them, not once for each: that would be 2.4 s.
+    # Once for all of them, not once for each: that would be 4.8 s.
     assert took < (AT_ONCE_S if for_long else HANGS_AFTER_S + AT_ONCE_S)
     assert not hang.let_go.is_set()
     for light, sent in lights:
@@ -490,3 +519,252 @@ async def test_slow_steps_are_waited_for_at_the_same_time_at_the_stop(
     asked_at = time.perf_counter()
     core.virtuals._on_shutdown(LedFxShutdownEvent())
     assert time.perf_counter() - asked_at < 1  # and not eight times 0.2 s
+
+
+# ---- other settings for an effect that hangs ---------------------------------
+
+
+def patch(core: MagicMock, **settings: object) -> Virtual:
+    return core.virtuals.patch_effect(STRIP, cfg(settings))
+
+
+async def test_other_settings_start_an_effect_that_hangs_anew(
+    core: MagicMock, hang: Hang, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    light, sent = strip_of(core, monkeypatch)
+    start(core, "#ff0000")
+    await hangs(hang)
+    hung = light.active_effect
+    assert isinstance(hung, Effect)
+
+    told = MagicMock()
+    core.events.add_listener(told.updated, Event.EFFECT_UPDATED)
+    core.events.add_listener(told.set, Event.EFFECT_SET)
+
+    asked_at = time.perf_counter()
+    patch(core, brightness=0.5)
+    assert time.perf_counter() - asked_at < AT_ONCE_S
+
+    await until(lambda: shows(sent, HALF_RED))
+    assert not hang.let_go.is_set()
+    # Nobody chose an effect: QLC+ and a silence scene would act on that.
+    told.updated.assert_called_once()
+    told.set.assert_not_called()
+    # As after any change: the other settings stay, and all of them are stored.
+    effect = light.active_effect
+    assert isinstance(effect, Effect) and effect is not hung
+    assert effect.config.as_dict() == hung.config.as_dict() | {"brightness": 0.5}
+    assert core.effects.get(effect.id) is effect
+    assert light.entry is not None and light.entry.effect is not None
+    assert light.entry.effect.config["brightness"] == 0.5
+    assert not effect.runs_unstored
+
+
+async def test_an_effect_that_does_not_hang_is_changed_as_it_runs(
+    core: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    light, sent = strip_of(core, monkeypatch)
+    start(core, "#00ff00")
+    effect = light.active_effect
+    patch(core, brightness=0.5)
+    assert light.active_effect is effect
+    await until(lambda: shows(sent, [0.0, 127.5, 0.0]))
+
+
+async def test_a_change_waits_for_a_frame_that_has_just_begun(
+    core: MagicMock, hang: Hang, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """It may only be slow: starting it anew would begin its picture again."""
+    light, _ = strip_of(core, monkeypatch)
+    start(core, "#ff0000")
+    await hangs(hang, for_long=False)
+    effect = light.active_effect
+    ends_once_it_is_waited_for(hang, light, monkeypatch)
+    patch(core, brightness=0.5)
+    assert light.active_effect is effect
+
+
+async def test_a_setting_that_is_refused_leaves_the_effect_that_hangs(
+    core: MagicMock, hang: Hang, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    light, _ = strip_of(core, monkeypatch)
+    start(core, "#ff0000")
+    await hangs(hang)
+    hung = light.active_effect
+    with pytest.raises(RefusedSetting):
+        patch(core, brightness=7)
+    assert light.active_effect is hung
+
+
+async def test_a_light_that_is_off_stays_off(
+    core: MagicMock, hang: Hang, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    light, sent = strip_of(core, monkeypatch)
+    start(core, "#ff0000")
+    await hangs(hang)
+    light.active = False
+    sent.clear()
+    patch(core, brightness=0.5)
+    await asyncio.sleep(0.1)
+    assert not light.active
+    assert sent == []
+    core.virtuals.set_active(STRIP, True)
+    await until(lambda: shows(sent, HALF_RED))
+
+
+async def test_a_temporary_effect_that_hangs_stays_temporary(
+    core: MagicMock, hang: Hang, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    light, sent = strip_of(core, monkeypatch)
+    start(core, "#00ff00")
+    start(core, "#ff0000", fallback=2.0)
+    await hangs(hang)
+    patch(core, brightness=0.5)
+    await until(lambda: shows(sent, HALF_RED))
+    effect = light.active_effect
+    assert isinstance(effect, Effect) and effect.runs_unstored
+    # Whose end is told by its instance: a text that has scrolled past.
+    temporary = temporary_effects_of(core).running_on(light)
+    assert temporary is not None and temporary.effect is effect
+    await until(lambda: shows(sent, GREEN))
+
+
+async def test_a_light_that_takes_no_effect_any_more_keeps_no_new_one(
+    core: MagicMock, hang: Hang, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    light, _ = strip_of(core, monkeypatch)
+    start(core, "#ff0000")
+    await hangs(hang)
+    hung = light.active_effect
+    light.retire()
+    with pytest.raises(Invalid):
+        patch(core, brightness=0.5)
+    assert light.active_effect is hung
+    assert list(core.effects.values()) == [hung]
+
+
+async def test_other_settings_for_an_effect_that_hangs_under_a_draft(
+    core: MagicMock, hang: Hang, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The frames of the draft go on, but the effect is still held."""
+    light, _ = strip_of(core, monkeypatch)
+    start(core, "#ff0000")
+    await hangs(hang)
+    hung = light.active_effect
+    draft = MagicMock(spec=BuiltEffect, is_active=True, is_dark=False)
+    draft.get_pixels.side_effect = lambda: np.zeros((10, 3))
+    core.virtuals.show_draft(STRIP, draft, MagicMock())
+
+    asked_at = time.perf_counter()
+    core.virtuals.apply_global_config(GlobalEffectUpdate(flip=True))
+    assert time.perf_counter() - asked_at < AT_ONCE_S
+    assert light.active_effect is not hung
+    assert not hang.let_go.is_set()
+
+
+async def test_a_change_for_all_lights_does_not_wait_for_one_that_hangs(
+    core: MagicMock, hang: Hang, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _, sent = strip_of(core, monkeypatch)
+    _, others = strip_of(core, monkeypatch, "other")
+    start(core, "#ff0000")
+    core.virtuals.set_effect(
+        VirtualId("other"), "single_color", cfg({"color": "#00ff00"})
+    )
+    await hangs(hang)
+
+    asked_at = time.perf_counter()
+    result = core.virtuals.apply_global_config(GlobalEffectUpdate(brightness=0.5))
+    assert time.perf_counter() - asked_at < AT_ONCE_S
+
+    assert result == (2, 0, 0)
+    await until(lambda: shows(sent, HALF_RED))
+    await until(lambda: shows(others, [0.0, 127.5, 0.0]))
+    assert not hang.let_go.is_set()
+
+
+async def test_a_new_value_of_a_saved_color_does_not_wait_for_a_light_that_hangs(
+    core: MagicMock, hang: Hang, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    light, _ = strip_of(core, monkeypatch)
+    start(core, "#ff0000")
+    await hangs(hang)
+    hung = light.active_effect
+    monkeypatch.setattr(Effect, "uses_palette_entry", MagicMock(return_value=True))
+
+    asked_at = time.perf_counter()
+    core.virtuals.redraw_users_of("col_1")
+    assert time.perf_counter() - asked_at < AT_ONCE_S
+
+    assert light.active_effect is not hung
+    assert not hang.let_go.is_set()
+
+
+async def test_a_light_is_deleted_that_an_effect_that_hangs_names(
+    core: MagicMock, hang: Hang, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    light, sent = strip_of(core, monkeypatch)
+    start(core, "#ff0000")
+    await hangs(hang)
+    monkeypatch.setattr(
+        "ledfx.virtuals.settings_without_virtual",
+        MagicMock(return_value={"brightness": 0.5}),
+    )
+    core.virtuals._reset_shown_settings_naming(VirtualId("gone"), light)
+    await until(lambda: shows(sent, HALF_RED))
+    assert not hang.let_go.is_set()
+
+
+async def test_one_that_hangs_as_it_fades_out_is_left_as_it_is(
+    core: MagicMock, hang: Hang, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    light, _ = strip_of(core, monkeypatch)
+    start(core, "#0000ff")
+    fading = core.effects.create(
+        ledfx=core, type="single_color", config=cfg({"color": "#ff0000"})
+    )
+    fading.activate(light)
+    with light.lock:
+        light.clear_transition_effect()
+        light._transition_effect = fading
+        light.transition_frame_total, light.transition_frame_counter = 300, 0
+    running = light.active_effect
+    await hangs(hang)
+    assert core.virtuals._change_settings(light, fading, {"speed": 2.0}) is fading
+    assert light.active_effect is running
+    assert not hang.let_go.is_set()
+
+
+async def test_many_changes_that_do_not_help_do_not_add_up(
+    core: MagicMock, hang: Hang, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Somebody drags a slider, and each new effect hangs as the last one did."""
+    monkeypatch.setattr("ledfx.virtuals.FRAME_STOP_SECONDS", 1.0)
+    strip_of(core, monkeypatch)
+    start(core, "#ff0000")
+    asked_at = time.perf_counter()
+    for speed in range(1, 9):
+        assert await asyncio.to_thread(hang.each_began.acquire, timeout=5)
+        patch(core, speed=float(speed))
+    # A second for the first one, and 0.1 s for each of the others.
+    assert time.perf_counter() - asked_at < 2.5
+    assert not hang.let_go.is_set()
+
+
+async def test_other_settings_for_an_effect_whose_step_hangs(
+    core: MagicMock,
+    hang: Hang,
+    steps: threading.Semaphore,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Its frames go on, but it stands still: with new settings it moves again."""
+    light, _ = strip_of(core, monkeypatch)
+    core.virtuals.set_effect(STRIP, "rainbow", cfg({}))
+    assert await asyncio.to_thread(steps.acquire, timeout=5)
+    await asyncio.sleep(HANGS_AFTER_S)
+    hung = light.active_effect
+    asked_at = time.perf_counter()
+    patch(core, speed=2.0)
+    assert time.perf_counter() - asked_at < AT_ONCE_S
+    assert light.active_effect is not hung
+    assert await asyncio.to_thread(steps.acquire, timeout=5)

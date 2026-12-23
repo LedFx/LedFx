@@ -40,10 +40,16 @@ class ChangesConfigOnRelease:
         self._effect = effect
         self._change: Mapping[str, object] | None = change
 
+    def acquire(self, timeout: float = -1) -> bool:
+        return self._lock.acquire(timeout=timeout)
+
     def __enter__(self) -> None:
-        self._lock.acquire()
+        self.acquire()
 
     def __exit__(self, *_: object) -> None:
+        self.release()
+
+    def release(self) -> None:
         self._lock.release()
         change, self._change = self._change, None
         if change is not None:

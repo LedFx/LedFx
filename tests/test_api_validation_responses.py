@@ -5,6 +5,7 @@ import asyncio
 import json
 import logging
 import threading
+from collections.abc import Mapping
 from functools import partial
 from ipaddress import IPv4Address
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -86,6 +87,10 @@ class _Virtual:
 
     def validate_segment(self, segment: object) -> object:
         return segment
+
+    def try_to_change(self, effect: MagicMock, changes: Mapping[str, object]) -> bool:
+        effect.update_config(changes)
+        return True
 
     @property
     def runs(self) -> bool:

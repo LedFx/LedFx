@@ -159,6 +159,21 @@ def test_an_old_default_outside_the_new_range_is_no_loss(
     assert _running(strip) == {"count": 0.5}
 
 
+def test_one_that_hangs_starts_anew_as_it_is_now(
+    core: MagicMock, strip: Virtual, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """With a value that the old range did not have."""
+    effect_id = _save(core, _bars(COUNT, count=3))
+    core.virtuals.set_effect(STRIP, effect_id, cfg({}))
+    before = strip.active_effect
+    monkeypatch.setattr(strip, "try_to_change", MagicMock(return_value=False))
+    core.saved_effects.update(
+        effect_id, description=_bars(COUNT_IS_SOFTNESS, softness=0.5)
+    )
+    assert strip.active_effect is not before
+    assert _running(strip) == {"count": 0.5}
+
+
 def test_a_light_is_named_for_what_it_runs_without_storing_it(core: MagicMock) -> None:
     effect_id = _save(core, _bars(COUNT))
     core.virtuals.set_effect(STRIP, effect_id, cfg({"count": 7}), store=False)
