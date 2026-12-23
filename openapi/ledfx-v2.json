@@ -1463,22 +1463,17 @@
         "type": "object"
       },
       "Calibration": {
-        "additionalProperties": false,
-        "description": "PUT /virtuals/{virtual_id}/calibration: turn calibration mode on, for\nduration_s seconds, or off.",
+        "description": "PUT /virtuals/{virtual_id}/calibration: calibration mode, for duration_s\nseconds.",
         "properties": {
           "duration_s": {
             "maximum": 3600,
             "minimum": 1,
             "title": "Duration (seconds)",
             "type": "number"
-          },
-          "enabled": {
-            "title": "Enabled",
-            "type": "boolean"
           }
         },
         "required": [
-          "enabled"
+          "duration_s"
         ],
         "title": "Calibration",
         "type": "object"
@@ -2749,7 +2744,7 @@
       },
       "CopyEffect": {
         "additionalProperties": false,
-        "description": "POST /virtuals/{virtual_id}/copy-effect: start this virtual's effect,\nwith its settings, on the targets.",
+        "description": "POST /virtuals/{virtual_id}/copy-effect: start this virtual's effect,\nwith its settings, on virtual_ids.",
         "properties": {
           "virtual_ids": {
             "items": {
@@ -2770,7 +2765,7 @@
         "type": "object"
       },
       "CopyEffectResult": {
-        "description": "What copying an effect did not manage; the other targets run it.",
+        "description": "What copying an effect did not manage; the others run it.",
         "properties": {
           "not_set": {
             "items": {
@@ -8031,11 +8026,37 @@
         "title": "DevicePart",
         "type": "object"
       },
-      "DevicePattern": {
+      "DevicePattern-Input": {
         "additionalProperties": false,
         "description": "PUT /devices/{device_id}/test-pattern: what the device shows for\nduration_s seconds. A later part covers an earlier one, and the rest is\nblack.",
         "properties": {
           "duration_s": {
+            "maximum": 3600,
+            "minimum": 1,
+            "title": "Duration (seconds)",
+            "type": "number"
+          },
+          "parts": {
+            "items": {
+              "$ref": "#/components/schemas/DevicePatternPart",
+              "unevaluatedProperties": false
+            },
+            "maxItems": 4096,
+            "title": "Parts",
+            "type": "array"
+          }
+        },
+        "required": [
+          "parts"
+        ],
+        "title": "DevicePattern",
+        "type": "object"
+      },
+      "DevicePattern-Output": {
+        "description": "PUT /devices/{device_id}/test-pattern: what the device shows for\nduration_s seconds. A later part covers an earlier one, and the rest is\nblack.",
+        "properties": {
+          "duration_s": {
+            "default": 60,
             "maximum": 3600,
             "minimum": 1,
             "title": "Duration (seconds)",
@@ -8057,7 +8078,6 @@
         "type": "object"
       },
       "DevicePatternPart": {
-        "additionalProperties": false,
         "description": "The device's pixels start..end (inclusive) in one colour.",
         "properties": {
           "color": {
@@ -27637,7 +27657,6 @@
         "type": "object"
       },
       "Highlight": {
-        "additionalProperties": false,
         "description": "Light a device's pixels start..end (inclusive) on a calibrating virtual.",
         "properties": {
           "device_id": {
@@ -44036,15 +44055,22 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/DevicePattern"
+                "$ref": "#/components/schemas/DevicePattern-Input"
               }
             }
           },
           "required": true
         },
         "responses": {
-          "204": {
-            "description": "No Content"
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DevicePattern-Output"
+                }
+              }
+            },
+            "description": "OK"
           },
           "400": {
             "content": {
@@ -57233,8 +57259,93 @@
       }
     },
     "/api/v2/virtuals/{virtual_id}/calibration": {
+      "delete": {
+        "description": "204 whether or not the virtual is calibrating.",
+        "operationId": "delete_calibration",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "virtual_id",
+            "required": true,
+            "schema": {
+              "pattern": "^vrt_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+              "type": "string",
+              "x-ledfx-enum-source": "virtuals"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "End the calibration, and its highlight.",
+        "tags": [
+          "virtuals"
+        ]
+      },
       "put": {
-        "description": "It ends by itself after duration_s seconds. Send the request again before\nthen to keep it on; a highlight stays.",
+        "description": "It ends by itself after duration_s seconds. Send the request again before\nthen to go on; a highlight stays.",
         "operationId": "replace_calibration",
         "parameters": [
           {
@@ -57252,15 +57363,23 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/Calibration"
+                "$ref": "#/components/schemas/Calibration",
+                "unevaluatedProperties": false
               }
             }
           },
           "required": true
         },
         "responses": {
-          "204": {
-            "description": "No Content"
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Calibration"
+                }
+              }
+            },
+            "description": "OK"
           },
           "400": {
             "content": {
@@ -57343,7 +57462,7 @@
             "description": "Internal Server Error"
           }
         },
-        "summary": "Turn calibration mode, where highlights show, on or off.",
+        "summary": "Calibrate the virtual: only while it calibrates do highlights show.",
         "tags": [
           "virtuals"
         ]
@@ -57351,7 +57470,7 @@
     },
     "/api/v2/virtuals/{virtual_id}/copy-effect": {
       "post": {
-        "description": "Answers the targets that refused it, and why: one without segments, say.\nThe others run it. 404 if a target does not exist, and 409 if this virtual\nruns nothing; nothing is copied then.",
+        "description": "Answers those that refused it, and why: one without segments, say. The others\nrun it. 404 if one of them does not exist, and 409 if this virtual runs\nnothing; nothing is copied then.",
         "operationId": "copy_effect",
         "parameters": [
           {
@@ -57467,7 +57586,7 @@
             "description": "Internal Server Error"
           }
         },
-        "summary": "Start this virtual's effect, with its settings, on the targets.",
+        "summary": "Start this virtual's effect, with its settings, on others (virtual_ids).",
         "tags": [
           "virtuals"
         ]
@@ -59981,15 +60100,34 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/Highlight"
+                "$ref": "#/components/schemas/Highlight",
+                "unevaluatedProperties": false
               }
             }
           },
           "required": true
         },
         "responses": {
-          "204": {
-            "description": "No Content"
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Highlight"
+                    }
+                  ],
+                  "required": [
+                    "device_id",
+                    "start",
+                    "end",
+                    "invert"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
           },
           "400": {
             "content": {

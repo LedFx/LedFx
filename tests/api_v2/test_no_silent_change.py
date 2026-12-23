@@ -377,8 +377,9 @@ CALLS: Mapping[str, Call] = {
         f"{BIRD}/force-color", {"color": "red"}
     ),
     "PUT /virtuals/{virtual_id}/calibration": Call(
-        f"{BIRD}/calibration", {"enabled": True}
+        f"{BIRD}/calibration", {"duration_s": 60}
     ),
+    "DELETE /virtuals/{virtual_id}/calibration": Call(f"{BIRD}/calibration"),
     "PUT /virtuals/{virtual_id}/highlight": Call(
         f"{BIRD}/highlight", {"device_id": IDS.strip, "start": 0, "end": 5}
     ),
@@ -406,6 +407,7 @@ SHOW_NO_CHANGE = frozenset(
         "POST /virtuals/force-color",
         "POST /virtuals/{virtual_id}/force-color",
         "PUT /virtuals/{virtual_id}/calibration",
+        "DELETE /virtuals/{virtual_id}/calibration",
         "PUT /virtuals/{virtual_id}/highlight",
         "DELETE /virtuals/{virtual_id}/highlight",
     }

@@ -2777,13 +2777,17 @@ export interface paths {
         };
         get?: never;
         /**
-         * Turn calibration mode, where highlights show, on or off.
+         * Calibrate the virtual: only while it calibrates do highlights show.
          * @description It ends by itself after duration_s seconds. Send the request again before
-         *     then to keep it on; a highlight stays.
+         *     then to go on; a highlight stays.
          */
         put: operations["replace_calibration"];
         post?: never;
-        delete?: never;
+        /**
+         * End the calibration, and its highlight.
+         * @description 204 whether or not the virtual is calibrating.
+         */
+        delete: operations["delete_calibration"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2799,10 +2803,10 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Start this virtual's effect, with its settings, on the targets.
-         * @description Answers the targets that refused it, and why: one without segments, say.
-         *     The others run it. 404 if a target does not exist, and 409 if this virtual
-         *     runs nothing; nothing is copied then.
+         * Start this virtual's effect, with its settings, on others (virtual_ids).
+         * @description Answers those that refused it, and why: one without segments, say. The others
+         *     run it. 404 if one of them does not exist, and 409 if this virtual runs
+         *     nothing; nothing is copied then.
          */
         post: operations["copy_effect"];
         delete?: never;
@@ -3731,14 +3735,12 @@ export interface components {
         };
         /**
          * Calibration
-         * @description PUT /virtuals/{virtual_id}/calibration: turn calibration mode on, for
-         *     duration_s seconds, or off.
+         * @description PUT /virtuals/{virtual_id}/calibration: calibration mode, for duration_s
+         *     seconds.
          */
         Calibration: {
             /** Duration (seconds) */
-            duration_s?: number;
-            /** Enabled */
-            enabled: boolean;
+            duration_s: number;
         };
         /**
          * ChangedEffect
@@ -4478,7 +4480,7 @@ export interface components {
         /**
          * CopyEffect
          * @description POST /virtuals/{virtual_id}/copy-effect: start this virtual's effect,
-         *     with its settings, on the targets.
+         *     with its settings, on virtual_ids.
          */
         CopyEffect: {
             /** Lights */
@@ -4486,7 +4488,7 @@ export interface components {
         };
         /**
          * CopyEffectResult
-         * @description What copying an effect did not manage; the other targets run it.
+         * @description What copying an effect did not manage; the others run it.
          */
         CopyEffectResult: {
             /** Not set */
@@ -8477,8 +8479,23 @@ export interface components {
          *     duration_s seconds. A later part covers an earlier one, and the rest is
          *     black.
          */
-        DevicePattern: {
+        "DevicePattern-Input": {
             /** Duration (seconds) */
+            duration_s?: number;
+            /** Parts */
+            parts: components["schemas"]["DevicePatternPart"][];
+        };
+        /**
+         * DevicePattern
+         * @description PUT /devices/{device_id}/test-pattern: what the device shows for
+         *     duration_s seconds. A later part covers an earlier one, and the rest is
+         *     black.
+         */
+        "DevicePattern-Output": {
+            /**
+             * Duration (seconds)
+             * @default 60
+             */
             duration_s?: number;
             /** Parts */
             parts: components["schemas"]["DevicePatternPart"][];
@@ -24660,16 +24677,18 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["DevicePattern"];
+                "application/json": components["schemas"]["DevicePattern-Input"];
             };
         };
         responses: {
-            /** @description No Content */
-            204: {
+            /** @description OK */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["DevicePattern-Output"];
+                };
             };
             /** @description Bad Request */
             400: {
@@ -35238,12 +35257,14 @@ export interface operations {
             };
         };
         responses: {
-            /** @description No Content */
-            204: {
+            /** @description OK */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["Calibration"];
+                };
             };
             /** @description Bad Request */
             400: {
@@ -35283,6 +35304,80 @@ export interface operations {
             };
             /** @description Request Entity Too Large */
             413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unsupported Media Type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    delete_calibration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                virtual_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -36239,12 +36334,14 @@ export interface operations {
             };
         };
         responses: {
-            /** @description No Content */
-            204: {
+            /** @description OK */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": WithRequired<components["schemas"]["Highlight"], "device_id" | "start" | "end" | "invert">;
+                };
             };
             /** @description Bad Request */
             400: {

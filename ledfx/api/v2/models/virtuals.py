@@ -587,13 +587,12 @@ class ForceColor(BaseModel):
 
 
 class Calibration(BaseModel):
-    """PUT /virtuals/{virtual_id}/calibration: turn calibration mode on, for
-    duration_s seconds, or off."""
+    """PUT /virtuals/{virtual_id}/calibration: calibration mode, for duration_s
+    seconds."""
 
     model_config = _CLOSED
 
-    enabled: bool
-    duration_s: ToolSeconds = 60
+    duration_s: ToolSeconds
 
 
 class Highlight(BaseModel):
@@ -615,7 +614,7 @@ class Highlight(BaseModel):
 
 class CopyEffect(BaseModel):
     """POST /virtuals/{virtual_id}/copy-effect: start this virtual's effect,
-    with its settings, on the targets."""
+    with its settings, on virtual_ids."""
 
     model_config = _CLOSED
 
@@ -645,7 +644,7 @@ class VirtualNotSet(BaseModel):
 
 
 class CopyEffectResult(BaseModel):
-    """What copying an effect did not manage; the other targets run it."""
+    """What copying an effect did not manage; the others run it."""
 
     model_config = _CLOSED
 

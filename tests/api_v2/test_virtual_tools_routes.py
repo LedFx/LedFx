@@ -234,6 +234,7 @@ async def test_force_color(v2_client: Client) -> None:
 
 
 HIGHLIGHT = {"device_id": IDS.strip, "start": 0, "end": 9}
+CALIBRATION = {"duration_s": 60}
 
 
 async def test_calibration_and_highlight(v2_client: Client) -> None:
@@ -245,13 +246,14 @@ async def test_calibration_and_highlight(v2_client: Client) -> None:
         f"{V}/{NO_VIRTUAL}/highlight", json={**HIGHLIGHT, "device_id": NO_DEVICE}
     )
     await expect_problem(resp, 404, "not-found")
-    assert (
-        await v2_client.put(f"{BIRD}/calibration", json={"enabled": True})
-    ).status == 204
-    assert (await v2_client.put(f"{BIRD}/highlight", json=HIGHLIGHT)).status == 204
+    assert (await v2_client.put(f"{BIRD}/calibration", json=CALIBRATION)).status == 200
+    resp = await v2_client.put(f"{BIRD}/highlight", json=HIGHLIGHT)
+    assert resp.status == 200
+    assert await resp.json() == {**HIGHLIGHT, "invert": False}
     assert bird._hl_step == 1
     resp = await v2_client.put(f"{BIRD}/highlight", json={**HIGHLIGHT, "invert": True})
-    assert resp.status == 204
+    assert resp.status == 200
+    assert await resp.json() == {**HIGHLIGHT, "invert": True}
     assert bird._hl_step == -1
     resp = await v2_client.put(
         f"{BIRD}/highlight", json={**HIGHLIGHT, "device_id": NO_DEVICE}
@@ -279,17 +281,15 @@ async def test_calibration_and_highlight(v2_client: Client) -> None:
     )
     await expect_problem(resp, 422, "validation")
     assert not bird._hl_state
-    # DELETE is idempotent, and turning calibration off forgets the highlight.
-    assert (await v2_client.put(f"{BIRD}/highlight", json=HIGHLIGHT)).status == 204
+    # DELETE is idempotent, and ending calibration forgets the highlight.
+    assert (await v2_client.put(f"{BIRD}/highlight", json=HIGHLIGHT)).status == 200
     assert bird._hl_state
-    assert (
-        await v2_client.put(f"{BIRD}/calibration", json={"enabled": False})
-    ).status == 204
-    assert not bird._hl_state
+    for _ in range(2):
+        assert (await v2_client.delete(f"{BIRD}/calibration")).status == 204
+        assert not bird.calibrating
+        assert not bird._hl_state
     assert (await v2_client.delete(f"{BIRD}/highlight")).status == 204
-    assert (
-        await v2_client.put(f"{BIRD}/calibration", json={"enabled": True})
-    ).status == 204
+    assert (await v2_client.put(f"{BIRD}/calibration", json=CALIBRATION)).status == 200
     assert not bird._hl_state
 
 
@@ -297,14 +297,13 @@ async def test_calibration_ends_by_itself(v2_client: Client) -> None:
     core = core_of(v2_client)
     core.loop = asyncio.get_running_loop()
     bird = core.virtuals.get_or_raise(VirtualIdStr(IDS.bird))
-    resp = await v2_client.put(
-        f"{BIRD}/calibration", json={"enabled": True, "duration_s": 1}
-    )
-    assert resp.status == 204, await resp.text()
-    assert (await v2_client.put(f"{BIRD}/highlight", json=HIGHLIGHT)).status == 204
+    resp = await v2_client.put(f"{BIRD}/calibration", json={"duration_s": 1})
+    assert resp.status == 200, await resp.text()
+    assert await resp.json() == {"duration_s": 1}
+    assert (await v2_client.put(f"{BIRD}/highlight", json=HIGHLIGHT)).status == 200
     await asyncio.sleep(0.6)
     # Sent again, it runs for another second, and keeps the highlight.
-    await v2_client.put(f"{BIRD}/calibration", json={"enabled": True, "duration_s": 1})
+    await v2_client.put(f"{BIRD}/calibration", json={"duration_s": 1})
     await asyncio.sleep(0.6)
     assert bird.calibrating
     assert bird._hl_state
@@ -315,15 +314,8 @@ async def test_calibration_ends_by_itself(v2_client: Client) -> None:
     assert not bird._hl_state
 
 
-@pytest.mark.parametrize(
-    ("body", "ends_after"),
-    [({"enabled": True}, 60.0), ({"enabled": True, "duration_s": 3600}, 3600.0)],
-)
 async def test_how_long_calibration_runs(
-    v2_client: Client,
-    body: dict[str, bool | int],
-    ends_after: float,
-    monkeypatch: pytest.MonkeyPatch,
+    v2_client: Client, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     core = core_of(v2_client)
     core.loop = asyncio.get_running_loop()
@@ -331,21 +323,20 @@ async def test_how_long_calibration_runs(
     timers = MagicMock(wraps=core.loop.call_later)
     monkeypatch.setattr(core.loop, "call_later", timers)
 
-    assert (await v2_client.put(f"{BIRD}/calibration", json=body)).status == 204
+    resp = await v2_client.put(f"{BIRD}/calibration", json={"duration_s": 3600})
+    assert resp.status == 200
 
     ends = [
         c.args[0] for c in timers.call_args_list if c.args[1] == bird.set_calibration
     ]
-    assert ends == [ends_after]
+    assert ends == [3600]
 
 
 @pytest.mark.parametrize("duration_s", [0, 0.5, 3601, None])
 async def test_calibration_refuses_a_duration_out_of_range(
     v2_client: Client, duration_s: float | None
 ) -> None:
-    resp = await v2_client.put(
-        f"{BIRD}/calibration", json={"enabled": True, "duration_s": duration_s}
-    )
+    resp = await v2_client.put(f"{BIRD}/calibration", json={"duration_s": duration_s})
     body = await expect_problem(resp, 422, "validation")
     assert body["errors"][0]["loc"] == ["body", "duration_s"]
 
@@ -361,9 +352,7 @@ async def test_set_effect_answers_an_unknown_id_before_an_unknown_type(
 
 
 async def test_a_gap_has_no_pixels_to_highlight(v2_client: Client) -> None:
-    assert (
-        await v2_client.put(f"{BIRD}/calibration", json={"enabled": True})
-    ).status == 204
+    assert (await v2_client.put(f"{BIRD}/calibration", json=CALIBRATION)).status == 200
     resp = await v2_client.put(
         f"{BIRD}/highlight", json={"device_id": "gap", "start": 0, "end": 9}
     )
@@ -448,13 +437,15 @@ async def test_safe_mode(v2_client: Client) -> None:
     assert core.config.model_dump() == before
     runtime: list[tuple[str, str, dict[str, object] | None]] = [
         ("POST", f"{V}/force-color", {"color": "red"}),
-        ("PUT", f"{BIRD}/calibration", {"enabled": True}),
+        ("PUT", f"{BIRD}/calibration", {"duration_s": 60}),
         ("DELETE", f"{BIRD}/highlight", None),
+        ("DELETE", f"{BIRD}/calibration", None),
         ("POST", f"{V}/clear-effects", {}),
     ]
     for method, path, body in runtime:
         resp = await v2_client.request(method, path, json=body)
-        assert resp.status == 204, (method, path, await resp.text())
+        expected = 200 if method == "PUT" else 204
+        assert resp.status == expected, (method, path, await resp.text())
     # clear-effects stores nothing then, so it answers for the id.
     resp = await v2_client.post(
         f"{V}/clear-effects", json={"virtual_ids": [NO_VIRTUAL]}

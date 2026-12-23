@@ -99,7 +99,7 @@ Virtuals:
 | `PATCH /flashes/{flash_id}` | Hold a flash for `hold_ms` from now; with 0 it fades out from where it is |
 | `DELETE /flashes/{flash_id}`, `DELETE /flashes` | End a flash, or all of them, at once |
 | `POST /virtuals/force-color`, `/virtuals/{virtual_id}/force-color` | Show one colour |
-| `PUT /virtuals/{virtual_id}/calibration`, `PUT`/`DELETE …/highlight`, `POST …/copy-effect` | Calibration tools, and copying an effect to other virtuals |
+| `PUT`/`DELETE /virtuals/{virtual_id}/calibration`, `PUT`/`DELETE …/highlight`, `POST …/copy-effect` | Calibration tools, and copying an effect to other virtuals |
 
 For a flash that lasts while a finger is on a button, ask for two seconds
 (`"hold_ms": 2000`) and renew it each second with the `PATCH`. Then no light stays on
@@ -838,9 +838,9 @@ Behaviour worth knowing:
   read must drop such a value or fix it, or the `PATCH` is a 422.
 - New plugins add new branches to response unions. This is additive, so a
   client must treat an unknown `type` as `UnknownPlugin` and not fail.
-- `PUT …/calibration` turns calibration on for `duration_s` seconds (1 to 3600,
-  60 unless you say so), so it ends when the client is gone. Send it again to keep
-  it on: the highlight stays. In v1 it lasts until it is turned off.
+- `PUT …/calibration` turns calibration on for `duration_s` seconds (1 to 3600), so
+  it ends when the client is gone. Send it again to keep it on: the highlight stays.
+  `DELETE` ends it and the highlight. In v1 it lasts until it is turned off.
 - `PUT /devices/{device_id}/test-pattern` shows `parts` in place of what runs on
   the device, also while the lights are off or the sending is paused. `start` and `end` are inclusive and
   numbered as in a virtual's segments, a later part covers an earlier one, and
@@ -854,7 +854,7 @@ Behaviour worth knowing:
   the device's end is a 422 at `body.start` or `body.end` (whichever is past),
   and a negative or reversed range is a 422 at `body.start`. Only then, on a
   virtual that is not calibrating, is it a 409.
-- `copy-effect` with an unknown target is a 404 and nothing is copied, even if
+- `copy-effect` with an unknown id in `virtual_ids` is a 404 and nothing is copied, even if
   the source runs nothing. A source that runs nothing is a 409. A target that
   refuses the effect is passed over: `not_set` names it, and why, as it does when
   a scene is activated. That is a 200 even if no target takes the effect.
@@ -1177,7 +1177,7 @@ than one call. The options of a call can differ.
 | `PUT /api/effects` | `POST /virtuals/clear-effects`, `POST /virtuals/apply-config`, `POST /virtuals/set-effect` |
 | `PUT /api/virtuals_tools` | `POST /virtuals/force-color`, `DELETE /flashes` |
 | `POST /api/virtuals_tools` | `POST /flashes` |
-| `PUT /api/virtuals_tools/{virtual_id}` | `POST /virtuals/{virtual_id}/force-color`, `PUT /virtuals/{virtual_id}/calibration`, `PUT /virtuals/{virtual_id}/highlight`, `DELETE /virtuals/{virtual_id}/highlight`, `DELETE /flashes/{flash_id}`, `POST /virtuals/{virtual_id}/copy-effect`. Not carried over: Ending all flashes of one virtual. In v2 each flash has an id, and ends by that |
+| `PUT /api/virtuals_tools/{virtual_id}` | `POST /virtuals/{virtual_id}/force-color`, `PUT /virtuals/{virtual_id}/calibration`, `DELETE /virtuals/{virtual_id}/calibration`, `PUT /virtuals/{virtual_id}/highlight`, `DELETE /virtuals/{virtual_id}/highlight`, `DELETE /flashes/{flash_id}`, `POST /virtuals/{virtual_id}/copy-effect`. Not carried over: Ending all flashes of one virtual. In v2 each flash has an id, and ends by that |
 | `POST /api/virtuals_tools/{virtual_id}` | `POST /flashes` |
 | `GET /api/devices` | `GET /devices` |
 | `POST /api/devices` | `POST /devices` |

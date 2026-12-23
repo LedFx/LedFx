@@ -107,26 +107,36 @@ async def force_color(body: ForceColor, ledfx: LedFxDep) -> None:
     ledfx.virtuals.force_color(None, body.color)
 
 
-@router.put("/virtuals/{virtual_id}/calibration", status=204)
+@router.put("/virtuals/{virtual_id}/calibration")
 async def replace_calibration(
     virtual_id: VirtualIdParam, body: Calibration, ledfx: LedFxDep
-) -> None:
-    """Turn calibration mode, where highlights show, on or off.
+) -> Calibration:
+    """Calibrate the virtual: only while it calibrates do highlights show.
 
     It ends by itself after duration_s seconds. Send the request again before
-    then to keep it on; a highlight stays.
+    then to go on; a highlight stays.
     """
-    ledfx.virtuals.set_calibration(virtual_id, body.enabled, duration_s=body.duration_s)
+    ledfx.virtuals.set_calibration(virtual_id, True, duration_s=body.duration_s)
+    return body
 
 
-@router.put("/virtuals/{virtual_id}/highlight", status=204)
+@router.delete("/virtuals/{virtual_id}/calibration", status=204)
+async def delete_calibration(virtual_id: VirtualIdParam, ledfx: LedFxDep) -> None:
+    """End the calibration, and its highlight.
+
+    204 whether or not the virtual is calibrating."""
+    ledfx.virtuals.set_calibration(virtual_id, False)
+
+
+@router.put("/virtuals/{virtual_id}/highlight")
 async def replace_highlight(
     virtual_id: VirtualIdParam, body: Highlight, ledfx: LedFxDep
-) -> None:
+) -> Highlight:
     """Light a device's pixels on a calibrating virtual (409 otherwise)."""
     ledfx.virtuals.set_highlight(
         virtual_id, HighlightParams(body.device_id, body.start, body.end, body.invert)
     )
+    return body
 
 
 @router.delete("/virtuals/{virtual_id}/highlight", status=204)
@@ -139,11 +149,11 @@ async def delete_highlight(virtual_id: VirtualIdParam, ledfx: LedFxDep) -> None:
 async def copy_effect(
     virtual_id: VirtualIdParam, body: CopyEffect, ledfx: LedFxDep
 ) -> CopyEffectResult:
-    """Start this virtual's effect, with its settings, on the targets.
+    """Start this virtual's effect, with its settings, on others (virtual_ids).
 
-    Answers the targets that refused it, and why: one without segments, say.
-    The others run it. 404 if a target does not exist, and 409 if this virtual
-    runs nothing; nothing is copied then.
+    Answers those that refused it, and why: one without segments, say. The others
+    run it. 404 if one of them does not exist, and 409 if this virtual runs
+    nothing; nothing is copied then.
     """
     with ledfx.virtuals.noting_switched_off() as switched_off:
         not_set = ledfx.virtuals.copy_effect(virtual_id, body.virtual_ids)

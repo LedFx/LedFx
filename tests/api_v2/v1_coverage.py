@@ -109,6 +109,7 @@ COVERAGE: Mapping[str, ReplacedBy | NotCarriedOver] = {
     "PUT /api/virtuals_tools/{virtual_id}": by(
         "POST /virtuals/{virtual_id}/force-color",
         "PUT /virtuals/{virtual_id}/calibration",
+        "DELETE /virtuals/{virtual_id}/calibration",
         "PUT /virtuals/{virtual_id}/highlight",
         "DELETE /virtuals/{virtual_id}/highlight",
         "DELETE /flashes/{flash_id}",

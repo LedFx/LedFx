@@ -267,10 +267,10 @@ async def ping_device(device_id: DeviceIdParam, ledfx: LedFxDep) -> Ping:
     return Ping.of(result)
 
 
-@router.put("/devices/{device_id}/test-pattern", status=204, errors=(NotReady,))
+@router.put("/devices/{device_id}/test-pattern", errors=(NotReady,))
 async def replace_test_pattern(
     device_id: DeviceIdParam, body: DevicePattern, ledfx: LedFxDep
-) -> None:
+) -> DevicePattern:
     """Light pixels of a device, in place of what runs on it.
 
     To find out where they are. They are numbered as in a virtual's segments,
@@ -284,6 +284,7 @@ async def replace_test_pattern(
     """
     parts = [PatternPart(part.start, part.end, part.color) for part in body.parts]
     await ledfx.devices.show_pattern(device_id, parts, body.duration_s)
+    return body
 
 
 @router.delete("/devices/{device_id}/test-pattern", status=204)
