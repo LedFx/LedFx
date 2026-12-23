@@ -866,11 +866,11 @@ class WledAudioSync(Integration):
 
     @override
     def uses_device(self, device_id: str) -> bool:
-        return device_id in self.config.device_ids
+        return self.config.send_to == "chosen" and device_id in self.config.device_ids
 
     @override
     def forget_device(self, device_id: str) -> bool:
-        if not self.uses_device(device_id):
+        if device_id not in self.config.device_ids:
             return False
         kept = [id for id in self.config.device_ids if id != device_id]
         self._config = self.config.model_copy(update={"device_ids": kept})

@@ -20936,7 +20936,7 @@ export interface components {
             dmx_mappings: components["schemas"]["IntegrationEntries"][];
             /**
              * Integrations
-             * @description The integrations that stay, whose settings name a deleted device: it leaves the list, and Sound for WLED no longer sends to it
+             * @description The integrations that stay, and use a deleted device: Sound for WLED no longer sends to it. One that sends to all WLEDs is not among them: it goes on
              */
             integration_ids: string[];
             /**

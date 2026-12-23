@@ -1069,6 +1069,17 @@ async def test_a_deleted_wled_leaves_the_list(
     await until(lambda: running(core).status == Status.DISCONNECTED)
 
 
+async def test_a_deleted_wled_changes_nothing_for_one_that_sends_to_all(
+    core: MagicMock, shelf: StandInWled
+) -> None:
+    await switch_on(core, send_to="all", device_ids=["shelf"])
+    assert core.integrations.using_devices(["shelf"]) == []
+
+    core.integrations.forget_device("shelf")
+    # It is not in the list either, should it send to chosen ones again.
+    assert core.config.integrations[0].config["device_ids"] == []
+
+
 async def test_it_says_when_another_device_sends_on_the_same_port(
     core: MagicMock, port: int
 ) -> None:
