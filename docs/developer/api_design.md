@@ -1,9 +1,9 @@
 # How API v2 is designed
 
 The rules for paths, methods and answers under `/api/v2`. They hold for every new or changed
-route. A path can't change once LedFx 3.0.0 is out, so read this before you name one. Some of
-today's routes don't follow the rules yet, those of drafts among them; they change before 3.0.0.
-What the routes do is in [the API v2 reference](../api_v2.md).
+route. A path can't change once LedFx 3.0.0 is out, so read this before you name one.
+`tests/api_v2/test_api_design.py` holds what a machine can check, and lists what breaks a rule on
+purpose, with the reason. What the routes do is in [the API v2 reference](../api_v2.md).
 
 ## In short
 
