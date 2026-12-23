@@ -45,7 +45,7 @@ purpose, with the reason. What the routes do is in [the API v2 reference](../api
 | `POST` on a collection | Create. LedFx makes the id | `201`, the item, and `Location` |
 | `PATCH` | Change what is sent, and leave the rest. A list is sent whole | `200`, the item |
 | `PUT` | Put a whole thing in place. What is left out is gone or back at its default | `200`, the item |
-| `DELETE` | Delete | `204` |
+| `DELETE` | Delete, or end | `204` |
 | `POST` on a verb | An action | `200` with what came of it, or `204` |
 
 - A body in which everything is optional is a `PATCH`, not a `PUT`.
@@ -54,6 +54,9 @@ purpose, with the reason. What the routes do is in [the API v2 reference](../api
 - `PUT`, `PATCH` and `DELETE` can be sent twice without harm. `DELETE` of an unknown id is a 404,
   but a 204 for what also ends by itself, such as a flash: it may have ended just now.
   Ending a singleton that isn't there, such as a test pattern, is a 204.
+- What a `PUT` turns on, a `DELETE` ends. There is no `"enabled": false`.
+- `Location` is in the answer when the new item has a `GET`, so also when a verb makes it:
+  `POST /virtuals/{virtual_id}/duplicate`.
 
 ## Actions
 
@@ -72,6 +75,14 @@ A request that waits for the network or for a person answers `202` with a job. T
 `can_cancel` is true. Such a request may be named after its activity: `POST /discovery/wled`,
 `POST /pairing`.
 
+Two kinds of request have no job:
+
+- One question to one other computer, with an answer in a few seconds, is answered at once with
+  `200`: `POST /devices/{device_id}/ping`, `GET /system/update`.
+- What ends this LedFx answers `202` without one, as nobody could read the job afterwards:
+  `POST /config/import`, `/config/reset`, `/system/restart` and `/system/shutdown`. A client sees
+  the websocket close, and connects again.
+
 ## Before something is deleted
 
 | Path | Answers | When |
@@ -86,8 +97,11 @@ A kind of thing has one of the two.
 - Requests are closed: an unknown key is a 422. Answers are open: they may gain fields.
 - A list is a JSON array. LedFx has tens of things, not millions, so there are no pages. A list
   that has a state of its own, such as whether a search runs, is an object with `items`.
-- A field that names another thing ends in `_id` or `_ids`. A number with a unit ends in it:
-  `duration_s`, `ramp_ms`, `size_px`.
+- A field that names another thing ends in `_id` or `_ids`. That holds for effects too: `effect_id`.
+  Only what is an effect or a device itself has a `type`: `{"type": "rainbow", "config": {…}}`.
+- A number with a unit ends in it: `duration_s`, `ramp_ms`, `size_px`. The settings in a `config`
+  and in `/config` keep the names that they are stored by, such as `min_frequency`. Their unit is in
+  their help and in their schema.
 - Errors are RFC 9457 problems with a stable `type`. 404: there is no such thing. 409: it is not
   possible now, or with what is stored. 422: the request itself is wrong.
 

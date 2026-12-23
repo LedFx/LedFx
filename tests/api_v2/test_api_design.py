@@ -55,8 +55,10 @@ class Operation:
     parameters: Mapping[str, dict[str, object]]
     """The schema of each, by its name."""
     body: dict[str, object]
+    status: str
+    """The first that it answers when all is well."""
     answer: dict[str, object]
-    """The schema of what it answers when all is well."""
+    """The schema of what it answers then."""
 
     @property
     def segments(self) -> list[str]:
@@ -91,7 +93,7 @@ def _schema(message: object) -> dict[str, object]:
 def _operation(method: str, path: str, spec: dict[str, object]) -> Operation:
     parameters = [as_dict(parameter) for parameter in as_list(spec.get("parameters"))]
     answers = as_dict(spec.get("responses"))
-    good = [answer for status, answer in answers.items() if status[0] == "2"]
+    status = next((status for status in answers if status[0] == "2"), "")
     return Operation(
         method,
         path.removeprefix("/api/v2"),
@@ -102,7 +104,8 @@ def _operation(method: str, path: str, spec: dict[str, object]) -> Operation:
             if parameter["in"] != "header"
         },
         _schema(spec.get("requestBody")),
-        _schema(good[0]) if good else {},
+        status,
+        _schema(answers.get(status)),
     )
 
 
@@ -179,24 +182,44 @@ def parameters_that_are_not_called_after_their_item(api: Api) -> Iterator[str]:
                 yield path
 
 
+def _collections(path: str) -> list[str]:
+    """/as/{a_id}/bs has two: what is before an id, and a plural at the end."""
+    segments = path.strip("/").split("/")
+    return [
+        segment
+        for segment, following in zip(segments, [*segments[1:], "{}"], strict=True)
+        if _is_parameter(following)
+        and not _is_parameter(segment)
+        and segment not in SINGLETONS
+        and segment.endswith("s")
+    ]
+
+
 def paths_of_more_than_two_collections(api: Api) -> Iterator[str]:
+    actions = {each.path for each in api.operations if _is_action(each, api)}
     for path in api.paths():
-        if path.count("{") > 2:
+        things = path.rpartition("/")[0] if path in actions else path
+        if len(_collections(things)) > 2:
             yield path
 
 
 def fixed_words_that_can_be_an_id(api: Api) -> Iterator[str]:
-    """/things/word, where /things/{thing_id} would take the word."""
+    """/things/word, where /things/{thing_id} would take the word. It may go on:
+    /things/word/{other_id}."""
     ids: dict[str, dict[str, object]] = {}
     for operation in api.operations:
-        parent, _, last = operation.path.rpartition("/")
-        if _is_parameter(last):
-            ids[parent] = api.resolved(operation.parameters[last.strip("{}")])
+        for at, segment in enumerate(operation.segments):
+            if _is_parameter(segment):
+                parent = "/".join(operation.segments[:at])
+                ids[parent] = api.resolved(operation.parameters[segment.strip("{}")])
     for path in api.paths():
-        parent, _, last = path.rpartition("/")
-        if parent in ids and not _is_parameter(last):
-            pattern = ids[parent].get("pattern")
-            if pattern is None or re.search(str(pattern), last):
+        segments = path.strip("/").split("/")
+        for at, segment in enumerate(segments):
+            item = ids.get("/".join(segments[:at]))
+            if item is None or _is_parameter(segment):
+                continue
+            pattern = item.get("pattern")
+            if pattern is None or re.search(str(pattern), segment):
                 yield path
 
 
@@ -230,6 +253,23 @@ def operation_ids_without_the_word_for_their_method(api: Api) -> Iterator[str]:
             fits = verb == "create"
         if not fits:
             yield operation.id
+
+
+def _statuses(operation: Operation, api: Api) -> set[str]:
+    """What the table of methods allows."""
+    if operation.method == "delete":
+        return {"204"}
+    if operation.method != "post":
+        return {"200"}
+    if operation.id.startswith("create_") or not _is_action(operation, api):
+        return {"201", "202"}
+    return {"200", "202", "204"}
+
+
+def answers_with_another_status_than_their_method_has(api: Api) -> Iterator[str]:
+    for operation in api.operations:
+        if operation.status not in _statuses(operation, api):
+            yield f"{operation.id} {operation.status}"
 
 
 def puts_of_which_everything_is_optional(api: Api) -> Iterator[str]:
@@ -311,6 +351,10 @@ EXCEPTIONS: dict[Rule, dict[str, str]] = {
         "start_pairing": _ACTIVITY,
         "write_log": "A line for LedFx's log. Nobody can read it back as a thing",
     },
+    answers_with_another_status_than_their_method_has: {
+        "create_notification 204": "LedFx passes it on and keeps nothing",
+        "duplicate_virtual 201": "It makes a virtual",
+    },
     puts_of_which_everything_is_optional: {},
     things_with_both_usage_and_removal: {},
     resources_that_no_path_is_called_after: {
@@ -329,8 +373,16 @@ def test_every_singleton_is_one() -> None:
     assert segments >= SINGLETONS
 
 
+def _operation_of(status: str) -> dict[str, object]:
+    return {"operationId": "get_it", "responses": {status: {}}}
+
+
+def _id(name: str) -> dict[str, object]:
+    return {"name": name, "in": "path", "schema": {}}
+
+
 def _route(method: str, path: str, **operation: object) -> dict[str, object]:
-    return {path: {method: {"operationId": "get_it", **operation}}}
+    return {path: {method: {**_operation_of("200"), **operation}}}
 
 
 @pytest.mark.parametrize(
@@ -347,6 +399,31 @@ def _route(method: str, path: str, **operation: object) -> dict[str, object]:
         (
             paths_of_more_than_two_collections,
             _route("get", "/as/{a_id}/bs/{b_id}/cs/{c_id}"),
+        ),
+        (
+            paths_of_more_than_two_collections,
+            _route("get", "/as/{a_id}/bs/{b_id}/cs"),
+        ),
+        (
+            fixed_words_that_can_be_an_id,
+            _route("get", "/as/{a_id}/bs", parameters=[_id("a_id")])
+            | _route("get", "/as/new/{b_id}", parameters=[_id("b_id")]),
+        ),
+        *(
+            (
+                answers_with_another_status_than_their_method_has,
+                _route("get", "/as") | _route(method, path, responses={status: {}}),
+            )
+            for method, path, status in [
+                ("put", "/a", "204"),
+                ("patch", "/a", "204"),
+                ("delete", "/a", "200"),
+                ("post", "/as/{a_id}/go", "201"),
+            ]
+        ),
+        (
+            answers_with_another_status_than_their_method_has,
+            {"/as": {"get": _operation_of("200"), "post": _operation_of("200")}},
         ),
         (
             paths_one_letter_apart,
@@ -369,8 +446,6 @@ def _route(method: str, path: str, **operation: object) -> dict[str, object]:
         ),
     ],
 )
-def test_a_rule_that_nothing_breaks_would_tell(
-    rule: Rule, paths: dict[str, object]
-) -> None:
-    assert not EXCEPTIONS[rule]
+def test_a_rule_tells(rule: Rule, paths: dict[str, object]) -> None:
+    """Also one that nothing in v2 breaks, or not in this way."""
     assert list(rule(_api({"paths": paths})))
