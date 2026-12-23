@@ -26,15 +26,10 @@ snapserver's default sample format, `48000:16:2`, works with both. LedFx reports
 
 ## Adding a snapserver
 
-Snapcast servers are managed through the [Snapcast Servers API](/apis/snapcast_servers.md). For example, to add a snapserver at `192.168.1.20`:
+1. Open **Audio** and press **Add a sound server**, then **Snapcast**.
+2. Type a name and the address of the server, and press **Add and listen**.
 
-```bash
-curl -X POST http://localhost:8888/api/snapcast/servers \
-  -H "Content-Type: application/json" \
-  -d '{"id": "living-room", "host": "192.168.1.20", "client_name": "Living Room LEDs"}'
-```
-
-Then select `SNAPCAST: living-room` as the audio device in LedFx's audio settings.
+A program can do the same with the [Snapcast Servers API](/apis/snapcast_servers.md).
 
 The same settings can also be written directly into `config.json` while LedFx is stopped:
 

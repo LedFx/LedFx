@@ -66,59 +66,24 @@ docker run --rm -p 127.0.0.1:8888:8888 -v ledfx-config:/home/ledfx/ledfx-config 
 Open `http://localhost:8888` on the Docker host. If discovery is unavailable
 on the Docker bridge, add the server manually using its LAN address.
 
-## Adding a Sendspin Server
+## Adding a Sendspin server
 
-Open the LedFx UI and navigate to **Settings** → **Features**.
-If Sendspin is available, you will see an option to manage Sendspin servers.
+1. Open **Audio** and press **Add a sound server**.
+2. Press **Search** under **Find Sendspin on your network**, and add yours. LedFx listens
+   to it at once.
 
-![Look Ma, no hands](/_static/settings/sendspin/sendspin_feature.png)
+If it isn't found, choose **Sendspin** below that, and type:
 
-Select Manage to open the Sendspin management dialog
+- **Name**: what you call the server. It can't be changed later.
+- **Address**: where it listens, such as `ws://music.local:8927/sendspin`. It begins with
+  `ws://` or `wss://`.
+- **LedFx's name there**, under **Advanced**: what the server calls this LedFx.
 
-![Falling down the hole](/_static/settings/sendspin/sendspin_servers1.png)
+Then press **Add and listen**. The server is in the list of **Input** on the **Audio** page
+from then on, beside the other sources.
 
-### Manual Sendspin Server
-
-A server can be manually added with the **+ADD SERVER** button
-
-![If you must](/_static/settings/sendspin/sendspin_servers2.png)
-
-1. ID Name which will be used to display the Sendspin server in the audio devices list.
-2. Server URL (e.g. `ws://192.168.1.12:8927/sendspin`) which must begin with ws:// or wss://
-3. Client Name, which defines how Ledfx will be identified to the Sendspin server.
-
-![If you must](/_static/settings/sendspin/sendspin_servers3.png)
-
-4. Click **ADD** to save the server configuration.
-
-![yes, that button there](/_static/settings/sendspin/sendspin_servers4.png)
-
-This Sendspin server will now be available as an audio source in the Settings / Audio drop down.
-
-### Auto-Discover Sendspin Servers
-
-Ledfx can auto discover multiple Sendspin Servers present on your network using mDNS.
-
-Click **AUTO-DISCOVER** to scan for available servers.
-
-After a short period of time all discovered networks will be displayed. Those already configured will have a green tick in the Configured column.
-
-![the easy way](/_static/settings/sendspin/sendspin_servers5.png)
-
-Each discovered server can be added by clicking the **ADD** action button.
-
-Details can then be modified before final commit with the **ADD** button.
-
-![Last chance motel](/_static/settings/sendspin/sendspin_servers6.png)
-
-## Selecting a Sendspin Server as Audio Input
-
-Once a server has been added, it will appear as a selectable audio input device in **Settings** → **Audio**. Select it the same way you would select any other audio device.
-
-![Pick me, pick me](/_static/settings/sendspin/sendspin_servers7.png)
-
-In Music Assistant, find the Sendspin player with the **Client Name** configured
-above. Enable the player there, then select it for playback or add it to a
+In Music Assistant, find the Sendspin player with the name you gave as **LedFx's name
+there**. Enable the player there, then select it for playback or add it to a
 playing group. Merely seeing the client connected or listed in a group does not
 guarantee Music Assistant is sending it audio. When playback starts, LedFx logs
 `Sendspin stream started` and begins receiving audio chunks.

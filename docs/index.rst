@@ -1,6 +1,26 @@
 .. include:: ../README.rst
 
 .. toctree::
+   :maxdepth: 1
+   :caption: Using LedFx
+
+   /guide/first_steps
+   /guide/add_a_light
+   /guide/effects
+   /settings/scenes
+   /settings/playlists
+   /guide/colour_pads
+   /howto/virtuals
+   /howto/mapping
+   /settings/directing_audio
+   /settings/now_playing
+   /guide/lights_off
+   /guide/home_assistant
+   /howto/soundswitch_dmx
+   /settings/general
+   /guide/classic_page
+
+.. toctree::
    :maxdepth: 2
    :caption: Installation & Development
 
@@ -21,15 +41,13 @@
    /README
 
 .. toctree::
-   :maxdepth: 2
-   :caption: Configuration
+   :maxdepth: 1
+   :caption: More about sound and pictures
 
-   /configuring
+   /settings/sendspin
+   /settings/snapcast
    /settings/asset_workflow
-   /settings/scenes
-   /settings/playlists
-   /settings/directing_audio
-   /settings/index_settings
+   /configuring
 
 .. toctree::
    :maxdepth: 1
@@ -52,12 +70,7 @@
    /howto/dummy_vumeter
    /howto/example_config
    /howto/keybeat
-   /howto/virtuals
-   /howto/mapping
    /howto/complex_segments
-   /howto/reorder
-   /howto/alpha
-   /howto/soundswitch_dmx
 
 .. toctree::
    :maxdepth: 2
