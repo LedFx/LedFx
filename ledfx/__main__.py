@@ -160,7 +160,7 @@ def parse_args():
         metavar="PORT",
         help="A second port, only for the trusted proxy: people may reach it by any name",
         default=None,
-        type=int,
+        type=_port_to_open,
     )
 
     group = parser.add_mutually_exclusive_group()
@@ -271,9 +271,22 @@ def _address_of_one_computer(value: str) -> str:
         raise argparse.ArgumentTypeError(
             f"{value} is not an IP address of one computer"
         ) from None
+    if isinstance(address, ipaddress.IPv6Address):
+        if address.scope_id is not None:
+            raise argparse.ArgumentTypeError(
+                f"{value} has a network interface in it, which LedFx can't check"
+            )
+        address = address.ipv4_mapped or address
     if address.is_unspecified or address.is_multicast or value == "255.255.255.255":
         raise argparse.ArgumentTypeError(f"{value} stands for more than one computer")
     return str(address)
+
+
+def _port_to_open(value: str) -> int:
+    """Not 0, for which the system picks a port: LedFx knows the proxy by its port."""
+    if not value.isdecimal() or not 1 <= int(value) <= 65535:
+        raise argparse.ArgumentTypeError(f"{value} is not a port from 1 to 65535")
+    return int(value)
 
 
 def _dump_document(document: object, path: str, *, sort_keys: bool = True) -> None:

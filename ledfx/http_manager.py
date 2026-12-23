@@ -120,6 +120,9 @@ class HttpServer:
     async def start_proxy_site(
         self, runner: web.AppRunner, proxy: TrustedProxy
     ) -> None:
+        # IPv4 and IPv6 can have the same port open twice, and it tells the proxy.
+        if proxy.port in {address[1] for address in runner.addresses}:
+            raise OSError("LedFx's usual port has to be another one")
         every_address = "::" if ":" in proxy.address else "0.0.0.0"
         await web.TCPSite(runner, every_address, proxy.port).start()
         _LOGGER.info("Port %s is for the proxy at %s", proxy.port, proxy.address)

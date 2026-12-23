@@ -81,7 +81,12 @@ async def test_another_site_is_refused_through_the_proxy_too() -> None:
         ["--trusted-proxy", "192.0.2.0/24", "--proxy-port", "8099"],
         ["--trusted-proxy", "0.0.0.0", "--proxy-port", "8099"],
         ["--trusted-proxy", "::", "--proxy-port", "8099"],
+        ["--trusted-proxy", "::ffff:0.0.0.0", "--proxy-port", "8099"],
         ["--trusted-proxy", "255.255.255.255", "--proxy-port", "8099"],
+        ["--trusted-proxy", "fe80::1%eth0", "--proxy-port", "8099"],
+        ["--trusted-proxy", "192.0.2.2", "--proxy-port", "0"],
+        ["--trusted-proxy", "192.0.2.2", "--proxy-port", "65536"],
+        ["--trusted-proxy", "192.0.2.2", "--proxy-port", "-1"],
     ],
 )
 def test_ledfx_does_not_start_without_the_address_of_one_proxy(
@@ -93,12 +98,25 @@ def test_ledfx_does_not_start_without_the_address_of_one_proxy(
     assert stopped.value.code == 2
 
 
+@pytest.mark.parametrize(
+    ("given", "address"),
+    [("2001:DB8:0::2", "2001:db8::2"), ("::ffff:192.0.2.2", "192.0.2.2")],
+)
 def test_the_proxys_address_is_written_as_a_client_has_it(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, given: str, address: str
 ) -> None:
-    monkeypatch.setattr(
-        sys,
-        "argv",
-        ["ledfx", "--trusted-proxy", "2001:DB8:0::2", "--proxy-port", "8099"],
-    )
-    assert cli.parse_args().trusted_proxy == "2001:db8::2"
+    options = ["--trusted-proxy", given, "--proxy-port", "8099"]
+    monkeypatch.setattr(sys, "argv", ["ledfx", *options])
+    assert cli.parse_args().trusted_proxy == address
+
+
+async def test_ledfx_stops_when_the_proxy_gets_its_usual_port() -> None:
+    """With an IPv6 proxy the system would open the same port a second time."""
+    core = MagicMock(icon=None, loop=asyncio.get_running_loop(), config=LedFxConfig())
+    port = port_of_its_own()
+    server = HttpServer(core, "127.0.0.1", port, 0, TrustedProxy("2001:db8::2", port))
+    await server.start()
+    try:
+        core.stop.assert_called_once_with(1)
+    finally:
+        await server.stop()
