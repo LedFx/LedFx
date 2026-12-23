@@ -235,8 +235,14 @@ def test_http_exceptions_keep_their_status(
 ) -> None:
     problem = problem_for(exc, "req-1")
     assert (problem.status, problem.type) == (status, PROBLEM_PREFIX + suffix)
-    if status in (404, 405, 413):
+    keys = {
+        404: "api_path_unknown",
+        405: "request_method_not_allowed",
+        413: "request_too_large",
+    }
+    if status in keys:
         assert problem.message is not None
+        assert problem.message.key == keys[status]
     else:
         assert problem.detail == exc.reason
 
