@@ -73,6 +73,7 @@ from ledfx.sendspin.discovery import SENDSPIN_SERVICE
 from ledfx.sendspin_servers import SendspinServers
 from ledfx.settings import Settings
 from ledfx.signal_handlers import InstalledSignalHandler, RunOnLoop, restore_all
+from ledfx.signals import SignalWatchers
 from ledfx.silence_scene import SilenceSceneController, StartupRecoveryOutcome
 from ledfx.smoke_test import check_modules, check_windows_media
 from ledfx.snapcast_servers import SnapcastServers
@@ -397,13 +398,14 @@ class LedFxCore:
 
     def setup_visualisation_events(self) -> None:
         """Create the sampler that turns frames into visualisation updates,
-        what measures the frames, what hands out the spectrum, and what says
-        when a value that follows the virtuals has changed."""
+        what measures the frames, what hands out the spectrum and the signals, and
+        what says when a value that follows the virtuals has changed."""
         self.preview_sampler = PreviewSampler(self)
         self.frame_timer = FrameTimer(self.loop)
         self.wled_reports = WledReports(self.loop)
         self.spectrum = Spectrum(self)
         self.derived_changes = DerivedChanges(self)
+        self.signals = SignalWatchers(self)
 
     def check_for_updates_from_tray(self) -> None:
         """Check for updates because the user chose it in the tray menu.

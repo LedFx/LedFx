@@ -3,13 +3,16 @@ of one family are beside its handlers, in ledfx/api/v2/live/."""
 
 import json
 import struct
+from collections.abc import Collection
 from dataclasses import dataclass
-from typing import Annotated, Literal
+from typing import Annotated, Literal, Self
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
 from ledfx.api.v2.core.problem import Problem
 from ledfx.api.v2.models.dmx_input import Universe
+from ledfx.effect_builder.follow import Signals
+from ledfx.effect_builder.sources import SourceName
 from ledfx.events import Resource, ResourceChange
 
 LogLevel = Literal["info", "warning", "error", "critical"]
@@ -120,7 +123,7 @@ class Ok(ServerMessage):
         default=None,
         description="For a preview, the most frames a second it gets: the lowest of"
         " what it asked for, the setting preview_max_fps and the light's refresh"
-        " rate. For the spectrum, the lower of what it asked for and how often"
+        " rate. For the spectrum and the signals, the lower of what it asked for and how often"
         " LedFx reads the sound. Else null",
     )
 
@@ -240,6 +243,36 @@ class AudioLevel(ServerMessage):
         " no input is open, or it sends no sound. null comes once, and the numbers go"
         " on with the sound"
     )
+
+
+class SoundSignals(ServerMessage):
+    """What a setting can follow in the sound now.
+
+    It has the sources that were asked for."""
+
+    type: Literal["sound_signals"] = "sound_signals"
+    id: StreamId
+    levels: dict[SourceName, float] = Field(
+        description="From 0 to 1, for each source of the kinds level and ramp"
+    )
+    hits: dict[SourceName, int] = Field(
+        description="For each source of the kind hit, how often it has come: a count"
+        " that differs from the one before means that it came. It can start again"
+    )
+
+    @classmethod
+    def of(cls, id: int, signals: Signals, sources: Collection[SourceName]) -> Self:
+        return cls(
+            id=id,
+            levels={
+                name: round(level, 4)
+                for name, level in signals.levels.items()
+                if name in sources
+            },
+            hits={
+                name: count for name, count in signals.hits.items() if name in sources
+            },
+        )
 
 
 class LogLine(ServerMessage):

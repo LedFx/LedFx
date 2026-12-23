@@ -3,6 +3,7 @@ sound."""
 
 import copy
 from collections.abc import Collection, Iterator
+from unittest.mock import call
 
 import aubio
 import numpy as np
@@ -63,6 +64,11 @@ def _drum_beats(count: int) -> Floats:
     times = np.arange(MIC_RATE // 2) / MIC_RATE
     beat = np.sin(2 * np.pi * (50 * times - 5 * np.exp(-30 * times)))
     return np.tile((0.8 * beat * np.exp(-9 * times)).astype(np.float32), count)
+
+
+def test_each_block_is_handed_to_who_watches(audio: AudioAnalysisSource) -> None:
+    list(_hear(audio, _tone(440, 0.1), set()))
+    assert audio._ledfx.signals.hear.call_args_list == [call(audio)] * 6
 
 
 @pytest.mark.parametrize(

@@ -1000,6 +1000,12 @@ what counts as silence by eye. `null` means that LedFx hears nothing: no input i
 open, or it sends no sound. It comes once, and the numbers go on with the sound.
 Watching the level doesn't open the input.
 
+**The signals** (`subscribe_signals`) are what a setting of a built effect can follow:
+the sources of `GET /effect-nodes`. `sources` picks some of them. A level or a ramp
+is a number from 0 to 1, as it comes from the sound, before `rise_ms` and
+`fall_ms`. A hit is a count, so that none is missed between two messages. With a
+`draft_id` they are what that draft hears, also while its `sound` is `test`.
+
 **The log** (`subscribe_log`) starts with the latest lines from before. Each
 `log` has one line or more, oldest first. It has what LedFx logs from the level
 `info` up, without the login and query of any URL. `missed` says how many lines
@@ -1025,6 +1031,7 @@ The messages and their fields are in an AsyncAPI 3.1 document, at
 | `subscribe_device_preview` | `max_pixels`, `fps`, `device_id` | Watch what a device is sent, or would be if the lights weren't off. | `PreviewFrame` |
 | `subscribe_dmx` | `integration_id` | Follow the DMX that a DMX input hears. | `dmx` |
 | `subscribe_log` | - | Hear what LedFx logs, from the level info up. | `log` |
+| `subscribe_signals` | `sources`, `draft_id`, `fps` | Hear what a setting can follow in the sound. | `sound_signals` |
 | `subscribe_spectrum` | `fps` | Hear how loud each band of the sound is. | `spectrum_bands`, `SpectrumFrame` |
 | `subscribe_virtual_diagnostics` | `virtual_id` | Hear about once a second how fast a virtual is drawn. | `virtual_diagnostics` |
 | `subscribe_virtual_preview` | `max_pixels`, `fps`, `virtual_id` | Watch what a virtual shows. | `PreviewFrame` |
@@ -1040,6 +1047,7 @@ The messages and their fields are in an AsyncAPI 3.1 document, at
 | `hello` | `client_id`, `api_version` | Always the first message. |
 | `log` | `lines`, `missed` | New lines of LedFx's log, oldest first. |
 | `ok` | `fps` | The message with this id was accepted. |
+| `sound_signals` | `levels`, `hits` | What a setting can follow in the sound now. |
 | `spectrum_bands` | `frequencies_hz` | The bands of the spectrum, before its first frame and whenever they change. |
 | `virtual_diagnostics` | `fps`, `target_fps`, `sends_frames`, `render_ms_average`, `render_ms_min`, `render_ms_max`, `longest_gap_ms`, `late_ms_average`, `late_ms_max`, `slow_lane`, `devices` | How fast a virtual was drawn in the last second. |
 

@@ -145,6 +145,7 @@ def test_every_message_of_the_table_is_in_it(document: Document) -> None:
         "PreviewFrame",
         "virtual_diagnostics",
         "audio_level",
+        "sound_signals",
         "spectrum_bands",
         "SpectrumFrame",
         "dmx",

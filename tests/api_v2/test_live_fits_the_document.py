@@ -28,12 +28,14 @@ from ledfx.configuration.jsonshape import as_dict, as_list
 from ledfx.configuration.models import IntegrationEntry
 from ledfx.devices.wled import WLEDDevice
 from ledfx.devices.wled_reports import WledReports
+from ledfx.effect_builder.follow import Signals
 from ledfx.events import LedFxShutdownEvent, Resource, ResourceChangedEvent
 from ledfx.frame_times import FrameTimer
 from ledfx.integrations import IntegrationManager
 from ledfx.integrations.dmx_input import DMXInput
 from ledfx.log_queue import LogQueue
 from ledfx.preview import PreviewKind, PreviewSampler
+from ledfx.signals import SignalWatchers
 from ledfx.spectrum import Spectrum
 from ledfx.utils import WLED
 from tests.api_v2.live_client import Json, LiveClient
@@ -89,6 +91,11 @@ def the_sound_is_read(core: MagicMock) -> None:
     core.spectrum.send(core.spectrum.take_due(), levels, frequencies)
 
 
+def what_can_be_followed_is_heard(core: MagicMock) -> None:
+    [watcher] = core.signals._watchers
+    watcher.on_signals(Signals({"bass": 0.5}, {"kick": 3}, np.zeros(0, np.float32)))
+
+
 def something_is_logged(core: MagicMock) -> None:
     core.log_queue.handle(
         logging.LogRecord("ledfx", logging.INFO, __file__, 1, "Hi", None, None)
@@ -106,6 +113,7 @@ CASES = {
     ),
     "subscribe_dmx": Case({"integration_id": DESK}),  # LedFx answers at once
     "subscribe_log": Case({}, something_is_logged),
+    "subscribe_signals": Case({"fps": 60}, what_can_be_followed_is_heard),
     "subscribe_spectrum": Case({"fps": 60}, the_sound_is_read),
     "subscribe_virtual_diagnostics": Case({"virtual_id": ROOM}, a_second_is_drawn),
     "subscribe_virtual_preview": Case(
@@ -131,6 +139,7 @@ async def v2_ledfx(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[MagicMock]:
         core.frame_timer = FrameTimer(core.loop)
         core.wled_reports = WledReports(core.loop)
         core.spectrum = Spectrum(core)
+        core.signals = SignalWatchers(core)
         core.log_queue = LogQueue(core.loop)
         wall = WLEDDevice(
             device_context(),

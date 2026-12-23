@@ -225,6 +225,12 @@ class Drafts:
         drafts = self._drafts.values()
         return next((d for d in drafts if d.virtual_id == virtual_id), None)
 
+    def sound_of(self, draft_id: str) -> DraftSound | None:
+        """What a draft hears. None once it has ended."""
+        assert_loop_thread(self._ledfx.loop)
+        draft = self._drafts.get(draft_id)
+        return None if draft is None else draft.effect.sound
+
     # ---- changing
 
     async def create(
