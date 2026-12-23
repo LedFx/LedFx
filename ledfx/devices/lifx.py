@@ -337,6 +337,14 @@ async def read_led_order(device: MatrixLight | MultiZoneLight) -> LedOrder:
             raise NoTilesYet("the matrix reported no tiles")
         put_in_a_row_unless_arranged(tiles)
         tile_size = (tiles[0].width, tiles[0].height)
+        if any((tile.width, tile.height) != tile_size for tile in tiles):
+            raise OutputUnsupported(
+                "its tiles have different sizes",
+                told=Message(
+                    "lifx_tiles_of_different_size",
+                    "LedFx can't drive LIFX tiles of different sizes together.",
+                ),
+            )
     # Also tells lifx-async that frames go to the light without it.
     await device.animator.prepare()
     if isinstance(device, MultiZoneLight):
