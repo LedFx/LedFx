@@ -4,6 +4,7 @@
 	import DeviceStatus from '$lib/components/device-status.svelte';
 	import EmptyState from '$lib/components/empty-state.svelte';
 	import FoundList from '$lib/components/found-list.svelte';
+	import HubStatus from '$lib/components/hub-status.svelte';
 	import LightChip from '$lib/components/light-chip.svelte';
 	import PageHeader from '$lib/components/page-header.svelte';
 	import { Button } from '$lib/components/ui/button';
@@ -14,10 +15,13 @@
 
 	const ledfx = useLedFx();
 	const devices = $derived(ledfx.devices.toSorted(byName));
-	const factsOf = ({ type, pixels, address }: Device) =>
+	const hubs = $derived(ledfx.hubs.toSorted(byName));
+	/** LedFx reaches them by itself. */
+	const others = $derived(devices.filter((device) => !device.hub || !ledfx.hub(device.hub)));
+	const factsOf = ({ type, pixels, address, hub }: Device) =>
 		[
 			ledfx.deviceType(type)?.name ?? type,
-			address,
+			!hub && address,
 			pixels > 0 && m.shared_pixels({ count: pixels })
 		].filter(Boolean);
 </script>
@@ -28,35 +32,61 @@
 
 <FoundList onlyOffers class="mb-6 max-w-xl" />
 
-{#if devices.length > 0}
+{#snippet row(device: Device, heading: 'h2' | 'h3')}
+	<li
+		class="relative grid gap-x-6 gap-y-2 p-4 focus-within:bg-accent/40 hover:bg-accent/40 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_6rem] sm:items-center"
+	>
+		<div class="min-w-0">
+			<svelte:element this={heading} class="truncate font-medium">
+				<!-- The link covers the row; the lights lie above it. -->
+				<a
+					href={href({ name: 'device', id: device.id })}
+					class="outline-none after:absolute after:inset-0"
+				>
+					{device.name}
+				</a>
+			</svelte:element>
+			<p class="truncate text-sm text-muted-foreground">{factsOf(device).join(' · ')}</p>
+		</div>
+		<ul class="flex flex-wrap gap-1.5" aria-label={m.shared_lights_on({ name: device.name })}>
+			{#each ledfx.lightsOn(device) as light (light.id)}
+				<li class="max-w-full"><LightChip {light} /></li>
+			{:else}
+				<li class="text-sm text-muted-foreground">{m.devices_page_unused()}</li>
+			{/each}
+		</ul>
+		<DeviceStatus {device} />
+	</li>
+{/snippet}
+
+{#each hubs as hub (hub.id)}
+	{const behind = $derived(devices.filter((device) => device.hub === hub.id))}
+	<section aria-labelledby="hub-{hub.id}" class="mb-6 overflow-hidden panel">
+		<div class="flex flex-wrap items-center gap-x-6 gap-y-2 p-4">
+			<div class="min-w-0 flex-1">
+				<h2 id="hub-{hub.id}" class="truncate font-medium">
+					<a href={href({ name: 'hub', id: hub.id })} class="text-link">{hub.name}</a>
+				</h2>
+				<p class="truncate text-sm text-muted-foreground">
+					{ledfx.hubType(hub.type)?.name} · {hub.address}
+				</p>
+			</div>
+			<HubStatus {hub} />
+			<Button variant="outline" href={href({ name: 'hub', id: hub.id })}>
+				{hub.needsPairing ? m.hub_pair_again() : m.devices_page_choose()}
+			</Button>
+		</div>
+		{#if behind.length > 0}
+			<ul class="divide-y border-t sm:pl-4">
+				{#each behind as device (device.id)}{@render row(device, 'h3')}{/each}
+			</ul>
+		{/if}
+	</section>
+{/each}
+{#if others.length > 0}
 	<ul class="divide-y overflow-hidden panel">
-		{#each devices as device (device.id)}
-			<li
-				class="relative grid gap-x-6 gap-y-2 p-4 focus-within:bg-accent/40 hover:bg-accent/40 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_6rem] sm:items-center"
-			>
-				<div class="min-w-0">
-					<h2 class="truncate font-medium">
-						<!-- The link covers the row; the lights lie above it. -->
-						<a
-							href={href({ name: 'device', id: device.id })}
-							class="outline-none after:absolute after:inset-0"
-						>
-							{device.name}
-						</a>
-					</h2>
-					<p class="truncate text-sm text-muted-foreground">{factsOf(device).join(' · ')}</p>
-				</div>
-				<ul class="flex flex-wrap gap-1.5" aria-label={m.shared_lights_on({ name: device.name })}>
-					{#each ledfx.lightsOn(device) as light (light.id)}
-						<li class="max-w-full"><LightChip {light} /></li>
-					{:else}
-						<li class="text-sm text-muted-foreground">{m.devices_page_unused()}</li>
-					{/each}
-				</ul>
-				<DeviceStatus {device} />
-			</li>
-		{/each}
+		{#each others as device (device.id)}{@render row(device, 'h2')}{/each}
 	</ul>
-{:else}
+{:else if hubs.length === 0}
 	<EmptyState title={m.devices_page_empty()}>{m.devices_page_empty_about()}</EmptyState>
 {/if}

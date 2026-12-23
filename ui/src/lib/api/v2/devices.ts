@@ -1,8 +1,8 @@
 import type { components } from '../generated/v2';
 import { answer, v2 } from '../http';
-import type { DeviceId, PatternPart, Settings, VirtualId } from '../types';
+import type { DeviceId, HubId, PatternPart, Settings, VirtualId } from '../types';
 import type { Trouble } from './integrations';
-import { runJob, type Found } from './jobs';
+import { followJob } from './jobs';
 import { loaded, type NotLoaded } from './not-loaded';
 
 type Shown = components['schemas']['Device_dummy'];
@@ -17,6 +17,8 @@ export interface Device {
 	online: boolean;
 	/** Why it is offline, and since when. It can be old: LedFx only tries while a light uses it. */
 	trouble?: Trouble;
+	/** The bridge or server that it is behind. */
+	hub: HubId | null;
 	/** Where it is, for people to read. */
 	address: string | null;
 	/** How many LEDs it has. 0 until LedFx knows. */
@@ -41,6 +43,7 @@ function read(device: Shown | NotLoaded): Device {
 		isLoaded: shown !== undefined,
 		online: shown?.online ?? false,
 		trouble: shown?.trouble ?? undefined,
+		hub: ('hub_id' in device ? device.hub_id : null) as HubId | null,
 		address: shown?.address ?? null,
 		pixels: shown?.pixel_count ?? 0,
 		rows: shown?.rows ?? null,
@@ -58,9 +61,12 @@ export async function getDevices(): Promise<Device[]> {
 /** Adds a device. LedFx makes a light for it: its id is in the answer. */
 export async function addDevice(
 	type: string,
-	config: Settings
+	config: Settings,
+	/** For one that is behind a bridge or a server. */
+	hub?: HubId
 ): Promise<{ id: DeviceId; light: VirtualId | null }> {
-	const device = (await answer(v2.POST('/api/v2/devices', { body: { type, config } }))) as Shown;
+	const body = { type, config, ...(hub && { hub_id: hub }) };
+	const device = (await answer(v2.POST('/api/v2/devices', { body }))) as Shown;
 	return { id: device.id as DeviceId, light: device.own_virtual_id as VirtualId | null };
 }
 
@@ -92,51 +98,12 @@ export async function endPattern(id: DeviceId): Promise<void> {
 	);
 }
 
-export interface FoundDevice {
-	/** Tells the results of one search apart. */
-	key: string;
-	type: string;
-	name: string;
-	/** Null for one that is plugged into LedFx's computer. */
-	address: string | null;
-	/** What to add it with. */
-	config: Settings;
-	/** The device that LedFx already has there. */
-	id: DeviceId | null;
-}
-
-type Item = Extract<Found, { type: string }>;
-
 /**
- * Searches for devices of one type, and adds none. Resolves when the search is over.
- * tell: gets all that were found so far, again and again.
- * takes: for a type whose search takes something, as its search schema says.
+ * Searches for devices of one type. LedFx puts what it finds on its own list, and adds none. Resolves
+ * when the search is over.
  */
-export async function findDevices(
-	type: string,
-	tell: (found: FoundDevice[]) => void,
-	signal: AbortSignal,
-	takes?: Settings
-): Promise<void> {
-	// LedFx's schemas say which types can be searched for, and what each search takes. The generated
-	// paths are only those of this version, so the path is taken for one that takes a body.
+export async function searchDevices(type: string, signal: AbortSignal): Promise<void> {
+	// LedFx's schemas say which types can be searched for: the generated paths are those of this version.
 	const path = `/api/v2/discovery/${type}` as '/api/v2/discovery/wled';
-	await runJob(
-		(signal) => answer(v2.POST(path, { body: takes as never, signal })),
-		(each): each is Item => 'type' in each && each.type === type,
-		(found) => tell(found.map(readFound)),
-		signal
-	);
-}
-
-function readFound(found: Item): FoundDevice {
-	const { type, name, config, device_id } = found;
-	return {
-		key: JSON.stringify([type, config]),
-		type,
-		name,
-		address: 'address' in found ? found.address : null,
-		config: { ...config },
-		id: device_id as DeviceId | null
-	};
+	await followJob((signal) => answer(v2.POST(path, { signal })), () => {}, signal);
 }

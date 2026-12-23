@@ -29,10 +29,25 @@ export interface DeviceType extends PluginType {
 	findsItself: boolean;
 	/** What has to run before LedFx can find it, in its words. */
 	hasToBeOn: string | null;
-	/** What a search takes, such as the address of a server. Without one it takes nothing. */
-	search?: SettingsSchema & { about?: string };
-	/** The settings that can be chosen beside a search's result. */
+	/** The settings that can be chosen when a device that was found is added. */
 	askWhenAdding: string[];
+	/** The bridge or server that they are behind. Null for those that LedFx reaches by itself. */
+	hubType: HubTypeId | null;
+}
+export type HubTypeId = components['schemas']['HubSchema']['type'];
+export interface HubType extends PluginType {
+	id: HubTypeId;
+	summary: string;
+	/** What to call one in a sentence. */
+	word: string;
+	/** What to do first. */
+	about?: string;
+	/** What to do when nothing is behind it. */
+	nothingBehind: string;
+	/** Not one that LedFx has to be paired with. */
+	canAdd: boolean;
+	/** The settings that can change later. */
+	changeable: string[];
 }
 export interface IntegrationType extends PluginType {
 	summary: string;
@@ -56,6 +71,7 @@ export type SettingsKind = 'ledfx' | 'lights' | 'light' | ConfigSection;
 export interface Schemas {
 	effectTypes: EffectType[];
 	deviceTypes: DeviceType[];
+	hubTypes: HubType[];
 	integrationTypes: IntegrationType[];
 	soundServerTypes: SoundServerKind[];
 	settings: Record<SettingsKind, SettingsSchema>;
@@ -125,6 +141,7 @@ type Schema = Answer[
 	| 'DeviceSchema'
 	| 'IntegrationSchema'
 	| 'HubSchema'
+	| 'HubSchema'
 	| 'AudioServerSchema'
 	| 'ConfigSchema'
 	| 'NowPlayingSchema'
@@ -172,6 +189,7 @@ export async function getSchemas(): Promise<Schemas> {
 				ask_when_adding,
 				found_by_itself,
 				has_to_be_on,
+				hub_type,
 				...rest
 			}) => ({
 				id: type,
@@ -179,9 +197,18 @@ export async function getSchemas(): Promise<Schemas> {
 				hidden: [...hidden, ...ICONS],
 				askWhenAdding: ask_when_adding,
 				findsItself: found_by_itself,
-				hasToBeOn: has_to_be_on
+				hasToBeOn: has_to_be_on,
+				hubType: hub_type as HubTypeId | null
 			})
 		),
+		hubTypes: of('hub').map(({ type, can_add, nothing_behind, schema, ...rest }) => ({
+			id: type,
+			...rest,
+			schema,
+			about: (schema as { description?: string }).description,
+			nothingBehind: nothing_behind,
+			canAdd: can_add
+		})),
 		integrationTypes: of('integration').map(({ type, can_add, schema, ...rest }) => ({
 			id: type,
 			...rest,

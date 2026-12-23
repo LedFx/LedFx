@@ -1,11 +1,11 @@
-// What removing a device, a light or a scene takes with it. Asking changes nothing.
+// What removing a device, a hub, a light or a scene takes with it. Asking changes nothing.
 import type { components } from '../generated/v2';
 import { answer, v2 } from '../http';
-import type { DeviceId, IntegrationId, PlaylistId, SceneId, VenueId, VirtualId } from '../types';
+import type { DeviceId, HubId, IntegrationId, PlaylistId, SceneId, VenueId, VirtualId } from '../types';
 
 type Shown = components['schemas']['Removal'];
 
-/** What removing a device or a light takes with it. */
+/** What removing a device, a hub or a light takes with it. */
 export interface Removal {
 	/** Other devices that would have no pixels left. */
 	devices: DeviceId[];
@@ -57,6 +57,12 @@ function read(plan: Shown, own: string): Removal {
 export async function getDeviceRemoval(id: DeviceId): Promise<Removal> {
 	const params = { path: { device_id: id } };
 	return read(await answer(v2.GET('/api/v2/devices/{device_id}/removal', { params })), id);
+}
+
+/** Of a bridge or a server with all devices behind it. */
+export async function getHubRemoval(id: HubId): Promise<Removal> {
+	const params = { path: { hub_id: id } };
+	return read(await answer(v2.GET('/api/v2/hubs/{hub_id}/removal', { params })), id);
 }
 
 export async function getLightRemoval(id: VirtualId): Promise<Removal> {

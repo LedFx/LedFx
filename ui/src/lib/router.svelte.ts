@@ -1,5 +1,12 @@
 // Routes live after the "#", because LedFx serves the UI at / only.
-import type { DeviceId, IntegrationId, PlaylistId, VenueId, VirtualId } from '$lib/api/types';
+import type {
+	DeviceId,
+	HubId,
+	IntegrationId,
+	PlaylistId,
+	VenueId,
+	VirtualId
+} from '$lib/api/types';
 import { classicAddress } from '$lib/classic';
 import { hasUnsaved } from '$lib/state/unsaved';
 
@@ -20,6 +27,7 @@ export type Route =
 	| { name: 'add-sound-server'; type?: string }
 	| { name: 'devices' }
 	| { name: 'device'; id: DeviceId }
+	| { name: 'hub'; id: HubId }
 	| { name: 'add-device'; type?: string }
 	| { name: 'explore' }
 	| { name: 'settings' }
@@ -60,6 +68,7 @@ const ROUTES: { name: Address['name']; section: string; param?: 'id' | 'type' }[
 	{ name: 'add-integration', section: 'add-integration', param: 'type' },
 	{ name: 'devices', section: 'devices' },
 	{ name: 'device', section: 'devices', param: 'id' },
+	{ name: 'hub', section: 'hubs', param: 'id' },
 	{ name: 'add-device', section: 'add-device' },
 	{ name: 'add-device', section: 'add-device', param: 'type' }
 ];

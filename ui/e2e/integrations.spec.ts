@@ -52,7 +52,7 @@ test('connect to Home Assistant, with a password that stays with LedFx', async (
 	await expect(page.getByRole('heading', { name: 'Home Assistant', level: 1 })).toBeVisible();
 	// The broker refuses it, and LedFx tries again.
 	const help = page.getByRole('status', { name: 'No connection to 127.0.0.1' });
-	await expect(help).toContainText('did not accept the user name or password, since', {
+	await expect(help).toContainText('did not accept the user name or password. Since', {
 		timeout: 15_000
 	});
 	await expect(help).toContainText('LedFx goes on trying.');

@@ -1,7 +1,7 @@
 <!-- A search on a button, and what answers it. -->
 <script lang="ts" generics="Found">
 	import RadarIcon from '@lucide/svelte/icons/radar';
-	import type { Snippet } from 'svelte';
+	import { onMount, type Snippet } from 'svelte';
 	import { Button } from '$lib/components/ui/button';
 	import { m } from '$lib/paraglide/messages.js';
 	import { Submission } from '$lib/state/submission.svelte';
@@ -24,6 +24,10 @@
 		isSearching?: boolean;
 		/** The search is a second way: what is found matters more than its button. */
 		isAside?: boolean;
+		/** What the button says then. */
+		again?: string;
+		/** Not only on the button: it asks something of the user's own, not the network. */
+		searchesAtOnce?: boolean;
 		keyOf: (found: Found) => string;
 		search: () => Promise<void>;
 		row: Snippet<[Found]>;
@@ -42,6 +46,8 @@
 		note,
 		isSearching = false,
 		isAside = false,
+		again = m.find_panel_search_now(),
+		searchesAtOnce = false,
 		keyOf,
 		search,
 		row,
@@ -50,6 +56,9 @@
 	}: Props = $props();
 	const request = new Submission();
 	const searches = $derived(request.busy || isSearching);
+	onMount(() => {
+		if (searchesAtOnce) void request.run(search);
+	});
 
 	function submit(event: SubmitEvent) {
 		event.preventDefault();
@@ -71,7 +80,7 @@
 				{searches
 					? m.find_panel_searching()
 					: isAside
-						? m.find_panel_search_now()
+						? again
 						: found
 							? m.find_panel_search_again()
 							: m.action_search()}

@@ -11,20 +11,20 @@
 		name: string;
 		/** What kind of thing it is, where there are several. */
 		kind?: string;
-		/** Where it is, for people to read. */
-		address: string;
+		/** Where it is, or what it has. */
+		facts: string;
 		/** LedFx has it already: the page it is on. */
 		to?: string;
 		/** What the button says: "Add", if nothing else. */
 		action?: string;
-		/** What the button does, or the page it leads to. */
-		add: string | (() => Promise<void>);
+		/** What the button does, or the page it leads to. Without it nothing can be done here. */
+		add?: string | (() => Promise<void>);
 		/** Offer it no more. */
 		ignore?: () => Promise<void>;
-		/** A choice about how it is added. Not for one that LedFx has. */
+		/** A choice about how it is added, or why it can't be. Not for one that LedFx has. */
 		children?: Snippet;
 	}
-	let { name, kind, address, to, action = m.action_add(), add, ignore, children }: Props = $props();
+	let { name, kind, facts, to, action = m.action_add(), add, ignore, children }: Props = $props();
 	const uid = $props.id();
 	const submission = new Submission();
 
@@ -46,7 +46,7 @@
 				<span id="{uid}-name" class="truncate">{name}</span>
 				{#if kind && kind !== name}<Badge variant="outline">{kind}</Badge>{/if}
 			</p>
-			<p class="truncate text-muted-foreground">{address}</p>
+			<p class="truncate text-muted-foreground">{facts}</p>
 		</div>
 		{#if to}
 			<a
@@ -69,7 +69,7 @@
 				{/if}
 				{#if typeof add === 'string'}
 					{@render button('add', action, { variant: 'outline', href: add })}
-				{:else}
+				{:else if add}
 					{@render button('add', submission.busy ? m.found_row_adding() : action, {
 						variant: 'outline',
 						disabled: submission.busy,

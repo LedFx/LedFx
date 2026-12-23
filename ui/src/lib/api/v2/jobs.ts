@@ -19,17 +19,16 @@ export function jobChanged(id: string | null): void {
 }
 
 /**
- * Starts a job and follows it. Resolves when it has ended, or the signal aborts. That doesn't cancel
- * the job: LedFx gives the same one to everybody who searches meanwhile, and it ends by itself.
- * is: what this kind of job finds. tell: gets all that were found so far, again and again.
+ * Starts a job and reads it at each of its notices. Gives it once it has ended, or nothing when the
+ * signal aborts, which doesn't cancel it.
+ * tell: gets it each time it was read.
  * Throws the job's problem, and when somebody cancelled it.
  */
-export async function runJob<Item extends Found>(
+export async function followJob(
 	start: (signal: AbortSignal) => Promise<Job>,
-	is: (found: Found) => found is Item,
-	tell: (found: Item[]) => void,
+	tell: (job: Job) => void,
 	signal: AbortSignal
-): Promise<void> {
+): Promise<Job | undefined> {
 	// Heard from before the start: the first notice can come before the answer does.
 	const changed = new Set<string | null>();
 	let wake = () => {};
@@ -42,11 +41,13 @@ export async function runJob<Item extends Found>(
 		let job = await start(signal);
 		const params = { path: { job_id: job.id } };
 		while (!signal.aborted) {
-			const found: Found[] = Array.isArray(job.result) ? job.result : [];
-			tell(found.filter(is));
+			tell(job);
+			if (signal.aborted) return;
 			if (job.problem) throw new ApiError(job.problem.status, job.problem.detail);
-			if (job.status === 'cancelled') throw new Error(m.jobs_stopped());
-			if (job.status !== 'running') return;
+			if (job.status === 'cancelled') {
+				throw new Error(job.kind === 'pair' ? m.jobs_pairing_stopped() : m.jobs_stopped());
+			}
+			if (job.status !== 'running') return job;
 			const isTold = () => changed.has(job.id) || changed.has(null);
 			if (!isTold()) {
 				await new Promise<void>((done) => {
@@ -72,6 +73,24 @@ export async function runJob<Item extends Found>(
 	} finally {
 		listeners.delete(hear);
 	}
+}
+
+/**
+ * Starts a search and follows it. Resolves when it has ended, or the signal aborts. That doesn't
+ * cancel it: LedFx gives the same one to everybody who searches meanwhile, and it ends by itself.
+ * is: what this kind of search finds. tell: gets all that were found so far, again and again.
+ */
+export async function runJob<Item extends Found>(
+	start: (signal: AbortSignal) => Promise<Job>,
+	is: (found: Found) => found is Item,
+	tell: (found: Item[]) => void,
+	signal: AbortSignal
+): Promise<void> {
+	await followJob(
+		start,
+		({ result }) => tell(Array.isArray(result) ? (result as Found[]).filter(is) : []),
+		signal
+	);
 }
 
 /** Several searches at once. One that fails stops no other: each says at once why it did. */

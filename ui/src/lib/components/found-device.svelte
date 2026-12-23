@@ -1,14 +1,15 @@
 <!-- A device that was found: with a choice about how it is added, if its type has one. -->
 <script lang="ts">
-	import type { DeviceId, Settings, VirtualId } from '$lib/api/types';
-	import { m } from '$lib/paraglide/messages.js';
+	import type { DeviceId, HubId, Settings } from '$lib/api/types';
 	import { href } from '$lib/router.svelte';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
 	import FoundRow from './found-row.svelte';
 	import SchemaForm from './schema-form/schema-form.svelte';
 
 	interface Props {
-		device: { type: string; name: string; address: string | null; config: Settings };
+		device: { type: string; name: string; hub?: HubId; config: Settings };
+		/** Where it is, or what it has. */
+		facts: string;
 		/** The device that LedFx has for it. */
 		id?: DeviceId | null;
 		/** Say what kind it is. */
@@ -20,16 +21,16 @@
 		 */
 		keep?: (kept: boolean) => void;
 	}
-	let { device, id = null, showsKind = false, ignore, keep }: Props = $props();
+	let { device, facts, id = null, showsKind = false, ignore, keep }: Props = $props();
 	const ledfx = useLedFx();
 	const type = $derived(ledfx.deviceType(device.type));
 
-	let added = $state<{ id: DeviceId; light: VirtualId | null }>();
+	let added = $state<DeviceId>();
 	/** To its light, which wants an effect next. Neither has to be there still. */
 	const to = $derived.by(() => {
-		const light = added?.light && ledfx.virtual(added.light);
+		const has = ledfx.device((id ?? added)!);
+		const light = has && ledfx.virtuals.find(({ device_id }) => device_id === has.id);
 		if (light) return href({ name: 'light', id: light.id });
-		const has = ledfx.device((added?.id ?? id)!);
 		return has && href({ name: 'device', id: has.id });
 	});
 
@@ -42,7 +43,7 @@
 		const config = { ...device.config, ...$state.snapshot(chosen) };
 		keep?.(true);
 		try {
-			added = await ledfx.api.addDevice(device.type, config);
+			added = (await ledfx.api.addDevice(device.type, config, device.hub)).id;
 		} catch (error) {
 			keep?.(false);
 			throw error;
@@ -58,7 +59,7 @@
 	bind:this={row}
 	name={device.name}
 	kind={showsKind ? type?.name : undefined}
-	address={device.address ?? m.find_devices_plugged_in()}
+	{facts}
 	{to}
 	{add}
 	{ignore}

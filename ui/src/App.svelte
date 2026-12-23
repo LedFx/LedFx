@@ -21,6 +21,7 @@
 	import OwnEffectsPage from './pages/own-effects-page.svelte';
 	import NowPlayingPage from './pages/now-playing-page.svelte';
 	import SoundServerPage from './pages/sound-server-page.svelte';
+	import HubPage from './pages/hub-page.svelte';
 	import IntegrationPage from './pages/integration-page.svelte';
 	import LightLayoutPage from './pages/light-layout-page.svelte';
 	import LightPage from './pages/light-page.svelte';
@@ -53,6 +54,7 @@
 		'add-sound-server': AddSoundServerPage,
 		devices: DevicesPage,
 		device: DevicePage,
+		hub: HubPage,
 		'add-device': AddDevicePage,
 		explore: ExplorePage,
 		settings: SettingsPage,

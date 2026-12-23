@@ -10,6 +10,8 @@ declare const kind: unique symbol;
 type Id<Kind extends string> = string & { readonly [kind]: Kind };
 export type VirtualId = Id<'virtual'>;
 export type DeviceId = Id<'device'>;
+/** Of a bridge or a server that devices are behind. */
+export type HubId = Id<'hub'>;
 export type SceneId = Id<'scene'>;
 export type PresetId = Id<'preset'>;
 export type PlaylistId = Id<'playlist'>;
@@ -49,8 +51,9 @@ export type SwitchedOff = Omit<
 	by_virtual_id: VirtualId;
 };
 
-export type { Device, FoundDevice } from './v2/devices';
+export type { Device } from './v2/devices';
 export type { Offer, OnNetwork } from './v2/found';
+export type { Behind, Hub } from './v2/hubs';
 export type { FoundBroker } from './v2/integrations';
 export type { Removal, SceneRemoval } from './v2/removal';
 export type { CoverStyle, NowPlaying, NowPlayingUses } from './v2/now-playing';
@@ -69,6 +72,7 @@ export type { Use } from './v2/usage';
 export type {
 	DeviceType,
 	EffectType,
+	HubType,
 	IntegrationType,
 	SettingsKind,
 	Schemas,

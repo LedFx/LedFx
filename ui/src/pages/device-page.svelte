@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { DeviceId, Settings } from '$lib/api/types';
 	import DeviceStatus from '$lib/components/device-status.svelte';
+	import HubStatus from '$lib/components/hub-status.svelte';
 	import LightChip from '$lib/components/light-chip.svelte';
 	import NotUsable from '$lib/components/not-usable.svelte';
 	import TroubleText from '$lib/components/trouble-text.svelte';
@@ -17,6 +18,7 @@
 
 	const device = $derived(ledfx.device(id));
 	const type = $derived(device && ledfx.deviceType(device.type));
+	const hub = $derived(device?.hub ? ledfx.hub(device.hub) : undefined);
 
 	const save = (changes: Settings) => ledfx.api.updateDevice(id, changes);
 </script>
@@ -36,7 +38,7 @@
 			class="mb-6 max-w-xl rounded-xl border border-destructive/40 bg-card p-4 text-sm md:px-5"
 		>
 			<TroubleText trouble={device.trouble} />
-			<span class="text-muted-foreground">{m.device_tries_again()}</span>
+			{#if !hub}<span class="text-muted-foreground">{m.device_tries_again()}</span>{/if}
 		</p>
 	{/if}
 
@@ -51,6 +53,18 @@
 				{/each}
 			</ul>
 		</section>
+		{#if hub}
+			<!-- It has the address, and the login. -->
+			<section aria-labelledby="hub">
+				<h2 id="hub" class="mb-2 text-sm text-muted-foreground">
+					{ledfx.hubType(hub.type)?.name}
+				</h2>
+				<div class="flex items-center gap-4 text-sm">
+					<a href={href({ name: 'hub', id: hub.id })} class="text-link">{hub.name}</a>
+					<HubStatus {hub} />
+				</div>
+			</section>
+		{/if}
 		{#if type && device.isLoaded}
 			<SettingsForm
 				label={m.shared_device_settings()}
