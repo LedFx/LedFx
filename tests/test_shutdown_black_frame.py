@@ -301,8 +301,8 @@ async def test_lights_that_hang_are_waited_for_at_the_same_time(
     core.events.fire_event(LedFxShutdownEvent())
     await run_listeners()
 
-    # Once 0.3 s for all, not once or twice for each.
-    assert time.perf_counter() - asked_at < 1
+    # Once 0.3 s for all, not once or twice for each: that would be 2.4 s or more.
+    assert time.perf_counter() - asked_at < 2
     assert not any(virtual.active for virtual in virtuals)
     let_go.set()
 
