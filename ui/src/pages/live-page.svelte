@@ -3,6 +3,7 @@
 	import ListMusicIcon from '@lucide/svelte/icons/list-music';
 	import XIcon from '@lucide/svelte/icons/x';
 	import EmptyState from '$lib/components/empty-state.svelte';
+	import FlashButton from '$lib/components/flash-button.svelte';
 	import IconButton from '$lib/components/icon-button.svelte';
 	import LightsOffButton from '$lib/components/lights-off-button.svelte';
 	import LivePads from '$lib/components/live-pads.svelte';
@@ -80,10 +81,10 @@
 		{/if}
 	</div>
 
-	<!-- Under the thumb, whatever is above. -->
+	<!-- Under the thumb, whatever is above. A phone on its side has no height for that. -->
 	<section
 		aria-label={m.shared_all_lights()}
-		class="sticky bottom-0 -mx-4 border-t bg-background px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]"
+		class="bottom-0 -mx-4 border-t bg-background px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] [@media(height>=36rem)]:sticky"
 	>
 		<Player big />
 		{#each ledfx.fieldsOf(ledfx.settings.lights) as field (field.key)}
@@ -103,6 +104,7 @@
 			{/if}
 		{/each}
 		<div class="flex gap-3">
+			<FlashButton />
 			<LightsOffButton class="h-16 flex-1 text-base" />
 		</div>
 	</section>

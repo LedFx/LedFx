@@ -1,4 +1,4 @@
-import { ApiError, messageOf } from '$lib/api/errors';
+import { ApiError, isGone, messageOf } from '$lib/api/errors';
 import type { VirtualId } from '$lib/api/types';
 import type { DraftSound, EffectDraft, Shape } from '$lib/api/v2/effect-drafts';
 import { m } from '$lib/paraglide/messages.js';
@@ -12,8 +12,6 @@ const PAUSE_MS = 50;
 const RENEW_MS = 50_000;
 /** Until a renewal without an answer goes again: a new draft lives for a few seconds only. */
 const RETRY_MS = 1000;
-
-const isGone = (error: unknown) => error instanceof ApiError && error.status === 404;
 
 /** Keeps LedFx's draft of an effect as it is on the screen, for as long as the page is open. */
 export class DraftSession {

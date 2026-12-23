@@ -24,7 +24,7 @@
 >
 	<span class="block min-h-0 w-full flex-1 bg-stage">{@render children()}</span>
 	<span class="flex min-h-12 w-full items-center gap-2 px-3 text-base font-medium">
-		<span class="min-w-0 flex-1 truncate">{name}</span>
+		<span class="line-clamp-2 min-w-0 flex-1 leading-5 wrap-anywhere">{name}</span>
 		{#if current}<CheckIcon class="size-5 shrink-0 text-primary-strong" aria-hidden="true" />{/if}
 	</span>
 </button>

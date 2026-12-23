@@ -88,3 +88,6 @@ export function messageOf(error: unknown): string {
 function isProblem(body: unknown): body is Problem {
 	return typeof body === 'object' && body !== null && 'title' in body && 'detail' in body;
 }
+
+/** What was asked about is not there any more. */
+export const isGone = (error: unknown) => error instanceof ApiError && error.status === 404;
