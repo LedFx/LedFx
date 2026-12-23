@@ -3896,15 +3896,18 @@ class VirtualManager:
         venue, the now-playing settings, and the effects of the other virtuals. An
         effect setting that names it takes its default, in the running
         effect, the stored ones and the one a temporary effect brings back.
-        User presets keep it. The caller saves."""
+        User presets keep it. The caller saves.
+
+        Nobody operated the other lights, so a silence goes on."""
         self._ledfx.scenes.forget_virtual(virtual_id)
         self._ledfx.venues.cleanup_virtual(virtual_id)
         now_playing_references.forget_virtual(self._ledfx, virtual_id)
         self._temporary_effects.forget_virtual(virtual_id)
-        for virtual in self.values():
-            self._reset_shown_settings_naming(virtual_id, virtual)
-            if virtual.entry is not None:
-                self._reset_stored_settings_naming(virtual_id, virtual.entry)
+        with self._ledfx.events.automated():
+            for virtual in self.values():
+                self._reset_shown_settings_naming(virtual_id, virtual)
+                if virtual.entry is not None:
+                    self._reset_stored_settings_naming(virtual_id, virtual.entry)
 
     def _reset_shown_settings_naming(
         self, deleted_id: VirtualId, virtual: Virtual
