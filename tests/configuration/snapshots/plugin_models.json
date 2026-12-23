@@ -7122,7 +7122,10 @@
     "default": false,
     "description": "Text effect specific option switch",
     "title": "Option 1",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "Side scroll, Carousel, Pulse and Fade: the bass hurries the text along. Spokes: every other word turns the other way."
+    }
    },
    "option_2": {
     "default": false,
@@ -7136,7 +7139,10 @@
     "maximum": 1.0,
     "minimum": 0.0,
     "title": "Value Option 1",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "Spokes, Carousel, Pulse and Fade: how long a word has its turn. 1 is five seconds."
+    }
    },
    "font": {
     "default": "Press Start 2P",
@@ -7205,9 +7211,9 @@
     "x-ledfx-v2": {
      "description": "How the words move.",
      "x-ledfx-choice-help": {
-      "Carousel": "The same as Wave for now.",
-      "Fade": "The same as Wave for now.",
-      "Pulse": "The same as Wave for now.",
+      "Carousel": "The words stand in a ring that turns. The one in front is the largest.",
+      "Fade": "One word at a time. Each gives way slowly to the next.",
+      "Pulse": "One word at a time, which grows with the bass.",
       "Wave": "Each word drifts, and turns and grows with the sound."
      }
     }
@@ -11366,7 +11372,10 @@
     "default": false,
     "description": "Text effect specific option switch",
     "title": "Option 1",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "Side scroll, Carousel, Pulse and Fade: the bass hurries the text along. Spokes: every other word turns the other way."
+    }
    },
    "option_2": {
     "default": false,
@@ -11380,7 +11389,10 @@
     "maximum": 1.0,
     "minimum": 0.0,
     "title": "Value Option 1",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "Spokes, Carousel, Pulse and Fade: how long a word has its turn. 1 is five seconds."
+    }
    },
    "font": {
     "default": "Press Start 2P",
@@ -11449,9 +11461,9 @@
     "x-ledfx-v2": {
      "description": "How the words move.",
      "x-ledfx-choice-help": {
-      "Carousel": "The same as Wave for now.",
-      "Fade": "The same as Wave for now.",
-      "Pulse": "The same as Wave for now.",
+      "Carousel": "The words stand in a ring that turns. The one in front is the largest.",
+      "Fade": "One word at a time. Each gives way slowly to the next.",
+      "Pulse": "One word at a time, which grows with the bass.",
       "Wave": "Each word drifts, and turns and grows with the sound."
      }
     }

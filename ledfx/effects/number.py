@@ -8,7 +8,7 @@ from pydantic import Field
 
 from ledfx.configuration.fields import CoercedInt, OneOf
 from ledfx.configuration.plugin import TypedConfig
-from ledfx.effects.texter2d import Texter2d
+from ledfx.effects.texter2d import TEXT_EFFECT_MAPPING, Texter2d
 from ledfx.effects.utils.words import FONT_MAPPINGS, Sentence
 from ledfx.utils import Teleplot
 
@@ -101,6 +101,8 @@ class Number(Texter2d):
     def config_updated(self, config):
         """Update configuration and regenerate sentence with formatted number."""
         super().config_updated(config)
+        # At speed 0 it has the number stand still in the middle.
+        self.text_effect_funcs = TEXT_EFFECT_MAPPING["Side Scroll"]
 
         self.digits_before = self.config.whole_digits
         self.digits_after = self.config.decimal_digits

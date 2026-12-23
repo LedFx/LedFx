@@ -73,6 +73,12 @@ class Textblock:
         self.draw.text((0, 0), self.text, font=font, fill=color)
         self.pose = Pose(0, 0, 0, 1, 0, 1)
 
+    @property
+    def fitting_size(self) -> float:
+        """The size at which it fits the width of the display: 1, or less for a
+        long word. A pose has the display 2 wide."""
+        return 1.0 if self.w_width <= 2 else 2 / self.w_width
+
     def update(self, dt):
         """
         Update the Textblock object characteristics proportional to the time delta
@@ -200,11 +206,6 @@ class Sentence:
     # this class will construct and maintain a set of words,
     # spaces and animated dynamics for a sentence
 
-    # TODO: Sentence render needs to be able to render in order from the focused
-    # word backwards. Do this via walking outwards from the focus index to avoid
-    # sorting costs
-    # Focus word should be placed vertically according to slider
-
     def __init__(self, text, font_name, points, disp_size):
         """
         Create a new Sentence object
@@ -241,8 +242,11 @@ class Sentence:
         self.word_focus_active = False
         self.word_focus = -1
         self.word_focused_on = -1
-        self.d_word_focus = 1
+        self.d_word_focus: float = 1
         self.word_focus_callback = None
+        # The last one is drawn over the others. None: as in the text, and the word in
+        # focus last.
+        self.drawing_order: list[int] | None = None
 
     def words_left_to_right(self) -> list[Textblock]:
         """The words in the order they stand in on the display."""
@@ -296,24 +300,17 @@ class Sentence:
 
         # TODO: allow focus color override
 
-        for i, word in enumerate(self.wordblocks):
-            if self.word_focus_active and i == self.word_focused_on:
-                focus_color = tuple(color[i % color_len])
-            else:
-                word.render(
-                    target,
-                    resize_method,
-                    tuple(color[i % color_len]),
-                    values,
-                    values2,
-                )
+        order = self.drawing_order
+        if order is None:
+            order = list(range(self.wordcount))
+            if self.word_focus_active:
+                order.append(order.pop(self.word_focused_on))
 
-        # draw the focus word last
-        if self.word_focus_active:
-            self.wordblocks[self.word_focused_on].render(
+        for i in order:
+            self.wordblocks[i].render(
                 target,
                 resize_method,
-                focus_color,
+                tuple(color[i % color_len]),
                 values,
                 values2,
             )

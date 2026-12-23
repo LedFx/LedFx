@@ -5866,11 +5866,6 @@
       "concise_description": "Class member `Texter2d.draw` overrides a member in a parent class but is missing an `@override` decorator"
     },
     {
-      "path": "ledfx/effects/texter2d.py",
-      "name": "bad-assignment",
-      "concise_description": "`float` is not assignable to attribute `d_word_focus` with type `int`"
-    },
-    {
       "path": "ledfx/effects/twod.py",
       "name": "implicit-any-parameter",
       "concise_description": "`__init__` is missing an annotation for parameter `ledfx`"
@@ -6204,11 +6199,6 @@
       "path": "ledfx/effects/utils/words.py",
       "name": "implicit-any-parameter",
       "concise_description": "`render` is missing an annotation for parameter `values2`"
-    },
-    {
-      "path": "ledfx/effects/utils/words.py",
-      "name": "unbound-name",
-      "concise_description": "`focus_color` may be uninitialized"
     },
     {
       "path": "ledfx/effects/vumeter.py",
