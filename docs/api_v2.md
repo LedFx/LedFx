@@ -147,9 +147,9 @@ venue in v1):
 |---|---|
 | `GET /pad-sets`, `GET /pad-sets/{pad_set_id}` | List the sets of pads, or read one: its virtuals, its colour pads, which pad is on (`active_pad`), and which virtuals don't show it (`pad_not_shown_on`) |
 | `POST /pad-sets` | Create a set of pads (`{"name": "Main Stage", "rows": 2, "columns": 4}`) with a rainbow on them, and with the virtuals in `virtual_ids`. A name another set has is a 409, also in a `PATCH` |
-| `PATCH /pad-sets/{pad_set_id}` | Change only what you send: `name`, `virtual_ids` (the whole list; with `"move": true` also those in another set), `color_pads` (`pads` has one pad for each cell; `rows` or `columns` without it keep the pads that still fit), `dmx_paused` |
+| `PATCH /pad-sets/{pad_set_id}` | Change only what you send: `name`, `virtual_ids` (the whole list; with `"move": true` also those in another set), `grid` (`pads` has one pad for each cell; `rows` or `columns` without it keep the pads that still fit), `dmx_paused` |
 | `DELETE /pad-sets/{pad_set_id}` | Delete a set of pads; its virtuals stay |
-| `PUT`, `DELETE /pad-sets/{pad_set_id}/override` | Press a pad (`{"pad_index": 0}`), or clear its colour. A virtual without an effect shows the plain colour meanwhile; one that is switched off, or whose pixels another one has, is in `pad_not_shown_on` with the `reason` |
+| `PUT`, `DELETE /pad-sets/{pad_set_id}/active-pad` | Press a pad (`{"pad_index": 0}`), or release the one that is on. A virtual without an effect shows the plain colour meanwhile; one that is switched off, or whose pixels another one has, is in `pad_not_shown_on` with the `reason` |
 
 Presets:
 
@@ -1161,8 +1161,8 @@ than one call. The options of a call can differ.
 | `GET /api/venues/{venue_id}` | `GET /pad-sets/{pad_set_id}` |
 | `PUT /api/venues/{venue_id}` | `PATCH /pad-sets/{pad_set_id}` |
 | `DELETE /api/venues/{venue_id}` | `DELETE /pad-sets/{pad_set_id}` |
-| `POST /api/venues/{venue_id}/override` | `PUT /pad-sets/{pad_set_id}/override` |
-| `DELETE /api/venues/{venue_id}/override` | `DELETE /pad-sets/{pad_set_id}/override` |
+| `POST /api/venues/{venue_id}/override` | `PUT /pad-sets/{pad_set_id}/active-pad` |
+| `DELETE /api/venues/{venue_id}/override` | `DELETE /pad-sets/{pad_set_id}/active-pad` |
 | `PUT /api/venues/{venue_id}/pause` | `PATCH /pad-sets/{pad_set_id}` |
 | `GET /api/colors` | `GET /colors`, `GET /gradients` |
 | `POST /api/colors` | `POST /colors`, `PATCH /colors/{color_id}`, `POST /gradients`, `PATCH /gradients/{gradient_id}` |

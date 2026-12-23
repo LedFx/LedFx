@@ -255,7 +255,7 @@ class VenueManager:
         joins gets the colour the others have, and one that leaves loses it.
         With move, one that is in another venue leaves that one. Raises
         NotFound for a new one that isn't there, InUse for one in another venue
-        without move, and Invalid (loc body.color_pads.pads) unless there is
+        without move, and Invalid (loc body.grid.pads, as in v2) unless there is
         one pad per cell. Changed pads count from the next press.
 
         resize_to, in place of color_pads, keeps the pads that still fit (see
@@ -506,5 +506,5 @@ def _check_pad_count(color_pads: VenueColorPads) -> None:
                 needed=n_cells,
                 sent=len(color_pads.pads),
             ),
-            loc=("body", "color_pads", "pads"),
+            loc=("body", "grid", "pads"),
         )

@@ -32,7 +32,7 @@ test('a venue is made with its lights, in one request', async () => {
 });
 
 test('a refused size of the grid is named as the form names it', async () => {
-	const errors = [{ loc: ['body', 'color_pads', 'columns'], msg: 'Too many', type: 'validation' }];
+	const errors = [{ loc: ['body', 'grid', 'columns'], msg: 'Too many', type: 'validation' }];
 	vi.mocked(v2.PATCH).mockRejectedValueOnce(new ApiError(422, 'Too many', {}, errors));
 	const grid = { rows: 1, columns: 99, pads: [] };
 	await expect(updateVenue('hall' as VenueId, grid)).rejects.toMatchObject({

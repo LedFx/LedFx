@@ -467,7 +467,7 @@ def test_an_update_needs_a_pad_for_every_cell(mgr: VenueManager) -> None:
     too_few = venue.color_pads.model_copy(update={"rows": 3})
     with pytest.raises(Invalid, match="3 x 2 cells need 6 pads, not 4") as caught:
         mgr.update(venue_id, name="Hall", color_pads=too_few)
-    assert caught.value.loc == ("body", "color_pads", "pads")
+    assert caught.value.loc == ("body", "grid", "pads")
     assert mgr.get_or_raise(venue_id) == venue
 
 

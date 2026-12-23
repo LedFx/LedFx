@@ -9,9 +9,9 @@ from ledfx.api.v2.core.partial import Partial
 from ledfx.api.v2.core.router import Router
 from ledfx.api.v2.models.ids import PadSetIdParam
 from ledfx.api.v2.models.pad_sets import (
+    ActivePadPut,
     PadSet,
     PadSetCreate,
-    PadSetOverride,
     PadSetUpdate,
     PadSetUpdateView,
 )
@@ -101,9 +101,9 @@ async def update_pad_set(
     changed = {path[0] for path in body.changed}
     if "name" in changed:
         ledfx.venues.ensure_free_name(update.name, renamed_id=pad_set_id)
-    new_pads = ("color_pads", "pads") in body.changed
-    new_size = "color_pads" in changed and not new_pads
-    grid = update.color_pads
+    new_pads = ("grid", "pads") in body.changed
+    new_size = "grid" in changed and not new_pads
+    grid = update.grid
     ledfx.venues.update(
         pad_set_id,
         name=update.name if "name" in changed else None,
@@ -125,9 +125,9 @@ async def delete_pad_set(pad_set_id: PadSetIdParam, ledfx: LedFxDep) -> None:
     ledfx.venues.delete(pad_set_id)
 
 
-@router.put("/pad-sets/{pad_set_id}/override")
-async def set_pad_set_override(
-    pad_set_id: PadSetIdParam, body: PadSetOverride, ledfx: LedFxDep
+@router.put("/pad-sets/{pad_set_id}/active-pad")
+async def press_pad(
+    pad_set_id: PadSetIdParam, body: ActivePadPut, ledfx: LedFxDep
 ) -> PadSet:
     """Press a pad: show its colour or gradient on all the set's virtuals.
 
@@ -135,7 +135,7 @@ async def set_pad_set_override(
     the plain colour, and is dark again after the pad, but takes no pixels from
     another that runs. One that is switched off stays off: pad_not_shown_on in the
     answer names each that doesn't show the pad. It stays until another pad is
-    pressed or the override is cleared, and is not saved, so it works in safe
+    pressed or this one is released, and is not saved, so it works in safe
     mode too. A virtual that joins the set meanwhile gets it as well; a pad
     that is changed meanwhile shows its new colour when it is pressed again. A
     pad_index the grid does not have is a 422.
@@ -144,9 +144,9 @@ async def set_pad_set_override(
     return _shown(ledfx, pad_set_id)
 
 
-@router.delete("/pad-sets/{pad_set_id}/override", status=204)
-async def clear_pad_set_override(pad_set_id: PadSetIdParam, ledfx: LedFxDep) -> None:
-    """Clear the override: the set's virtuals show their own colours again.
+@router.delete("/pad-sets/{pad_set_id}/active-pad", status=204)
+async def release_pad(pad_set_id: PadSetIdParam, ledfx: LedFxDep) -> None:
+    """Release the pad that is on: the set's virtuals show their own colours again.
 
     204 whether or not a pad is on.
     """

@@ -75,6 +75,24 @@
         "title": "ActivateSceneBody",
         "type": "object"
       },
+      "ActivePadPut": {
+        "additionalProperties": false,
+        "description": "PUT /pad-sets/{pad_set_id}/active-pad: press a pad.",
+        "properties": {
+          "pad_index": {
+            "description": "Counted from 0, row by row",
+            "exclusiveMaximum": 256,
+            "minimum": 0,
+            "title": "Pad index",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "pad_index"
+        ],
+        "title": "ActivePadPut",
+        "type": "object"
+      },
       "ApplyConfig": {
         "additionalProperties": false,
         "description": "POST /virtuals/apply-config: write these settings into every running\neffect that has them (default: on all virtuals). gradient is a gradient,\nor the id or name of a saved or built-in one; background_color a colour or\nthe id of one. flip and mirror are explicit booleans: v2 has no\n\"toggle\".",
@@ -30206,11 +30224,8 @@
                 "type": "null"
               }
             ],
-            "description": "The index of the pad that is on: the one pressed last, until the override is cleared. Null when none is.",
+            "description": "The index of the pad that is on: the one pressed last, until it is released. Null when none is.",
             "title": "Active pad"
-          },
-          "color_pads": {
-            "$ref": "#/components/schemas/PadGrid"
           },
           "dmx_mapped": {
             "description": "Whether a DMX input controls the set or one of its virtuals",
@@ -30221,6 +30236,9 @@
             "description": "Whether the DMX input is kept off the set's virtuals",
             "title": "DMX paused",
             "type": "boolean"
+          },
+          "grid": {
+            "$ref": "#/components/schemas/PadGrid"
           },
           "id": {
             "title": "ID",
@@ -30250,7 +30268,7 @@
           "id",
           "name",
           "virtual_ids",
-          "color_pads",
+          "grid",
           "active_pad",
           "pad_not_shown_on",
           "dmx_mapped",
@@ -30304,34 +30322,16 @@
         "title": "PadSetCreate",
         "type": "object"
       },
-      "PadSetOverride": {
-        "additionalProperties": false,
-        "description": "PUT /pad-sets/{pad_set_id}/override: press a pad.",
-        "properties": {
-          "pad_index": {
-            "description": "Counted from 0, row by row",
-            "exclusiveMaximum": 256,
-            "minimum": 0,
-            "title": "Pad index",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "pad_index"
-        ],
-        "title": "PadSetOverride",
-        "type": "object"
-      },
       "PadSetUpdate": {
         "additionalProperties": false,
         "description": "PATCH /pad-sets/{pad_set_id} (as Partial[PadSetUpdate]): any of these.",
         "properties": {
-          "color_pads": {
-            "$ref": "#/components/schemas/PadGridPut"
-          },
           "dmx_paused": {
             "title": "DMX paused",
             "type": "boolean"
+          },
+          "grid": {
+            "$ref": "#/components/schemas/PadGridPut"
           },
           "move": {
             "description": "Take the virtuals in virtual_ids that are in another set of pads out of it. Without it, such a virtual is a 409",
@@ -30360,7 +30360,7 @@
           "name",
           "virtual_ids",
           "move",
-          "color_pads",
+          "grid",
           "dmx_paused"
         ],
         "title": "PadSetUpdate",
@@ -30370,12 +30370,12 @@
         "additionalProperties": false,
         "description": "PATCH /pad-sets/{pad_set_id} (as Partial[PadSetUpdate]): any of these.",
         "properties": {
-          "color_pads": {
-            "$ref": "#/components/schemas/PadGridPutPartial"
-          },
           "dmx_paused": {
             "title": "DMX paused",
             "type": "boolean"
+          },
+          "grid": {
+            "$ref": "#/components/schemas/PadGridPutPartial"
           },
           "move": {
             "description": "Take the virtuals in virtual_ids that are in another set of pads out of it. Without it, such a virtual is a 409",
@@ -49849,10 +49849,10 @@
         ]
       }
     },
-    "/api/v2/pad-sets/{pad_set_id}/override": {
+    "/api/v2/pad-sets/{pad_set_id}/active-pad": {
       "delete": {
         "description": "204 whether or not a pad is on.",
-        "operationId": "clear_pad_set_override",
+        "operationId": "release_pad",
         "parameters": [
           {
             "in": "path",
@@ -49929,14 +49929,14 @@
             "description": "Internal Server Error"
           }
         },
-        "summary": "Clear the override: the set's virtuals show their own colours again.",
+        "summary": "Release the pad that is on: the set's virtuals show their own colours again.",
         "tags": [
           "pad-sets"
         ]
       },
       "put": {
-        "description": "Their effects keep running, in that colour. A virtual without an effect shows\nthe plain colour, and is dark again after the pad, but takes no pixels from\nanother that runs. One that is switched off stays off: pad_not_shown_on in the\nanswer names each that doesn't show the pad. It stays until another pad is\npressed or the override is cleared, and is not saved, so it works in safe\nmode too. A virtual that joins the set meanwhile gets it as well; a pad\nthat is changed meanwhile shows its new colour when it is pressed again. A\npad_index the grid does not have is a 422.",
-        "operationId": "set_pad_set_override",
+        "description": "Their effects keep running, in that colour. A virtual without an effect shows\nthe plain colour, and is dark again after the pad, but takes no pixels from\nanother that runs. One that is switched off stays off: pad_not_shown_on in the\nanswer names each that doesn't show the pad. It stays until another pad is\npressed or this one is released, and is not saved, so it works in safe\nmode too. A virtual that joins the set meanwhile gets it as well; a pad\nthat is changed meanwhile shows its new colour when it is pressed again. A\npad_index the grid does not have is a 422.",
+        "operationId": "press_pad",
         "parameters": [
           {
             "in": "path",
@@ -49952,7 +49952,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/PadSetOverride"
+                "$ref": "#/components/schemas/ActivePadPut"
               }
             }
           },

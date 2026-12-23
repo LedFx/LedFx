@@ -1820,7 +1820,7 @@ export interface paths {
         patch: operations["update_pad_set"];
         trace?: never;
     };
-    "/api/v2/pad-sets/{pad_set_id}/override": {
+    "/api/v2/pad-sets/{pad_set_id}/active-pad": {
         parameters: {
             query?: never;
             header?: never;
@@ -1834,18 +1834,18 @@ export interface paths {
          *     the plain colour, and is dark again after the pad, but takes no pixels from
          *     another that runs. One that is switched off stays off: pad_not_shown_on in the
          *     answer names each that doesn't show the pad. It stays until another pad is
-         *     pressed or the override is cleared, and is not saved, so it works in safe
+         *     pressed or this one is released, and is not saved, so it works in safe
          *     mode too. A virtual that joins the set meanwhile gets it as well; a pad
          *     that is changed meanwhile shows its new colour when it is pressed again. A
          *     pad_index the grid does not have is a 422.
          */
-        put: operations["set_pad_set_override"];
+        put: operations["press_pad"];
         post?: never;
         /**
-         * Clear the override: the set's virtuals show their own colours again.
+         * Release the pad that is on: the set's virtuals show their own colours again.
          * @description 204 whether or not a pad is on.
          */
-        delete: operations["clear_pad_set_override"];
+        delete: operations["release_pad"];
         options?: never;
         head?: never;
         patch?: never;
@@ -3037,6 +3037,17 @@ export interface components {
              * @enum {string}
              */
             type: "scene";
+        };
+        /**
+         * ActivePadPut
+         * @description PUT /pad-sets/{pad_set_id}/active-pad: press a pad.
+         */
+        ActivePadPut: {
+            /**
+             * Pad index
+             * @description Counted from 0, row by row
+             */
+            pad_index: number;
         };
         /**
          * ApplyConfig
@@ -19489,10 +19500,9 @@ export interface components {
         PadSet: {
             /**
              * Active pad
-             * @description The index of the pad that is on: the one pressed last, until the override is cleared. Null when none is.
+             * @description The index of the pad that is on: the one pressed last, until it is released. Null when none is.
              */
             active_pad: number | null;
-            color_pads: components["schemas"]["PadGrid"];
             /**
              * DMX mapped
              * @description Whether a DMX input controls the set or one of its virtuals
@@ -19503,6 +19513,7 @@ export interface components {
              * @description Whether the DMX input is kept off the set's virtuals
              */
             dmx_paused: boolean;
+            grid: components["schemas"]["PadGrid"];
             /** ID */
             id: string;
             /** Name */
@@ -19535,24 +19546,13 @@ export interface components {
             virtual_ids?: string[];
         };
         /**
-         * PadSetOverride
-         * @description PUT /pad-sets/{pad_set_id}/override: press a pad.
-         */
-        PadSetOverride: {
-            /**
-             * Pad index
-             * @description Counted from 0, row by row
-             */
-            pad_index: number;
-        };
-        /**
          * PadSetUpdate
          * @description PATCH /pad-sets/{pad_set_id} (as Partial[PadSetUpdate]): any of these.
          */
         PadSetUpdate: {
-            color_pads: components["schemas"]["PadGridPut"];
             /** DMX paused */
             dmx_paused: boolean;
+            grid: components["schemas"]["PadGridPut"];
             /**
              * Move
              * @description Take the virtuals in virtual_ids that are in another set of pads out of it. Without it, such a virtual is a 409
@@ -19568,9 +19568,9 @@ export interface components {
          * @description PATCH /pad-sets/{pad_set_id} (as Partial[PadSetUpdate]): any of these.
          */
         PadSetUpdatePartial: {
-            color_pads?: components["schemas"]["PadGridPutPartial"];
             /** DMX paused */
             dmx_paused?: boolean;
+            grid?: components["schemas"]["PadGridPutPartial"];
             /**
              * Move
              * @description Take the virtuals in virtual_ids that are in another set of pads out of it. Without it, such a virtual is a 409
@@ -29862,7 +29862,7 @@ export interface operations {
             };
         };
     };
-    set_pad_set_override: {
+    press_pad: {
         parameters: {
             query?: never;
             header?: never;
@@ -29873,7 +29873,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["PadSetOverride"];
+                "application/json": components["schemas"]["ActivePadPut"];
             };
         };
         responses: {
@@ -29960,7 +29960,7 @@ export interface operations {
             };
         };
     };
-    clear_pad_set_override: {
+    release_pad: {
         parameters: {
             query?: never;
             header?: never;

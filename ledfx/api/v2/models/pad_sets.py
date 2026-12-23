@@ -151,7 +151,7 @@ class PadSetUpdate(BaseModel):
     name: Name
     virtual_ids: PadSetVirtualIds
     move: Move
-    color_pads: PadGridPut
+    grid: PadGridPut
     dmx_paused: bool
 
 
@@ -165,7 +165,7 @@ class PadSetUpdateView(BaseModel):
     name: str
     virtual_ids: list[str]
     move: bool
-    color_pads: PadGrid
+    grid: PadGrid
     dmx_paused: bool
 
     @classmethod
@@ -174,7 +174,7 @@ class PadSetUpdateView(BaseModel):
             name=stored.name,
             virtual_ids=list(stored.virtual_ids),
             move=False,
-            color_pads=PadGrid.of(stored.color_pads),
+            grid=PadGrid.of(stored.color_pads),
             dmx_paused=stored.paused,
         )
 
@@ -204,10 +204,10 @@ class PadSet(BaseModel):
     id: str
     name: str
     virtual_ids: list[str]
-    color_pads: PadGrid
+    grid: PadGrid
     active_pad: int | None = Field(
         description="The index of the pad that is on: the one pressed last, "
-        "until the override is cleared. Null when none is."
+        "until it is released. Null when none is."
     )
     pad_not_shown_on: list[PadNotShownOn] = Field(
         description="The set's virtuals that don't show the pad that is on. Empty "
@@ -235,7 +235,7 @@ class PadSet(BaseModel):
             id=pad_set_id,
             name=stored.name,
             virtual_ids=list(stored.virtual_ids),
-            color_pads=PadGrid.of(stored.color_pads),
+            grid=PadGrid.of(stored.color_pads),
             active_pad=active_pad,
             pad_not_shown_on=[
                 PadNotShownOn.model_construct(virtual_id=virtual_id, reason=reason)
@@ -246,8 +246,8 @@ class PadSet(BaseModel):
         )
 
 
-class PadSetOverride(BaseModel):
-    """PUT /pad-sets/{pad_set_id}/override: press a pad."""
+class ActivePadPut(BaseModel):
+    """PUT /pad-sets/{pad_set_id}/active-pad: press a pad."""
 
     model_config = _CLOSED
 

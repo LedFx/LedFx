@@ -27,7 +27,7 @@ STAGE_ID = "ven_stage00000"
 BAR_ID = "ven_bar0000000"
 NO_PAD_SET = "ven_gh0st00000"
 STAGE = f"{A}/{STAGE_ID}"
-OVERRIDE = f"{STAGE}/override"
+ACTIVE_PAD = f"{STAGE}/active-pad"
 GRADIENT = "linear-gradient(90deg, #00ff00 0%, #ff00ff 100%)"
 RED = {"color": "#ff0000", "gradient": None}
 CYAN = {"color": "#00feff", "gradient": None}
@@ -69,7 +69,7 @@ async def test_read(v2_client: Client) -> None:
         "id": STAGE_ID,
         "name": "Stage",
         "virtual_ids": [IDS.bird],
-        "color_pads": {"rows": 1, "columns": 2, "pads": [RED, CYAN]},
+        "grid": {"rows": 1, "columns": 2, "pads": [RED, CYAN]},
         "active_pad": None,
         "pad_not_shown_on": [],
         "dmx_mapped": False,
@@ -89,13 +89,13 @@ async def test_create(v2_client: Client) -> None:
     assert is_id(IdKind.VENUE, body["id"])
     assert body["name"] == "Main Hall"
     assert (body["virtual_ids"], body["active_pad"]) == ([], None)
-    assert len(body["color_pads"]["pads"]) == 16
+    assert len(body["grid"]["pads"]) == 16
     assert await get_pad_set(v2_client, resp.headers["Location"]) == body
 
     again = await v2_client.post(A, json={"name": "Side Hall", "rows": 2, "columns": 3})
     body = await again.json()
     assert is_id(IdKind.VENUE, body["id"]) and body["id"] != first_id
-    assert len(body["color_pads"]["pads"]) == 6
+    assert len(body["grid"]["pads"]) == 6
 
 
 @pytest.mark.parametrize("name", ["The Bar", " the bar "])
@@ -166,8 +166,8 @@ async def test_patch_changes_only_what_is_sent(v2_client: Client) -> None:
     assert await resp.json() == {**before, "name": "Hall"}
 
     pads = [{"gradient": GRADIENT}, {"color": "blue", "gradient": None}]
-    resp = await v2_client.patch(STAGE, json={"color_pads": {"pads": pads}})
-    assert (await resp.json())["color_pads"] == {
+    resp = await v2_client.patch(STAGE, json={"grid": {"pads": pads}})
+    assert (await resp.json())["grid"] == {
         "rows": 1,
         "columns": 2,
         "pads": [
@@ -180,16 +180,16 @@ async def test_patch_changes_only_what_is_sent(v2_client: Client) -> None:
 
 async def test_a_new_size_keeps_the_pads_that_still_fit(v2_client: Client) -> None:
     async def pads_after(size: dict[str, int]) -> tuple[list[object], object]:
-        resp = await v2_client.patch(STAGE, json={"color_pads": size})
+        resp = await v2_client.patch(STAGE, json={"grid": size})
         assert resp.status == 200, await resp.text()
         body = await resp.json()
-        pads = [pad["color"] or pad["gradient"] for pad in body["color_pads"]["pads"]]
+        pads = [pad["color"] or pad["gradient"] for pad in body["grid"]["pads"]]
         return pads, body["active_pad"]
 
     await v2_client.patch(
         STAGE,
         json={
-            "color_pads": {
+            "grid": {
                 "rows": 2,
                 "pads": [
                     {"color": "#000001"},
@@ -200,7 +200,7 @@ async def test_a_new_size_keeps_the_pads_that_still_fit(v2_client: Client) -> No
             }
         },
     )
-    await v2_client.put(OVERRIDE, json={"pad_index": 2})  # the second row's first
+    await v2_client.put(ACTIVE_PAD, json={"pad_index": 2})  # the second row's first
     new = [pad.color for pad in rainbow_pads(2, 3).pads]
 
     wider = ["#000001", "#000002", new[2], "#000003", GRADIENT, new[5]]
@@ -221,7 +221,7 @@ async def test_the_pads_read_can_be_sent_back(v2_client: Client) -> None:
     core.config.venues[STAGE_ID] = Venue(
         name="Stage", color_pads=VenueColorPads(rows=3, cols=1, pads=pads)
     )
-    shown = (await get_pad_set(v2_client))["color_pads"]
+    shown = (await get_pad_set(v2_client))["grid"]
     assert shown == {
         "rows": 3,
         "columns": 1,
@@ -231,7 +231,7 @@ async def test_the_pads_read_can_be_sent_back(v2_client: Client) -> None:
             {"color": "red", "gradient": None},
         ],
     }
-    resp = await v2_client.patch(STAGE, json={"color_pads": shown})
+    resp = await v2_client.patch(STAGE, json={"grid": shown})
     assert resp.status == 200, await resp.text()
 
 
@@ -249,36 +249,36 @@ async def test_what_a_patch_leaves_alone_can_break_a_bound(v2_client: Client) ->
     [
         ({"name": ""}, ["name"]),
         ({"nosuch": 1}, ["nosuch"]),
-        ({"color_pads": {"rows": 17}}, ["color_pads", "rows"]),
-        ({"color_pads": {"rows": 2, "pads": [RED, CYAN]}}, ["color_pads", "pads"]),
-        ({"color_pads": {"pads": [RED]}}, ["color_pads", "pads"]),
-        ({"color_pads": {"pads": [RED, {}]}}, ["color_pads", "pads", 1]),
+        ({"grid": {"rows": 17}}, ["grid", "rows"]),
+        ({"grid": {"rows": 2, "pads": [RED, CYAN]}}, ["grid", "pads"]),
+        ({"grid": {"pads": [RED]}}, ["grid", "pads"]),
+        ({"grid": {"pads": [RED, {}]}}, ["grid", "pads", 1]),
         (
-            {"color_pads": {"pads": [{"color": "red", "gradient": GRADIENT}, RED]}},
-            ["color_pads", "pads", 0],
+            {"grid": {"pads": [{"color": "red", "gradient": GRADIENT}, RED]}},
+            ["grid", "pads", 0],
         ),
         (
-            {"color_pads": {"pads": [{"color": "nosuch"}, RED]}},
-            ["color_pads", "pads", 0, "color"],
+            {"grid": {"pads": [{"color": "nosuch"}, RED]}},
+            ["grid", "pads", 0, "color"],
         ),
         (
-            {"color_pads": {"pads": [{"gradient": "linear-gradient(90deg,)"}, RED]}},
-            ["color_pads", "pads", 0, "gradient"],
+            {"grid": {"pads": [{"gradient": "linear-gradient(90deg,)"}, RED]}},
+            ["grid", "pads", 0, "gradient"],
         ),
         (
             {
-                "color_pads": {
+                "grid": {
                     "pads": [
                         {"gradient": "linear-gradient(90deg, red -1e309%, blue 100%)"},
                         RED,
                     ]
                 }
             },
-            ["color_pads", "pads", 0, "gradient"],
+            ["grid", "pads", 0, "gradient"],
         ),
         (
-            {"color_pads": {"pads": [{"gradient": "red"}, RED]}},
-            ["color_pads", "pads", 0, "gradient"],
+            {"grid": {"pads": [{"gradient": "red"}, RED]}},
+            ["grid", "pads", 0, "gradient"],
         ),
     ],
 )
@@ -293,15 +293,15 @@ async def test_a_refused_patch_changes_nothing(
 
 
 async def test_the_virtuals_are_replaced_as_one_list(v2_client: Client) -> None:
-    await v2_client.put(OVERRIDE, json={"pad_index": 0})
+    await v2_client.put(ACTIVE_PAD, json={"pad_index": 0})
     # Counts from the next press.
     blue = {"color": "#0000ff"}
-    await v2_client.patch(STAGE, json={"color_pads": {"pads": [blue, blue]}})
+    await v2_client.patch(STAGE, json={"grid": {"pads": [blue, blue]}})
     resp = await v2_client.patch(STAGE, json={"virtual_ids": [IDS.matrix, IDS.empty]})
     assert (await resp.json())["virtual_ids"] == [IDS.matrix, IDS.empty]
     assert await color_override(v2_client) is None
     assert await color_override(v2_client, f"{V}/{IDS.matrix}") == "#ff0000"
-    await v2_client.put(OVERRIDE, json={"pad_index": 0})
+    await v2_client.put(ACTIVE_PAD, json={"pad_index": 0})
     assert await color_override(v2_client, f"{V}/{IDS.matrix}") == "#0000ff"
 
 
@@ -365,7 +365,7 @@ async def test_create_with_virtuals(v2_client: Client) -> None:
 
 
 async def test_press_and_clear(v2_client: Client) -> None:
-    resp = await v2_client.put(OVERRIDE, json={"pad_index": 1})
+    resp = await v2_client.put(ACTIVE_PAD, json={"pad_index": 1})
     assert resp.status == 200
     assert (await resp.json())["active_pad"] == 1
     assert (await get_pad_set(v2_client))["active_pad"] == 1
@@ -374,7 +374,7 @@ async def test_press_and_clear(v2_client: Client) -> None:
     assert await color_override(v2_client, f"{V}/{IDS.mirror}") is None
 
     for _ in range(2):
-        assert (await v2_client.delete(OVERRIDE)).status == 204
+        assert (await v2_client.delete(ACTIVE_PAD)).status == 204
         assert (await get_pad_set(v2_client))["active_pad"] is None
         assert await color_override(v2_client) is None
 
@@ -387,7 +387,7 @@ async def test_a_pad_names_the_lights_that_do_not_show_it(v2_client: Client) -> 
     core.venues.update(STAGE_ID, virtual_ids=[bird, matrix])
     assert (await get_pad_set(v2_client))["pad_not_shown_on"] == []
 
-    pressed = await (await v2_client.put(OVERRIDE, json={"pad_index": 0})).json()
+    pressed = await (await v2_client.put(ACTIVE_PAD, json={"pad_index": 0})).json()
     off = [{"virtual_id": IDS.bird, "reason": "switched_off"}]
     assert pressed["pad_not_shown_on"] == off
     assert await get_pad_set(v2_client) == pressed
@@ -403,22 +403,22 @@ async def test_a_pad_names_the_lights_that_do_not_show_it(v2_client: Client) -> 
 
 @pytest.mark.parametrize("pad_index", [2, -1, 256, "1", None])
 async def test_a_pad_that_is_not_there(v2_client: Client, pad_index: object) -> None:
-    resp = await v2_client.put(OVERRIDE, json={"pad_index": pad_index})
+    resp = await v2_client.put(ACTIVE_PAD, json={"pad_index": pad_index})
     problem = await expect_problem(resp, 422, "validation")
     assert problem["errors"][0]["loc"] == ["body", "pad_index"]
     assert await color_override(v2_client) is None
 
 
 async def test_a_refused_pad_says_how_many_there_are(v2_client: Client) -> None:
-    resp = await v2_client.put(OVERRIDE, json={"pad_index": 2})
+    resp = await v2_client.put(ACTIVE_PAD, json={"pad_index": 2})
     problem = await expect_problem(resp, 422, "validation")
     assert problem["detail"] == (
         '"Stage" has no pad with this number. Number of its pads: 2'
     )
     one_pad = {"rows": 1, "columns": 1, "pads": [{"color": "red"}]}
-    resp = await v2_client.patch(STAGE, json={"color_pads": one_pad})
+    resp = await v2_client.patch(STAGE, json={"grid": one_pad})
     assert resp.status == 200, await resp.text()
-    resp = await v2_client.put(OVERRIDE, json={"pad_index": 1})
+    resp = await v2_client.put(ACTIVE_PAD, json={"pad_index": 1})
     problem = await expect_problem(resp, 422, "validation")
     assert problem["detail"] == (
         '"Stage" has no pad with this number. Number of its pads: 1'
@@ -426,7 +426,7 @@ async def test_a_refused_pad_says_how_many_there_are(v2_client: Client) -> None:
 
 
 async def test_delete(v2_client: Client) -> None:
-    await v2_client.put(OVERRIDE, json={"pad_index": 0})
+    await v2_client.put(ACTIVE_PAD, json={"pad_index": 0})
     assert (await v2_client.delete(STAGE)).status == 204
     assert await color_override(v2_client) is None
     await expect_problem(await v2_client.get(STAGE), 404, "not-found")
@@ -443,8 +443,8 @@ async def test_a_deleted_virtual_leaves_its_pads(v2_client: Client) -> None:
         ("GET", "", None),
         ("PATCH", "", {"name": "A"}),
         ("DELETE", "", None),
-        ("PUT", "/override", {"pad_index": 0}),
-        ("DELETE", "/override", None),
+        ("PUT", "/active-pad", {"pad_index": 0}),
+        ("DELETE", "/active-pad", None),
     ],
 )
 async def test_unknown_pads_are_a_404(
@@ -455,7 +455,7 @@ async def test_unknown_pads_are_a_404(
     assert problem["detail"] == f"Set of pads '{NO_PAD_SET}' not found"
 
 
-async def test_safe_mode_refuses_changes_but_not_the_override(
+async def test_safe_mode_refuses_changes_but_no_press(
     v2_client: Client,
 ) -> None:
     core = core_of(v2_client)
@@ -472,9 +472,9 @@ async def test_safe_mode_refuses_changes_but_not_the_override(
         await expect_problem(resp, 409, "safe-mode")
     assert core.config.model_dump() == before
 
-    assert (await v2_client.put(OVERRIDE, json={"pad_index": 0})).status == 200
+    assert (await v2_client.put(ACTIVE_PAD, json={"pad_index": 0})).status == 200
     assert await color_override(v2_client) == "#ff0000"
-    assert (await v2_client.delete(OVERRIDE)).status == 204
+    assert (await v2_client.delete(ACTIVE_PAD)).status == 204
 
 
 async def test_v1_and_v2_show_the_same_pads(v2_client: Client) -> None:

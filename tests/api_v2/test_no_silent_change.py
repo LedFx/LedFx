@@ -334,10 +334,12 @@ CALLS: Mapping[str, Call] = {
     ),
     "PATCH /pad-sets/{pad_set_id}": Call("/pad-sets/ven_stage00000", {"name": "Bar"}),
     "DELETE /pad-sets/{pad_set_id}": Call("/pad-sets/ven_stage00000"),
-    "PUT /pad-sets/{pad_set_id}/override": Call(
-        "/pad-sets/ven_stage00000/override", {"pad_index": 1}
+    "PUT /pad-sets/{pad_set_id}/active-pad": Call(
+        "/pad-sets/ven_stage00000/active-pad", {"pad_index": 1}
     ),
-    "DELETE /pad-sets/{pad_set_id}/override": Call("/pad-sets/ven_stage00000/override"),
+    "DELETE /pad-sets/{pad_set_id}/active-pad": Call(
+        "/pad-sets/ven_stage00000/active-pad"
+    ),
     "POST /virtuals": Call("/virtuals", {"config": {"name": "New"}}),
     "PATCH /virtuals/{virtual_id}": Call(
         BIRD,

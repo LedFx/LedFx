@@ -184,9 +184,9 @@ COVERAGE: Mapping[str, ReplacedBy | NotCarriedOver] = {
     "GET /api/venues/{venue_id}": by("GET /pad-sets/{pad_set_id}"),
     "PUT /api/venues/{venue_id}": by("PATCH /pad-sets/{pad_set_id}"),
     "DELETE /api/venues/{venue_id}": by("DELETE /pad-sets/{pad_set_id}"),
-    "POST /api/venues/{venue_id}/override": by("PUT /pad-sets/{pad_set_id}/override"),
+    "POST /api/venues/{venue_id}/override": by("PUT /pad-sets/{pad_set_id}/active-pad"),
     "DELETE /api/venues/{venue_id}/override": by(
-        "DELETE /pad-sets/{pad_set_id}/override"
+        "DELETE /pad-sets/{pad_set_id}/active-pad"
     ),
     "PUT /api/venues/{venue_id}/pause": by("PATCH /pad-sets/{pad_set_id}"),
     # Colours and gradients

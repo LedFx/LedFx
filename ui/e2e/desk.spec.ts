@@ -5,8 +5,8 @@ import { isGreen } from './fixtures/pixels';
 test('a lighting desk presses a pad, and its faders are a lamp', async ({ page, request }) => {
 	const made = await request.post('/api/v2/pad-sets', { data: { name: 'Stage' } });
 	const venue = await made.json();
-	const color_pads = { rows: 1, columns: 2, pads: [{ color: '#ff0000' }, { color: '#00ff00' }] };
-	const data = { virtual_ids: [SHELF], color_pads };
+	const grid = { rows: 1, columns: 2, pads: [{ color: '#ff0000' }, { color: '#00ff00' }] };
+	const data = { virtual_ids: [SHELF], grid };
 	await request.patch(`/api/v2/pad-sets/${venue.id}`, { data });
 
 	await page.goto('/#/settings');
@@ -138,8 +138,8 @@ test('a link that an older LedFx stored says what has to change, at the control'
 	request
 }) => {
 	const venue = await (await request.post('/api/v2/pad-sets', { data: { name: 'Stage' } })).json();
-	const color_pads = { rows: 1, columns: 2, pads: [{ color: '#ff0000' }, { color: '#00ff00' }] };
-	await request.patch(`/api/v2/pad-sets/${venue.id}`, { data: { color_pads } });
+	const grid = { rows: 1, columns: 2, pads: [{ color: '#ff0000' }, { color: '#00ff00' }] };
+	await request.patch(`/api/v2/pad-sets/${venue.id}`, { data: { grid } });
 	const desk = await (
 		await request.post('/api/v2/integrations', {
 			data: { type: 'dmx_input', config: { name: 'Old desk' } }
