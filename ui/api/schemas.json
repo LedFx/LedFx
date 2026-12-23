@@ -12833,7 +12833,6 @@
           "title": "Number of segments",
           "description": "As many as the Govee app shows for this light.",
           "type": "integer",
-          "default": 1,
           "minimum": 1,
           "maximum": 255
         },
@@ -12906,7 +12905,8 @@
       },
       "required": [
         "name",
-        "ip_address"
+        "ip_address",
+        "pixel_count"
       ],
       "additionalProperties": true
     },
@@ -12921,9 +12921,11 @@
     "hidden": [],
     "secret": [],
     "discoverable": false,
-    "found_by_itself": false,
-    "has_to_be_on": null,
-    "ask_when_adding": [],
+    "found_by_itself": true,
+    "has_to_be_on": "Turn on LAN Control for the light in the Govee app",
+    "ask_when_adding": [
+      "pixel_count"
+    ],
     "hub_type": null
   },
   {
