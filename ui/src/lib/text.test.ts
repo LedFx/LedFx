@@ -10,7 +10,7 @@ test('says which light and why', () => {
 		{ virtual_id: 'vrt_b', reason: 'It failed; the log has the details' }
 	] as { virtual_id: VirtualId; reason: string }[];
 	expect(whyNot(missed, (id) => (id === 'vrt_a' ? 'Shelf' : undefined))).toBe(
-		'Shelf: Cannot activate, no segments A removed light: It failed; the log has the details'
+		'Shelf: Cannot activate, no segments. A removed light: It failed; the log has the details.'
 	);
 });
 

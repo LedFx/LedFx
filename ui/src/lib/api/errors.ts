@@ -1,4 +1,5 @@
 import { m } from '../paraglide/messages.js';
+import { withStop } from '../text';
 import type { Problem } from './types';
 
 /** A request that LedFx refused, or that never reached it (status 0). */
@@ -69,7 +70,7 @@ function fieldsOf(errors: NonNullable<Problem['errors']>): Record<string, string
 /** Several reasons as one text, each said once. */
 export function reasonsOf(reasons: string[]): string | undefined {
 	const each = [...new Set(reasons)];
-	return each.length > 1 ? each.map((reason) => reason.replace(/\.$/, '')).join('. ') : each[0];
+	return each.length > 1 ? each.map(withStop).join(' ') : each[0];
 }
 
 /** For a call that sends settings under other names than its caller has: a refusal uses the caller's. */

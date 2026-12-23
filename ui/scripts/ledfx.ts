@@ -64,10 +64,17 @@ interface Options {
 	port?: number;
 	/** The folder of the page. As it is, what "npm run build" made here, also when LEDFX_DIR is another checkout. */
 	page?: string;
+	/** A folder with more languages for what LedFx says. */
+	languages?: string;
 }
 const PAGE = resolve(import.meta.dirname, '../../ledfx/web');
 
-export async function startLedfx({ config = FIXTURE_CONFIG, port, page = PAGE }: Options = {}) {
+export async function startLedfx({
+	config = FIXTURE_CONFIG,
+	port,
+	page = PAGE,
+	languages
+}: Options = {}) {
 	const dir = ledfxDir();
 	assertOnlyDummies(config);
 	port ??= await freePort();
@@ -98,7 +105,8 @@ export async function startLedfx({ config = FIXTURE_CONFIG, port, page = PAGE }:
 				PULSE_SERVER: 'unix:/nonexistent',
 				ALSA_CONFIG_PATH: '/dev/null',
 				PYTHONPATH: dir,
-				LEDFX_WEB_PAGE: page
+				LEDFX_WEB_PAGE: page,
+				...(languages && { LEDFX_TRANSLATIONS: languages })
 			}
 		}
 	);

@@ -1,6 +1,6 @@
 // The effects that people build. A saved one is an effect type, with its id for the type.
 import type { components } from '../generated/v2';
-import { answer, v2 } from '../http';
+import { answer, inPageLanguage, v2 } from '../http';
 import type { SceneId, VirtualId } from '../types';
 
 type Schemas = components['schemas'];
@@ -52,11 +52,11 @@ export async function getSavedEffectUse(id: string) {
 }
 
 export const getEffectRecipes = (): Promise<EffectRecipe[]> =>
-	answer(v2.GET('/api/v2/effect-recipes'));
+	answer(v2.GET('/api/v2/effect-recipes', { params: { query: inPageLanguage() } }));
 
 /** What a definition can be made of. It changes only with the version of LedFx. */
 export async function getEffectNodes() {
-	const { nodes, sources } = await answer(v2.GET('/api/v2/effect-nodes'));
+	const { nodes, sources } = await answer(v2.GET('/api/v2/effect-nodes', { params: { query: inPageLanguage() } }));
 	const types = nodes.map(({ type, ...node }) => ({ id: type, ...node }));
 	return {
 		/** A layer's picture, or its mask. */

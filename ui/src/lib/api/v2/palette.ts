@@ -2,7 +2,7 @@
 // a colour: the light then follows it when it changes.
 import { renaming } from '../errors';
 import type { components } from '../generated/v2';
-import { answer, v2 } from '../http';
+import { answer, textOf, v2 } from '../http';
 import { useOf, type Use } from './usage';
 
 /** A gradient has the same fields. */
@@ -20,10 +20,17 @@ const swatchOf = ({ value, ...entry }: Entry): Swatch => ({ ...entry, css: value
 
 export async function getPalette(): Promise<Palette> {
 	const [colors, gradients] = await Promise.all([
-		answer(v2.GET('/api/v2/colors')),
+		answer(v2.GET('/api/v2/colors')).then((all) => Promise.all(all.map(named))),
 		answer(v2.GET('/api/v2/gradients'))
 	]);
 	return { colors: ownFirst(colors), gradients: ownFirst(gradients) };
+}
+
+/** LedFx's own colours have a name in each language, by their English one. */
+async function named(color: Entry): Promise<Entry> {
+	if (!color.builtin) return color;
+	const key = `color_name_${color.name.replace(/[^a-z0-9]+/g, '_')}`;
+	return { ...color, name: (await textOf(key)) ?? color.name };
 }
 
 const ownFirst = (entries: Entry[]) =>

@@ -3,7 +3,7 @@ import { m } from '$lib/paraglide/messages.js';
 import type { FieldOptions } from '$lib/schema/fields';
 import type { components } from '../generated/v2';
 import { ApiError } from '../errors';
-import { answer, v2 } from '../http';
+import { answer, inPageLanguage, v2 } from '../http';
 import type { Settings } from '../types';
 
 /** What parseFields needs to know. */
@@ -16,6 +16,7 @@ interface PluginType extends SettingsSchema {
 	name: string;
 }
 export interface EffectType extends PluginType {
+	/** The group that it is in, as people call it. */
 	category: string;
 	/** What it shows, and what in the music it follows. Not of a saved one. */
 	summary: string | null;
@@ -148,9 +149,15 @@ type Schema = Answer[
 ];
 type Kind = Schema['kind'];
 
-const effectTypeOf = ({ type, search_words, ...rest }: Answer['EffectSchema']): EffectType => ({
+const effectTypeOf = ({
+	type,
+	search_words,
+	category_name,
+	...rest
+}: Answer['EffectSchema']): EffectType => ({
 	id: type,
 	...rest,
+	category: category_name,
 	searchWords: search_words
 });
 
@@ -158,7 +165,7 @@ const effectTypeOf = ({ type, search_words, ...rest }: Answer['EffectSchema']): 
 export async function getEffectType(type: string) {
 	const path = { kind: 'effect' as const, type };
 	try {
-		const schema = await answer(v2.GET('/api/v2/schemas/{kind}/{type}', { params: { path } }));
+		const schema = await answer(v2.GET('/api/v2/schemas/{kind}/{type}', { params: { path, query: inPageLanguage() } }));
 		return effectTypeOf(schema as Answer['EffectSchema']);
 	} catch (error) {
 		if (error instanceof ApiError && error.status === 404) return undefined;
@@ -167,7 +174,7 @@ export async function getEffectType(type: string) {
 }
 
 export async function getSchemas(): Promise<Schemas> {
-	const all: Schema[] = await answer(v2.GET('/api/v2/schemas'));
+	const all: Schema[] = await answer(v2.GET('/api/v2/schemas', { params: { query: inPageLanguage() } }));
 	const of = <K extends Kind>(kind: K) =>
 		all.filter((each): each is Extract<Schema, { kind: K }> => each.kind === kind);
 	const section = (type: Answer['ConfigSchema']['type']): Section =>

@@ -2,7 +2,7 @@
 import { m } from '$lib/paraglide/messages.js';
 import { ApiError, messageOf } from '../errors';
 import { answer, v2 } from '../http';
-import { inWords } from '../../text';
+import { inWords, withStop } from '../../text';
 import type { Segment, Settings, VirtualId } from '../types';
 
 export interface NewLight {
@@ -38,7 +38,8 @@ export async function addVirtuals(lights: NewLight[]): Promise<VirtualId[]> {
 		}
 		if (left.length === 0) throw error;
 		const status = error instanceof ApiError ? error.status : 0;
-		const message = m.split_lights_left({ error: messageOf(error), names: inWords(left) });
+		const why = withStop(messageOf(error));
+		const message = m.split_lights_left({ error: why, names: inWords(left) });
 		throw new ApiError(status, message);
 	}
 	return made;

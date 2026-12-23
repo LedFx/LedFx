@@ -62,7 +62,7 @@ test('says the reasons rather than how many there are, each once', () => {
 		{ loc: ['body', 'b'], msg: 'Too high' },
 		{ loc: ['body', 'c'], msg: 'Too low.' }
 	]);
-	expect(error.message).toBe('Too low. Too high');
+	expect(error.message).toBe('Too low. Too high.');
 	const gone = [{ loc: [], msg: "Scene 'a' not found" }];
 	expect(refusal(404, 'Scenes not found', gone).message).toBe('Scenes not found');
 });

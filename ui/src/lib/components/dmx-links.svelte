@@ -6,7 +6,7 @@
 	import { m } from '$lib/paraglide/messages.js';
 	import { latest } from '$lib/state/latest';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
-	import { listed } from '$lib/text';
+	import { listed, withStop } from '$lib/text';
 	import DmxLinkDialog from './dmx-link-dialog.svelte';
 	import ErrorText from './error-text.svelte';
 	import LinkList from './link-list.svelte';
@@ -82,7 +82,7 @@
 		if ('isBroken' in link) {
 			const summary =
 				link.reasons.length > 0
-					? m.dmx_links_broken_why({ reasons: link.reasons.join('. ') })
+					? m.dmx_links_broken_why({ reasons: link.reasons.map(withStop).join(' ') })
 					: m.dmx_links_broken_about();
 			return { label: m.dmx_links_broken(), summary };
 		}

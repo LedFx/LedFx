@@ -4,8 +4,12 @@ test('notices a connection that died without a close, and connects again', async
 	// The first connection stops carrying anything, as after a phone slept. It stays open.
 	let dead = false;
 	let connections = 0;
-	await page.routeWebSocket('**/api/v2/websocket', (socket) => {
+	// The next one is there in no time, so it waits until somebody has seen that the first is gone.
+	let seen = () => {};
+	const wasSeen = new Promise<void>((done) => (seen = done));
+	await page.routeWebSocket('**/api/v2/websocket', async (socket) => {
 		const isFirst = connections++ === 0;
+		if (!isFirst) await wasSeen;
 		const server = socket.connectToServer();
 		socket.onMessage((message) => {
 			if (!(dead && isFirst)) server.send(message);
@@ -22,6 +26,7 @@ test('notices a connection that died without a close, and connects again', async
 	dead = true;
 	await page.evaluate(() => window.dispatchEvent(new Event('online')));
 	await expect(reconnecting.first()).toBeVisible({ timeout: 10_000 });
+	seen();
 	await expect(reconnecting).toHaveCount(0);
 	expect(connections).toBe(2);
 });

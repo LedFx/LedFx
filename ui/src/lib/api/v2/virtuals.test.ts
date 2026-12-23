@@ -35,10 +35,10 @@ test('when one is refused, removes those made and says what LedFx said', async (
 	);
 });
 
-test('says so when one can’t be removed again', async () => {
+test.each(['No room', 'No room.'])('says so when one can’t be removed again: %s', async (why) => {
 	vi.mocked(v2.POST)
 		.mockResolvedValueOnce({ id: 'a' } as never)
-		.mockRejectedValueOnce(new ApiError(500, 'No room'));
+		.mockRejectedValueOnce(new ApiError(500, why));
 	vi.mocked(v2.DELETE).mockRejectedValueOnce(new ApiError(0, 'LedFx didn’t answer'));
 	await expect(addVirtuals(lights)).rejects.toThrow('No room. Remove “Shelf 1” by hand.');
 });

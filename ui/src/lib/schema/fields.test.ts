@@ -89,7 +89,7 @@ test('reads what a field says about itself', () => {
 			properties: {
 				it: {
 					type: 'string',
-					title: 'RGB Order Mode',
+					title: 'RGB order mode',
 					description: 'Which comes first',
 					readOnly: true,
 					'x-ledfx-leads': true
@@ -114,17 +114,6 @@ test('reads what a setting may vary with', () => {
 	expect(parseOne({ type: 'number', 'x-ledfx-varies': 'pixel' }).varies).toBe('pixel');
 	expect(parseOne({ type: 'number', 'x-ledfx-varies': 'time' }).varies).toBe('time');
 	expect(parseOne({ type: 'number', 'x-ledfx-varies': 'never' }).varies).toBeUndefined();
-});
-
-test('labels keep acronyms', () => {
-	expect(parseOne({ title: 'Ip Address' }).label).toBe('IP address');
-	expect(parseOne({ title: 'Dmx Start Address' }).label).toBe('DMX start address');
-	expect(parseOne({ title: 'Lowest Frequency (Hz)' }).label).toBe('Lowest frequency (Hz)');
-});
-
-test('a setting that refers to something by id is called after the thing', () => {
-	const scene = { type: 'string', title: 'Startup Scene Id', 'x-ledfx-enum-source': 'scenes' };
-	expect(parseFields({ properties: { scene } })[0]!.label).toBe('Startup scene');
 });
 
 test('leaves out hidden keys', () => {

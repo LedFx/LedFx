@@ -4,11 +4,11 @@ import { buildTestLanguage, TEST_LANGUAGE } from '../scripts/test-language.ts';
 import { expect, test as base } from './fixtures/ledfx';
 import { everyPage } from './fixtures/pages';
 
-/** With a page that has two languages. */
+/** With a page and a LedFx that have two languages. */
 const test = base.extend<object, { ledfx: Awaited<ReturnType<typeof startLedfx>> }>({
 	ledfx: [
 		async ({ config }, use) => {
-			const ledfx = await startLedfx({ config, page: await buildTestLanguage() });
+			const ledfx = await startLedfx({ config, ...(await buildTestLanguage()) });
 			await use(ledfx);
 			await ledfx.stop();
 		},
@@ -56,21 +56,24 @@ test('somebody chooses a language, and every text of the page is in it', async (
 	request
 }) => {
 	test.setTimeout(120_000);
-	// What LedFx says is LedFx's, and a key is called so everywhere.
-	const said = new Set(['alt+t']);
+	// Names stay as they are. A key is called so everywhere, and these are an example and a default.
+	const said = new Set(['alt+t', 'music.local', 'ledfx']);
 	const remember = (value: unknown): void => {
-		if (typeof value === 'string') said.add(value.toLowerCase());
-		else if (typeof value === 'object' && value) {
-			for (const [key, each] of Object.entries(value)) {
-				said.add(key.toLowerCase());
-				remember(each);
-			}
+		if (typeof value !== 'object' || !value) return;
+		for (const [key, each] of Object.entries(value)) {
+			// A label is what somebody calls a setting of their own effect.
+			if ((key === 'name' || key === 'label') && typeof each === 'string')
+				said.add(each.toLowerCase());
+			remember(each);
 		}
 	};
 	page.on('response', async (response) => {
 		const isJson = response.headers()['content-type']?.includes('json');
-		if (response.url().includes('/api/v2/') && isJson)
-			remember(await response.json().catch(() => null));
+		if (!response.url().includes('/api/v2/') || !isJson) return;
+		const body = await response.json().catch(() => null);
+		// LedFx's own colours are translated, unlike its gradients.
+		const isColors = new URL(response.url()).pathname.endsWith('/colors');
+		remember(isColors && Array.isArray(body) ? body.filter(({ builtin }) => !builtin) : body);
 	});
 
 	await page.goto('/#/settings');
