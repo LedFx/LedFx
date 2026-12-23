@@ -12279,7 +12279,6 @@
           "title": "Number of LEDs",
           "description": "How many LEDs the device has. With too low a number, the last ones stay dark.",
           "type": "integer",
-          "default": 1,
           "minimum": 1
         },
         "universe": {
@@ -12365,7 +12364,8 @@
       },
       "required": [
         "name",
-        "ip_address"
+        "ip_address",
+        "pixel_count"
       ],
       "additionalProperties": true
     },
@@ -12380,9 +12380,11 @@
     "hidden": [],
     "secret": [],
     "discoverable": false,
-    "found_by_itself": false,
+    "found_by_itself": true,
     "has_to_be_on": null,
-    "ask_when_adding": [],
+    "ask_when_adding": [
+      "pixel_count"
+    ],
     "hub_type": null
   },
   {
