@@ -17,4 +17,5 @@ Devices
    openrgb
    osc
    spi_ws281x
+   twinkly
    twinkly_squares

@@ -1516,6 +1516,67 @@
    },
    "id": "spi_ws281x"
   },
+  "twinkly": {
+   "schema": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "title": "Name",
+      "description": "Friendly name for the device"
+     },
+     "icon_name": {
+      "type": "string",
+      "title": "Icon Name",
+      "description": "https://material-ui.com/components/material-icons/",
+      "default": "mdi:led-strip"
+     },
+     "center_offset": {
+      "type": "integer",
+      "title": "Center Offset",
+      "description": "Number of pixels from the perceived center of the device",
+      "default": 0
+     },
+     "refresh_rate": {
+      "type": "int",
+      "enum": "<fps>",
+      "title": "Refresh Rate",
+      "description": "Target rate that pixels are sent to the device",
+      "default": "<fps>"
+     },
+     "ip_address": {
+      "type": "string",
+      "title": "Ip Address",
+      "description": "Hostname or IP address of the device"
+     },
+     "layout": {
+      "type": "string",
+      "enum": [
+       "Automatic",
+       "Strip"
+      ],
+      "title": "Layout",
+      "description": "Automatic: a matrix if the light's LEDs form a grid, otherwise a strip. Strip: always a strip, in the order of the cable",
+      "default": "Automatic"
+     },
+     "white_mode": {
+      "type": "string",
+      "enum": [
+       "Zero",
+       "Brighter",
+       "Accurate"
+      ],
+      "title": "White Mode",
+      "description": "How the white LEDs of an RGB+W light are used. Other lights have none",
+      "default": "Accurate"
+     }
+    },
+    "required": [
+     "name",
+     "ip_address"
+    ]
+   },
+   "id": "twinkly"
+  },
   "twinkly_squares": {
    "schema": {
     "properties": {

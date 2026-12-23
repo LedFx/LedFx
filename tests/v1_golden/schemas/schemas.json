@@ -120,6 +120,12 @@
             }
           },
           {
+            "twinkly": {
+              "schema": "3ea368bca38386d5497a98175d6790ad889858f6b3d49d21b290bf8d93df590a",
+              "id": "twinkly"
+            }
+          },
+          {
             "twinkly_squares": {
               "schema": "c9b0e48b9432dbad21ce4d790bff2e9546a4d8adc31865370b14221cc5eeddad",
               "id": "twinkly_squares"

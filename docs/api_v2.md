@@ -796,8 +796,8 @@ Behaviour worth knowing:
   `since`. The trouble can be old: a device keeps it while nothing uses it, until
   LedFx reaches the device again or restarts.
 - A device whose LEDs form a grid says so in `rows` and `columns`, as the
-  device itself reports it: a WLED set up as a matrix, a LIFX tile, Twinkly
-  Squares. Both are null when it reports none, or until LedFx has read it. LedFx
+  device itself reports it: a WLED set up as a matrix, a LIFX tile, a
+  Twinkly curtain. Both are null when it reports none, or until LedFx has read it. LedFx
   reads a WLED's when LedFx starts, when the WLED is added, and every half minute
   while it streams. The grid of a WLED with several panels spans all of them,
   with any gaps between them, and its `pixel_count` counts the gaps too. The rows

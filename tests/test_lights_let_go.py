@@ -460,6 +460,7 @@ def test_a_virtual_stopped_meanwhile_leaves_the_light_closed(
             False,
         ),
         ("hue", {"ip_address": "192.0.2.1", "group_name": "Lounge"}, False),
+        ("twinkly", {"ip_address": "192.0.2.1"}, False),
         ("twinkly_squares", {"ip_address": "192.0.2.1"}, False),
         ("govee", {"ip_address": "192.0.2.1"}, False),
         ("lifx", {"ip_address": "192.0.2.1"}, False),

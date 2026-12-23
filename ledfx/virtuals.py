@@ -3417,7 +3417,7 @@ class VirtualManager:
         return bool(device.overlapping_virtuals(virtual.id, fitted_pixel_ranges))
 
     def set_device_rows(self, device_id: DeviceIdStr, rows: int) -> None:
-        """A matrix device measured its rows (LIFX, Twinkly Squares): its own
+        """A matrix device measured its rows (LIFX, Twinkly): its own
         virtual takes them, and the change is saved, as set_config saves it.
 
         Unlike set_config, it applies in safe mode too (at runtime, unsaved),

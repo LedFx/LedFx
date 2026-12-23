@@ -4493,7 +4493,7 @@ export interface components {
             pixel_count: number | null;
             /**
              * Rows
-             * @description The rows of the grid the device's LEDs form, as the device reports it: a WLED set up as a matrix, a LIFX tile, Twinkly Squares. Null when it reports none, or LedFx has yet to read it. The rows of its own virtual are the user's choice, and can differ.
+             * @description The rows of the grid the device's LEDs form, as the device reports it: a WLED set up as a matrix, a LIFX tile, a Twinkly curtain. Null when it reports none, or LedFx has yet to read it. The rows of its own virtual are the user's choice, and can differ.
              */
             rows: number | null;
             /**
@@ -6014,6 +6014,97 @@ export interface components {
              * @enum {string}
              */
             white_mode?: "None" | "Zero" | "Brighter" | "Accurate";
+        };
+        /** DeviceConfigView_twinkly */
+        DeviceConfigView_twinkly: {
+            /**
+             * Shift along the device
+             * @description By how many LEDs the picture moves along the device. Below 0 it moves the other way.
+             * @default 0
+             */
+            center_offset?: number;
+            /**
+             * Icon name
+             * @description https://material-ui.com/components/material-icons/
+             * @default mdi:led-strip
+             */
+            icon_name?: string;
+            /**
+             * IP address
+             * @description Hostname or IP address of the device
+             */
+            ip_address: string;
+            /**
+             * Layout
+             * @description How LedFx takes the light's LEDs.
+             * @default Automatic
+             * @enum {string}
+             */
+            layout?: "Automatic" | "Strip";
+            /**
+             * Name
+             * @description What you want to call it.
+             */
+            name: string;
+            /**
+             * Frames per second
+             * @description How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.
+             * @default 62
+             * @example 10
+             * @example 11
+             * @example 12
+             * @example 13
+             * @example 14
+             * @example 15
+             * @example 16
+             * @example 17
+             * @example 18
+             * @example 19
+             * @example 20
+             * @example 21
+             * @example 22
+             * @example 23
+             * @example 24
+             * @example 25
+             * @example 26
+             * @example 27
+             * @example 28
+             * @example 29
+             * @example 30
+             * @example 31
+             * @example 32
+             * @example 33
+             * @example 34
+             * @example 35
+             * @example 37
+             * @example 38
+             * @example 40
+             * @example 41
+             * @example 43
+             * @example 45
+             * @example 47
+             * @example 50
+             * @example 52
+             * @example 55
+             * @example 58
+             * @example 62
+             * @example 66
+             * @example 71
+             * @example 76
+             * @example 83
+             * @example 90
+             * @example 100
+             * @example 111
+             * @example 125
+             */
+            refresh_rate?: number;
+            /**
+             * White mode
+             * @description What the white LEDs of an RGB+W light do. Other lights have none.
+             * @default Accurate
+             * @enum {string}
+             */
+            white_mode?: "Zero" | "Brighter" | "Accurate";
         };
         /** DeviceConfigView_twinkly_squares */
         DeviceConfigView_twinkly_squares: {
@@ -7793,6 +7884,92 @@ export interface components {
              */
             white_mode?: "None" | "Zero" | "Brighter" | "Accurate";
         };
+        /** DeviceConfig_twinkly_Partial */
+        DeviceConfig_twinkly_Partial: {
+            /**
+             * Shift along the device
+             * @description By how many LEDs the picture moves along the device. Below 0 it moves the other way.
+             */
+            center_offset?: number;
+            /**
+             * Icon name
+             * @description https://material-ui.com/components/material-icons/
+             */
+            icon_name?: string;
+            /**
+             * IP address
+             * @description Hostname or IP address of the device
+             */
+            ip_address?: string;
+            /**
+             * Layout
+             * @description How LedFx takes the light's LEDs.
+             * @enum {string}
+             */
+            layout?: "Automatic" | "Strip";
+            /**
+             * Name
+             * @description What you want to call it.
+             */
+            name?: string;
+            /**
+             * Frames per second
+             * @description How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.
+             * @example 10
+             * @example 11
+             * @example 12
+             * @example 13
+             * @example 14
+             * @example 15
+             * @example 16
+             * @example 17
+             * @example 18
+             * @example 19
+             * @example 20
+             * @example 21
+             * @example 22
+             * @example 23
+             * @example 24
+             * @example 25
+             * @example 26
+             * @example 27
+             * @example 28
+             * @example 29
+             * @example 30
+             * @example 31
+             * @example 32
+             * @example 33
+             * @example 34
+             * @example 35
+             * @example 37
+             * @example 38
+             * @example 40
+             * @example 41
+             * @example 43
+             * @example 45
+             * @example 47
+             * @example 50
+             * @example 52
+             * @example 55
+             * @example 58
+             * @example 62
+             * @example 66
+             * @example 71
+             * @example 76
+             * @example 83
+             * @example 90
+             * @example 100
+             * @example 111
+             * @example 125
+             */
+            refresh_rate?: number;
+            /**
+             * White mode
+             * @description What the white LEDs of an RGB+W light do. Other lights have none.
+             * @enum {string}
+             */
+            white_mode?: "Zero" | "Brighter" | "Accurate";
+        };
         /** DeviceConfig_twinkly_squares_Partial */
         DeviceConfig_twinkly_squares_Partial: {
             /**
@@ -8147,7 +8324,7 @@ export interface components {
          */
         DeviceCreate: {
             /** Config */
-            config: components["schemas"]["DeviceConfig_adalight_Partial"] | components["schemas"]["DeviceConfig_artnet_Partial"] | components["schemas"]["DeviceConfig_ddp_Partial"] | components["schemas"]["DeviceConfig_dummy_Partial"] | components["schemas"]["DeviceConfig_e131_Partial"] | components["schemas"]["DeviceConfig_govee_Partial"] | components["schemas"]["DeviceConfig_hue_Partial"] | components["schemas"]["DeviceConfig_launchpad_Partial"] | components["schemas"]["DeviceConfig_lifx_Partial"] | components["schemas"]["DeviceConfig_nanoleaf_Partial"] | components["schemas"]["DeviceConfig_open_pixel_control_Partial"] | components["schemas"]["DeviceConfig_openrgb_Partial"] | components["schemas"]["DeviceConfig_osc_Partial"] | components["schemas"]["DeviceConfig_rpi_ws281x_Partial"] | components["schemas"]["DeviceConfig_spi_ws281x_Partial"] | components["schemas"]["DeviceConfig_twinkly_squares_Partial"] | components["schemas"]["DeviceConfig_udp_Partial"] | components["schemas"]["DeviceConfig_wled_Partial"] | components["schemas"]["DeviceConfig_zengee_Partial"];
+            config: components["schemas"]["DeviceConfig_adalight_Partial"] | components["schemas"]["DeviceConfig_artnet_Partial"] | components["schemas"]["DeviceConfig_ddp_Partial"] | components["schemas"]["DeviceConfig_dummy_Partial"] | components["schemas"]["DeviceConfig_e131_Partial"] | components["schemas"]["DeviceConfig_govee_Partial"] | components["schemas"]["DeviceConfig_hue_Partial"] | components["schemas"]["DeviceConfig_launchpad_Partial"] | components["schemas"]["DeviceConfig_lifx_Partial"] | components["schemas"]["DeviceConfig_nanoleaf_Partial"] | components["schemas"]["DeviceConfig_open_pixel_control_Partial"] | components["schemas"]["DeviceConfig_openrgb_Partial"] | components["schemas"]["DeviceConfig_osc_Partial"] | components["schemas"]["DeviceConfig_rpi_ws281x_Partial"] | components["schemas"]["DeviceConfig_spi_ws281x_Partial"] | components["schemas"]["DeviceConfig_twinkly_Partial"] | components["schemas"]["DeviceConfig_twinkly_squares_Partial"] | components["schemas"]["DeviceConfig_udp_Partial"] | components["schemas"]["DeviceConfig_wled_Partial"] | components["schemas"]["DeviceConfig_zengee_Partial"];
             /**
              * Hub
              * @description The bridge or server that the device is behind, for a type with a hub_type in its schema. Null for any other
@@ -8310,7 +8487,7 @@ export interface components {
          */
         DeviceUpdate: {
             /** Config */
-            config: components["schemas"]["DeviceConfig_adalight_Partial"] | components["schemas"]["DeviceConfig_artnet_Partial"] | components["schemas"]["DeviceConfig_ddp_Partial"] | components["schemas"]["DeviceConfig_dummy_Partial"] | components["schemas"]["DeviceConfig_e131_Partial"] | components["schemas"]["DeviceConfig_govee_Partial"] | components["schemas"]["DeviceConfig_hue_Partial"] | components["schemas"]["DeviceConfig_launchpad_Partial"] | components["schemas"]["DeviceConfig_lifx_Partial"] | components["schemas"]["DeviceConfig_nanoleaf_Partial"] | components["schemas"]["DeviceConfig_open_pixel_control_Partial"] | components["schemas"]["DeviceConfig_openrgb_Partial"] | components["schemas"]["DeviceConfig_osc_Partial"] | components["schemas"]["DeviceConfig_rpi_ws281x_Partial"] | components["schemas"]["DeviceConfig_spi_ws281x_Partial"] | components["schemas"]["DeviceConfig_twinkly_squares_Partial"] | components["schemas"]["DeviceConfig_udp_Partial"] | components["schemas"]["DeviceConfig_wled_Partial"] | components["schemas"]["DeviceConfig_zengee_Partial"];
+            config: components["schemas"]["DeviceConfig_adalight_Partial"] | components["schemas"]["DeviceConfig_artnet_Partial"] | components["schemas"]["DeviceConfig_ddp_Partial"] | components["schemas"]["DeviceConfig_dummy_Partial"] | components["schemas"]["DeviceConfig_e131_Partial"] | components["schemas"]["DeviceConfig_govee_Partial"] | components["schemas"]["DeviceConfig_hue_Partial"] | components["schemas"]["DeviceConfig_launchpad_Partial"] | components["schemas"]["DeviceConfig_lifx_Partial"] | components["schemas"]["DeviceConfig_nanoleaf_Partial"] | components["schemas"]["DeviceConfig_open_pixel_control_Partial"] | components["schemas"]["DeviceConfig_openrgb_Partial"] | components["schemas"]["DeviceConfig_osc_Partial"] | components["schemas"]["DeviceConfig_rpi_ws281x_Partial"] | components["schemas"]["DeviceConfig_spi_ws281x_Partial"] | components["schemas"]["DeviceConfig_twinkly_Partial"] | components["schemas"]["DeviceConfig_twinkly_squares_Partial"] | components["schemas"]["DeviceConfig_udp_Partial"] | components["schemas"]["DeviceConfig_wled_Partial"] | components["schemas"]["DeviceConfig_zengee_Partial"];
         };
         /** Device_adalight */
         Device_adalight: {
@@ -8536,6 +8713,21 @@ export interface components {
              * @enum {string}
              */
             type: "spi_ws281x";
+        });
+        /** Device_twinkly */
+        Device_twinkly: {
+            config: components["schemas"]["DeviceConfigView_twinkly"];
+            /**
+             * Type
+             * @constant
+             */
+            type: "twinkly";
+        } & (components["schemas"]["DeviceBase"] & {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "twinkly";
         });
         /** Device_twinkly_squares */
         Device_twinkly_squares: {
@@ -23602,7 +23794,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": ((components["schemas"]["Device_adalight"] | components["schemas"]["Device_artnet"] | components["schemas"]["Device_ddp"] | components["schemas"]["Device_dummy"] | components["schemas"]["Device_e131"] | components["schemas"]["Device_govee"] | components["schemas"]["Device_hue"] | components["schemas"]["Device_launchpad"] | components["schemas"]["Device_lifx"] | components["schemas"]["Device_nanoleaf"] | components["schemas"]["Device_open_pixel_control"] | components["schemas"]["Device_openrgb"] | components["schemas"]["Device_osc"] | components["schemas"]["Device_rpi_ws281x"] | components["schemas"]["Device_spi_ws281x"] | components["schemas"]["Device_twinkly_squares"] | components["schemas"]["Device_udp"] | components["schemas"]["Device_wled"] | components["schemas"]["Device_zengee"]) | components["schemas"]["DeviceNotLoaded"])[];
+                    "application/json": ((components["schemas"]["Device_adalight"] | components["schemas"]["Device_artnet"] | components["schemas"]["Device_ddp"] | components["schemas"]["Device_dummy"] | components["schemas"]["Device_e131"] | components["schemas"]["Device_govee"] | components["schemas"]["Device_hue"] | components["schemas"]["Device_launchpad"] | components["schemas"]["Device_lifx"] | components["schemas"]["Device_nanoleaf"] | components["schemas"]["Device_open_pixel_control"] | components["schemas"]["Device_openrgb"] | components["schemas"]["Device_osc"] | components["schemas"]["Device_rpi_ws281x"] | components["schemas"]["Device_spi_ws281x"] | components["schemas"]["Device_twinkly"] | components["schemas"]["Device_twinkly_squares"] | components["schemas"]["Device_udp"] | components["schemas"]["Device_wled"] | components["schemas"]["Device_zengee"]) | components["schemas"]["DeviceNotLoaded"])[];
                 };
             };
             /** @description Forbidden */
@@ -23644,7 +23836,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": (components["schemas"]["Device_adalight"] | components["schemas"]["Device_artnet"] | components["schemas"]["Device_ddp"] | components["schemas"]["Device_dummy"] | components["schemas"]["Device_e131"] | components["schemas"]["Device_govee"] | components["schemas"]["Device_hue"] | components["schemas"]["Device_launchpad"] | components["schemas"]["Device_lifx"] | components["schemas"]["Device_nanoleaf"] | components["schemas"]["Device_open_pixel_control"] | components["schemas"]["Device_openrgb"] | components["schemas"]["Device_osc"] | components["schemas"]["Device_rpi_ws281x"] | components["schemas"]["Device_spi_ws281x"] | components["schemas"]["Device_twinkly_squares"] | components["schemas"]["Device_udp"] | components["schemas"]["Device_wled"] | components["schemas"]["Device_zengee"]) | components["schemas"]["DeviceNotLoaded"];
+                    "application/json": (components["schemas"]["Device_adalight"] | components["schemas"]["Device_artnet"] | components["schemas"]["Device_ddp"] | components["schemas"]["Device_dummy"] | components["schemas"]["Device_e131"] | components["schemas"]["Device_govee"] | components["schemas"]["Device_hue"] | components["schemas"]["Device_launchpad"] | components["schemas"]["Device_lifx"] | components["schemas"]["Device_nanoleaf"] | components["schemas"]["Device_open_pixel_control"] | components["schemas"]["Device_openrgb"] | components["schemas"]["Device_osc"] | components["schemas"]["Device_rpi_ws281x"] | components["schemas"]["Device_spi_ws281x"] | components["schemas"]["Device_twinkly"] | components["schemas"]["Device_twinkly_squares"] | components["schemas"]["Device_udp"] | components["schemas"]["Device_wled"] | components["schemas"]["Device_zengee"]) | components["schemas"]["DeviceNotLoaded"];
                 };
             };
             /** @description Bad Request */
@@ -23738,7 +23930,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": (components["schemas"]["Device_adalight"] | components["schemas"]["Device_artnet"] | components["schemas"]["Device_ddp"] | components["schemas"]["Device_dummy"] | components["schemas"]["Device_e131"] | components["schemas"]["Device_govee"] | components["schemas"]["Device_hue"] | components["schemas"]["Device_launchpad"] | components["schemas"]["Device_lifx"] | components["schemas"]["Device_nanoleaf"] | components["schemas"]["Device_open_pixel_control"] | components["schemas"]["Device_openrgb"] | components["schemas"]["Device_osc"] | components["schemas"]["Device_rpi_ws281x"] | components["schemas"]["Device_spi_ws281x"] | components["schemas"]["Device_twinkly_squares"] | components["schemas"]["Device_udp"] | components["schemas"]["Device_wled"] | components["schemas"]["Device_zengee"]) | components["schemas"]["DeviceNotLoaded"];
+                    "application/json": (components["schemas"]["Device_adalight"] | components["schemas"]["Device_artnet"] | components["schemas"]["Device_ddp"] | components["schemas"]["Device_dummy"] | components["schemas"]["Device_e131"] | components["schemas"]["Device_govee"] | components["schemas"]["Device_hue"] | components["schemas"]["Device_launchpad"] | components["schemas"]["Device_lifx"] | components["schemas"]["Device_nanoleaf"] | components["schemas"]["Device_open_pixel_control"] | components["schemas"]["Device_openrgb"] | components["schemas"]["Device_osc"] | components["schemas"]["Device_rpi_ws281x"] | components["schemas"]["Device_spi_ws281x"] | components["schemas"]["Device_twinkly"] | components["schemas"]["Device_twinkly_squares"] | components["schemas"]["Device_udp"] | components["schemas"]["Device_wled"] | components["schemas"]["Device_zengee"]) | components["schemas"]["DeviceNotLoaded"];
                 };
             };
             /** @description Forbidden */
@@ -23874,7 +24066,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": (components["schemas"]["Device_adalight"] | components["schemas"]["Device_artnet"] | components["schemas"]["Device_ddp"] | components["schemas"]["Device_dummy"] | components["schemas"]["Device_e131"] | components["schemas"]["Device_govee"] | components["schemas"]["Device_hue"] | components["schemas"]["Device_launchpad"] | components["schemas"]["Device_lifx"] | components["schemas"]["Device_nanoleaf"] | components["schemas"]["Device_open_pixel_control"] | components["schemas"]["Device_openrgb"] | components["schemas"]["Device_osc"] | components["schemas"]["Device_rpi_ws281x"] | components["schemas"]["Device_spi_ws281x"] | components["schemas"]["Device_twinkly_squares"] | components["schemas"]["Device_udp"] | components["schemas"]["Device_wled"] | components["schemas"]["Device_zengee"]) | components["schemas"]["DeviceNotLoaded"];
+                    "application/json": (components["schemas"]["Device_adalight"] | components["schemas"]["Device_artnet"] | components["schemas"]["Device_ddp"] | components["schemas"]["Device_dummy"] | components["schemas"]["Device_e131"] | components["schemas"]["Device_govee"] | components["schemas"]["Device_hue"] | components["schemas"]["Device_launchpad"] | components["schemas"]["Device_lifx"] | components["schemas"]["Device_nanoleaf"] | components["schemas"]["Device_open_pixel_control"] | components["schemas"]["Device_openrgb"] | components["schemas"]["Device_osc"] | components["schemas"]["Device_rpi_ws281x"] | components["schemas"]["Device_spi_ws281x"] | components["schemas"]["Device_twinkly"] | components["schemas"]["Device_twinkly_squares"] | components["schemas"]["Device_udp"] | components["schemas"]["Device_wled"] | components["schemas"]["Device_zengee"]) | components["schemas"]["DeviceNotLoaded"];
                 };
             };
             /** @description Bad Request */
@@ -23968,7 +24160,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": (components["schemas"]["Device_adalight"] | components["schemas"]["Device_artnet"] | components["schemas"]["Device_ddp"] | components["schemas"]["Device_dummy"] | components["schemas"]["Device_e131"] | components["schemas"]["Device_govee"] | components["schemas"]["Device_hue"] | components["schemas"]["Device_launchpad"] | components["schemas"]["Device_lifx"] | components["schemas"]["Device_nanoleaf"] | components["schemas"]["Device_open_pixel_control"] | components["schemas"]["Device_openrgb"] | components["schemas"]["Device_osc"] | components["schemas"]["Device_rpi_ws281x"] | components["schemas"]["Device_spi_ws281x"] | components["schemas"]["Device_twinkly_squares"] | components["schemas"]["Device_udp"] | components["schemas"]["Device_wled"] | components["schemas"]["Device_zengee"]) | components["schemas"]["DeviceNotLoaded"];
+                    "application/json": (components["schemas"]["Device_adalight"] | components["schemas"]["Device_artnet"] | components["schemas"]["Device_ddp"] | components["schemas"]["Device_dummy"] | components["schemas"]["Device_e131"] | components["schemas"]["Device_govee"] | components["schemas"]["Device_hue"] | components["schemas"]["Device_launchpad"] | components["schemas"]["Device_lifx"] | components["schemas"]["Device_nanoleaf"] | components["schemas"]["Device_open_pixel_control"] | components["schemas"]["Device_openrgb"] | components["schemas"]["Device_osc"] | components["schemas"]["Device_rpi_ws281x"] | components["schemas"]["Device_spi_ws281x"] | components["schemas"]["Device_twinkly"] | components["schemas"]["Device_twinkly_squares"] | components["schemas"]["Device_udp"] | components["schemas"]["Device_wled"] | components["schemas"]["Device_zengee"]) | components["schemas"]["DeviceNotLoaded"];
                 };
             };
             /** @description Forbidden */

@@ -632,6 +632,7 @@ def test_which_lights_stay_black_by_themselves() -> None:
         "hue",
         "open_pixel_control",
         "osc",
+        "twinkly",
         "twinkly_squares",
         "udp",
         "wled",
