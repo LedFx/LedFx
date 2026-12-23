@@ -196,6 +196,10 @@ project-excludes = [
 # checks see the same diagnostics. New errors fail CI; routine pay-down prunes
 # fixed entries with --prune-baseline; --update-baseline is for full resets.
 baseline = "pyrefly_errors.json"
+# An entry covers the errors with its text in its file. By column, the default, it
+# covers any error of its kind that starts there, and moved code needs new entries.
+baseline-matching-mode = "concise-description"
+baseline-format = "minimal"
 
 [tool.pyrefly.errors]
 # Platform-specific optional imports are not present in every locked
