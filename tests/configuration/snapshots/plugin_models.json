@@ -885,7 +885,11 @@
     "title": "Background Mode",
     "type": "string",
     "x-ledfx-v2": {
-     "description": "Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black."
+     "description": "Where the background color shows. You see no change while it is black.",
+     "x-ledfx-choice-help": {
+      "additive": "Mixed into the whole picture.",
+      "overwrite": "Only where the effect draws nothing."
+     }
     }
    },
    "mirror_effect": {
@@ -1564,7 +1568,11 @@
     "title": "Background Mode",
     "type": "string",
     "x-ledfx-v2": {
-     "description": "Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black."
+     "description": "Where the background color shows. You see no change while it is black.",
+     "x-ledfx-choice-help": {
+      "additive": "Mixed into the whole picture.",
+      "overwrite": "Only where the effect draws nothing."
+     }
     }
    },
    "screen": {
@@ -2332,7 +2340,11 @@
     "title": "Background Mode",
     "type": "string",
     "x-ledfx-v2": {
-     "description": "Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black."
+     "description": "Where the background color shows. You see no change while it is black.",
+     "x-ledfx-choice-help": {
+      "additive": "Mixed into the whole picture.",
+      "overwrite": "Only where the effect draws nothing."
+     }
     }
    },
    "gradient": {
@@ -3173,7 +3185,11 @@
     "title": "Background Mode",
     "type": "string",
     "x-ledfx-v2": {
-     "description": "Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black."
+     "description": "Where the background color shows. You see no change while it is black.",
+     "x-ledfx-choice-help": {
+      "additive": "Mixed into the whole picture.",
+      "overwrite": "Only where the effect draws nothing."
+     }
     }
    },
    "peak_percent": {
@@ -3276,7 +3292,10 @@
      "Stretch"
     ],
     "title": "Power Gradient",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "How each bar gets its color from the gradient."
+    }
    },
    "filtered": {
     "default": true,
@@ -3933,7 +3952,11 @@
     "title": "Background Mode",
     "type": "string",
     "x-ledfx-v2": {
-     "description": "Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black."
+     "description": "Where the background color shows. You see no change while it is black.",
+     "x-ledfx-choice-help": {
+      "additive": "Mixed into the whole picture.",
+      "overwrite": "Only where the effect draws nothing."
+     }
     }
    },
    "spawn_rate": {
@@ -4118,7 +4141,11 @@
     "title": "Background Mode",
     "type": "string",
     "x-ledfx-v2": {
-     "description": "Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black."
+     "description": "Where the background color shows. You see no change while it is black.",
+     "x-ledfx-choice-help": {
+      "additive": "Mixed into the whole picture.",
+      "overwrite": "Only where the effect draws nothing."
+     }
     }
    }
   },
@@ -4250,7 +4277,11 @@
     "title": "Background Mode",
     "type": "string",
     "x-ledfx-v2": {
-     "description": "Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black."
+     "description": "Where the background color shows. You see no change while it is black.",
+     "x-ledfx-choice-help": {
+      "additive": "Mixed into the whole picture.",
+      "overwrite": "Only where the effect draws nothing."
+     }
     }
    },
    "health_checks": {
@@ -4406,7 +4437,10 @@
      "Slowest"
     ],
     "title": "Resize Method",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "How the picture is fitted to the light. The slower ones look smoother."
+    }
    },
    "flip_horizontal": {
     "default": false,
@@ -4449,7 +4483,11 @@
     "title": "Background Mode",
     "type": "string",
     "x-ledfx-v2": {
-     "description": "Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black."
+     "description": "Where the background color shows. You see no change while it is black.",
+     "x-ledfx-choice-help": {
+      "additive": "Mixed into the whole picture.",
+      "overwrite": "Only where the effect draws nothing."
+     }
     }
    },
    "image_location": {
@@ -5106,7 +5144,11 @@
     "title": "Background Mode",
     "type": "string",
     "x-ledfx-v2": {
-     "description": "Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black."
+     "description": "Where the background color shows. You see no change while it is black.",
+     "x-ledfx-choice-help": {
+      "additive": "Mixed into the whole picture.",
+      "overwrite": "Only where the effect draws nothing."
+     }
     }
    },
    "pattern": {
@@ -5277,7 +5319,10 @@
      "Slowest"
     ],
     "title": "Resize Method",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "How the picture is fitted to the light. The slower ones look smoother."
+    }
    },
    "flip_horizontal": {
     "default": false,
@@ -5320,7 +5365,11 @@
     "title": "Background Mode",
     "type": "string",
     "x-ledfx-v2": {
-     "description": "Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black."
+     "description": "Where the background color shows. You see no change while it is black.",
+     "x-ledfx-choice-help": {
+      "additive": "Mixed into the whole picture.",
+      "overwrite": "Only where the effect draws nothing."
+     }
     }
    },
    "stretch_horizontal": {
@@ -6608,7 +6657,14 @@
      "wipe"
     ],
     "title": "Mode",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "Where each new color comes in.",
+     "x-ledfx-labels": {
+      "cascade": "Always from the start",
+      "wipe": "From each end in turn"
+     }
+    }
    },
    "ease_method": {
     "default": "linear",
@@ -6810,7 +6866,11 @@
     "title": "Background Mode",
     "type": "string",
     "x-ledfx-v2": {
-     "description": "Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black."
+     "description": "Where the background color shows. You see no change while it is black.",
+     "x-ledfx-choice-help": {
+      "additive": "Mixed into the whole picture.",
+      "overwrite": "Only where the effect draws nothing."
+     }
     }
    },
    "speed": {
@@ -7045,7 +7105,11 @@
     "title": "Background Mode",
     "type": "string",
     "x-ledfx-v2": {
-     "description": "Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black."
+     "description": "Where the background color shows. You see no change while it is black.",
+     "x-ledfx-choice-help": {
+      "additive": "Mixed into the whole picture.",
+      "overwrite": "Only where the effect draws nothing."
+     }
     }
    },
    "alpha": {
@@ -7120,7 +7184,10 @@
      "Slow"
     ],
     "title": "Resize Method",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "How the words are turned and sized. The slower ones look smoother."
+    }
    },
    "text_effect": {
     "default": "Side Scroll",
@@ -7134,7 +7201,16 @@
      "Fade"
     ],
     "title": "Text Effect",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "How the words move.",
+     "x-ledfx-choice-help": {
+      "Carousel": "The same as Wave for now.",
+      "Fade": "The same as Wave for now.",
+      "Pulse": "The same as Wave for now.",
+      "Wave": "Each word drifts, and turns and grows with the sound."
+     }
+    }
    },
    "deep_diag": {
     "default": false,
@@ -7180,7 +7256,10 @@
      "Left to Right"
     ],
     "title": "Scroll Direction",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "Which way Side scroll moves the text."
+    }
    },
    "value_source": {
     "default": "BPM",
@@ -7685,7 +7764,11 @@
     "title": "Background Mode",
     "type": "string",
     "x-ledfx-v2": {
-     "description": "Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black."
+     "description": "Where the background color shows. You see no change while it is black.",
+     "x-ledfx-choice-help": {
+      "additive": "Mixed into the whole picture.",
+      "overwrite": "Only where the effect draws nothing."
+     }
     }
    },
    "frequency_range": {
@@ -7921,7 +8004,11 @@
     "title": "Background Mode",
     "type": "string",
     "x-ledfx-v2": {
-     "description": "Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black."
+     "description": "Where the background color shows. You see no change while it is black.",
+     "x-ledfx-choice-help": {
+      "additive": "Mixed into the whole picture.",
+      "overwrite": "Only where the effect draws nothing."
+     }
     }
    },
    "frequency_range": {
@@ -8271,7 +8358,11 @@
     "title": "Background Mode",
     "type": "string",
     "x-ledfx-v2": {
-     "description": "Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black."
+     "description": "Where the background color shows. You see no change while it is black.",
+     "x-ledfx-choice-help": {
+      "additive": "Mixed into the whole picture.",
+      "overwrite": "Only where the effect draws nothing."
+     }
     }
    },
    "source_virtual": {
@@ -8965,7 +9056,26 @@
      "hi-hat"
     ],
     "title": "Bass Strobe Trigger",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "What sets off the flash of the whole light.",
+     "x-ledfx-choice-help": {
+      "kick": "In dense music the bassline sets it off too.",
+      "kick (filtered)": "Leaves bass notes out, and comes about 33 ms later.",
+      "onset": "Each new sound, a note too.",
+      "tempo beat": "Steady, as LedFx counts it.",
+      "volume beat": "When the deepest sounds suddenly get louder."
+     },
+     "x-ledfx-labels": {
+      "hi-hat": "Hi-hat",
+      "kick": "Kick",
+      "kick (filtered)": "Kick, without the bass",
+      "onset": "Any hit",
+      "snare": "Snare",
+      "tempo beat": "Each beat",
+      "volume beat": "Jump in the bass"
+     }
+    }
    },
    "strobe_trigger": {
     "default": "onset",
@@ -8980,7 +9090,26 @@
      "hi-hat"
     ],
     "title": "Strobe Trigger",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "What sets off the small flashes.",
+     "x-ledfx-choice-help": {
+      "kick": "In dense music the bassline sets it off too.",
+      "kick (filtered)": "Leaves bass notes out, and comes about 33 ms later.",
+      "onset": "Each new sound, a note too.",
+      "tempo beat": "Steady, as LedFx counts it.",
+      "volume beat": "When the deepest sounds suddenly get louder."
+     },
+     "x-ledfx-labels": {
+      "hi-hat": "Hi-hat",
+      "kick": "Kick",
+      "kick (filtered)": "Kick, without the bass",
+      "onset": "Any hit",
+      "snare": "Snare",
+      "tempo beat": "Each beat",
+      "volume beat": "Jump in the bass"
+     }
+    }
    }
   },
   "type": "object"
@@ -10276,7 +10405,11 @@
     "title": "Background Mode",
     "type": "string",
     "x-ledfx-v2": {
-     "description": "Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black."
+     "description": "Where the background color shows. You see no change while it is black.",
+     "x-ledfx-choice-help": {
+      "additive": "Mixed into the whole picture.",
+      "overwrite": "Only where the effect draws nothing."
+     }
     }
    },
    "speed": {
@@ -10502,7 +10635,11 @@
     "title": "Background Mode",
     "type": "string",
     "x-ledfx-v2": {
-     "description": "Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black."
+     "description": "Where the background color shows. You see no change while it is black.",
+     "x-ledfx-choice-help": {
+      "additive": "Mixed into the whole picture.",
+      "overwrite": "Only where the effect draws nothing."
+     }
     }
    },
    "density": {
@@ -11020,7 +11157,17 @@
      "...*"
     ],
     "title": "Strobe Pattern",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "On which beats of four it flashes. LedFx can't hear which beat is the first of a bar, so try another if it is off.",
+     "x-ledfx-labels": {
+      "****": "Every beat",
+      "*.*.": "The first and the third",
+      "*...": "The first",
+      ".*.*": "The second and the fourth",
+      "...*": "The fourth"
+     }
+    }
    }
   },
   "type": "object"
@@ -11202,7 +11349,11 @@
     "title": "Background Mode",
     "type": "string",
     "x-ledfx-v2": {
-     "description": "Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black."
+     "description": "Where the background color shows. You see no change while it is black.",
+     "x-ledfx-choice-help": {
+      "additive": "Mixed into the whole picture.",
+      "overwrite": "Only where the effect draws nothing."
+     }
     }
    },
    "alpha": {
@@ -11277,7 +11428,10 @@
      "Slow"
     ],
     "title": "Resize Method",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "How the words are turned and sized. The slower ones look smoother."
+    }
    },
    "text_effect": {
     "default": "Side Scroll",
@@ -11291,7 +11445,16 @@
      "Fade"
     ],
     "title": "Text Effect",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "How the words move.",
+     "x-ledfx-choice-help": {
+      "Carousel": "The same as Wave for now.",
+      "Fade": "The same as Wave for now.",
+      "Pulse": "The same as Wave for now.",
+      "Wave": "Each word drifts, and turns and grows with the sound."
+     }
+    }
    },
    "deep_diag": {
     "default": false,
@@ -11337,7 +11500,10 @@
      "Left to Right"
     ],
     "title": "Scroll Direction",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "Which way Side scroll moves the text."
+    }
    }
   },
   "type": "object"
@@ -12061,7 +12227,11 @@
     "title": "Background Mode",
     "type": "string",
     "x-ledfx-v2": {
-     "description": "Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black."
+     "description": "Where the background color shows. You see no change while it is black.",
+     "x-ledfx-choice-help": {
+      "additive": "Mixed into the whole picture.",
+      "overwrite": "Only where the effect draws nothing."
+     }
     }
    },
    "center": {
@@ -12474,7 +12644,10 @@
      "Accurate"
     ],
     "title": "White Mode",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "What the white LEDs of an RGBW strip do."
+    }
    },
    "port": {
     "default": 6454,
@@ -13519,7 +13692,22 @@
     ],
     "title": "Send Type",
     "type": "string",
-    "x-ledfx-required": true
+    "x-ledfx-required": true,
+    "x-ledfx-v2": {
+     "description": "How LedFx packs the colors into OSC messages.",
+     "x-ledfx-choice-help": {
+      "All_To_One": "It holds a list of lists: [[R, G, B], [R, G, B], \u2026].",
+      "One_Argument": "The argument is a list: [R, G, B].",
+      "Three_Addresses": "R, G and B go to addresses that follow each other.",
+      "Three_Arguments": "They are R, G and B."
+     },
+     "x-ledfx-labels": {
+      "All_To_One": "One message for all LEDs",
+      "One_Argument": "A message for each LED, one argument",
+      "Three_Addresses": "A message for each color of an LED",
+      "Three_Arguments": "A message for each LED, three arguments"
+     }
+    }
    },
    "starting_addr": {
     "default": 0,
@@ -13633,7 +13821,10 @@
      "Accurate"
     ],
     "title": "White Mode",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "What the white LEDs of an RGBW strip do."
+    }
    }
   },
   "required": [
@@ -13728,7 +13919,10 @@
      "Accurate"
     ],
     "title": "White Mode",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "What the white LEDs of an RGBW strip (SK6812) do. A WS2812B strip has none."
+    }
    }
   },
   "required": [

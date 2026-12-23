@@ -4745,7 +4745,7 @@ export interface components {
             universe?: number;
             /**
              * White mode
-             * @description White channel handling mode, if RGB leave as None. Commonly written as RGBW or RGBA
+             * @description What the white LEDs of an RGBW strip do.
              * @default None
              * @enum {string}
              */
@@ -5805,7 +5805,7 @@ export interface components {
             refresh_rate?: number;
             /**
              * Send type
-             * @description One_Argument -> <addr> [R, G, B]; Three_Arguments -> <addr> R G B; Three_Addresses -> <addr> R, <addr+1> G, <addr+2> B; All_To_One -> <addr> [[R, G, B], [R, G, B], [R, G, B]]
+             * @description How LedFx packs the colors into OSC messages.
              * @default One_Argument
              * @enum {string}
              */
@@ -5910,7 +5910,7 @@ export interface components {
             refresh_rate?: number;
             /**
              * White mode
-             * @description White channel handling mode, if RGB leave as None. Commonly written as RGBW or RGBA
+             * @description What the white LEDs of an RGBW strip do.
              * @default None
              * @enum {string}
              */
@@ -6009,7 +6009,7 @@ export interface components {
             spi_bus?: 0 | 1;
             /**
              * White mode
-             * @description None for an RGB strip (WS2812B). For an RGBW strip (SK6812), how its white LED is used: Zero leaves it off, Brighter adds it to the colors, Accurate replaces the white in them
+             * @description What the white LEDs of an RGBW strip (SK6812) do. A WS2812B strip has none.
              * @default None
              * @enum {string}
              */
@@ -6601,7 +6601,7 @@ export interface components {
             universe?: number;
             /**
              * White mode
-             * @description White channel handling mode, if RGB leave as None. Commonly written as RGBW or RGBA
+             * @description What the white LEDs of an RGBW strip do.
              * @enum {string}
              */
             white_mode?: "None" | "Zero" | "Brighter" | "Accurate";
@@ -7599,7 +7599,7 @@ export interface components {
             refresh_rate?: number;
             /**
              * Send type
-             * @description One_Argument -> <addr> [R, G, B]; Three_Arguments -> <addr> R G B; Three_Addresses -> <addr> R, <addr+1> G, <addr+2> B; All_To_One -> <addr> [[R, G, B], [R, G, B], [R, G, B]]
+             * @description How LedFx packs the colors into OSC messages.
              * @enum {string}
              */
             send_type?: "One_Argument" | "Three_Arguments" | "Three_Addresses" | "All_To_One";
@@ -7696,7 +7696,7 @@ export interface components {
             refresh_rate?: number;
             /**
              * White mode
-             * @description White channel handling mode, if RGB leave as None. Commonly written as RGBW or RGBA
+             * @description What the white LEDs of an RGBW strip do.
              * @enum {string}
              */
             white_mode?: "None" | "Zero" | "Brighter" | "Accurate";
@@ -7788,7 +7788,7 @@ export interface components {
             spi_bus?: 0 | 1;
             /**
              * White mode
-             * @description None for an RGB strip (WS2812B). For an RGBW strip (SK6812), how its white LED is used: Zero leaves it off, Brighter adds it to the colors, Accurate replaces the white in them
+             * @description What the white LEDs of an RGBW strip (SK6812) do. A WS2812B strip has none.
              * @enum {string}
              */
             white_mode?: "None" | "Zero" | "Brighter" | "Accurate";
@@ -9028,7 +9028,7 @@ export interface components {
             background_color?: string;
             /**
              * Background mode
-             * @description Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black.
+             * @description Where the background color shows. You see no change while it is black.
              * @enum {string}
              */
             background_mode?: "additive" | "overwrite";
@@ -9406,7 +9406,7 @@ export interface components {
             background_color?: string;
             /**
              * Background mode
-             * @description Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black.
+             * @description Where the background color shows. You see no change while it is black.
              * @enum {string}
              */
             background_mode?: "additive" | "overwrite";
@@ -9798,7 +9798,7 @@ export interface components {
             background_color?: string;
             /**
              * Background mode
-             * @description Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black.
+             * @description Where the background color shows. You see no change while it is black.
              * @enum {string}
              */
             background_mode?: "additive" | "overwrite";
@@ -10225,7 +10225,7 @@ export interface components {
             background_color?: string;
             /**
              * Background mode
-             * @description Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black.
+             * @description Where the background color shows. You see no change while it is black.
              * @enum {string}
              */
             background_mode?: "additive" | "overwrite";
@@ -10340,7 +10340,7 @@ export interface components {
             peak_percent?: number;
             /**
              * Power gradient
-             * @description Color bars by power level: various algorithms
+             * @description How each bar gets its color from the gradient.
              * @enum {string}
              */
             power_gradient?: "Off" | "Solid" | "Progressive" | "Stretch";
@@ -10650,7 +10650,7 @@ export interface components {
             background_color?: string;
             /**
              * Background mode
-             * @description Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black.
+             * @description Where the background color shows. You see no change while it is black.
              * @enum {string}
              */
             background_mode?: "additive" | "overwrite";
@@ -10763,7 +10763,7 @@ export interface components {
             background_color?: string;
             /**
              * Background mode
-             * @description Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black.
+             * @description Where the background color shows. You see no change while it is black.
              * @enum {string}
              */
             background_mode?: "additive" | "overwrite";
@@ -10838,7 +10838,7 @@ export interface components {
             background_color?: string;
             /**
              * Background mode
-             * @description Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black.
+             * @description Where the background color shows. You see no change while it is black.
              * @enum {string}
              */
             background_mode?: "additive" | "overwrite";
@@ -10945,7 +10945,7 @@ export interface components {
             background_color?: string;
             /**
              * Background mode
-             * @description Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black.
+             * @description Where the background color shows. You see no change while it is black.
              * @enum {string}
              */
             background_mode?: "additive" | "overwrite";
@@ -11006,7 +11006,7 @@ export interface components {
             mirror?: boolean;
             /**
              * Resize method
-             * @description What strategy to use when resizing GIF
+             * @description How the picture is fitted to the light. The slower ones look smoother.
              * @enum {string}
              */
             resize_method?: "Fastest" | "Fast" | "Slow" | "Slowest";
@@ -11301,7 +11301,7 @@ export interface components {
             background_color?: string;
             /**
              * Background mode
-             * @description Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black.
+             * @description Where the background color shows. You see no change while it is black.
              * @enum {string}
              */
             background_mode?: "additive" | "overwrite";
@@ -11417,7 +11417,7 @@ export interface components {
             background_color?: string;
             /**
              * Background mode
-             * @description Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black.
+             * @description Where the background color shows. You see no change while it is black.
              * @enum {string}
              */
             background_mode?: "additive" | "overwrite";
@@ -11523,7 +11523,7 @@ export interface components {
             ping_pong_skip?: boolean;
             /**
              * Resize method
-             * @description What strategy to use when resizing GIF
+             * @description How the picture is fitted to the light. The slower ones look smoother.
              * @enum {string}
              */
             resize_method?: "Fastest" | "Fast" | "Slow" | "Slowest";
@@ -12142,7 +12142,7 @@ export interface components {
             mirror?: boolean;
             /**
              * Mode
-             * @description Choose from different animations
+             * @description Where each new color comes in.
              * @enum {string}
              */
             mode?: "cascade" | "wipe";
@@ -12167,7 +12167,7 @@ export interface components {
             background_color?: string;
             /**
              * Background mode
-             * @description Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black.
+             * @description Where the background color shows. You see no change while it is black.
              * @enum {string}
              */
             background_mode?: "additive" | "overwrite";
@@ -12299,7 +12299,7 @@ export interface components {
             background_color?: string;
             /**
              * Background mode
-             * @description Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black.
+             * @description Where the background color shows. You see no change while it is black.
              * @enum {string}
              */
             background_mode?: "additive" | "overwrite";
@@ -12413,7 +12413,7 @@ export interface components {
             option_2?: boolean;
             /**
              * Resize method
-             * @description What aliasing strategy to use when manipulating text elements
+             * @description How the words are turned and sized. The slower ones look smoother.
              * @enum {string}
              */
             resize_method?: "Fastest" | "Fast" | "Slow";
@@ -12424,7 +12424,7 @@ export interface components {
             rotate?: number;
             /**
              * Scroll direction
-             * @description Which way Side Scroll moves the text
+             * @description Which way Side scroll moves the text.
              * @enum {string}
              */
             scroll_direction?: "Right to Left" | "Left to Right";
@@ -12451,7 +12451,7 @@ export interface components {
             text_color?: string;
             /**
              * Text effect
-             * @description Text effect to apply to configuration
+             * @description How the words move.
              * @enum {string}
              */
             text_effect?: "Side Scroll" | "Spokes" | "Carousel" | "Wave" | "Pulse" | "Fade";
@@ -12648,7 +12648,7 @@ export interface components {
             background_color?: string;
             /**
              * Background mode
-             * @description Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black.
+             * @description Where the background color shows. You see no change while it is black.
              * @enum {string}
              */
             background_mode?: "additive" | "overwrite";
@@ -12776,7 +12776,7 @@ export interface components {
             background_color?: string;
             /**
              * Background mode
-             * @description Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black.
+             * @description Where the background color shows. You see no change while it is black.
              * @enum {string}
              */
             background_mode?: "additive" | "overwrite";
@@ -12986,7 +12986,7 @@ export interface components {
             background_color?: string;
             /**
              * Background mode
-             * @description Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black.
+             * @description Where the background color shows. You see no change while it is black.
              * @enum {string}
              */
             background_mode?: "additive" | "overwrite";
@@ -13330,7 +13330,7 @@ export interface components {
             bass_strobe_decay_rate?: number;
             /**
              * Bass strobe trigger
-             * @description What fires the bass strobe. volume beat: a jump in the loudness of the lowest melbank bands; tempo beat: the beat tracker's beats, steady on the tempo; onset: any new note or hit; kick, snare, hi-hat: that drum's hits (on dense music the bassline also fires kick); kick (filtered): kick hits only, ignoring bass notes (about 33 ms later than kick)
+             * @description What sets off the flash of the whole light.
              * @enum {string}
              */
             bass_strobe_trigger?: "volume beat" | "tempo beat" | "onset" | "kick" | "kick (filtered)" | "snare" | "hi-hat";
@@ -13404,7 +13404,7 @@ export interface components {
             strobe_decay_rate?: number;
             /**
              * Strobe trigger
-             * @description What fires the percussive strobe. volume beat: a jump in the loudness of the lowest melbank bands; tempo beat: the beat tracker's beats, steady on the tempo; onset: any new note or hit; kick, snare, hi-hat: that drum's hits (on dense music the bassline also fires kick); kick (filtered): kick hits only, ignoring bass notes (about 33 ms later than kick)
+             * @description What sets off the small flashes.
              * @enum {string}
              */
             strobe_trigger?: "volume beat" | "tempo beat" | "onset" | "kick" | "kick (filtered)" | "snare" | "hi-hat";
@@ -14056,7 +14056,7 @@ export interface components {
             background_color?: string;
             /**
              * Background mode
-             * @description Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black.
+             * @description Where the background color shows. You see no change while it is black.
              * @enum {string}
              */
             background_mode?: "additive" | "overwrite";
@@ -14178,7 +14178,7 @@ export interface components {
             background_color?: string;
             /**
              * Background mode
-             * @description Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black.
+             * @description Where the background color shows. You see no change while it is black.
              * @enum {string}
              */
             background_mode?: "additive" | "overwrite";
@@ -14516,7 +14516,7 @@ export interface components {
             strobe_frequency?: "1/1 (.,. )" | "1/2 (.-. )" | "1/4 (.o. )" | "1/8 (◉◡◉ )" | "1/16 (◉﹏◉ )" | "1/32 (⊙▃⊙ )";
             /**
              * Strobe pattern
-             * @description When to fire (*) or skip (.) the strobe (Note that beat 1 is arbitrary)
+             * @description On which beats of four it flashes. LedFx can't hear which beat is the first of a bar, so try another if it is off.
              * @enum {string}
              */
             strobe_pattern?: "****" | "*.*." | ".*.*" | "*..." | "...*";
@@ -14546,7 +14546,7 @@ export interface components {
             background_color?: string;
             /**
              * Background mode
-             * @description Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black.
+             * @description Where the background color shows. You see no change while it is black.
              * @enum {string}
              */
             background_mode?: "additive" | "overwrite";
@@ -14650,7 +14650,7 @@ export interface components {
             option_2?: boolean;
             /**
              * Resize method
-             * @description What aliasing strategy to use when manipulating text elements
+             * @description How the words are turned and sized. The slower ones look smoother.
              * @enum {string}
              */
             resize_method?: "Fastest" | "Fast" | "Slow";
@@ -14661,7 +14661,7 @@ export interface components {
             rotate?: number;
             /**
              * Scroll direction
-             * @description Which way Side Scroll moves the text
+             * @description Which way Side scroll moves the text.
              * @enum {string}
              */
             scroll_direction?: "Right to Left" | "Left to Right";
@@ -14688,7 +14688,7 @@ export interface components {
             text_color?: string;
             /**
              * Text effect
-             * @description Text effect to apply to configuration
+             * @description How the words move.
              * @enum {string}
              */
             text_effect?: "Side Scroll" | "Spokes" | "Carousel" | "Wave" | "Pulse" | "Fade";
@@ -15009,7 +15009,7 @@ export interface components {
             background_color?: string;
             /**
              * Background mode
-             * @description Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black.
+             * @description Where the background color shows. You see no change while it is black.
              * @enum {string}
              */
             background_mode?: "additive" | "overwrite";
@@ -16729,8 +16729,16 @@ export interface components {
              * @description Settings to show only on request. Ignore a name the effect doesn't have.
              */
             advanced: string[];
-            /** Category */
+            /**
+             * Category
+             * @description The group it is in, in English, whatever language was asked for: group by this
+             */
             category: string;
+            /**
+             * Category name
+             * @description What people call that group
+             */
+            category_name: string;
             /**
              * Hidden
              * @description Settings not to show, even when advanced names them too. Ignore a name the effect doesn't have.

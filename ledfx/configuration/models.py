@@ -705,9 +705,20 @@ class VirtualConfig(LedFxModel):
             advanced=True,
         ),
     ] = Field(0.4, ge=0, le=5, description="Length of transition between effects")
-    transition_mode: Annotated[str, OneOf(_transition_modes), ADVANCED] = Field(
-        "Add", description="Type of transition between effects"
-    )
+    transition_mode: Annotated[
+        str,
+        OneOf(_transition_modes),
+        InForms(
+            choice_help={
+                "Dissolve": "LED by LED, in random order.",
+                "Push": "The old one moves out as the new one moves in.",
+                "Slide": "The new one covers the old one from one end.",
+                "Iris": "Opens from the middle.",
+                "None": "The new one is there at once.",
+            },
+            advanced=True,
+        ),
+    ] = Field("Add", description="Type of transition between effects")
     frequency_min: Annotated[
         CoercedInt,
         InForms(

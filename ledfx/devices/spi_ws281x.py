@@ -20,7 +20,7 @@ from numpy.typing import NDArray
 from pydantic import Field
 from typing_extensions import override
 
-from ledfx.configuration.fields import X_REQUIRED, OneOf, OutputSetting
+from ledfx.configuration.fields import X_REQUIRED, InForms, OneOf, OutputSetting
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.devices import LED_COUNT, Device
 from ledfx.devices.context import DeviceContext
@@ -196,7 +196,12 @@ class SPI_WS281X(Device[SpiStripOutput]):
             description="Order the strip takes its colors in, GRB for most strips. White always comes last",
         )
         white_mode: Annotated[
-            str, OneOf(WHITE_FUNCS_MAPPING.keys()), OutputSetting()
+            str,
+            OneOf(WHITE_FUNCS_MAPPING.keys()),
+            OutputSetting(),
+            InForms(
+                help="What the white LEDs of an RGBW strip (SK6812) do. A WS2812B strip has none."
+            ),
         ] = Field(
             "None",
             description="None for an RGB strip (WS2812B). For an RGBW strip (SK6812), how its white LED is used: Zero leaves it off, Brighter adds it to the colors, Accurate replaces the white in them",

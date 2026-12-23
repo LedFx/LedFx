@@ -42,6 +42,9 @@ if TYPE_CHECKING:
 # before the LedFx subprocess starts, so the live server checks too.
 os.environ["LEDFX_API_VALIDATE_RESPONSES"] = "1"
 
+# A folder that somebody tries a language with is not for the tests.
+os.environ.pop("LEDFX_TRANSLATIONS", None)
+
 # Nothing the tests do may reach another machine, or this one's audio devices.
 # LedFx processes that they start inherit the variable, and guard themselves
 # (guarded_ledfx.py).

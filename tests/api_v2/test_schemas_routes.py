@@ -57,6 +57,7 @@ from ledfx.configuration.fields import (
     in_forms,
 )
 from ledfx.configuration.jsonshape import as_dict, as_list
+from ledfx.configuration.labels import labels_for
 from ledfx.configuration.models import (
     HUB_SETTINGS,
     RESTART_FIELDS,
@@ -196,22 +197,30 @@ _IN_CORE = {
 }
 
 
-def _with_plain_titles(v1_schema: object) -> dict[str, object]:
-    """v1's schema, with v2's title for each setting that has none of its own."""
+def _in_plain_words(v1_schema: object) -> dict[str, object]:
+    """v1's schema, with v2's title and labels for each setting that has none of its
+    own."""
     schema = dict(as_dict(v1_schema))
     if "properties" in schema:
         schema["properties"] = {
-            name: {**as_dict(setting), "title": plain_title(name)}
-            if as_dict(setting).get("title") == generate_title(name)
-            else setting
+            name: _setting_in_plain_words(name, as_dict(setting))
             for name, setting in as_dict(schema["properties"]).items()
         }
     return schema
 
 
+def _setting_in_plain_words(name: str, setting: dict[str, object]) -> dict[str, object]:
+    words: dict[str, object] = {}
+    if setting.get("title") == generate_title(name):
+        words["title"] = plain_title(name)
+    if labels := labels_for(name, as_list(setting.get("enum"))):
+        words[X_LABELS] = labels
+    return {**setting, **words}
+
+
 def _as_v2_says(v1_schema: object, model: type[BaseModel]) -> dict[str, object]:
     """v1's schema, with what InForms says for v2."""
-    schema = _with_plain_titles(v1_schema)
+    schema = _in_plain_words(v1_schema)
     settings = dict(as_dict(schema["properties"]))
     for name, shown in in_forms(model).items():
         if name not in settings:
@@ -232,7 +241,7 @@ def _as_v2_says(v1_schema: object, model: type[BaseModel]) -> dict[str, object]:
         schema["$defs"] = {
             name: _as_v2_says(part, _IN_CORE[name])
             if name in _IN_CORE
-            else _with_plain_titles(part)
+            else _in_plain_words(part)
             for name, part in as_dict(schema["$defs"]).items()
         }
     return schema
@@ -503,6 +512,7 @@ async def test_an_effect_says_what_its_form_shows(v2_client: Client) -> None:
         "and follows the music only as they do.",
         "search_words": ["mask", "overlay", "layers", "combine"],
         "category": "Matrix",
+        "category_name": "Matrix",
         "uses_melbank_range": False,
         "uses_rows": True,
         "advanced": ["diag"],
@@ -630,6 +640,36 @@ def _choices(setting: dict[str, object]) -> set[object]:
     if "discriminator" in setting:
         return set(as_dict(as_dict(setting["discriminator"])["mapping"]))
     return set(as_list(setting["enum"]))
+
+
+# Their values are names already: of colors in an order, of fonts, of algorithms that
+# the help names too, and in the whole config the type of a bridge.
+NAMES = {"color_order", "rgb_order", "font", "pitch_method", "type"}
+
+
+async def test_every_choice_has_labels(v2_client: Client) -> None:
+    bare: set[str] = set()
+    for item in await _get(v2_client, SCHEMAS):
+        schema = as_dict(item["schema"])
+        for part in (schema, *as_dict(schema.get("$defs")).values()):
+            for name, setting in as_dict(as_dict(part).get("properties")).items():
+                values = as_list(as_dict(setting).get("enum"))
+                if not any(isinstance(value, str) for value in values):
+                    continue
+                labels = as_dict(as_dict(setting).get(X_LABELS))
+                if not labels:
+                    bare.add(name)
+                assert len(set(map(str, labels.values()))) == len(labels), name
+    assert bare == NAMES
+
+
+def test_a_choice_of_an_extension_keeps_its_own_values() -> None:
+    assert labels_for("mode", ["wipe", "bounce"]) == {
+        "wipe": "Wipe",
+        "bounce": "Back and forth",
+    }
+    assert labels_for("mode", ["wipe", "explode"]) is None
+    assert labels_for("no_such_setting", ["a"]) is None
 
 
 async def test_the_labels_of_a_choice_name_each_value(v2_client: Client) -> None:

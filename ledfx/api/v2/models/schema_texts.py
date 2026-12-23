@@ -27,10 +27,18 @@ def with_texts(schema: SettingsSchema, say: Say) -> SettingsSchema:
     of effects, devices, integrations and servers are the same in every language."""
     of_type = f"{schema.kind}_{schema.type}"
     texts = [*_OWN_TEXTS, *(["name"] if schema.kind == "now_playing" else [])]
-    form = {"json_schema": _form_with_texts(schema, of_type, say)}
+    form: dict[str, object] = {"json_schema": _form_with_texts(schema, of_type, say)}
+    if schema.kind == "effect":
+        form["category_name"] = category_name(schema.category, say)
     if not schema.origin.is_ledfx:
         return schema.model_copy(update=form)
     return schema.model_copy(update={**_own_texts(schema, of_type, texts, say), **form})
+
+
+def category_name(category: str, say: Say) -> str:
+    """Also for an extension's effect in one of LedFx's groups, so that each group has
+    one name. A group that only an extension has stays as it is."""
+    return say((_key("category", category),), category)
 
 
 def _form_with_texts(
@@ -157,10 +165,18 @@ def _setting(name: str, setting: object, within: tuple[str, ...], say: Say) -> o
     for keyword, what in _OF_A_CHOICE.items():
         if isinstance(texts := said.get(keyword), Mapping):
             said[keyword] = {
-                value: say(keys(f"{what}_{value}"), str(text))
+                value: say(keys(f"{what}_{_in_key(value)}"), str(text))
                 for value, text in texts.items()
             }
     return said
+
+
+def _in_key(value: str) -> str:
+    """The value of a choice, for a key. One without any letter or digit, such as the
+    strobe's "*.*.", as the codes of its characters."""
+    if re.search("[a-z0-9]", value.lower()):
+        return value
+    return "_".join(f"{ord(character):x}" for character in value)
 
 
 def _key(*parts: str) -> str:

@@ -35,9 +35,12 @@ class Twod(AudioReactiveEffect):
         background_mode: Annotated[
             Literal["additive", "overwrite"],
             InForms(
-                help="Additive mixes the background color into the whole picture. "
-                "Overwrite shows it only where the effect draws nothing. You see no "
-                "change while that color is black."
+                help="Where the background color shows. You see no change while it is "
+                "black.",
+                choice_help={
+                    "additive": "Mixed into the whole picture.",
+                    "overwrite": "Only where the effect draws nothing.",
+                },
             ),
         ] = Field("additive")
 

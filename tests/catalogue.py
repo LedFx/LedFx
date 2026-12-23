@@ -18,6 +18,7 @@ from ledfx.api.v2.core.registry import load_plugin_registries
 from ledfx.api.v2.models.effect_definitions import EffectRecipe
 from ledfx.api.v2.models.effect_node_types import effect_node_types
 from ledfx.api.v2.models.schema_texts import (
+    category_name,
     node_types_with_texts,
     recipe_with_texts,
     with_texts,
@@ -25,6 +26,7 @@ from ledfx.api.v2.models.schema_texts import (
 from ledfx.api.v2.models.schemas import all_schemas
 from ledfx.color import LEDFX_COLORS
 from ledfx.effect_builder.recipes import RECIPES
+from ledfx.effect_builder.saved_type import SavedEffect
 from ledfx.effects import EffectRegistry
 from ledfx.translations import ENGLISH, LANGUAGE_NAME
 from tests.test_utilities.sentence_scan import custom_errors, keyed_sentences, sources
@@ -114,6 +116,7 @@ def _in_schemas() -> dict[str, str]:
     load_plugin_registries()
     for schema in all_schemas(EffectRegistry(None)):
         with_texts(schema, note)
+    category_name(SavedEffect.CATEGORY, note)  # nobody has saved one here
     node_types_with_texts(effect_node_types(), note)
     for recipe in RECIPES:
         recipe_with_texts(EffectRecipe.of(recipe), note)

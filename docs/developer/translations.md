@@ -27,7 +27,8 @@ same text, and share the key. Where some types have another one, theirs has the 
 its key: `schemas_effect_soap2d_speed_help`.
 
 The names of effects, devices and integrations, and of the presets that come with LedFx,
-are the same in every language, so that guides fit. They are not in the catalogue.
+are the same in every language, so that guides fit. They are not in the catalogue. The
+groups of effects are, as `schemas_category_matrix`.
 
 What a person or an extension wrote is never translated, even if LedFx has a setting of
 the same name with the same text. A setting that an extension takes over from one of
