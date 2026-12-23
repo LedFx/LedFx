@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Annotated, Literal, Self
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
+from ledfx.api.v2.core.message import WHICH_SENTENCE, MessageKey, message_key
 from ledfx.api.websocket import ClientType, WebsocketConnection
 from ledfx.client_log import MAX_LINE_LENGTH
 from ledfx.consts import PROJECT_VERSION
@@ -141,6 +142,9 @@ class SystemInfo(BaseModel):
         str | None,
         Field(description="Why LedFx is in safe mode, or null when it is not"),
     ]
+    config_error_message: Annotated[
+        MessageKey | None, Field(description=WHICH_SENTENCE.format("config_error"))
+    ]
     restart_required: Annotated[
         bool, Field(description="Whether a changed setting waits for a restart")
     ]
@@ -154,6 +158,7 @@ class SystemInfo(BaseModel):
     @classmethod
     def of(cls, ledfx: "LedFxCore", platform: str) -> Self:
         silence_scene = ledfx.silence_scene
+        safe_mode_reason = ledfx.settings.safe_mode_reason
         return cls(
             name="LedFx Controller",
             version=PROJECT_VERSION,
@@ -168,7 +173,8 @@ class SystemInfo(BaseModel):
             container=runs_in_container(),
             url=ledfx.http.base_url,
             hosts=ledfx.hosts,
-            config_error=ledfx.settings.safe_mode_reason,
+            config_error=None if safe_mode_reason is None else str(safe_mode_reason),
+            config_error_message=message_key(safe_mode_reason),
             restart_required=ledfx.settings.restart_required,
             lights_off=ledfx.devices.lights_off,
             sending_paused=ledfx.virtuals.paused,

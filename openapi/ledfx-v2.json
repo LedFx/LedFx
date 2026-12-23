@@ -529,6 +529,17 @@
             "title": "Inputs",
             "type": "array"
           },
+          "message": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MessageKey"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Which sentence reason is, for a client in another language. Null when there is none, or when it has no key yet: show the English"
+          },
           "reason": {
             "anyOf": [
               {
@@ -556,7 +567,8 @@
           "chosen_id",
           "active_id",
           "state",
-          "reason"
+          "reason",
+          "message"
         ],
         "title": "AudioDevices",
         "type": "object"
@@ -7403,6 +7415,17 @@
             "title": "Id",
             "type": "string"
           },
+          "message": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MessageKey"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Which sentence reason is, for a client in another language. Null when there is none, or when it has no key yet: show the English"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -7423,7 +7446,8 @@
           "type",
           "available",
           "hub_id",
-          "reason"
+          "reason",
+          "message"
         ],
         "title": "DeviceNotLoaded",
         "type": "object"
@@ -8299,6 +8323,17 @@
             "title": "Loc",
             "type": "array"
           },
+          "message": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MessageKey"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Which sentence msg is, for a client in another language. Null when there is none, or when it has no key yet: show the English"
+          },
           "msg": {
             "title": "Msg",
             "type": "string"
@@ -8319,7 +8354,8 @@
         "required": [
           "node",
           "loc",
-          "msg"
+          "msg",
+          "message"
         ],
         "title": "DraftProblem",
         "type": "object"
@@ -25759,6 +25795,17 @@
             "title": "Items",
             "type": "array"
           },
+          "message": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MessageKey"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Which sentence reason is, for a client in another language. Null when there is none, or when it has no key yet: show the English"
+          },
           "reason": {
             "anyOf": [
               {
@@ -25792,6 +25839,7 @@
         "required": [
           "state",
           "reason",
+          "message",
           "searching",
           "items"
         ],
@@ -28958,6 +29006,43 @@
           }
         },
         "title": "MelbanksSettingsUpdate",
+        "type": "object"
+      },
+      "MessageKey": {
+        "description": "Which sentence for people it is, and the values in it. A client that\nspeaks another language than English looks the key up in its own texts. For a\nkey that it doesn't know, it shows the English.",
+        "properties": {
+          "key": {
+            "description": "Always the same for the same sentence, whatever its wording. A later LedFx can add keys",
+            "title": "Key",
+            "type": "string"
+          },
+          "params": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "boolean"
+                }
+              ]
+            },
+            "description": "The values in the sentence by name, such as a light's name or a limit",
+            "title": "Params",
+            "type": "object"
+          }
+        },
+        "required": [
+          "key",
+          "params"
+        ],
+        "title": "MessageKey",
         "type": "object"
       },
       "MigrationReport": {
@@ -33473,6 +33558,7 @@
       "Problem": {
         "properties": {
           "detail": {
+            "description": "What went wrong, for people, in English. Its wording can change",
             "title": "Detail",
             "type": "string"
           },
@@ -33506,6 +33592,18 @@
           "instance": {
             "title": "Instance",
             "type": "string"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MessageKey"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Which sentence detail is. Missing when it has no key yet"
           },
           "status": {
             "title": "Status",
@@ -33547,10 +33645,33 @@
             "type": "array"
           },
           "msg": {
+            "description": "What is wrong, for people, in English. Its wording can change",
             "title": "Msg",
             "type": "string"
           },
+          "params": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "boolean"
+                }
+              ]
+            },
+            "description": "The values in msg by name, such as the limit",
+            "title": "Params",
+            "type": "object"
+          },
           "type": {
+            "description": "What is wrong, for programs. A later LedFx can add types",
             "title": "Type",
             "type": "string"
           }
@@ -36054,6 +36175,17 @@
             "description": "Why LedFx is in safe mode, or null when it is not",
             "title": "Config Error"
           },
+          "config_error_message": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MessageKey"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Which sentence config_error is, for a client in another language. Null when there is none, or when it has no key yet: show the English"
+          },
           "container": {
             "description": "Whether LedFx runs in Docker, Podman or Kubernetes",
             "title": "Container",
@@ -36164,6 +36296,7 @@
           "url",
           "hosts",
           "config_error",
+          "config_error_message",
           "restart_required",
           "lights_off",
           "sending_paused",
@@ -36597,6 +36730,17 @@
             ],
             "description": "What kind of trouble it is. An integration always has one. For a device it is hub or null"
           },
+          "message": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MessageKey"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Which sentence reason is, for a client in another language. Null when there is none, or when it has no key yet: show the English"
+          },
           "reason": {
             "description": "A sentence for people, in English. Show it as it is: the wording can change.",
             "title": "Reason",
@@ -36612,6 +36756,7 @@
         "required": [
           "code",
           "reason",
+          "message",
           "since"
         ],
         "title": "Trouble",
@@ -38060,6 +38205,17 @@
       "VirtualNotSet": {
         "description": "A virtual that an action could not set, and why.",
         "properties": {
+          "message": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MessageKey"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Which sentence reason is, for a client in another language. Null when there is none, or when it has no key yet: show the English"
+          },
           "reason": {
             "title": "Reason",
             "type": "string"
@@ -38071,7 +38227,8 @@
         },
         "required": [
           "virtual_id",
-          "reason"
+          "reason",
+          "message"
         ],
         "title": "VirtualNotSet",
         "type": "object"

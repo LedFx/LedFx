@@ -101,7 +101,12 @@ async def test_a_blank_name_is_refused_in_a_sentence(
     assert status == 422
     assert str(problem["detail"]).endswith(" needs a name"), problem
     assert problem["errors"] == [
-        {"loc": named.loc, "msg": problem["detail"], "type": "validation"}
+        {
+            "loc": named.loc,
+            "msg": problem["detail"],
+            "type": "validation",
+            "params": {},
+        }
     ]
     assert core_of(v2_client).config.model_dump() == before
 
@@ -134,6 +139,7 @@ async def test_a_control_character_is_refused(
             "loc": named.loc,
             "msg": "A name can't have a line break, a tab or another control character",
             "type": "control_character",
+            "params": {},
         }
     ]
 

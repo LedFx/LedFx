@@ -13,6 +13,8 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Literal
 
+from ledfx.messages import Told
+
 WEB_AUDIO = "WEB AUDIO"
 SENDSPIN = "SENDSPIN"
 SNAPCAST = "SNAPCAST"
@@ -71,7 +73,7 @@ class InputStatus:
     chosen_id: str | None
     active_id: str | None
     state: InputState
-    reason: str | None
+    reason: Told | None
 
 
 def split_name(full_name: str) -> tuple[str, str]:

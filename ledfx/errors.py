@@ -3,6 +3,8 @@
 from functools import partial
 from typing import TYPE_CHECKING, ClassVar
 
+from ledfx.messages import Message, Sentence, Told, message_in
+
 if TYPE_CHECKING:
     from pydantic import ValidationError
     from pydantic_core import ErrorDetails
@@ -35,7 +37,10 @@ class LedFxError(Exception):
     detail is for people, and what v2 answers: it calls a thing by its name.
     str() is what v1 answers and the log shows. with_ids is that text, where
     it is another one than detail: it calls things by their ids, and a light a
-    virtual."""
+    virtual.
+
+    message is detail with its key and values, for clients in other languages.
+    None for a sentence that has no key yet."""
 
     status: ClassVar[int] = 500
     problem: ClassVar[str] = "internal"
@@ -43,14 +48,75 @@ class LedFxError(Exception):
 
     def __init__(
         self,
-        detail: str,
+        detail: Told,
         *,
         loc: tuple[str | int, ...] = (),
         with_ids: str | None = None,
     ) -> None:
-        super().__init__(detail if with_ids is None else with_ids)
-        self.detail = detail
+        super().__init__(str(detail) if with_ids is None else with_ids)
+        self.detail = str(detail)
+        self.message: Message | None = message_in(detail)
         self.loc = loc
+
+    @property
+    def told(self) -> Told:
+        """What to tell people: with its key, if it has one."""
+        return self.message or self.detail
+
+
+# By the kind that NotFound is raised with.
+_NOT_FOUND = {
+    "Asset": Sentence("picture_not_found", "Picture '{id}' not found"),
+    "Built-in asset": Sentence(
+        "builtin_picture_not_found", "Built-in picture '{id}' not found"
+    ),
+    "Device": Sentence("device_not_found", "Device '{id}' not found"),
+    "Draft": Sentence("draft_not_found", "Draft '{id}' not found"),
+    "Effect": Sentence("effect_not_found", "Effect '{id}' not found"),
+    "Effect type": Sentence("effect_type_not_found", "Effect type '{id}' not found"),
+    "Found device": Sentence("found_device_not_found", "Found device '{id}' not found"),
+    "Hub": Sentence("hub_not_found", "Bridge or server '{id}' not found"),
+    "Integration": Sentence("integration_not_found", "Integration '{id}' not found"),
+    "Integration type": Sentence(
+        "integration_type_not_found", "Integration type '{id}' not found"
+    ),
+    "Job": Sentence("job_not_found", "Job '{id}' not found"),
+    "Listener": Sentence("qlc_listener_not_found", "Listener '{id}' not found"),
+    "Mapping": Sentence("dmx_mapping_not_found", "Mapping '{id}' not found"),
+    "Playlist": Sentence("playlist_not_found", "Playlist '{id}' not found"),
+    "Preset": Sentence("preset_not_found", "Preset '{id}' not found"),
+    "Scene": Sentence("scene_not_found", "Scene '{id}' not found"),
+    "Schema": Sentence("schema_not_found", "Schema '{id}' not found"),
+    "Sendspin server": Sentence(
+        "sendspin_server_not_found", "Sendspin server '{id}' not found"
+    ),
+    "Snapcast server": Sentence(
+        "snapcast_server_not_found", "Snapcast server '{id}' not found"
+    ),
+    "Trigger": Sentence("spotify_trigger_not_found", "Trigger '{id}' not found"),
+    "Venue": Sentence("pads_not_found", "Set of pads '{id}' not found"),
+    "Virtual": Sentence("light_not_found", "Light '{id}' not found"),
+    "color": Sentence("color_not_found", "color '{id}' not found"),
+    "gradient": Sentence("gradient_not_found", "gradient '{id}' not found"),
+}
+# By the kind that UnknownId is raised with.
+_UNKNOWN_ID = {
+    "audio input": Sentence(
+        "audio_input_id_unknown", "No audio input has the id '{id}'"
+    ),
+    "color": Sentence("color_id_unknown", "No color has the id '{id}'"),
+    "device": Sentence("device_id_unknown", "No device has the id '{id}'"),
+    "gradient": Sentence("gradient_id_unknown", "No gradient has the id '{id}'"),
+    "scene": Sentence("scene_id_unknown", "No scene has the id '{id}'"),
+    "venue": Sentence("pads_id_unknown", "No set of pads has the id '{id}'"),
+    "virtual": Sentence("light_id_unknown", "No light has the id '{id}'"),
+}
+
+
+def _with_key(sentences: dict[str, Sentence], kind: str, id: object, said: str) -> Told:
+    """The sentence for this kind, or said for a kind that has none."""
+    sentence = sentences.get(kind)
+    return said if sentence is None else sentence(id=str(id))
 
 
 class NotFound(LedFxError):
@@ -69,10 +135,18 @@ class NotFound(LedFxError):
             missing = f"s not found: {names}"
         else:
             missing = f" '{id}' not found"
-        super().__init__(for_people(kind) + missing, with_ids=kind + missing)
+        detail = for_people(kind) + missing
+        super().__init__(
+            detail if more else _with_key(_NOT_FOUND, kind, id, detail),
+            with_ids=kind + missing,
+        )
         self.kind = kind
         self.id = id
         self.ids = (id, *more)
+
+    def one_by_one(self) -> "list[NotFound]":
+        """Each of several that are missing."""
+        return [NotFound(self.kind, id) for id in self.ids]
 
     def __reduce__(self):
         return type(self), (self.kind, *self.ids)
@@ -90,7 +164,7 @@ class InUse(Conflict):
 
     def __init__(
         self,
-        detail: str,
+        detail: Told,
         kind: str,
         holder_id: str,
         *,
@@ -103,7 +177,7 @@ class InUse(Conflict):
 
     def __reduce__(self) -> tuple[object, ...]:
         again = partial(type(self), with_ids=str(self))
-        return again, (self.detail, self.kind, self.holder_id), self.__dict__
+        return again, (self.told, self.kind, self.holder_id), self.__dict__
 
 
 class Invalid(LedFxError):
@@ -126,7 +200,7 @@ class UnknownId(Invalid, ValueError):
     ) -> None:
         missing = f"has the id {id!r}"
         super().__init__(
-            f"No {for_people(kind)} {missing}",
+            _with_key(_UNKNOWN_ID, kind, id, f"No {for_people(kind)} {missing}"),
             loc=loc,
             with_ids=f"No {kind} {missing}" if with_ids is None else with_ids,
         )
@@ -138,13 +212,18 @@ class UnknownId(Invalid, ValueError):
         return again, (self.kind, self.id), self.__dict__
 
 
-def reason_for_people(problem: "ErrorDetails") -> str:
-    """What one of pydantic's errors says, without the "Value error, " that
-    pydantic puts before the text of a validator."""
+def told_by(problem: "ErrorDetails") -> Told:
+    """What one of pydantic's errors tells people, without the "Value error, "
+    that pydantic puts before the text of a validator."""
     raised = problem.get("ctx", {}).get("error")
     if isinstance(raised, LedFxError):
-        return raised.detail
+        return raised.told
     return str(raised) if isinstance(raised, ValueError) else problem["msg"]
+
+
+def reason_for_people(problem: "ErrorDetails") -> str:
+    """told_by, in English."""
+    return str(told_by(problem))
 
 
 class Unavailable(LedFxError):
@@ -152,7 +231,7 @@ class Unavailable(LedFxError):
     problem: ClassVar[str] = "unavailable"
     title: ClassVar[str] = "Unavailable"
 
-    def __init__(self, feature: str, reason: str | None = None) -> None:
+    def __init__(self, feature: str, reason: Told | None = None) -> None:
         detail = f"{feature} is not available"
         super().__init__(detail if reason is None else f"{detail}: {reason}")
         self.feature = feature
@@ -191,7 +270,7 @@ class RefusedConfig(Invalid, ValueError):
 
     def __init__(
         self,
-        detail: str,
+        detail: Told,
         *,
         setting: str | None = None,
         bad_answer: "ValidationError | None" = None,
@@ -211,7 +290,7 @@ class SafeMode(LedFxError):
     problem: ClassVar[str] = "safe-mode"
     title: ClassVar[str] = "Safe mode"
 
-    def __init__(self, reason: str) -> None:
+    def __init__(self, reason: Told) -> None:
         super().__init__(f"Config changes are disabled in safe mode: {reason}")
         self.reason = reason
 

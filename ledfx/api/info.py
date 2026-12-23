@@ -38,6 +38,7 @@ class InfoEndpoint(RestEndpoint):
             web.Response: The response containing the controller information.
         """
         silence_scene = getattr(self._ledfx, "silence_scene", None)
+        config_error = self._ledfx.config_store.error
         response = {
             "url": self._ledfx.http.base_url,
             "name": "LedFx Controller",
@@ -45,7 +46,7 @@ class InfoEndpoint(RestEndpoint):
             "github_sha": os.getenv("GITHUB_SHA", "unknown"),
             "is_release": os.getenv("IS_RELEASE", "false").lower(),
             "developer_mode": self._ledfx.config.dev_mode,
-            "config_error": self._ledfx.config_store.error,
+            "config_error": None if config_error is None else str(config_error),
             "migration_report": _about(self._ledfx.migration_reports.newest()),
             "features": {
                 "sendspin": SENDSPIN_AVAILABLE,

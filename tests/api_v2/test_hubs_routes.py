@@ -656,6 +656,7 @@ async def test_the_devices_of_a_hub_in_trouble_point_to_it(
         assert device["trouble"] == {
             "code": "hub",
             "reason": 'Its bridge "Upstairs" can\'t be used now',
+            "message": None,
             "since": of_hub["since"],
         }
     device = await answer_of(v2_client, f"{DEVICES}/{BOARD}")

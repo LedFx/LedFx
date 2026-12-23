@@ -117,6 +117,7 @@ async def test_the_inputs_with_nothing_chosen(
         "active_id": None,
         "state": "idle",
         "reason": None,
+        "message": None,
     }
 
 

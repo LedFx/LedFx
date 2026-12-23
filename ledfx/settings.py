@@ -38,6 +38,7 @@ from ledfx.left_out_secrets import (
     put_back_secrets,
 )
 from ledfx.loop_thread import assert_loop_thread
+from ledfx.messages import Told
 from ledfx.power import RESTART_EXIT_CODE
 
 if TYPE_CHECKING:
@@ -124,7 +125,7 @@ class Settings:
         return self._ledfx.config
 
     @property
-    def safe_mode_reason(self) -> str | None:
+    def safe_mode_reason(self) -> Told | None:
         """Why LedFx runs in safe mode, or None when it doesn't."""
         return self._ledfx.config_store.error
 

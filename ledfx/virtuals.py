@@ -90,6 +90,7 @@ from ledfx.events import (
 from ledfx.ids import IdKind, is_id, new_id
 from ledfx.keep_sending import Repeater
 from ledfx.loop_thread import assert_loop_thread, call_on_loop
+from ledfx.messages import Told
 from ledfx.names import (
     NAME_IN_BODY,
     NAME_IN_CONFIG,
@@ -273,7 +274,7 @@ def segment_problem(
     except NotFound:
         return UnknownId("device", device_id, loc=device_loc, with_ids=v1_text)
     except Conflict as not_loaded:
-        return Invalid(not_loaded.detail, loc=device_loc, with_ids=v1_text)
+        return Invalid(not_loaded.told, loc=device_loc, with_ids=v1_text)
     problem = pixel_range_problem(device.pixel_count, start, end)
     if problem is None:
         return None
@@ -4761,7 +4762,7 @@ class VirtualManager:
 
     def copy_effect(
         self, virtual_id: VirtualIdStr, targets: Sequence[VirtualIdStr]
-    ) -> dict[str, str]:
+    ) -> dict[str, Told]:
         """Start the source's effect, with its settings, on each target.
         Answers why, by id, for each target that refused it; the others run it.
 
@@ -4775,7 +4776,7 @@ class VirtualManager:
         self.ensure_known(targets)
         if source is None:
             raise _runs_nothing(virtual)
-        not_set: dict[str, str] = {}
+        not_set: dict[str, Told] = {}
         target_ids = list(dict.fromkeys(targets))  # a repeated target once
         for target_id in target_ids:
             try:
@@ -4789,7 +4790,7 @@ class VirtualManager:
                     self.log_name(target_id),
                     err,
                 )
-                not_set[target_id] = err.detail
+                not_set[target_id] = err.told
         if len(not_set) < len(target_ids):
             self._ledfx.config_store.request_save()
         return not_set

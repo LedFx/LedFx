@@ -21,7 +21,8 @@ test('names what lists an input for people', () => {
 		chosen_id: 'b',
 		active_id: null,
 		state: 'idle',
-		reason: null
+		reason: null,
+		message: null
 	});
 	expect(inputs.map(({ system }) => system)).toEqual(['ALSA', 'Sendspin', 'Snapcast', 'Browser']);
 	expect(chosen?.name).toBe('kitchen');

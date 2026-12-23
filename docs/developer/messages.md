@@ -1,0 +1,81 @@
+# Sentences for people
+
+LedFx tells people things: why it refused a request, why a device is offline, what
+is wrong with a setting. It says them in English. Beside the English, API v2 answers
+a key, which says which sentence it is, and the values in it. A client that speaks
+another language looks the key up in its own texts, and shows the English when it
+doesn't know the key.
+
+## Writing one
+
+Write the sentence where it is needed, as a `Message`:
+
+```python
+from ledfx.messages import Message
+
+raise Conflict(Message("light_not_active", '"{name}" is not active', name=virtual.name))
+```
+
+- The first argument is the key, the second the English. Both stand there as they
+  are, never as a variable or an f-string: tests and tools read them in the code.
+- What changes from time to time is a value: `{name}` in the English, and
+  `name=…` after it. A value is a text, a number or true or false.
+- `Message` works wherever LedFx takes a sentence: in the errors of
+  `ledfx/errors.py`, in a `Trouble`, as `told=` of an output's error, and
+  wherever a parameter, a field or a result has the type `Told`. Give a new one
+  that type too.
+- To pass on what another error said, take its `told`, not its `detail` or
+  `str()`: these have the English only.
+- A sentence that is said in several places is a `Sentence`, written once and
+  called with its values. `NotFound` and `UnknownId` have theirs in
+  `ledfx/errors.py`, by kind: a new kind needs a line there.
+
+The API v1 answers and the log have the English, as before.
+
+## Choosing a key
+
+A key is for ever: translations and other programs hold on to it. The wording of the
+English can change, the key can't.
+
+1. **First what it is about, then what is wrong with it:** `light_not_active`,
+   `device_not_found`, `name_in_use`, `port_out_of_range`. In lower case, with
+   `_` between the words, and at least two of them.
+2. **In the words that people see.** It is a `light`, not a virtual, `pads`, not a
+   venue, and a `picture`, not an asset. No names of classes, files, functions or
+   HTTP statuses: these can change.
+3. **What happened, not where.** Not the page or the request it came from, so that
+   the same sentence can be used elsewhere.
+4. **One key for one sentence.** The same sentence in two places has one key. Two
+   sentences never share one, also when they are about the same trouble.
+5. If the sentence says what to do about it, the key still names what is wrong:
+   `serial_port_not_opened`, not `plug_in_device`.
+6. If the meaning changes, it is a new sentence with a new key. If only the wording
+   changes, the key stays.
+
+## Thinking of the translator
+
+A translator sees the key, the English and the names of the values, and nothing else.
+
+- **Write whole sentences.** Never glue one from pieces, and never pass a piece of
+  English as a value, such as an article, a verb or "device" for `{kind}`: the
+  words around it depend on it in other languages. Write a sentence for each case.
+  The name of a setting as programs write it, such as `ip_address`, can be a value:
+  it is the same in every language.
+- **Name a value by what it is:** `{name}`, `{address}`, `{limit}`, `{count}`,
+  not `{x}` or `{value1}`.
+- **Give a number as a number,** not as text, and without its unit. Clients write
+  it in their own way, and choose between "1 pixel" and "2 pixels".
+- **Values never hold an exception's own text,** which can have a password or a
+  token in it. Nobody can translate it either. An address that somebody typed goes
+  through `url_for_log`, which leaves out a login.
+
+## What holds it
+
+`tests/test_messages.py` checks the keys and the values. It also counts the
+sentences that have no key yet, by file, in `tests/plain_sentences_allowlist.txt`.
+The counts may only go down: a new sentence without a key fails the test. After giving
+some a key, make the list again:
+
+```shell
+uv run python -m tests.test_messages > tests/plain_sentences_allowlist.txt
+```

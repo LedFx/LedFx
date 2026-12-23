@@ -5,6 +5,7 @@ from typing import Annotated, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from ledfx.api.v2.core.message import WHICH_SENTENCE, MessageKey, message_key
 from ledfx.api.v2.models.effect_definitions import DescriptionDocument, MissingPictures
 from ledfx.api.v2.models.ids import SavedEffectIdParam, VirtualIdParam
 from ledfx.api.v2.models.names import Name
@@ -34,6 +35,7 @@ class DraftProblem(BaseModel):
         description="Where that is, as an error of a refused definition has it"
     )
     msg: str
+    message: MessageKey | None = Field(description=WHICH_SENTENCE.format("msg"))
 
 
 class EffectDraft(BaseModel):
@@ -85,6 +87,7 @@ class EffectDraft(BaseModel):
                 node=failure.node_id,
                 loc=["body", *loc_of_node(draft.description, failure.node_id)],
                 msg=failure.error,
+                message=message_key(failure.error),
             )
             if failure is not None
             else None,

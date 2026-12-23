@@ -24,6 +24,26 @@ in the other pages of this section. v1 keeps working, and new work goes into v2.
   in the path, or for `save-preset` of the type that the virtual runs. When a
   preset uses a colour or a gradient, that entry's `GET …/usage` has its type.
 
+## Texts for people
+
+Problems, troubles and other reasons have a sentence for people, in `detail`, `msg`
+or `reason`.
+
+- It is in English unless you ask for another language. Its wording can change in any
+  release, so show it, and never compare it or take values out of it.
+- For a program, `type` of a problem and of each entry in `errors` says what is wrong,
+  and `code` of a trouble what kind it is. These stay the same. A later release can
+  add new ones, so treat one that you don't know as an error in general.
+- Beside the sentence, `message` says which one it is, and has the values in it:
+  `{"key": "light_not_found", "params": {"id": "vrt_7k2m9x4qwe"}}`. A client in another
+  language looks the key up in its own texts. A key always means the same sentence,
+  and a later release can add keys. Where `message` is null or missing, or its key is
+  one that you don't know, show the English.
+- An entry in `errors` has the values in `params`, such as the limit:
+  `{"type": "less_than_equal", "params": {"le": 10}}`. If LedFx itself refused the
+  value, its `type` is the key of the sentence.
+- The names that people gave their lights and scenes are never translated.
+
 ## Using v2
 
 Every v2 path starts with `/api/v2`. LedFx makes the id of what it stores: a

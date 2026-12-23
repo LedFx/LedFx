@@ -25,6 +25,7 @@ from ledfx.events import (
 )
 from ledfx.ids import IdKind, new_id
 from ledfx.loop_thread import assert_loop_thread
+from ledfx.messages import Told
 from ledfx.names import (
     NAME_IN_BODY,
     ensure_unique_name,
@@ -380,7 +381,7 @@ class SceneManager:
 
     def start(
         self, scene_id: str, save_config_after: bool = True, persist: bool = True
-    ) -> dict[str, str]:
+    ) -> dict[str, Told]:
         """Activate a scene (see activate). Returns why, by virtual id, for each
         virtual that could not be set; the others are.
 
@@ -390,7 +391,7 @@ class SceneManager:
         scene = self.get_or_raise(scene_id)
         self.cancel_pending(scene_id)
 
-        not_set: dict[str, str] = {}
+        not_set: dict[str, Told] = {}
         for virtual_id, virtual_config in scene.virtuals.items():
             if self._ledfx.virtuals.get(virtual_id) is None:
                 # virtual has been deleted since scene was created
@@ -399,7 +400,7 @@ class SceneManager:
             try:
                 self._apply(virtual_id, virtual_config, persist=persist)
             except (Invalid, NotFound, Conflict) as exc:
-                not_set[virtual_id] = exc.detail
+                not_set[virtual_id] = exc.told
                 _LOGGER.warning(
                     "Scene %s: virtual %s refused its entry: %s",
                     self.log_name(scene_id),

@@ -16,6 +16,7 @@
    /developer/crash_reports
    /developer/architecture
    /developer/api_design
+   /developer/messages
    /developer/guides
    /README
 

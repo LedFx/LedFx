@@ -2,17 +2,17 @@
 
 from typing import Self
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
+from ledfx.api.v2.core.message import (
+    WHICH_SENTENCE,
+    MessageKey,
+    message_key,
+    without_half_characters,
+)
 from ledfx.audio_inputs import InputKind, InputState, InputStatus, KnownInput
 
 _CLOSED = ConfigDict(extra="forbid", frozen=True)
-
-
-def _as_text(text: str) -> str:
-    """text without half characters, which no JSON answer can hold: a name can
-    be cut in the middle of an emoji."""
-    return text.encode("utf-8", "replace").decode("utf-8")
 
 
 class AudioDevice(BaseModel):
@@ -33,7 +33,7 @@ class AudioDevice(BaseModel):
         kind = audio_input.kind
         return cls(
             id=audio_input.id,
-            name=_as_text(audio_input.name),
+            name=without_half_characters(audio_input.name),
             kind=kind,
             host_api=audio_input.host_api if kind == "system" else None,
             available=available,
@@ -50,6 +50,7 @@ class AudioDevices(BaseModel):
     active_id: str | None
     state: InputState
     reason: str | None
+    message: MessageKey | None = Field(description=WHICH_SENTENCE.format("reason"))
 
     @classmethod
     def of(cls, status: InputStatus) -> Self:
@@ -61,5 +62,8 @@ class AudioDevices(BaseModel):
             chosen_id=status.chosen_id,
             active_id=status.active_id,
             state=status.state,
-            reason=None if status.reason is None else _as_text(status.reason),
+            reason=None
+            if status.reason is None
+            else without_half_characters(str(status.reason)),
+            message=message_key(status.reason),
         )

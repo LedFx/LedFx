@@ -2,12 +2,13 @@
 
 import json
 import re
-from typing import Annotated
+from typing import Annotated, Literal
 
 import pytest
 from aiohttp import web
-from pydantic import AfterValidator, BaseModel, ValidationError
+from pydantic import AfterValidator, BaseModel, Field, ValidationError
 
+from ledfx.api.v2.core.message import MessageKey
 from ledfx.api.v2.core.partial import PatchValidationError
 from ledfx.api.v2.core.problem import (
     MAX_PROBLEM_ERRORS,
@@ -30,9 +31,11 @@ from ledfx.errors import (
     Invalid,
     LedFxError,
     NotFound,
+    RefusedConfig,
     SafeMode,
     Unavailable,
 )
+from ledfx.messages import Message
 from ledfx.names import NameInUse
 
 
@@ -42,6 +45,10 @@ class _Body(BaseModel):
 
 def _refuse(speed: int) -> int:
     raise ValueError("Too fast")
+
+
+def _not_a_color(value: str) -> str:
+    raise RefusedConfig(Message("not_a_color", "Invalid color: {value}", value=value))
 
 
 def _validation_error() -> ValidationError:
@@ -98,6 +105,55 @@ def test_invalid_with_a_loc_names_it_in_errors() -> None:
     assert problem.errors == [
         ProblemDetailError(loc=["body", "name"], msg="Too long", type="validation")
     ]
+
+
+def test_a_sentence_with_a_key_brings_the_key_and_its_values() -> None:
+    error = Conflict(Message("light_not_active", '"{name}" is not active', name="Sofa"))
+    problem = problem_for(error, "req-1")
+    assert problem.detail == '"Sofa" is not active'
+    assert problem.message == MessageKey(
+        key="light_not_active", params={"name": "Sofa"}
+    )
+    assert problem_for(Conflict("Busy"), "req-1").message is None
+
+
+def test_a_field_error_has_the_key_as_its_type_and_the_values() -> None:
+    too_long = Message("name_too_long", "At most {limit} characters", limit=80)
+    problem = problem_for(Invalid(too_long, loc=("body", "name")), "req-1")
+    assert problem.errors == [
+        ProblemDetailError(
+            loc=["body", "name"],
+            msg="At most 80 characters",
+            type="name_too_long",
+            params={"limit": 80},
+        )
+    ]
+
+
+def test_a_field_error_of_pydantic_has_the_limit() -> None:
+    class _Bounded(BaseModel):
+        blur: Annotated[float, Field(le=10)]
+        way: Literal["left", "right"]
+        color: Annotated[str, AfterValidator(_not_a_color)]
+        speed: Annotated[int, AfterValidator(_refuse)]
+
+    with pytest.raises(ValidationError) as info:
+        _Bounded.model_validate({"blur": 11, "way": "up", "color": "x", "speed": 1})
+    assert [(e.type, e.params) for e in validation_errors(info.value)] == [
+        ("less_than_equal", {"le": 10}),
+        ("literal_error", {"expected": "'left' or 'right'"}),
+        ("not_a_color", {"value": "x"}),
+        # An exception's text is never a value.
+        ("value_error", {}),
+    ]
+
+
+def test_a_value_may_hold_half_an_emoji() -> None:
+    cut = Message("light_not_active", '"{name}" is not active', name="Sofa \ud83d")
+    for error in (Conflict(cut), Invalid(cut, loc=("body", "name"))):
+        response = problem_response(problem_for(error, "req-1"))
+        assert isinstance(response.body, bytes)
+        assert json.loads(response.body)["message"]["params"] == {"name": "Sofa ?"}
 
 
 def test_what_is_in_use_names_its_holder() -> None:

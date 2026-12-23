@@ -31,6 +31,7 @@ from ledfx.finding import (
 )
 from ledfx.loop_thread import assert_loop_thread, log_failure_of
 from ledfx.mdns import Hearer, card_of_each_address
+from ledfx.messages import Told
 from ledfx.names import reported_name
 from ledfx.utils import runs_in_container
 
@@ -98,7 +99,7 @@ class Found:
 class FoundState:
     state: ListState
     # Why it is so, in plain words. Null when all is well.
-    reason: str | None
+    reason: Told | None
     # Whether LedFx searches at this moment, besides listening.
     searching: bool
 
@@ -144,7 +145,7 @@ class FoundList:
         self._has_heard = False
         self._listening: asyncio.Task[None] | None = None
         self._state: ListState = "starting"
-        self._reason: str | None = None
+        self._reason: Told | None = None
         self._searching = False
         # What the last notice was about: another is sent only when it changed.
         self._told_of: object = None
@@ -153,7 +154,7 @@ class FoundList:
         # This computer's addresses and their network cards, at the last look.
         self._networks: frozenset[tuple[str, int | None]] = frozenset()
         # Why the last search for a type failed, by its name.
-        self._failed: dict[str, str] = {}
+        self._failed: dict[str, Told] = {}
         # The reasons that the log has: a search repeats, and so do they.
         self._logged: set[str] = set()
         ledfx.events.add_listener(self._on_device_created, Event.DEVICE_CREATED)
@@ -175,7 +176,7 @@ class FoundList:
             return FoundState("off", None, False)
         return FoundState(self._state, self._why_it_may_miss(), self._searching)
 
-    def _why_it_may_miss(self) -> str | None:
+    def _why_it_may_miss(self) -> Told | None:
         """What keeps it from finding anything, or some of it, for people."""
         if self._state != "listening":
             return self._reason

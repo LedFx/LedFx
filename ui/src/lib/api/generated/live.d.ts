@@ -189,6 +189,26 @@ export interface components {
             time: string;
         };
         /**
+         * MessageKey
+         * @description Which sentence for people it is, and the values in it. A client that
+         *     speaks another language than English looks the key up in its own texts. For a
+         *     key that it doesn't know, it shows the English.
+         */
+        MessageKey: {
+            /**
+             * Key
+             * @description Always the same for the same sentence, whatever its wording. A later LedFx can add keys
+             */
+            key: string;
+            /**
+             * Params
+             * @description The values in the sentence by name, such as a light's name or a limit
+             */
+            params: {
+                [key: string]: string | number | boolean;
+            };
+        };
+        /**
          * Ok
          * @description The message with this id was accepted.
          */
@@ -210,7 +230,10 @@ export interface components {
         };
         /** Problem */
         Problem: {
-            /** Detail */
+            /**
+             * Detail
+             * @description What went wrong, for people, in English. Its wording can change
+             */
             detail: string;
             /**
              * Errors
@@ -224,6 +247,11 @@ export interface components {
             in_use_by?: components["schemas"]["InUseBy"] | null;
             /** Instance */
             instance: string;
+            /**
+             * @description Which sentence detail is. Missing when it has no key yet
+             * @default null
+             */
+            message?: components["schemas"]["MessageKey"] | null;
             /** Status */
             status: number;
             /** Title */
@@ -235,9 +263,22 @@ export interface components {
         ProblemDetailError: {
             /** Loc */
             loc: (string | number)[];
-            /** Msg */
+            /**
+             * Msg
+             * @description What is wrong, for people, in English. Its wording can change
+             */
             msg: string;
-            /** Type */
+            /**
+             * Params
+             * @description The values in msg by name, such as the limit
+             */
+            params?: {
+                [key: string]: string | number | boolean;
+            };
+            /**
+             * Type
+             * @description What is wrong, for programs. A later LedFx can add types
+             */
             type: string;
         };
         /**

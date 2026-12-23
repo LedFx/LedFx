@@ -19,6 +19,7 @@ from ledfx.loop_thread import (
     assert_loop_thread,
     start_on_loop,
 )
+from ledfx.messages import Told
 from ledfx.names import ensure_unique_name, name_and_id, stored_name_and_id
 from ledfx.trouble import Trouble, TroubleCode, trouble_after_failure
 from ledfx.utils import BaseRegistry, RegistryLoader
@@ -183,13 +184,13 @@ class Integration(BaseRegistry):
         if connected and self._status == Status.CONNECTING:
             self._set_state(Status.CONNECTED, None)
         elif not connected and self._status == Status.CONNECTED:
-            reason = f"The connection to {self._shown_address()} was lost"
+            reason: Told = f"The connection to {self._shown_address()} was lost"
             self._set_state(
                 Status.CONNECTING,
                 trouble_after_failure(self._trouble, reason, TroubleCode.LOST),
             )
 
-    def _failed(self, code: TroubleCode, reason: str) -> None:
+    def _failed(self, code: TroubleCode, reason: Told) -> None:
         """Loop only: it could not connect, or lost its connection. reason is
         a sentence for people, never an exception's text (see Trouble). A
         failure that comes after it was switched off changes nothing."""
@@ -198,7 +199,7 @@ class Integration(BaseRegistry):
                 self._status, trouble_after_failure(self._trouble, reason, code)
             )
 
-    def _give_up(self, code: TroubleCode, reason: str) -> None:
+    def _give_up(self, code: TroubleCode, reason: Told) -> None:
         """Loop only: it could not connect, and does not try again."""
         if self._active:
             self._set_state(

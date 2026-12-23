@@ -24,6 +24,7 @@ export const AWAY: Hub = {
 	trouble: {
 		code: null,
 		reason: 'The bridge doesn’t know LedFx any more.',
+		message: null,
 		since: '2026-12-01T10:00:00Z'
 	}
 };
