@@ -1746,23 +1746,22 @@ async def test_its_time_for_a_frame_is_that_of_the_rate_it_is_drawn_at(
 async def test_its_time_is_right_in_a_slow_preview(
     core: MagicMock, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    """Each frame is drawn just when the one before asked for it."""
     draft = await core.drafts.create(_solid("#ff0000"), duration_s=60, shape=STRIP)
-    clock, render = HandClock(), draft.effect._render
-    times: list[tuple[float, float]] = []
-
-    def its_turn() -> None:
-        """A frame, just when it is due."""
-        assert draft.effect._virtual is not None
-        clock.now += 1 / draft.effect._virtual.refresh_rate
-        render()
-        times.append((clock.now, draft.effect._memory.seconds))
-
-    monkeypatch.setattr(timeit, "default_timer", clock)
-    monkeypatch.setattr(draft.effect, "_render", its_turn)
     _watch(core, draft, fps=1)
-    await _until(lambda: len(times) >= 5)
-    (began, before), (ended, after) = times[0], times[4]
-    assert after - before == pytest.approx(ended - began)
+    assert draft.frames is not None
+    assert core.drawing.remove(draft.frames, timeout=5)  # here the test draws
+    clock = HandClock()
+    monkeypatch.setattr(timeit, "default_timer", clock)
+    draft.frames.draw()
+    began, before = clock.now, draft.effect._memory.seconds
+    for _ in range(4):
+        wait = draft.frames.draw()
+        assert wait is not None
+        clock.now += wait
+    draft.frames.draw()
+    passed = draft.effect._memory.seconds - before
+    assert passed == pytest.approx(clock.now - began)
 
 
 async def test_a_definition_refused_on_no_light_does_not_name_one(
