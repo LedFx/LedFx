@@ -113,6 +113,36 @@ test('Back closes the dialog on top, and only then leaves the page', async () =>
 	forget();
 });
 
+test('it closes also when the step leads to this very page', async () => {
+	for (const name of ['settings', 'devices', 'settings'] as const) {
+		goTo({ name });
+		await shows(name);
+	}
+	const { place } = history.state;
+	const close = vi.fn(() => forget());
+	const forget = watchDialog(close);
+	history.go(-2);
+	await vi.waitFor(() => expect(close).toHaveBeenCalled());
+	await vi.waitFor(() => expect(history.state.place).toBe(place));
+	history.back();
+	await shows('devices');
+});
+
+test('a link to the very page does nothing, unless it opens elsewhere', async () => {
+	goTo({ name: 'devices' });
+	await shows('devices');
+	const link = document.body.appendChild(document.createElement('a'));
+	const follows = (init: MouseEventInit = {}) =>
+		link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, ...init }));
+	link.href = '#/devices';
+	expect(follows()).toBe(false);
+	expect(follows({ ctrlKey: true })).toBe(true);
+	link.href = '#/audio';
+	expect(follows()).toBe(true);
+	await shows('audio');
+	link.remove();
+});
+
 test('a link in a dialog is followed', async () => {
 	goTo({ name: 'devices' });
 	await shows('devices');

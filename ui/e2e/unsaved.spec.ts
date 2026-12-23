@@ -56,6 +56,9 @@ test('Back closes a dialog, and leaves the page only without one', async ({ page
 	const title = (name: string) => page.getByRole('heading', { name, level: 1 });
 	await page.goto('/#/devices');
 	await expect(title('Devices')).toBeVisible();
+	// In Firefox a link to the page one is on took away what Back goes by.
+	const menu = page.getByRole('navigation', { name: 'Main' });
+	await menu.getByRole('link', { name: 'Devices' }).click();
 	await page.goto(`/#/light-settings/${SHELF}`);
 	const duplicate = page.getByRole('button', { name: 'Duplicate' });
 	await duplicate.click();
