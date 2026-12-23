@@ -601,6 +601,7 @@ async def v2_ledfx(
         core.config_dir = str(tmp_path)
         core.assets = Assets(core)
         core.audio_service.source.measured_volume.return_value = None
+        core.audio_service.source.find_chosen_by.return_value = None
         core.now_playing = NowPlayingService(core)
         core.scenes = SceneManager(core)
         core.derived_changes = DerivedChanges(core)

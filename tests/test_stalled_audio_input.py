@@ -16,6 +16,7 @@ import pytest
 
 from ledfx import pipewire_route
 from ledfx.api import websocket
+from ledfx.api.v2.models.audio import AudioDevices
 from ledfx.audio_inputs import input_id
 from ledfx.configuration.models import AudioConfig
 from ledfx.effects import audio as audio_module
@@ -1223,6 +1224,78 @@ def test_a_hotplug_refresh_takes_a_card_with_a_new_number(
     core.loop.advance(60.0 if is_busy else 0.0)
 
     assert open_devices(portaudio) == [CARD_3]
+
+
+def card_2_chosen(portaudio: FakePortAudio, *others: str) -> MagicMock:
+    chosen = AudioConfig(audio_device=len(others), audio_device_name=f"ALSA: {CARD_2}")
+    core = listening_to(portaudio, [*others, CARD_2], chosen)
+    assert open_devices(portaudio) == [CARD_2]
+    portaudio.busy = {CARD_2: 1, "line": 1000}
+    return core
+
+
+def list_for_a_while(
+    core: MagicMock, portaudio: FakePortAudio, *names: str
+) -> list[str]:
+    """What is open after some tries, without a notice from the system."""
+    portaudio.plugged_in = list(names)
+    core.loop.advance(120.0)
+    return open_devices(portaudio)
+
+
+@pytest.mark.parametrize(("chosen", "other"), [(CARD_1, CARD_2), (CARD_2, CARD_1)])
+def test_the_status_names_the_card_that_ledfx_waits_for(
+    portaudio: FakePortAudio, chosen: str, other: str
+) -> None:
+    """Not the equal one that is listed, also when that has its id by now."""
+    index = [CARD_1, CARD_2].index(chosen)
+    choice = AudioConfig(audio_device=index, audio_device_name=f"ALSA: {chosen}")
+    core = listening_to(portaudio, [CARD_1, CARD_2], choice)
+    id_before = core.audio_service.chosen_input_id()
+    portaudio.busy[chosen] = 1
+    assert list_for_a_while(core, portaudio, other) == []
+
+    devices = AudioDevices.of(core.audio_service.input_status())
+
+    assert [(d.name, d.available) for d in devices.items] == [
+        (other, True),
+        (chosen, False),
+    ]
+    assert devices.chosen_id == devices.items[1].id != devices.items[0].id
+    assert devices.chosen_id == core.audio_service.chosen_input_id()
+    assert devices.reason is not None
+    assert chosen in devices.reason
+
+    assert list_for_a_while(core, portaudio, CARD_1, CARD_2) == [chosen]
+    assert core.audio_service.chosen_input_id() == id_before
+
+
+def test_the_status_names_a_twin_that_is_chosen_while_another_is_away(
+    portaudio: FakePortAudio,
+) -> None:
+    core = card_2_chosen(portaudio, CARD_1)
+    assert list_for_a_while(core, portaudio, CARD_1) == []
+
+    core.audio_service.select_device(0)
+
+    status = core.audio_service.input_status()
+    assert status.missing is None
+    assert status.chosen_id == status.active_id == status.inputs[0].id
+
+
+def test_a_choice_that_waits_its_turn_is_not_the_card_that_ledfx_waits_for(
+    portaudio: FakePortAudio,
+) -> None:
+    core = card_2_chosen(portaudio, CARD_1)
+    assert list_for_a_while(core, portaudio, CARD_1) == []
+    find_chosen_by = core.audio_service.source.find_chosen_by
+    assert find_chosen_by(core.config.audio) is None
+
+    newer = AudioConfig(audio_device=0, audio_device_name=f"ALSA: {CARD_1}")
+
+    found = find_chosen_by(newer)
+    assert found is not None
+    assert found.index == 0
 
 
 def test_a_twin_does_not_take_the_place_of_one_that_opened_without_a_choice(

@@ -533,17 +533,24 @@ class AudioService:
                 if audio_input.index == audio.audio_device:
                     return audio_input
             return None
-        found = AudioInputSource.find_stored_input(
-            audio.audio_device_name, audio.audio_device_id, audio.audio_device
+        full_name = audio.audio_device_name
+        source = self._source
+        found = (
+            AudioInputSource.find_stored_input(
+                full_name, audio.audio_device_id, audio.audio_device
+            )
+            if source is None
+            else source.find_chosen_by(audio)
         )
         if found is not None:
             return found
-        host_api, name = split_name(audio.audio_device_name)
-        return KnownInput(
-            id=audio.audio_device_id or input_id(audio.audio_device_name),
-            host_api=host_api,
-            name=name,
-        )
+        id = audio.audio_device_id or input_id(full_name)
+        if any(i.id == id for i in AudioInputSource.inputs()):
+            # An equal one that is there has got it. No listed input has number 0, so
+            # a client that sends this id back never chooses another one.
+            id = input_id(full_name, 0)
+        host_api, name = split_name(full_name)
+        return KnownInput(id=id, host_api=host_api, name=name)
 
     def input_status(self) -> InputStatus:
         """The audio inputs, which is chosen, which is open, and whether LedFx

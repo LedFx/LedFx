@@ -974,6 +974,16 @@ class AudioInputSource:
         if found is not None or not self._input_away:
             self._chosen_input = found
 
+    def find_chosen_by(self, audio: AudioConfig) -> AudioInput | None:
+        """The input that audio chooses, if it is there now: while LedFx waits for
+        it, only the one that it waits for. Safe from any thread. While a stream change
+        runs, the answer can be wrong until the next call."""
+        if self._is_another_choice(self._config, audio):
+            return self.find_stored_input(
+                audio.audio_device_name, audio.audio_device_id, audio.audio_device
+            )
+        return self._find_chosen(audio.audio_device_name)
+
     def _stand_in_index(self) -> int | None:
         """The input to open when the chosen one can't be: the default one. After
         a stall only the one that was open before it, as LedFx would stay on any

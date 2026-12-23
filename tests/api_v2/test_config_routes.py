@@ -466,6 +466,40 @@ async def test_a_chosen_input_that_is_unplugged_can_be_sent_back(
     assert (audio.audio_device_name, audio.delay_ms) == (MONITOR, 30)
 
 
+async def test_the_id_of_a_chosen_card_that_is_away_never_chooses_the_other_one(
+    v2_client: Client, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The equal card that is there has got the chosen one's id by then."""
+    card_1, card_2 = "ALSA: USB Audio: - (hw:1,0)", "ALSA: USB Audio: - (hw:2,0)"
+    core = core_of(v2_client)
+    source = MagicMock(spec=AudioAnalysisSource)
+    give_audio_source(core, source)
+    monkeypatch.setattr(
+        AudioInputSource, "input_devices", lambda: {0: card_1, 1: card_2}
+    )
+    core.settings.update({"audio": {"audio_device": 0}})
+    chosen = core.config.audio
+    assert chosen.audio_device_id == input_id(card_1)
+
+    monkeypatch.setattr(AudioInputSource, "input_devices", lambda: {0: card_2})
+    source.find_chosen_by.return_value = None
+    body = await (await v2_client.get(CONFIG, params={"key": "audio"})).json()
+    shown = {"audio_device_id": body["audio"]["audio_device_id"]}
+    assert shown["audio_device_id"] != input_id(card_2)
+    sent_back = await v2_client.patch(CONFIG, json={"audio": shown})
+    assert sent_back.status == 200, await sent_back.text()
+    assert core.config.audio == chosen
+
+    # A client can also send it when both are there again.
+    monkeypatch.setattr(
+        AudioInputSource, "input_devices", lambda: {0: card_1, 1: card_2}
+    )
+    source.find_chosen_by.return_value = AudioInputSource.inputs()[0]
+    late = await v2_client.patch(CONFIG, json={"audio": shown})
+    assert late.status == 422, await late.text()
+    assert core.config.audio == chosen
+
+
 async def test_the_input_of_a_config_from_before_the_ids_has_its_id(
     v2_client: Client,
 ) -> None:
