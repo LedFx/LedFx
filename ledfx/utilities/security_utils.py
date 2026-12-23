@@ -22,6 +22,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from functools import cache, partial
 from time import monotonic
+from typing import IO
 
 from PIL import Image
 from PIL.JpegImagePlugin import JpegImageFile
@@ -835,6 +836,31 @@ class _ValidatedHTTPSHandler(urllib.request.AbstractHTTPHandler):
         )
 
 
+class _ClosingRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """urllib's reads the body of a redirect and then closes it, so one that can't
+    be read, as it is too large or takes too long, would stay open."""
+
+    @override
+    def http_error_302(
+        self,
+        req: urllib.request.Request,
+        fp: IO[bytes],
+        code: int,
+        msg: str,
+        headers: http.client.HTTPMessage,
+    ) -> http.client.HTTPResponse | None:
+        try:
+            return super().http_error_302(req, fp, code, msg, headers)
+        except urllib.error.HTTPError:
+            raise  # it holds the answer, for whoever wants to read it
+        except BaseException:
+            fp.close()
+            raise
+
+    http_error_301 = http_error_303 = http_error_302
+    http_error_307 = http_error_308 = http_error_302
+
+
 def safe_urlopen(
     request: urllib.request.Request | str,
     timeout: float,
@@ -855,7 +881,7 @@ def safe_urlopen(
         _ValidatedHTTPHandler(allow_private, limits),
         _ValidatedHTTPSHandler(allow_private, limits),
         urllib.request.HTTPDefaultErrorHandler(),
-        urllib.request.HTTPRedirectHandler(),
+        _ClosingRedirectHandler(),
         urllib.request.HTTPErrorProcessor(),
     ):
         opener.add_handler(handler)
