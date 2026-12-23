@@ -290,7 +290,7 @@ def own_nodes(scope: ast.AST) -> Iterator[ast.AST]:
 
 def _bound_name(node: ast.AST) -> str | None:
     """The name node binds in its scope, if it binds one."""
-    if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store):
+    if isinstance(node, ast.Name) and isinstance(node.ctx, (ast.Store, ast.Del)):
         return node.id
     if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
         return node.name
@@ -303,11 +303,29 @@ def _bound_name(node: ast.AST) -> str | None:
     return None
 
 
+def _walrus_names(scope: Comprehension) -> Iterator[str]:
+    """Assignment expressions bind outside all enclosing comprehensions."""
+    for node in own_nodes(scope):
+        if isinstance(node, ast.NamedExpr) and isinstance(node.target, ast.Name):
+            yield node.target.id
+        elif isinstance(node, Comprehension):
+            yield from _walrus_names(node)
+
+
 def names_bound_in(scope: ast.AST) -> frozenset[str]:
     """The names scope binds itself: its parameters, stores, definitions,
     imports, exception and pattern captures."""
+    if isinstance(scope, Comprehension):
+        return frozenset(
+            target.id
+            for generator in scope.generators
+            for target in _flatten(generator.target)
+            if isinstance(target, ast.Name)
+        )
     names: set[str] = set()
     for node in own_nodes(scope):
+        if isinstance(node, Comprehension) and not isinstance(scope, ast.ClassDef):
+            names.update(_walrus_names(node))
         name = _bound_name(node)
         if name is not None:
             names.add(name)
@@ -337,6 +355,7 @@ def bound_aliases(
     walk: Callable[[ast.AST], Iterable[ast.AST]] = ast.walk,
     known: frozenset[str] = frozenset(),
     outer: tuple[Through, frozenset[str]] | None = None,
+    excluded: frozenset[str] = frozenset(),
 ) -> frozenset[str]:
     """Names bound inside scope to a chain ``through`` accepts, with the
     known aliases it starts from. walk picks the nodes: every node below
@@ -348,7 +367,7 @@ def bound_aliases(
     bindings: list[tuple[str, ast.expr]] = []
     for node in walk(scope):
         for target, source in binding_sources(node):
-            if not isinstance(target, ast.Name):
+            if not isinstance(target, ast.Name) or target.id in excluded:
                 continue
             if node is first and outer is not None:
                 check, aliases = outer
@@ -365,6 +384,42 @@ def bound_aliases(
                 found.add(name)
         if len(found) == before:
             return frozenset(found)
+
+
+def scope_aliases(
+    scope: ast.AST,
+    through: Through,
+    inherited: frozenset[str],
+    module_aliases: frozenset[str],
+    outer: tuple[Through, frozenset[str]] | None,
+) -> frozenset[str]:
+    """Resolve declarations before following aliases created in this scope."""
+    bound = names_bound_in(scope)
+    globals_: set[str] = set()
+    nonlocals: set[str] = set()
+    for node in own_nodes(scope):
+        if isinstance(node, ast.Global):
+            globals_.update(node.names)
+        elif isinstance(node, ast.Nonlocal):
+            nonlocals.update(node.names)
+
+    candidates = (inherited - globals_) | (module_aliases & globals_)
+    kept = candidates - bound
+    rebound = candidates & (globals_ | nonlocals) & bound
+    if rebound:
+        # A declared name can read its previous value on the right-hand side.
+        # Require every source to preserve the alias, even during propagation.
+        sources: dict[str, list[ast.expr]] = {name: [] for name in rebound}
+        for node in own_nodes(scope):
+            for target, source in binding_sources(node):
+                if isinstance(target, ast.Name) and target.id in rebound:
+                    sources[target.id].append(source)
+        kept |= frozenset(
+            name
+            for name, values in sources.items()
+            if values and all(through(value, candidates) for value in values)
+        )
+    return bound_aliases(scope, through, own_nodes, kept, outer, rebound - kept)
 
 
 def writes_in_scope(scope: ast.AST, through: Through, aliases: frozenset[str]) -> int:
@@ -389,17 +444,25 @@ def writes_in_scope(scope: ast.AST, through: Through, aliases: frozenset[str]) -
 def writes_through(tree: ast.AST, through: Through) -> int:
     """Number of writes through a chain or an alias of it in all scopes."""
 
-    def count(scope: ast.AST, inherited: frozenset[str], outer: frozenset[str]) -> int:
-        visible = inherited - names_bound_in(scope)
-        aliases = bound_aliases(scope, through, own_nodes, visible, (through, outer))
+    def count(
+        scope: ast.AST,
+        inherited: frozenset[str],
+        outer: frozenset[str],
+        module_aliases: frozenset[str],
+    ) -> int:
+        aliases = scope_aliases(
+            scope, through, inherited, module_aliases, (through, outer)
+        )
+        if isinstance(scope, ast.Module):
+            module_aliases = aliases
         writes = writes_in_scope(scope, through, aliases)
         nested_inherit = inherited if isinstance(scope, ast.ClassDef) else aliases
         for node in own_nodes(scope):
             if isinstance(node, SCOPES):
-                writes += count(node, nested_inherit, aliases)
+                writes += count(node, nested_inherit, aliases, module_aliases)
         return writes
 
-    return count(tree, frozenset(), frozenset())
+    return count(tree, frozenset(), frozenset(), frozenset())
 
 
 def config_writes(tree: ast.AST) -> int:

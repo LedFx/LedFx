@@ -75,16 +75,15 @@ from tests.test_utilities.boundary_scan import (
     SRC_DIR,
     V2_PREFIX,
     Through,
-    bound_aliases,
     count_violations,
     is_private,
     is_virtual,
     last_name,
     load_allowlist,
-    names_bound_in,
     new_violations,
     own_nodes,
     python_files,
+    scope_aliases,
     stale_entries,
     writes_in_scope,
 )
@@ -223,6 +222,8 @@ def _count_rules(
     inherited_virtuals: frozenset[str],
     inherited_entries: frozenset[str],
     found: Counter[str],
+    module_virtuals: frozenset[str] = frozenset(),
+    module_entries: frozenset[str] = frozenset(),
     outer_virtuals: frozenset[str] = frozenset(),
     outer_entries: tuple[Through, frozenset[str]] | None = None,
 ) -> None:
@@ -232,21 +233,22 @@ def _count_rules(
     receivers of ``.entry``. A class supplies the outer names for a
     comprehension's first iterable but passes its inherited names on to
     nested scopes."""
-    bound = names_bound_in(scope)
-    virtuals = bound_aliases(
+    virtuals = scope_aliases(
         scope,
         _from_manager,
-        own_nodes,
-        inherited_virtuals - bound,
+        inherited_virtuals,
+        module_virtuals,
         (_from_manager, outer_virtuals),
     )
 
     def through(node: ast.expr, aliases: frozenset[str]) -> bool:
         return _through_entry(node, aliases, virtuals)
 
-    entries = bound_aliases(
-        scope, through, own_nodes, inherited_entries - bound, outer_entries
+    entries = scope_aliases(
+        scope, through, inherited_entries, module_entries, outer_entries
     )
+    if isinstance(scope, ast.Module):
+        module_virtuals, module_entries = virtuals, entries
     if writes := writes_in_scope(scope, through, entries):
         found["entry-write"] += writes
 
@@ -260,7 +262,15 @@ def _count_rules(
         if rule is not None:
             found[rule] += 1
         if isinstance(node, SCOPES):
-            _count_rules(node, *nested, found, virtuals, (through, entries))
+            _count_rules(
+                node,
+                *nested,
+                found,
+                module_virtuals,
+                module_entries,
+                virtuals,
+                (through, entries),
+            )
 
 
 def violations(source: str) -> Counter[str]:
@@ -367,6 +377,38 @@ def scan() -> dict[str, int]:
         ("def f():\n v = virtuals.get(i)\n def g(v): v.entry.effect = e", {}),
         (
             "def f():\n v = virtuals.get(i)\n def g(): v.entry.effect = e",
+            {"entry-write": 1},
+        ),
+        (
+            "def f():\n v = virtuals.get(i)\n def g():\n  nonlocal v\n  v = v\n  v.entry.effect = e",
+            {"entry-write": 1},
+        ),
+        (
+            (
+                "def f():\n v = virtuals.get(i)\n def g():\n  nonlocal v\n"
+                "  v = devices.get(j)\n  v.entry.effect = e"
+            ),
+            {},
+        ),
+        (
+            (
+                "v = virtuals.get(i)\ndef f():\n v = devices.get(j)\n def g():\n"
+                "  nonlocal v\n  v = v\n  v.entry.effect = e"
+            ),
+            {},
+        ),
+        (
+            (
+                "v = virtuals.get(i)\ndef f():\n v = devices.get(j)\n def g():\n"
+                "  global v\n  v.entry.effect = e"
+            ),
+            {"entry-write": 1},
+        ),
+        (
+            (
+                "x = virtual.entry\ndef f():\n x = other\n def g():\n"
+                "  global x\n  x = x.effects\n  x.clear()"
+            ),
             {"entry-write": 1},
         ),
         # an entry alias reaches a closure unless the closure binds the name
