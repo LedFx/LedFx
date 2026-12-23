@@ -67,8 +67,8 @@ NAMED = [
     Named("scene", "POST", "/scenes/scn_party00000/snapshot"),
     Named("playlist", "POST", "/playlists", {"every_scene": True}),
     Named("playlist", "PATCH", "/playlists/pls_n1ght00000"),
-    Named("pads", "POST", "/venues"),
-    Named("pads", "PATCH", "/venues/ven_stage00000"),
+    Named("pad_set", "POST", "/pad-sets"),
+    Named("pad_set", "PATCH", "/pad-sets/ven_stage00000"),
     Named("light", "POST", f"{BIRD}/duplicate"),
     Named("light", "POST", "/virtuals", in_config=True),
     Named("light", "PATCH", BIRD, in_config=True),
@@ -163,7 +163,7 @@ async def test_an_invisible_character_inside_a_name_stays(
     [
         ("/scenes/scn_party00000", {"tags": "loud"}),
         ("/playlists/pls_n1ght00000", {"mode": "shuffle"}),
-        ("/venues/ven_stage00000", {"dmx_paused": True}),
+        ("/pad-sets/ven_stage00000", {"dmx_paused": True}),
         ("/effects/rainbow/presets/slow", {"config": {"speed": 1.0}}),
         (f"/colors/{CORAL}", {"value": "#010203"}),
         (BIRD, {"config": {"max_brightness": 0.5}}),
@@ -267,7 +267,7 @@ async def test_a_server_gets_its_id_from_its_name(v2_client: Client) -> None:
         assert status == 409
 
 
-async def test_a_venue_without_a_name_is_told_so(v2_client: Client) -> None:
-    resp = await v2_client.post("/api/v2/venues", json={"name": " "})
+async def test_pads_without_a_name_are_told_so(v2_client: Client) -> None:
+    resp = await v2_client.post("/api/v2/pad-sets", json={"name": " "})
     problem = await expect_problem(resp, 422, "validation")
     assert problem["detail"] == "A set of pads needs a name"

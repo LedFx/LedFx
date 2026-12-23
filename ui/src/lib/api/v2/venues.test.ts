@@ -18,7 +18,7 @@ beforeEach(() => {
 test('lights leave the venue they are in for the new one, in one request', async () => {
 	await setVenueLights('hall' as VenueId, ['a', 'd'] as VirtualId[]);
 	expect(vi.mocked(v2.PATCH).mock.calls.map((call) => call[1])).toEqual([
-		{ params: { path: { venue_id: 'hall' } }, body: { virtual_ids: ['a', 'd'], move: true } }
+		{ params: { path: { pad_set_id: 'hall' } }, body: { virtual_ids: ['a', 'd'], move: true } }
 	]);
 	expect(v2.GET).not.toHaveBeenCalled();
 });

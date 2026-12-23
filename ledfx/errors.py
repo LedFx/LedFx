@@ -17,12 +17,12 @@ if TYPE_CHECKING:
     from ledfx.core import LedFxCore
 
 
-# People call a virtual a light, a venue its pads, an asset a picture, and a hub what
+# People call a virtual a light, a venue a set of pads, an asset a picture, and a hub what
 # it is. v2 says so to them; v1 and the log don't.
 _FOR_PEOPLE = {
     "virtual": "light",
     "Virtual": "Light",
-    "venue": "set of pads",
+    "pad_set": "set of pads",
     "Venue": "Set of pads",
     "Asset": "Picture",
     "Built-in asset": "Built-in picture",
@@ -102,7 +102,7 @@ _NOT_FOUND = {
         "snapcast_server_not_found", "Snapcast server '{id}' not found"
     ),
     "Trigger": Sentence("spotify_trigger_not_found", "Trigger '{id}' not found"),
-    "Venue": Sentence("pads_not_found", "Set of pads '{id}' not found"),
+    "Venue": Sentence("pad_set_not_found", "Set of pads '{id}' not found"),
     "Virtual": Sentence("light_not_found", "Light '{id}' not found"),
     "color": Sentence("color_not_found", "color '{id}' not found"),
     "gradient": Sentence("gradient_not_found", "gradient '{id}' not found"),
@@ -122,7 +122,7 @@ _UNKNOWN_ID = {
     "gradient": Sentence("gradient_id_unknown", "No gradient has the id '{id}'"),
     "playlist": Sentence("playlist_id_unknown", "No playlist has the id '{id}'"),
     "scene": Sentence("scene_id_unknown", "No scene has the id '{id}'"),
-    "venue": Sentence("pads_id_unknown", "No set of pads has the id '{id}'"),
+    "pad_set": Sentence("pad_set_id_unknown", "No set of pads has the id '{id}'"),
     "virtual": Sentence("light_id_unknown", "No light has the id '{id}'"),
 }
 

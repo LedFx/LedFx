@@ -1,4 +1,5 @@
-"""v2 venues models: closed and bounded.
+"""v2 pad sets models: closed and bounded. v1 and the config call a set of pads a
+venue.
 
 As in models/virtuals.py, a stored value that breaks a v2 bound is shown as
 it is: what a response holds has no request bounds.
@@ -46,12 +47,12 @@ def _validate_gradient(value: str) -> str:
 
 
 GridSide = Annotated[int, Field(ge=1, le=VENUE_GRID_MAX)]
-VenueVirtualIds = Annotated[list[ListedVirtualIdParam], Field(max_length=MAX_TARGETS)]
+PadSetVirtualIds = Annotated[list[ListedVirtualIdParam], Field(max_length=MAX_TARGETS)]
 Move = Annotated[
     bool,
     Field(
-        description="Take the virtuals in virtual_ids that are in another venue "
-        "out of it. Without it, such a virtual is a 409"
+        description="Take the virtuals in virtual_ids that are in another set "
+        "of pads out of it. Without it, such a virtual is a 409"
     ),
 ]
 GradientStr = Annotated[
@@ -59,7 +60,7 @@ GradientStr = Annotated[
 ]
 
 
-class VenuePad(BaseModel):
+class Pad(BaseModel):
     """What a pad gives the lights: a colour or a gradient."""
 
     model_config = _CLOSED
@@ -75,7 +76,7 @@ class VenuePad(BaseModel):
         return cls.model_construct(color=None, gradient=shown)
 
 
-class VenuePadPut(BaseModel):
+class PadPut(BaseModel):
     """A pad: a colour or a gradient, not both."""
 
     model_config = _CLOSED
@@ -94,32 +95,32 @@ class VenuePadPut(BaseModel):
         return self
 
 
-class VenueColorPads(BaseModel):
+class PadGrid(BaseModel):
     """The grid of pads, row by row."""
 
     model_config = _CLOSED
 
     rows: int
     columns: int
-    pads: list[VenuePad]
+    pads: list[Pad]
 
     @classmethod
     def of(cls, color_pads: StoredColorPads) -> Self:
         return cls.model_construct(
             rows=color_pads.rows,
             columns=color_pads.cols,
-            pads=[VenuePad.of(pad) for pad in color_pads.pads],
+            pads=[Pad.of(pad) for pad in color_pads.pads],
         )
 
 
-class VenueColorPadsPut(BaseModel):
+class PadGridPut(BaseModel):
     """The grid of pads, row by row: exactly rows x columns of them."""
 
     model_config = _CLOSED
 
     rows: GridSide
     columns: GridSide
-    pads: Annotated[list[VenuePadPut], Field(max_length=VENUE_GRID_MAX**2)]
+    pads: Annotated[list[PadPut], Field(max_length=VENUE_GRID_MAX**2)]
 
     def stored(self) -> StoredColorPads:
         """These as LedFx stores them, and v1 shows them."""
@@ -130,33 +131,33 @@ class VenueColorPadsPut(BaseModel):
         )
 
 
-class VenueCreate(BaseModel):
-    """POST /venues."""
+class PadSetCreate(BaseModel):
+    """POST /pad-sets."""
 
     model_config = _CLOSED
 
     name: Name
     rows: GridSide = 4
     columns: GridSide = 4
-    virtual_ids: VenueVirtualIds = []
+    virtual_ids: PadSetVirtualIds = []
     move: Move = False
 
 
-class VenueUpdate(BaseModel):
-    """PATCH /venues/{venue_id} (as Partial[VenueUpdate]): any of these."""
+class PadSetUpdate(BaseModel):
+    """PATCH /pad-sets/{pad_set_id} (as Partial[PadSetUpdate]): any of these."""
 
     model_config = _CLOSED
 
     name: Name
-    virtual_ids: VenueVirtualIds
+    virtual_ids: PadSetVirtualIds
     move: Move
-    color_pads: VenueColorPadsPut
+    color_pads: PadGridPut
     dmx_paused: bool
 
 
-class VenueUpdateView(BaseModel):
+class PadSetUpdateView(BaseModel):
     """What a PATCH is applied to, and checked against for what it does not
-    change: VenueUpdate without the request bounds. A venue has no move: it
+    change: PadSetUpdate without the request bounds. A set has no move: it
     is off unless the request turns it on."""
 
     model_config = _CLOSED
@@ -164,17 +165,17 @@ class VenueUpdateView(BaseModel):
     name: str
     virtual_ids: list[str]
     move: bool
-    color_pads: VenueColorPads
+    color_pads: PadGrid
     dmx_paused: bool
 
     @classmethod
-    def of(cls, venue: StoredVenue) -> Self:
+    def of(cls, stored: StoredVenue) -> Self:
         return cls.model_construct(
-            name=venue.name,
-            virtual_ids=list(venue.virtual_ids),
+            name=stored.name,
+            virtual_ids=list(stored.virtual_ids),
             move=False,
-            color_pads=VenueColorPads.of(venue.color_pads),
-            dmx_paused=venue.paused,
+            color_pads=PadGrid.of(stored.color_pads),
+            dmx_paused=stored.paused,
         )
 
 
@@ -194,58 +195,59 @@ class PadNotShownOn(BaseModel):
     )
 
 
-class Venue(BaseModel):
-    """A named group of virtuals, with a grid of pads that recolour them all."""
+class PadSet(BaseModel):
+    """A named set of colour pads, and the virtuals that they all recolour. A
+    virtual is in one set at most."""
 
     model_config = _CLOSED
 
     id: str
     name: str
     virtual_ids: list[str]
-    color_pads: VenueColorPads
+    color_pads: PadGrid
     active_pad: int | None = Field(
         description="The index of the pad that is on: the one pressed last, "
         "until the override is cleared. Null when none is."
     )
     pad_not_shown_on: list[PadNotShownOn] = Field(
-        description="The venue's virtuals that don't show the pad that is on. Empty "
+        description="The set's virtuals that don't show the pad that is on. Empty "
         "when no pad is. What holds for all lights, as when they are off or LedFx is "
         "paused, isn't named here."
     )
     dmx_mapped: bool = Field(
-        description="Whether a DMX input controls the venue or one of its virtuals"
+        description="Whether a DMX input controls the set or one of its virtuals"
     )
     dmx_paused: bool = Field(
-        description="Whether the DMX input is kept off the venue's virtuals"
+        description="Whether the DMX input is kept off the set's virtuals"
     )
 
     @classmethod
     def of(
         cls,
-        venue_id: str,
-        venue: StoredVenue,
+        pad_set_id: str,
+        stored: StoredVenue,
         *,
         active_pad: int | None,
         pad_not_shown_on: Mapping[VirtualIdStr, PadNotShown],
         dmx_mapped: bool,
     ) -> Self:
         return cls.model_construct(
-            id=venue_id,
-            name=venue.name,
-            virtual_ids=list(venue.virtual_ids),
-            color_pads=VenueColorPads.of(venue.color_pads),
+            id=pad_set_id,
+            name=stored.name,
+            virtual_ids=list(stored.virtual_ids),
+            color_pads=PadGrid.of(stored.color_pads),
             active_pad=active_pad,
             pad_not_shown_on=[
                 PadNotShownOn.model_construct(virtual_id=virtual_id, reason=reason)
                 for virtual_id, reason in pad_not_shown_on.items()
             ],
             dmx_mapped=dmx_mapped,
-            dmx_paused=venue.paused,
+            dmx_paused=stored.paused,
         )
 
 
-class VenueOverride(BaseModel):
-    """PUT /venues/{venue_id}/override: press a pad."""
+class PadSetOverride(BaseModel):
+    """PUT /pad-sets/{pad_set_id}/override: press a pad."""
 
     model_config = _CLOSED
 

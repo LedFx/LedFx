@@ -738,7 +738,7 @@ class Resource(StrEnum):
     ASSET = "asset"
     SENDSPIN_SERVER = "sendspin_server"
     SNAPCAST_SERVER = "snapcast_server"
-    VENUE = "venue"
+    PAD_SET = "pad_set"
     MIGRATION_REPORT = "migration_report"
     JOB = "job"
     FOUND = "found"

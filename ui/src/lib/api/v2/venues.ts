@@ -5,7 +5,8 @@ import type { components } from '../generated/v2';
 import { answer, v2 } from '../http';
 import type { VenueId, VirtualId } from '../types';
 
-/** A group of lights that get a colour together. A light is in one venue at most. */
+/** A group of lights that get a colour together: "pad set" in the API. A light is in one venue
+ * at most. */
 export interface Venue extends Grid {
 	id: VenueId;
 	name: string;
@@ -16,10 +17,10 @@ export interface Venue extends Grid {
 	desk: { isPaused: boolean } | undefined;
 }
 
-const at = (id: VenueId) => ({ params: { path: { venue_id: id } } });
+const at = (id: VenueId) => ({ params: { path: { pad_set_id: id } } });
 
 export async function getVenues(): Promise<Venue[]> {
-	const venues = await answer(v2.GET('/api/v2/venues'));
+	const venues = await answer(v2.GET('/api/v2/pad-sets'));
 	return venues.map(
 		({ id, name, virtual_ids, color_pads: { rows, columns, pads }, active_pad, dmx_mapped, dmx_paused }) => ({
 		id: id as VenueId,
@@ -36,10 +37,10 @@ export async function getVenues(): Promise<Venue[]> {
 
 async function change(
 	id: VenueId,
-	body: components['schemas']['VenueUpdatePartial']
+	body: components['schemas']['PadSetUpdatePartial']
 ): Promise<void> {
 	const names = { 'color_pads.rows': 'rows', 'color_pads.columns': 'columns' };
-	await renaming(names, answer(v2.PATCH('/api/v2/venues/{venue_id}', { ...at(id), body })));
+	await renaming(names, answer(v2.PATCH('/api/v2/pad-sets/{pad_set_id}', { ...at(id), body })));
 }
 
 export const setVenueDeskPaused = (id: VenueId, dmx_paused: boolean) => change(id, { dmx_paused });
@@ -47,7 +48,7 @@ export const setVenueDeskPaused = (id: VenueId, dmx_paused: boolean) => change(i
 /** With a rainbow on its pads. A light that is in another venue leaves that one. */
 export async function addVenue(name: string, lights: VirtualId[]): Promise<VenueId> {
 	const body = { name, virtual_ids: lights, move: true };
-	const venue = await answer(v2.POST('/api/v2/venues', { body }));
+	const venue = await answer(v2.POST('/api/v2/pad-sets', { body }));
 	return venue.id as VenueId;
 }
 
@@ -73,17 +74,17 @@ export const setVenueLights = (id: VenueId, lights: VirtualId[]) =>
 	change(id, { virtual_ids: lights, move: true });
 
 export async function removeVenue(id: VenueId): Promise<void> {
-	await answer(v2.DELETE('/api/v2/venues/{venue_id}', at(id)));
+	await answer(v2.DELETE('/api/v2/pad-sets/{pad_set_id}', at(id)));
 }
 
 /** Gives the venue's lights the colour of a pad, counted from 0. Their effects keep running. */
 export async function pressPad(id: VenueId, pad: number): Promise<void> {
 	await answer(
-		v2.PUT('/api/v2/venues/{venue_id}/override', { ...at(id), body: { pad_index: pad } })
+		v2.PUT('/api/v2/pad-sets/{pad_set_id}/override', { ...at(id), body: { pad_index: pad } })
 	);
 }
 
 /** Gives them their own colours back. */
 export async function releasePads(id: VenueId): Promise<void> {
-	await answer(v2.DELETE('/api/v2/venues/{venue_id}/override', at(id)));
+	await answer(v2.DELETE('/api/v2/pad-sets/{pad_set_id}/override', at(id)));
 }

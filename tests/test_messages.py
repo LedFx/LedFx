@@ -49,7 +49,7 @@ KEY = re.compile(r"[a-z][a-z0-9]*(_[a-z0-9]+)+")
 NOT_IN_A_KEY = {
     "asset": "picture",
     "draft": "an effect that is being tried out",
-    "venue": "pads",
+    "venue": "pad set",
     "virtual": "light",
 }
 _OUR_WORDS = NOT_IN_A_KEY.keys() | {f"{word}s" for word in NOT_IN_A_KEY}
@@ -88,7 +88,7 @@ def test_an_error_has_the_english_and_the_message():
         InUse(NOT_ACTIVE, "virtual", "vrt_1"),
         NotFound("Virtual", "vrt_1"),
         NotFound("Integration", "int_1", of_v1="QLC integration"),
-        UnknownId("venue", "x"),
+        UnknownId("pad_set", "x"),
     ],
 )
 def test_a_pickled_error_keeps_its_message(error: LedFxError) -> None:

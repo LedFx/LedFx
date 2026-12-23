@@ -13,10 +13,10 @@ from ledfx.api.v2.models.ids import (
     JobIdParam,
     ListenerIdParam,
     MappingIdParam,
+    PadSetIdParam,
     PlaylistIdParam,
     SceneIdParam,
     SegmentDeviceIdParam,
-    VenueIdParam,
     VirtualIdParam,
 )
 from ledfx.configuration.fields import (
@@ -36,7 +36,7 @@ from ledfx.ids import IdKind, new_id
     [
         (VirtualIdParam, IdKind.VIRTUAL),
         (DeviceIdParam, IdKind.DEVICE),
-        (VenueIdParam, IdKind.VENUE),
+        (PadSetIdParam, IdKind.VENUE),
         (IntegrationIdParam, IdKind.INTEGRATION),
         (SceneIdParam, IdKind.SCENE),
         (PlaylistIdParam, IdKind.PLAYLIST),

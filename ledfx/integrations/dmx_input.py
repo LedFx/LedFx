@@ -517,7 +517,7 @@ def telling_what_dmx_maps(
     virtuals_after, venues_after = compute_dmx_mapped(ledfx)
     changed = [
         *((Resource.VIRTUAL, i) for i in sorted(virtuals_before ^ virtuals_after)),
-        *((Resource.VENUE, i) for i in sorted(venues_before ^ venues_after)),
+        *((Resource.PAD_SET, i) for i in sorted(venues_before ^ venues_after)),
     ]
     for resource, changed_id in changed:
         known = (

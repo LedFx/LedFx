@@ -1,4 +1,4 @@
-"""Pausing the DMX input through v2: all of it, a venue or a virtual."""
+"""Pausing the DMX input through v2: all of it, a set of pads or a virtual."""
 
 from collections.abc import Iterator
 from unittest.mock import MagicMock
@@ -23,8 +23,8 @@ from tests.api_v2.virtuals_client import (
 from tests.test_utilities.dmx_mappings import id_at
 from tests.test_utilities.virtuals_core import add_venue, enter_safe_mode, running_core
 
-STAGE = "/api/v2/venues/ven_stage00000"
-BAR = "/api/v2/venues/ven_bar0000000"
+STAGE = "/api/v2/pad-sets/ven_stage00000"
+BAR = "/api/v2/pad-sets/ven_bar0000000"
 DESK = "/api/v2/integrations/int_desk000000"
 MUSIC = "/api/v2/integrations/int_mvs1c00000"
 MATRIX = f"{V}/{IDS.matrix}"
@@ -95,7 +95,7 @@ def is_stored_as_paused(client: Client, path: str) -> object:
     ("path", "resource"),
     [
         (DESK, ("integration", "int_desk000000")),
-        (STAGE, ("venue", "ven_stage00000")),
+        (STAGE, ("pad_set", "ven_stage00000")),
         (BIRD, ("virtual", IDS.bird)),
     ],
 )
@@ -186,7 +186,7 @@ async def test_safe_mode_refuses_a_pause(v2_client: Client, path: str) -> None:
 
 BIRD_AND_STAGE = [
     ("virtual", IDS.bird, "changed"),
-    ("venue", "ven_stage00000", "changed"),
+    ("pad_set", "ven_stage00000", "changed"),
 ]
 
 
@@ -207,7 +207,7 @@ async def test_a_mapping_tells_of_the_lights_it_takes_and_leaves(
     assert told_of_lights(v2_client) == [
         ("virtual", IDS.bird, "changed"),
         ("virtual", IDS.matrix, "changed"),
-        ("venue", "ven_stage00000", "changed"),
+        ("pad_set", "ven_stage00000", "changed"),
     ]
     fire_event.reset_mock()
     integration.create_mapping({**WASH, "virtual_id": IDS.matrix})
@@ -279,11 +279,11 @@ async def test_a_virtual_that_joins_a_controlled_venue_is_told_of(
     core_of(v2_client).events.fire_event.reset_mock()
     assert (await v2_client.delete(STAGE)).status == 204
     assert {(r, i) for r, i, _ in told(v2_client)} == {
-        ("venue", "ven_stage00000"),
+        ("pad_set", "ven_stage00000"),
         ("virtual", IDS.bird),
         ("virtual", IDS.matrix),
     }
-    assert ("venue", "ven_stage00000", "changed") not in told(v2_client)
+    assert ("pad_set", "ven_stage00000", "changed") not in told(v2_client)
 
 
 async def test_a_virtual_that_a_new_venue_takes_from_a_controlled_one_is_told_of(
@@ -295,7 +295,7 @@ async def test_a_virtual_that_a_new_venue_takes_from_a_controlled_one_is_told_of
     )
     core_of(v2_client).events.fire_event.reset_mock()
     body = {"name": "Hall", "virtual_ids": [IDS.bird], "move": True}
-    resp = await v2_client.post("/api/v2/venues", json=body)
+    resp = await v2_client.post("/api/v2/pad-sets", json=body)
     assert resp.status == 201, await resp.text()
     assert ("virtual", IDS.bird, "changed") in told(v2_client)
     assert (await shown(v2_client, BIRD))["dmx_mapped"] is False

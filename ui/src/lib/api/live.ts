@@ -21,7 +21,7 @@ const TOPIC_OF = {
 	onNetwork: ['found'],
 	scenes: ['scene', 'preset'],
 	playlists: ['playlist', 'playlist_player'],
-	venues: ['venue'],
+	venues: ['pad_set'],
 	integrations: ['integration'],
 	palette: ['color', 'gradient'],
 	effects: ['effect_definition'],

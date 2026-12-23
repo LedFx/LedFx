@@ -84,7 +84,7 @@ Wide screens have a side bar; phones have a bar at the bottom with the same item
   on. When LedFx can't listen, a banner on every page says why and links here.
   *Add a sound server* searches for Sendspin, or takes the address of a Sendspin server or a Snapserver, and LedFx listens to it at once. A server's settings are behind its input.
 - **Colour pads:** a page of its own (`#/pads`), reached from the header of *Scenes* and from the lighting desk's dialog. *New set of pads* → name it and pick its lights → its page: the grid of pads, and beside it the lights, live. The pad that is on is marked, wherever it was pressed,
-  and *Back to their own colours* can be used while there is one. A light can be in one set, so choosing it moves it. LedFx's word for a set is a venue; the code and the API keep it, and no text shows it.
+  and *Back to their own colours* can be used while there is one. A light can be in one set, so choosing it moves it. The API calls it a pad set; the code, API v1 and config.json call it a venue, and no text shows that.
 - **What plays:** Audio names the track with its cover, when its source tells LedFx. Behind it is what the lights do with it: take the colours of the cover, run artist and title across a matrix, show the cover.
 - **Silence and bands:** on *Audio*, below the input: a scene for when the sound stops, and how LedFx splits the sound.
 - **Log:** from *Settings*. The newest line is at the bottom and stays in sight. It connects again by itself after LedFx was gone.

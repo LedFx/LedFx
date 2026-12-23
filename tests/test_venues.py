@@ -152,7 +152,7 @@ def test_add_virtual_exclusive_membership(mgr: VenueManager, ledfx: MagicMock) -
     mgr.add_virtual(venue_a_id, VirtualIdStr("v1"))
     with pytest.raises(InUse, match='is already in "A"') as caught:
         mgr.add_virtual(venue_b_id, VirtualIdStr("v1"))
-    assert (caught.value.kind, caught.value.holder_id) == ("venue", venue_a_id)
+    assert (caught.value.kind, caught.value.holder_id) == ("pad_set", venue_a_id)
 
 
 def test_remove_virtual_clears_override(mgr: VenueManager, ledfx: MagicMock) -> None:
@@ -556,7 +556,7 @@ def test_a_refused_move_changes_nothing(mgr: VenueManager, ledfx: MagicMock) -> 
         mgr.create("New", rows=VENUE_GRID_MAX + 1, virtual_ids=[right], move=True)
     with pytest.raises(InUse) as caught:
         mgr.create("New", virtual_ids=[VirtualIdStr("free"), right])
-    assert (caught.value.kind, caught.value.holder_id) == ("venue", "bar")
+    assert (caught.value.kind, caught.value.holder_id) == ("pad_set", "bar")
 
     assert ledfx.config.model_dump()["venues"] == before
     assert _venue_events(ledfx) == []
@@ -589,7 +589,8 @@ def _venue_events(ledfx: MagicMock) -> list[tuple[str | None, str]]:
     return [
         (event.id, event.change)
         for event in fired
-        if isinstance(event, ResourceChangedEvent) and event.resource is Resource.VENUE
+        if isinstance(event, ResourceChangedEvent)
+        and event.resource is Resource.PAD_SET
     ]
 
 

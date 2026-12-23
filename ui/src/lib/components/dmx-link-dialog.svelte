@@ -96,7 +96,7 @@
 	// An old link can hold what LedFx no longer takes: the reason stands at what has to change.
 	const targetProblem = $derived.by(() => {
 		const { kind, id } = now.target ?? {};
-		if (kind === 'venue' && (!ledfx.venue(id!) || isRefused('venue_id')))
+		if (kind === 'venue' && (!ledfx.venue(id!) || isRefused('pad_set_id')))
 			return m.dmx_link_dialog_venue_gone();
 		if (kind === 'light' && (!ledfx.virtual(id!) || isRefused('virtual_id')))
 			return m.dmx_link_dialog_light_gone();

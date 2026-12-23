@@ -157,10 +157,10 @@ def test_a_value_may_hold_half_an_emoji() -> None:
 
 
 def test_what_is_in_use_names_its_holder() -> None:
-    error = InUse("Taken", "venue", "stage")
+    error = InUse("Taken", "pad_set", "stage")
     problem = problem_for(error, "req-1")
     assert (problem.status, problem.detail) == (409, "Taken")
-    assert problem.in_use_by == InUseBy(kind="venue", id="stage")
+    assert problem.in_use_by == InUseBy(kind="pad_set", id="stage")
     assert problem_for(Conflict("Busy"), "req-1").in_use_by is None
 
 

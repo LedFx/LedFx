@@ -72,7 +72,7 @@ class FixtureChannelsBody(BaseModel):
 
 
 class TriggerMappingBody(BaseModel):
-    """A channel that presses a venue's colour pad when it reaches on_threshold,
+    """A channel that presses a colour pad when it reaches on_threshold,
     and releases it at off_threshold or below."""
 
     model_config = _CLOSED
@@ -82,7 +82,7 @@ class TriggerMappingBody(BaseModel):
     active: bool = True
     universe: _UniverseNumber = 0
     channels: TriggerChannelsBody = TriggerChannelsBody()
-    venue_id: _Id | None = None
+    pad_set_id: _Id | None = None
     pad_index: _PadIndex | None = None
     on_threshold: DmxValue = 128
     off_threshold: DmxValue = 96
@@ -95,7 +95,7 @@ class TriggerMappingBody(BaseModel):
 
 class ColorMappingBody(BaseModel):
     """Three channels (red, green, blue) that colour a virtual, or every
-    virtual of a venue."""
+    virtual of a set of pads."""
 
     model_config = _CLOSED
 
@@ -104,12 +104,12 @@ class ColorMappingBody(BaseModel):
     active: bool = True
     universe: _UniverseNumber = 0
     channels: ColorChannelsBody = ColorChannelsBody()
-    venue_id: _Id | None = None
+    pad_set_id: _Id | None = None
     virtual_id: _Id | None = None
 
 
 class FixtureMappingBody(BaseModel):
-    """A virtual, or every virtual of a venue, as a wash light: a dimmer and
+    """A virtual, or every virtual of a set of pads, as a wash light: a dimmer and
     red, green and blue channels."""
 
     model_config = _CLOSED
@@ -119,7 +119,7 @@ class FixtureMappingBody(BaseModel):
     active: bool = True
     universe: _UniverseNumber = 0
     channels: FixtureChannelsBody = FixtureChannelsBody()
-    venue_id: _Id | None = None
+    pad_set_id: _Id | None = None
     virtual_id: _Id | None = None
     strobe_probability: _Probability = 1.0
 
@@ -153,7 +153,7 @@ class MappingUpdate(BaseModel):
     active: bool
     universe: _UniverseNumber
     channels: MappingChannelsUpdate
-    venue_id: _Id | None
+    pad_set_id: _Id | None
     virtual_id: _Id | None = Field(description="Of a color or a fixture")
     pad_index: _PadIndex | None = Field(description="Of a trigger")
     on_threshold: DmxValue = Field(description="Of a trigger")
@@ -200,7 +200,7 @@ class _MappingView(BaseModel):
     name: str | None
     active: bool
     universe: int
-    venue_id: str | None
+    pad_set_id: str | None
 
 
 class TriggerMappingView(_MappingView):
@@ -275,6 +275,7 @@ MappingView = TriggerMappingView | ColorMappingView | FixtureMappingView
 def mapping_view(settings: MappingSettings) -> MappingView:
     """The settings that LedFx reads of a stored mapping, as v2 shows them."""
     shown = settings.model_dump()
+    shown["pad_set_id"] = shown.pop("venue_id")
     match settings:
         case TriggerSettings():
             channels = {"button": settings.channels[0]}

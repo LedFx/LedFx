@@ -379,13 +379,13 @@ class Virtual(BaseModel):
         "effect, or null"
     )
     color_override: str | None = Field(
-        description="The colour or gradient that recolours this virtual, from its "
-        "venue's pad or a DMX mapping, or null. A virtual without an effect shows a "
-        "pad's as it is, though it is not active; one that is switched off shows "
-        "nothing (pad_not_shown_on of its venue)"
+        description="The colour or gradient that recolours this virtual, from a colour "
+        "pad or a DMX mapping, or null. A virtual without an effect shows a pad's as "
+        "it is, though it is not active; one that is switched off shows nothing "
+        "(pad_not_shown_on of its pad set)"
     )
     dmx_mapped: bool = Field(
-        description="Whether a DMX input controls this virtual, itself or by its venue"
+        description="Whether a DMX input controls this virtual, itself or by its pads"
     )
     draft: DraftOnLight | None = Field(
         description="An effect that somebody makes at this moment and that shows in "
@@ -394,7 +394,7 @@ class Virtual(BaseModel):
     )
     dmx_paused: bool = Field(
         description="Whether the DMX input is kept off this virtual. A pause of its "
-        "venue or of the DMX input does not show here."
+        "pads or of the DMX input does not show here."
     )
 
     @classmethod

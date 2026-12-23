@@ -206,11 +206,11 @@ async def test_the_pages_hear_that_a_pad_shows_again_after_the_dark(
     told: list[str | None] = []
 
     def note(event: ResourceChangedEvent) -> None:
-        if event.resource is Resource.VENUE:
+        if event.resource is Resource.PAD_SET:
             told.append(event.id)
 
     ledfx.derived_changes = DerivedChanges(ledfx)
-    stop_watching = ledfx.derived_changes.watch([Resource.VENUE])
+    stop_watching = ledfx.derived_changes.watch([Resource.PAD_SET])
     ledfx.events.add_listener(note, Event.RESOURCE_CHANGED)
     await sound(controller)
     async with asyncio.timeout(5):

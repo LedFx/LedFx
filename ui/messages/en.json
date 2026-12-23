@@ -1466,7 +1466,7 @@
 				"kind=user_preset": "The preset “{from}” is now called “{to}”.",
 				"kind=playlist": "The playlist “{from}” is now called “{to}”.",
 				"kind=integration": "The integration “{from}” is now called “{to}”.",
-				"kind=venue": "The set of pads “{from}” is now called “{to}”.",
+				"kind=pad_set": "The set of pads “{from}” is now called “{to}”.",
 				"kind=gradient": "The gradient “{from}” is now called “{to}”.",
 				"kind=*": "The thing “{from}” is now called “{to}”."
 			}
@@ -1489,7 +1489,7 @@
 				"kind=user_preset": "The preset “{name}”",
 				"kind=playlist": "The playlist “{name}”",
 				"kind=integration": "The integration “{name}”",
-				"kind=venue": "The set of pads “{name}”",
+				"kind=pad_set": "The set of pads “{name}”",
 				"kind=gradient": "The gradient “{name}”",
 				"kind=*": "The thing “{name}”"
 			}
@@ -1506,7 +1506,7 @@
 				"kind=user_preset": "A preset",
 				"kind=playlist": "A playlist",
 				"kind=integration": "An integration",
-				"kind=venue": "A set of pads",
+				"kind=pad_set": "A set of pads",
 				"kind=gradient": "A gradient",
 				"kind=*": "A thing"
 			}
@@ -1523,7 +1523,7 @@
 				"missing=user_preset": "{subject} used a preset that doesn’t exist. LedFx took it out.",
 				"missing=playlist": "{subject} used a playlist that doesn’t exist. LedFx took it out.",
 				"missing=integration": "{subject} used an integration that doesn’t exist. LedFx took it out.",
-				"missing=venue": "{subject} used a set of pads that doesn’t exist. LedFx took it out.",
+				"missing=pad_set": "{subject} used a set of pads that doesn’t exist. LedFx took it out.",
 				"missing=gradient": "{subject} used a gradient that doesn’t exist. LedFx took it out.",
 				"missing=*": "{subject} used a thing that doesn’t exist. LedFx took it out."
 			}
@@ -1540,7 +1540,7 @@
 				"missing=user_preset": "{subject} uses a preset that doesn’t exist.",
 				"missing=playlist": "{subject} uses a playlist that doesn’t exist.",
 				"missing=integration": "{subject} uses an integration that doesn’t exist.",
-				"missing=venue": "{subject} uses a set of pads that doesn’t exist.",
+				"missing=pad_set": "{subject} uses a set of pads that doesn’t exist.",
 				"missing=gradient": "{subject} uses a gradient that doesn’t exist.",
 				"missing=*": "{subject} uses a thing that doesn’t exist."
 			}

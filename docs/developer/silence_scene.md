@@ -127,7 +127,7 @@ meanwhile. A test pattern still shows on a light that is let go.
 
 An effect, a scene or a playlist that somebody starts takes all lights back at
 once, through v1, v2 or an integration. So do a virtual that is switched on, a
-flash, a forced colour, a venue's colour pad, and a DMX wash that changes to
+flash, a forced colour, a colour pad, and a DMX wash that changes to
 something lit (a desk that goes on sending the same wash doesn't count). What
 nobody does takes nothing back: the end of a temporary effect, or the playlist's
 own steps. Neither do a change of the brightness, LedFx's pause, a cleared effect

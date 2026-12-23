@@ -2,7 +2,7 @@
 
 Svelte 5, TypeScript, Tailwind CSS 4 and shadcn-svelte. LedFx serves it at `/`. The one before it, in `ledfx_frontend/`, is at `/classic/` until LedFx 3.0.0.
 
-It has lights, effects, presets, scenes, playlists, venues, sound, devices, integrations, settings and the log. It speaks API v2 only.
+It has lights, effects, presets, scenes, playlists, colour pads, sound, devices, integrations, settings and the log. It speaks API v2 only.
 
 ![A light](docs/screenshots/light-matrix-dark.jpg)
 

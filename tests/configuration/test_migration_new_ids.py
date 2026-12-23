@@ -916,7 +916,7 @@ def test_dmx_mappings_follow_their_venue() -> None:
     ]
     (removed,) = migrated.report.removed
     assert removed["path"] == "integrations.one.data[2].venue_id"
-    assert (removed["reason"], removed["missing"]) == ("no such venue", "venue")
+    assert (removed["reason"], removed["missing"]) == ("no such set of pads", "venue")
 
 
 def test_home_assistant_gets_the_lights_to_remove() -> None:

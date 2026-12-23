@@ -274,7 +274,7 @@ def test_a_read_looks_only_at_what_it_shows(
 
 def test_what_moves_none_of_them_is_not_looked_into(lights: Lights) -> None:
     lights.changes.watch(DERIVED)
-    lights.core.events.fire_event(ResourceChangedEvent(Resource.VENUE, "club"))
+    lights.core.events.fire_event(ResourceChangedEvent(Resource.PAD_SET, "club"))
     lights.loop.run_ready()
     assert lights.loop.armed_timers == []
 

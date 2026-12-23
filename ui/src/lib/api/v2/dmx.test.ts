@@ -9,7 +9,7 @@ const wash = {
 	universe: 2,
 	channels: { dimmer: 5, r: 6, g: 7, b: 8 },
 	virtual_id: 'vrt_x',
-	venue_id: null,
+	pad_set_id: null,
 	strobe_probability: 0.5
 } as const satisfies StoredMapping;
 
@@ -21,8 +21,8 @@ test('a link has its channels in the order of a desk, and goes back as it came',
 		channels: [5, 6, 7, 8],
 		target: { kind: 'light', id: 'vrt_x' }
 	});
-	const { active, universe, channels, virtual_id, venue_id } = wash;
-	expect(settingsOf(link)).toEqual({ active, universe, channels, virtual_id, venue_id });
+	const { active, universe, channels, virtual_id, pad_set_id } = wash;
+	expect(settingsOf(link)).toEqual({ active, universe, channels, virtual_id, pad_set_id });
 });
 
 test('one that becomes something else sends no light to a pad', () => {
@@ -32,7 +32,7 @@ test('one that becomes something else sends no light to a pad', () => {
 		active: true,
 		universe: 2,
 		channels: { button: 9 },
-		venue_id: 'ven_y',
+		pad_set_id: 'ven_y',
 		pad_index: 3
 	});
 });
@@ -45,13 +45,13 @@ test('a stored pad without a venue is sent as it is, for LedFx to say what is wr
 		active: true,
 		universe: 0,
 		channels: { button: 1 },
-		venue_id: null,
+		pad_set_id: null,
 		pad_index: 3,
 		on_threshold: 200,
 		off_threshold: 10
 	}) as DmxLink;
 	expect(press).toMatchObject({ target: undefined, pad: 3 });
-	expect(settingsOf(press)).toMatchObject({ venue_id: null, pad_index: 3 });
+	expect(settingsOf(press)).toMatchObject({ pad_set_id: null, pad_index: 3 });
 });
 
 test('one that LedFx cannot use says why', () => {

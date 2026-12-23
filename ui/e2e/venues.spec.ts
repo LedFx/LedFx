@@ -5,7 +5,7 @@ test('make a set of pads, colour its lights, change its pads, size and lights, a
 	page,
 	request
 }) => {
-	const stored = async () => (await request.get('/api/v2/venues')).json();
+	const stored = async () => (await request.get('/api/v2/pad-sets')).json();
 
 	await page.goto('/#/scenes');
 	await page.getByRole('link', { name: 'Colour pads' }).click();
@@ -78,7 +78,7 @@ test('make a set of pads, colour its lights, change its pads, size and lights, a
 	await expect(back).toBeDisabled();
 
 	// Pressed elsewhere.
-	const override = `/api/v2/venues/${before.id}/override`;
+	const override = `/api/v2/pad-sets/${before.id}/override`;
 	await request.put(override, { data: { pad_index: 1 } });
 	await expect(pad).toHaveAttribute('aria-pressed', 'true');
 	await request.delete(override);
@@ -93,8 +93,8 @@ test('make a set of pads, colour its lights, change its pads, size and lights, a
 	await expect(dark).toBeHidden();
 
 	// A light that is in another venue moves.
-	const bar = await (await request.post('/api/v2/venues', { data: { name: 'Bar' } })).json();
-	await request.patch(`/api/v2/venues/${bar.id}`, { data: { virtual_ids: [DESK] } });
+	const bar = await (await request.post('/api/v2/pad-sets', { data: { name: 'Bar' } })).json();
+	await request.patch(`/api/v2/pad-sets/${bar.id}`, { data: { virtual_ids: [DESK] } });
 	await page.getByRole('button', { name: 'Choose lights…' }).click();
 	await dialog.getByRole('checkbox', { name: /Desk.*Bar/ }).click();
 	await dialog.getByRole('checkbox', { name: 'Panel' }).click();
