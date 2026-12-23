@@ -246,7 +246,7 @@ export async function getSchemas(): Promise<Schemas> {
 			light: { ...section('virtuals'), hidden: ICONS }
 		},
 		nowPlayingEffects: Object.fromEntries(
-			of('now_playing').map(({ type, effect_type }) => [type, effect_type])
+			of('now_playing').map(({ type, effect_id }) => [type, effect_id])
 		)
 	};
 }

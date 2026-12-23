@@ -372,7 +372,7 @@ class Virtual(BaseModel):
         "deleted"
     )
     streaming: bool
-    last_effect_type: str | None
+    last_effect_id: str | None
     effect: EffectState | UnknownPlugin | None
     matching_preset_id: str | None = Field(
         description="The first preset of the effect's type with the settings of "
@@ -423,7 +423,7 @@ class Virtual(BaseModel):
                 SwitchedOff.of(virtual.off_because) if virtual.off_because else None
             ),
             streaming=virtual.streaming,
-            last_effect_type=entry.last_effect if entry is not None else None,
+            last_effect_id=entry.last_effect if entry is not None else None,
             effect=current_effect(virtual, effects),
             matching_preset_id=matching_preset_id,
             color_override=virtual.color_override,
@@ -473,14 +473,14 @@ class EffectPut(BaseModel):
     """PUT /virtuals/{virtual_id}/effect: start an effect.
 
     config is checked against the type's settings; without it the type's
-    stored settings are used. With fallback_s the current effect comes back
+    stored settings are used. With restore_after_s the current effect comes back
     after that many seconds."""
 
     model_config = _LAZY
 
     type: TypeId
     config: EffectConfigBody | None = None
-    fallback_s: Seconds | None = None
+    restore_after_s: Seconds | None = None
 
 
 class EffectPatch(BaseModel):
@@ -565,7 +565,7 @@ class SetEffectAll(BaseModel):
     type: TypeId
     config: EffectConfigBody | None = None
     virtual_ids: VirtualIds | None = None
-    fallback_s: Seconds | None = None
+    restore_after_s: Seconds | None = None
 
 
 class SetEffectAllCounts(BaseModel):
@@ -619,7 +619,7 @@ class CopyEffect(BaseModel):
 
     model_config = _CLOSED
 
-    targets: VirtualIds
+    virtual_ids: VirtualIds
 
 
 class VirtualNotSet(BaseModel):

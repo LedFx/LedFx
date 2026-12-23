@@ -56,7 +56,7 @@ async def ended(client: Client, job: Json) -> Json:
 
 async def names(client: Client) -> list[str]:
     status = await (await client.get(DEVICES)).json()
-    return [each["name"] for each in status["inputs"]]
+    return [each["name"] for each in status["items"]]
 
 
 async def test_an_input_that_came_is_in_the_list(

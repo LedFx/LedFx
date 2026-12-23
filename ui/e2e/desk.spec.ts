@@ -41,7 +41,8 @@ test('a lighting desk presses a pad, and its faders are a lamp', async ({ page, 
 	await expect(part.getByRole('listitem')).toContainText('Pad 2 of Stage');
 	await expect(part.getByRole('listitem')).toContainText('Universe 3, channel 5');
 
-	const pressed = async () => (await read(request, `/api/v2/pad-sets/${venue.id}`)).active_pad;
+	const pressed = async () =>
+		(await read(request, `/api/v2/pad-sets/${venue.id}`)).active_pad_index;
 	desk.set(5, 255);
 	await expect.poll(pressed).toBe(1);
 	desk.set(5, 0);

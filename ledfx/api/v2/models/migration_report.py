@@ -79,8 +79,11 @@ class ReportedThing(BaseModel):
     name: str | None = Field(
         default=None, description="Null when it is gone, or has no name."
     )
-    effect_type: str | None = Field(
-        default=None, description="A user preset's: its id is unique in this type."
+    effect_id: str | None = Field(
+        default=None,
+        # The report on the disk has the word of config.json.
+        validation_alias=AliasChoices("effect_id", "effect_type"),
+        description="A user preset's: its id is unique among those of this effect.",
     )
 
 
@@ -169,7 +172,7 @@ def _bring_up_to_date(
 ) -> None:
     """Give thing the id and the name that it has now."""
     kind = "venue" if thing.kind == "pad_set" else thing.kind
-    current = reports.current(stored["ids"], kind, thing.id or "", thing.effect_type)
+    current = reports.current(stored["ids"], kind, thing.id or "", thing.effect_id)
     thing.id = None if current is None else current.id
     thing.name = None if current is None else current.name
 

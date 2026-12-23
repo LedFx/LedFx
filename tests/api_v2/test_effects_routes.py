@@ -262,7 +262,7 @@ async def test_what_uses_it(v2_client: Client) -> None:
     assert await (await v2_client.get(where)).json() == {
         **unused,
         "virtual_ids": [IDS.bird],
-        "presets": [{"effect_type": effect_id, "preset_id": preset_id, "name": "Wide"}],
+        "presets": [{"effect_id": effect_id, "preset_id": preset_id, "name": "Wide"}],
     }
     color = await v2_client.get("/api/v2/colors/col_0000000001/usage")
     assert await color.json() == {**unused, "effect_ids": [effect_id]}

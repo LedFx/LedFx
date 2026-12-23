@@ -11,7 +11,7 @@ from ledfx import assets, images
 from ledfx.api.v2.core.binding import LedFxDep
 from ledfx.api.v2.core.router import Binary, Router
 from ledfx.api.v2.models.images import (
-    AcceptedPictures,
+    AcceptedTypes,
     Asset,
     AssetPath,
     AssetUpload,
@@ -52,10 +52,10 @@ async def list_assets(
     ]
 
 
-@router.get("/assets/accepted")
-async def get_accepted_pictures() -> AcceptedPictures:
+@router.get("/assets/accepted-types")
+async def get_accepted_types() -> AcceptedTypes:
     """Get what POST /assets takes, for a file picker."""
-    return AcceptedPictures(
+    return AcceptedTypes(
         extensions=sorted(ALLOWED_IMAGE_EXTENSIONS),
         max_size_bytes=assets.DEFAULT_MAX_ASSET_SIZE_BYTES,
     )

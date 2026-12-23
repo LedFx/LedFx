@@ -176,7 +176,7 @@ test('with many pictures, a search doesn’t hide what was added, nor stay unsee
 			await held;
 			return route.fulfill({ response: answer });
 		}
-		const presets = [{ effect_type: 'imagespin', preset_id: 'p', name: 'Moonlight' }];
+		const presets = [{ effect_id: 'imagespin', preset_id: 'p', name: 'Moonlight' }];
 		await route.fulfill({ response: answer, json: { ...(await answer.json()), presets } });
 	});
 

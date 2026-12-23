@@ -205,7 +205,7 @@ class PadSet(BaseModel):
     name: str
     virtual_ids: list[str]
     grid: PadGrid
-    active_pad: int | None = Field(
+    active_pad_index: int | None = Field(
         description="The index of the pad that is on: the one pressed last, "
         "until it is released. Null when none is."
     )
@@ -227,7 +227,7 @@ class PadSet(BaseModel):
         pad_set_id: str,
         stored: StoredVenue,
         *,
-        active_pad: int | None,
+        active_pad_index: int | None,
         pad_not_shown_on: Mapping[VirtualIdStr, PadNotShown],
         dmx_mapped: bool,
     ) -> Self:
@@ -236,7 +236,7 @@ class PadSet(BaseModel):
             name=stored.name,
             virtual_ids=list(stored.virtual_ids),
             grid=PadGrid.of(stored.color_pads),
-            active_pad=active_pad,
+            active_pad_index=active_pad_index,
             pad_not_shown_on=[
                 PadNotShownOn.model_construct(virtual_id=virtual_id, reason=reason)
                 for virtual_id, reason in pad_not_shown_on.items()

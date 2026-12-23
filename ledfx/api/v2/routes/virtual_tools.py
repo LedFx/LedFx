@@ -70,7 +70,7 @@ async def set_effect_on_virtuals(
 
     Without config the type's defaults start. An unknown virtual id is a 404
     and nothing starts. A virtual that refuses the effect (no segments) counts
-    as failed; with fallback_s, one that is being streamed to counts as
+    as failed; with restore_after_s, one that is being streamed to counts as
     blocked.
     """
     ensure_writable(ledfx)  # safe mode answers before a 404 or a 422
@@ -83,7 +83,7 @@ async def set_effect_on_virtuals(
         )
     with ledfx.virtuals.noting_switched_off() as switched_off:
         result = ledfx.virtuals.set_effect_all(
-            body.type, config, body.virtual_ids, fallback=body.fallback_s
+            body.type, config, body.virtual_ids, fallback=body.restore_after_s
         )
     return SetEffectAllCounts(
         applied=result.applied,
@@ -146,7 +146,7 @@ async def copy_effect(
     runs nothing; nothing is copied then.
     """
     with ledfx.virtuals.noting_switched_off() as switched_off:
-        not_set = ledfx.virtuals.copy_effect(virtual_id, body.targets)
+        not_set = ledfx.virtuals.copy_effect(virtual_id, body.virtual_ids)
     return CopyEffectResult(
         not_set=VirtualNotSet.each(not_set),
         switched_off=SwitchedOff.each(switched_off),

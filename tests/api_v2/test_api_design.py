@@ -42,6 +42,7 @@ SINGLETONS = {
     "system",
     "test-pattern",
     "thumbnail",
+    "update",
     "usage",
 }
 
@@ -270,7 +271,6 @@ EXCEPTIONS: dict[Rule, dict[str, str]] = {
     },
     parameters_that_are_not_snake_case: {},
     things_that_are_neither_plural_nor_a_singleton: {
-        "/assets/accepted": "Which files POST /assets accepts",
         "/asyncapi.json": _DOWNLOAD,
         "/config/export": "A GET, as a browser downloads it by its address",
         "/discovery/launchpad": _ACTIVITY,

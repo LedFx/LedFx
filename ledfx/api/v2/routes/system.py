@@ -14,13 +14,13 @@ from ledfx.api.v2.core.router import Router
 from ledfx.api.v2.models.system import (
     ConnectedClient,
     CrashReport,
+    LedFxUpdate,
     LogLine,
     Notification,
     SerialPort,
     StopRequest,
     SystemInfo,
     SystemUpdate,
-    Updates,
 )
 from ledfx.client_log import RateLimited
 from ledfx.crash_reports import example_report
@@ -80,8 +80,8 @@ async def update_system(body: Partial[SystemUpdate], ledfx: LedFxDep) -> SystemI
     return await _system_info(ledfx)
 
 
-@router.get("/system/updates")
-async def get_updates(ledfx: LedFxDep) -> Updates:
+@router.get("/system/update")
+async def get_update(ledfx: LedFxDep) -> LedFxUpdate:
     """Look for a newer LedFx.
 
     LedFx asks GitHub each time, unless it runs with --offline, the setting
@@ -90,7 +90,7 @@ async def get_updates(ledfx: LedFxDep) -> Updates:
     check = await look_for_update(
         offline=ledfx.offline_mode, turned_on=ledfx.settings.stored.check_for_updates
     )
-    return Updates.of(check)
+    return LedFxUpdate.of(check)
 
 
 @router.get("/system/crash-report-example")

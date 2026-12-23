@@ -169,7 +169,7 @@ export class LedFx {
 			'integrations',
 			'sendspin-servers',
 			'snapcast-servers',
-			'venues',
+			'pad-sets',
 			'scenes',
 			'devices',
 			'hubs'

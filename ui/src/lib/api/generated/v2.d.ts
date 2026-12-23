@@ -46,7 +46,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v2/assets/accepted": {
+    "/api/v2/assets/accepted-types": {
         parameters: {
             query?: never;
             header?: never;
@@ -54,7 +54,7 @@ export interface paths {
             cookie?: never;
         };
         /** Get what POST /assets takes, for a file picker. */
-        get: operations["get_accepted_pictures"];
+        get: operations["get_accepted_types"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2539,7 +2539,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v2/system/updates": {
+    "/api/v2/system/update": {
         parameters: {
             query?: never;
             header?: never;
@@ -2551,7 +2551,7 @@ export interface paths {
          * @description LedFx asks GitHub each time, unless it runs with --offline, the setting
          *     check_for_updates is off, or it is not a release itself.
          */
-        get: operations["get_updates"];
+        get: operations["get_update"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2698,7 +2698,7 @@ export interface paths {
          * Start one effect on these virtuals (default: all).
          * @description Without config the type's defaults start. An unknown virtual id is a 404
          *     and nothing starts. A virtual that refuses the effect (no segments) counts
-         *     as failed; with fallback_s, one that is being streamed to counts as
+         *     as failed; with restore_after_s, one that is being streamed to counts as
          *     blocked.
          */
         post: operations["set_effect_on_virtuals"];
@@ -2856,7 +2856,7 @@ export interface paths {
          * Start an effect.
          * @description config is checked against the type's settings; without it the settings
          *     this virtual last used for the type apply (409 if they no longer pass
-         *     the type's checks). With fallback_s the current effect comes back after
+         *     the type's checks). With restore_after_s the current effect comes back after
          *     that many seconds (409 if the virtual is being streamed to), and so do the
          *     virtuals that it paused to get their pixels: those in switched_off. Starting an
          *     effect makes the virtual active.
@@ -3042,7 +3042,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * End a temporary (fallback_s) effect now: the previous one comes back.
+         * End a temporary (restore_after_s) effect now: the previous one comes back.
          * @description So do the virtuals that it paused to get their pixels, unless somebody
          *     changed them meanwhile. 204 also when no temporary effect runs.
          */
@@ -3079,10 +3079,10 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /**
-         * AcceptedPictures
+         * AcceptedTypes
          * @description What POST /assets takes.
          */
-        AcceptedPictures: {
+        AcceptedTypes: {
             /**
              * Extensions
              * @description How the name of a file may end, in small or capital letters.
@@ -3310,8 +3310,8 @@ export interface components {
             active_id: string | null;
             /** Chosen */
             chosen_id: string | null;
-            /** Inputs */
-            inputs: components["schemas"]["AudioDevice"][];
+            /** Items */
+            items: components["schemas"]["AudioDevice"][];
             /** @description Which sentence reason is, for a client in another language. Null when there is none, or when it has no key yet: show the English */
             message: components["schemas"]["MessageKey"] | null;
             /** Reason */
@@ -4481,8 +4481,8 @@ export interface components {
          *     with its settings, on the targets.
          */
         CopyEffect: {
-            /** Targets */
-            targets: string[];
+            /** Lights */
+            virtual_ids: string[];
         };
         /**
          * CopyEffectResult
@@ -17003,14 +17003,14 @@ export interface components {
          * @description PUT /virtuals/{virtual_id}/effect: start an effect.
          *
          *     config is checked against the type's settings; without it the type's
-         *     stored settings are used. With fallback_s the current effect comes back
+         *     stored settings are used. With restore_after_s the current effect comes back
          *     after that many seconds.
          */
         EffectPut: {
             /** Config */
             config?: components["schemas"]["EffectConfig_bands"] | components["schemas"]["EffectConfig_bands_matrix"] | components["schemas"]["EffectConfig_bar"] | components["schemas"]["EffectConfig_blade_power_plus"] | components["schemas"]["EffectConfig_bleep"] | components["schemas"]["EffectConfig_blender"] | components["schemas"]["EffectConfig_block_reflections"] | components["schemas"]["EffectConfig_blocks"] | components["schemas"]["EffectConfig_clone"] | components["schemas"]["EffectConfig_color_chord"] | components["schemas"]["EffectConfig_concentric"] | components["schemas"]["EffectConfig_crawler"] | components["schemas"]["EffectConfig_digitalrain2d"] | components["schemas"]["EffectConfig_drop_pulse"] | components["schemas"]["EffectConfig_energy"] | components["schemas"]["EffectConfig_energy2"] | components["schemas"]["EffectConfig_equalizer"] | components["schemas"]["EffectConfig_equalizer2d"] | components["schemas"]["EffectConfig_fade"] | components["schemas"]["EffectConfig_filter"] | components["schemas"]["EffectConfig_fire"] | components["schemas"]["EffectConfig_flame2d"] | components["schemas"]["EffectConfig_frontend"] | components["schemas"]["EffectConfig_game_of_life"] | components["schemas"]["EffectConfig_gifplayer"] | components["schemas"]["EffectConfig_glitch"] | components["schemas"]["EffectConfig_gradient"] | components["schemas"]["EffectConfig_hierarchy"] | components["schemas"]["EffectConfig_imagespin"] | components["schemas"]["EffectConfig_keybeat2d"] | components["schemas"]["EffectConfig_lava_lamp"] | components["schemas"]["EffectConfig_magnitude"] | components["schemas"]["EffectConfig_marching"] | components["schemas"]["EffectConfig_melt"] | components["schemas"]["EffectConfig_melt_and_sparkle"] | components["schemas"]["EffectConfig_metro"] | components["schemas"]["EffectConfig_multi_bar"] | components["schemas"]["EffectConfig_noise2d"] | components["schemas"]["EffectConfig_number"] | components["schemas"]["EffectConfig_pitch_spectrum"] | components["schemas"]["EffectConfig_pixels"] | components["schemas"]["EffectConfig_plasma2d"] | components["schemas"]["EffectConfig_plasmawled"] | components["schemas"]["EffectConfig_power"] | components["schemas"]["EffectConfig_radial"] | components["schemas"]["EffectConfig_rain"] | components["schemas"]["EffectConfig_rainbow"] | components["schemas"]["EffectConfig_random_flash"] | components["schemas"]["EffectConfig_real_strobe"] | components["schemas"]["EffectConfig_scan"] | components["schemas"]["EffectConfig_scan_and_flare"] | components["schemas"]["EffectConfig_scan_multi"] | components["schemas"]["EffectConfig_scroll"] | components["schemas"]["EffectConfig_scroll_plus"] | components["schemas"]["EffectConfig_single_color"] | components["schemas"]["EffectConfig_smoke2d"] | components["schemas"]["EffectConfig_soap2d"] | components["schemas"]["EffectConfig_spectrum"] | components["schemas"]["EffectConfig_spotlight"] | components["schemas"]["EffectConfig_strobe"] | components["schemas"]["EffectConfig_texter2d"] | components["schemas"]["EffectConfig_twinklefox"] | components["schemas"]["EffectConfig_vumeter"] | components["schemas"]["EffectConfig_water"] | components["schemas"]["EffectConfig_waterfall2d"] | components["schemas"]["EffectConfig_wavelength"] | components["schemas"]["SavedEffectSettings"] | null;
-            /** Fallback (seconds) */
-            fallback_s?: number | null;
+            /** Restore after (seconds) */
+            restore_after_s?: number | null;
             /** Type */
             type: string;
         };
@@ -19252,6 +19252,21 @@ export interface components {
             mask?: string | null;
         };
         /**
+         * LedFxUpdate
+         * @description Whether there is a newer LedFx.
+         */
+        LedFxUpdate: {
+            /** Current version */
+            current_version: string;
+            /** @description The latest release, or null when LedFx did not get one */
+            latest: components["schemas"]["Release"] | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "offline" | "turned_off" | "not_a_release" | "check_failed" | "up_to_date" | "available";
+        };
+        /**
          * LeftOutSecrets
          * @description A device, integration or Sendspin server that needs its secrets entered
          *     again. A Sendspin server's type is "sendspin".
@@ -20044,10 +20059,10 @@ export interface components {
              */
             advanced: string[];
             /**
-             * Effect type
+             * Effect
              * @description The effect that LedFx starts to show it, or null when the running effects show it.
              */
-            effect_type: string | null;
+            effect_id: string | null;
             /**
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
@@ -20307,10 +20322,10 @@ export interface components {
          */
         PadSet: {
             /**
-             * Active pad
+             * Active pad index
              * @description The index of the pad that is on: the one pressed last, until it is released. Null when none is.
              */
-            active_pad: number | null;
+            active_pad_index: number | null;
             /**
              * DMX mapped
              * @description Whether a DMX input controls the set or one of its virtuals
@@ -20769,8 +20784,8 @@ export interface components {
          *     each have a preset with it.
          */
         PresetInUsage: {
-            /** Effect type */
-            effect_type: string;
+            /** Effect */
+            effect_id: string;
             /** Name */
             name: string;
             /** Preset */
@@ -20987,11 +21002,11 @@ export interface components {
          */
         ReportedThing: {
             /**
-             * Effect type
-             * @description A user preset's: its id is unique in this type.
+             * Effect
+             * @description A user preset's: its id is unique among those of this effect.
              * @default null
              */
-            effect_type?: string | null;
+            effect_id?: string | null;
             /**
              * ID
              * @description Null when it is gone.
@@ -21344,7 +21359,7 @@ export interface components {
             };
             /**
              * X-ledfx-enum-source
-             * @description The value is the id of one of these: audio_devices, com_ports, devices, playlists, presets, scenes or virtuals. presets: those of the effect_type beside the schema.
+             * @description The value is the id of one of these: audio_devices, com_ports, devices, playlists, presets, scenes or virtuals. presets: those of the effect_id beside the schema.
              */
             "x-ledfx-enum-source"?: string;
             /**
@@ -21473,8 +21488,8 @@ export interface components {
         SetEffectAll: {
             /** Config */
             config?: components["schemas"]["EffectConfig_bands"] | components["schemas"]["EffectConfig_bands_matrix"] | components["schemas"]["EffectConfig_bar"] | components["schemas"]["EffectConfig_blade_power_plus"] | components["schemas"]["EffectConfig_bleep"] | components["schemas"]["EffectConfig_blender"] | components["schemas"]["EffectConfig_block_reflections"] | components["schemas"]["EffectConfig_blocks"] | components["schemas"]["EffectConfig_clone"] | components["schemas"]["EffectConfig_color_chord"] | components["schemas"]["EffectConfig_concentric"] | components["schemas"]["EffectConfig_crawler"] | components["schemas"]["EffectConfig_digitalrain2d"] | components["schemas"]["EffectConfig_drop_pulse"] | components["schemas"]["EffectConfig_energy"] | components["schemas"]["EffectConfig_energy2"] | components["schemas"]["EffectConfig_equalizer"] | components["schemas"]["EffectConfig_equalizer2d"] | components["schemas"]["EffectConfig_fade"] | components["schemas"]["EffectConfig_filter"] | components["schemas"]["EffectConfig_fire"] | components["schemas"]["EffectConfig_flame2d"] | components["schemas"]["EffectConfig_frontend"] | components["schemas"]["EffectConfig_game_of_life"] | components["schemas"]["EffectConfig_gifplayer"] | components["schemas"]["EffectConfig_glitch"] | components["schemas"]["EffectConfig_gradient"] | components["schemas"]["EffectConfig_hierarchy"] | components["schemas"]["EffectConfig_imagespin"] | components["schemas"]["EffectConfig_keybeat2d"] | components["schemas"]["EffectConfig_lava_lamp"] | components["schemas"]["EffectConfig_magnitude"] | components["schemas"]["EffectConfig_marching"] | components["schemas"]["EffectConfig_melt"] | components["schemas"]["EffectConfig_melt_and_sparkle"] | components["schemas"]["EffectConfig_metro"] | components["schemas"]["EffectConfig_multi_bar"] | components["schemas"]["EffectConfig_noise2d"] | components["schemas"]["EffectConfig_number"] | components["schemas"]["EffectConfig_pitch_spectrum"] | components["schemas"]["EffectConfig_pixels"] | components["schemas"]["EffectConfig_plasma2d"] | components["schemas"]["EffectConfig_plasmawled"] | components["schemas"]["EffectConfig_power"] | components["schemas"]["EffectConfig_radial"] | components["schemas"]["EffectConfig_rain"] | components["schemas"]["EffectConfig_rainbow"] | components["schemas"]["EffectConfig_random_flash"] | components["schemas"]["EffectConfig_real_strobe"] | components["schemas"]["EffectConfig_scan"] | components["schemas"]["EffectConfig_scan_and_flare"] | components["schemas"]["EffectConfig_scan_multi"] | components["schemas"]["EffectConfig_scroll"] | components["schemas"]["EffectConfig_scroll_plus"] | components["schemas"]["EffectConfig_single_color"] | components["schemas"]["EffectConfig_smoke2d"] | components["schemas"]["EffectConfig_soap2d"] | components["schemas"]["EffectConfig_spectrum"] | components["schemas"]["EffectConfig_spotlight"] | components["schemas"]["EffectConfig_strobe"] | components["schemas"]["EffectConfig_texter2d"] | components["schemas"]["EffectConfig_twinklefox"] | components["schemas"]["EffectConfig_vumeter"] | components["schemas"]["EffectConfig_water"] | components["schemas"]["EffectConfig_waterfall2d"] | components["schemas"]["EffectConfig_wavelength"] | components["schemas"]["SavedEffectSettings"] | null;
-            /** Fallback (seconds) */
-            fallback_s?: number | null;
+            /** Restore after (seconds) */
+            restore_after_s?: number | null;
             /** Type */
             type: string;
             /** Lights */
@@ -22221,21 +22236,6 @@ export interface components {
             type: "unusable";
         };
         /**
-         * Updates
-         * @description Whether there is a newer LedFx.
-         */
-        Updates: {
-            /** Current version */
-            current_version: string;
-            /** @description The latest release, or null when LedFx did not get one */
-            latest: components["schemas"]["Release"] | null;
-            /**
-             * Status
-             * @enum {string}
-             */
-            status: "offline" | "turned_off" | "not_a_release" | "check_failed" | "up_to_date" | "available";
-        };
-        /**
          * Usage
          * @description What uses something: what changes with it, and what keeps it from being
          *     deleted.
@@ -22303,8 +22303,8 @@ export interface components {
             effect: (components["schemas"]["EffectState_bands"] | components["schemas"]["EffectState_bands_matrix"] | components["schemas"]["EffectState_bar"] | components["schemas"]["EffectState_blade_power_plus"] | components["schemas"]["EffectState_bleep"] | components["schemas"]["EffectState_blender"] | components["schemas"]["EffectState_block_reflections"] | components["schemas"]["EffectState_blocks"] | components["schemas"]["EffectState_clone"] | components["schemas"]["EffectState_color_chord"] | components["schemas"]["EffectState_concentric"] | components["schemas"]["EffectState_crawler"] | components["schemas"]["EffectState_digitalrain2d"] | components["schemas"]["EffectState_drop_pulse"] | components["schemas"]["EffectState_energy"] | components["schemas"]["EffectState_energy2"] | components["schemas"]["EffectState_equalizer"] | components["schemas"]["EffectState_equalizer2d"] | components["schemas"]["EffectState_fade"] | components["schemas"]["EffectState_filter"] | components["schemas"]["EffectState_fire"] | components["schemas"]["EffectState_flame2d"] | components["schemas"]["EffectState_frontend"] | components["schemas"]["EffectState_game_of_life"] | components["schemas"]["EffectState_gifplayer"] | components["schemas"]["EffectState_glitch"] | components["schemas"]["EffectState_gradient"] | components["schemas"]["EffectState_hierarchy"] | components["schemas"]["EffectState_imagespin"] | components["schemas"]["EffectState_keybeat2d"] | components["schemas"]["EffectState_lava_lamp"] | components["schemas"]["EffectState_magnitude"] | components["schemas"]["EffectState_marching"] | components["schemas"]["EffectState_melt"] | components["schemas"]["EffectState_melt_and_sparkle"] | components["schemas"]["EffectState_metro"] | components["schemas"]["EffectState_multi_bar"] | components["schemas"]["EffectState_noise2d"] | components["schemas"]["EffectState_number"] | components["schemas"]["EffectState_pitch_spectrum"] | components["schemas"]["EffectState_pixels"] | components["schemas"]["EffectState_plasma2d"] | components["schemas"]["EffectState_plasmawled"] | components["schemas"]["EffectState_power"] | components["schemas"]["EffectState_radial"] | components["schemas"]["EffectState_rain"] | components["schemas"]["EffectState_rainbow"] | components["schemas"]["EffectState_random_flash"] | components["schemas"]["EffectState_real_strobe"] | components["schemas"]["EffectState_scan"] | components["schemas"]["EffectState_scan_and_flare"] | components["schemas"]["EffectState_scan_multi"] | components["schemas"]["EffectState_scroll"] | components["schemas"]["EffectState_scroll_plus"] | components["schemas"]["EffectState_single_color"] | components["schemas"]["EffectState_smoke2d"] | components["schemas"]["EffectState_soap2d"] | components["schemas"]["EffectState_spectrum"] | components["schemas"]["EffectState_spotlight"] | components["schemas"]["EffectState_strobe"] | components["schemas"]["EffectState_texter2d"] | components["schemas"]["EffectState_twinklefox"] | components["schemas"]["EffectState_vumeter"] | components["schemas"]["EffectState_water"] | components["schemas"]["EffectState_waterfall2d"] | components["schemas"]["EffectState_wavelength"]) | components["schemas"]["SavedEffectState"] | components["schemas"]["UnknownPlugin"] | null;
             /** ID */
             id: string;
-            /** Last effect type */
-            last_effect_type: string | null;
+            /** Last effect */
+            last_effect_id: string | null;
             /**
              * LED count
              * @description How many device pixels the segments hold, without the gaps; a pixel that two segments share counts once
@@ -22706,8 +22706,8 @@ export interface components {
             effect: (components["schemas"]["EffectState_bands"] | components["schemas"]["EffectState_bands_matrix"] | components["schemas"]["EffectState_bar"] | components["schemas"]["EffectState_blade_power_plus"] | components["schemas"]["EffectState_bleep"] | components["schemas"]["EffectState_blender"] | components["schemas"]["EffectState_block_reflections"] | components["schemas"]["EffectState_blocks"] | components["schemas"]["EffectState_clone"] | components["schemas"]["EffectState_color_chord"] | components["schemas"]["EffectState_concentric"] | components["schemas"]["EffectState_crawler"] | components["schemas"]["EffectState_digitalrain2d"] | components["schemas"]["EffectState_drop_pulse"] | components["schemas"]["EffectState_energy"] | components["schemas"]["EffectState_energy2"] | components["schemas"]["EffectState_equalizer"] | components["schemas"]["EffectState_equalizer2d"] | components["schemas"]["EffectState_fade"] | components["schemas"]["EffectState_filter"] | components["schemas"]["EffectState_fire"] | components["schemas"]["EffectState_flame2d"] | components["schemas"]["EffectState_frontend"] | components["schemas"]["EffectState_game_of_life"] | components["schemas"]["EffectState_gifplayer"] | components["schemas"]["EffectState_glitch"] | components["schemas"]["EffectState_gradient"] | components["schemas"]["EffectState_hierarchy"] | components["schemas"]["EffectState_imagespin"] | components["schemas"]["EffectState_keybeat2d"] | components["schemas"]["EffectState_lava_lamp"] | components["schemas"]["EffectState_magnitude"] | components["schemas"]["EffectState_marching"] | components["schemas"]["EffectState_melt"] | components["schemas"]["EffectState_melt_and_sparkle"] | components["schemas"]["EffectState_metro"] | components["schemas"]["EffectState_multi_bar"] | components["schemas"]["EffectState_noise2d"] | components["schemas"]["EffectState_number"] | components["schemas"]["EffectState_pitch_spectrum"] | components["schemas"]["EffectState_pixels"] | components["schemas"]["EffectState_plasma2d"] | components["schemas"]["EffectState_plasmawled"] | components["schemas"]["EffectState_power"] | components["schemas"]["EffectState_radial"] | components["schemas"]["EffectState_rain"] | components["schemas"]["EffectState_rainbow"] | components["schemas"]["EffectState_random_flash"] | components["schemas"]["EffectState_real_strobe"] | components["schemas"]["EffectState_scan"] | components["schemas"]["EffectState_scan_and_flare"] | components["schemas"]["EffectState_scan_multi"] | components["schemas"]["EffectState_scroll"] | components["schemas"]["EffectState_scroll_plus"] | components["schemas"]["EffectState_single_color"] | components["schemas"]["EffectState_smoke2d"] | components["schemas"]["EffectState_soap2d"] | components["schemas"]["EffectState_spectrum"] | components["schemas"]["EffectState_spotlight"] | components["schemas"]["EffectState_strobe"] | components["schemas"]["EffectState_texter2d"] | components["schemas"]["EffectState_twinklefox"] | components["schemas"]["EffectState_vumeter"] | components["schemas"]["EffectState_water"] | components["schemas"]["EffectState_waterfall2d"] | components["schemas"]["EffectState_wavelength"]) | components["schemas"]["SavedEffectState"] | components["schemas"]["UnknownPlugin"] | null;
             /** ID */
             id: string;
-            /** Last effect type */
-            last_effect_type: string | null;
+            /** Last effect */
+            last_effect_id: string | null;
             /**
              * LED count
              * @description How many device pixels the segments hold, without the gaps; a pixel that two segments share counts once
@@ -23045,7 +23045,7 @@ export interface operations {
             };
         };
     };
-    get_accepted_pictures: {
+    get_accepted_types: {
         parameters: {
             query?: never;
             header?: never;
@@ -23060,7 +23060,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AcceptedPictures"];
+                    "application/json": components["schemas"]["AcceptedTypes"];
                 };
             };
             /** @description Forbidden */
@@ -34256,7 +34256,7 @@ export interface operations {
             };
         };
     };
-    get_updates: {
+    get_update: {
         parameters: {
             query?: never;
             header?: never;
@@ -34271,7 +34271,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Updates"];
+                    "application/json": components["schemas"]["LedFxUpdate"];
                 };
             };
             /** @description Forbidden */

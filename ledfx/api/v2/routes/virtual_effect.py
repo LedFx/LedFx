@@ -44,7 +44,7 @@ async def replace_virtual_effect(
 
     config is checked against the type's settings; without it the settings
     this virtual last used for the type apply (409 if they no longer pass
-    the type's checks). With fallback_s the current effect comes back after
+    the type's checks). With restore_after_s the current effect comes back after
     that many seconds (409 if the virtual is being streamed to), and so do the
     virtuals that it paused to get their pixels: those in switched_off. Starting an
     effect makes the virtual active.
@@ -59,7 +59,7 @@ async def replace_virtual_effect(
         )
     with ledfx.virtuals.noting_switched_off() as switched_off:
         virtual = ledfx.virtuals.set_effect(
-            virtual_id, body.type, config, fallback=body.fallback_s
+            virtual_id, body.type, config, fallback=body.restore_after_s
         )
     return EffectStarted.on(virtual, ledfx.effects, switched_off)
 
@@ -141,7 +141,7 @@ async def delete_effect_history(
 
 @router.post("/virtuals/{virtual_id}/restore-effect", status=204)
 async def restore_effect(virtual_id: VirtualIdParam, ledfx: LedFxDep) -> None:
-    """End a temporary (fallback_s) effect now: the previous one comes back.
+    """End a temporary (restore_after_s) effect now: the previous one comes back.
 
     So do the virtuals that it paused to get their pixels, unless somebody
     changed them meanwhile. 204 also when no temporary effect runs.

@@ -321,7 +321,7 @@ async def test_the_cover_of_the_track_is_not_one_of_the_users_pictures(
 
 
 async def test_a_client_can_ask_what_an_upload_may_be(v2_client: Client) -> None:
-    response = await v2_client.get(f"{V}/assets/accepted")
+    response = await v2_client.get(f"{V}/assets/accepted-types")
     assert response.status == 200
     assert await response.json() == {
         "extensions": [

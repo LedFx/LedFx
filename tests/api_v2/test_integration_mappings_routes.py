@@ -372,7 +372,7 @@ async def test_a_desk_presses_the_pad_that_a_mapping_names(v2_client: Client) ->
         integration._on_dmx("10.0.0.2", 0, bytes([0, 0, 0, 0, value]))
         integration._process()
     resp = await v2_client.get("/api/v2/pad-sets/ven_stage00000")
-    assert (await resp.json())["active_pad"] == 1
+    assert (await resp.json())["active_pad_index"] == 1
 
 
 async def test_patch_lets_go_of_the_lights(v2_client: Client) -> None:

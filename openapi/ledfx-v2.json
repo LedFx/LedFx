@@ -1,7 +1,7 @@
 {
   "components": {
     "schemas": {
-      "AcceptedPictures": {
+      "AcceptedTypes": {
         "description": "What POST /assets takes.",
         "properties": {
           "extensions": {
@@ -27,7 +27,7 @@
           "extensions",
           "max_size_bytes"
         ],
-        "title": "AcceptedPictures",
+        "title": "AcceptedTypes",
         "type": "object"
       },
       "ActivateScene": {
@@ -540,11 +540,11 @@
             ],
             "title": "Chosen"
           },
-          "inputs": {
+          "items": {
             "items": {
               "$ref": "#/components/schemas/AudioDevice"
             },
-            "title": "Inputs",
+            "title": "Items",
             "type": "array"
           },
           "message": {
@@ -581,7 +581,7 @@
           }
         },
         "required": [
-          "inputs",
+          "items",
           "chosen_id",
           "active_id",
           "state",
@@ -2751,7 +2751,7 @@
         "additionalProperties": false,
         "description": "POST /virtuals/{virtual_id}/copy-effect: start this virtual's effect,\nwith its settings, on the targets.",
         "properties": {
-          "targets": {
+          "virtual_ids": {
             "items": {
               "pattern": "^vrt_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
               "type": "string",
@@ -2759,12 +2759,12 @@
             },
             "maxItems": 1024,
             "minItems": 1,
-            "title": "Targets",
+            "title": "Lights",
             "type": "array"
           }
         },
         "required": [
-          "targets"
+          "virtual_ids"
         ],
         "title": "CopyEffect",
         "type": "object"
@@ -22792,7 +22792,7 @@
       },
       "EffectPut": {
         "additionalProperties": false,
-        "description": "PUT /virtuals/{virtual_id}/effect: start an effect.\n\nconfig is checked against the type's settings; without it the type's\nstored settings are used. With fallback_s the current effect comes back\nafter that many seconds.",
+        "description": "PUT /virtuals/{virtual_id}/effect: start an effect.\n\nconfig is checked against the type's settings; without it the type's\nstored settings are used. With restore_after_s the current effect comes back\nafter that many seconds.",
         "properties": {
           "config": {
             "anyOf": [
@@ -23069,7 +23069,7 @@
             ],
             "title": "Config"
           },
-          "fallback_s": {
+          "restore_after_s": {
             "anyOf": [
               {
                 "exclusiveMinimum": 0,
@@ -23080,7 +23080,7 @@
                 "type": "null"
               }
             ],
-            "title": "Fallback (seconds)"
+            "title": "Restore after (seconds)"
           },
           "type": {
             "maxLength": 128,
@@ -29632,6 +29632,45 @@
         "title": "LayerInputs",
         "type": "object"
       },
+      "LedFxUpdate": {
+        "description": "Whether there is a newer LedFx.",
+        "properties": {
+          "current_version": {
+            "title": "Current version",
+            "type": "string"
+          },
+          "latest": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Release"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The latest release, or null when LedFx did not get one"
+          },
+          "status": {
+            "enum": [
+              "offline",
+              "turned_off",
+              "not_a_release",
+              "check_failed",
+              "up_to_date",
+              "available"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "current_version",
+          "latest"
+        ],
+        "title": "LedFxUpdate",
+        "type": "object"
+      },
       "LeftOutSecrets": {
         "description": "A device, integration or Sendspin server that needs its secrets entered\nagain. A Sendspin server's type is \"sendspin\".",
         "properties": {
@@ -31251,7 +31290,7 @@
             "title": "Advanced",
             "type": "array"
           },
-          "effect_type": {
+          "effect_id": {
             "anyOf": [
               {
                 "type": "string"
@@ -31261,7 +31300,7 @@
               }
             ],
             "description": "The effect that LedFx starts to show it, or null when the running effects show it.",
-            "title": "Effect type"
+            "title": "Effect"
           },
           "kind": {
             "const": "now_playing",
@@ -31296,7 +31335,7 @@
           "kind",
           "type",
           "name",
-          "effect_type",
+          "effect_id",
           "uses_rows",
           "advanced"
         ],
@@ -31808,7 +31847,7 @@
       "PadSet": {
         "description": "A named set of colour pads, and the virtuals that they all recolour. A\nvirtual is in one set at most.",
         "properties": {
-          "active_pad": {
+          "active_pad_index": {
             "anyOf": [
               {
                 "type": "integer"
@@ -31818,7 +31857,7 @@
               }
             ],
             "description": "The index of the pad that is on: the one pressed last, until it is released. Null when none is.",
-            "title": "Active pad"
+            "title": "Active pad index"
           },
           "dmx_mapped": {
             "description": "Whether a DMX input controls the set or one of its virtuals",
@@ -31862,7 +31901,7 @@
           "name",
           "virtual_ids",
           "grid",
-          "active_pad",
+          "active_pad_index",
           "pad_not_shown_on",
           "dmx_mapped",
           "dmx_paused"
@@ -33397,8 +33436,8 @@
       "PresetInUsage": {
         "description": "A preset that uses it. An id alone would not do: two effect types can\neach have a preset with it.",
         "properties": {
-          "effect_type": {
-            "title": "Effect type",
+          "effect_id": {
+            "title": "Effect",
             "type": "string"
           },
           "name": {
@@ -33411,7 +33450,7 @@
           }
         },
         "required": [
-          "effect_type",
+          "effect_id",
           "preset_id",
           "name"
         ],
@@ -36011,7 +36050,7 @@
       "ReportedThing": {
         "description": "What an entry of the report is about, as it is now.",
         "properties": {
-          "effect_type": {
+          "effect_id": {
             "anyOf": [
               {
                 "type": "string"
@@ -36021,8 +36060,8 @@
               }
             ],
             "default": null,
-            "description": "A user preset's: its id is unique in this type.",
-            "title": "Effect type"
+            "description": "A user preset's: its id is unique among those of this effect.",
+            "title": "Effect"
           },
           "id": {
             "anyOf": [
@@ -37159,7 +37198,7 @@
             "type": "object"
           },
           "x-ledfx-enum-source": {
-            "description": "The value is the id of one of these: audio_devices, com_ports, devices, playlists, presets, scenes or virtuals. presets: those of the effect_type beside the schema.",
+            "description": "The value is the id of one of these: audio_devices, com_ports, devices, playlists, presets, scenes or virtuals. presets: those of the effect_id beside the schema.",
             "title": "X-ledfx-enum-source",
             "type": "string"
           },
@@ -37628,7 +37667,7 @@
             ],
             "title": "Config"
           },
-          "fallback_s": {
+          "restore_after_s": {
             "anyOf": [
               {
                 "exclusiveMinimum": 0,
@@ -37639,7 +37678,7 @@
                 "type": "null"
               }
             ],
-            "title": "Fallback (seconds)"
+            "title": "Restore after (seconds)"
           },
           "type": {
             "maxLength": 128,
@@ -39134,45 +39173,6 @@
         "title": "UnusableMapping",
         "type": "object"
       },
-      "Updates": {
-        "description": "Whether there is a newer LedFx.",
-        "properties": {
-          "current_version": {
-            "title": "Current version",
-            "type": "string"
-          },
-          "latest": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/Release"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The latest release, or null when LedFx did not get one"
-          },
-          "status": {
-            "enum": [
-              "offline",
-              "turned_off",
-              "not_a_release",
-              "check_failed",
-              "up_to_date",
-              "available"
-            ],
-            "title": "Status",
-            "type": "string"
-          }
-        },
-        "required": [
-          "status",
-          "current_version",
-          "latest"
-        ],
-        "title": "Updates",
-        "type": "object"
-      },
       "Usage": {
         "description": "What uses something: what changes with it, and what keeps it from being\ndeleted.",
         "properties": {
@@ -39577,7 +39577,7 @@
             "title": "ID",
             "type": "string"
           },
-          "last_effect_type": {
+          "last_effect_id": {
             "anyOf": [
               {
                 "type": "string"
@@ -39586,7 +39586,7 @@
                 "type": "null"
               }
             ],
-            "title": "Last effect type"
+            "title": "Last effect"
           },
           "led_count": {
             "description": "How many device pixels the segments hold, without the gaps; a pixel that two segments share counts once",
@@ -39661,7 +39661,7 @@
           "active",
           "off_because",
           "streaming",
-          "last_effect_type",
+          "last_effect_id",
           "effect",
           "matching_preset_id",
           "color_override",
@@ -40965,7 +40965,7 @@
             "title": "ID",
             "type": "string"
           },
-          "last_effect_type": {
+          "last_effect_id": {
             "anyOf": [
               {
                 "type": "string"
@@ -40974,7 +40974,7 @@
                 "type": "null"
               }
             ],
-            "title": "Last effect type"
+            "title": "Last effect"
           },
           "led_count": {
             "description": "How many device pixels the segments hold, without the gaps; a pixel that two segments share counts once",
@@ -41056,7 +41056,7 @@
           "active",
           "off_because",
           "streaming",
-          "last_effect_type",
+          "last_effect_id",
           "effect",
           "matching_preset_id",
           "color_override",
@@ -41520,15 +41520,15 @@
         ]
       }
     },
-    "/api/v2/assets/accepted": {
+    "/api/v2/assets/accepted-types": {
       "get": {
-        "operationId": "get_accepted_pictures",
+        "operationId": "get_accepted_types",
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AcceptedPictures"
+                  "$ref": "#/components/schemas/AcceptedTypes"
                 }
               }
             },
@@ -56089,16 +56089,16 @@
         ]
       }
     },
-    "/api/v2/system/updates": {
+    "/api/v2/system/update": {
       "get": {
         "description": "LedFx asks GitHub each time, unless it runs with --offline, the setting\ncheck_for_updates is off, or it is not a release itself.",
-        "operationId": "get_updates",
+        "operationId": "get_update",
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Updates"
+                  "$ref": "#/components/schemas/LedFxUpdate"
                 }
               }
             },
@@ -56718,7 +56718,7 @@
     },
     "/api/v2/virtuals/set-effect": {
       "post": {
-        "description": "Without config the type's defaults start. An unknown virtual id is a 404\nand nothing starts. A virtual that refuses the effect (no segments) counts\nas failed; with fallback_s, one that is being streamed to counts as\nblocked.",
+        "description": "Without config the type's defaults start. An unknown virtual id is a 404\nand nothing starts. A virtual that refuses the effect (no segments) counts\nas failed; with restore_after_s, one that is being streamed to counts as\nblocked.",
         "operationId": "set_effect_on_virtuals",
         "requestBody": {
           "content": {
@@ -58440,7 +58440,7 @@
         ]
       },
       "put": {
-        "description": "config is checked against the type's settings; without it the settings\nthis virtual last used for the type apply (409 if they no longer pass\nthe type's checks). With fallback_s the current effect comes back after\nthat many seconds (409 if the virtual is being streamed to), and so do the\nvirtuals that it paused to get their pixels: those in switched_off. Starting an\neffect makes the virtual active.",
+        "description": "config is checked against the type's settings; without it the settings\nthis virtual last used for the type apply (409 if they no longer pass\nthe type's checks). With restore_after_s the current effect comes back after\nthat many seconds (409 if the virtual is being streamed to), and so do the\nvirtuals that it paused to get their pixels: those in switched_off. Starting an\neffect makes the virtual active.",
         "operationId": "replace_virtual_effect",
         "parameters": [
           {
@@ -60310,7 +60310,7 @@
             "description": "Internal Server Error"
           }
         },
-        "summary": "End a temporary (fallback_s) effect now: the previous one comes back.",
+        "summary": "End a temporary (restore_after_s) effect now: the previous one comes back.",
         "tags": [
           "virtuals"
         ]

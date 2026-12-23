@@ -95,10 +95,10 @@ async def off_because(client: Client, light: str) -> object:
     ("method", "path", "body"),
     [
         ("PUT", f"{MIRROR}/effect", RED),
-        ("PUT", f"{MIRROR}/effect", {**RED, "fallback_s": 60}),
+        ("PUT", f"{MIRROR}/effect", {**RED, "restore_after_s": 60}),
         ("POST", f"{MIRROR}/apply-preset", {"type": "rainbow", "preset_id": "reset"}),
         ("POST", f"{V}/set-effect", {**RED, "virtual_ids": [IDS.mirror]}),
-        ("POST", f"{BIRD}/copy-effect", {"targets": [IDS.mirror]}),
+        ("POST", f"{BIRD}/copy-effect", {"virtual_ids": [IDS.mirror]}),
         ("POST", f"/api/v2/scenes/{SCENE}/activate", None),
     ],
     ids=["effect", "temporary", "preset", "set-effect", "copy-effect", "scene"],
@@ -260,7 +260,7 @@ async def test_the_reason_goes_and_a_notice_says_so(
 
 
 async def test_a_temporary_effect_gives_the_light_back(v2_client: Client) -> None:
-    await ask(v2_client, "PUT", f"{MIRROR}/effect", {**RED, "fallback_s": 60})
+    await ask(v2_client, "PUT", f"{MIRROR}/effect", {**RED, "restore_after_s": 60})
     assert (await v2_client.post(f"{MIRROR}/restore-effect")).status == 204
 
     bird = await ask(v2_client, "GET", BIRD)
@@ -273,7 +273,7 @@ async def test_a_light_that_only_ran_for_a_temporary_effect_goes_off_with_it(
     v2_client: Client,
 ) -> None:
     """Another light took its place meanwhile, but it would be off without that."""
-    await ask(v2_client, "PUT", f"{MIRROR}/effect", {**RED, "fallback_s": 60})
+    await ask(v2_client, "PUT", f"{MIRROR}/effect", {**RED, "restore_after_s": 60})
     await ask(v2_client, "PATCH", BIRD, {"active": True})
     assert await off_because(v2_client, MIRROR) == MIRROR_FOR_BIRD
     core_of(v2_client).events.fire_event.reset_mock()
@@ -291,7 +291,7 @@ async def test_a_light_that_was_off_before_a_temporary_effect_is_off_again(
 ) -> None:
     await ask(v2_client, "PUT", f"{MIRROR}/effect", RED)
     await ask(v2_client, "PATCH", MIRROR, {"active": False})
-    await ask(v2_client, "PUT", f"{MIRROR}/effect", {**RED, "fallback_s": 60})
+    await ask(v2_client, "PUT", f"{MIRROR}/effect", {**RED, "restore_after_s": 60})
     await ask(v2_client, "PATCH", BIRD, {"active": True})
     assert await off_because(v2_client, MIRROR) == MIRROR_FOR_BIRD
 
@@ -310,7 +310,7 @@ async def test_a_reason_comes_back_after_a_temporary_effect(
     """dj bird is off for Mirror, and shows something for a while."""
     await ask(v2_client, "PUT", f"{MIRROR}/effect", RED)
     for _ in range(2 if renewed else 1):
-        await ask(v2_client, "PUT", f"{BIRD}/effect", {**RED, "fallback_s": 60})
+        await ask(v2_client, "PUT", f"{BIRD}/effect", {**RED, "restore_after_s": 60})
     assert await off_because(v2_client, BIRD) is None
     core_of(v2_client).events.fire_event.reset_mock()
 
@@ -330,7 +330,7 @@ async def test_a_reason_that_went_during_a_temporary_effect_stays_away(
     v2_client: Client, method: str, path: str, body: object
 ) -> None:
     await ask(v2_client, "PUT", f"{MIRROR}/effect", RED)
-    await ask(v2_client, "PUT", f"{BIRD}/effect", {**RED, "fallback_s": 60})
+    await ask(v2_client, "PUT", f"{BIRD}/effect", {**RED, "restore_after_s": 60})
     resp = await v2_client.request(method, path, json=body)
     assert resp.ok, await resp.text()
 
@@ -449,7 +449,7 @@ async def test_a_refused_way_back_keeps_the_reason(
 ) -> None:
     await ask(v2_client, "PUT", f"{MIRROR}/effect", RED)
     if shows_temporary:
-        await ask(v2_client, "PUT", f"{BIRD}/effect", {**RED, "fallback_s": 60})
+        await ask(v2_client, "PUT", f"{BIRD}/effect", {**RED, "restore_after_s": 60})
         await ask(v2_client, "PATCH", MIRROR, {"active": True})
 
     no_leds = {"segments": NOTHING, "active": True}
@@ -508,7 +508,7 @@ async def test_a_refused_way_back_keeps_the_reason_from_before(
     lamp = "vrt_1amp000000"
     add_virtual(core, lamp, "Lamp", [[IDS.strip, 20, 29, False]])
     await ask(v2_client, "PUT", f"{MIRROR}/effect", RED)
-    await ask(v2_client, "PUT", f"{BIRD}/effect", {**RED, "fallback_s": 60})
+    await ask(v2_client, "PUT", f"{BIRD}/effect", {**RED, "restore_after_s": 60})
     await ask(v2_client, "PUT", f"{V}/{lamp}/effect", RED)
     bird_for_lamp = {**BIRD_FOR_MIRROR, "by_virtual_id": lamp}
     assert await off_because(v2_client, BIRD) == bird_for_lamp

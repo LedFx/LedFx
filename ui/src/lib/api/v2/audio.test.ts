@@ -12,7 +12,7 @@ const input = (id: string, name: string, more = {}) => ({
 
 test('names what lists an input for people', () => {
 	const { inputs, chosen, state } = readAudio({
-		inputs: [
+		items: [
 			input('a', 'pulse'),
 			input('b', 'kitchen', { kind: 'sendspin', host_api: null }),
 			input('c', 'bar', { kind: 'snapcast', host_api: null }),

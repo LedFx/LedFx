@@ -45,7 +45,7 @@ class AudioDevices(BaseModel):
 
     model_config = _CLOSED
 
-    inputs: list[AudioDevice]
+    items: list[AudioDevice]
     chosen_id: str | None
     active_id: str | None
     state: InputState
@@ -58,7 +58,7 @@ class AudioDevices(BaseModel):
         if status.missing is not None:
             inputs.append(AudioDevice.of(status.missing, available=False))
         return cls(
-            inputs=inputs,
+            items=inputs,
             chosen_id=status.chosen_id,
             active_id=status.active_id,
             state=status.state,

@@ -307,7 +307,7 @@ COVERAGE: Mapping[str, ReplacedBy | NotCarriedOver] = {
     "GET /api/info": by("GET /system"),
     "GET /api/migration_report": by("GET /system/migration-report"),
     "POST /api/migration_report/ack": by("PATCH /system/migration-report"),
-    "GET /api/check_for_updates": by("GET /system/updates"),
+    "GET /api/check_for_updates": by("GET /system/update"),
     "POST /api/power": by("POST /system/shutdown", "POST /system/restart"),
     "PUT /api/notify": by("POST /notifications"),
     "POST /api/log": by("POST /logs"),

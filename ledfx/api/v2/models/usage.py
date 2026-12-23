@@ -16,7 +16,7 @@ class PresetInUsage(BaseModel):
 
     model_config = _CLOSED
 
-    effect_type: str
+    effect_id: str
     preset_id: str
     name: str
 
@@ -53,7 +53,7 @@ class Usage(BaseModel):
             scene_ids=list(usage.scenes),
             presets=[
                 PresetInUsage(
-                    effect_type=key.effect_type, preset_id=key.preset_id, name=name
+                    effect_id=key.effect_type, preset_id=key.preset_id, name=name
                 )
                 for key, name in usage.presets.items()
             ],

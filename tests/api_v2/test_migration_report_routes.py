@@ -35,7 +35,7 @@ from tests.test_utilities.virtuals_core import enter_safe_mode
 REPORT = "/api/v2/system/migration-report"
 SEEN = {"acknowledged": True}
 # The report names it, but it was deleted since.
-DELETED_PLAYLIST = {"kind": "playlist", "id": None, "name": None, "effect_type": None}
+DELETED_PLAYLIST = {"kind": "playlist", "id": None, "name": None, "effect_id": None}
 
 
 @pytest.fixture
@@ -105,7 +105,7 @@ async def test_the_report_is_served(v2_client: Client, v2_ledfx: MagicMock) -> N
                     "kind": "scene",
                     "id": "scn_party00000",
                     "name": "Party (2)",
-                    "effect_type": None,
+                    "effect_id": None,
                 },
             },
             {
@@ -191,10 +191,10 @@ async def test_an_entry_has_the_name_its_thing_has_now(
     (removed,) = (await (await v2_client.get(REPORT)).json())["removed"]
     kind = "pad_set" if thing["kind"] == "venue" else thing["kind"]
     assert removed["thing"] == {
-        "effect_type": None,
-        **thing,
         "kind": kind,
+        "id": thing["id"],
         "name": "Now",
+        "effect_id": thing.get("effect_type"),
     }
 
 

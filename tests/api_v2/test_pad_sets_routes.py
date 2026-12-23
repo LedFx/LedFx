@@ -70,7 +70,7 @@ async def test_read(v2_client: Client) -> None:
         "name": "Stage",
         "virtual_ids": [IDS.bird],
         "grid": {"rows": 1, "columns": 2, "pads": [RED, CYAN]},
-        "active_pad": None,
+        "active_pad_index": None,
         "pad_not_shown_on": [],
         "dmx_mapped": False,
         "dmx_paused": False,
@@ -88,7 +88,7 @@ async def test_create(v2_client: Client) -> None:
     first_id = body["id"]
     assert is_id(IdKind.VENUE, body["id"])
     assert body["name"] == "Main Hall"
-    assert (body["virtual_ids"], body["active_pad"]) == ([], None)
+    assert (body["virtual_ids"], body["active_pad_index"]) == ([], None)
     assert len(body["grid"]["pads"]) == 16
     assert await get_pad_set(v2_client, resp.headers["Location"]) == body
 
@@ -184,7 +184,7 @@ async def test_a_new_size_keeps_the_pads_that_still_fit(v2_client: Client) -> No
         assert resp.status == 200, await resp.text()
         body = await resp.json()
         pads = [pad["color"] or pad["gradient"] for pad in body["grid"]["pads"]]
-        return pads, body["active_pad"]
+        return pads, body["active_pad_index"]
 
     await v2_client.patch(
         STAGE,
@@ -367,15 +367,15 @@ async def test_create_with_virtuals(v2_client: Client) -> None:
 async def test_press_and_clear(v2_client: Client) -> None:
     resp = await v2_client.put(ACTIVE_PAD, json={"pad_index": 1})
     assert resp.status == 200
-    assert (await resp.json())["active_pad"] == 1
-    assert (await get_pad_set(v2_client))["active_pad"] == 1
-    assert (await get_pad_set(v2_client, f"{A}/{BAR_ID}"))["active_pad"] is None
+    assert (await resp.json())["active_pad_index"] == 1
+    assert (await get_pad_set(v2_client))["active_pad_index"] == 1
+    assert (await get_pad_set(v2_client, f"{A}/{BAR_ID}"))["active_pad_index"] is None
     assert await color_override(v2_client) == "#00feff"
     assert await color_override(v2_client, f"{V}/{IDS.mirror}") is None
 
     for _ in range(2):
         assert (await v2_client.delete(ACTIVE_PAD)).status == 204
-        assert (await get_pad_set(v2_client))["active_pad"] is None
+        assert (await get_pad_set(v2_client))["active_pad_index"] is None
         assert await color_override(v2_client) is None
 
 

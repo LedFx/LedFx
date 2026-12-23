@@ -1275,7 +1275,7 @@ async def test_now_playing_has_a_form_for_each_part(v2_client: Client) -> None:
         item["type"]: item for item in await _get(v2_client, f"{SCHEMAS}/now_playing")
     }
     told = {
-        name: (item["name"], item["effect_type"], item["uses_rows"], item["advanced"])
+        name: (item["name"], item["effect_id"], item["uses_rows"], item["advanced"])
         for name, item in parts.items()
     }
     assert told == {

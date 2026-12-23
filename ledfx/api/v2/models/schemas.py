@@ -142,7 +142,7 @@ SchemaNode = TypedDict(
             Field(
                 description="The value is the id of one of these: audio_devices, "
                 "com_ports, devices, playlists, presets, scenes or virtuals. "
-                "presets: those of the effect_type beside the schema."
+                "presets: those of the effect_id beside the schema."
             ),
         ],
         "x-ledfx-enum-types": Annotated[
@@ -638,7 +638,7 @@ class NowPlayingSchema(_SettingsSchema):
     kind: Literal["now_playing"]
     type: NowPlayingPart
     name: str
-    effect_type: str | None = Field(
+    effect_id: str | None = Field(
         description="The effect that LedFx starts to show it, or null when the "
         "running effects show it."
     )
@@ -666,7 +666,7 @@ class NowPlayingSchema(_SettingsSchema):
             kind="now_playing",
             type=part,
             name=name,
-            effect_type=effect_type,
+            effect_id=effect_type,
             uses_rows=effect is not None and effect.USES_ROWS,
             advanced=_advanced(model),
             schema=schema,

@@ -107,7 +107,7 @@ async def test_put_refusals_are_conflicts(v2_client: Client) -> None:
     )
     await _put(v2_client, {"type": "rainbow"})
     resp = await v2_client.put(
-        f"{V}/{IDS.matrix}/effect", json={"type": "single_color", "fallback_s": 5}
+        f"{V}/{IDS.matrix}/effect", json={"type": "single_color", "restore_after_s": 5}
     )
     body = await expect_problem(resp, 409, "conflict")
     assert body["detail"] == '"matrix" is being streamed to.'
@@ -140,7 +140,7 @@ async def test_a_streamed_to_refusal_creates_no_effect(
     create = MagicMock(wraps=core.effects.create)
     monkeypatch.setattr(core.effects, "create", create)
     resp = await v2_client.put(
-        f"{V}/{IDS.matrix}/effect", json={"type": "single_color", "fallback_s": 5}
+        f"{V}/{IDS.matrix}/effect", json={"type": "single_color", "restore_after_s": 5}
     )
     await expect_problem(resp, 409, "conflict")
     create.assert_not_called()
@@ -291,7 +291,7 @@ async def test_patch_for_a_type_means_the_temporary_effect_while_it_runs(
     """The temporary effect is the one a PATCH changes, not the one its end
     brings back."""
     await _put(v2_client, {"type": "rainbow"})
-    await _put(v2_client, {"type": "single_color", "fallback_s": 60})
+    await _put(v2_client, {"type": "single_color", "restore_after_s": 60})
     lasting = await v2_client.patch(
         EFFECT, json={"type": "rainbow", "config": {"speed": 3.0}}
     )
@@ -331,7 +331,7 @@ async def test_a_refusal_has_the_name_of_the_virtual_and_not_its_id(
         return (await expect_problem(resp, 409, "conflict"))["detail"]
 
     await v2_client.patch(BIRD, json={"config": {"name": "Shelf"}})
-    copy = {"targets": [IDS.mirror]}
+    copy = {"virtual_ids": [IDS.mirror]}
     assert await refusal("POST", "/copy-effect", copy) == (
         '"Shelf" has no active effect.'
     )
@@ -440,7 +440,7 @@ async def test_fallback_runs_the_virtual_again_that_the_effect_paused(
 ) -> None:
     await _put(v2_client, {"type": "rainbow"})
     resp = await v2_client.put(
-        f"{V}/{IDS.mirror}/effect", json={"type": "single_color", "fallback_s": 60}
+        f"{V}/{IDS.mirror}/effect", json={"type": "single_color", "restore_after_s": 60}
     )
     assert resp.status == 200, await resp.text()
     assert (await (await v2_client.get(BIRD)).json())["active"] is False

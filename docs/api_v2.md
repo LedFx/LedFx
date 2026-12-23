@@ -166,7 +166,7 @@ venue in v1):
 
 | Method and path | What it does |
 |---|---|
-| `GET /pad-sets`, `GET /pad-sets/{pad_set_id}` | List the sets of pads, or read one: its virtuals, its colour pads, which pad is on (`active_pad`), and which virtuals don't show it (`pad_not_shown_on`) |
+| `GET /pad-sets`, `GET /pad-sets/{pad_set_id}` | List the sets of pads, or read one: its virtuals, its colour pads, which pad is on (`active_pad_index`), and which virtuals don't show it (`pad_not_shown_on`) |
 | `POST /pad-sets` | Create a set of pads (`{"name": "Main Stage", "rows": 2, "columns": 4}`) with a rainbow on them, and with the virtuals in `virtual_ids`. A name another set has is a 409, also in a `PATCH` |
 | `PATCH /pad-sets/{pad_set_id}` | Change only what you send: `name`, `virtual_ids` (the whole list; with `"move": true` also those in another set), `grid` (`pads` has one pad for each cell; `rows` or `columns` without it keep the pads that still fit), `dmx_paused` |
 | `DELETE /pad-sets/{pad_set_id}` | Delete a set of pads; its virtuals stay |
@@ -210,7 +210,7 @@ An entry is `{"id", "name", "value", "builtin"}`. A built-in one can't be change
 or deleted (409), and neither can one be deleted that a light, a scene, a preset
 or a saved effect uses. The answer says what uses it, and so does `GET …/usage`
 before anything changes: `{"virtual_ids", "scene_ids", "presets",
-"effect_ids"}`, each preset as `{"effect_type", "preset_id", "name"}`.
+"effect_ids"}`, each preset as `{"effect_id", "preset_id", "name"}`.
 `effect_ids` has the saved effects that draw with it.
 
 A setting of an effect that holds a colour or a gradient takes a value (`#ff8800`,
@@ -304,7 +304,7 @@ Effects, and how people build their own:
 - **After saving,** the light runs the saved effect from where the draft was. If it
   has its own settings for that effect, it uses them: with a brightness of 0.2, it
   is darker than the draft was.
-- **While a draft shows,** an effect with `fallback_s` is refused (409, "is being
+- **While a draft shows,** an effect with `restore_after_s` is refused (409, "is being
   streamed to") on the light of a whole device that the draft's light uses, as it is
   while an effect runs there.
 
@@ -331,7 +331,7 @@ Pictures:
 | Method and path | What it does |
 |---|---|
 | `GET /assets` | List the user's pictures and the built-in ones, or with `?source=user` or `?source=builtin` only those |
-| `GET /assets/accepted` | The file types and the size that an upload may have |
+| `GET /assets/accepted-types` | The file types and the size that an upload may have |
 | `POST /assets` | Store a picture: a form (`multipart/form-data`) with the parts `path` (`icons/led.png`) and `file`, up to 10 MB. When the path is taken it gets a free one, such as `icons/led (2).png`: use the `src` of the answer. The part `overwrite=true` replaces the picture instead |
 | `DELETE /assets?path=` | Delete a picture of the user's. Effects that use it lose it |
 | `GET /assets/usage?path=` | What uses a picture of the user's, as for a colour, and the playlists that have it as their image |
@@ -375,7 +375,7 @@ LedFx itself:
 |---|---|
 | `GET /system` | The version and build, the Python version, the platform and whether LedFx runs as an app or in a container (for a report), the address, what this LedFx can do, why it is in safe mode, whether the lights are off (`lights_off`) or the sending to them is paused (`sending_paused`), what the silence scene is doing, and whether the silence let go of the lights (`lights_let_go`) |
 | `PATCH /system` | Turn the lights off or on: `{"lights_off": true}`. Pause the sending to them, or go on: `{"sending_paused": true}`. LedFx saves neither |
-| `GET /system/updates` | Whether there is a newer release. `status` is `turned_off` when the setting `check_for_updates` is off |
+| `GET /system/update` | Whether there is a newer release. `status` is `turned_off` when the setting `check_for_updates` is off |
 | `GET /system/crash-report-example` | A crash report as LedFx would send it, for an error that did not happen, to show before you ask |
 | `POST /system/shutdown`, `/system/restart` | Stop or restart, at once or after `{"delay_s": 5}` |
 | `GET /clients` | The clients with an open websocket |
@@ -551,7 +551,7 @@ Settings schemas, for making forms (`?language=` for [their texts](#texts-for-pe
   answers 422 without it. That is the `pixel_count` of an Art-Net node, and of a Govee,
   whose `pixel_count` is its number of segments.
 - `now_playing` has a schema for each part of `config` in `PATCH /now-playing`:
-  `gradient`, `track_text` and `album_art`. `effect_type` is the effect that LedFx
+  `gradient`, `track_text` and `album_art`. `effect_id` is the effect that LedFx
   starts to show the text or the cover, whose presets `preset_id` takes.
   `uses_rows` says that it is made for a matrix, as for an effect.
 - A `hub` is a type of bridge or server that devices are behind, and a device type
@@ -922,7 +922,7 @@ Behaviour worth knowing:
   `by_virtual_id` that took its place, and a `reason`: `same_leds` or `same_device`.
   A light that a scene stops itself is not among them. The light keeps its effect:
   `{"active": true}` brings it back, and switches the other one off. After a
-  `fallback_s` it comes back by itself. Until then the light has the same entry in
+  `restore_after_s` it comes back by itself. Until then the light has the same entry in
   `off_because`, also when no request of yours switched it off, as with the next
   scene of a playlist.
 - `PUT …/effect` without a `config` restores the settings the virtual last used
@@ -1263,7 +1263,7 @@ than one call. The options of a call can differ.
 | `GET /api/info` | `GET /system` |
 | `GET /api/migration_report` | `GET /system/migration-report` |
 | `POST /api/migration_report/ack` | `PATCH /system/migration-report` |
-| `GET /api/check_for_updates` | `GET /system/updates` |
+| `GET /api/check_for_updates` | `GET /system/update` |
 | `POST /api/power` | `POST /system/shutdown`, `POST /system/restart` |
 | `PUT /api/notify` | `POST /notifications` |
 | `POST /api/log` | `POST /logs` |

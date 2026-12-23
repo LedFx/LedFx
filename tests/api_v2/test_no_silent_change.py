@@ -92,7 +92,7 @@ SHOWS: Mapping[str, Resource] = {
 # These show nothing that changes while LedFx runs.
 NEVER_CHANGES = frozenset(
     {
-        "/assets/accepted",
+        "/assets/accepted-types",
         "/effect-node-types",
         "/effect-recipes",
         "/system/crash-report-example",
@@ -129,7 +129,7 @@ NO_NOTICE = frozenset(
         "/integrations/{integration_id}/widgets",  # LedFx asks QLC+ each time
         "/scenes/{scene_id}/removal",  # it follows what uses the scene
         "/serial-ports",  # LedFx looks when it is asked
-        "/system/updates",  # LedFx asks GitHub each time
+        "/system/update",  # LedFx asks GitHub each time
         "/virtuals/{virtual_id}/removal",  # it follows what uses the virtual
         "/virtuals/{virtual_id}/presets",  # it follows the virtual and the presets
     }
@@ -384,7 +384,7 @@ CALLS: Mapping[str, Call] = {
     ),
     "DELETE /virtuals/{virtual_id}/highlight": Call(f"{BIRD}/highlight"),
     "POST /virtuals/{virtual_id}/copy-effect": Call(
-        f"{BIRD}/copy-effect", {"targets": [IDS.matrix]}
+        f"{BIRD}/copy-effect", {"virtual_ids": [IDS.matrix]}
     ),
     "POST /virtuals/{virtual_id}/apply-preset": Call(
         f"{BIRD}/apply-preset", {"type": "rainbow", "preset_id": "slow"}

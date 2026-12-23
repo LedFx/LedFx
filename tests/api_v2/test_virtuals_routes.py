@@ -886,7 +886,7 @@ async def test_a_duplicate_has_the_effect_that_a_temporary_one_replaced(
     v2_client: Client,
 ) -> None:
     await v2_client.put(f"{BIRD}/effect", json={"type": "rainbow"})
-    flash = {"type": "single_color", "fallback_s": 60}
+    flash = {"type": "single_color", "restore_after_s": 60}
     await v2_client.put(f"{BIRD}/effect", json=flash)
     effect = (await _duplicate(v2_client, BIRD, "Bird 2"))["effect"]
     assert isinstance(effect, dict) and effect["type"] == "rainbow"

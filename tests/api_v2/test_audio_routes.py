@@ -29,7 +29,7 @@ class DeviceJson(TypedDict):
 
 
 class DevicesJson(TypedDict):
-    inputs: list[DeviceJson]
+    items: list[DeviceJson]
     chosen_id: str | None
     active_id: str | None
     state: str
@@ -83,7 +83,7 @@ async def test_the_inputs_with_nothing_chosen(
 ) -> None:
     list_devices(monkeypatch, {1: MIC, 4: PHONE, 5: KITCHEN, 6: HALL})
     assert await read(v2_client) == {
-        "inputs": [
+        "items": [
             {
                 "id": input_id(MIC),
                 "name": "USB Microphone",
@@ -124,7 +124,7 @@ async def test_the_inputs_with_nothing_chosen(
 async def test_no_inputs(v2_client: Client, monkeypatch: pytest.MonkeyPatch) -> None:
     list_devices(monkeypatch, {})
     body = await read(v2_client)
-    assert body["inputs"] == []
+    assert body["items"] == []
     assert body["state"] == "idle"
 
 
@@ -196,11 +196,11 @@ async def test_a_substitute_for_an_unplugged_input(
 
     body = await read(v2_client)
 
-    assert [(i["name"], i["available"]) for i in body["inputs"]] == [
+    assert [(i["name"], i["available"]) for i in body["items"]] == [
         ("Line in", True),
         ("USB Microphone", False),
     ]
-    assert body["chosen_id"] == input_id(MIC) == body["inputs"][1]["id"]
+    assert body["chosen_id"] == input_id(MIC) == body["items"][1]["id"]
     assert body["active_id"] == input_id(LINE)
     assert body["state"] == "running"
     assert body["reason"] == (
@@ -247,7 +247,7 @@ async def test_a_new_sendspin_server_with_the_index_of_the_chosen_one(
 
     body = await read(v2_client)
 
-    assert [(i["id"], i["name"], i["available"]) for i in body["inputs"]] == [
+    assert [(i["id"], i["name"], i["available"]) for i in body["items"]] == [
         (input_id(LINE), "Line in", True),
         (input_id(f"SENDSPIN: {new}"), new, True),
         (input_id(chosen), "one", False),
@@ -265,7 +265,7 @@ async def test_a_name_with_half_an_emoji(
     choose(core_of(v2_client), {"audio_device": 1, "audio_device_name": cut})
     open_on(monkeypatch, 0, LINE)
     body = await read(v2_client)
-    assert body["inputs"][1]["name"] == "phone ?"
+    assert body["items"][1]["name"] == "phone ?"
     assert body["chosen_id"] == input_id(cut)
     assert body["reason"] == "phone ? is available, but LedFx listens to Line in."
 

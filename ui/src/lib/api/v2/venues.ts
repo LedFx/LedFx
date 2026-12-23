@@ -29,7 +29,7 @@ export async function getVenues(): Promise<Venue[]> {
 			name,
 			virtual_ids,
 			grid: { rows, columns, pads },
-			active_pad,
+			active_pad_index,
 			pad_not_shown_on,
 			dmx_mapped,
 			dmx_paused
@@ -40,7 +40,7 @@ export async function getVenues(): Promise<Venue[]> {
 		rows,
 		columns,
 		pads: pads.map(({ color, gradient }) => (color ?? gradient)!), // always one of them
-		pressed: active_pad,
+		pressed: active_pad_index,
 		notShownOn: pad_not_shown_on.map(({ virtual_id, reason }) => ({
 			light: virtual_id as VirtualId,
 			reason

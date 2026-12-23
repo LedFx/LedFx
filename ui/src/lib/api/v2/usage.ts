@@ -18,5 +18,5 @@ export const useOf = (usage: components['schemas']['Usage']): Use => ({
 		scenes: usage.scene_ids as SceneId[],
 		playlists: usage.playlist_ids as PlaylistId[],
 		effects: usage.effect_ids,
-		presets: usage.presets.map(({ effect_type: effect, name }) => ({ effect, name }))
+		presets: usage.presets.map(({ effect_id: effect, name }) => ({ effect, name }))
 });

@@ -154,6 +154,16 @@ async def test_set_effect_on_virtuals(v2_client: Client) -> None:
     assert _running(v2_client, IDS.mirror) == ""
 
 
+async def test_set_effect_for_a_while(v2_client: Client) -> None:
+    on_bird = {"type": "rainbow", "virtual_ids": [IDS.bird]}
+    assert (await v2_client.post(f"{V}/set-effect", json=on_bird)).status == 200
+    flash = {**on_bird, "type": "single_color", "restore_after_s": 60}
+    assert (await v2_client.post(f"{V}/set-effect", json=flash)).status == 200
+    assert _running(v2_client, IDS.bird) == "single_color"
+    assert (await v2_client.post(f"{BIRD}/restore-effect")).status == 204
+    assert _running(v2_client, IDS.bird) == "rainbow"
+
+
 async def test_set_effect_refuses_a_setting_naming_a_missing_virtual(
     v2_client: Client,
 ) -> None:
@@ -363,22 +373,28 @@ async def test_a_gap_has_no_pixels_to_highlight(v2_client: Client) -> None:
 
 async def test_copy_effect(v2_client: Client) -> None:
     resp = await v2_client.post(
-        f"{V}/{NO_VIRTUAL}/copy-effect", json={"targets": [NO_VIRTUAL]}
+        f"{V}/{NO_VIRTUAL}/copy-effect", json={"virtual_ids": [NO_VIRTUAL]}
     )
     await expect_problem(resp, 404, "not-found")
     # An unknown target is a 404 even when the source runs nothing.
-    resp = await v2_client.post(f"{BIRD}/copy-effect", json={"targets": [NO_VIRTUAL]})
+    resp = await v2_client.post(
+        f"{BIRD}/copy-effect", json={"virtual_ids": [NO_VIRTUAL]}
+    )
     await expect_problem(resp, 404, "not-found")
-    resp = await v2_client.post(f"{BIRD}/copy-effect", json={"targets": [IDS.mirror]})
+    resp = await v2_client.post(
+        f"{BIRD}/copy-effect", json={"virtual_ids": [IDS.mirror]}
+    )
     await expect_problem(resp, 409, "conflict")
     await _start(v2_client, IDS.bird)
-    resp = await v2_client.post(f"{BIRD}/copy-effect", json={"targets": [IDS.mirror]})
+    resp = await v2_client.post(
+        f"{BIRD}/copy-effect", json={"virtual_ids": [IDS.mirror]}
+    )
     assert resp.status == 200
     assert (await resp.json())["not_set"] == []
     assert _running(v2_client, IDS.mirror) == "rainbow"
     # An unknown target is a 404 and nothing is copied, even to the known ones.
     resp = await v2_client.post(
-        f"{BIRD}/copy-effect", json={"targets": [IDS.matrix, NO_VIRTUAL]}
+        f"{BIRD}/copy-effect", json={"virtual_ids": [IDS.matrix, NO_VIRTUAL]}
     )
     await expect_problem(resp, 404, "not-found")
     assert _running(v2_client, IDS.matrix) == ""
@@ -387,7 +403,7 @@ async def test_copy_effect(v2_client: Client) -> None:
     assert (await v2_client.delete(f"{V}/{IDS.mirror}/effect")).status == 204
     assert _running(v2_client, IDS.mirror) == ""
     resp = await v2_client.post(
-        f"{BIRD}/copy-effect", json={"targets": [IDS.empty, IDS.mirror]}
+        f"{BIRD}/copy-effect", json={"virtual_ids": [IDS.empty, IDS.mirror]}
     )
     assert resp.status == 200
     [refused] = (await resp.json())["not_set"]
@@ -395,7 +411,9 @@ async def test_copy_effect(v2_client: Client) -> None:
     assert refused["reason"] == "This light has no part on a device, so it can't run."
     assert _running(v2_client, IDS.mirror) == "rainbow"
     # The answer says why too when no target takes it.
-    resp = await v2_client.post(f"{BIRD}/copy-effect", json={"targets": [IDS.empty]})
+    resp = await v2_client.post(
+        f"{BIRD}/copy-effect", json={"virtual_ids": [IDS.empty]}
+    )
     assert resp.status == 200
     assert await resp.json() == {"not_set": [refused], "switched_off": []}
 
@@ -403,7 +421,9 @@ async def test_copy_effect(v2_client: Client) -> None:
 async def test_an_effect_that_fades_out_is_not_copied(v2_client: Client) -> None:
     await _start(v2_client, IDS.bird)
     assert (await v2_client.delete(f"{BIRD}/effect")).status == 204
-    resp = await v2_client.post(f"{BIRD}/copy-effect", json={"targets": [IDS.mirror]})
+    resp = await v2_client.post(
+        f"{BIRD}/copy-effect", json={"virtual_ids": [IDS.mirror]}
+    )
     await expect_problem(resp, 409, "conflict")
     assert _running(v2_client, IDS.mirror) == ""
 
@@ -417,11 +437,11 @@ async def test_safe_mode(v2_client: Client) -> None:
     saved: list[tuple[str, dict[str, object]]] = [
         (f"{V}/apply-config", {"brightness": 0.5}),
         (f"{V}/set-effect", {"type": "single_color"}),
-        (f"{BIRD}/copy-effect", {"targets": [IDS.mirror]}),
+        (f"{BIRD}/copy-effect", {"virtual_ids": [IDS.mirror]}),
         # Before an unknown id, too.
         (f"{V}/apply-config", {"brightness": 0.5, "virtual_ids": [NO_VIRTUAL]}),
         (f"{V}/set-effect", {"type": "single_color", "virtual_ids": [NO_VIRTUAL]}),
-        (f"{BIRD}/copy-effect", {"targets": [NO_VIRTUAL]}),
+        (f"{BIRD}/copy-effect", {"virtual_ids": [NO_VIRTUAL]}),
     ]
     for path, body in saved:
         await expect_problem(await v2_client.post(path, json=body), 409, "safe-mode")

@@ -75,16 +75,20 @@ def _rejects(model: type[BaseModel], body: object) -> list[tuple[object, ...]]:
         (VirtualSegment, [SEGMENT["device_id"], 0, 9, False], ()),
         (EffectPut, {"type": ""}, ("type",)),
         (EffectPut, {"type": "rainbow", "config": 5}, ("config",)),
-        (EffectPut, {"type": "rainbow", "fallback_s": 0}, ("fallback_s",)),
-        (EffectPut, {"type": "rainbow", "fallback_s": 86401}, ("fallback_s",)),
+        (EffectPut, {"type": "rainbow", "restore_after_s": 0}, ("restore_after_s",)),
+        (
+            EffectPut,
+            {"type": "rainbow", "restore_after_s": 86401},
+            ("restore_after_s",),
+        ),
         (EffectPatch, {}, ("config",)),
         (SetEffectAll, {"type": "rainbow", "virtual_ids": []}, ("virtual_ids",)),
         (ApplyConfig, {"brightness": 1.5}, ("brightness",)),
         (ApplyConfig, {"background_color": "notacolor"}, ("background_color",)),
         (ApplyConfig, {"flip": "toggle"}, ("flip",)),
         (Highlight, {**SEGMENT, "extra": 1}, ("extra",)),
-        (CopyEffect, {"targets": []}, ("targets",)),
-        (CopyEffect, {"targets": ["a"] * 1025}, ("targets",)),
+        (CopyEffect, {"virtual_ids": []}, ("virtual_ids",)),
+        (CopyEffect, {"virtual_ids": ["a"] * 1025}, ("virtual_ids",)),
     ],
 )
 def test_bad_bodies_are_refused_at_the_field(
@@ -142,7 +146,7 @@ def test_virtual_of_a_running_virtual(ledfx: MagicMock) -> None:
     view = Virtual.of(bird, ledfx.effects, dmx_mapped=False, matching_preset_id=None)
     assert type(view.effect).__name__ == "EffectState_rainbow"
     assert view.model_dump(mode="json")["effect"]["config"]["speed"] == 2.0
-    assert view.last_effect_type == "rainbow"
+    assert view.last_effect_id == "rainbow"
     _round_trip(view)
     assert (
         Virtual.of(
@@ -215,7 +219,7 @@ def test_a_wrongly_typed_stored_effect_that_does_not_run(ledfx: MagicMock) -> No
     view = Virtual.of(old, ledfx.effects, dmx_mapped=False, matching_preset_id=None)
     assert view.effect is None
     assert old.entry is not None
-    assert view.last_effect_type == old.entry.last_effect
+    assert view.last_effect_id == old.entry.last_effect
     view.model_dump(mode="json")
     _round_trip(view)
 

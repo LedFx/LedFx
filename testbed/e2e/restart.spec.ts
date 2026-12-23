@@ -68,8 +68,8 @@ test('a chosen Sendspin server that is added again is heard', async ({ ledfx }) 
 	const add = () => ledfx.addSendspin(SERVER, 'ws://sendspin:8927/sendspin');
 	const audio = () => ledfx.call('GET', '/api/v2/audio/devices');
 	const { id } = await add();
-	const { inputs } = await audio();
-	const chosen = inputs.find(({ name }: { name: string }) => name === SERVER);
+	const { items } = await audio();
+	const chosen = items.find(({ name }: { name: string }) => name === SERVER);
 	await ledfx.call('PATCH', '/api/v2/config', { audio: { audio_device_id: chosen.id } });
 	await ledfx.setEffect(await ledfx.addShelf(), 'energy', {});
 	await expect.poll(async () => (await audio()).state).toBe('running');
