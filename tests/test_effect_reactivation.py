@@ -8,6 +8,7 @@ from unittest.mock import MagicMock
 import pytest
 
 from ledfx.configuration.fields import VirtualIdStr
+from ledfx.configuration.models import replace_model
 from ledfx.configuration.plugin import PluginConfig
 from ledfx.effects import Effect, EffectRegistry
 from tests.test_utilities.fake_ledfx import fake_ledfx
@@ -40,6 +41,14 @@ def test_an_effect_started_again_draws_and_stops(
 
     effect._render()
     effect._deactivate()  # as when another effect takes its place
+
+
+def test_a_light_without_an_effect_takes_a_new_grouping(core: MagicMock) -> None:
+    virtual = core.virtuals.get_or_raise(BIRD)
+    assert virtual.effective_pixel_count == 50
+    core.virtuals.set_config(BIRD, replace_model(virtual.config, grouping=5))
+    effect = _start(core, "rainbow")
+    assert effect.pixel_count == 10
 
 
 @pytest.mark.parametrize("effect_type", EFFECT_TYPES)
