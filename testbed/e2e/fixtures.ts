@@ -35,7 +35,8 @@ print(json.dumps(['#%02x%02x%02x' % (c.red, c.green, c.blue) for c in OpenRGBCli
 /** What a service wrote since a time. */
 export const logged = (service: string, since: Date): string => {
 	const args = ['logs', '--since', since.toISOString(), `ledfx-testbed-${service}-1`];
-	const { stdout, stderr } = spawnSync('docker', args, { encoding: 'utf8' });
+	const { stdout, stderr, status, error } = spawnSync('docker', args, { encoding: 'utf8' });
+	if (status !== 0) throw error ?? new Error(`No log of ${service}: ${stderr}`);
 	return stdout + stderr;
 };
 
@@ -224,6 +225,12 @@ export class Wall {
 		return reader.stop();
 	}
 
+	/** Fails when something came since the last clear() or restart that breaks its protocol. */
+	async expectNoneMalformed() {
+		const wrong = (await this.lights()).filter(({ malformed }) => malformed > 0);
+		expect(wrong, 'packets that don’t keep to their protocol').toEqual([]);
+	}
+
 	/** Waits until it is back, after its plug was pulled. */
 	async isBack() {
 		const answers = () => this.lights().then(Boolean, () => false);
@@ -296,7 +303,6 @@ export const test = base.extend<{ ledfx: LedFx; wall: Wall }>({
 		const wall = new Wall(request);
 		await wall.clear();
 		await use(wall);
-		const wrong = (await wall.lights()).filter(({ malformed }) => malformed > 0);
-		expect(wrong, 'packets that don’t keep to their protocol').toEqual([]);
+		await wall.expectNoneMalformed();
 	}
 });

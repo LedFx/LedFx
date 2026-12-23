@@ -8,7 +8,8 @@
 		"wall"
 	],
 	"engines": {
-		"node": ">=24.2"
+		"node": ">=24.2",
+		"npm": ">=11.10"
 	},
 	"scripts": {
 		"up": "node testbed.ts up",

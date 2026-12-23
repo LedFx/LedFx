@@ -158,7 +158,10 @@ export function hue(
 			pressedAt = -Infinity;
 		},
 		press: () => (pressedAt = performance.now()),
-		forget: () => (isKnown = false)
+		forget: () => {
+			isKnown = false;
+			zone.status = 'inactive'; // else it still shows what comes
+		}
 	};
 }
 

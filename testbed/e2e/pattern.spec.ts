@@ -82,9 +82,9 @@ test('it shows while the lights are off or paused, and as bright as the lights a
 		await show(ledfx, device, [{ start: 0, end: 49, color: '#ffffff' }]);
 		await wall.becomes('ddp', 50, '#ffffff');
 		await ledfx.call('PATCH', '/api/v2/config', { global_brightness: 0.5 });
-		await expect
-			.poll(async () => parseInt((await wall.pixels('ddp'))[0]!.slice(1, 3), 16))
-			.toBeLessThan(140);
+		// Half of 255, whichever way it is rounded.
+		const red = async () => parseInt((await wall.pixels('ddp'))[0]!.slice(1, 3), 16);
+		await expect.poll(async () => Math.abs((await red()) - 127.5)).toBeLessThan(2);
 	} finally {
 		await ledfx.call('PATCH', '/api/v2/config', { global_brightness: 1 });
 		await ledfx.call('PATCH', '/api/v2/system', { lights_off: false, sending_paused: false });

@@ -23,14 +23,17 @@ test('LedFx hears what this computer plays', async ({ page, ledfx, wall }) => {
 	await expect(status).toContainText('silence');
 	const play = 'PULSE_SERVER=unix:/home/ledfx/pulse/native paplay /music/steady-beat.flac';
 	inside('ledfx', ['setpriv', '--reuid', 'ledfx', 'sh', '-c', `${play} >/dev/null 2>&1 &`]);
-	await expect(status).toContainText('hears sound');
-	await expect
-		.poll(async () => (await wall.pixels('ddp')).some((colour) => colour !== '#000000'))
-		.toBe(true);
-	// Loud for 8 seconds, with 120 beats a minute.
-	const beat = pulseOf(await wall.record('ddp', 4), 300, 800);
-	expect(Math.abs(beat - 500)).toBeLessThanOrEqual(20);
-	inside('ledfx', ['pkill', 'paplay']);
+	try {
+		await expect(status).toContainText('hears sound');
+		await expect
+			.poll(async () => (await wall.pixels('ddp')).some((colour) => colour !== '#000000'))
+			.toBe(true);
+		// Loud for 8 seconds, with 120 beats a minute.
+		const beat = pulseOf(await wall.record('ddp', 4), 300, 800);
+		expect(Math.abs(beat - 500)).toBeLessThanOrEqual(20);
+	} finally {
+		inside('ledfx', ['sh', '-c', 'pkill paplay || true']);
+	}
 	await expect(status).toContainText('silence');
 });
 

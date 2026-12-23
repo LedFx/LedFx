@@ -27,10 +27,14 @@ const DEVICES: {
 ];
 
 test.beforeEach(({ ledfx, wall }) => void [ledfx, wall]);
-// What a test did to the wall is gone with a restart, as nothing of it is stored.
+// What a test did to the wall is gone with a restart, as nothing of it is stored. So is what it counted.
 test.afterEach(async ({ wall }) => {
-	unplug('wall')();
-	await wall.isBack();
+	try {
+		await wall.expectNoneMalformed();
+	} finally {
+		unplug('wall')();
+		await wall.isBack();
+	}
 });
 
 /** A light that sends all the time, so that each picture that doesn't come can be told. */

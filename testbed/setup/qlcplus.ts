@@ -29,9 +29,14 @@ export class QlcPlus {
 		});
 	}
 
-	/** Presses a toggle button of its virtual console, which stays down until the next press. */
+	/** Moves a slider of its virtual console, or presses a button (255) and lets go of it (0). */
+	set(widget: number, value: number): void {
+		this.#socket.send(`${widget}|${value}`);
+	}
+
+	/** Presses a toggle button, which stays down until the next press. */
 	press(widget: number): void {
-		this.#socket.send(`${widget}|255`);
+		this.set(widget, 255);
 	}
 
 	close(): void {

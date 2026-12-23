@@ -4,7 +4,7 @@ LedFx among the things it works with, in Docker, on a network that nothing gets 
 
 ## Use
 
-You need an x86-64 machine, Docker with Compose, and Node.js 24.2 or newer. Run these in `testbed/`:
+You need an x86-64 machine, Docker with Compose, and Node.js 24.2 or newer. To add or update a package you also need npm 11.10 or newer, which leaves out releases that are less than 14 days old. Run these in `testbed/`:
 
 ```sh
 npm ci

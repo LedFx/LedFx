@@ -2,7 +2,7 @@
 // somebody could do to the lights by hand, such as pulling a plug or pressing a button, and what they
 // see on them. LedFx must not know about it.
 import { readFileSync } from 'node:fs';
-import { createServer, type ServerResponse } from 'node:http';
+import { createServer, type Server, type ServerResponse } from 'node:http';
 import { join } from 'node:path';
 import type { Lights } from './lights.ts';
 import type { Bridge } from './protocols/hue.ts';
@@ -33,22 +33,28 @@ export function serveWall(
 	wleds: WledDevice[],
 	port: number,
 	bridge?: Bridge
-): void {
-	const toBridge: Record<string, ((bridge: Bridge) => void) | undefined> = {
-		locked: (bridge) => bridge.setLocked(true),
-		open: (bridge) => bridge.setLocked(false),
-		press: (bridge) => bridge.press(),
-		forget: (bridge) => bridge.forget()
-	};
-	createServer((request, response) => {
+): Server {
+	const toBridge = new Map<string | undefined, (bridge: Bridge) => void>([
+		['locked', (bridge) => bridge.setLocked(true)],
+		['open', (bridge) => bridge.setLocked(false)],
+		['press', (bridge) => bridge.press()],
+		['forget', (bridge) => bridge.forget()]
+	]);
+	return createServer((request, response) => {
 		const json = (value: unknown, status = 200) => {
 			response.writeHead(status, { 'content-type': 'application/json' });
 			response.end(JSON.stringify(value));
 		};
-		const { pathname, searchParams } = new URL(request.url ?? '/', 'http://wall');
-		const [, first, name] = pathname.split('/');
+		let first, name, at: string | null;
+		try {
+			const { pathname, searchParams } = new URL(request.url ?? '/', 'http://wall');
+			[, first, name] = pathname.split('/').map(decodeURIComponent);
+			at = searchParams.get('at');
+		} catch {
+			return json({ error: 'This is no address.' }, 400);
+		}
 		const asked = `${request.method} /${first}`;
-		const at = searchParams.get('at');
+		const command = toBridge.get(name);
 		const chosen = wleds.filter((wled) => at === null || wled.at === at);
 		const turn = async (what: (wled: WledDevice) => Promise<number>) => {
 			if (chosen.length === 0) json({ error: 'There is no WLED at this address.' }, 404);
@@ -72,8 +78,8 @@ export function serveWall(
 			void turn((wled) => wled.setWeb(name === 'on'));
 		} else if (asked === 'PUT /pixels' && (name === 'on' || name === 'off')) {
 			void turn((wled) => wled.setPixels(name === 'on'));
-		} else if (asked === 'PUT /hue' && bridge && toBridge[name ?? '']) {
-			toBridge[name!]!(bridge);
+		} else if (asked === 'PUT /hue' && bridge && command) {
+			command(bridge);
 			json({});
 		} else if (asked === 'GET /requests') {
 			json(chosen.flatMap(({ at, requests }) => requests.map((each) => ({ at, ...each }))));

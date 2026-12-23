@@ -5,9 +5,18 @@ import { expect, type LedFx, test } from './fixtures.ts';
 
 /** Its first lamp is on while "Strobe" is, "Master" sets the second, and the third is on while "Flash" is held. */
 const LAMPS = 3;
+/** Their numbers in the project. */
+const [STROBE, MASTER, FLASH] = [1, 2, 3];
 let qlc: QlcPlus;
 const lamps = () => qlc.dmxValues(LAMPS);
 test.beforeAll(async () => (qlc = await QlcPlus.connect(`localhost:${PORTS['QLC+']}`)));
+// It keeps what a test did to it, also one that failed halfway.
+test.afterEach(async () => {
+	if ((await lamps())[0] !== 0) qlc.press(STROBE);
+	qlc.set(MASTER, 0);
+	qlc.set(FLASH, 0);
+	await expect.poll(lamps).toEqual([0, 0, 0]);
+});
 test.afterAll(() => qlc.close());
 
 async function makeScenes(ledfx: LedFx, ...names: string[]) {
@@ -76,7 +85,6 @@ test('a second press turns a toggle button off', async ({ page, ledfx }) => {
 });
 
 test('a button in QLC+ presses a pad in LedFx, over Art-Net', async ({ page, ledfx }) => {
-	const STROBE = 1; // its number in the project
 	const light = await ledfx.addDevice('dummy', { name: 'Desk', pixel_count: 10 });
 	const venue = await ledfx.call('POST', '/api/v2/venues', { name: 'Stage' });
 	await ledfx.call('PATCH', `/api/v2/venues/${venue.id}`, { virtual_ids: [light] });

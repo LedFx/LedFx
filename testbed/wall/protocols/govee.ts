@@ -32,13 +32,16 @@ export function govee(lights: Lights): (packet: Buffer) => string | undefined {
 	};
 
 	return (packet) => {
-		let command: { cmd?: string; data?: { pt?: string } } | undefined;
+		let command: { cmd?: string; data?: { pt?: unknown } } | undefined;
 		try {
 			command = JSON.parse(packet.toString()).msg;
 		} catch {
 			return void lights.malformed(NAME);
 		}
-		if (command?.cmd === 'razer') razer(Buffer.from(command.data?.pt ?? '', 'base64'));
+		if (command?.cmd === 'razer') {
+			const pt = command.data?.pt;
+			razer(Buffer.from(typeof pt === 'string' ? pt : '', 'base64'));
+		}
 		if (command?.cmd !== 'devStatus') return undefined;
 		const color = { r: 255, g: 255, b: 255 };
 		const data = { onOff: 1, brightness: 100, color, colorTemInKelvin: 0 };

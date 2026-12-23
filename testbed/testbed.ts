@@ -1,5 +1,5 @@
 // Starts, tests and stops the test bed. See README.md.
-import { spawnSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, realpathSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { join, resolve } from 'node:path';
@@ -115,6 +115,14 @@ function test(args: string[]): void {
 const down = (...options: string[]) =>
 	compose(['--profile', '*', 'down', '--remove-orphans', ...options]);
 
+/** Compose's own "--rmi local" leaves images that have a name, as these do. */
+function removeBuiltImages() {
+	const list = ['image', 'ls', '--quiet', '--filter', 'reference=ledfx-testbed/*'];
+	const ids = execFileSync('docker', list, { encoding: 'utf8' }).split('\n').filter(Boolean);
+	if (ids.length === 0) return;
+	execFileSync('docker', ['image', 'rm', '--force', ...new Set(ids)], { stdio: 'inherit' });
+}
+
 const USAGE = `node testbed.ts <command>
   up [profile…]   starts the core, and what the profiles add
   test [args…]    runs the tests, with Playwright's own arguments
@@ -126,9 +134,11 @@ if (import.meta.main) {
 	if (command === 'up') await up(args);
 	else if (command === 'test') test(args);
 	else if (command === 'logs') compose(['logs', ...args]);
-	else if (command === 'down')
-		down(...(args.includes('--all') ? ['--volumes', '--rmi', 'local'] : []));
-	else {
+	else if (command === 'down') {
+		const isAll = args.includes('--all');
+		down(...(isAll ? ['--volumes'] : []));
+		if (isAll) removeBuiltImages();
+	} else {
 		console.error(USAGE);
 		process.exit(1);
 	}

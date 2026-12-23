@@ -134,7 +134,7 @@ const artDmx = (universe: number, channels: number[]) =>
 
 test('Art-Net: universes count from 0, and two channels of 512 stay empty', () => {
 	const full = [...universeOf(RED), 1, 2];
-	const { colours, frames } = after(each(artnet), artDmx(0, full), artDmx(1, [...GREEN, 0]));
+	const { colours, frames } = after(artnet, artDmx(0, full), artDmx(1, [...GREEN, 0]));
 	assert.equal(frames, 1);
 	assert.equal(colours?.length, 171);
 	assert.equal(colours?.[170], '#00ff00');
@@ -142,7 +142,7 @@ test('Art-Net: universes count from 0, and two channels of 512 stay empty', () =
 
 test('Art-Net: a poll is no picture', () => {
 	const poll = Buffer.from([...Buffer.from('Art-Net\0'), 0x00, 0x20, ...u16(14), 0, 0]);
-	assert.equal(after(each(artnet), poll).name, undefined);
+	assert.equal(after(artnet, poll).name, undefined);
 });
 
 test('WLED UDP: each way to say it', () => {
@@ -167,7 +167,7 @@ function message(address: string, kinds: string, ...numbers: number[]): Buffer {
 }
 
 test('OSC: each way to say it', () => {
-	const colours = (...packets: Buffer[]) => after(each(osc), ...packets).colours;
+	const colours = (...packets: Buffer[]) => after(osc, ...packets).colours;
 	const both = ['#ff0000', '#00ff00'];
 	assert.deepEqual(
 		colours(message('/0/dmx/0', ',[fff]', 1, 0, 0), message('/0/dmx/1', ',[fff]', 0, 1, 0)),
@@ -226,6 +226,10 @@ test('Nanoleaf: a picture over UDP once it was asked to listen, and one over HTT
 	const animData = '2 101 1 0 255 0 0 0 102 2 255 0 0 0 5 0 0 255 0 5';
 	assert.equal(write({ command: 'display', animType: 'custom', animData }), 204);
 	assert.deepEqual(lights.colours('nanoleaf'), ['#00ff00', '#0000ff']);
+	// It says that there are two pictures, and has one.
+	write({ command: 'display', animType: 'custom', animData: '1 101 2 255 0 0 0 0' });
+	assert.deepEqual(lights.colours('nanoleaf'), ['#00ff00', '#0000ff']);
+	assert.equal(lights.list()[0]?.malformed, 3);
 });
 
 test('Nanoleaf: it names what it shows, and says that it is on', () => {
@@ -257,6 +261,8 @@ test('Govee: a picture once it is enabled, and the answer to "how are you"', () 
 	assert.deepEqual(strip(picture), [undefined, undefined]);
 	assert.deepEqual(strip(enable, razer('bb 00fa b0 00 02 ff0000 00ff00 f3')), [[], 1]);
 	assert.deepEqual(strip(enable, razer('bb 0008 b0 00 02 ff0000 00ff00 02')), [[], 1]);
+	const number = Buffer.from('{"msg":{"cmd":"razer","data":{"pt":17}}}');
+	assert.deepEqual(strip(enable, number), [[], 1]);
 	const status = Buffer.from('{"msg":{"cmd":"devStatus","data":{}}}');
 	assert.match(govee(new Lights())(status) ?? '', /"onOff":1/);
 });
@@ -318,6 +324,14 @@ test('Zengge: a colour with a wrong sum is counted, and not shown', () => {
 	assert.deepEqual([lights.list()[0]?.malformed, lights.list()[0]?.pixels], [1, 0]);
 });
 
+test('Adalight: a header with a wrong check says no length', () => {
+	const lights = new Lights();
+	const picture = Buffer.from([...Buffer.from('Ada'), 0, 0, 0x55, ...RED]);
+	adalight(lights)(Buffer.concat([Buffer.from([...Buffer.from('Ada'), 0xff, 0xff, 0]), picture]));
+	assert.deepEqual(lights.colours('adalight'), ['#ff0000']);
+	assert.equal(lights.list()[0]?.malformed, 1);
+});
+
 test('Adalight: a picture that comes in pieces, after something else', () => {
 	const lights = new Lights();
 	const take = adalight(lights);
@@ -354,14 +368,26 @@ test('Hue: channels of an active zone, in a stream without packets', () => {
 	assert.deepEqual([light?.frames, light?.malformed], [2, 1]);
 });
 
+test('a picture in several packets is told once, wherever its sender starts', () => {
+	const from: [Receiver, (at: number) => Buffer][] = [
+		[sacn, (at) => e131(at, RED)],
+		[artnet, (at) => artDmx(at, RED)],
+		[osc, (at) => message(`/0/dmx/${at}`, ',f', 1)]
+	];
+	for (const [protocol, packet] of from) {
+		const picture = [packet(2), packet(3), packet(4)];
+		assert.equal(after(protocol, ...picture, ...picture).frames, 2);
+	}
+});
+
 test('a packet that was cut off is counted, and shows nothing', () => {
 	const whole: [Receiver, Buffer][] = [
 		[each(ddp), Buffer.from([0x41, 1, 0x0b, 1, 0, 0, 0, 0, ...u16(6), ...RED, ...GREEN])],
 		[sacn, e131(1, [...RED, ...GREEN])],
-		[each(artnet), artDmx(0, [...RED, ...GREEN])],
+		[artnet, artDmx(0, [...RED, ...GREEN])],
 		[each(wledUdp), Buffer.from([2, 2, ...RED, ...GREEN])],
 		[each(opc), Buffer.from([0, 0, ...u16(6), ...RED, ...GREEN])],
-		[each(osc), message('/0/dmx/0', ',[fff][fff]', 1, 0, 0, 0, 1, 0)]
+		[osc, message('/0/dmx/0', ',[fff][fff]', 1, 0, 0, 0, 1, 0)]
 	];
 	for (const [protocol, packet] of whole) {
 		const cut = after(protocol, packet.subarray(0, -1));

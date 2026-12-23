@@ -46,14 +46,15 @@ export function nanoleaf(lights: Lights, ownToken = makeToken()) {
 
 	/** The same as text, where each panel can have several pictures. This shows the last of them. */
 	const showText = (text: string) => {
-		const [count = 0, ...numbers] = text.split(' ').map(Number);
+		const [count = 0, ...numbers] = text.trim().split(/\s+/).map(Number);
 		const colours = new Map<number, Uint8Array>();
 		while (numbers.length >= 2) {
 			const [id = 0, pictures = 0] = numbers.splice(0, 2);
-			const last = numbers.splice(0, pictures * 5).slice(-5);
-			if (last.length === 5) colours.set(id, Uint8Array.from(last.slice(0, 3)));
+			const all = numbers.splice(0, pictures * 5);
+			if (all.length === 0 || all.length !== pictures * 5 || !all.every(Number.isFinite)) break;
+			colours.set(id, Uint8Array.from(all.slice(-5, -2)));
 		}
-		if (colours.size === count) show(colours);
+		if (colours.size === count && numbers.length === 0) show(colours);
 		else lights.malformed(NAME);
 	};
 

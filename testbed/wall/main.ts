@@ -23,8 +23,8 @@ import { announceWled, identityOf } from './wled.ts';
 
 const lights = new Lights();
 
-receive(artnet.PORT, (packet) => artnet.artnet(lights, packet));
-receive(osc.PORT, (packet) => osc.osc(lights, packet));
+receive(artnet.PORT, artnet.artnet(lights));
+receive(osc.PORT, osc.osc(lights));
 receive(opc.PORT, (packet) => opc.opc(lights, packet));
 receive(adalight.PORT, adalight.adalight(lights));
 

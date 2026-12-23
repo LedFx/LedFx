@@ -1,7 +1,7 @@
 // Streaming ACN, ANSI E1.31: https://tsp.esta.org/tsp/documents/docs/ANSI_E1-31-2018.pdf
 // Checked against another implementation: https://github.com/Hundemeier/sacn
 import type { Lights } from '../lights.ts';
-import { showUniverse } from './dmx.ts';
+import { newPictures, showUniverse } from './dmx.ts';
 
 export const PORT = 5568;
 
@@ -22,6 +22,8 @@ export function sacn(lights: Lights, name = 'sacn'): (packet: Buffer) => void {
 	/** By the universe of the sync that it waits for: data by universe. */
 	const waiting = new Map<number, Map<number, Buffer>>();
 
+	const isNew = newPictures();
+
 	const takeData = (packet: Buffer) => {
 		if (packet.length < DATA || packet.readUInt32BE(40) !== 2) return lights.malformed(name);
 		const universe = packet.readUInt16BE(113);
@@ -33,7 +35,7 @@ export function sacn(lights: Lights, name = 'sacn'): (packet: Buffer) => void {
 		const sync = packet.readUInt16BE(109);
 		if (sync === 0) {
 			showUniverse(lights, name, universe - 1, data);
-			if (universe === 1) lights.done(name);
+			if (isNew(universe)) lights.done(name);
 			return;
 		}
 		waiting.set(sync, (waiting.get(sync) ?? new Map<number, Buffer>()).set(universe, data));

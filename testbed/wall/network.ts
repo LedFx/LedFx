@@ -32,7 +32,9 @@ export function receive(
 	const listen = async (from: Socket) => {
 		from.on('message', take);
 		from.bind(port, at);
-		await once(from, 'listening');
+		// Closed before that, it never listens.
+		await Promise.race([once(from, 'listening'), once(from, 'close')]);
+		if (from !== socket) return;
 		for (const group of groups) from.addMembership(group, OWN_ADDRESS);
 	};
 	const open = () => {
