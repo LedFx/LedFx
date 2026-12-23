@@ -1,4 +1,5 @@
-// Records a small picture of every effect in LedFx, for the effect picker: npm run effects:pictures
+// Records a small picture of every effect in LedFx, for the effect picker, and a film of each ready-made
+// one that people can start their own from: npm run effects:pictures
 //
 // An isolated LedFx runs each effect on dummy lights to a made-up beat, and what it renders is the
 // picture: one moment of a matrix effect, or two seconds of a strip, from top to bottom. An effect
@@ -13,10 +14,12 @@ import {
 	type ClientMessages
 } from '../src/lib/api/generated/live-messages.ts';
 import type { components } from '../src/lib/api/generated/v2';
+import { FILM } from '../src/lib/effects/film-sizes.ts';
 import { json, openSocket, startLedfx } from './ledfx.ts';
 import { chooseInput, playBeat } from './sound.ts';
 
 type Effect = components['schemas']['EffectSchema'];
+type Recipe = components['schemas']['EffectRecipe'];
 type Virtual = components['schemas']['Virtual'];
 
 const LAYOUT = BINARY_LAYOUTS.PreviewFrame;
@@ -26,6 +29,7 @@ const COLUMNS = 8;
 const LANES = 4;
 const WARM_UP_MS = 1500;
 const RECORD_MS = 4000;
+const FPS = 30;
 const out = resolve(import.meta.dirname, '../src/lib/effects');
 
 // Each lane has a strip and a matrix, so that several effects can be recorded at once.
@@ -45,10 +49,15 @@ const light = (name: string, pixels: number, rows: number) => ({
 		effects: {}
 	}
 });
-const lights = lanes.flatMap(({ strip, matrix }) => [
-	light(strip, WIDTH, 1),
-	light(matrix, WIDTH * HEIGHT, HEIGHT)
-]);
+const FILMED = 'For films';
+const { columns, rows } = FILM.matrix;
+const lights = [
+	...lanes.flatMap(({ strip, matrix }) => [
+		light(strip, WIDTH, 1),
+		light(matrix, WIDTH * HEIGHT, HEIGHT)
+	]),
+	light(FILMED, columns * rows, rows)
+];
 const work = mkdtempSync(join(tmpdir(), 'ledfx-pictures-'));
 const config = join(work, 'config.json');
 writeFileSync(
@@ -94,6 +103,27 @@ try {
 			}
 		})
 	);
+	const films = join(out, 'films');
+	rmSync(films, { recursive: true, force: true });
+	mkdirSync(films, { recursive: true });
+	const recipes = await json<Recipe[]>(await fetch(`${ledfx.url}/api/v2/effect-recipes`));
+	for (const { id, name, definition, suits } of recipes) {
+		const size = FILM[suits === 'matrix' ? 'matrix' : 'strip'];
+		const saved = await fetch(`${ledfx.url}/api/v2/effects`, {
+			method: 'POST',
+			headers: { 'content-type': 'application/json' },
+			body: JSON.stringify({ name, definition })
+		});
+		const { id: type } = await json<{ id: string }>(saved);
+		const on = idOf(size.rows === 1 ? lanes[0]!.strip : FILMED);
+		const frames = await watch(socket, on, type, (FILM.seconds + 1) * 1000);
+		const whole = frames.filter((frame) => frame.length === size.columns * size.rows * 3);
+		const every = Math.round((FPS * FILM.seconds) / size.frames);
+		const film = whole.filter((_, i) => i % every === 0).slice(0, size.frames);
+		if (film.length < size.frames) throw new Error(`Only ${film.length} frames of ${name}`);
+		const picture = png(Buffer.concat(film), size.columns, size.rows * size.frames);
+		writeFileSync(join(films, `${id}.png`), picture);
+	}
 	socket.close();
 	beat.stop();
 	if (!pictures.length)
@@ -129,7 +159,7 @@ async function connect() {
 		watch(light: string, listener: (rgb: Buffer) => void) {
 			const id = nextId++;
 			listeners.set(id, listener);
-			send({ id, type: 'subscribe_virtual_preview', virtual_id: light, fps: 30 });
+			send({ id, type: 'subscribe_virtual_preview', virtual_id: light, fps: FPS });
 			return () => {
 				listeners.delete(id);
 				send({ id, type: 'close' });
@@ -138,23 +168,26 @@ async function connect() {
 	};
 }
 
-async function record(
-	socket: Awaited<ReturnType<typeof connect>>,
-	light: string,
-	type: string,
-	isMatrix: boolean
-) {
+type Socket = Awaited<ReturnType<typeof connect>>;
+
+/** What a light shows of an effect once that has settled. Nothing when it can't run it. */
+async function watch(socket: Socket, light: string, type: string, ms: number): Promise<Buffer[]> {
 	const answer = await fetch(`${ledfx.url}/api/v2/virtuals/${light}/effect`, {
 		method: 'PUT',
 		headers: { 'content-type': 'application/json' },
 		body: JSON.stringify({ type })
 	});
-	if (!answer.ok) return null;
+	if (!answer.ok) return [];
 	await wait(WARM_UP_MS);
 	const frames: Buffer[] = [];
 	const stop = socket.watch(light, (rgb) => frames.push(rgb));
-	await wait(RECORD_MS);
+	await wait(ms);
 	stop();
+	return frames;
+}
+
+async function record(socket: Socket, light: string, type: string, isMatrix: boolean) {
+	const frames = await watch(socket, light, type, RECORD_MS);
 	const size = WIDTH * (isMatrix ? HEIGHT : 1) * 3;
 	const whole = frames.filter((frame) => frame.length === size);
 	const candidates = isMatrix ? whole : windows(whole);
@@ -189,15 +222,23 @@ function interest(rgb: Buffer) {
 /** All pictures in one PNG, row by row. */
 function sheet(pictures: Buffer[]) {
 	const rows = Math.ceil(pictures.length / COLUMNS);
-	const stride = COLUMNS * WIDTH * 3 + 1;
-	const raw = Buffer.alloc(stride * rows * HEIGHT);
-	pictures.forEach((rgb, n) => {
+	const stride = COLUMNS * WIDTH * 3;
+	const rgb = Buffer.alloc(stride * rows * HEIGHT);
+	pictures.forEach((picture, n) => {
 		for (let y = 0; y < HEIGHT; y++) {
-			const to = (Math.floor(n / COLUMNS) * HEIGHT + y) * stride + 1 + (n % COLUMNS) * WIDTH * 3;
-			// Fewer shades make a much smaller file, and nobody sees it at this size.
-			for (let i = 0; i < WIDTH * 3; i++) raw[to + i] = (rgb[y * WIDTH * 3 + i] ?? 0) & 0xf8;
+			const to = (Math.floor(n / COLUMNS) * HEIGHT + y) * stride + (n % COLUMNS) * WIDTH * 3;
+			picture.copy(rgb, to, y * WIDTH * 3, (y + 1) * WIDTH * 3);
 		}
 	});
+	return png(rgb, COLUMNS * WIDTH, rows * HEIGHT);
+}
+
+function png(rgb: Buffer, width: number, height: number) {
+	const raw = Buffer.alloc((width * 3 + 1) * height); // each row starts with its filter: none
+	for (let i = 0; i < rgb.length; i++) {
+		// Fewer shades make a much smaller file, and nobody sees it at this size.
+		raw[i + Math.floor(i / (width * 3)) + 1] = rgb[i]! & 0xf8;
+	}
 	const chunk = (type: string, data: Buffer) => {
 		const body = Buffer.concat([Buffer.from(type), data]);
 		const ends = Buffer.alloc(8);
@@ -206,8 +247,8 @@ function sheet(pictures: Buffer[]) {
 		return Buffer.concat([ends.subarray(0, 4), body, ends.subarray(4)]);
 	};
 	const header = Buffer.alloc(13);
-	header.writeUInt32BE(COLUMNS * WIDTH, 0);
-	header.writeUInt32BE(rows * HEIGHT, 4);
+	header.writeUInt32BE(width, 0);
+	header.writeUInt32BE(height, 4);
 	header.set([8, 2], 8); // 8 bits, RGB
 	return Buffer.concat([
 		Buffer.from('\x89PNG\r\n\x1a\n', 'latin1'),

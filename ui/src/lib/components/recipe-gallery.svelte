@@ -2,6 +2,7 @@
 <script lang="ts">
 	import type { EffectRecipe } from '$lib/api/types';
 	import { m } from '$lib/paraglide/messages.js';
+	import Film from './film.svelte';
 
 	interface Props {
 		recipes: readonly EffectRecipe[];
@@ -30,6 +31,7 @@
 			{disabled}
 			onclick={() => onchoose(recipe)}
 		>
+			<Film {recipe} />
 			<span class="font-medium">{recipe.name}</span>
 			<span class="text-sm">{recipe.help}</span>
 			{#if suits}<span class="text-xs text-muted-foreground">{suits()}</span>{/if}

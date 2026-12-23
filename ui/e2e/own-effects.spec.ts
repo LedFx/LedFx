@@ -120,3 +120,20 @@ test('rename, duplicate and remove one of your own', async ({ page, request }) =
 	const explored = page.getByRole('listitem').filter({ hasText: 'Make your own' });
 	await expect(explored).toContainText('You use this');
 });
+
+test('each ready-made effect shows what it does, unless previews are paused', async ({
+	page,
+	request
+}) => {
+	await page.goto('/#/own-effects');
+	const recipes: { name: string }[] = await read(request, '/api/v2/effect-recipes');
+	for (const { name } of recipes) {
+		// One is missing? npm run effects:pictures
+		const film = recipe(page, name).locator('.film');
+		await expect(film, name).toHaveCSS('animation-play-state', 'running');
+		const url = await film.evaluate((each) => getComputedStyle(each).backgroundImage.slice(5, -2));
+		expect(await request.get(url), name).toBeOK();
+	}
+	await page.getByRole('button', { name: 'Pause previews' }).click();
+	await expect(page.locator('.film').first()).toHaveCSS('animation-play-state', 'paused');
+});
