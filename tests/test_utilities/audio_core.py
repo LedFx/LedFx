@@ -75,6 +75,7 @@ def no_stream_is_open(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(AudioInputSource, "_audio_stream_active", False)
     monkeypatch.setattr(AudioInputSource, "_last_active", None)
     monkeypatch.setattr(AudioInputSource, "_last_device_name", None)
+    monkeypatch.setattr(AudioInputSource, "_last_input", None)
 
 
 class FakeOpens:

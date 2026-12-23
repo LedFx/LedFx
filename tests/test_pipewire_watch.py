@@ -127,6 +127,42 @@ async def test_each_restart_is_told_once(
         assert restarts.count == expected
 
 
+async def test_the_watch_knows_whether_pipewire_is_away(
+    pipewire: StandInPipeWire,
+) -> None:
+    told_while_away: list[bool] = []
+    watch = PipeWireWatch(pipewire.path, lambda: told_while_away.append(watch.is_away))
+    watch.start()
+    await until(lambda: pipewire.clients)
+    assert not watch.is_away
+    for tells in (1, 2):
+        await pipewire.stop()
+        await until(lambda: watch.is_away)
+        await pipewire.start()
+        await until(lambda: not watch.is_away)
+        assert len(told_while_away) == tells
+    # Whoever is told has the input to itself.
+    assert told_while_away == [True, True]
+    await pipewire.stop()
+    await until(lambda: watch.is_away)
+    await watch.stop()
+    assert not watch.is_away
+
+
+async def test_the_service_says_whether_pipewire_is_away(
+    pipewire: StandInPipeWire, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    audio: AudioService = a_core(always_on=False, audio=MICROPHONE).audio_service
+    assert not audio.pipewire_is_away()
+    monkeypatch.setenv("PIPEWIRE_REMOTE", pipewire.path)
+    audio.watch_pipewire()
+    await until(lambda: pipewire.clients)
+    assert not audio.pipewire_is_away()
+    await pipewire.stop()
+    await until(audio.pipewire_is_away)
+    await audio.close()
+
+
 async def test_the_log_says_that_pipewire_stopped(
     pipewire: StandInPipeWire, restarts: Restarts, caplog: pytest.LogCaptureFixture
 ) -> None:

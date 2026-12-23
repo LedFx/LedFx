@@ -145,3 +145,9 @@ def test_the_second_of_two_equal_names_is_found_again_after_a_shift() -> None:
 def test_an_input_that_went_is_not_found_again() -> None:
     [before] = list_inputs({0: "MME: Microphone"})
     assert find_again(list_inputs({0: "MME: Line"}), before) is None
+
+
+def test_an_input_stays_equal_when_a_second_one_with_its_name_comes() -> None:
+    [before] = list_inputs({0: "MME: Microphone"})
+    after = list_inputs({0: "MME: Microphone", 1: "MME: Microphone"})
+    assert after[0] == before

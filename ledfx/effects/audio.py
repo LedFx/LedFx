@@ -7,8 +7,9 @@ import threading
 import time
 import timeit
 from collections import deque
-from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from collections.abc import Callable, Iterator, Mapping
+from contextlib import contextmanager
+from dataclasses import dataclass, replace
 from functools import cache, cached_property, lru_cache, partial
 from typing import (
     TYPE_CHECKING,
@@ -49,6 +50,8 @@ from ledfx.audio_inputs import (
     find_again,
     find_input,
     find_same_card,
+    find_very_same,
+    input_id,
     list_inputs,
     split_name,
 )
@@ -77,11 +80,13 @@ from ledfx.loop_thread import (
     off_the_loop,
 )
 from ledfx.messages import BadValue, Message, Told
+from ledfx.pipewire_route import is_stalled_when_quiet
 from ledfx.portaudio_retry import PortAudioRetry
 from ledfx.sendspin import SENDSPIN_AVAILABLE
 from ledfx.sendspin.config import is_always_on as is_sendspin_device
 from ledfx.snapcast.config import HOSTAPI_NAME as SNAPCAST_HOSTAPI
 from ledfx.snapcast.stream import SnapcastAudioStream
+from ledfx.stall_watch import SeenInput, StallWatch
 
 if TYPE_CHECKING:
     from ledfx.core import LedFxCore
@@ -120,6 +125,26 @@ OVERFLOW_WARNING_SECONDS = 60.0
 VOLUME_VALID_SECONDS = 1.0
 
 _LOGGER = logging.getLogger(__name__)
+
+
+@contextmanager
+def _logged_at_debug(*levels: int) -> Iterator[None]:
+    """Lower what this thread logs here at these levels to debug, for work that
+    says the same each time."""
+    thread = threading.get_ident()
+
+    def lower(record: logging.LogRecord) -> bool:
+        if record.thread != thread or record.levelno not in levels:
+            return True
+        record.levelno, record.levelname = logging.DEBUG, "DEBUG"
+        return _LOGGER.isEnabledFor(logging.DEBUG)
+
+    _LOGGER.addFilter(lower)
+    try:
+        yield
+    finally:
+        _LOGGER.removeFilter(lower)
+
 
 # The inputs LedFx lists itself, beside PortAudio's.
 _OWN_HOST_APIS = {WEB_AUDIO, *NETWORK_AUDIO_SOURCES.values()}
@@ -209,6 +234,11 @@ def _load_sounddevice():
 
 class HostApi(TypedDict):
     name: str
+
+
+class PortAudioStream(Protocol):
+    @property
+    def active(self) -> bool: ...
 
 
 class PortAudioDevice(TypedDict):
@@ -336,10 +366,29 @@ class AudioInputSource:
     _last_active = None
     # Track device by name, not index (indices can change)
     _last_device_name = None
+    _last_input: AudioInput | None = None  # the same one, as it was listed
     # Why the source hears nothing, for people, or None.
     _problem: Told | None = None
     # Why LedFx can't read what the open stream gets, for people, or None.
     _stream_problem: Told | None = None
+    # The PortAudio stream this source opened last: the only kind that can stall.
+    # Web audio pauses, and Sendspin and Snapcast reconnect by themselves.
+    _portaudio_stream: "PortAudioStream | None" = None
+    # Whether it can be well and send nothing: a WASAPI loopback while the computer
+    # plays nothing, or one that may come through PipeWire (is_stalled_when_quiet).
+    _may_pause = False
+    # Whether the input stalled and has not opened again since. LedFx then waits
+    # for it: each open lists the devices again, and takes no stand-in. For stream
+    # changes only.
+    _input_away = False
+    # The chosen input as it was listed when it was last found, or None.
+    _chosen_input: AudioInput | None = None
+    # How many inputs were chosen after the first. For stream changes to write.
+    _choices = 0
+    # Written by the audio thread: the blocks it is done with, without those that
+    # failed or were discarded, and whether it is at work on one.
+    _blocks_done = 0
+    _in_callback = False
     # Read from any thread, also while PortAudio restarts.
     _portaudio_devices: ClassVar[PortAudioDevices] = _list_portaudio_devices()
     _class_lock = threading.Lock()  # Class-level lock for shared state
@@ -424,6 +473,8 @@ class AudioInputSource:
             return False
         if self._ledfx.stopping:
             return False
+        if self._input_away and self._config == self._ledfx.config.audio:
+            return False  # each try would save the same
         try:
             if not self._ledfx.audio_service.write_back_audio_config(self._config):
                 return False
@@ -457,6 +508,7 @@ class AudioInputSource:
         with AudioInputSource._class_lock:
             current_name = AudioInputSource._last_device_name
             current_idx = AudioInputSource._last_active
+            current_input = AudioInputSource._last_input
 
         if not current_name or current_idx is None:
             return
@@ -465,6 +517,7 @@ class AudioInputSource:
         if not self._config.audio_device_name:
             changes["audio_device_name"] = current_name
             changes["audio_device_id"] = self.input_id(current_idx)
+            self._chosen_input = current_input
 
         if any(getattr(self._config, key) != value for key, value in changes.items()):
             self._set_config(**changes)
@@ -489,10 +542,11 @@ class AudioInputSource:
         across core.py and audio.py.
 
         Returns whether the stream may open again: not when the device to
-        recover is a network server no longer listed. Run it in turn with
-        the other stream changes (handle_device_list_change_in_turn).
+        recover is a network server no longer listed, nor when LedFx waits
+        for it after a stall. Run it in turn with the other stream changes
+        (handle_device_list_change_in_turn).
         """
-        chosen_before = self._find_chosen(self._config.audio_device_name)
+        chosen_before = self._chosen_input
         # Stop any active stream and refresh the device list
         was_active = self.refresh_device_list(self._ledfx)
 
@@ -523,6 +577,7 @@ class AudioInputSource:
         else:
             found_idx = same_card.index
             self._set_config(audio_device_id=same_card.id)
+        self._note_chosen()
 
         if found_idx == -1:
             # For network audio sources, never silently switch to a real
@@ -534,13 +589,20 @@ class AudioInputSource:
                 self._report_server_missing(kind, server_id)
                 return False
 
+            if self._input_away and self._stand_in_index() is None:
+                _LOGGER.warning("Audio device '%s' is not listed now", preferred_name)
+                self._note_problem(_cannot_open(preferred_name))
+                # Another input can have its index by now.
+                self._update_device_config(None)
+                return False
+
             _LOGGER.warning(
                 "Previously active device '%s' no longer available after device list change. "
                 "Will use default device.",
                 preferred_name,
             )
             # Use default device logic (prefers loopback of default output, then default input)
-            fallback_idx = AudioInputSource.default_device_index()
+            fallback_idx = self._stand_in_index()
             if fallback_idx is not None:
                 _LOGGER.info("Using fallback device at index %s", fallback_idx)
                 self._update_device_config(fallback_idx)
@@ -890,10 +952,34 @@ class AudioInputSource:
 
     def _find_chosen(self, full_name: str) -> AudioInput | None:
         """The input with this name, if it is there now. The stored id tells
-        inputs with the same name apart."""
+        inputs with the same name apart. After a stall only the very one: a try
+        lists the devices when nobody plugged one in or out."""
+        if self._input_away:
+            host_api, name = split_name(full_name)
+            id = self._config.audio_device_id or input_id(full_name)
+            as_stored = AudioInput(id=id, host_api=host_api, name=name, index=-1)
+            return find_very_same(self.inputs(), self._chosen_input or as_stored)
         return self.find_stored_input(
             full_name, self._config.audio_device_id, self._config.audio_device
         )
+
+    def _note_chosen(self) -> None:
+        """Remember the chosen input as it is listed now. If it isn't after a
+        stall, it stays as it was."""
+        found = self._find_chosen(self._config.audio_device_name)
+        if found is not None or not self._input_away:
+            self._chosen_input = found
+
+    def _stand_in_index(self) -> int | None:
+        """The input to open when the chosen one can't be: the default one. After
+        a stall only the one that was open before it, as LedFx would stay on any
+        other when the chosen one is back."""
+        if not self._input_away:
+            return self.default_device_index()
+        with AudioInputSource._class_lock:
+            last = AudioInputSource._last_input
+        found = None if last is None else find_very_same(self.inputs(), last)
+        return None if found is None else found.index
 
     def _index_of_chosen(self, full_name: str) -> int:
         """The index the input with this name has now, or -1."""
@@ -933,6 +1019,9 @@ class AudioInputSource:
         # caller's thread, so a stop still queued for the executor from an
         # earlier one does nothing.
         self._idle_period = Generation()
+        self._stall_watch = StallWatch(
+            ledfx.loop, self._see_input_on_the_loop, self._reopen_after_a_stall
+        )
         self.update_config(config)
 
     def _resolve_device_from_name(self):
@@ -990,6 +1079,9 @@ class AudioInputSource:
             kind, server_id = network_source
             self._report_server_missing(kind, server_id)
             return
+
+        if self._input_away:
+            return  # no stand-in is opened for it
 
         # Do not discard the preferred name or persist the fallback as identity.
         default_idx = self.default_device_index()
@@ -1052,9 +1144,30 @@ class AudioInputSource:
         ):
             self.deactivate()
 
+        # The other one of two can have got the chosen one's id when that went.
+        index = config.get("audio_device")
+        if old_config is not None and (
+            self._is_another_choice(old_config, new_config)
+            or (
+                self._input_away
+                and index not in (None, old_config.audio_device)
+                and self.input_id(index) == (old_config.audio_device_id or "")
+                and self.input_devices().get(index) == new_config.audio_device_name
+            )
+        ):
+            self._choices += 1
+            self._input_away = False
+            if not AudioInputSource._audio_stream_active:
+                # What was open before says nothing of the new choice, and is no
+                # stand-in for it.
+                self._may_pause = False
+                with AudioInputSource._class_lock:
+                    AudioInputSource._last_device_name = None
+                    AudioInputSource._last_input = None
         self._config = new_config
         # Resolve device by name if available (handles index drift across restarts)
         self._resolve_device_from_name()
+        self._note_chosen()
 
         # cache up last active and lets see if it changes
         # Read _last_active with class lock protection
@@ -1088,6 +1201,21 @@ class AudioInputSource:
         self._ledfx.audio_service.write_back_audio_config(self._config)
 
     @staticmethod
+    def _is_another_choice(old: AudioConfig, new: AudioConfig) -> bool:
+        """Whether someone chose another input than old's. LedFx itself stores
+        another index when the input moved, fills in an id, and corrects one: it
+        counts the inputs with the same name. A config from before that still
+        leads to the same input."""
+        if new.audio_device_name != old.audio_device_name:
+            return True
+        if new.audio_device_id in (None, old.audio_device_id):
+            return False
+        found = AudioInputSource.find_stored_input(
+            new.audio_device_name, new.audio_device_id, new.audio_device
+        )
+        return found is None or found.id != old.audio_device_id
+
+    @staticmethod
     def _names_another_device(old: AudioConfig | None, new: AudioConfig) -> bool:
         """Whether new names a device that old did not and the open stream is
         not on. The index can be the same: when a Sendspin server is removed,
@@ -1098,13 +1226,30 @@ class AudioInputSource:
             and new.audio_device_name != AudioInputSource.active_device_name()
         )
 
-    def activate(self):
-        """Open the stream. A stream change (_change_stream): one at a time."""
+    def activate(self, list_again: bool = True):
+        """Open the stream. A stream change (_change_stream): one at a time.
+        If the input is away, PortAudio looks at the devices again first, unless
+        list_again is False: they can have gone with the sound server, and come
+        back with it."""
+        was_away = self._input_away
+        listed_before = AudioInputSource._portaudio_devices
         try:
-            self._activate_inner()
+            if (
+                not was_away
+                or not list_again
+                or self.recover_device_after_list_change()
+            ):
+                self._activate_inner()
         except Exception:
             self._note_problem(_cannot_open(self._config.audio_device_name))
             raise
+        finally:
+            if (
+                was_away
+                and AudioInputSource._portaudio_devices != listed_before
+                and not self._ledfx.stopping
+            ):
+                self._ledfx.events.fire_event(AudioDeviceListChangedEvent())
 
     def _activate_inner(self):
 
@@ -1198,6 +1343,7 @@ class AudioInputSource:
             named_idx = self._index_of_chosen(configured_name)
             if named_idx != -1:
                 device_idx = named_idx
+            self._note_chosen()
 
         if network_source:
             is_there = device_idx is not None
@@ -1209,7 +1355,7 @@ class AudioInputSource:
                 return
 
             # Configured device is invalid — resolve the default now
-            default_device = self.default_device_index()
+            default_device = self._stand_in_index()
             if device_idx is not None and device_idx > max(valid_device_indexes):
                 _LOGGER.warning(
                     "Audio device index %s out of range (max valid: %s). "
@@ -1268,8 +1414,12 @@ class AudioInputSource:
             Update class-level tracking of active device index and name.
             Thread-safe with class lock protection.
             """
+            inputs = list_inputs(self.input_devices(portaudio))
             with AudioInputSource._class_lock:
                 AudioInputSource._last_active = device_idx
+                AudioInputSource._last_input = next(
+                    (i for i in inputs if i.index == device_idx), None
+                )
                 device_name = input_devices[device_idx].get("name", None)
                 AudioInputSource._last_device_name = (
                     f"{hostapis[input_devices[device_idx]['hostapi']]['name']}: {device_name}"
@@ -1354,6 +1504,12 @@ class AudioInputSource:
                     # only pass channels if we set it to something other than None
                     **({"channels": channels} if channels is not None else {}),
                 )
+                self._portaudio_stream = stream
+                # Until now the answer for the last stream stood here, but the stall
+                # watch reopens nothing during a stream change.
+                self._may_pause = channels is None or not is_stalled_when_quiet(
+                    hostapis[device["hostapi"]]["name"], device["name"]
+                )
 
             if self._ledfx.stopping:
                 # The driver was slow to make it. The next core may have
@@ -1385,6 +1541,8 @@ class AudioInputSource:
                 stream.close()
                 return
             self._problem = None
+            self._input_away = False
+            call_on_loop(self._ledfx.loop, self._stall_watch.start)
 
         def restart_and_list_again() -> bool:
             """Restart PortAudio (clears poisoned state from WDM-KS devices)
@@ -1433,8 +1591,11 @@ class AudioInputSource:
         _LOGGER.info("Reinitializing PortAudio and retrying device [%s]...", device_idx)
         listed = list_inputs(self.input_devices(portaudio))
         tried = next((i for i in listed if i.index == device_idx), None)
+        failed_idx = device_idx
         if tried is not None and restart_and_list_again():
-            found = find_again(list_inputs(self.input_devices(portaudio)), tried)
+            find = find_very_same if self._input_away else find_again
+            found = find(list_inputs(self.input_devices(portaudio)), tried)
+            failed_idx = None if found is None else found.index
             if found is not None and try_open_device(found.index):
                 same_card = find_same_card([found], tried)
                 if same_card and self._config.audio_device_id == tried.id:
@@ -1448,8 +1609,12 @@ class AudioInputSource:
                 self._persist_active_device_config()
                 return
 
-        if restart_and_list_again():
-            fallback_device = self.default_device_index()
+        # After a stall, the stand-in can be the very input that has just failed.
+        has_stand_in = not self._input_away or (
+            self._stand_in_index() not in (None, failed_idx)
+        )
+        if has_stand_in and restart_and_list_again():
+            fallback_device = self._stand_in_index()
             _LOGGER.info("Falling back to default device [%s]...", fallback_device)
             if try_open_device(fallback_device):
                 self._persist_active_device_config()
@@ -1460,6 +1625,10 @@ class AudioInputSource:
         _LOGGER.warning(
             "All audio devices failed - please retry or select a different device."
         )
+        if self._input_away:
+            # Another input can have its index by now.
+            found_idx = self._index_of_chosen(configured_name)
+            self._update_device_config(None if found_idx == -1 else found_idx)
         self.deactivate()
         self._note_problem(_cannot_open(configured_name))
 
@@ -1702,10 +1871,94 @@ class AudioInputSource:
         self.deactivate()
         self._open_if_wanted()
 
+    def _see_input(self) -> SeenInput | None:
+        """What the stall watch goes by, or None if the open stream or, without
+        one, the chosen input isn't PortAudio's, or LedFx is stopping. Safe from
+        any thread."""
+        if self._ledfx.stopping:
+            return None
+        ended = False
+        # A stream is closed only after it was taken from here, under this lock.
+        # So PortAudio still has it while it is asked.
+        with AudioInputSource._class_lock:
+            stream = (
+                AudioInputSource._stream
+                if AudioInputSource._audio_stream_active
+                else None
+            )
+            if stream is not None:
+                own = self._portaudio_stream
+                if own is None or stream is not own:
+                    return None
+                try:
+                    ended = not own.active
+                except Exception as err:  # noqa: BLE001
+                    _LOGGER.debug("PortAudio does not know the stream: %s", err)
+                    ended = True
+        audio = self._ledfx.config.audio
+        host_api, _name = split_name(audio.audio_device_name)
+        if stream is None and host_api in _OWN_HOST_APIS:
+            return None
+        waits_its_turn = self._is_another_choice(self._config, audio)
+        return SeenInput(
+            chosen=audio if waits_its_turn else self._choices,
+            stream=stream,
+            blocks=self._blocks_done,
+            ended=ended,
+            should_send=self._should_send(is_open=stream is not None and not ended),
+        )
+
+    def _should_send(self, is_open: bool) -> bool:
+        """Whether something is wrong if no block comes."""
+        # A close would wait for a callback at work, for ever if an effect hangs
+        # in it.
+        if not self.wants_stream() or self._in_callback:
+            return False
+        if not self._may_pause:
+            return True
+        # While PipeWire is away, PipeWireWatch goes first.
+        return not is_open and not self._ledfx.audio_service.pipewire_is_away()
+
+    def _see_input_on_the_loop(self) -> SeenInput | None:
+        """The same between two stream changes: during one, no block is due."""
+        seen = self._see_input()
+        if seen is None or not self._changing_stream:
+            return seen
+        return replace(seen, should_send=False)
+
+    def _reopen_after_a_stall(self, seen: SeenInput) -> None:
+        self._change_stream(self._reopen_if_still_stalled, seen)
+
+    def _reopen_if_still_stalled(self, seen: SeenInput) -> None:
+        """A stream change: _reopen, if the input is as the stall watch saw it.
+        A newer choice of input wins, also one still waiting its turn. The first
+        try that fails says why, and those after it say the same at debug."""
+        now = self._see_input()
+        if (
+            now is None
+            or not now.should_send
+            or (now.chosen, now.stream, now.blocks)
+            != (seen.chosen, seen.stream, seen.blocks)
+        ):
+            return
+        call_on_loop(self._ledfx.loop, self._stall_watch.tried)
+        repeated = (logging.WARNING,) if self._input_away else ()
+        self._input_away = True
+        with _logged_at_debug(logging.INFO, *repeated):
+            self.deactivate()
+            # An open that fails restarts PortAudio by itself, so it is needed at
+            # once only if the last one failed. But pipewire-pulse takes the name of
+            # a source that is gone, and gives the default one.
+            self.activate(list_again=seen.stream is None or self._may_pause)
+        call_on_loop(self._ledfx.loop, self._arm_idle_stop)
+
     def _recover_after_device_list_change(self) -> None:
         """A stream change: a hotplug refresh. Listeners hear of the new
         list once it is rescanned, and a subscriber that came during the
-        refresh gets its stream here."""
+        refresh gets its stream here. An input that was away can have been
+        unplugged: a stand-in may open again."""
+        self._note_chosen()  # before the list changes, and strictly after a stall
+        self._input_away = False
         may_open = self.recover_device_after_list_change()
         if self._ledfx.stopping:
             return
@@ -1787,6 +2040,7 @@ class AudioInputSource:
         finishes first. No stream change runs in the executor, as the stop
         waits for all of its work: a driver can hang."""
         self._cancel_idle_stop()
+        self._stall_watch.stop()
         loop = asyncio.get_running_loop()
         closed = asyncio.Event()
         off_the_loop(loop, self._change_stream, self._close_and_tell, loop, closed)
@@ -1869,6 +2123,13 @@ class AudioInputSource:
 
     def _audio_sample_callback(self, in_data, frame_count, time_info, status):
         """Callback for when a new audio sample is acquired"""
+        self._in_callback = True
+        try:
+            self._take_block(in_data, status)
+        finally:
+            self._in_callback = False
+
+    def _take_block(self, in_data, status):
         # Web audio and Sendspin have no status: only PortAudio reports one.
         if status and status.input_overflow:
             self._input_overflows.count_one()
@@ -1913,6 +2174,7 @@ class AudioInputSource:
             self.pre_process_audio()
             self._invalidate_caches()
             self._invoke_callbacks()
+        self._blocks_done += 1
 
     def _invoke_callbacks(self):
         """Tell every subscriber about the new block.

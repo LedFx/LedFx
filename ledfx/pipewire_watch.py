@@ -79,6 +79,9 @@ class PipeWireWatch:
         self._on_restart = on_restart
         self._connection: _Connection | None = None
         self._watching: asyncio.Task[None] | None = None
+        # Whether PipeWire has stopped, until it is back and on_restart has been
+        # called. Safe to read from any thread.
+        self.is_away = False
 
     def start(self) -> None:
         """Loop only. Without a PipeWire there is nothing to watch."""
@@ -94,6 +97,7 @@ class PipeWireWatch:
         with contextlib.suppress(asyncio.CancelledError):
             await self._watching
         self._watching = None
+        self.is_away = False
         if self._connection is not None:
             self._connection.close()
 
@@ -103,7 +107,9 @@ class PipeWireWatch:
         connection = await self._try_to_connect()
         while True:
             if connection is not None:
+                self.is_away = False
                 await connection.wait_for_end()
+            self.is_away = True
             _LOGGER.warning(
                 "PipeWire stopped. LedFx opens its audio input again when it is back."
             )

@@ -4,6 +4,7 @@ import, see fake_sounddevice.py."""
 from collections.abc import Callable
 from unittest.mock import MagicMock
 
+import numpy as np
 import pytest
 
 from ledfx.effects import audio as audio_module
@@ -14,10 +15,15 @@ from tests.test_utilities.audio_core import an_effect_callback, no_stream_is_ope
 class FakeStream:
     """A PortAudio stream: open until it is closed or PortAudio restarts."""
 
-    def __init__(self, device_name: str) -> None:
+    def __init__(self, device_name: str, index: int = 0) -> None:
         self.device_name = device_name
+        self.index = index
         self.is_open = True
+        # Stays True when a sound server dies, as PortAudio's does.
+        self.active = True
+        self.ends_on_an_error = True
         self.on_close: Callable[[], object] | None = None
+        self.callback: Callable[..., object] | None = None  # LedFx's
 
     def start(self) -> None:
         """It plays from the start."""
@@ -29,6 +35,16 @@ class FakeStream:
         if self.on_close is not None:
             self.on_close()
         self.is_open = False
+
+    def send_silence(self) -> None:
+        """One block. PortAudio ends a stream whose callback raises, but its
+        PulseAudio backend goes on calling it."""
+        assert self.callback is not None
+        block = np.zeros(800, np.float32)
+        try:
+            self.callback(block, len(block), None, None)
+        except Exception:  # noqa: BLE001
+            self.active = not self.ends_on_an_error
 
 
 class FakePortAudio:
@@ -49,7 +65,9 @@ class FakePortAudio:
         self.failing_starts = 0
         self.runs = True
         self.refused_opens = 0
-        self.busy: dict[str, int] = {}  # how many opens of a device fail yet
+        # How many opens of a device fail yet, by name, or by index for one of two
+        # with the same name.
+        self.busy: dict[str | int, int] = {}
 
     def query_hostapis(self) -> tuple[HostApi, ...]:
         return ({"name": "ALSA"},)
@@ -65,15 +83,23 @@ class FakePortAudio:
             for name in self.listed
         )
 
-    def InputStream(self, *, device: int, **settings: object) -> FakeStream:
+    def InputStream(
+        self,
+        *,
+        device: int,
+        callback: Callable[..., object] | None = None,
+        **settings: object,
+    ) -> FakeStream:
         if not self.runs:
             self.refused_opens += 1
             raise self.PortAudioError("PortAudio not initialized")
         name = self.listed[device]
-        if self.busy.get(name):
-            self.busy[name] -= 1
-            raise self.PortAudioError("Device unavailable")
-        stream = FakeStream(name)
+        for key in (name, device):
+            if self.busy.get(key):
+                self.busy[key] -= 1
+                raise self.PortAudioError("Device unavailable")
+        stream = FakeStream(name, device)
+        stream.callback = callback
         self.streams.append(stream)
         return stream
 

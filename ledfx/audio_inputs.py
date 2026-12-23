@@ -10,7 +10,7 @@ import hashlib
 import re
 from collections import Counter
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Literal
 
 from ledfx.messages import Told
@@ -61,6 +61,8 @@ class AudioInput(KnownInput):
     PortAudio know it by."""
 
     index: int
+    # How many inputs in the list had this very name. It says nothing of this one.
+    alike: int = field(default=1, compare=False)
 
 
 @dataclass(frozen=True)
@@ -103,6 +105,7 @@ def input_id(full_name: str, number: int = 1) -> str:
 def list_inputs(names: Mapping[int, str]) -> tuple[AudioInput, ...]:
     """The inputs with these names by index, in the order of the list."""
     seen: Counter[str] = Counter()
+    alike = Counter(names.values())
     inputs: list[AudioInput] = []
     for index, full_name in names.items():
         recognised = recognised_name(full_name)
@@ -114,9 +117,21 @@ def list_inputs(names: Mapping[int, str]) -> tuple[AudioInput, ...]:
                 host_api=host_api,
                 name=name,
                 index=index,
+                alike=alike[full_name],
             )
         )
     return tuple(inputs)
+
+
+def find_very_same(
+    inputs: Sequence[AudioInput], before: AudioInput
+) -> AudioInput | None:
+    """The very input that was listed as before, or None, never one like it. If
+    fewer have its name now, its id can have gone to another one."""
+    if recognised_name(before.full_name) != before.full_name:
+        return find_same_card(inputs, before)
+    same_id = (i for i in inputs if i.id == before.id and i.alike >= before.alike)
+    return next(same_id, None)
 
 
 def find_same_card(

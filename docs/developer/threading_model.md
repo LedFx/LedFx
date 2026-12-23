@@ -488,6 +488,30 @@ for a step of an effect to end.
   As a config change can run on another thread, its write-back to the
   shared audio config goes through `AudioService.write_back_audio_config`,
   which drops it once the loop has stored a newer config.
+- `StallWatch` (`ledfx/stall_watch.py`): the audio thread counts the blocks it
+  has analysed, and a timer on the loop looks at the count every 2.5 s while a
+  PortAudio stream is open. If none came, or the stream has ended, the reopening
+  is a stream change. It checks in its turn that nothing has changed since. The
+  tries come after 5 s, 10 s and so on up to every 60 s. They open no input but
+  the one that stalled or the chosen one, and only the first to fail says why in
+  the log; the others say it at debug. Until the input opens
+  (`_input_away`), an effect that starts and a config change do the same. A
+  device list change and a choice of another input, also one with the same name,
+  end that. An id or an index that LedFx itself corrects doesn't. Until then only
+  the very same input will do (`find_very_same`), not another one with its name: a
+  try lists the devices when nobody plugged one in or out, and a card that is busy
+  for a moment isn't listed.
+  An open that fails after a choice of another input is tried on in the same way.
+  PipeWire sends nothing to a stream that nobody has linked to a source, and would
+  link a new one to the default source. So on Linux a quiet stream that is open
+  counts only where LedFx knows that PipeWire has no part in it: on a sound card
+  (`hw:`), and on an input of PortAudio's PulseAudio backend with a real PulseAudio
+  of the same user. That is decided once the stream is open
+  (`ledfx/pipewire_route.py`). On every other input of a Linux computer only a
+  stream that has ended or didn't open counts, and while PipeWire is away,
+  `PipeWireWatch` goes first there. ALSA's `pulse` and `default` are among those:
+  PulseAudio's going ends their streams. On Windows and macOS a quiet stream counts
+  on every input, except on a WASAPI loopback, whose stream has to end.
 - `AudioInputSource.restart_portaudio` (`ledfx/effects/audio.py`): PortAudio looks at the
   devices only when it starts, and the process has one PortAudio. This is the
   only place that restarts it, off the loop, under a lock that an open takes
