@@ -15,6 +15,7 @@ import urllib.parse
 import urllib.request
 from abc import ABC
 from collections import deque
+from collections.abc import Mapping
 from contextlib import suppress
 from functools import lru_cache
 from http.client import HTTPException, IncompleteRead
@@ -266,6 +267,10 @@ class WLEDRefused(ValueError):
         self.status = status
 
 
+# The fields of a web page's form, in its order. One can come twice.
+Form = list[tuple[str, str]]
+
+
 class WLED:
     """
     A collection of WLED helper functions
@@ -275,15 +280,22 @@ class WLED:
         self.ip_address = ip_address
 
     @staticmethod
-    async def _http(method: str, url: str, timeout: float) -> tuple[int, bytes]:
+    async def _http(
+        method: str,
+        url: str,
+        timeout: float,
+        sent: Mapping[str, object] | None = None,
+        form: Form | None = None,
+    ) -> tuple[int, bytes]:
         """The status and body that url answers. timeout is for each wait, and
-        WLED_ANSWER_LIMIT_S for all of it."""
+        WLED_ANSWER_LIMIT_S for all of it. sent goes along as JSON, form as a browser
+        sends a page's form."""
         limits = aiohttp.ClientTimeout(
             total=WLED_ANSWER_LIMIT_S, sock_connect=timeout, sock_read=timeout
         )
         async with (
             aiohttp.ClientSession(timeout=limits) as session,
-            session.request(method, url) as response,
+            session.request(method, url, json=sent, data=form) as response,
         ):
             body = bytearray()
             async for chunk in response.content.iter_any():
@@ -298,13 +310,15 @@ class WLED:
         ip_address: str,
         endpoint: str,
         timeout: float = 0.5,
+        sent: Mapping[str, object] | None = None,
+        form: Form | None = None,
     ) -> bytes:
         """What the WLED answers. Raises WLEDNoAnswer if it does not, and
         WLEDRefused if it refuses: both are ValueErrors."""
         url = f"http://{ip_address}/{endpoint}"
 
         try:
-            status, body = await WLED._http(method, url, timeout)
+            status, body = await WLED._http(method, url, timeout, sent, form)
         except (aiohttp.ClientError, TimeoutError):
             # Without a cause: aiohttp's own error says no more than this one.
             msg = f"WLED {ip_address}: Failed to connect"
@@ -365,6 +379,33 @@ class WLED:
         """What the WLED says of itself, as it sent it. Raises ValueError if it
         does not answer, or not with JSON."""
         return await self._read_json("json/info", timeout=WLED_INFO_TIMEOUT_S)
+
+    async def get_settings(self) -> object:
+        """All its settings, without its passwords. Raises as get_info does."""
+        return await self._read_json("json/cfg", timeout=WLED_INFO_TIMEOUT_S)
+
+    async def get_usermods_page_script(self) -> str:
+        """What fills in the pins on WLED's own page of its usermods. Raises
+        WLEDNoAnswer, and WLEDRefused with 401 while a PIN locks its settings."""
+        endpoint = "settings/s.js?p=8"
+        body = await WLED._wled_request(
+            "GET", self.ip_address, endpoint, WLED_INFO_TIMEOUT_S
+        )
+        return body.decode("utf-8", errors="replace")
+
+    async def save_usermods_page(self, form: Form) -> None:
+        """What the Save button of that page does. WLED takes a usermod's setting that
+        form leaves out as one to set anew: see ledfx.wled_audio_reactive. Raises
+        WLEDNoAnswer and WLEDRefused."""
+        await WLED._wled_request(
+            "POST", self.ip_address, "settings/um", WLED_INFO_TIMEOUT_S, form=form
+        )
+
+    async def restart(self) -> None:
+        """Raises WLEDNoAnswer and WLEDRefused."""
+        await WLED._wled_request(
+            "POST", self.ip_address, "json/state", WLED_INFO_TIMEOUT_S, {"rb": True}
+        )
 
     async def get_nodes(self):
         """
