@@ -16,5 +16,6 @@ pad until then; a light that is switched off stays off.
 
 **Name and size** has the number of pads.
 
-The buttons of a lighting desk can press the pads too: see
+At a party, [Play live](play_live.md) has the pads on your phone, beside your scenes. The
+buttons of a lighting desk can press them too: see
 [Lighting desk (DMX)](/howto/soundswitch_dmx.md).
