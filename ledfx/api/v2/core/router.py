@@ -31,6 +31,7 @@ class RouteSpec:
     errors: tuple[type[LedFxError], ...]
     in_schema: bool = True
     etag: bool = False  # answer with an ETag, and 304 to a client that has it
+    localised: bool = False  # say in Content-Language what language came
 
 
 class Router:
@@ -47,6 +48,7 @@ class Router:
         errors: Sequence[type[LedFxError]],
         in_schema: bool = True,
         etag: bool = False,
+        localised: bool = False,
     ) -> Callable[[F], F]:
         # Paths are relative to /api/v2; "/api..." means the prefix was repeated.
         if not path.startswith("/") or path == "/api" or path.startswith("/api/"):
@@ -66,6 +68,7 @@ class Router:
                     errors=tuple(errors),
                     in_schema=in_schema,
                     etag=etag,
+                    localised=localised,
                 )
             )
             return fn
@@ -81,8 +84,13 @@ class Router:
         errors: Sequence[type[LedFxError]] = (),
         in_schema: bool = True,
         etag: bool = False,
+        localised: bool = False,
     ) -> Callable[[F], F]:
-        return self._route("GET", path, status, responses, errors, in_schema, etag)
+        """localised: the handler's parameter language says in which language its
+        answer has the texts for people."""
+        return self._route(
+            "GET", path, status, responses, errors, in_schema, etag, localised
+        )
 
     def post(
         self,

@@ -20,8 +20,8 @@ from pydantic import BaseModel, TypeAdapter
 ENGLISH = "en"
 # The name of a language in that language.
 LANGUAGE_NAME = "language_name"
-# The keys of the texts in GET /schemas and GET /effect-nodes start with this. The
-# others are those that a client looks up itself.
+# The keys of the texts in GET /schemas, GET /effect-nodes and GET /effect-recipes
+# start with this. The others are those that a client looks up itself.
 OF_A_SCHEMA = "schemas_"
 
 

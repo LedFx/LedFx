@@ -28,6 +28,10 @@ OPENAPI_VERSION = "3.2.1"
 _PROBLEM_REF = "#/components/schemas/Problem"
 _PLACEHOLDER = re.compile(r"{([^}/]+)}")
 _MUTATING = frozenset({"POST", "PUT", "PATCH", "DELETE"})
+_CONTENT_LANGUAGE = {
+    "description": "The language of the texts for people, such as de",
+    "schema": {"type": "string"},
+}
 _NO_CONTENT = frozenset({204, 304})  # RFC 9110: these statuses never carry content
 _DEFS_PREFIX = "#/$defs/"
 _REF_PREFIX = "#/components/schemas/"
@@ -122,7 +126,7 @@ def _operation(
     responses: dict[str, object] = {}
     returns_none = route.return_type is None or route.return_type is type(None)
     if route.return_adapter is not None:
-        responses[str(spec.status)] = {
+        answer: dict[str, object] = {
             "description": HTTPStatus(spec.status).phrase,
             "content": {
                 "application/json": {
@@ -130,6 +134,9 @@ def _operation(
                 }
             },
         }
+        if spec.localised:
+            answer["headers"] = {"Content-Language": _CONTENT_LANGUAGE}
+        responses[str(spec.status)] = answer
     elif returns_none:  # bind() allows -> None only with status 204 or 202
         responses[str(spec.status)] = {"description": HTTPStatus(spec.status).phrase}
     for code, binary in spec.responses.items():

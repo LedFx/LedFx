@@ -1,5 +1,6 @@
 """v2: the effects that people build and save."""
 
+import asyncio
 import json
 from collections.abc import Mapping
 
@@ -19,6 +20,12 @@ from ledfx.api.v2.models.effect_definitions import (
 )
 from ledfx.api.v2.models.effect_node_types import EffectNodeTypes, effect_node_types
 from ledfx.api.v2.models.ids import SavedEffectIdParam
+from ledfx.api.v2.models.schema_texts import (
+    node_types_with_texts,
+    recipe_with_texts,
+    translator,
+)
+from ledfx.api.v2.models.translations import LanguageTag
 from ledfx.api.v2.models.usage import Usage
 from ledfx.configuration.fields import RUNTIME_CONTEXT
 from ledfx.effect_builder.description import (
@@ -29,6 +36,7 @@ from ledfx.effect_builder.description import (
 from ledfx.effect_builder.recipes import RECIPES
 from ledfx.errors import Invalid, ensure_writable
 from ledfx.messages import Message
+from ledfx.translations import ENGLISH, TRANSLATIONS
 
 router = Router(tag="effects")
 
@@ -76,24 +84,31 @@ async def list_effect_definitions(ledfx: LedFxDep) -> list[AnyEffectDefinition]:
     return [shown_definition(entry, missing) for entry in entries]
 
 
-@router.get("/effect-nodes")
-async def list_effect_nodes() -> EffectNodeTypes:
+@router.get("/effect-nodes", localised=True)
+async def list_effect_nodes(language: LanguageTag = ENGLISH) -> EffectNodeTypes:
     """List what a definition can be made of.
 
     Each type of node with its settings, and what a setting can follow in the sound.
-    The answer changes only with the version of LedFx.
+    The answer changes only with the version of LedFx. language: as in GET /schemas.
     """
-    return effect_node_types()
+    say = await asyncio.to_thread(translator, TRANSLATIONS, language)
+    types = effect_node_types()
+    return types if say is None else node_types_with_texts(types, say)
 
 
-@router.get("/effect-recipes")
-async def list_effect_recipes() -> list[EffectRecipe]:
+@router.get("/effect-recipes", localised=True)
+async def list_effect_recipes(language: LanguageTag = ENGLISH) -> list[EffectRecipe]:
     """List the ready-made effects to start from.
 
     They are no effect types: save a copy of a definition, changed or as it is
-    (POST /effect-definitions), and lights can run that.
+    (POST /effect-definitions), and lights can run that. language: as in GET
+    /schemas, for the help.
     """
-    return [EffectRecipe.of(recipe) for recipe in RECIPES]
+    say = await asyncio.to_thread(translator, TRANSLATIONS, language)
+    recipes = [EffectRecipe.of(recipe) for recipe in RECIPES]
+    if say is None:
+        return recipes
+    return [recipe_with_texts(recipe, say) for recipe in recipes]
 
 
 @router.post("/effect-definitions", status=201)

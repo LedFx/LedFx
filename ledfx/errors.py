@@ -90,6 +90,9 @@ _NOT_FOUND = {
         "integration_type_not_found", "Integration type '{id}' not found"
     ),
     "Job": Sentence("job_not_found", "Job '{id}' not found"),
+    "Language": Sentence(
+        "language_not_found", "LedFx has no texts in the language '{id}'"
+    ),
     "Listener": Sentence("qlc_listener_not_found", "Listener '{id}' not found"),
     "Mapping": Sentence("dmx_mapping_not_found", "Mapping '{id}' not found"),
     "Playlist": Sentence("playlist_not_found", "Playlist '{id}' not found"),

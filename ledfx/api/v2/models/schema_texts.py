@@ -7,6 +7,7 @@ from typing import TypeVar
 
 from pydantic import BaseModel
 
+from ledfx.api.v2.models.effect_definitions import EffectRecipe
 from ledfx.api.v2.models.effect_node_types import EffectNodeTypes
 from ledfx.api.v2.models.schemas import SettingsSchema
 from ledfx.configuration.fields import X_CHOICE_HELP, X_LABELS
@@ -57,6 +58,13 @@ def node_types_with_texts(types: EffectNodeTypes, say: Say) -> EffectNodeTypes:
         for source in types.sources
     ]
     return types.model_copy(update={"nodes": nodes, "sources": sources})
+
+
+def recipe_with_texts(recipe: EffectRecipe, say: Say) -> EffectRecipe:
+    """Its name is one of an effect."""
+    return recipe.model_copy(
+        update=_own_texts(recipe, f"recipe_{recipe.id}", ["help"], say)
+    )
 
 
 def _own_texts(
@@ -119,6 +127,12 @@ def _setting(name: str, setting: object, within: tuple[str, ...], say: Say) -> o
 def _key(*parts: str) -> str:
     words = re.sub("[^a-z0-9]+", "_", "_".join(parts).lower())
     return OF_A_SCHEMA + words.strip("_")
+
+
+def translator(translations: Translations, wanted: str) -> Say | None:
+    """None if it is English that comes. Reads files at first: not for the loop."""
+    language = translations.nearest(wanted) or ENGLISH
+    return None if language == ENGLISH else in_language(translations, language)
 
 
 def in_language(translations: Translations, language: str) -> Say:
