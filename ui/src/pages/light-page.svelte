@@ -10,6 +10,7 @@
 	import LightSwitch from '$lib/components/light-switch.svelte';
 	import DeskSwitch from '$lib/components/desk-switch.svelte';
 	import PageHeader from '$lib/components/page-header.svelte';
+	import RemoveLight from '$lib/components/remove-light.svelte';
 	import Switcher from '$lib/components/switcher.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import { m } from '$lib/paraglide/messages.js';
@@ -88,6 +89,7 @@
 			/>
 		{/if}
 		<LightSwitch {light} />
+		<RemoveLight {light} inMenu />
 	</PageHeader>
 
 	<div

@@ -38,7 +38,7 @@
 				</p>
 				<p class="truncate text-sm text-muted-foreground">
 					<ParaglideMessage
-						message={m.player_place}
+						message={player.paused ? m.player_paused : m.player_place}
 						inputs={{
 							place: player.place,
 							count: player.count,

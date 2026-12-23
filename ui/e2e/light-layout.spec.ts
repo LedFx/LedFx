@@ -31,6 +31,13 @@ test('place a panel and a strip, find the wiring on the LEDs, and cut a corner o
 	// The strip is folded into three rows, and the panel below it makes room.
 	const strip = form.getByRole('button', { name: /^Desk: 48 across/ });
 	await strip.click();
+	// No side is longer than all its LEDs in a row.
+	await form.getByRole('spinbutton', { name: 'Down' }).fill('1010');
+	await form.getByRole('spinbutton', { name: 'Down' }).press('Tab');
+	await expect(form.getByRole('spinbutton', { name: 'Down' })).toHaveValue('48');
+	await expect(save).toBeInViewport({ ratio: 1 }); // though the picture is long
+	await page.getByRole('button', { name: 'Undo' }).click();
+	await strip.click();
 	await form.getByRole('spinbutton', { name: 'Across' }).fill('16');
 	await form.getByRole('spinbutton', { name: 'Across' }).press('Tab');
 	await expect(form.getByRole('spinbutton', { name: 'Down' })).toHaveValue('3');

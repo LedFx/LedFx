@@ -5,14 +5,12 @@
 	import LightParts from '$lib/components/light-parts.svelte';
 	import LightPreview from '$lib/components/light-preview.svelte';
 	import PageHeader from '$lib/components/page-header.svelte';
-	import RemovalList from '$lib/components/removal-list.svelte';
-	import RemoveButton from '$lib/components/remove-button.svelte';
+	import RemoveLight from '$lib/components/remove-light.svelte';
 	import SettingsForm from '$lib/components/settings-form.svelte';
 	import SplitLight from '$lib/components/split-light.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import { fromSegments } from '$lib/layout/layout';
 	import { m } from '$lib/paraglide/messages.js';
-	import { removalSentences } from '$lib/removal';
 	import { href } from '$lib/router.svelte';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
 	import NotFoundPage from './not-found-page.svelte';
@@ -40,21 +38,7 @@
 	>
 		<DuplicateLight {light} />
 		<SplitLight {light} />
-		<!-- A device's own light, and those for its parts, go when the device goes. -->
-		{#if !light.device_id && !light.auto_generated}
-			<RemoveButton
-				name={light.name}
-				description={m.light_settings_remove_about()}
-				remove={() => ledfx.api.removeVirtual(id)}
-				next={{ name: 'lights' }}
-			>
-				<RemovalList
-					sentences={ledfx.api
-						.lightRemoval(id)
-						.then((removal) => removalSentences(removal, ledfx.nameOf))}
-				/>
-			</RemoveButton>
-		{/if}
+		<RemoveLight {light} />
 	</PageHeader>
 
 	<div class="mb-6"><LightPreview {light} large /></div>

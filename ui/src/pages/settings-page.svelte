@@ -21,7 +21,7 @@
 	const save = (changes: Settings) => ledfx.api.updateConfig(changes);
 </script>
 
-<PageHeader title={m.page_settings()}>
+<PageHeader title={m.page_settings()} summary={m.settings_summary()}>
 	<div class="flex">
 		<Button variant="ghost" size="lg" class="text-muted-foreground" href={href({ name: 'about' })}>
 			<InfoIcon />{m.settings_about()}

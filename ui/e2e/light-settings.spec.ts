@@ -126,6 +126,17 @@ test('a setting LedFx refuses says why, and nothing is saved', async ({ page, re
 	await expect(rotate).toHaveValue('0');
 });
 
+test('a light that somebody made can be removed on its own page', async ({ page, request }) => {
+	const data = { config: { name: 'Corner' } };
+	const { id } = await (await request.post('/api/v2/virtuals', { data })).json();
+	await page.goto(`/#/lights/${id}`);
+	await page.getByRole('button', { name: 'More for Corner' }).click();
+	await page.getByRole('menuitem', { name: 'Remove…' }).click();
+	await page.getByRole('dialog').getByRole('button', { name: 'Remove' }).click();
+	await expect(page.getByRole('heading', { name: 'Lights', level: 1 })).toBeVisible();
+	expect((await lights(request)).map(({ name }) => name)).not.toContain('Corner');
+});
+
 test("a device's own light goes with its device only", async ({ page }) => {
 	await page.goto(`/#/light-settings/${SHELF}`);
 	await expect(page.getByRole('form', { name: 'Pixels' })).toBeVisible();

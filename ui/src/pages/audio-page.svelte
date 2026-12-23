@@ -92,6 +92,11 @@
 		</div>
 	</section>
 
+	<section aria-labelledby="silence">
+		<h2 id="silence" class="mb-3 font-medium">{m.audio_silence()}</h2>
+		<div class="panel p-4 md:p-5"><ConfigSection section="silence_scene" /></div>
+	</section>
+
 	<section aria-labelledby="plays">
 		<h2 id="plays" class="mb-3 font-medium">{m.page_now_playing()}</h2>
 		<div class="grid gap-4 panel p-4 md:p-5">
@@ -100,11 +105,6 @@
 				{m.audio_show_on_lights()}
 			</a>
 		</div>
-	</section>
-
-	<section aria-labelledby="silence">
-		<h2 id="silence" class="mb-3 font-medium">{m.audio_silence()}</h2>
-		<div class="panel p-4 md:p-5"><ConfigSection section="silence_scene" /></div>
 	</section>
 
 	<section aria-labelledby="bands">

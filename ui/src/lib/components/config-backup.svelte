@@ -13,7 +13,8 @@
 	const ledfx = useLedFx();
 
 	let picker = $state<HTMLInputElement>();
-	let file = $state.raw<File>();
+	/** What was read from a file, and is to take the place of all. */
+	let read = $state.raw<{ name: string; config: object }>();
 	let importing = $state(false);
 	let imported = $state.raw<Imported>();
 	let exporting = $state(false);
@@ -25,14 +26,23 @@
 		downloadJson('ledfx-config', await ledfx.api.exportConfig(withSecrets));
 	}
 
-	async function load() {
-		let config: unknown;
-		try {
-			config = JSON.parse(await file!.text());
-		} catch {
-			throw new Error(m.config_backup_not_a_config());
+	/** Before the question: a wrong file should frighten nobody. LedFx looks at the rest. */
+	async function choose(file: File) {
+		const config: unknown = await file
+			.text()
+			.then(JSON.parse)
+			.catch(() => undefined);
+		if (typeof config !== 'object' || config === null || Array.isArray(config)) {
+			toast.error(m.config_backup_cant({ name: file.name }), {
+				description: m.config_backup_not_a_config()
+			});
+			return;
 		}
-		imported = await ledfx.api.importConfig(config);
+		read = { name: file.name, config };
+		importing = true;
+	}
+	async function load() {
+		imported = await ledfx.api.importConfig(read!.config);
 		toast.success(m.config_backup_import_done());
 	}
 	async function reset() {
@@ -89,9 +99,9 @@
 	class="hidden"
 	aria-label={m.config_backup_config_file()}
 	onchange={({ currentTarget }) => {
-		file = currentTarget.files?.[0];
+		const file = currentTarget.files?.[0];
 		currentTarget.value = ''; // so that the same file can be chosen again
-		importing = file !== undefined;
+		if (file) void choose(file);
 	}}
 />
 <ConfirmDialog
@@ -115,7 +125,7 @@
 </ConfirmDialog>
 <ConfirmDialog
 	bind:open={importing}
-	title={m.config_backup_import_title({ name: file?.name ?? '' })}
+	title={m.config_backup_import_title({ name: read?.name ?? '' })}
 	description={m.config_backup_import_description()}
 	action={m.action_import()}
 	confirm={load}
