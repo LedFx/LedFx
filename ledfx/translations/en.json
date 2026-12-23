@@ -2112,6 +2112,7 @@
 	"wled_added_already": "LedFx has this WLED already: \"{name}\".",
 	"wled_address_missing": "WLED devices require an ip_address",
 	"wled_answer_not_readable": "LedFx could not read the WLED's answer.",
+	"wled_answer_not_whole": "This WLED is busy, or its answer was cut off. Try again.",
 	"wled_being_set_up": "LedFx is setting up this WLED already. Try again once that has ended.",
 	"wled_checked_by_active_integration": "Switch the integration on first, so that LedFx can look at the WLED.",
 	"wled_checked_once_on": "LedFx looks at this WLED once the integration is switched on.",
