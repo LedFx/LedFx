@@ -53,8 +53,8 @@
 			{#each colors as swatch (swatch.id)}
 				<button
 					type="button"
-					title={swatch.name}
-					aria-label={swatch.name}
+					title={swatch.label}
+					aria-label={swatch.label}
 					aria-pressed={swatch.id === chosen?.id}
 					class="aspect-square rounded-sm border aria-pressed:ring-2 aria-pressed:ring-ring aria-pressed:ring-offset-1"
 					style:background-color={swatch.css}

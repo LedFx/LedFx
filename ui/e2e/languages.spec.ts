@@ -43,6 +43,15 @@ function unmarked(text: string): string[] {
 	return rest.filter((each) => /[a-z]{2}/i.test(each) && !/[áéíóú]/.test(each));
 }
 
+/** An answer of LedFx without the parts whose names it translates. */
+function namesThatStay(path: string, body: unknown): unknown {
+	if (path.endsWith('/effect-nodes')) return null;
+	if (!Array.isArray(body)) return body;
+	if (path.endsWith('/colors')) return body.filter(({ builtin }) => !builtin);
+	if (path.endsWith('/schemas')) return body.filter(({ kind }) => kind !== 'now_playing');
+	return body;
+}
+
 test('a text that is translated only in part counts', () => {
 	expect(unmarked('[Sávé] changes')).toEqual(['changes']);
 	expect(unmarked('Save changes')).toEqual(['Save changes']);
@@ -70,10 +79,8 @@ test('somebody chooses a language, and every text of the page is in it', async (
 	page.on('response', async (response) => {
 		const isJson = response.headers()['content-type']?.includes('json');
 		if (!response.url().includes('/api/v2/') || !isJson) return;
-		const body = await response.json().catch(() => null);
-		// LedFx's own colours are translated, unlike its gradients.
-		const isColors = new URL(response.url()).pathname.endsWith('/colors');
-		remember(isColors && Array.isArray(body) ? body.filter(({ builtin }) => !builtin) : body);
+		const { pathname } = new URL(response.url());
+		remember(namesThatStay(pathname, await response.json().catch(() => null)));
 	});
 
 	await page.goto('/#/settings');
