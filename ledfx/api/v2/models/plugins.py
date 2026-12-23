@@ -63,6 +63,7 @@ from ledfx.api.v2.core.problem import (
     validation_problem,
 )
 from ledfx.api.v2.core.stored import validate_stored
+from ledfx.api.v2.models.names import NAME_RULES
 from ledfx.configuration.fields import (
     REQUIRED_WHEN_ERROR,
     RUNTIME_CONTEXT,
@@ -98,7 +99,6 @@ _TYPE_COERCIONS: tuple[object, ...] = (int, float, str, bool)
 MAX_TEXT = 8192
 MAX_PIXEL = 1_000_000
 MAX_ROWS = 4096
-NAME_LIMITS = (MinLen(1), MaxLen(128))
 TypeId = Annotated[str, Field(min_length=1, max_length=128)]
 _NOT_A_HOST = "not_a_host"
 
@@ -117,7 +117,7 @@ _PORT = (Ge(1), Le(65535))
 # The bounds v2 adds to the devices' settings, by name. They are at least as
 # wide as what any device can use; the device's own model may be stricter.
 _DEVICE_LIMITS: Mapping[str, Sequence[object]] = {
-    "name": NAME_LIMITS,
+    "name": NAME_RULES,
     "ip_address": (MaxLen(253),),
     "port": _PORT,
     "udp_port": _PORT,
@@ -137,7 +137,7 @@ _DEVICE_LIMITS: Mapping[str, Sequence[object]] = {
     "openrgb_id": (Le(65535),),
 }
 _INTEGRATION_LIMITS: Mapping[str, Sequence[object]] = {
-    "name": NAME_LIMITS,
+    "name": NAME_RULES,
     "ip_address": (MaxLen(253), AfterValidator(_host_alone)),
     "port": _PORT,
     # The first part of every MQTT topic. A stored one may be empty (it is by
@@ -193,8 +193,11 @@ def _empty_for_null(value: str | None) -> str:
 
 
 def _has_unusable_default(info: FieldInfo, limits: Sequence[object]) -> bool:
-    """Whether the default is an empty text that limits refuse."""
-    return info.default == "" and any(isinstance(limit, MinLen) for limit in limits)
+    """Whether the default is an empty text that limits refuse, or that is no
+    name."""
+    return info.default == "" and (
+        limits is NAME_RULES or any(isinstance(limit, MinLen) for limit in limits)
+    )
 
 
 def _hidden_fields(model: type[BaseModel]) -> set[str]:

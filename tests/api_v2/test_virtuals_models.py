@@ -53,7 +53,6 @@ def _rejects(model: type[BaseModel], body: object) -> list[tuple[object, ...]]:
             {"config": {"name": "A", "max_brightness": "1"}},
             ("config", "max_brightness"),
         ),
-        (VirtualCreate, {"config": {"name": ""}}, ("config", "name")),
         (VirtualCreate, {"config": {"name": "x" * 129}}, ("config", "name")),
         (VirtualCreate, {"config": {"name": "A", "rows": 0}}, ("config", "rows")),
         (

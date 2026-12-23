@@ -6,7 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from ledfx.api.v2.models.effect_definitions import DescriptionDocument
 from ledfx.api.v2.models.ids import SavedEffectIdParam, VirtualIdParam
-from ledfx.api.v2.models.palette import EntryName
+from ledfx.api.v2.models.names import Name
 from ledfx.drafts import Draft, LightLost, loc_of_node
 from ledfx.effect_builder.pace import Pace
 
@@ -95,7 +95,7 @@ class EffectDraftCreate(BaseModel):
     virtual_id: VirtualIdParam | None = Field(
         default=None, description="The light to show it on"
     )
-    name: EntryName | None = None
+    name: Name | None = None
     effect_id: SavedEffectIdParam | None = Field(
         default=None,
         description="The saved effect that it is to change. On a light that runs it, "
@@ -110,7 +110,7 @@ class EffectDraftChange(BaseModel):
     model_config = _CLOSED
 
     definition: DescriptionDocument | None = None
-    name: EntryName | None = None
+    name: Name | None = None
     duration_s: Lease | None = None
 
 
@@ -130,7 +130,7 @@ class EffectDraftSave(BaseModel):
     effect_id: SavedEffectIdParam | None = Field(
         default=None, description="The saved effect to change. Null for a new one"
     )
-    name: EntryName | None = Field(
+    name: Name | None = Field(
         default=None,
         description="A new effect needs one. A saved one keeps its own without it",
     )

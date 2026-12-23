@@ -16,6 +16,7 @@ from ledfx.api.v2.core.problem import (
     ProblemDetailError,
     validation_errors,
 )
+from ledfx.api.v2.models.names import Label
 from ledfx.configuration.models import VENUE_GRID_MAX
 from ledfx.integrations.dmx_input import (
     DMX_CHANNELS,
@@ -30,7 +31,6 @@ from ledfx.integrations.dmx_input import (
 
 _CLOSED = ConfigDict(extra="forbid", frozen=True)
 
-_Name = Annotated[str, StringConstraints(max_length=128)]
 _Id = Annotated[str, StringConstraints(min_length=1, max_length=128)]
 _UniverseNumber = Annotated[int, Field(ge=0, le=0x7FFF)]
 _PadIndex = Annotated[int, Field(ge=0, le=VENUE_GRID_MAX * VENUE_GRID_MAX - 1)]
@@ -78,7 +78,7 @@ class TriggerMappingBody(BaseModel):
     model_config = _CLOSED
 
     type: Literal["trigger"]
-    name: _Name | None = None
+    name: Label = None
     active: bool = True
     universe: _UniverseNumber = 0
     channels: TriggerChannelsBody = TriggerChannelsBody()
@@ -100,7 +100,7 @@ class ColorMappingBody(BaseModel):
     model_config = _CLOSED
 
     type: Literal["color"]
-    name: _Name | None = None
+    name: Label = None
     active: bool = True
     universe: _UniverseNumber = 0
     channels: ColorChannelsBody = ColorChannelsBody()
@@ -115,7 +115,7 @@ class FixtureMappingBody(BaseModel):
     model_config = _CLOSED
 
     type: Literal["fixture"]
-    name: _Name | None = None
+    name: Label = None
     active: bool = True
     universe: _UniverseNumber = 0
     channels: FixtureChannelsBody = FixtureChannelsBody()
@@ -149,7 +149,7 @@ class MappingUpdate(BaseModel):
 
     model_config = _CLOSED
 
-    name: _Name | None
+    name: Label
     active: bool
     universe: _UniverseNumber
     channels: MappingChannelsUpdate

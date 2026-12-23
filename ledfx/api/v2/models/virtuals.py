@@ -25,10 +25,10 @@ from ledfx.api.v2.models.ids import (
     SegmentDeviceIdParam,
     VirtualIdParam,
 )
+from ledfx.api.v2.models.names import NAME_RULES, Name
 from ledfx.api.v2.models.plugins import (
     MAX_PIXEL,
     MAX_ROWS,
-    NAME_LIMITS,
     EffectConfigBody,
     EffectConfigPatchBody,
     EffectState,
@@ -65,7 +65,7 @@ else:
         StoredVirtualConfig,
         "VirtualConfig",
         limits={
-            "name": NAME_LIMITS,
+            "name": NAME_RULES,
             "grouping": (Le(4096),),
             "center_offset": (Ge(-MAX_PIXEL), Le(MAX_PIXEL)),
             "rows": (Ge(1), Le(MAX_ROWS)),
@@ -210,7 +210,7 @@ class VirtualDuplicate(BaseModel):
 
     model_config = _CLOSED
 
-    name: Annotated[str, *NAME_LIMITS]
+    name: Name
 
 
 class DevicePart(BaseModel):

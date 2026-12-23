@@ -49,7 +49,7 @@ class SendspinServers(NetworkAudioServers[SendspinServerConfig]):
         self, name: str, server_url: str, client_name: str = DEFAULT_CLIENT_NAME
     ) -> str:
         """Add a server and return its id, which it gets from name. Raises
-        Invalid for a url that can't be a server's, InUse when a server
+        Invalid for a blank name or a url that can't be a server's, InUse when a server
         has that id, and ValidationError for a value of another type."""
         assert_loop_thread(self._ledfx.loop)
         settings = {"server_url": _checked_url(server_url), "client_name": client_name}

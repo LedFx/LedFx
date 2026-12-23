@@ -30,7 +30,7 @@ from ledfx.color import (
 from ledfx.configuration.fields import EnumSource, LiveIds, palette_settings
 from ledfx.configuration.models import SavedColor, SavedGradient
 from ledfx.configuration.plugin import PluginConfig
-from ledfx.errors import Conflict, Invalid, NotFound
+from ledfx.errors import Conflict, InUse, Invalid, NotFound
 from ledfx.events import ColorsUpdatedEvent, Resource, ResourceChangedEvent
 from ledfx.ids import IdKind, new_id
 from ledfx.loop_thread import assert_loop_thread
@@ -141,7 +141,7 @@ class PaletteEntries(ABC, Generic[Saved]):
         and Conflict for a name that is taken, ignoring case."""
         assert_loop_thread(self._ledfx.loop)
         self._ensure_free(name)
-        return self._add(name.strip(), self._checked_or_raise(value))
+        return self._add(name, self._checked_or_raise(value))
 
     def update(
         self, entry_id: str, *, name: str | None = None, value: str | None = None
@@ -153,18 +153,15 @@ class PaletteEntries(ABC, Generic[Saved]):
         if name is not None:
             self._ensure_free(name, renamed_id=entry_id)
         new_value = entry.value if value is None else self._checked_or_raise(value)
-        new_name = entry.name
-        if name is not None and name != entry.name:
-            new_name = name.strip()
-        self._store(entry_id, new_name, new_value)
+        self._store(entry_id, entry.name if name is None else name, new_value)
         return self.get_or_raise(entry_id)
 
     def delete(self, entry_id: str) -> None:
         """Delete an entry of the user. A light that used it before keeps its
         value in the history, and a draft with it does too.
 
-        Raises NotFound for an unknown id, and Conflict for a built-in or while
-        a light, a scene, a preset or a saved effect uses it."""
+        Raises NotFound for an unknown id, Conflict for a built-in, and InUse
+        while a light, a scene, a preset or a saved effect uses it."""
         assert_loop_thread(self._ledfx.loop)
         entry = self._own_or_raise(entry_id, "delete")
         if refusal := self.in_use(entry_id):
@@ -191,13 +188,10 @@ class PaletteEntries(ABC, Generic[Saved]):
             effects=self._ledfx.saved_effects.using(entry_id),
         )
 
-    def in_use(self, entry_id: str) -> Conflict | None:
+    def in_use(self, entry_id: str) -> InUse | None:
         """Why an entry can't be deleted: what uses it. None if nothing does."""
-        usage = self.usage(entry_id)
-        if not usage.in_words():
-            return None
-        used = f'The {self.kind} "{self.get_or_raise(entry_id).name}" is used by '
-        return Conflict(used + usage.in_words(), with_ids=used + usage.in_words_of_v1())
+        name = self.get_or_raise(entry_id).name
+        return self.usage(entry_id).refusal(f'The {self.kind} "{name}"')
 
     def _own_or_raise(self, entry_id: str, action: str) -> PaletteEntry:
         entry = self.get_or_raise(entry_id)

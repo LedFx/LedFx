@@ -28,11 +28,16 @@ from ledfx.effect_builder.saved_type import (
     become,
     new_saved_type,
 )
-from ledfx.errors import Conflict, InUse, NotFound, ensure_writable
+from ledfx.errors import Conflict, NotFound, ensure_writable
 from ledfx.events import Resource, ResourceChangedEvent
 from ledfx.ids import IdKind, is_id, new_id
 from ledfx.loop_thread import assert_loop_thread
-from ledfx.names import NAME_IN_BODY, ensure_unique_name, is_same_name
+from ledfx.names import (
+    NAME_IN_BODY,
+    ensure_unique_name,
+    is_same_name,
+    keeps_its_name,
+)
 from ledfx.preset_manager import PresetKey
 from ledfx.usage import UsedBy
 
@@ -146,7 +151,7 @@ class SavedEffects:
         ensure_writable(self._ledfx)
         self._ensure_free(name)
         effect_id = new_id(IdKind.SAVED_EFFECT, self._stored)
-        self._store(effect_id, name.strip(), description)
+        self._store(effect_id, name, description)
         return self.get_or_raise(effect_id)
 
     def update(
@@ -164,7 +169,7 @@ class SavedEffects:
         entry = self.get_or_raise(effect_id)
         if name is not None:
             self._ensure_free(name, renamed_id=effect_id)
-        new_name = entry.name if name is None else name.strip()
+        new_name = entry.name if name is None else name
         adjusted: Sequence[Holder] = ()
         if description is not None:
             adjusted = self._store(effect_id, new_name, description)
@@ -183,10 +188,8 @@ class SavedEffects:
         name = self.get_or_raise(effect_id).name
         usage = self.usage(effect_id)
         in_the_way = UsedBy(usage.virtuals, usage.scenes)  # its presets go with it
-        if users := in_the_way.in_words():
-            kind = "virtual" if usage.virtuals else "scene"
-            first = next(iter(usage.virtuals or usage.scenes))
-            raise InUse(f'The effect "{name}" is used by {users}', kind, first)
+        if refusal := in_the_way.refusal(f'The effect "{name}"'):
+            raise refusal
         self._ledfx.virtuals.forget_type(effect_id)
         self._ledfx.presets.forget_type(effect_id)
         self._ledfx.effects.remove_type(effect_id)
@@ -208,6 +211,8 @@ class SavedEffects:
                 self._store(effect_id, saved_type.NAME, mended)
 
     def _ensure_free(self, name: str, renamed_id: str | None = None) -> None:
+        if renamed_id and keeps_its_name(self._stored[renamed_id].name, name):
+            return
         # Home Assistant lists the built-in effects by their types, and the
         # saved ones by their names.
         if is_same_name(name, _BACK):

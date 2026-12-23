@@ -19,6 +19,7 @@ from ledfx.events import (
     ResourceChangedEvent,
 )
 from ledfx.loop_thread import assert_loop_thread
+from ledfx.names import NAME_IN_BODY, ensure_named
 
 if TYPE_CHECKING:
     from ledfx.core import LedFxCore
@@ -88,12 +89,18 @@ class NetworkAudioServers(ABC, Generic[ServerConfigT]):
         self._tell(server_id, "removed")
 
     def _free_id(self, name: str) -> str:
-        """The id of a new server of this name. Raises InUse when a server has
-        it."""
+        """The id of a new server of this name. Raises Invalid for a blank name,
+        and InUse when a server has the id."""
+        ensure_named(f"{self.kind} server", name, loc=NAME_IN_BODY)
         server_id = server_id_of(name)
         if server_id in self.all():
-            msg = f"{self.kind} server '{server_id}' already exists"
-            raise InUse(msg, self.resource.value, server_id)
+            raise InUse(
+                f'"{name}" gives the id "{server_id}", which another {self.kind} '
+                "server has",
+                self.resource.value,
+                server_id,
+                with_ids=f"{self.kind} server '{server_id}' already exists",
+            )
         return server_id
 
     def _store_new(self, server_id: str, server: ServerConfigT) -> None:

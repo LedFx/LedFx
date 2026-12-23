@@ -145,6 +145,13 @@ class TestPostSendspinServers:
         assert stored.server_url == "wss://192.168.1.55:8927/sendspin"
 
     @patch("ledfx.api.sendspin_servers._sendspin_available", return_value=True)
+    async def test_a_blank_id_is_default(self, _):
+        payload = {"id": " ", "server_url": "ws://192.0.2.9:8927/sendspin"}
+        resp = await self.client.post("/api/sendspin/servers", json=payload)
+        assert (await resp.json())["status"] == "success"
+        assert "default" in self.mock_ledfx.config.sendspin_servers
+
+    @patch("ledfx.api.sendspin_servers._sendspin_available", return_value=True)
     async def test_add_server_missing_id(self, _):
         """Rejects request missing 'id'."""
         payload = {"server_url": "ws://192.168.1.12:8927/sendspin"}

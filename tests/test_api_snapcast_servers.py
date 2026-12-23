@@ -172,7 +172,9 @@ class TestListAndAdd:
             {"id": "living-room", "host": "10.0.0.9"},
         )
         assert data["status"] == "failed"
-        assert "already exists" in data["payload"]["reason"]
+        assert data["payload"]["reason"] == (
+            "Snapcast server 'living-room' already exists. Use PUT to update."
+        )
 
     async def test_add_says_when_flac_cannot_be_played(self, api: Api) -> None:
         """Before the stream fails: flac is snapserver's default."""
@@ -184,6 +186,13 @@ class TestListAndAdd:
         assert data["status"] == "success"
         assert data["payload"]["type"] == "warning"
         assert "pcm codec" in data["payload"]["reason"]
+
+    async def test_a_blank_id_is_default(self, api: Api) -> None:
+        client, ledfx, *_ = api
+        body = {"id": " ", "host": "192.0.2.9"}
+        resp = await client.post("/api/snapcast/servers", json=body)
+        assert (await resp.json())["status"] == "success"
+        assert "default" in servers_of(ledfx)
 
     async def test_add_invalid_json(self, api: Api) -> None:
         client, *_ = api

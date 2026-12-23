@@ -21,7 +21,8 @@ in the other pages of this section. v1 keeps working, and new work goes into v2.
   `type` such as `urn:ledfx:problem:not-found`. A 409 for something that is in
   use, such as a name or an address, says what uses it in `in_use_by`:
   `{"kind": "device", "id": "dev_0c3r8t5hzn"}`. A preset's id is one of the effect type
-  in the path, or for `save-preset` of the type that the virtual runs.
+  in the path, or for `save-preset` of the type that the virtual runs. When a
+  preset uses a colour or a gradient, that entry's `GET …/usage` has its type.
 
 ## Using v2
 
@@ -39,6 +40,11 @@ again. Take an id as LedFx gives it, and don't build or check one yourself.
 Request bodies are JSON and are checked strictly: unknown keys, wrong types
 (`"0.5"` for a number) and out-of-range values are refused with a 422 problem whose `errors` name each
 field, for example `["body", "config", "max_brightness"]`.
+
+A name has at most 128 characters. LedFx stores it without the spaces around it,
+and refuses one with a control character, such as a line break, with a 422. So it
+does with one that shows nothing: empty, or only spaces and invisible characters.
+Only a DMX mapping needs no name, and there such a one becomes `null`.
 
 Virtuals:
 

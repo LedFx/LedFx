@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING, Annotated, Literal, Self
 from pydantic import BaseModel, ConfigDict, Field
 
 from ledfx.api.v2.models.effect_nodes import EffectDescription
-from ledfx.api.v2.models.palette import EntryName
+from ledfx.api.v2.models.names import Name
 from ledfx.api.v2.models.plugins import ObjectDocumentedAs
 from ledfx.effect_builder.node_types import Suits
 from ledfx.effect_builder.recipes import Recipe
@@ -138,7 +138,7 @@ class EffectDefinitionBody(BaseModel):
 
     model_config = _CLOSED
 
-    name: EntryName
+    name: Name
     definition: DescriptionDocument
 
 

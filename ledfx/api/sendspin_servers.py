@@ -60,7 +60,9 @@ class SendspinServersEndpoint(RestEndpoint):
 
         try:
             server_id = self._ledfx.sendspin_servers.add(
-                data["id"],
+                # v1-compat: a blank id is "default". The manager refuses a blank
+                # name.
+                server_id_of(data["id"]),
                 data["server_url"],
                 data.get("client_name", DEFAULT_CLIENT_NAME),
             )

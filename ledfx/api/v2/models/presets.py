@@ -1,10 +1,11 @@
 """v2 presets models."""
 
-from typing import TYPE_CHECKING, Annotated, Self
+from typing import TYPE_CHECKING, Self
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from ledfx.api.v2.models.ids import PresetIdParam
+from ledfx.api.v2.models.names import Name
 from ledfx.api.v2.models.plugins import (
     EffectConfigBody,
     EffectConfigPatchBody,
@@ -21,8 +22,6 @@ _CLOSED = ConfigDict(extra="forbid", frozen=True)
 # Models holding an effect union: its schema is built on first use, after the
 # plugin registries have loaded (see ledfx.api.v2.models.plugins).
 _LAZY = ConfigDict(extra="forbid", frozen=True, defer_build=True)
-
-PresetName = Annotated[str, Field(min_length=1, max_length=128)]
 
 
 class Preset(BaseModel):
@@ -67,7 +66,7 @@ class PresetCreate(BaseModel):
 
     model_config = _LAZY
 
-    name: PresetName
+    name: Name
     config: EffectConfigBody
 
 
@@ -78,7 +77,7 @@ class PresetUpdate(BaseModel):
 
     model_config = _LAZY
 
-    name: PresetName
+    name: Name
     config: EffectConfigPatchBody
 
 
@@ -97,4 +96,4 @@ class SavePreset(BaseModel):
 
     model_config = _CLOSED
 
-    name: PresetName
+    name: Name

@@ -7,6 +7,7 @@ from aiohttp import web
 
 from ledfx.api import RestEndpoint
 from ledfx.errors import Conflict, Invalid
+from ledfx.network_audio_servers import server_id_of
 from ledfx.snapcast.stream import FLAC_AVAILABLE
 
 _LOGGER = logging.getLogger(__name__)
@@ -33,12 +34,14 @@ class SnapcastServersEndpoint(RestEndpoint):
             return await self.invalid_request("Required key not provided: 'id'")
 
         try:
-            server_id = self._ledfx.snapcast_servers.add(data["id"], data)
+            # v1-compat: a blank id is "default". The manager refuses a blank name.
+            name = server_id_of(data["id"])
+            server_id = self._ledfx.snapcast_servers.add(name, data)
         except Invalid as err:
             _LOGGER.warning("POST /api/snapcast/servers: %s", err.detail)
             return await self.invalid_request(err.detail)
         except Conflict as err:
-            return await self.invalid_request(f"{err.detail}. Use PUT to update.")
+            return await self.invalid_request(f"{err}. Use PUT to update.")
 
         if not FLAC_AVAILABLE:
             return await self.request_success(

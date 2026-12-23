@@ -83,7 +83,7 @@ def test_the_entries_are_the_built_ins_and_then_the_users(ledfx: MagicMock) -> N
 
 
 def test_a_new_entry_gets_an_id(ledfx: MagicMock, palette: Palette) -> None:
-    color = palette.colors.create(" Teal ", "teal")
+    color = palette.colors.create("Teal", "teal")
     assert is_id(IdKind.COLOR, color.id)
     assert color == PaletteEntry(color.id, "Teal", "#008080", False)
     assert palette.colors.get_or_raise(color.id) == color

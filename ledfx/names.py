@@ -1,5 +1,5 @@
 """Names: the labels users give their devices, virtuals, scenes, presets,
-playlists, integrations and venues.
+playlists, integrations, venues, colours, gradients and saved effects.
 
 A name is unique within its kind, compared ignoring case and surrounding
 spaces: "Kitchen" and " kitchen " are the same name. A device and a
@@ -12,6 +12,7 @@ A name may not be blank either: nothing but spaces can't be read or chosen
 in a list. That too is only checked when creating and renaming.
 """
 
+import unicodedata
 from collections.abc import Iterable, Mapping
 
 from typing_extensions import override
@@ -36,17 +37,44 @@ def is_same_name(first: str, second: str) -> bool:
     return comparable_name(first) == comparable_name(second)
 
 
+# Letters and symbols of Unicode that show nothing. What else shows nothing is a
+# control or a format character, a space, or a variation selector.
+_SHOWS_NOTHING = frozenset("\u034f\u115f\u1160\u17b4\u17b5\u2800\u3164\uffa0")
+
+
+def _is_visible(char: str) -> bool:
+    if char in _SHOWS_NOTHING or unicodedata.category(char) in ("Cc", "Cf"):
+        return False
+    is_variation = "\ufe00" <= char <= "\ufe0f" or "\U000e0100" <= char <= "\U000e01ef"
+    return not char.isspace() and not is_variation
+
+
+def shows_nothing(name: str) -> bool:
+    """Whether nothing of a name can be seen: it is empty, or has only spaces and
+    invisible characters."""
+    return not any(map(_is_visible, name))
+
+
+def is_control_character(char: str) -> bool:
+    """Whether char is one that v2 takes in no name, such as a tab. Cc has the line
+    break of a keyboard, Zl and Zp have Unicode's own two."""
+    return unicodedata.category(char) in ("Cc", "Zl", "Zp")
+
+
 # The most of a device's own name that is shown.
 REPORTED_NAME_LENGTH = 64
 
 
 def reported_name(name: object, otherwise: str) -> str:
-    """The name a device on the network says it has, fit to show and to send:
-    without surrounding spaces, cut short, and with "?" for what UTF-8 can't
-    hold. otherwise, if name is no text or blank."""
-    if not isinstance(name, str) or is_blank(name):
+    """The name a device on the network says it has, as a name that v2 takes: a space
+    for a control character, no surrounding spaces, cut short, and "?" for what UTF-8
+    can't hold. otherwise, if name is no text or shows nothing."""
+    if not isinstance(name, str):
         return otherwise
-    shown = name.strip()[:REPORTED_NAME_LENGTH]
+    spaced = "".join(" " if is_control_character(char) else char for char in name)
+    shown = spaced.strip()[:REPORTED_NAME_LENGTH].strip()
+    if shows_nothing(shown):
+        return otherwise
     return shown.encode("utf-8", "replace").decode("utf-8")
 
 
@@ -62,6 +90,16 @@ def keeps_its_name(stored_name: str, name: str) -> bool:
     if name == stored_name:
         return True
     return not is_blank(name) and is_same_name(stored_name, name)
+
+
+def ensure_named(kind: str, name: str, *, loc: tuple[str | int, ...]) -> None:
+    """Raise Invalid, at loc, when the name of a {kind} is blank."""
+    if is_blank(name):
+        raise Invalid(
+            f"{_with_article(for_people(kind))} needs a name",
+            loc=loc,
+            with_ids=f"{_with_article(kind)} needs a name",
+        )
 
 
 def ensure_unique_name(
@@ -85,12 +123,7 @@ def ensure_unique_name(
         and keeps_its_name(existing[exclude_id], name)
     ):
         return
-    if is_blank(name):
-        raise Invalid(
-            f"{_with_article(for_people(kind))} needs a name",
-            loc=loc,
-            with_ids=f"{_with_article(kind)} needs a name",
-        )
+    ensure_named(kind, name, loc=loc)
     for other_id, other_name in existing.items():
         if other_id != exclude_id and is_same_name(other_name, name):
             raise NameInUse(kind, other_id, other_name, loc=loc)
