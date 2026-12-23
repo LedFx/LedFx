@@ -182,9 +182,9 @@ test('chooses which settings every light offers', async ({ page, request }) => {
 	await expect(page.getByText('Colours of Sparks')).toBeVisible();
 	await button.click();
 	await expect(box('Width Waves')).toBeChecked();
-	await box('Colours Waves').click();
+	await box('Colours Sparks').click();
 	await dialog.getByRole('button', { name: 'Done' }).click();
-	await expect(page.getByText('Colours of Waves')).toBeHidden();
+	await expect(page.getByText('Colours of Sparks')).toBeHidden();
 	await expect(undo(page)).toHaveAccessibleName('Undo: the settings on the light');
 	await page.getByRole('button', { name: 'Show it on Shelf strip' }).click();
 	await expect(page.getByText('Shelf strip is trying this out')).toBeVisible();
@@ -198,7 +198,29 @@ test('chooses which settings every light offers', async ({ page, request }) => {
 	const config = async () => (await light(request, SHELF)).effect?.config ?? {};
 	await expect.poll(async () => Object.values(await config())).toContain(0.7);
 	expect(await config()).toHaveProperty('gradient'); // where the colours of an album go
-	await expect(page.getByRole('button', { name: /^Colours of Sparks/ })).toBeVisible();
+	await expect(page.getByRole('button', { name: /^Colours of Waves/ })).toBeVisible();
+});
+
+test('a light offers no more settings than LedFx takes', async ({ page }) => {
+	await page.goto(`/#/effect-editor/${SHELF}`);
+	for (let i = 0; i < 4; i++) {
+		await page.getByRole('button', { name: 'Add a layer' }).click();
+		await page.getByRole('menuitem', { name: /^Waves/ }).click();
+	}
+	await page.getByRole('button', { name: 'Settings on the light…' }).click();
+	const dialog = page.getByRole('dialog', { name: 'Settings on the light' });
+	const done = dialog.getByRole('button', { name: 'Done' });
+	const boxes = dialog.getByRole('checkbox');
+	for (let i = 0; i < 25; i++) await boxes.nth(i).click();
+	await expect(dialog.getByRole('alert')).toHaveText(
+		'A light shows 24 settings at most. Untick some.'
+	);
+	await expect(done).toBeDisabled();
+	await boxes.first().click();
+	await expect(dialog.getByRole('alert')).toBeHidden();
+	await done.click();
+	await expect(dialog).toBeHidden();
+	await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeEnabled();
 });
 
 test('a setting follows the sound, or a formula that LedFx checks', async ({ page, request }) => {

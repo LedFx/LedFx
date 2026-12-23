@@ -51,6 +51,20 @@ export function settingsOf(layer: Layer, { types, masks, mixing }: NodeTypes): S
 	);
 }
 
+/** LedFx's limits. */
+export const MOST_DIALS = 24;
+const LONGEST_LABEL = 64;
+
+/** A setting's name with that of its layer, which is cut in the middle when it is too long: a number is at its end. */
+export function labelWithLayer(setting: string, layer: string): string {
+	const label = (name: string) => m.editor_layout_change_setting({ setting, layer: name });
+	const letters = [...layer];
+	const room = LONGEST_LABEL - label('').length;
+	if (letters.length <= room) return label(layer);
+	const end = letters.slice(-8);
+	return label([...letters.slice(0, Math.max(0, room - 9)), '…', ...end].join(''));
+}
+
 /** The place for the row that was at `from` and whose middle is now at `y`. */
 export function dropIndex(middles: readonly number[], from: number, y: number): number {
 	return middles.filter((middle, at) => at !== from && y > middle).length;

@@ -229,6 +229,7 @@
 
 <EditorLayout
 	{history}
+	saved={id ? base.saved : undefined}
 	busy={isSaving}
 	{types}
 	{mixing}

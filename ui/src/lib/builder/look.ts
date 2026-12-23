@@ -369,30 +369,53 @@ function dialsOf(look: Look, place: Place): readonly Dial[] {
 
 export const hasDial = (look: Look, place: Place) => dialsOf(look, place).length > 0;
 
+/** What a light calls it. undefined: the setting's own name. */
+export const labelOfDial = (look: Look, place: Place) => dialsOf(look, place)[0]?.label;
+
 /**
  * Lets every light that runs the effect have a value of its own there. Of a follow it is the one at
- * loud. label: left out, it is the setting's own name. isMain: it takes the colours of an album and a
- * change of all effects at once, which go by this id in LedFx. The first that asks for it gets it.
+ * loud.
  */
-export function openDial(
-	look: Look,
-	place: Place,
-	{ label, isMain }: { label?: string; isMain?: boolean } = {}
-): Look {
+export function openDial(look: Look, place: Place): Look {
 	const layer = layerOf(look, place.key);
 	const node = layer && nodeFor(layer, place);
 	if (!node || hasDial(look, place)) return look;
 	const value = paramAt(layer, node, place.name);
-	const id =
-		isMain && !look.dials.some(({ id }) => id === 'gradient') ? 'gradient' : `dial_${newKey()}`;
 	const dial: Dial = {
-		id,
+		id: `dial_${newKey()}`,
 		node,
 		param: place.name,
-		...(value !== undefined && isFollow(value) && { end: 'to' }),
-		...(label !== undefined && { label })
+		...(value !== undefined && isFollow(value) && { end: 'to' })
 	};
 	return { ...look, dials: [...look.dials, dial] };
+}
+
+/** Gives a dial a name on the lights, unless it has one. */
+export function labelDial(look: Look, place: Place, label: string): Look {
+	const bare = dialsOf(look, place).filter((dial) => dial.label === undefined);
+	if (bare.length === 0) return look;
+	return {
+		...look,
+		dials: look.dials.map((dial) => (bare.includes(dial) ? { ...dial, label } : dial))
+	};
+}
+
+/** By this id LedFx finds the gradient for the colours of an album, and for a change of all effects at once. */
+const MAIN_GRADIENT = 'gradient';
+
+/**
+ * Makes the first of these the main gradient, if there is none. Lights keep their values by the ids of
+ * the dials, so one that is saved keeps its id.
+ */
+export function chooseMainGradient(look: Look, places: readonly Place[], saved?: Look): Look {
+	const main = places
+		.map((place) => dialAt(look, place))
+		.find((dial) => dial && !saved?.dials.some(({ id }) => id === dial.id));
+	if (!main || look.dials.some(({ id }) => id === MAIN_GRADIENT)) return look;
+	return {
+		...look,
+		dials: look.dials.map((dial) => (dial === main ? { ...dial, id: MAIN_GRADIENT } : dial))
+	};
 }
 
 export function closeDial(look: Look, place: Place): Look {

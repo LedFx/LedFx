@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { newLayer, type Follow, type Layer } from '$lib/builder/look';
-import { dropIndex, followSentence, layerNames } from './stack';
+import { dropIndex, followSentence, labelWithLayer, layerNames } from './stack';
 
 const types = [
 	{ id: 'waves', name: 'Waves', schema: {} },
@@ -42,4 +42,14 @@ test('a follow is a sentence', () => {
 	expect(followSentence({ ...follow, from: 0.30000000000000004 }, [])).toBe(
 		'follows bass, 0.3 to 1'
 	);
+});
+
+test('a label with a layer’s name fits in what LedFx takes, and tells two layers apart', () => {
+	expect(labelWithLayer('Colours', 'Sea')).toBe('Colours of Sea');
+	const long = 'A very long name that somebody gave to a layer of an effect'.padEnd(64, '.');
+	const [first, second] = [labelWithLayer('Colours', long), labelWithLayer('Colours', `${long} 2`)];
+	expect(first).toHaveLength(64);
+	expect(second).toHaveLength(64);
+	expect(second).not.toBe(first);
+	expect(first).toMatch(/^Colours of A very long name/);
 });

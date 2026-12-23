@@ -4,20 +4,23 @@
 	import type { Look } from '$lib/builder/look';
 	import Checklist from '$lib/components/checklist.svelte';
 	import ConfirmDialog from '$lib/components/confirm-dialog.svelte';
+	import ErrorText from '$lib/components/error-text.svelte';
 	import { keepFocus } from '$lib/focus';
 	import { m } from '$lib/paraglide/messages.js';
-	import { valueAt, type Setting } from './stack';
+	import { labelWithLayer, MOST_DIALS, valueAt, type Setting } from './stack';
 
 	interface Props {
 		open: boolean;
 		look: Look;
+		/** As lights have it already. */
+		saved?: Look;
 		/** Of all layers, from the top down. */
 		settings: readonly Setting[];
 		/** Of the layers, by their keys. */
 		names: ReadonlyMap<string, string>;
 		onchoose: (look: Look) => void;
 	}
-	let { open = $bindable(), look, settings, names, onchoose }: Props = $props();
+	let { open = $bindable(), look, saved, settings, names, onchoose }: Props = $props();
 
 	const hasFormula = ({ layer, place, field }: Setting) => {
 		const value = valueAt(layer, place.part, field.key);
@@ -41,26 +44,29 @@
 	let picked = $state<Record<string, boolean>>({});
 	const isIn = ({ id, place }: Setting) => picked[id] ?? looks.hasDial(look, place);
 
-	function choose() {
+	/** With what is ticked now. */
+	const next = $derived.by(() => {
+		if (Object.keys(picked).length === 0) return look;
 		const chosen = items.filter(isIn);
-		let next = look;
-		for (const { id, place, field, layer, name } of items) {
-			if (!chosen.some((each) => each.id === id)) {
-				next = looks.closeDial(next, place);
-				continue;
-			}
+		let now = items
+			.filter((each) => !isIn(each))
+			.reduce((l, { place }) => looks.closeDial(l, place), look);
+		now = chosen.reduce((l, { place }) => looks.openDial(l, place), now);
+		const shown = chosen.map(({ place, name }) => looks.labelOfDial(now, place) ?? name);
+		for (const { place, field, layer, name } of chosen) {
 			// Two of one name can't be told apart on a light.
-			const isShared = chosen.some((each) => each.id !== id && each.name === name);
-			const label = isShared
-				? m.editor_layout_change_setting({ setting: name, layer: names.get(layer.key)! })
-				: name;
-			next = looks.openDial(next, place, {
-				label: label === field.label ? undefined : label,
-				isMain: field.kind === 'gradient'
-			});
+			const isShared = shown.filter((each) => each === name).length > 1;
+			const label = isShared ? labelWithLayer(name, names.get(layer.key)!) : name;
+			if (label !== field.label) now = looks.labelDial(now, place, label);
 		}
-		if (next !== look) onchoose(next);
-	}
+		const gradients = chosen.filter(({ field }) => field.kind === 'gradient');
+		return looks.chooseMainGradient(
+			now,
+			gradients.map(({ place }) => place),
+			saved
+		);
+	});
+	const isTooMany = $derived(next.dials.length > MOST_DIALS);
 </script>
 
 <ConfirmDialog
@@ -69,7 +75,10 @@
 	description={m.dial_picker_about()}
 	action={m.action_done()}
 	variant="default"
-	confirm={async () => choose()}
+	canConfirm={!isTooMany}
+	confirm={async () => {
+		if (next !== look) onchoose(next);
+	}}
 	onclosed={() => {
 		picked = {};
 		void keepFocus();
@@ -82,6 +91,7 @@
 		onpick={({ id }, value) => (picked[id] = value)}
 		noteOn={({ layer }) => names.get(layer.key) ?? ''}
 	/>
+	<ErrorText message={isTooMany ? m.dial_picker_too_many({ most: MOST_DIALS }) : undefined} />
 	{#if settings.some(hasFormula)}
 		<p class="text-sm text-muted-foreground">{m.dial_picker_formula()}</p>
 	{/if}

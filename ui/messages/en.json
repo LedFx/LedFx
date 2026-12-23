@@ -252,6 +252,7 @@
 	"dial_picker_of_mask": "{setting} of the mask",
 	"dial_picker_settings": "Settings to show",
 	"dial_picker_title": "Settings on the light",
+	"dial_picker_too_many": "A light shows {most} settings at most. Untick some.",
 	"dmx_blue": "Blue",
 	"dmx_channel": "Channel",
 	"dmx_dimmer": "Dimmer",

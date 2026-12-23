@@ -1,10 +1,13 @@
 import { expect, test } from 'vitest';
 import {
 	add,
+	chooseMainGradient,
 	closeDial,
 	duplicate,
 	follow,
 	hasDial,
+	labelDial,
+	labelOfDial,
 	move,
 	newLayer,
 	newMask,
@@ -265,14 +268,21 @@ test('of one that follows the value at loud is opened, and both ends are closed'
 	expect(closeDial(ends, width).dials).toEqual([]);
 });
 
-test('the first gradient takes the colours of an album, and only one can', () => {
+test('a gradient takes the colours of an album when no other does', () => {
 	const colours = { key: waves.key, part: 'params', name: 'gradient' } as const;
 	const others = { ...colours, key: night.key };
-	const both = openDial(openDial(look, colours, { isMain: true }), others, {
-		isMain: true,
-		label: 'Gradient of Colour'
-	});
-	expect(both.dials[0]!.id).toBe('gradient');
-	expect(both.dials[1]).toMatchObject({ label: 'Gradient of Colour' });
-	expect(both.dials[1]!.id).not.toBe('gradient');
+	const both = openDial(openDial(look, colours), others);
+	const main = chooseMainGradient(both, [colours, others]);
+	expect(main.dials.map(({ id }) => id)).toEqual(['gradient', both.dials[1]!.id]);
+	expect(chooseMainGradient(main, [others])).toBe(main);
+	expect(chooseMainGradient(closeDial(main, colours), [others]).dials[0]!.id).toBe('gradient');
+	// Lights may have a value for one that is saved, by its id.
+	expect(chooseMainGradient(both, [colours, others], both)).toBe(both);
+});
+
+test('a dial gets a name only when it has none', () => {
+	const named = labelDial(openDial(look, width), width, 'Width of Waves');
+	expect(labelOfDial(named, width)).toBe('Width of Waves');
+	expect(labelDial(named, width, 'Other')).toBe(named);
+	expect(labelOfDial(look, width)).toBeUndefined();
 });

@@ -32,6 +32,8 @@
 	interface Props extends Shared {
 		/** What is edited. The caller keeps it, and sends it to LedFx when it changes. */
 		history: History<Look>;
+		/** As lights have it already, unless it is new. */
+		saved?: Look;
 		types: readonly NodeType[];
 		mixing: NodeType;
 		masks: readonly NodeType[];
@@ -60,6 +62,7 @@
 	let {
 		busy = false,
 		history,
+		saved,
 		types,
 		mixing,
 		masks,
@@ -473,6 +476,7 @@
 <DialPicker
 	bind:open={choosing}
 	{look}
+	{saved}
 	{settings}
 	{names}
 	onchoose={(next) => {
