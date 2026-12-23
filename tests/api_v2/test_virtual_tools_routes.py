@@ -1,5 +1,5 @@
 """/api/v2 bulk actions and virtual tools over a real VirtualManager,
-and the /virtuals/oneshot route precedence."""
+and the precedence of their routes."""
 
 import asyncio
 from collections.abc import Iterator
@@ -9,7 +9,6 @@ import pytest
 
 from ledfx.configuration.fields import VirtualIdStr
 from ledfx.effects import DummyEffect
-from ledfx.effects.oneshots.oneshot import Flash
 from tests.api_v2.virtuals_client import (
     BIRD,
     IDS,
@@ -36,11 +35,6 @@ def _running(client: Client, virtual_id: str) -> str:
         core_of(client).virtuals.get_or_raise(VirtualIdStr(virtual_id)).active_effect
     )
     return "" if effect is None or isinstance(effect, DummyEffect) else effect.type
-
-
-def _flashes(client: Client, virtual_id: str) -> int:
-    virtual = core_of(client).virtuals.get_or_raise(VirtualIdStr(virtual_id))
-    return sum(isinstance(o, Flash) and o.active for o in virtual.oneshots)
 
 
 async def _start(client: Client, virtual_id: str, type_id: str = "rainbow") -> None:
@@ -198,55 +192,11 @@ async def test_set_effect_on_an_unknown_virtual_is_a_404(v2_client: Client) -> N
     assert _running(v2_client, IDS.bird) == ""  # nothing ran before the refusal
 
 
-async def test_oneshot_on_one_virtual(v2_client: Client) -> None:
-    resp = await v2_client.post(
-        f"{BIRD}/oneshot", json={"color": "blue", "hold_ms": 500}
-    )
-    body = await expect_problem(resp, 409, "conflict")
-    assert body["detail"] == '"dj bird" is not active'
-    await _start(v2_client, IDS.bird)
-    assert (await v2_client.post(f"{BIRD}/oneshot", json={})).status == 204
-    assert _flashes(v2_client, IDS.bird) == 1
-    assert (await v2_client.delete(f"{BIRD}/oneshot")).status == 204
-    assert _flashes(v2_client, IDS.bird) == 0
-    await expect_problem(
-        await v2_client.post(f"{V}/{NO_VIRTUAL}/oneshot", json={}), 404, "not-found"
-    )
-    resp = await v2_client.post(f"{BIRD}/oneshot", json={"ramp_ms": 60001})
-    body = await expect_problem(resp, 422, "validation")
-    assert body["errors"][0]["loc"] == ["body", "ramp_ms"]
-
-
-async def test_a_full_virtual_refuses_another_oneshot(
-    v2_client: Client, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setattr("ledfx.virtuals.MAX_ONESHOTS_PER_VIRTUAL", 2)
-    await _start(v2_client, IDS.bird)
-    long_flash = {"hold_ms": 60000}
-    for _ in range(2):
-        resp = await v2_client.post(f"{BIRD}/oneshot", json=long_flash)
-        assert resp.status == 204
-    resp = await v2_client.post(f"{BIRD}/oneshot", json=long_flash)
-    body = await expect_problem(resp, 409, "conflict")
-    assert body["detail"] == '"dj bird" already runs 2 flashes'
-    # Flashing every virtual passes a full one over.
-    assert (await v2_client.post(f"{V}/oneshot", json=long_flash)).status == 204
-    assert _flashes(v2_client, IDS.bird) == 2
-
-
-async def test_oneshot_on_every_virtual(v2_client: Client) -> None:
-    await _start(v2_client, IDS.bird)
-    assert (await v2_client.post(f"{V}/oneshot", json={"color": "red"})).status == 204
-    assert _flashes(v2_client, IDS.bird) == 1
-    assert (await v2_client.delete(f"{V}/oneshot")).status == 204
-    assert _flashes(v2_client, IDS.bird) == 0
-
-
 async def test_an_action_is_not_an_id(v2_client: Client) -> None:
-    """DELETE /virtuals/oneshot is the collection-wide action. No virtual can
-    have that id, whatever its name."""
-    await expect_problem(await v2_client.get(f"{V}/oneshot"), 422, "validation")
-    resp = await v2_client.post(V, json={"config": {"name": "oneshot"}})
+    """POST /virtuals/set-effect acts on many. No virtual can have that id, whatever
+    its name."""
+    await expect_problem(await v2_client.get(f"{V}/set-effect"), 422, "validation")
+    resp = await v2_client.post(V, json={"config": {"name": "set-effect"}})
     assert resp.status == 201
 
 
@@ -477,8 +427,6 @@ async def test_safe_mode(v2_client: Client) -> None:
         await expect_problem(await v2_client.post(path, json=body), 409, "safe-mode")
     assert core.config.model_dump() == before
     runtime: list[tuple[str, str, dict[str, object] | None]] = [
-        ("POST", f"{BIRD}/oneshot", {}),
-        ("DELETE", f"{V}/oneshot", None),
         ("POST", f"{V}/force-color", {"color": "red"}),
         ("PUT", f"{BIRD}/calibration", {"enabled": True}),
         ("DELETE", f"{BIRD}/highlight", None),

@@ -103,20 +103,20 @@ COVERAGE: Mapping[str, ReplacedBy | NotCarriedOver] = {
         "POST /virtuals/set-effect",
     ),
     "GET /api/virtuals_tools": NotCarriedOver(_TOOL_NAMES),
-    "PUT /api/virtuals_tools": by(
-        "POST /virtuals/force-color", "DELETE /virtuals/oneshot"
-    ),
-    "POST /api/virtuals_tools": by("POST /virtuals/oneshot"),
+    "PUT /api/virtuals_tools": by("POST /virtuals/force-color", "DELETE /flashes"),
+    "POST /api/virtuals_tools": by("POST /flashes"),
     "GET /api/virtuals_tools/{virtual_id}": NotCarriedOver(_TOOL_NAMES),
     "PUT /api/virtuals_tools/{virtual_id}": by(
         "POST /virtuals/{virtual_id}/force-color",
         "PUT /virtuals/{virtual_id}/calibration",
         "PUT /virtuals/{virtual_id}/highlight",
         "DELETE /virtuals/{virtual_id}/highlight",
-        "DELETE /virtuals/{virtual_id}/oneshot",
+        "DELETE /flashes/{flash_id}",
         "POST /virtuals/{virtual_id}/copy-effect",
+        leaves_out="Ending all flashes of one virtual. In v2 each flash has an id, and"
+        " ends by that",
     ),
-    "POST /api/virtuals_tools/{virtual_id}": by("POST /virtuals/{virtual_id}/oneshot"),
+    "POST /api/virtuals_tools/{virtual_id}": by("POST /flashes"),
     # Devices
     "GET /api/devices": by("GET /devices"),
     "POST /api/devices": by("POST /devices"),

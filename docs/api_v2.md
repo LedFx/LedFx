@@ -81,9 +81,16 @@ Virtuals:
 | `GET /virtuals/{virtual_id}/effects`, `DELETE …/effects/{effect_type}` | The effect types this virtual remembers settings for |
 | `POST /virtuals/{virtual_id}/fallback` | Return now to the effect a timed effect replaced, and to the virtuals it paused |
 | `POST /virtuals/clear-effects`, `/virtuals/apply-config`, `/virtuals/set-effect` | Act on many virtuals (default: all) |
-| `POST`/`DELETE /virtuals/oneshot`, `/virtuals/{virtual_id}/oneshot` | Flash all virtuals or one, or end the flashes |
+| `POST /flashes` | Flash virtuals with a colour (default: all): `{"color": "red", "hold_ms": 2000, "fade_ms": 300, "virtual_ids": null}`. The answer has its `id`, the virtuals that took it, and when it ends |
+| `PATCH /flashes/{flash_id}` | Hold a flash for `hold_ms` from now; with 0 it fades out |
+| `DELETE /flashes/{flash_id}`, `DELETE /flashes` | End a flash, or all of them, at once |
 | `POST /virtuals/force-color`, `/virtuals/{virtual_id}/force-color` | Show one colour |
 | `PUT /virtuals/{virtual_id}/calibration`, `PUT`/`DELETE …/highlight`, `POST …/copy-effect` | Calibration tools, and copying an effect to other virtuals |
+
+For a flash that lasts while a finger is on a button, ask for two seconds
+(`"hold_ms": 2000`) and renew it each second with the `PATCH`. Then no light stays on
+when a phone loses its Wi-Fi. Of several flashes on a virtual the latest shows, and the
+one before comes back if it still runs. Changing or ending one leaves the others alone.
 
 Devices:
 
@@ -1137,10 +1144,10 @@ than one call. The options of a call can differ.
 | `GET /api/virtuals/{virtual_id}/fallback` | `POST /virtuals/{virtual_id}/fallback` |
 | `PUT /api/virtuals/{virtual_id}/dmx_pause` | `PATCH /virtuals/{virtual_id}` |
 | `PUT /api/effects` | `POST /virtuals/clear-effects`, `POST /virtuals/apply-config`, `POST /virtuals/set-effect` |
-| `PUT /api/virtuals_tools` | `POST /virtuals/force-color`, `DELETE /virtuals/oneshot` |
-| `POST /api/virtuals_tools` | `POST /virtuals/oneshot` |
-| `PUT /api/virtuals_tools/{virtual_id}` | `POST /virtuals/{virtual_id}/force-color`, `PUT /virtuals/{virtual_id}/calibration`, `PUT /virtuals/{virtual_id}/highlight`, `DELETE /virtuals/{virtual_id}/highlight`, `DELETE /virtuals/{virtual_id}/oneshot`, `POST /virtuals/{virtual_id}/copy-effect` |
-| `POST /api/virtuals_tools/{virtual_id}` | `POST /virtuals/{virtual_id}/oneshot` |
+| `PUT /api/virtuals_tools` | `POST /virtuals/force-color`, `DELETE /flashes` |
+| `POST /api/virtuals_tools` | `POST /flashes` |
+| `PUT /api/virtuals_tools/{virtual_id}` | `POST /virtuals/{virtual_id}/force-color`, `PUT /virtuals/{virtual_id}/calibration`, `PUT /virtuals/{virtual_id}/highlight`, `DELETE /virtuals/{virtual_id}/highlight`, `DELETE /flashes/{flash_id}`, `POST /virtuals/{virtual_id}/copy-effect`. Not carried over: Ending all flashes of one virtual. In v2 each flash has an id, and ends by that |
+| `POST /api/virtuals_tools/{virtual_id}` | `POST /flashes` |
 | `GET /api/devices` | `GET /devices` |
 | `POST /api/devices` | `POST /devices` |
 | `GET /api/devices/{device_id}` | `GET /devices/{device_id}` |

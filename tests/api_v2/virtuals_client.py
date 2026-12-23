@@ -42,6 +42,11 @@ class InUseByJson(TypedDict):
     id: str
 
 
+class MessageJson(TypedDict):
+    key: str
+    params: dict[str, object]
+
+
 class ProblemJson(TypedDict):
     type: str
     title: str
@@ -50,6 +55,7 @@ class ProblemJson(TypedDict):
     instance: str
     errors: NotRequired[list[ProblemErrorJson]]
     in_use_by: NotRequired[InUseByJson]
+    message: NotRequired[MessageJson]
 
 
 class EffectJson(TypedDict):
