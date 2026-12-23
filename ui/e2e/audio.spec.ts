@@ -1,6 +1,6 @@
 import type { APIRequestContext } from '@playwright/test';
 import { chooseInput, playBeat } from '../scripts/sound.ts';
-import { DESK, expect, read, ROOM, test } from './fixtures/ledfx';
+import { DESK, expect, read, ROOM, SHELF, test } from './fixtures/ledfx';
 import { addScene, removeScene } from './fixtures/scenes';
 
 /** What LedFx has in a section of its config. */
@@ -215,4 +215,12 @@ test('an input that LedFx refuses isn’t chosen', async ({ page, ledfx }) => {
 	await expect(kitchen).not.toBeChecked();
 	await expect(bedroom).toBeChecked();
 	for (const beat of beats) beat.stop();
+});
+
+test('says what helps when the lights react too little', async ({ page }) => {
+	await page.goto('/#/audio');
+	const help = page.getByRole('region', { name: 'Should the lights react more?' });
+	await expect(help).toContainText('LedFx evens out loud and quiet music by itself.');
+	await help.getByRole('link', { name: /^Shelf strip/ }).click();
+	await expect(page).toHaveURL(new RegExp(`lights/${SHELF}`));
 });
