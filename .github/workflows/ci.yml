@@ -545,7 +545,7 @@ jobs:
     name: Test (Windows, py${{ matrix.python }})
     needs: [plan, lint]
     if: needs.plan.outputs.platform == 'true'
-    runs-on: windows-2022 # pinned until we understand why windows-2025 has audio device issues
+    runs-on: windows-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
