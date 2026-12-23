@@ -1,14 +1,12 @@
 """Makes ledfx/translations/en.json, the catalogue of every text that LedFx shows,
-from the code and the schemas:
-
-    uv run python -m tests.catalogue
-
-(Linux, Python 3.12, uv sync --all-extras --dev). A text whose English has changed
-goes out of the other languages, until somebody translates it again.
+from the code and the schemas. COMMAND runs it, on Linux: with every plugin, as CI
+has. A text whose English has changed goes out of the other languages, until
+somebody translates it again.
 """
 
 import json
 import re
+import subprocess
 from collections import Counter, defaultdict
 from collections.abc import Iterable, Mapping
 from pathlib import Path
@@ -31,6 +29,10 @@ from ledfx.effects import EffectRegistry
 from ledfx.translations import ENGLISH, LANGUAGE_NAME
 from tests.test_utilities.sentence_scan import custom_errors, keyed_sentences, sources
 
+COMMAND = (
+    "uv run --isolated --locked --python 3.12 --all-extras --dev "
+    "python -m tests.catalogue"
+)
 _SCHEMA_OF_A_FILE = "https://inlang.com/schema/inlang-message-format"
 
 # What pydantic refuses in a request, with values that its text needs.
@@ -145,21 +147,38 @@ def read(path: Path) -> dict[str, object]:
     return messages
 
 
-def write(path: Path, messages: Mapping[str, object]) -> None:
-    text = json.dumps(
-        {"$schema": _SCHEMA_OF_A_FILE} | dict(messages), indent="\t", ensure_ascii=False
-    )
-    path.write_text(text + "\n", encoding="utf-8")
+def as_file(messages: Mapping[str, object]) -> str:
+    whole = {"$schema": _SCHEMA_OF_A_FILE} | dict(messages)
+    return json.dumps(whole, indent="\t", ensure_ascii=False) + "\n"
+
+
+def _write(path: Path, messages: Mapping[str, object]) -> None:
+    path.write_text(as_file(messages), encoding="utf-8")
+
+
+def _english_before(english: Path) -> dict[str, object]:
+    if not english.exists():
+        return {}
+    try:
+        return read(english)
+    except json.JSONDecodeError:  # it has the marks of a merge
+        return committed(english)
+
+
+def committed(path: Path) -> dict[str, object]:
+    git = ["git", "show", f"HEAD:./{path.name}"]
+    shown = subprocess.run(git, cwd=path.parent, capture_output=True, check=True)
+    messages: dict[str, object] = json.loads(shown.stdout)
+    return messages
 
 
 def update(folder: Path) -> None:
     english = folder / f"{ENGLISH}.json"
-    before = read(english) if english.exists() else dict[str, object]()
-    now = catalogue()
+    before, now = _english_before(english), catalogue()
     for path in folder.glob("*.json"):
         if path != english:
-            write(path, without_outdated(read(path), before, now))
-    write(english, now)
+            _write(path, without_outdated(read(path), before, now))
+    _write(english, now)
 
 
 if __name__ == "__main__":

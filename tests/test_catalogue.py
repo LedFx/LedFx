@@ -30,7 +30,7 @@ from ledfx.translations import (
     Text,
     Translations,
 )
-from tests.catalogue import update, without_outdated
+from tests.catalogue import COMMAND, committed, update, without_outdated
 from tests.test_utilities.sentence_scan import keyed_sentences, sources
 
 FOLDER = Path(__file__).parents[1] / "ledfx" / "translations"
@@ -120,6 +120,15 @@ def test_a_language_fits_the_english(language: str) -> None:
     texts = TRANSLATIONS.texts(language)
     assert not _wrong_in(language, texts, TRANSLATIONS.texts(ENGLISH))
     assert LANGUAGE_NAME in texts
+
+
+@pytest.mark.parametrize("language", TRANSLATIONS.languages)
+def test_no_key_is_there_twice(language: str) -> None:
+    """As after a merge by lines. JSON would take the last one."""
+    text = (FOLDER / f"{language}.json").read_text("utf-8")
+    keys = re.findall(r'^\t"([^"]+)":', text, re.MULTILINE)
+    assert len(keys) > 1
+    assert len(keys) == len(set(keys))
 
 
 def test_translators_find_the_same_languages() -> None:
@@ -214,7 +223,7 @@ def test_every_sentence_of_the_code_is_in_the_catalogue() -> None:
         for keyed in keyed_sentences(text, path)
         if english.get(keyed.key) != keyed.english
     }
-    assert not missing, "run `uv run python -m tests.catalogue`"
+    assert not missing, f"run `{COMMAND}`"
 
 
 # ---- the texts of a schema
@@ -324,3 +333,24 @@ def test_the_tool_renews_every_language(
     update(tmp_path)
     assert "a" not in json.loads((tmp_path / "de.json").read_text("utf-8"))
     assert Translations(tmp_path).texts("en") == {"a": "One!"}
+
+
+def test_the_committed_file_is_what_git_has() -> None:
+    assert LANGUAGE_NAME in committed(FOLDER / "en.json")
+
+
+def test_the_tool_mends_what_a_merge_broke(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    english = tmp_path / "en.json"
+    english.write_text('<<<<<<< HEAD\n{"a": "One"}\n=======\n', "utf-8")
+    (tmp_path / "de.json").write_text('{"a": "Eins", "b": "Zwei"}', "utf-8")
+    monkeypatch.setattr("tests.catalogue.catalogue", lambda: {"a": "One", "b": "Two!"})
+
+    def before(_path: Path) -> dict[str, object]:
+        return {"a": "One", "b": "Two"}
+
+    monkeypatch.setattr("tests.catalogue.committed", before)
+    update(tmp_path)
+    assert Translations(tmp_path).texts("en") == {"a": "One", "b": "Two!"}
+    assert Translations(tmp_path).texts("de") == {"a": "Eins"}

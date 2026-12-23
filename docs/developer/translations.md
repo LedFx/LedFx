@@ -14,11 +14,12 @@ ways:
 the code and the schemas. After you change a text, make it again:
 
 ```shell
-uv run --python 3.12 --all-extras python -m tests.catalogue
+uv run --isolated --locked --python 3.12 --all-extras --dev python -m tests.catalogue
 ```
 
-Python 3.12 on Linux with every extra has all the plugins, as CI has. If you forget it,
-a test fails.
+Run it on Linux: with these options it has every plugin, as CI has. If you forget it, a
+test fails and names the command. After a merge that touched `en.json`, conflict or not,
+run it again rather than mend the file by hand.
 
 A text of a setting gets its key from the setting: `schemas_speed_title`,
 `schemas_speed_help`, `schemas_mode_choice_add`. Settings of the same name often have the
