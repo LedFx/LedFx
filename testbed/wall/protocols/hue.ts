@@ -89,8 +89,9 @@ export interface Bridge {
 
 export function hue(
 	lights: Lights,
-	{ username, clientkey, applicationId, zoneId }: ReturnType<typeof pairing>
+	{ username: firstUsername, clientkey, applicationId, zoneId }: ReturnType<typeof pairing>
 ): Bridge {
+	let username = firstUsername;
 	let isLocked = false;
 	let pressedAt = -Infinity;
 	let isKnown = true;
@@ -160,6 +161,8 @@ export function hue(
 		press: () => (pressedAt = performance.now()),
 		forget: () => {
 			isKnown = false;
+			// Who pairs again gets another one. The key stays: OpenSSL has it from the start.
+			username = pairing().username;
 			zone.status = 'inactive'; // else it still shows what comes
 		}
 	};
