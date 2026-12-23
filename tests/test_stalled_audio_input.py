@@ -501,19 +501,181 @@ def test_an_hour_of_failed_tries_is_quiet(
     caplog.clear()
 
     outage.begin("mic")
+    core.loop.advance(5.0)
+    first, *reasons = caplog.records
+    assert (first.name, first.levelno) == ("ledfx.stall_watch", logging.WARNING)
+    assert reasons  # why it didn't open, once
+    assert {record.levelno for record in reasons} == {logging.WARNING}
+    caplog.clear()
     core.loop.advance(HOUR)
 
-    [warning] = caplog.records
-    assert (warning.name, warning.levelno) == ("ledfx.stall_watch", logging.WARNING)
-    # The input that went is told once.
-    assert len(list_changes) == (0 if outage.is_listed else 1)
-    core.config_store.request_save.assert_not_called()
+    assert caplog.records == []
+    # When the input is gone, that is told and saved once.
+    changes = 0 if outage.is_listed else 1
+    assert len(list_changes) == changes
+    assert core.config_store.request_save.call_count == changes
 
     # Only the tries are quiet.
     portaudio.busy["line"] = 1000
     core.audio_service.handle_device_list_change()
     core.loop.run_ready()
     assert "All audio devices failed" in caplog.text
+
+
+def test_an_input_that_stays_busy_is_opened_twice_a_try(
+    two_inputs_core: MagicMock, portaudio: FakePortAudio
+) -> None:
+    """Once more after a restart of PortAudio, and not a third time as its own
+    stand-in."""
+    portaudio.busy["mic"] = 1000
+    two_inputs_core.loop.advance(35.0)  # three tries
+    assert portaudio.busy["mic"] == 1000 - 3 * 2
+
+
+def another_effect_callback() -> None:
+    """A second subscriber."""
+
+
+def start_another_effect(core: MagicMock) -> None:
+    core.audio_service.subscribe(another_effect_callback)
+
+
+def change_the_delay(core: MagicMock) -> None:
+    changed = core.config.audio.model_copy(update={"delay_ms": 40})
+    core.audio_service.apply_audio_config(changed)
+
+
+@pytest.fixture
+def three_inputs_core(portaudio: FakePortAudio) -> MagicMock:
+    """One that listens to the microphone, which is neither the default input
+    nor the last: another one gets its index when it goes."""
+    portaudio.plugged_in = ["line", "mic", "aux"]
+    chosen = AudioConfig(audio_device=1, audio_device_name="ALSA: mic")
+    core = a_core(always_on=False, audio=chosen)
+    assert AudioInputSource.restart_portaudio(core)
+    listen(core)
+    core.loop.run_ready()
+    return core
+
+
+@pytest.mark.parametrize("ask_for_sound", [start_another_effect, change_the_delay])
+def test_an_open_between_two_tries_opens_no_other_input(
+    three_inputs_core: MagicMock,
+    portaudio: FakePortAudio,
+    outage: Outage,
+    ask_for_sound: Callable[[MagicMock], None],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    core = three_inputs_core
+    outage.begin("mic")
+    core.loop.advance(20.0)
+    opens = Opens(core, monkeypatch)
+
+    ask_for_sound(core)
+
+    assert opens.times == [0]  # at once
+    assert opened(portaudio) == {"mic"}
+    # aux has the index that the microphone had.
+    assert core.config.audio.audio_device == (1 if outage.is_listed else None)
+    core.loop.advance(60.0)
+    assert opened(portaudio) == {"mic"}
+
+    outage.end("line", "aux", "mic")
+    core.loop.advance(60.0)
+    assert opened(portaudio) == {"mic"}
+    assert open_devices(portaudio) == ["mic"]
+    assert core.config.audio.audio_device == 2
+
+
+def test_an_input_that_is_back_is_opened_as_an_effect_starts(
+    three_inputs_core: MagicMock, portaudio: FakePortAudio, outage: Outage
+) -> None:
+    outage.begin("mic")
+    three_inputs_core.loop.advance(20.0)
+    outage.end("line", "aux", "mic")
+
+    start_another_effect(three_inputs_core)
+
+    assert open_devices(portaudio) == ["mic"]
+
+
+def test_another_input_chosen_during_an_outage_can_have_a_stand_in(
+    three_inputs_core: MagicMock, portaudio: FakePortAudio
+) -> None:
+    portaudio.busy.update(mic=1000, aux=1000)
+    three_inputs_core.loop.advance(20.0)
+
+    three_inputs_core.audio_service.select_device(2)
+
+    assert open_devices(portaudio) == ["line"]
+
+
+def test_an_input_that_came_back_can_have_a_stand_in_again(
+    three_inputs_core: MagicMock, portaudio: FakePortAudio
+) -> None:
+    core = three_inputs_core
+    portaudio.busy["mic"] = 1000
+    core.loop.advance(5.0)
+    portaudio.busy.clear()
+    core.loop.advance(10.0)
+    assert open_devices(portaudio) == ["mic"]
+
+    portaudio.busy["mic"] = 1000
+    change_the_delay(core)
+
+    assert open_devices(portaudio) == ["line"]
+
+
+def test_what_other_threads_log_during_a_try_keeps_its_level(
+    core: MagicMock, portaudio: FakePortAudio, caplog: pytest.LogCaptureFixture
+) -> None:
+    def warn_from_another_thread() -> None:
+        logger = logging.getLogger("ledfx.effects.audio")
+        thread = threading.Thread(target=logger.warning, args=("lost audio",))
+        thread.start()
+        thread.join()
+
+    portaudio.busy["mic"] = 1000
+    core.loop.advance(5.0)
+    portaudio.during_a_restart = warn_from_another_thread
+    caplog.clear()
+
+    core.loop.advance(10.0)
+
+    assert {record.message for record in caplog.records} == {"lost audio"}
+
+
+def test_a_block_that_comes_as_the_stream_closes_does_not_end_the_tries(
+    core: MagicMock, portaudio: FakePortAudio
+) -> None:
+    [stream] = portaudio.streams
+    play(core, stream, 1)
+    stream.on_close = stream.send_silence
+    portaudio.busy["mic"] = 1000
+    core.loop.advance(20.0)
+    portaudio.busy.clear()
+
+    core.loop.advance(60.0)
+
+    assert open_devices(portaudio) == ["mic"]
+
+
+def test_the_new_list_is_told_when_the_open_fails_for_no_known_reason(
+    two_inputs_core: MagicMock,
+    portaudio: FakePortAudio,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    core = two_inputs_core
+    list_changes: list[Event] = []
+    core.events.add_listener(list_changes.append, Event.AUDIO_DEVICE_LIST_CHANGED)
+    portaudio.plugged_in = ["line", "mic", "aux"]
+    monkeypatch.setattr(
+        source_of(core), "_activate_inner", MagicMock(side_effect=ValueError)
+    )
+
+    core.loop.advance(20.0)
+
+    assert len(list_changes) == 1
 
 
 @pytest.mark.parametrize("ends", [True, False])

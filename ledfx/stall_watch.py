@@ -91,7 +91,7 @@ class StallWatch:
         self._wait()
         has_new_blocks = seen.blocks != self._blocks
         self._blocks = seen.blocks
-        if has_new_blocks and not seen.ended:
+        if has_new_blocks and seen.stream is not None and not seen.ended:
             if self._stalled:
                 _LOGGER.info("The audio input sends sound again.")
             self._forget()

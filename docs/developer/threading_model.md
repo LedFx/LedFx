@@ -493,7 +493,10 @@ for a step of an effect to end.
   PortAudio stream is open. If none came, or the stream has ended, the reopening
   is a stream change. It checks in its turn that nothing has changed since. The
   tries come after 5 s, 10 s and so on up to every 60 s. They open no input but
-  the one that stalled or the chosen one, and log at debug.
+  the one that stalled or the chosen one, and only the first to fail says why in
+  the log; the others say it at debug. Until the input opens
+  (`_input_away`), an effect that starts and a config change do the same. A
+  device list change and a choice of another input end that.
   When PipeWire is away for longer than about 3 s, this watch and
   `PipeWireWatch` can each reopen the input, one after the other.
 - `AudioInputSource.restart_portaudio` (`ledfx/effects/audio.py`): PortAudio looks at the
