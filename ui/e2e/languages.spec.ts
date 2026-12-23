@@ -46,7 +46,7 @@ test('somebody chooses a language, and every text of the page is in it', async (
 }) => {
 	test.setTimeout(120_000);
 	// What LedFx says is LedFx's.
-	const said = new Set([await page.evaluate(() => navigator.userAgent.toLowerCase())]);
+	const said = new Set<string>();
 	const remember = (value: unknown): void => {
 		if (typeof value === 'string') said.add(value.toLowerCase());
 		else if (typeof value === 'object' && value) {
