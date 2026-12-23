@@ -605,14 +605,17 @@ async def test_a_light_that_got_another_address_is_listed_while_it_is_offline(
         another_type.setattr(device, "_type", "ddp")
         assert core.found.get_or_raise(key).next_step == "add"
 
-    # With two devices for it, LedFx can't tell which one moved.
-    core.devices.create(
+    # With two devices for it at different addresses, LedFx can't tell which one moved.
+    twin = core.devices.create(
         id="twin",
         type=device.type,
         config={**device.config.as_dict(), "name": "Twin"},
         context=context_of_core(core),
     )
-    core.devices.get("twin").hardware_id = device.hardware_id
+    twin.hardware_id = device.hardware_id
+    assert core.found.get_or_raise(key).device_id == device.id
+    elsewhere = {"ip_address": "127.0.0.98"}
+    monkeypatch.setattr(twin, "_config", twin.config.model_copy(update=elsewhere))
     assert key not in [item.key for item in core.found.items()]
 
 

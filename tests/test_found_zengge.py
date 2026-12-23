@@ -14,6 +14,7 @@ import pytest
 
 from ledfx import zengge_discovery
 from ledfx.configuration.models import DeviceEntry
+from ledfx.devices import Device
 from ledfx.errors import Unavailable
 from ledfx.found import Found, FoundList
 from ledfx.zengge_discovery import read_answer
@@ -141,6 +142,97 @@ async def test_a_light_that_ledfx_has_is_known_also_at_another_address(
     [moved] = await searched(core)
     assert (moved.next_step, moved.device_id) == ("change_address", "my-zengee")
     assert (moved.address, moved.add) == ("127.0.0.6", None)
+
+
+async def test_two_devices_for_one_light_both_follow_it(
+    core: MagicMock, network: FakeUdpNetwork
+) -> None:
+    first = store_device(core, "zengee", "127.0.0.5")
+    second = DeviceEntry(
+        id="twice", type="zengee", config={"name": "Twice", "ip_address": "127.0.0.5"}
+    )
+    core.config.devices.append(second)
+    core.devices.create_from_config([second])
+    await searched(core)
+    assert (first.hardware_id, second.hardware_id) == (MAC, MAC)
+    network.answers[:] = [(BULB, "127.0.0.6")]
+    await searched(core)
+    await core.found._look_again_and_follow()
+    assert [device.config.ip_address for device in core.devices.values()] == [
+        "127.0.0.6",
+        "127.0.0.6",
+    ]
+    assert (first.hardware_id, second.hardware_id) == (MAC, MAC)
+
+
+async def test_a_second_device_for_a_light_that_ledfx_knows_follows_it_too(
+    core: MagicMock, network: FakeUdpNetwork
+) -> None:
+    first = store_device(core, "zengee", "127.0.0.5")
+    await searched(core)
+    assert first.hardware_id == MAC
+    second = DeviceEntry(
+        id="twice", type="zengee", config={"name": "Twice", "ip_address": "127.0.0.5"}
+    )
+    core.config.devices.append(second)
+    core.devices.create_from_config([second])
+    await searched(core)
+    assert second.hardware_id == MAC
+
+
+async def test_one_of_two_devices_moves_though_the_other_can_not(
+    core: MagicMock,
+    network: FakeUdpNetwork,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    store_device(core, "zengee", "127.0.0.5")
+    second = DeviceEntry(
+        id="twice", type="zengee", config={"name": "Twice", "ip_address": "127.0.0.5"}
+    )
+    core.config.devices.append(second)
+    core.devices.create_from_config([second])
+    devices = list(core.devices.values())
+    follow = core.devices.follow_to
+
+    def follow_but_the_first(device: Device, address: str) -> None:
+        if device is devices[0]:
+            raise ValueError("no")
+        follow(device, address)
+
+    monkeypatch.setattr(core.devices, "follow_to", follow_but_the_first)
+    assert not core.found._move_all(devices, "127.0.0.6")
+    assert [device.config.ip_address for device in devices] == [
+        "127.0.0.5",
+        "127.0.0.6",
+    ]
+    assert "Can't use zengee at 127.0.0.6: no" in caplog.text
+
+
+async def test_an_address_that_one_of_two_gets_by_hand_meanwhile_stays(
+    core: MagicMock, network: FakeUdpNetwork, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """While LedFx looks again for the light of both."""
+    store_device(core, "zengee", "127.0.0.5")
+    second = DeviceEntry(
+        id="twice", type="zengee", config={"name": "Twice", "ip_address": "127.0.0.5"}
+    )
+    core.config.devices.append(second)
+    core.devices.create_from_config([second])
+    await searched(core)
+    network.answers[:] = [(BULB, "127.0.0.6")]
+    await searched(core)
+    look = core.found._new_address
+
+    async def look_while_somebody_types(*args: object) -> str | None:
+        address: str | None = await look(*args)
+        typed = {"ip_address": "127.0.0.9"}
+        core.devices.update_device_config(core.devices.get("twice"), typed)
+        return address
+
+    monkeypatch.setattr(core.found, "_new_address", look_while_somebody_types)
+    await core.found._look_again_and_follow()
+    assert core.devices.get("twice").config.ip_address == "127.0.0.9"
 
 
 async def test_another_one_at_its_address_does_not_become_it(

@@ -4,7 +4,7 @@ import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from ipaddress import IPv4Address
-from unittest.mock import MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import numpy as np
 import pytest
@@ -16,6 +16,7 @@ from ledfx.devices.context import DeviceContext
 from ledfx.devices.govee import GoveeOutput
 from ledfx.devices.hue import HueOutput, HueSettings, HueZoneLease, SharedZone
 from ledfx.devices.nanoleaf import NanoleafDevice
+from ledfx.devices.output_supervisor import OpenAttempt
 from ledfx.devices.twinkly_squares import TwinklySquaresDevice
 from ledfx.devices.zengee import ZenggeOutput
 from ledfx.events import DeviceGeometryChangedEvent
@@ -231,12 +232,114 @@ async def test_nanoleaf_new_address_sends_the_udp_command_there() -> None:
         await settle(device)
         device.update_config({"ip_address": MOVED_ADDRESS})
         await settle(device)
-        assert [request.host for request in panel.requests] == [
+        commands = [request for request in panel.requests if request.method == "PUT"]
+        assert [command.host for command in commands] == [
             f"127.0.0.1:{panel.port}",
             f"{MOVED_ADDRESS}:{panel.port}",
         ]
         first, second = capture.senders
         assert first.closed and not second.closed
+        await device.async_shutdown()
+
+
+async def test_nanoleaf_learns_who_is_at_a_new_address() -> None:
+    """Somebody typed it in, so it can be another one's."""
+    async with nanoleaf_panel(CaptureNanoleafSenders()) as panel:
+        require_moved_address(panel)
+        panel.info["name"] = "Canvas ADF9"
+        device = nanoleaf_device(panel, [7])
+        device.activate()
+        await settle(device)
+        assert device.hardware_id == "Canvas ADF9"
+        panel.info["name"] = "Shapes 1234"
+        device.update_config({"ip_address": MOVED_ADDRESS})
+        assert device.hardware_id is None
+        await settle(device)
+        assert device.hardware_id == "Shapes 1234"
+        await device.async_shutdown()
+
+
+@pytest.mark.parametrize("sync_mode", ["UDP", "TCP"])
+async def test_nanoleaf_is_known_again_after_a_wrong_address(sync_mode: str) -> None:
+    async with nanoleaf_panel(CaptureNanoleafSenders()) as panel:
+        panel.info["name"] = "Canvas ADF9"
+        device = nanoleaf_device(panel, [7])
+        device.update_config({"sync_mode": sync_mode})
+        device.activate()
+        await settle(device)
+        device.deactivate()  # so it asks nobody at the wrong one
+        device.update_config({"ip_address": "127.0.0.9"})
+        device.update_config({"ip_address": "127.0.0.1"})
+        assert device.hardware_id is None
+        device.activate()
+        await settle(device)
+        assert device.hardware_id == "Canvas ADF9"
+        await device.async_shutdown()
+
+
+async def test_nanoleaf_is_asked_again_when_its_host_name_leads_elsewhere() -> None:
+    resolved = [IPv4Address("127.0.0.1"), IPv4Address(MOVED_ADDRESS)]
+    async with nanoleaf_panel(CaptureNanoleafSenders()) as panel:
+        require_moved_address(panel)
+        panel.info["name"] = "Canvas ADF9"
+        device = nanoleaf_device(panel, [7], address="panels.test")
+        with patch("ledfx.devices.context.look_up", AsyncMock(side_effect=resolved)):
+            device.activate()
+            await settle(device)
+            assert device.hardware_id == "Canvas ADF9"
+            panel.info["name"] = "Shapes 1234"
+            await device.resolve_address()
+            await settle(device)
+        assert device.hardware_id == "Shapes 1234"
+        await device.async_shutdown()
+
+
+async def test_nanoleaf_that_does_not_say_who_it_is_gets_frames() -> None:
+    """An odd answer, as from one that is busy: it is asked again the next time."""
+    capture = CaptureNanoleafSenders()
+    async with nanoleaf_panel(capture) as panel:
+        info = dict(panel.info)
+        panel.info.clear()
+        device = nanoleaf_device(panel, [7])
+        device.activate()
+        await settle(device)
+        assert device.hardware_id is None
+        assert len(capture.senders) == 1
+        panel.info.update(info, name="Canvas ADF9")
+        device.deactivate()
+        await settle(device)
+        device.activate()
+        await settle(device)
+        assert device.hardware_id == "Canvas ADF9"
+        await device.async_shutdown()
+
+
+async def test_nanoleaf_without_a_name_is_asked_once() -> None:
+    async with nanoleaf_panel(CaptureNanoleafSenders()) as panel:
+        device = nanoleaf_device(panel, [7])
+        for _ in range(2):
+            device.activate()
+            await settle(device)
+            device.deactivate()
+            await settle(device)
+        asked = [request.path for request in panel.requests if request.method == "GET"]
+        assert asked == [f"/api/v1/{TOKEN}"]
+        await device.async_shutdown()
+
+
+async def test_nanoleaf_that_answers_too_late_names_nobody() -> None:
+    """The device can have another address by then."""
+    async with nanoleaf_panel(CaptureNanoleafSenders()) as panel:
+        panel.info["name"] = "Canvas ADF9"
+        device = nanoleaf_device(panel, [7])
+        question = (device.url(TOKEN), "127.0.0.1", IPv4Address("127.0.0.1"))
+        late = MagicMock(spec=OpenAttempt)
+        late.is_current.return_value = False
+        await device._ask_who_it_is(*question, late)
+        assert device.hardware_id is None
+        late.is_current.return_value = True
+        await device._ask_who_it_is(*question, late)
+        assert device.hardware_id == "Canvas ADF9"
         await device.async_shutdown()
 
 

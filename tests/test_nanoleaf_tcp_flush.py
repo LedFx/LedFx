@@ -281,7 +281,8 @@ async def test_a_frame_waiting_when_the_address_changes_is_not_sent(
     await panel.wait_for_frames(1)
     await asyncio.sleep(0.05)
     assert panel.frames == [anim_data(1)]
-    assert {request.host for request in panel.requests} == {f"127.0.0.1:{panel.port}"}
+    sent = [request for request in panel.requests if request.method == "PUT"]
+    assert {request.host for request in sent} == {f"127.0.0.1:{panel.port}"}
 
 
 @pytest.fixture

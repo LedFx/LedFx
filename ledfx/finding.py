@@ -156,36 +156,38 @@ def has_device(ledfx: "LedFxCore", type_id: str, seen: Seen) -> bool:
     return bool(devices_for(ledfx, type_id, seen.id)) or has_device_at(ledfx, seen)
 
 
-def moved_device(ledfx: "LedFxCore", type_id: str, seen: Seen) -> "Device | None":
-    """The device LedFx has for that very light, but at another address. The light may
-    still answer there too. None when LedFx has it twice: it can't tell which of them
-    moved."""
+def moved_devices(ledfx: "LedFxCore", type_id: str, seen: Seen) -> "list[Device]":
+    """The devices LedFx has for that very light, all at one other address. The light
+    may still answer there too. None of them when they have different addresses: LedFx
+    can't tell which of them moved."""
     if seen.address is None:
-        return None
-    match devices_for(ledfx, type_id, seen.id):
-        case [device] if not is_at(device, seen):
-            pass
-        case _:
-            return None
+        return []
+    devices = devices_for(ledfx, type_id, seen.id)
+    addresses = {getattr(device.config, "ip_address", None) for device in devices}
+    if len(addresses) != 1 or any(is_at(device, seen) for device in devices):
+        return []
     # Two lights can swap their addresses. Else what LedFx has there is this light,
     # added as another type.
     if any(
         is_at(other, seen) and _hardware_id_of(other) is None
         for other in ledfx.devices.values()
     ):
-        return None
-    return device
+        return []
+    return devices
 
 
 def learn_hardware_id(ledfx: "LedFxCore", type_id: str, seen: Seen) -> None:
     """For a type that doesn't say who it is when LedFx connects to it, only when
-    it is searched for: the device LedFx has at its address is this one. Not when
-    LedFx has it already, and it only got the address of another one."""
-    if seen.address is None or devices_for(ledfx, type_id, seen.id):
+    it is searched for: the device LedFx has at its address is this one, and so is
+    a second one there. Not when LedFx has it elsewhere, and it only got the address of
+    another one."""
+    if seen.address is None:
         return
-    device = ledfx.devices.registered_device_at(seen.address, IPv4Address(seen.address))
-    if device is not None and device.type == type_id and device.hardware_id is None:
-        device.store_hardware_id(seen.id)
+    if any(not is_at(device, seen) for device in devices_for(ledfx, type_id, seen.id)):
+        return
+    for device in ledfx.devices.devices_at(seen.address, IPv4Address(seen.address)):
+        if device.type == type_id and device.hardware_id is None:
+            device.store_hardware_id(seen.id)
 
 
 def has_device_at(ledfx: "LedFxCore", seen: Seen) -> bool:

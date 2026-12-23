@@ -422,6 +422,9 @@ class NanoleafDevice(NetworkedDevice[NanoleafOutput]):
         self._session: aiohttp.ClientSession | None = None
         # Watches the panel of the UDP output, while there is one; loop only.
         self._watch: SessionWatch | None = None
+        # Where it was asked for its name: the address in the settings, if that hasn't
+        # changed since, and what it resolved to.
+        self._asked_who_at: tuple[str, IPv4Address | None] | None = None
 
     def _http(self) -> aiohttp.ClientSession:
         """The session for requests to the panel, opened if there is none.
@@ -440,6 +443,8 @@ class NanoleafDevice(NetworkedDevice[NanoleafOutput]):
     @override
     def config_updated(self, config):
         super().config_updated(config)
+        if self._asked_who_at and self._asked_who_at[0] != self.config.ip_address:
+            self._asked_who_at = None
         if not self._output_changed():
             return
         if self.config.model is not None and not self._panel_ids():
@@ -473,6 +478,23 @@ class NanoleafDevice(NetworkedDevice[NanoleafOutput]):
             return
         check_nanoleaf_layout(self._udp_version(), panel_ids)
 
+    async def _ask_who_it_is(
+        self, url: str, address: str, destination: IPv4Address, attempt: OpenAttempt
+    ) -> None:
+        """Learn its name, when setup didn't at this address: somebody has changed
+        that since, or it didn't answer then."""
+        if self._asked_who_at == (address, destination):
+            return
+        try:
+            info = await self._get_reply(
+                url, SHORT_REQUEST_TIMEOUT_S, "info", INFO_REPLY
+            )
+        except ValueError:
+            return  # it can get frames all the same: ask again when it next connects
+        with self.device_lock:
+            if attempt.is_current():
+                self._remember_name(info, address, destination)
+
     @override
     async def _connect_to(
         self, destination: IPv4Address, attempt: OpenAttempt
@@ -483,6 +505,7 @@ class NanoleafDevice(NetworkedDevice[NanoleafOutput]):
             panel_ids = self._panel_ids()
             version = self._udp_version()
             udp_port = self.config.udp_port
+            address = self.config.ip_address
         if not panel_ids:
             raise OutputNotReady(
                 "setup has not read the panel layout yet",
@@ -490,6 +513,7 @@ class NanoleafDevice(NetworkedDevice[NanoleafOutput]):
             )
         session = self._http()
         if sync_mode == "TCP":
+            await self._ask_who_it_is(url, address, destination, attempt)
             output = NanoleafTcpOutput(
                 session, url, version, panel_ids, self._context.loop, attempt
             )
@@ -509,6 +533,7 @@ class NanoleafDevice(NetworkedDevice[NanoleafOutput]):
                 f"Nanoleaf rejected streaming activation: HTTP {reply.status}",
                 told=told,
             )
+        await self._ask_who_it_is(url, address, destination, attempt)
         stream_port = udp_port
         if version == 1:
             if reply.stream_port is None:
@@ -688,6 +713,19 @@ class NanoleafDevice(NetworkedDevice[NanoleafOutput]):
                 f"{self.name}: the address changed while fetching {what}; try again"
             )
 
+    def _remember_name(
+        self, info: NanoleafInfo, address: str, destination: IPv4Address | None
+    ) -> None:
+        """Which Nanoleaf it is, to know it at another address than this one."""
+        self._asked_who_at = (address, destination)
+        announced_name = info.get("name")
+        if (
+            isinstance(announced_name, str)
+            and announced_name
+            and announced_name != self.hardware_id
+        ):
+            self.store_hardware_id(announced_name)
+
     async def async_initialize(self):
         await super().async_initialize()
 
@@ -708,13 +746,7 @@ class NanoleafDevice(NetworkedDevice[NanoleafOutput]):
 
         _LOGGER.debug("nanoleaf config response: %s", nanoleaf_config)
 
-        announced_name = nanoleaf_config.get("name")
-        if (
-            isinstance(announced_name, str)
-            and announced_name
-            and announced_name != self.hardware_id
-        ):
-            self.store_hardware_id(announced_name)
+        self._remember_name(nanoleaf_config, target[0], self.destination)
 
         if "panelLayout" in nanoleaf_config:
             _LOGGER.info("parsing panel layout...")

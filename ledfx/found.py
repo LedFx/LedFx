@@ -27,7 +27,7 @@ from ledfx.finding import (
     devices_for,
     is_at,
     learn_hardware_id,
-    moved_device,
+    moved_devices,
 )
 from ledfx.loop_thread import assert_loop_thread, log_failure_of
 from ledfx.mdns import Hearer, card_of_each_address
@@ -243,12 +243,12 @@ class FoundList:
         return sorted(items, key=lambda item: (item.name.casefold(), item.key))
 
     def _moved_device(self, key: str, entry: _Entry) -> "Device | None":
-        """The device whose light got another address. LedFx knows that of a device
-        that is offline, and of one that it has looked for."""
-        device = moved_device(self._ledfx, entry.type, entry.seen)
-        if device is None or (device.online and key not in self._moved):
-            return None
-        return device
+        """The device whose light got another address, or the first of them. LedFx
+        knows that of a device that is offline, and of one that it has looked for."""
+        for device in moved_devices(self._ledfx, entry.type, entry.seen):
+            if not device.online or key in self._moved:
+                return device
+        return None
 
     def get_or_raise(self, key: str) -> Found:
         for item in self.items():
@@ -556,31 +556,33 @@ class FoundList:
             self._following = asyncio.create_task(self._look_again_and_follow())
             log_failure_of(self._following)
 
-    def _next_to_look_for(self) -> tuple[str, _Entry, "Device"] | None:
+    def _next_to_look_for(self) -> tuple[str, _Entry, "list[Device]"] | None:
         for key, entry in self._entries.items():
             if key not in self._looked_for:
-                device = moved_device(self._ledfx, entry.type, entry.seen)
-                if device is not None:
-                    return key, entry, device
+                devices = moved_devices(self._ledfx, entry.type, entry.seen)
+                if devices:
+                    return key, entry, devices
         return None
 
     async def _look_again_and_follow(self) -> None:
         """Whether LedFx shows the device as online doesn't count: it only sends to
         some lights, and doesn't notice that they are gone."""
         while (found := self._next_to_look_for()) is not None:
-            key, entry, device = found
+            key, entry, devices = found
             self._looked_for.add(key)
-            before = _stored_address(device)
-            address = await self._new_address(key, entry, device)
+            before = _stored_address(devices[0])  # and that of the others
+            address = await self._new_address(key, entry, devices[0])
             seen = replace(entry.seen, address=address, addresses=())
-            # Somebody may have changed or deleted the device meanwhile.
+            # Somebody may have changed or deleted a device meanwhile.
             if (
                 address
-                and _stored_address(device) == before
-                and moved_device(self._ledfx, entry.type, seen) is device
+                and _stored_address(devices[0]) == before
+                and moved_devices(self._ledfx, entry.type, seen) == devices
             ):
                 self._moved.add(key)
-                if self._may_follow(entry.type, device) and self._move(device, address):
+                if self._may_follow(entry.type, devices[0]) and self._move_all(
+                    devices, address
+                ):
                     self._moved.discard(key)
             else:
                 self._moved.discard(key)
@@ -741,6 +743,11 @@ class FoundList:
                 is device
             ):
                 learn_hardware_id(self._ledfx, entry.type, entry.seen)
+
+    def _move_all(self, devices: "list[Device]", address: str) -> bool:
+        """Whether LedFx uses the new address for each of them now."""
+        have_moved = [self._move(device, address) for device in devices]
+        return all(have_moved)
 
     def _move(self, device: "Device", address: str) -> bool:
         """Whether LedFx uses the new address now."""
