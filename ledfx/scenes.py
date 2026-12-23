@@ -404,7 +404,7 @@ class SceneManager:
                 # virtual has been deleted since scene was created
                 not_set[virtual_id] = Message(
                     "light_gone",
-                    "It does not exist any more",
+                    "This light does not exist any more.",
                 )
                 continue
             try:
@@ -419,8 +419,9 @@ class SceneManager:
                 )
             except Exception:
                 not_set[virtual_id] = Message(
-                    "light_not_set",
-                    "It failed; the log has the details",
+                    "light_effect_not_started",
+                    "LedFx could not start the effect of this light. The log has the"
+                    " details.",
                 )
                 _LOGGER.exception(
                     "Scene %s: failed to apply virtual %s",
@@ -465,7 +466,7 @@ class SceneManager:
                 raise Invalid(
                     Message(
                         "scene_entry_without_effect_type",
-                        "Its entry has no effect type",
+                        "The scene has no effect type for this light.",
                     )
                 )
             if not self._ledfx.effects.knows(effect_type):
@@ -478,7 +479,7 @@ class SceneManager:
                 raise Invalid(
                     Message(
                         "scene_entry_without_settings",
-                        "Its entry has neither settings nor a preset",
+                        "The scene has neither settings nor a preset for this light.",
                     )
                 )
             self._start(virtual_id, effect_type, effect_config, persist=persist)

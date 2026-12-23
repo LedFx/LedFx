@@ -25,7 +25,9 @@ import ledfx.assets
 import ledfx.images
 from ledfx.api.v2.core.problem import PROBLEM_PREFIX
 from ledfx.api.v2.models.images import Asset, CachedPicture, ImageCacheState
+from ledfx.errors import NotReady
 from ledfx.libraries.cache import ImageCache
+from ledfx.messages import Message
 from ledfx.utilities.gradient_extraction import PictureGradients
 from ledfx.utils import get_image_cache, init_image_cache
 from tests.api_v2.conftest import Client
@@ -825,7 +827,7 @@ async def test_a_src_that_names_no_picture(
     ):
         await expect_problem(v2_client, path, 422, "validation", src=src)
     detail = await expect_problem(v2_client, path, 404, "not-found", src=GONE)
-    assert detail == "A copy of 'https://images.example.com/gone.png' not found"
+    assert detail == "LedFx has no copy of 'https://images.example.com/gone.png'"
     assert "5ec2e7" not in caplog.text
 
 
@@ -1066,6 +1068,20 @@ async def test_a_refresh_that_the_cache_cannot_store_keeps_the_picture(
     assert response.status == 503, await response.text()
     thumbnail = await picture_of(v2_client, "/images/thumbnail", src=WEB)
     assert thumbnail.getpixel((0, 0)) == (0, 0, 255)
+
+
+async def test_a_picture_that_is_not_stored_is_told_without_its_login(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    url = "https://me:secret@pictures.test/a.png"
+    monkeypatch.setattr(ledfx.images, "image_from_url", MagicMock())
+    with pytest.raises(NotReady) as refused:
+        ledfx.images.find_or_download_picture("", url)
+    assert refused.value.message == Message(
+        "picture_not_stored",
+        "LedFx could not store {address}",
+        address="https://pictures.test/a.png",
+    )
 
 
 async def test_a_refresh_of_a_picture_over_the_caches_limit_says_so(

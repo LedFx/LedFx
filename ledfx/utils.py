@@ -1314,7 +1314,7 @@ def download_picture(
         _LOGGER.warning("HTTP error fetching %s: %s %s", shown, e.code, e.reason)
         raise NotReady(
             Message(
-                "picture_refused_by_server",
+                "picture_server_answered_error",
                 "The server answered {status} for {address}",
                 status=e.code,
                 address=shown,

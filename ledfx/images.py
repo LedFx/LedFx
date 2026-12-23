@@ -152,7 +152,9 @@ class Frames(NamedTuple):
     jpegs: list[str]  # in base64
 
 
-_DAMAGED = Sentence("picture_damaged", "LedFx can't read this picture: {picture}")
+_NOT_DECODED = Sentence(
+    "picture_not_decoded", "LedFx can't read this picture: {picture}"
+)
 
 # What Pillow raises for a file that is broken or no picture
 _BROKEN_PICTURE = (
@@ -200,7 +202,7 @@ def _saying_what_is_wrong(src: str) -> Iterator[None]:
     except _BROKEN_PICTURE as e:
         shown = url_for_log(src)
         _LOGGER.warning("Can't read %s: %s", shown, error_for_log(e))
-        raise Invalid(_DAMAGED(picture=shown)) from e
+        raise Invalid(_NOT_DECODED(picture=shown)) from e
 
 
 async def picture(ledfx: "LedFxCore", src: str) -> PictureFile:
@@ -253,7 +255,7 @@ async def gradients(ledfx: "LedFxCore", src: str) -> PictureGradients:
                 _gradients, ledfx.config_dir, src, path
             )
     if found["metadata"]["pattern"] == "fallback":  # it can't be decoded
-        raise Invalid(_DAMAGED(picture=url_for_log(src)))
+        raise Invalid(_NOT_DECODED(picture=url_for_log(src)))
     return found
 
 

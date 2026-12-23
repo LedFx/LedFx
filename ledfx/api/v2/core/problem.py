@@ -217,6 +217,14 @@ def _problem(
     )
 
 
+# What the web server refuses by itself, by HTTP status.
+_OF_THE_SERVER: dict[int, Told] = {
+    404: Message("api_path_unknown", "The API has nothing at this path."),
+    405: Message("request_method_not_allowed", "This path doesn't take this method."),
+    413: Message("request_too_large", "The request is too large."),
+}
+
+
 def problem_for(exc: BaseException, instance: str) -> Problem:
     """Any exception as a Problem."""
     if isinstance(exc, ProblemError):
@@ -254,7 +262,8 @@ def problem_for(exc: BaseException, instance: str) -> Problem:
         else:
             suffix = "malformed" if exc.status < 500 else "internal"
             title = HTTPStatus(exc.status).phrase
-        return _problem(exc.status, suffix, title, exc.reason, instance)
+        detail = _OF_THE_SERVER.get(exc.status, exc.reason)
+        return _problem(exc.status, suffix, title, detail, instance)
     internal = Message("internal_error", "Internal error")
     return _problem(500, "internal", _TITLES["internal"], internal, instance)
 

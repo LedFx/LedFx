@@ -169,14 +169,15 @@ class EffectRejected(Conflict):
 class _CannotRun(RuntimeError):
     """A virtual that can't be activated."""
 
-    def __init__(self, virtual: "Virtual", told: Message) -> None:
-        super().__init__(f"Virtual {virtual.id}: {told}")
+    def __init__(self, virtual: "Virtual", told: Message, of_v1: str) -> None:
+        super().__init__(f"Virtual {virtual.id}: {of_v1}")
         self.told = told
 
 
 _NO_SEGMENTS = Message(
-    "light_without_segments", "Cannot activate, no configured device segments"
+    "light_without_segments", "This light has no part on a device, so it can't run."
 )
+_NO_SEGMENTS_OF_V1 = "Cannot activate, no configured device segments"
 
 
 def _why_it_cannot_run(virtual: "Virtual", err: Exception) -> Told:
@@ -186,14 +187,16 @@ def _why_it_cannot_run(virtual: "Virtual", err: Exception) -> Told:
         return err.told
     _LOGGER.warning("Virtual %s can't run: %s", virtual.log_name, err)
     return Message(
-        "light_cannot_run", "LedFx can't run this light. The log has the details"
+        "light_cannot_run", "LedFx can't run this light. The log has the details."
     )
 
 
 def runs_nothing(virtual: "Virtual") -> Conflict:
     return Conflict(
         Message(
-            "light_without_effect", '"{light}" has no active effect', light=virtual.name
+            "light_without_effect",
+            '"{light}" has no active effect.',
+            light=virtual.name,
         ),
         with_ids=f"Virtual {virtual.id} has no active effect",
     )
@@ -202,7 +205,7 @@ def runs_nothing(virtual: "Virtual") -> Conflict:
 def _streamed_to(virtual: "Virtual") -> Conflict:
     return Conflict(
         Message(
-            "light_streamed_to", '"{light}" is being streamed to', light=virtual.name
+            "light_streamed_to", '"{light}" is being streamed to.', light=virtual.name
         ),
         with_ids=f"Virtual {virtual.id} is being streamed to",
     )
@@ -830,7 +833,7 @@ class Virtual:
                     self.log_name,
                 )
                 raise BadValue(
-                    _NO_SEGMENTS, v1_text=f"Virtual {self.id}: {_NO_SEGMENTS}"
+                    _NO_SEGMENTS, v1_text=f"Virtual {self.id}: {_NO_SEGMENTS_OF_V1}"
                 )
 
             if effect is not None:
@@ -1352,7 +1355,7 @@ class Virtual:
             raise BadValue(
                 Message(
                     "draft_without_segments",
-                    "Cannot show a draft, no configured device segments",
+                    "This light has no part on a device, so it can't show a draft.",
                 )
             )
         ran = self.runs
@@ -1600,7 +1603,8 @@ class Virtual:
 
     def _refuse_once_retired(self) -> None:
         if self._retired:
-            raise _CannotRun(self, Message("ledfx_is_stopping", "LedFx is stopping"))
+            stopping = Message("ledfx_is_stopping", "LedFx is stopping.")
+            raise _CannotRun(self, stopping, "LedFx is stopping")
 
     def activate(self):
         assert_loop_thread(self._ledfx.loop)
@@ -1610,7 +1614,7 @@ class Virtual:
                 "Virtual %s: cannot activate, no configured device segments",
                 self.log_name,
             )
-            raise _CannotRun(self, _NO_SEGMENTS)
+            raise _CannotRun(self, _NO_SEGMENTS, _NO_SEGMENTS_OF_V1)
         if not self._active_effect:
             _LOGGER.warning(
                 "Virtual %s: cannot activate, no configured effect", self.log_name
@@ -1619,8 +1623,9 @@ class Virtual:
                 self,
                 Message(
                     "light_without_stored_effect",
-                    "Cannot activate, no configured effect",
+                    "This light has no effect that it could run.",
                 ),
+                "Cannot activate, no configured effect",
             )
 
         if not self._active:
@@ -3489,10 +3494,10 @@ class VirtualManager:
                     _LOGGER.warning("Virtual %s %s", virtual.log_name, refused)
                     raise Conflict(
                         Message(
-                            "device_not_removable",
+                            "device_needed_by_light",
                             'The device cannot be removed: "{light}" does not work'
                             " with the segments it would have left. The log has the"
-                            " details",
+                            " details.",
                             light=virtual.name,
                         ),
                         with_ids=f"Device {device_id} cannot be removed: virtual "

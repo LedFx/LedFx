@@ -1086,7 +1086,7 @@ def test_the_text_of_a_foreign_error_goes_to_the_log_alone(
     with pytest.raises(EffectRejected) as refused:
         ledfx.virtuals.set_effect(BIRD, "rainbow", cfg({}))
     assert refused.value.detail == (
-        "LedFx can't run this light. The log has the details"
+        "LedFx can't run this light. The log has the details."
     )
     assert "no such library" in caplog.text
     assert "no such library" in str(refused.value)  # what v1 answers
@@ -1099,7 +1099,7 @@ def test_copy_effect_reaches_each_target(ledfx: MagicMock) -> None:
     stale = _effect(ledfx, "mirror")
     empty = VirtualIdStr("empty")
     not_set = ledfx.virtuals.copy_effect(BIRD, [MIRROR, empty, empty])
-    assert list(not_set) == ["empty"] and "segments" in str(not_set["empty"])
+    assert list(not_set) == ["empty"] and "no part on a device" in str(not_set["empty"])
     copied = _effect(ledfx, "mirror")
     assert copied is not stale
     assert (copied.type, copied.config.as_dict()["speed"]) == ("rainbow", 3.0)
