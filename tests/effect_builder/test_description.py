@@ -191,6 +191,19 @@ def test_all_problems_are_found_at_once() -> None:
     )
 
 
+def test_a_problem_has_the_key_and_the_values_of_its_sentence() -> None:
+    document = _document(
+        _node("a", "wavs"),
+        _node("b", "waves", params={"width": 99, "color": "clr_gone000000"}),
+    )
+    with pytest.raises(DescriptionRefused) as refused:
+        read_description(document)
+    told = {p.loc[-1]: (p.kind, dict(p.params)) for p in refused.value.problems}
+    assert told["type"] == ("node_type_unknown", {"type": "wavs"})
+    assert told["width"][0] == "less_than_equal"
+    assert told["width"][1].keys() == {"le"}
+
+
 def test_a_node_with_problems_can_still_be_named() -> None:
     document = _document(
         _node("a", params={"color": "nonsense"}),

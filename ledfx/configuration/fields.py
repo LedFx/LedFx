@@ -33,7 +33,8 @@ from ledfx.color import (
 from ledfx.errors import UnknownId, told_in
 from ledfx.fsutil import escape_half_an_emoji
 from ledfx.ids import IdKind, is_id
-from ledfx.messages import BadValue, Message, Told
+from ledfx.messages import BadValue, Message, Sentence, Told
+from ledfx.utilities.security_utils import url_for_log
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -447,16 +448,18 @@ def fps_validator(value: object) -> int:
     )
 
 
+IP_ADDRESS_NOT_VALID = Sentence(
+    "ip_address_not_valid", "'{address}' is not a valid IP address"
+)
+
+
 def validate_ipv4(value: str) -> str:
     try:
         return str(ipaddress.IPv4Address(value))
     except ipaddress.AddressValueError as err:
         raise BadValue(
-            Message(
-                "ipv4_address_not_valid",
-                "Invalid IPv4 address: {address}",
-                address=escape_half_an_emoji(value),
-            )
+            IP_ADDRESS_NOT_VALID(address=url_for_log(value)),
+            v1_text=f"Invalid IPv4 address: {escape_half_an_emoji(value)}",
         ) from err
 
 

@@ -22,7 +22,7 @@ def _is_ipv6(host: str) -> bool:
 
 
 _NO_CLIENT_NAME = Message(
-    "server_client_name_missing", "client_name must be a non-empty string"
+    "snapcast_client_name_missing", "client_name must be a non-empty string"
 )
 
 
@@ -34,24 +34,24 @@ def checked_host(host: str) -> str:
     if host.startswith("[") and host.endswith("]"):
         host = host[1:-1]
     if not host:
-        raise BadValue(Message("server_host_missing", "host must not be empty"))
+        raise BadValue(Message("snapcast_host_missing", "host must not be empty"))
     if "://" in host:
         raise BadValue(
             Message(
-                "server_host_is_url",
+                "snapcast_host_is_url",
                 "host must be a hostname or IP address, not a URL",
             )
         )
     if any(ch.isspace() for ch in host) or "\x00" in host or "/" in host:
         raise BadValue(
             Message(
-                "server_host_has_wrong_characters", "host contains invalid characters"
+                "snapcast_host_has_wrong_characters", "host contains invalid characters"
             )
         )
     if ":" in host and not _is_ipv6(host):
         raise BadValue(
             Message(
-                "server_host_has_port", "host must not contain a port; set it as port"
+                "snapcast_host_has_port", "host must not contain a port; set it as port"
             )
         )
     return host

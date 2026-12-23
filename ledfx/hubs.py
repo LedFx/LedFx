@@ -294,7 +294,7 @@ class HubManager:
             if self._is_at_place(hub, address):
                 raise InUse(
                     Message(
-                        "hub_address_taken",
+                        "openrgb_server_address_taken",
                         '"{name}" is at this address and port',
                         name=hub.name,
                     ),

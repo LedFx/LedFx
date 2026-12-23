@@ -123,7 +123,7 @@ def check_thresholds(on_threshold: int, off_threshold: int) -> None:
     if off_threshold >= on_threshold:
         raise BadValue(
             Message(
-                "threshold_off_not_below_on",
+                "dmx_off_threshold_too_high",
                 "off_threshold must be below on_threshold",
             )
         )

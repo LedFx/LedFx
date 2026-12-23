@@ -44,6 +44,7 @@ from ledfx.errors import (
     ensure_writable,
 )
 from ledfx.events import Resource
+from ledfx.messages import Message
 
 router = Router(tag="devices")
 _HUB_IN_BODY = ("body", "hub_id")
@@ -69,11 +70,19 @@ def _with_its_virtuals(ledfx: LedFxCore, device: DeviceObject) -> Device:
 def _hub_to_add_behind(ledfx: LedFxCore, body: DeviceCreate) -> HubEntry | None:
     if not settings_of_hub("device", body.type):
         if body.hub_id is not None:
-            raise Invalid("A device of this type is behind no hub", loc=_HUB_IN_BODY)
+            raise Invalid(
+                Message(
+                    "device_type_without_hub", "A device of this type is behind no hub"
+                ),
+                loc=_HUB_IN_BODY,
+            )
         return None
     if body.hub_id is None:
         raise Invalid(
-            "Name the bridge or server that the device is behind", loc=_HUB_IN_BODY
+            Message(
+                "hub_id_missing", "Name the bridge or server that the device is behind"
+            ),
+            loc=_HUB_IN_BODY,
         )
     for hub in ledfx.hubs.all():
         if (hub.id, hub.type) == (body.hub_id, body.type):
@@ -82,7 +91,14 @@ def _hub_to_add_behind(ledfx: LedFxCore, body: DeviceCreate) -> HubEntry | None:
 
 
 def _no_such_hub(body: DeviceCreate) -> Invalid:
-    return Invalid(f"LedFx has no such {body.type} hub", loc=_HUB_IN_BODY)
+    return Invalid(
+        Message(
+            "hub_id_unknown",
+            "No bridge or server for this type of device has the id '{id}'",
+            id=str(body.hub_id),
+        ),
+        loc=_HUB_IN_BODY,
+    )
 
 
 def _not_loaded(ledfx: LedFxCore, entry: DeviceEntry) -> Device:

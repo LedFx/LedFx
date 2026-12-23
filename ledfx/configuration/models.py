@@ -482,7 +482,7 @@ class MelbankConfig(LedFxModel):
         if lowest is not None and value <= lowest:
             raise BadValue(
                 Message(
-                    "highest_frequency_too_low",
+                    "melbank_highest_frequency_too_low",
                     "max_frequency must be above min_frequency ({lowest})",
                     lowest=lowest,
                 )
@@ -1014,6 +1014,11 @@ class PlaylistItem(LedFxModel):
     duration_ms: int | None = Field(None, ge=500, json_schema_extra=_UNSET)
 
 
+JITTER_MIN_ABOVE_MAX = Message(
+    "playlist_jitter_min_above_max", "factor_min must not be more than factor_max"
+)
+
+
 class Jitter(LedFxModel):
     model_config = ConfigDict(extra="allow")
 
@@ -1025,7 +1030,10 @@ class Jitter(LedFxModel):
     @model_validator(mode="after")
     def _bounds(self) -> "Jitter":
         if self.factor_max < self.factor_min:
-            raise ValueError("jitter.factor_max must be >= factor_min")
+            raise BadValue(
+                JITTER_MIN_ABOVE_MAX,
+                v1_text="jitter.factor_max must be >= factor_min",
+            )
         return self
 
 

@@ -515,7 +515,7 @@ def generate_title(id):
 GAP = "gap"
 
 
-START_AFTER_END = Message("range_start_after_end", "start must not be after end")
+START_AFTER_END = Message("pixel_range_start_after_end", "start must not be after end")
 
 
 def pixel_range_problem(
@@ -528,13 +528,13 @@ def pixel_range_problem(
         return "start", START_AFTER_END
     if start < 0 or start > last:
         return "start", Message(
-            "range_start_outside_device",
+            "pixel_range_start_outside_device",
             "start must be within the device's pixels 0..{last}",
             last=last,
         )
     if end > last:
         return "end", Message(
-            "range_end_outside_device",
+            "pixel_range_end_outside_device",
             "end must be within the device's pixels 0..{last}",
             last=last,
         )

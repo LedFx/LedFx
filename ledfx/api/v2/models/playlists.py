@@ -17,10 +17,10 @@ from ledfx.api.v2.core.partial import Patch
 from ledfx.api.v2.models.names import Name
 from ledfx.api.v2.models.plugins import MAX_TEXT
 from ledfx.configuration.fields import X_ENUM_SOURCE, JsonExtra, SceneIdStr
+from ledfx.configuration.models import JITTER_MIN_ABOVE_MAX, replace_model
 from ledfx.configuration.models import Playlist as StoredPlaylist
 from ledfx.configuration.models import PlaylistItem as StoredItem
 from ledfx.configuration.models import PlaylistTiming as StoredTiming
-from ledfx.configuration.models import replace_model
 from ledfx.errors import Invalid, UnknownId
 from ledfx.messages import Message
 
@@ -123,10 +123,7 @@ class PlaylistTimingPut(BaseModel):
         """This as it is stored, in place of before."""
         if self.jitter.factor_min > self.jitter.factor_max:
             raise Invalid(
-                Message(
-                    "jitter_min_above_max",
-                    "factor_min must not be more than factor_max",
-                ),
+                JITTER_MIN_ABOVE_MAX,
                 loc=("body", "timing", "jitter", "factor_min"),
             )
         timing = before or StoredTiming()

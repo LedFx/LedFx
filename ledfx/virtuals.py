@@ -3823,7 +3823,7 @@ class VirtualManager:
                 elif gap_pixels > MAX_GAP_PIXELS:
                     raise Invalid(
                         Message(
-                            "gaps_too_long",
+                            "light_gaps_too_long",
                             "a light's gaps take at most {most} pixels",
                             most=MAX_GAP_PIXELS,
                         ),

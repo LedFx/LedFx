@@ -25,6 +25,16 @@ from tests.test_utilities.boundary_scan import (
 # What a refusal is made with, for the rule's name.
 ERROR_BASES = frozenset({"LedFxError", "ProblemError"})
 _FUNCTIONS = (ast.FunctionDef, ast.AsyncFunctionDef)
+_VALIDATORS = frozenset(
+    {
+        "AfterValidator",
+        "BeforeValidator",
+        "PlainValidator",
+        "WrapValidator",
+        "field_validator",
+        "model_validator",
+    }
+)
 Function = ast.FunctionDef | ast.AsyncFunctionDef
 
 
@@ -86,7 +96,10 @@ class Index:
         self._functions: dict[str, _Takes] = {}
         self._classes: dict[str, _Takes] = {}
         self._bases: dict[str, list[str]] = {}
+        # The functions that check a field: what they refuse needs a key.
+        self.validators: set[str] = set()
         for tree in trees.values():
+            self._note_validators(tree)
             for node in ast.walk(tree):
                 if isinstance(node, ast.ClassDef):
                     self._add_class(node)
@@ -146,6 +159,18 @@ class Index:
 
     def of_function(self, name: str) -> _Takes | None:
         return self._functions.get(name)
+
+    def _note_validators(self, tree: ast.Module) -> None:
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Call) and last_name(node.func) in _VALIDATORS:
+                self.validators |= {
+                    name for argument in node.args if (name := last_name(argument))
+                }
+            elif isinstance(node, _FUNCTIONS) and any(
+                isinstance(d, ast.Call) and last_name(d.func) in _VALIDATORS
+                for d in node.decorator_list
+            ):
+                self.validators.add(node.name)
 
     def is_error(self, name: str) -> bool:
         return not ERROR_BASES.isdisjoint(self._line(name))
@@ -276,6 +301,16 @@ class _Finder(ast.NodeVisitor):
                             self._count(value, "reason")
             else:
                 self._count(node.value, "reason")
+        self.generic_visit(node)
+
+    @override
+    def visit_Raise(self, node: ast.Raise) -> None:
+        match self._scope.node, node.exc:
+            case (
+                ast.FunctionDef(name=name),
+                ast.Call(func=ast.Name(id="ValueError"), args=[text, *_]),
+            ) if name in self._index.validators:
+                self._count(text, "field")
         self.generic_visit(node)
 
     def _is_told_target(self, target: ast.expr) -> bool:

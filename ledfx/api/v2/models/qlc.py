@@ -95,11 +95,13 @@ class WidgetValue(BaseModel):
     @model_validator(mode="after")
     def _one_meaning(self) -> Self:
         if self.action is None and self.value is None:
-            raise BadValue(Message("widget_value_missing", "Send a value or an action"))
+            raise BadValue(
+                Message("qlc_widget_value_missing", "Send a value or an action")
+            )
         if self.action is not None and self.value is not None:
             raise BadValue(
                 Message(
-                    "widget_value_and_action", "Send a value or an action, not both"
+                    "qlc_widget_value_and_action", "Send a value or an action, not both"
                 )
             )
         return self
@@ -109,7 +111,7 @@ def _each_widget_once(values: list[WidgetValue]) -> list[WidgetValue]:
     widget_ids = [value.widget_id for value in values]
     if len(set(widget_ids)) != len(widget_ids):
         raise BadValue(
-            Message("widget_listed_twice", "A widget can have only one value")
+            Message("qlc_widget_listed_twice", "A widget can have only one value")
         )
     return values
 

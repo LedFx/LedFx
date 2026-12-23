@@ -291,7 +291,7 @@ _COMPARISONS = frozenset({"<", "<=", ">", ">="})
 # What to write in place of a character that other languages have there.
 _HINTS = {
     "^": Message(
-        "formula_wrong_power_sign",
+        "formula_with_caret",
         "'^' can't be used in a formula: write a power as **",
     ),
     "=": Message(

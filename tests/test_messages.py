@@ -223,6 +223,19 @@ class Named(Conflict):
         ("raise Conflict(err.told)", {}),
         ('raise Named("Sofa")', {}),
         ('raise ValueError("No")', {}),
+        # a function that checks a field
+        (
+            'def even(x):\n    raise ValueError(f"{x}")\nEven = AfterValidator(even)',
+            {"field": 1},
+        ),
+        (
+            '@field_validator("a")\ndef even(cls, x):\n    raise ValueError("No")',
+            {"field": 1},
+        ),
+        (
+            "def even(x):\n    raise BadValue(ODD)\nEven = AfterValidator(even)",
+            {},
+        ),
         # what a function takes or returns by its annotation
         ('def lost(told: Told): ...\nlost("No")', {"reason": 1}),
         ('def lost(a, *, told: Told | None): ...\nlost("a", told="No")', {"reason": 1}),

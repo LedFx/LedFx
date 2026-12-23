@@ -425,9 +425,12 @@ async def test_the_time_goes_on_through_a_change(core: MagicMock) -> None:
     assert draft.effect._memory.seconds >= 12.0
 
 
-@pytest.mark.parametrize("error", [NodeFailed("a"), TooHeavy("a")])
+@pytest.mark.parametrize(
+    ("error", "key"),
+    [(NodeFailed("a"), "node_not_drawn"), (TooHeavy("a"), "effect_too_slow")],
+)
 async def test_what_the_light_can_not_draw_is_refused(
-    core: MagicMock, monkeypatch: pytest.MonkeyPatch, error: Exception
+    core: MagicMock, monkeypatch: pytest.MonkeyPatch, error: Exception, key: str
 ) -> None:
     draft = await _start(core)
     _refuse(monkeypatch, error)
@@ -438,6 +441,8 @@ async def test_what_the_light_can_not_draw_is_refused(
         with pytest.raises(Invalid) as refused:
             await sent
         assert refused.value.loc == ("body", "definition", "nodes", 0)
+        assert refused.value.message is not None
+        assert refused.value.message.key == key
     assert _next_color(_light(core)) == RED
     assert draft.revision == 1
     assert core.drafts.all() == [draft]

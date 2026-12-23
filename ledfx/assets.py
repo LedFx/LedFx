@@ -650,7 +650,7 @@ def _check_new_name(relative_path: str) -> None:
         if name not in (".", "..") and _OTHER_NAME_ON_WINDOWS.fullmatch(name):
             raise Invalid(
                 Message(
-                    "picture_name_not_for_windows",
+                    "picture_name_reserved_by_windows",
                     "This name is not allowed, for it means something else to Windows:"
                     " {name}",
                     name=name,

@@ -145,7 +145,7 @@ class E131Device(AddressLookupDevice[ConnectionlessOutput[E131Output]]):
             RequiredWhen(
                 "transmission",
                 "unicast",
-                Message("unicast_address_missing", "unicast needs an ip_address"),
+                Message("e131_address_missing", "unicast needs an ip_address"),
             ),
         ] = Field(
             None, description="Hostname or IP address of the device (unicast only)"
@@ -296,7 +296,7 @@ def check_unicast_address(address: Host) -> None:
 
 def not_unicast_message(address: Host | IPv4Address) -> Message:
     return Message(
-        "address_is_multicast",
+        "e131_address_is_multicast",
         '{address} is not a unicast address: set transmission "multicast" '
         "to send each universe to its sACN multicast group",
         address=str(address),
@@ -327,7 +327,9 @@ def channel_layout(config: E131Device.Config) -> ChannelLayout:
     except ValueError as err:
         # The settings' own limits leave only this one.
         raise RefusedConfig(
-            Message("universes_out_of_range", "layout exceeds E1.31 universe range"),
+            Message(
+                "e131_universes_out_of_range", "layout exceeds E1.31 universe range"
+            ),
             with_ids=str(err),
         ) from err
 

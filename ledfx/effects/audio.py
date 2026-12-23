@@ -2048,7 +2048,7 @@ def known_tempo_method(name: str) -> str:
     page does not offer. A ValueError otherwise."""
     try:
         aubio.tempo(name, FFT_SIZE, MIC_RATE // 60, MIC_RATE)
-    except RuntimeError:
+    except (RuntimeError, ValueError):  # a ValueError for a NUL character
         offered = ", ".join(TEMPO_METHODS)
         raise BadValue(
             Message(

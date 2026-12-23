@@ -16,9 +16,10 @@ from typing import Annotated
 
 from pydantic import AfterValidator, BeforeValidator
 
-from ledfx.configuration.fields import X_V2, JsonExtra
+from ledfx.configuration.fields import IP_ADDRESS_NOT_VALID, X_V2, JsonExtra
 from ledfx.devices.output_supervisor import OutputNotReady
 from ledfx.messages import BadValue, Message
+from ledfx.utilities.security_utils import url_for_log
 
 # Seconds a lookup may take before the device counts as not ready.
 LOOKUP_TIMEOUT_S = 3.0
@@ -44,7 +45,8 @@ def normalise_host(text: str) -> str:
                 "address_is_ipv6",
                 "'{address}' is an IPv6 address: LedFx sends to IPv4 addresses only",
                 address=text,
-            )
+            ),
+            v1_text=f"{text!r} is an IPv6 address: LedFx sends to IPv4 addresses only",
         )
     name = text.removesuffix(".").lower()
     labels = name.split(".")
@@ -55,18 +57,15 @@ def normalise_host(text: str) -> str:
             Message(
                 "address_not_valid",
                 "'{address}' is not an IP address or a host name",
-                address=text,
+                address=url_for_log(text),
             ),
             v1_text=f"{text!r} is not an IP address or a host name",
         )
     if labels[-1].isdigit():
         # All digits at the end: a malformed IP address, not a name.
         raise BadValue(
-            Message(
-                "ip_address_not_valid",
-                "'{address}' is not a valid IP address",
-                address=text,
-            )
+            IP_ADDRESS_NOT_VALID(address=text),
+            v1_text=f"{text!r} is not a valid IP address",
         )
     return name
 

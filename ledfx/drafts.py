@@ -420,7 +420,7 @@ class Drafts:
             change = SavedChange(saved_effects.create(name, draft.description))
         else:
             raise Invalid(
-                Message("new_effect_name_missing", "A new effect needs a name"),
+                Message("effect_name_missing", "An effect needs a name"),
                 loc=("body", "name"),
             )
         if draft.virtual_id is not None:

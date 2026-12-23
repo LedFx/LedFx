@@ -2333,7 +2333,7 @@ class DeviceManager(RegistryLoader[Device]):
                 )
                 raise RefusedConfig(
                     Message(
-                        "device_address_not_found",
+                        "device_address_not_resolved",
                         "Could not resolve {address}",
                         address=device_ip,
                     ),

@@ -386,7 +386,7 @@ class VenueManager:
             return pads[pad_index]
         raise Invalid(
             Message(
-                "pad_not_there",
+                "pad_not_found",
                 '"{name}" has no pad with this number. Number of its pads: {count}',
                 name=venue.name,
                 count=len(pads),
@@ -439,7 +439,7 @@ def _check_pad_count(color_pads: VenueColorPads) -> None:
     if len(color_pads.pads) != n_cells:
         raise Invalid(
             Message(
-                "pads_wrong_number",
+                "pads_count_wrong",
                 "{rows} x {columns} cells need {needed} pads, not {sent}",
                 rows=color_pads.rows,
                 columns=color_pads.cols,

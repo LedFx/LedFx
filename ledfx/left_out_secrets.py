@@ -390,7 +390,7 @@ def secrets_to_send_again(
     if reason is None:
         return {}
     return {
-        name: reason(secret=name.replace("_", " "))
+        name: reason(secret=name)
         for name in sorted(secret_fields(type(stored)))
         if name not in changes and _is_set(settings, name)
     }

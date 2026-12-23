@@ -234,15 +234,18 @@ class FieldError:
     params: Mapping[str, MessageValue]
 
 
+# What pydantic calls error is an exception, or the text of one.
+_NOT_FOR_CLIENTS = ("error", "class_name")
+
+
 def field_error(problem: "ErrorDetails") -> FieldError:
     told = told_by(problem)
     if isinstance(told, Message):
         return FieldError(told, told.key, told.values)
-    # Not what pydantic calls error: that is an exception, or the text of one.
     values = {
         name: _message_value(value)
         for name, value in problem.get("ctx", {}).items()
-        if name != "error"
+        if name not in _NOT_FOR_CLIENTS
     }
     return FieldError(told, problem["type"], values)
 

@@ -6,14 +6,21 @@ import logging
 import pickle
 from collections.abc import Callable
 from pathlib import Path
+from unittest.mock import MagicMock
 
 import pytest
 from aiohttp import web
 from aiohttp.test_utils import make_mocked_request
+from pydantic import BaseModel, TypeAdapter, ValidationError
 
 from ledfx.api import RestEndpoint
+from ledfx.configuration.fields import IPv4
 from ledfx.configuration.models import LedFxConfig
 from ledfx.configuration.store import ConfigStore
+from ledfx.devices import _available_com_port, e131
+from ledfx.devices.e131 import E131Device, channel_layout
+from ledfx.effects.audio import known_tempo_method
+from ledfx.effects.rainbow import RainbowEffect
 from ledfx.errors import (
     AddressInUse,
     Conflict,
@@ -21,11 +28,15 @@ from ledfx.errors import (
     Invalid,
     LedFxError,
     NotFound,
+    RefusedConfig,
+    RefusedSetting,
     SafeMode,
     Unavailable,
     UnknownId,
     ensure_writable,
+    field_error,
 )
+from ledfx.messages import BadValue, Message
 from ledfx.names import NAME_IN_BODY, NameInUse
 from tests.test_utilities.fake_ledfx import fake_ledfx
 
@@ -198,3 +209,79 @@ async def test_v1_logs_server_side_domain_errors_but_not_client_ones(
     assert status == 200
     assert [r.levelno for r in caplog.records] == [logging.ERROR]
     assert "disk on fire" in caplog.text
+
+
+# ---- v1's text beside a sentence with a key
+
+
+def test_a_serial_port_is_refused_with_v1s_old_text() -> None:
+    with pytest.raises(BadValue) as refused:
+        _available_com_port("it's")
+    assert refused.value.told == Message(
+        "serial_port_not_available",
+        "'{port}' is not an available serial port",
+        port="it's",
+    )
+    assert str(refused.value) == '"it\'s" is not an available serial port'
+
+
+def test_an_ipv4_address_is_refused_with_v1s_old_text() -> None:
+    with pytest.raises(ValidationError) as refused:
+        TypeAdapter(IPv4).validate_python("me:secret@10.0.0")
+    [problem] = refused.value.errors()
+    assert problem["msg"] == "Value error, Invalid IPv4 address: me:secret@10.0.0"
+    said = field_error(problem)
+    assert (said.type, said.params) == (
+        "ip_address_not_valid",
+        {"address": "<...>10.0.0"},
+    )
+
+
+def test_universes_out_of_range_keep_the_librarys_text_for_v1(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    refuse = MagicMock(side_effect=ValueError("the library's words"))
+    monkeypatch.setattr(e131, "ChannelLayout", refuse)
+    config = E131Device.Config(name="New", ip_address="192.0.2.9")
+    with pytest.raises(RefusedConfig) as refused:
+        channel_layout(config)
+    assert refused.value.message is not None
+    assert refused.value.message.key == "e131_universes_out_of_range"
+    assert refused.value.detail == "layout exceeds E1.31 universe range"
+    assert str(refused.value) == "the library's words"
+
+
+def test_a_refused_setting_of_an_effect_keeps_pydantics_text_for_v1() -> None:
+    with pytest.raises(ValidationError) as invalid:
+        RainbowEffect.config_model()(background_color="zzz")
+    refused = RefusedSetting(invalid.value.errors()[0])
+    assert (refused.detail, str(refused)) == (
+        "Invalid color: zzz",
+        "Value error, Invalid color: zzz",
+    )
+
+
+# ---- what a field's error has of pydantic's own
+
+
+def test_the_name_of_a_class_is_no_param() -> None:
+    class Inner(BaseModel):
+        a: int
+
+    class Outer(BaseModel):
+        inner: Inner
+
+    with pytest.raises(ValidationError) as refused:
+        Outer.model_validate({"inner": 1})
+    [problem] = refused.value.errors()
+    assert "class_name" in problem.get("ctx", {})
+    assert (field_error(problem).type, field_error(problem).params) == (
+        "model_type",
+        {},
+    )
+
+
+@pytest.mark.parametrize("name", ["no-such-method", "a\0b"])
+def test_an_unknown_tempo_method_says_which_there_are(name: str) -> None:
+    with pytest.raises(BadValue, match="Use default, beatnn"):
+        known_tempo_method(name)

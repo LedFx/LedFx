@@ -77,7 +77,7 @@ def _check_filters(
         if chosen.name not in choices:
             raise Invalid(
                 Message(
-                    "event_filter_unknown",
+                    "qlc_event_filter_unknown",
                     "{event} has no filter {filter}",
                     event=event_type,
                     filter=chosen.name,
@@ -87,7 +87,7 @@ def _check_filters(
         if chosen.value not in choices[chosen.name]:
             raise Invalid(
                 Message(
-                    "event_filter_value_unknown",
+                    "qlc_event_filter_value_unknown",
                     "{filter} can't be {value}",
                     filter=chosen.name,
                     value=chosen.value,
@@ -113,7 +113,7 @@ async def _check_actions(qlc: QLC, values: list[WidgetValue]) -> None:
         if value.action not in possible:
             if possible:
                 refusal = Message(
-                    "widget_action_not_possible",
+                    "qlc_widget_action_not_possible",
                     "Widget {widget} can't do {action}. It takes: {actions}",
                     widget=value.widget_id,
                     action=value.action,
@@ -121,7 +121,7 @@ async def _check_actions(qlc: QLC, values: list[WidgetValue]) -> None:
                 )
             else:
                 refusal = Message(
-                    "widget_takes_a_value",
+                    "qlc_widget_takes_a_value",
                     "Widget {widget} takes a value, not {action}",
                     widget=value.widget_id,
                     action=value.action,

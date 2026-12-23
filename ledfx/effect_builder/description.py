@@ -211,8 +211,12 @@ class _Reader:
         if node.type == "picture":
             self._picture_count += 1
             if self._picture_count > MAX_PICTURES:
-                message = f"An effect can have {MAX_PICTURES} pictures at most"
-                self._note((*at, "type"), message, "too_many_pictures")
+                message = Message(
+                    "too_many_pictures",
+                    "An effect can have {most} pictures at most",
+                    most=MAX_PICTURES,
+                )
+                self._note((*at, "type"), message)
         self._read_parts(node, node_type, at)
 
     def _remember_id_of(self, value: object, index: int) -> None:

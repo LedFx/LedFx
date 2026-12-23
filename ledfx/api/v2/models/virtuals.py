@@ -534,7 +534,7 @@ class ApplyConfig(BaseModel):
         if all(getattr(self, name) is None for name in _GLOBAL_SETTINGS):
             raise BadValue(
                 Message(
-                    "light_settings_missing",
+                    "effect_settings_missing",
                     "Give at least one of {settings}",
                     settings=", ".join(_GLOBAL_SETTINGS),
                 )

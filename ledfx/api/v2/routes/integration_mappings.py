@@ -54,7 +54,7 @@ def _check_lights(
         case TriggerMappingBody(venue_id=None, pad_index=int()):
             # v1 stores one, which does nothing.
             raise Invalid(
-                Message("pad_without_pads_id", "A pad needs a venue_id"),
+                Message("pads_id_missing", "A pad needs a venue_id"),
                 loc=("body", "pad_index"),
             )
         case TriggerMappingBody(venue_id=str(venue_id), pad_index=int(pad_index)):

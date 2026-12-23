@@ -37,7 +37,7 @@ class ClientLog:
         line = line[:MAX_LINE_LENGTH]
         if not line:
             raise Invalid(
-                Message("log_text_not_ascii", "Text must contain ASCII characters.")
+                Message("log_text_not_printable", "Text must contain ASCII characters.")
             )
         now = time.monotonic()
         self._last_line_at = {
