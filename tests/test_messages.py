@@ -46,7 +46,13 @@ from tests.test_utilities.sentence_scan import (
 ALLOWLIST = Path(__file__).with_name("plain_sentences_allowlist.txt")
 KEY = re.compile(r"[a-z][a-z0-9]*(_[a-z0-9]+)+")
 # LedFx's own words for things that people know by another name.
-NOT_IN_A_KEY = {"virtual": "light", "venue": "pads", "asset": "picture"}
+NOT_IN_A_KEY = {
+    "asset": "picture",
+    "draft": "an effect that is being tried out",
+    "venue": "pads",
+    "virtual": "light",
+}
+_OUR_WORDS = NOT_IN_A_KEY.keys() | {f"{word}s" for word in NOT_IN_A_KEY}
 
 NOT_ACTIVE = Message("light_not_active", '"{name}" is not active', name="Sofa")
 
@@ -230,6 +236,17 @@ def test_the_values_are_those_in_the_sentence():
             wrong[keyed.where] = "only {name}, without a format"
         elif keyed.values is not None and keyed.values != names:
             wrong[keyed.where] = f"{sorted(names)} in it, {sorted(keyed.values)} given"
+    assert not wrong
+
+
+def test_a_sentence_says_what_people_say():
+    """No word of LedFx's own, such as "draft". The one exception names two fields."""
+    wrong = {
+        keyed.where: said
+        for keyed in _all_keyed()
+        if keyed.key != "scene_lights_sent_twice"
+        and (said := set(re.findall("[a-z_]+", keyed.english.lower())) & _OUR_WORDS)
+    }
     assert not wrong
 
 

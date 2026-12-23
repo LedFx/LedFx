@@ -49,7 +49,7 @@ def _no_folder_above(src: str) -> str:
         raise BadValue(
             Message(
                 "picture_path_names_folder_above",
-                "'..' is not allowed in a path in the assets",
+                "The path of a picture can't have '..' in it",
             )
         )
     return src

@@ -1352,12 +1352,7 @@ class Virtual:
         assert_loop_thread(self._ledfx.loop)
         self._refuse_once_retired()
         if not self._devices:
-            raise BadValue(
-                Message(
-                    "draft_without_segments",
-                    "This light has no part on a device, so it can't show a draft.",
-                )
-            )
+            raise BadValue(_NO_SEGMENTS)
         ran = self.runs
         with self.lock:
             # A transition counts the frames of the effect: it would stand still.

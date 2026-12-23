@@ -412,8 +412,8 @@ class Drafts:
         if not draft.is_drawn_as_it_is:
             raise Conflict(
                 Message(
-                    "draft_not_drawable",
-                    "This effect can't be drawn as it is. Change it first",
+                    "tried_out_effect_not_drawable",
+                    "This effect can't be drawn as it is. Change it first.",
                 )
             )
         saved_effects = self._ledfx.saved_effects
@@ -578,8 +578,9 @@ class Drafts:
         if len(self._drafts) >= MAX_DRAFTS:
             raise Conflict(
                 Message(
-                    "too_many_drafts",
-                    "There can be {most} drafts at most",
+                    "too_many_effects_tried_out",
+                    "{most} effects are being tried out already. Close one of them"
+                    " first.",
                     most=MAX_DRAFTS,
                 )
             )

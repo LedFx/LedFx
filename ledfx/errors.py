@@ -77,7 +77,9 @@ _NOT_FOUND = {
         "builtin_picture_not_found", "Built-in picture '{id}' not found"
     ),
     "Device": Sentence("device_not_found", "Device '{id}' not found"),
-    "Draft": Sentence("draft_not_found", "Draft '{id}' not found"),
+    "Draft": Sentence(
+        "tried_out_effect_not_found", "No effect '{id}' is being tried out"
+    ),
     "Effect": Sentence("effect_not_found", "Effect '{id}' not found"),
     "Effect type": Sentence("effect_type_not_found", "Effect type '{id}' not found"),
     "Found device": Sentence("found_device_not_found", "Found device '{id}' not found"),
