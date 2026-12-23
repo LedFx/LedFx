@@ -140,6 +140,7 @@
       "frequency"
     ],
     "category": "2D",
+    "category_name": "2D",
     "uses_melbank_range": true,
     "uses_rows": false,
     "advanced": [
@@ -292,6 +293,7 @@
       "frequency"
     ],
     "category": "2D",
+    "category_name": "2D",
     "uses_melbank_range": true,
     "uses_rows": false,
     "advanced": [
@@ -490,6 +492,7 @@
       "line"
     ],
     "category": "BPM",
+    "category_name": "BPM",
     "uses_melbank_range": false,
     "uses_rows": false,
     "advanced": [
@@ -659,6 +662,7 @@
       "kick"
     ],
     "category": "Classic",
+    "category_name": "Classic",
     "uses_melbank_range": false,
     "uses_rows": false,
     "advanced": [
@@ -893,6 +897,7 @@
       "heartbeat"
     ],
     "category": "Matrix",
+    "category_name": "Matrix",
     "uses_melbank_range": false,
     "uses_rows": true,
     "advanced": [
@@ -1062,6 +1067,7 @@
       "combine"
     ],
     "category": "Matrix",
+    "category_name": "Matrix",
     "uses_melbank_range": false,
     "uses_rows": true,
     "advanced": [
@@ -1217,6 +1223,7 @@
       "ambient"
     ],
     "category": "Atmospheric",
+    "category_name": "Atmospheric",
     "uses_melbank_range": false,
     "uses_rows": false,
     "advanced": [
@@ -1357,6 +1364,7 @@
       "frequency"
     ],
     "category": "2D",
+    "category_name": "2D",
     "uses_melbank_range": true,
     "uses_rows": false,
     "advanced": [
@@ -1535,6 +1543,7 @@
       "capture"
     ],
     "category": "Matrix",
+    "category_name": "Matrix",
     "uses_melbank_range": false,
     "uses_rows": true,
     "advanced": [
@@ -1670,6 +1679,7 @@
       "tone"
     ],
     "category": "Classic",
+    "category_name": "Classic",
     "uses_melbank_range": false,
     "uses_rows": false,
     "advanced": [
@@ -1901,6 +1911,7 @@
       "radar"
     ],
     "category": "Matrix",
+    "category_name": "Matrix",
     "uses_melbank_range": false,
     "uses_rows": true,
     "advanced": [
@@ -2094,6 +2105,7 @@
       "ambient"
     ],
     "category": "Atmospheric",
+    "category_name": "Atmospheric",
     "uses_melbank_range": false,
     "uses_rows": false,
     "advanced": [
@@ -2333,6 +2345,7 @@
       "hacker"
     ],
     "category": "Matrix",
+    "category_name": "Matrix",
     "uses_melbank_range": false,
     "uses_rows": true,
     "advanced": [
@@ -2465,6 +2478,7 @@
       "explosion"
     ],
     "category": "Classic",
+    "category_name": "Classic",
     "uses_melbank_range": false,
     "uses_rows": false,
     "advanced": [
@@ -2602,6 +2616,7 @@
       "bar"
     ],
     "category": "Classic",
+    "category_name": "Classic",
     "uses_melbank_range": true,
     "uses_rows": false,
     "advanced": [
@@ -2753,6 +2768,7 @@
       "glow"
     ],
     "category": "Atmospheric",
+    "category_name": "Atmospheric",
     "uses_melbank_range": false,
     "uses_rows": false,
     "advanced": [
@@ -2905,6 +2921,7 @@
       "pitch"
     ],
     "category": "2D",
+    "category_name": "2D",
     "uses_melbank_range": true,
     "uses_rows": false,
     "advanced": [
@@ -3188,6 +3205,7 @@
       "circle"
     ],
     "category": "Matrix",
+    "category_name": "Matrix",
     "uses_melbank_range": true,
     "uses_rows": true,
     "advanced": [
@@ -3347,6 +3365,7 @@
       "transition"
     ],
     "category": "Non-Reactive",
+    "category_name": "Non-Reactive",
     "uses_melbank_range": false,
     "uses_rows": false,
     "advanced": [
@@ -3523,6 +3542,7 @@
       "solid"
     ],
     "category": "Simple",
+    "category_name": "Simple",
     "uses_melbank_range": false,
     "uses_rows": false,
     "advanced": [
@@ -3700,6 +3720,7 @@
       "cozy"
     ],
     "category": "Atmospheric",
+    "category_name": "Atmospheric",
     "uses_melbank_range": false,
     "uses_rows": false,
     "advanced": [
@@ -3889,6 +3910,7 @@
       "candle"
     ],
     "category": "Matrix",
+    "category_name": "Matrix",
     "uses_melbank_range": false,
     "uses_rows": true,
     "advanced": [
@@ -4035,6 +4057,7 @@
       "web"
     ],
     "category": "Matrix",
+    "category_name": "Matrix",
     "uses_melbank_range": false,
     "uses_rows": true,
     "advanced": [
@@ -4236,6 +4259,7 @@
       "pixels"
     ],
     "category": "Matrix",
+    "category_name": "Matrix",
     "uses_melbank_range": false,
     "uses_rows": true,
     "advanced": [
@@ -4419,6 +4443,7 @@
       "clip"
     ],
     "category": "Matrix",
+    "category_name": "Matrix",
     "uses_melbank_range": false,
     "uses_rows": true,
     "advanced": [
@@ -4594,6 +4619,7 @@
       "pattern"
     ],
     "category": "Atmospheric",
+    "category_name": "Atmospheric",
     "uses_melbank_range": false,
     "uses_rows": false,
     "advanced": [
@@ -4759,6 +4785,7 @@
       "mood"
     ],
     "category": "Non-Reactive",
+    "category_name": "Non-Reactive",
     "uses_melbank_range": false,
     "uses_rows": false,
     "advanced": [
@@ -4906,6 +4933,7 @@
       "solid"
     ],
     "category": "Simple",
+    "category_name": "Simple",
     "uses_melbank_range": false,
     "uses_rows": false,
     "advanced": [
@@ -5111,6 +5139,7 @@
       "jpg"
     ],
     "category": "Matrix",
+    "category_name": "Matrix",
     "uses_melbank_range": false,
     "uses_rows": true,
     "advanced": [
@@ -5371,6 +5400,7 @@
       "loop"
     ],
     "category": "Matrix",
+    "category_name": "Matrix",
     "uses_melbank_range": false,
     "uses_rows": true,
     "advanced": [
@@ -5550,6 +5580,7 @@
       "liquid"
     ],
     "category": "Atmospheric",
+    "category_name": "Atmospheric",
     "uses_melbank_range": false,
     "uses_rows": false,
     "advanced": [
@@ -5695,6 +5726,7 @@
       "brightness"
     ],
     "category": "Classic",
+    "category_name": "Classic",
     "uses_melbank_range": false,
     "uses_rows": false,
     "advanced": [
@@ -5849,6 +5881,7 @@
       "ambient"
     ],
     "category": "Atmospheric",
+    "category_name": "Atmospheric",
     "uses_melbank_range": false,
     "uses_rows": false,
     "advanced": [
@@ -6003,6 +6036,7 @@
       "ambient"
     ],
     "category": "Atmospheric",
+    "category_name": "Atmospheric",
     "uses_melbank_range": false,
     "uses_rows": false,
     "advanced": [
@@ -6214,6 +6248,7 @@
       "lava"
     ],
     "category": "Atmospheric",
+    "category_name": "Atmospheric",
     "uses_melbank_range": true,
     "uses_rows": false,
     "advanced": [
@@ -6353,6 +6388,7 @@
       "diagnostic"
     ],
     "category": "Diagnostic",
+    "category_name": "Diagnostic",
     "uses_melbank_range": false,
     "uses_rows": false,
     "advanced": [
@@ -6516,6 +6552,7 @@
       "rhythm"
     ],
     "category": "BPM",
+    "category_name": "BPM",
     "uses_melbank_range": false,
     "uses_rows": false,
     "advanced": [
@@ -6740,6 +6777,7 @@
       "perlin"
     ],
     "category": "Matrix",
+    "category_name": "Matrix",
     "uses_melbank_range": false,
     "uses_rows": true,
     "advanced": [
@@ -7098,6 +7136,7 @@
       "text"
     ],
     "category": "Diagnostic",
+    "category_name": "Diagnostic",
     "uses_melbank_range": false,
     "uses_rows": true,
     "advanced": [
@@ -7278,6 +7317,7 @@
       "singing"
     ],
     "category": "Classic",
+    "category_name": "Classic",
     "uses_melbank_range": true,
     "uses_rows": false,
     "advanced": [
@@ -7415,6 +7455,7 @@
       "chase"
     ],
     "category": "Diagnostic",
+    "category_name": "Diagnostic",
     "uses_melbank_range": false,
     "uses_rows": false,
     "advanced": [
@@ -7644,6 +7685,7 @@
       "retro"
     ],
     "category": "Matrix",
+    "category_name": "Matrix",
     "uses_melbank_range": false,
     "uses_rows": true,
     "advanced": [
@@ -7885,6 +7927,7 @@
       "retro"
     ],
     "category": "Matrix",
+    "category_name": "Matrix",
     "uses_melbank_range": false,
     "uses_rows": true,
     "advanced": [
@@ -8055,6 +8098,7 @@
       "drums"
     ],
     "category": "Classic",
+    "category_name": "Classic",
     "uses_melbank_range": true,
     "uses_rows": false,
     "advanced": [
@@ -8273,6 +8317,7 @@
       "kaleidoscope"
     ],
     "category": "Matrix",
+    "category_name": "Matrix",
     "uses_melbank_range": false,
     "uses_rows": true,
     "advanced": [
@@ -8445,6 +8490,7 @@
       "drums"
     ],
     "category": "Classic",
+    "category_name": "Classic",
     "uses_melbank_range": true,
     "uses_rows": false,
     "advanced": [
@@ -8553,6 +8599,7 @@
       "cycle"
     ],
     "category": "Non-Reactive",
+    "category_name": "Non-Reactive",
     "uses_melbank_range": false,
     "uses_rows": false,
     "advanced": [
@@ -8683,6 +8730,7 @@
       "camera"
     ],
     "category": "Non-Reactive",
+    "category_name": "Non-Reactive",
     "uses_melbank_range": false,
     "uses_rows": false,
     "advanced": [
@@ -8895,6 +8943,7 @@
       "drums"
     ],
     "category": "Classic",
+    "category_name": "Classic",
     "uses_melbank_range": false,
     "uses_rows": false,
     "advanced": [
@@ -9129,6 +9178,7 @@
       "cylon"
     ],
     "category": "Classic",
+    "category_name": "Classic",
     "uses_melbank_range": false,
     "uses_rows": false,
     "advanced": [
@@ -9363,6 +9413,7 @@
       "sparkle"
     ],
     "category": "Classic",
+    "category_name": "Classic",
     "uses_melbank_range": false,
     "uses_rows": false,
     "advanced": [
@@ -9592,6 +9643,7 @@
       "race"
     ],
     "category": "Classic",
+    "category_name": "Classic",
     "uses_melbank_range": true,
     "uses_rows": false,
     "advanced": [
@@ -9736,6 +9788,7 @@
       "stream"
     ],
     "category": "Classic",
+    "category_name": "Classic",
     "uses_melbank_range": true,
     "uses_rows": false,
     "advanced": [
@@ -9872,6 +9925,7 @@
       "stream"
     ],
     "category": "Classic",
+    "category_name": "Classic",
     "uses_melbank_range": true,
     "uses_rows": false,
     "advanced": [
@@ -10003,6 +10057,7 @@
       "lamp"
     ],
     "category": "Non-Reactive",
+    "category_name": "Non-Reactive",
     "uses_melbank_range": false,
     "uses_rows": false,
     "advanced": [
@@ -10216,6 +10271,7 @@
       "ambient"
     ],
     "category": "Matrix",
+    "category_name": "Matrix",
     "uses_melbank_range": false,
     "uses_rows": true,
     "advanced": [
@@ -10443,6 +10499,7 @@
       "psychedelic"
     ],
     "category": "Matrix",
+    "category_name": "Matrix",
     "uses_melbank_range": false,
     "uses_rows": true,
     "advanced": [
@@ -10560,6 +10617,7 @@
       "pitch"
     ],
     "category": "Classic",
+    "category_name": "Classic",
     "uses_melbank_range": true,
     "uses_rows": false,
     "advanced": [
@@ -10750,6 +10808,7 @@
       "disco"
     ],
     "category": "Classic",
+    "category_name": "Classic",
     "uses_melbank_range": false,
     "uses_rows": false,
     "advanced": [
@@ -10934,6 +10993,7 @@
       "rave"
     ],
     "category": "BPM",
+    "category_name": "BPM",
     "uses_melbank_range": false,
     "uses_rows": false,
     "advanced": [
@@ -11246,6 +11306,7 @@
       "sign"
     ],
     "category": "Matrix",
+    "category_name": "Matrix",
     "uses_melbank_range": false,
     "uses_rows": true,
     "advanced": [
@@ -11450,6 +11511,7 @@
       "sparkle"
     ],
     "category": "Atmospheric",
+    "category_name": "Atmospheric",
     "uses_melbank_range": false,
     "uses_rows": false,
     "advanced": [
@@ -11594,6 +11656,7 @@
       "microphone"
     ],
     "category": "Diagnostic",
+    "category_name": "Diagnostic",
     "uses_melbank_range": false,
     "uses_rows": false,
     "advanced": [
@@ -11783,6 +11846,7 @@
       "drops"
     ],
     "category": "Atmospheric",
+    "category_name": "Atmospheric",
     "uses_melbank_range": true,
     "uses_rows": false,
     "advanced": [
@@ -11993,6 +12057,7 @@
       "frequency"
     ],
     "category": "Matrix",
+    "category_name": "Matrix",
     "uses_melbank_range": true,
     "uses_rows": true,
     "advanced": [
@@ -12138,6 +12203,7 @@
       "pitch"
     ],
     "category": "Classic",
+    "category_name": "Classic",
     "uses_melbank_range": true,
     "uses_rows": false,
     "advanced": [

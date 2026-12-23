@@ -550,6 +550,27 @@ def test_an_extension_s_words_stay_and_what_it_inherits_is_translated(
     assert said.json_schema["properties"]["brightness"]["title"] == "[Brightness]"
 
 
+def test_each_group_of_effects_has_one_name(
+    made_up: MakeLanguage,
+) -> None:
+    """Also with a saved effect or one of an extension in it."""
+    say = _bracketed(made_up)
+    saved = _saved(RECIPES[0].definition)
+    effects = [s for s in (*_built_in(), saved) if isinstance(s, EffectSchema)]
+    of_extension = effects[0].model_copy().from_origin(Origin(is_ledfx=False))
+    for effect in (*effects, of_extension):
+        said = with_texts(effect, say)
+        assert isinstance(said, EffectSchema)
+        assert said.category == effect.category == effect.category_name
+        assert said.category_name == f"[{effect.category}]"
+    party = of_extension.model_copy(
+        update={"category": "Party", "category_name": "Party"}
+    )
+    said = with_texts(party, say)
+    assert isinstance(said, EffectSchema)
+    assert said.category_name == "Party"
+
+
 @pytest.mark.parametrize("recipe", RECIPES, ids=lambda recipe: recipe.id)
 def test_a_label_that_is_the_title_of_the_setting_stays_too(
     made_up: MakeLanguage, recipe: Recipe

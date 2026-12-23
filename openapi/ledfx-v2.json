@@ -22039,7 +22039,13 @@
             "type": "array"
           },
           "category": {
+            "description": "The group it is in, in English, whatever language was asked for: group by this",
             "title": "Category",
+            "type": "string"
+          },
+          "category_name": {
+            "description": "What people call that group",
+            "title": "Category name",
             "type": "string"
           },
           "hidden": {
@@ -22106,6 +22112,7 @@
           "summary",
           "search_words",
           "category",
+          "category_name",
           "uses_melbank_range",
           "uses_rows",
           "advanced",

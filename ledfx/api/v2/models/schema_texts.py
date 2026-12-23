@@ -27,10 +27,18 @@ def with_texts(schema: SettingsSchema, say: Say) -> SettingsSchema:
     of effects, devices, integrations and servers are the same in every language."""
     of_type = f"{schema.kind}_{schema.type}"
     texts = [*_OWN_TEXTS, *(["name"] if schema.kind == "now_playing" else [])]
-    form = {"json_schema": _form_with_texts(schema, of_type, say)}
+    form: dict[str, object] = {"json_schema": _form_with_texts(schema, of_type, say)}
+    if schema.kind == "effect":
+        form["category_name"] = category_name(schema.category, say)
     if not schema.origin.is_ledfx:
         return schema.model_copy(update=form)
     return schema.model_copy(update={**_own_texts(schema, of_type, texts, say), **form})
+
+
+def category_name(category: str, say: Say) -> str:
+    """Also for an extension's effect in one of LedFx's groups, so that each group has
+    one name. A group that only an extension has stays as it is."""
+    return say((_key("category", category),), category)
 
 
 def _form_with_texts(

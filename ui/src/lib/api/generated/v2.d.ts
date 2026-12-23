@@ -16726,8 +16726,16 @@ export interface components {
              * @description Settings to show only on request. Ignore a name the effect doesn't have.
              */
             advanced: string[];
-            /** Category */
+            /**
+             * Category
+             * @description The group it is in, in English, whatever language was asked for: group by this
+             */
             category: string;
+            /**
+             * Category name
+             * @description What people call that group
+             */
+            category_name: string;
             /**
              * Hidden
              * @description Settings not to show, even when advanced names them too. Ignore a name the effect doesn't have.

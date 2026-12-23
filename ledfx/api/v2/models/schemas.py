@@ -399,7 +399,11 @@ class EffectSchema(_SettingsSchema):
         description="Other words that people may search for, in English. None of "
         "them is in the name or the summary, so search those too."
     )
-    category: str
+    category: str = Field(
+        description="The group it is in, in English, whatever language was asked for: "
+        "group by this"
+    )
+    category_name: str = Field(description="What people call that group")
     uses_melbank_range: bool = Field(
         description="Whether the virtual's frequency_min and frequency_max matter."
     )
@@ -446,6 +450,7 @@ class EffectSchema(_SettingsSchema):
             summary=effect.SUMMARY,
             search_words=list(effect.SEARCH_WORDS),
             category=effect.CATEGORY,
+            category_name=effect.CATEGORY,
             uses_melbank_range=effect.USES_MELBANK_RANGE,
             uses_rows=effect.USES_ROWS,
             advanced=[*effect.ADVANCED_KEYS, *_advanced(effect.config_model())],

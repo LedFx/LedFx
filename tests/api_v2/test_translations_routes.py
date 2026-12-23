@@ -26,6 +26,7 @@ GERMAN = {
     "light_not_found": "Kein Licht '{id}'",
     "color_name_red": "Rot",
     "schemas_speed_title": "Tempo",
+    "schemas_category_non_reactive": "Ohne Musik",
     "schemas_effect_rainbow_summary": "Alle Farben",
     "schemas_node_noise_help": "Wolken",
     "schemas_recipe_bass_wave_help": "Eine Welle",
@@ -117,6 +118,8 @@ async def test_the_settings_are_in_the_language_asked_for(v2_client: Client) -> 
     assert _title_of_speed(rainbow) == "Tempo"
     assert rainbow["summary"] == "Alle Farben"
     assert rainbow["name"] == "Rainbow"
+    assert rainbow["category"] == "Non-Reactive"
+    assert rainbow["category_name"] == "Ohne Musik"
     for path in ("/api/v2/schemas", "/api/v2/schemas/effect"):
         listed = await (await v2_client.get(path, params={"language": "de"})).json()
         assert rainbow in listed

@@ -503,6 +503,7 @@ async def test_an_effect_says_what_its_form_shows(v2_client: Client) -> None:
         "and follows the music only as they do.",
         "search_words": ["mask", "overlay", "layers", "combine"],
         "category": "Matrix",
+        "category_name": "Matrix",
         "uses_melbank_range": False,
         "uses_rows": True,
         "advanced": ["diag"],

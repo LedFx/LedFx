@@ -55,8 +55,8 @@ or `reason`.
   `/effect-nodes` and `/effect-recipes`. A text without a translation is in English, and
   all of them are if LedFx doesn't have the language. `de-AT` gets `de`, and `pt`
   gets `pt-BR` if that is the only Portuguese. The header
-  `Content-Language` says which one came. A `category` of effects is always in English,
-  to group by.
+  `Content-Language` says which one came. An effect's `category` is always in
+  English, to group by, and `category_name` is the text to show for it.
 
 ## Using v2
 
