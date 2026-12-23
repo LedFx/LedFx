@@ -343,6 +343,14 @@ async def test_deleting_one_in_use_says_where(v2_client: Client) -> None:
     assert problem["detail"] == 'The effect "Mine" is used by "dj bird"'
 
 
+async def test_a_dials_label_stays_as_it_was_typed(v2_client: Client) -> None:
+    """Glow Level is also what LedFx would make of glow_level."""
+    dial = {"id": "glow_level", "node": "a", "param": "speed", "label": "Glow Level"}
+    saved = await _save(v2_client, definition={**_waves(), "dials": [dial]})
+    listed = await (await v2_client.get(f"{SCHEMAS}/{saved['id']}")).json()
+    assert listed["schema"]["properties"]["glow_level"]["title"] == "Glow Level"
+
+
 async def test_presets_follow_a_change_of_the_dials(v2_client: Client) -> None:
     effect_id = (await _save(v2_client))["id"]
     presets = f"/api/v2/effects/{effect_id}/presets"

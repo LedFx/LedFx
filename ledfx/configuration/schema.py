@@ -6,7 +6,8 @@ from functools import cache
 from typing import Literal
 
 from pydantic import BaseModel, TypeAdapter
-from pydantic.json_schema import JsonSchemaValue
+from pydantic.json_schema import GenerateJsonSchema, JsonSchemaValue
+from typing_extensions import override
 
 from ledfx.configuration.fields import (
     BACKEND_ONLY_KEYS,
@@ -29,7 +30,7 @@ from ledfx.configuration.models import (
     VirtualConfig,
     WledPreferences,
 )
-from ledfx.utils import RegistryObject, generate_title, plain_title
+from ledfx.utils import MadeTitle, RegistryObject, generate_title, plain_title
 
 _LOGGER = logging.getLogger(__name__)
 DRAFT = "https://json-schema.org/draft/2020-12/schema"
@@ -130,8 +131,16 @@ def _with_v1_descriptions(node: object) -> object:
     return node
 
 
+class MarksMadeTitles(GenerateJsonSchema):
+    """For v2's own models, whose titles pydantic makes. LedFxModel marks its own."""
+
+    @override
+    def get_title_from_name(self, name: str) -> str:
+        return MadeTitle(super().get_title_from_name(name))
+
+
 def _with_plain_title(name: str, setting: object) -> object:
-    if isinstance(setting, dict) and setting.get("title") == generate_title(name):
+    if isinstance(setting, dict) and isinstance(setting.get("title"), MadeTitle):
         return {**setting, "title": plain_title(name)}
     return setting
 

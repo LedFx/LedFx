@@ -1,6 +1,5 @@
 """Build the OpenAPI 3.2 document for /api/v2 from the bound route table."""
 
-import json
 import re
 from collections.abc import Sequence
 from http import HTTPStatus
@@ -30,6 +29,7 @@ _PROBLEM_REF = "#/components/schemas/Problem"
 _PLACEHOLDER = re.compile(r"{([^}/]+)}")
 _MUTATING = frozenset({"POST", "PUT", "PATCH", "DELETE"})
 _NO_CONTENT = frozenset({204, 304})  # RFC 9110: these statuses never carry content
+_DEFS_PREFIX = "#/$defs/"
 _REF_PREFIX = "#/components/schemas/"
 
 
@@ -186,7 +186,7 @@ def _add_partial(
     (an enum, say, or the -Input half of a model pydantic split); only changed
     defs, and defs that refer to one, get a Partial copy.
     """
-    raw = json.loads(json.dumps(partial_schema(model)).replace("#/$defs/", _REF_PREFIX))
+    raw: JsonSchemaValue = as_dict(_with_component_refs(partial_schema(model)))
     defs: dict[str, JsonSchemaValue] = raw.pop("$defs", {})
     root_name = model.__name__
     if set(raw) == {"$ref"}:  # a recursive model: the root is one of the defs
@@ -221,6 +221,17 @@ def _add_partial(
                 f"component name {name + 'Partial'!r} is used by two different schemas"
             )
     return {"$ref": COMPONENT_REF.format(model=f"{root_name}Partial")}
+
+
+def _with_component_refs(node: object) -> object:
+    """node, whose refs name components in place of $defs."""
+    if isinstance(node, dict):
+        return {key: _with_component_refs(value) for key, value in node.items()}
+    if isinstance(node, list):
+        return [_with_component_refs(value) for value in node]
+    if isinstance(node, str) and node.startswith(_DEFS_PREFIX):
+        return _REF_PREFIX + node.removeprefix(_DEFS_PREFIX)
+    return node
 
 
 def _with_refs(schema: JsonSchemaValue, renamed: dict[str, str]) -> JsonSchemaValue:

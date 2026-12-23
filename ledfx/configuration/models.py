@@ -63,7 +63,7 @@ from ledfx.snapcast.config import (
     checked_client_name,
     checked_host,
 )
-from ledfx.utils import generate_title
+from ledfx.utils import MadeTitle, generate_title
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -73,7 +73,7 @@ _RO: JsonDict = {X_READONLY: True}
 
 
 def _field_title(name: str, _info: FieldInfo | ComputedFieldInfo) -> str:
-    return generate_title(name)
+    return MadeTitle(generate_title(name))
 
 
 def _is_none(value: object) -> bool:

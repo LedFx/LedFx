@@ -510,6 +510,11 @@ def generate_title(id):
     return re.sub("[^a-zA-Z0-9]", " ", id).title()
 
 
+class MadeTitle(str):
+    """A title that was made from a setting's name, as nobody wrote one. v2 shows
+    plain_title in its place."""
+
+
 # How a word of a setting's name is written in its title, where that isn't as it is.
 _WORDS_IN_TITLES = {
     "addr": "address",
