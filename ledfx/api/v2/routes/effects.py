@@ -1,4 +1,4 @@
-"""v2: the effects that people build and save."""
+"""v2: the effects, built-in ones and those that people build and save."""
 
 import asyncio
 import json
@@ -10,7 +10,9 @@ from ledfx.api.v2.core.problem import ProblemDetailError, validation_problem
 from ledfx.api.v2.core.router import Router
 from ledfx.api.v2.models.effect_node_types import EffectNodeTypes, effect_node_types
 from ledfx.api.v2.models.effects import (
+    AnyEffect,
     AnySavedEffect,
+    BuiltinEffect,
     ChangedEffect,
     DefinitionToCheck,
     EffectBody,
@@ -19,7 +21,7 @@ from ledfx.api.v2.models.effects import (
     shown_change,
     shown_saved,
 )
-from ledfx.api.v2.models.ids import SavedEffectIdParam
+from ledfx.api.v2.models.plugins import TypeId
 from ledfx.api.v2.models.schema_texts import (
     node_types_with_texts,
     recipe_with_texts,
@@ -36,6 +38,7 @@ from ledfx.effect_builder.description import (
 from ledfx.effect_builder.recipes import RECIPES
 from ledfx.errors import Invalid, ensure_writable
 from ledfx.messages import Message
+from ledfx.saved_effects import NOT_CHANGEABLE
 from ledfx.translations import ENGLISH, TRANSLATIONS
 
 router = Router(tag="effects")
@@ -72,16 +75,22 @@ def checked(definition: Mapping[str, object]) -> Description:
 
 
 @router.get("/effects")
-async def list_effects(ledfx: LedFxDep) -> list[AnySavedEffect]:
-    """List the effects that people built and saved.
+async def list_effects(ledfx: LedFxDep) -> list[AnyEffect]:
+    """List the effects.
 
-    Each is an effect type too: its id works wherever a type does, and its dials
-    are its settings (GET /schemas/effect/{effect_id}).
+    First those that come with LedFx, then the ones that people built and saved. The
+    id of each works wherever a type of effect does. GET /schemas/effect/{effect_id}
+    has its settings, which are the dials of a saved one, and says of a built-in one
+    what it shows.
     """
     entries = ledfx.saved_effects.entries()
     used = {src for entry in entries for src in entry.pictures}
     missing = await ledfx.pictures.missing(used)
-    return [shown_saved(entry, missing) for entry in entries]
+    built_in = sorted(ledfx.effects.classes().items())
+    return [
+        *(BuiltinEffect.of(type_id, effect) for type_id, effect in built_in),
+        *(shown_saved(entry, missing) for entry in entries),
+    ]
 
 
 @router.get("/effect-node-types", localised=True)
@@ -133,15 +142,21 @@ async def validate_effect(body: DefinitionToCheck) -> None:
 
 
 @router.get("/effects/{effect_id}")
-async def get_effect(effect_id: SavedEffectIdParam, ledfx: LedFxDep) -> AnySavedEffect:
-    """Get a saved effect. Its definition is as it was sent."""
+async def get_effect(effect_id: TypeId, ledfx: LedFxDep) -> AnyEffect:
+    """Get an effect.
+
+    The definition of a saved one is as it was sent. A built-in one has none.
+    """
+    built_in = ledfx.effects.classes().get(effect_id)
+    if built_in is not None:
+        return BuiltinEffect.of(effect_id, built_in)
     entry = ledfx.saved_effects.get_or_raise(effect_id)
     return shown_saved(entry, await ledfx.pictures.missing(entry.pictures))
 
 
 @router.get("/effects/{effect_id}/usage")
-async def get_effect_usage(effect_id: SavedEffectIdParam, ledfx: LedFxDep) -> Usage:
-    """Get what uses a saved effect, before it is changed or deleted.
+async def get_effect_usage(effect_id: TypeId, ledfx: LedFxDep) -> Usage:
+    """Get what uses an effect, for a saved one before it is changed or deleted.
 
     A change reaches all of it. While a virtual or a scene uses the effect, it can't
     be deleted. Its presets are deleted with it.
@@ -151,7 +166,7 @@ async def get_effect_usage(effect_id: SavedEffectIdParam, ledfx: LedFxDep) -> Us
 
 @router.put("/effects/{effect_id}")
 async def replace_effect(
-    effect_id: SavedEffectIdParam, body: EffectBody, ledfx: LedFxDep
+    effect_id: TypeId, body: EffectBody, ledfx: LedFxDep
 ) -> ChangedEffect | UnavailableEffect:
     """Change a saved effect, on every light and in every scene at once.
 
@@ -161,11 +176,12 @@ async def replace_effect(
     new range, LedFx mends the stored settings of virtuals, scenes and presets in
     the same step, and adjusted names them.
 
-    Refused as when saving. A definition that stays as it is stored is not checked
-    again, so an effect that is not available can be renamed.
+    Refused as when saving, and 409 for a built-in effect. A definition that stays as
+    it is stored is not checked again, so an effect that is not available can be
+    renamed.
     """
     ensure_writable(ledfx)  # safe mode answers before a 404 or a 422
-    stored = ledfx.saved_effects.get_or_raise(effect_id)
+    stored = ledfx.saved_effects.own_or_raise(effect_id, NOT_CHANGEABLE)
     is_new = body.definition != stored.document
     change = ledfx.saved_effects.update(
         effect_id,
@@ -176,9 +192,10 @@ async def replace_effect(
 
 
 @router.delete("/effects/{effect_id}", status=204)
-async def delete_effect(effect_id: SavedEffectIdParam, ledfx: LedFxDep) -> None:
+async def delete_effect(effect_id: TypeId, ledfx: LedFxDep) -> None:
     """Delete a saved effect, with its presets.
 
-    409 while a light or a scene uses it. The answer says which.
+    409 for a built-in one, and while a light or a scene uses it. The answer says
+    which.
     """
     ledfx.saved_effects.delete(effect_id)

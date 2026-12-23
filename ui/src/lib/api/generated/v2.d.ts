@@ -824,9 +824,11 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List the effects that people built and saved.
-         * @description Each is an effect type too: its id works wherever a type does, and its dials
-         *     are its settings (GET /schemas/effect/{effect_id}).
+         * List the effects.
+         * @description First those that come with LedFx, then the ones that people built and saved. The
+         *     id of each works wherever a type of effect does. GET /schemas/effect/{effect_id}
+         *     has its settings, which are the dials of a saved one, and says of a built-in one
+         *     what it shows.
          */
         get: operations["list_effects"];
         put?: never;
@@ -868,7 +870,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get a saved effect. Its definition is as it was sent. */
+        /**
+         * Get an effect.
+         * @description The definition of a saved one is as it was sent. A built-in one has none.
+         */
         get: operations["get_effect"];
         /**
          * Change a saved effect, on every light and in every scene at once.
@@ -878,14 +883,16 @@ export interface paths {
          *     new range, LedFx mends the stored settings of virtuals, scenes and presets in
          *     the same step, and adjusted names them.
          *
-         *     Refused as when saving. A definition that stays as it is stored is not checked
-         *     again, so an effect that is not available can be renamed.
+         *     Refused as when saving, and 409 for a built-in effect. A definition that stays as
+         *     it is stored is not checked again, so an effect that is not available can be
+         *     renamed.
          */
         put: operations["replace_effect"];
         post?: never;
         /**
          * Delete a saved effect, with its presets.
-         * @description 409 while a light or a scene uses it. The answer says which.
+         * @description 409 for a built-in one, and while a light or a scene uses it. The answer says
+         *     which.
          */
         delete: operations["delete_effect"];
         options?: never;
@@ -958,7 +965,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Get what uses a saved effect, before it is changed or deleted.
+         * Get what uses an effect, for a saved one before it is changed or deleted.
          * @description A change reaches all of it. While a virtual or a scene uses the effect, it can't
          *     be deleted. Its presets are deleted with it.
          */
@@ -3671,6 +3678,29 @@ export interface components {
             used_by_another_app: boolean | null;
         };
         /**
+         * BuiltinEffect
+         * @description An effect that comes with LedFx. It can't change, and has no definition.
+         */
+        BuiltinEffect: {
+            /**
+             * Available
+             * @constant
+             */
+            available: true;
+            /**
+             * Builtin
+             * @constant
+             */
+            builtin: true;
+            /**
+             * ID
+             * @description Its effect type, for lights, scenes and presets
+             */
+            id: string;
+            /** Name */
+            name: string;
+        };
+        /**
          * ByFormula
          * @description A number that a formula works out, as in "0.5 + bass * wave(t)".
          */
@@ -3744,6 +3774,12 @@ export interface components {
              * @constant
              */
             available: true;
+            /**
+             * Builtin
+             * @description Somebody built it
+             * @constant
+             */
+            builtin: false;
             /**
              * Definition
              * @description As it was sent
@@ -20952,6 +20988,12 @@ export interface components {
              */
             available: true;
             /**
+             * Builtin
+             * @description Somebody built it
+             * @constant
+             */
+            builtin: false;
+            /**
              * Definition
              * @description As it was sent
              */
@@ -22053,6 +22095,12 @@ export interface components {
              * @constant
              */
             available: false;
+            /**
+             * Builtin
+             * @description Somebody built it
+             * @constant
+             */
+            builtin: false;
             /**
              * Definition
              * @description As it was stored
@@ -25705,7 +25753,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": (components["schemas"]["SavedEffect"] | components["schemas"]["UnavailableEffect"])[];
+                    "application/json": (components["schemas"]["BuiltinEffect"] | components["schemas"]["SavedEffect"] | components["schemas"]["UnavailableEffect"])[];
                 };
             };
             /** @description Forbidden */
@@ -25917,7 +25965,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SavedEffect"] | components["schemas"]["UnavailableEffect"];
+                    "application/json": components["schemas"]["BuiltinEffect"] | components["schemas"]["SavedEffect"] | components["schemas"]["UnavailableEffect"];
                 };
             };
             /** @description Forbidden */

@@ -1,8 +1,9 @@
 import { expect, lights, read, SHELF, test } from './fixtures/ledfx';
 import type { APIRequestContext, Page } from '@playwright/test';
 
-const saved = (request: APIRequestContext): Promise<{ id: string; name: string }[]> =>
-	read(request, '/api/v2/effects');
+type Effect = { id: string; name: string; builtin: boolean };
+const saved = async (request: APIRequestContext) =>
+	((await read(request, '/api/v2/effects')) as Effect[]).filter(({ builtin }) => !builtin);
 const shelf = async (request: APIRequestContext) =>
 	(await lights(request)).find(({ id }) => id === SHELF)!;
 const recipe = (page: Page, name: string) =>

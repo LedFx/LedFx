@@ -50,6 +50,12 @@ if TYPE_CHECKING:
 _LOGGER = logging.getLogger(__name__)
 
 _IN_USE = Sentence("effect_in_use", 'The effect "{name}" is used by {users}')
+NOT_CHANGEABLE = Sentence(
+    "builtin_effect_not_changeable", "Cannot change built-in effect: {name}"
+)
+_NOT_DELETABLE = Sentence(
+    "builtin_effect_not_deletable", "Cannot delete built-in effect: {name}"
+)
 
 # In Home Assistant it leads from the presets of an effect back to the effects.
 _BACK = "back"
@@ -126,6 +132,13 @@ class SavedEffects:
         pictures = picture_srcs(saved_type.DESCRIPTION) if saved_type else frozenset()
         return SavedEntry(effect_id, stored.name, stored.definition, problems, pictures)
 
+    def own_or_raise(self, effect_id: str, refusal: Sentence) -> SavedEntry:
+        """A saved effect. Raises Conflict with refusal for a built-in one."""
+        built_in = self._ledfx.effects.classes().get(effect_id)
+        if built_in is not None:
+            raise Conflict(refusal(name=built_in.NAME))
+        return self.get_or_raise(effect_id)
+
     def using(self, palette_id: str) -> dict[str, str]:
         """The names, by id, of the saved effects that draw a colour or gradient
         whatever their settings are."""
@@ -146,10 +159,12 @@ class SavedEffects:
         }
 
     def usage(self, effect_id: str) -> UsedBy:
-        """What uses a saved effect: the lights that run it or will, the scenes that
-        start it, and its presets. NotFound for an unknown id."""
+        """What uses an effect, a built-in one too: the lights that run it or will,
+        the scenes that start it, and the user's presets of it. NotFound for an
+        unknown id."""
         assert_loop_thread(self._ledfx.loop)
-        self.get_or_raise(effect_id)
+        if effect_id not in self._ledfx.effects.classes():
+            self.get_or_raise(effect_id)
         presets = self._ledfx.config.user_presets.get(effect_id, {})
         return UsedBy(
             virtuals=self._ledfx.virtuals.using_type(effect_id),
@@ -203,7 +218,7 @@ class SavedEffects:
         uses it: the detail names each, and the error the first."""
         assert_loop_thread(self._ledfx.loop)
         ensure_writable(self._ledfx)
-        name = self.get_or_raise(effect_id).name
+        name = self.own_or_raise(effect_id, _NOT_DELETABLE).name
         usage = self.usage(effect_id)
         in_the_way = UsedBy(usage.virtuals, usage.scenes)  # its presets go with it
         if refusal := in_the_way.refusal(_IN_USE, name):

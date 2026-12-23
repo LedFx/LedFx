@@ -174,6 +174,7 @@ NOT_LOOP_ONLY: dict[type, set[str]] = {
     SavedEffects: {
         "entries",
         "get_or_raise",
+        "own_or_raise",
         "using",
     },
     SceneManager: {

@@ -245,13 +245,13 @@ Playlists:
 - Starting a playlist with no scene to play is a 409, and so is pausing or
   skipping when nothing plays.
 
-Effects that people build:
+Effects, and how people build their own:
 
 | Method and path | What it does |
 |---|---|
-| `GET`, `POST /effects` | List the saved effects, or save one (`{"name": "My bass wave", "definition": {…}}`) |
-| `GET`, `PUT`, `DELETE /effects/{effect_id}` | Read a saved effect, change it, or delete it with its presets |
-| `GET /effects/{effect_id}/usage` | What uses a saved effect, as for a colour |
+| `GET`, `POST /effects` | List the effects: the built-in ones (`"builtin": true`), then those that people saved. Or save one (`{"name": "My bass wave", "definition": {…}}`) |
+| `GET`, `PUT`, `DELETE /effects/{effect_id}` | Read an effect, change it, or delete it with its presets. A built-in one has no `definition`, and changing or deleting it is a 409 |
+| `GET /effects/{effect_id}/usage` | What uses an effect, as for a colour |
 | `POST /effects/validate` | Check a definition without saving it |
 | `GET /effect-node-types` | What a definition can be made of: the types of node with their settings and defaults, and what a setting can follow in the sound |
 | `GET /effect-recipes` | Ready-made definitions to start from. Save a copy to use one |

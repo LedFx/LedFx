@@ -242,12 +242,14 @@ async def test_saving_answers_with_the_saved_effect(v2_client: Client) -> None:
     definition: Json = {
         "id": saved["id"],
         "name": "Mine",
+        "builtin": False,
         "definition": _solid(),
         "available": True,
         "missing_pictures": [],
     }
     assert saved == {**definition, "adjusted": []}
-    assert await (await v2_client.get(DEFINITIONS)).json() == [definition]
+    listed: list[Json] = await (await v2_client.get(DEFINITIONS)).json()
+    assert [effect for effect in listed if not effect["builtin"]] == [definition]
     light = await (await v2_client.get(BIRD)).json()
     assert light["effect"]["type"] == saved["id"]
     assert (light["active"], light["draft"]) == (True, None)

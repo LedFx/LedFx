@@ -10,6 +10,7 @@ from unittest.mock import MagicMock
 import pytest
 from PIL import Image as PilImage
 
+from ledfx.api.v2.routes import effects
 from ledfx.configuration.models import EffectDefinition
 from ledfx.effect_builder.node_types import NODE_TYPES
 from ledfx.saved_effects import SavedEffects
@@ -35,8 +36,10 @@ NEWER: Json = {"version": 99, "nodes": [], "output": None}
 class DefinitionJson(TypedDict):
     id: str
     name: str
+    builtin: bool
     definition: Json
     available: bool
+    problems: list[Json]
     missing_pictures: list[str]
 
 
@@ -73,7 +76,57 @@ async def _save(
     return saved
 
 
+async def _own(client: Client) -> list[DefinitionJson]:
+    """The effects that people saved, from the list of all."""
+    listed: list[DefinitionJson] = await (await client.get(PATH)).json()
+    return [effect for effect in listed if not effect["builtin"]]
+
+
 # ---- the routes ------------------------------------------------------------
+
+
+async def test_the_built_in_effects_come_first(v2_client: Client) -> None:
+    saved = await _save(v2_client, "A wave")
+    listed = await (await v2_client.get(PATH)).json()
+    built_in = sorted(core_of(v2_client).effects.classes())
+    assert [effect["id"] for effect in listed] == [*built_in, saved["id"]]
+    rainbow = {"id": "rainbow", "name": "Rainbow", "builtin": True, "available": True}
+    assert rainbow in listed
+    assert await (await v2_client.get(f"{PATH}/rainbow")).json() == rainbow
+
+
+async def test_a_built_in_effect_stays_as_it_is(v2_client: Client) -> None:
+    where = f"{PATH}/rainbow"
+    body: Json = {"name": "Mine", "definition": _waves()}
+    changed = await expect_problem(
+        await v2_client.put(where, json=body), 409, "conflict"
+    )
+    assert changed["detail"] == "Cannot change built-in effect: Rainbow"
+    deleted = await expect_problem(await v2_client.delete(where), 409, "conflict")
+    assert deleted["detail"] == "Cannot delete built-in effect: Rainbow"
+
+
+async def test_what_uses_a_built_in_effect(v2_client: Client) -> None:
+    await v2_client.put(f"{BIRD}/effect", json={"type": "scroll"})
+    presets = "/api/v2/effects/scroll/presets"
+    body: Json = {"name": "Mine", "config": Json()}
+    made = await (await v2_client.post(presets, json=body)).json()
+    used = await (await v2_client.get(f"{PATH}/scroll/usage")).json()
+    assert used["virtual_ids"] == [IDS.bird]
+    assert [preset["preset_id"] for preset in used["presets"]] == [made["id"]]
+
+
+async def test_no_built_in_effect_has_a_word_of_a_path_for_its_id(
+    v2_client: Client,
+) -> None:
+    """/effects/validate would be its own path otherwise."""
+    fixed = {
+        route.path.removeprefix("/effects/")
+        for route in effects.router.routes
+        if route.path.startswith("/effects/") and "{" not in route.path
+    }
+    assert fixed == {"validate"}
+    assert not fixed & set(core_of(v2_client).effects.classes())
 
 
 async def test_a_saved_effect_from_its_creation_to_its_end(v2_client: Client) -> None:
@@ -82,13 +135,14 @@ async def test_a_saved_effect_from_its_creation_to_its_end(v2_client: Client) ->
     expected: Json = {
         "id": saved["id"],
         "name": "Mine",
+        "builtin": False,
         "definition": _waves(0.2, "width"),
         "available": True,
         "missing_pictures": [],
     }
     assert saved == expected
     assert await (await v2_client.get(where)).json() == expected
-    assert await (await v2_client.get(PATH)).json() == [expected]
+    assert await _own(v2_client) == [expected]
 
     changed: Json = {"name": "Ours", "definition": _waves(1)}
     resp = await v2_client.put(where, json=changed)
@@ -138,7 +192,7 @@ async def test_a_dial_with_a_name_that_ledfx_uses(v2_client: Client, path: str) 
     [error] = (await expect_problem(resp, 422, "validation"))["errors"]
     assert error["loc"] == ["body", "definition", "dials", 0, "id"]
     assert "choose another" in error["msg"]
-    assert await (await v2_client.get(PATH)).json() == []
+    assert await _own(v2_client) == []
 
 
 async def test_a_dial_named_like_a_setting_that_only_v1_shows(
@@ -158,7 +212,7 @@ async def test_a_good_definition_passes_the_check_and_is_not_saved(
 ) -> None:
     resp = await v2_client.post(f"{PATH}/validate", json={"definition": _waves()})
     assert resp.status == 204
-    assert await (await v2_client.get(PATH)).json() == []
+    assert await _own(v2_client) == []
 
 
 async def test_a_colour_in_it_must_exist(v2_client: Client) -> None:
@@ -262,7 +316,7 @@ async def test_one_from_a_newer_ledfx_can_be_renamed(
         name="Newer", definition=NEWER
     )
     v2_ledfx.saved_effects = SavedEffects(v2_ledfx)
-    [shown] = await (await v2_client.get(PATH)).json()
+    [shown] = await _own(v2_client)
     assert shown["available"] is False
     assert shown["problems"][0]["loc"] == ["version"]
     resp = await v2_client.put(
@@ -477,7 +531,7 @@ async def test_an_effect_says_which_of_its_pictures_are_gone(
     (assets / "here.png").unlink()
     both = ["gone.png", "here.png"]
     assert (await (await v2_client.get(where)).json())["missing_pictures"] == both
-    [listed] = await (await v2_client.get(PATH)).json()
+    [listed] = await _own(v2_client)
     assert listed["missing_pictures"] == both
     body: Json = {"name": "Logo", "definition": _pictures("", "gone.png")}
     changed = await (await v2_client.put(where, json=body)).json()

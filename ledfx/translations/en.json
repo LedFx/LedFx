@@ -32,6 +32,8 @@
 	"bool_type": "Input should be a valid boolean",
 	"builtin_color_not_changeable": "Cannot change built-in color: {name}",
 	"builtin_color_not_deletable": "Cannot delete built-in color: {name}",
+	"builtin_effect_not_changeable": "Cannot change built-in effect: {name}",
+	"builtin_effect_not_deletable": "Cannot delete built-in effect: {name}",
 	"builtin_gradient_not_changeable": "Cannot change built-in gradient: {name}",
 	"builtin_gradient_not_deletable": "Cannot delete built-in gradient: {name}",
 	"builtin_picture_not_found": "Built-in picture '{id}' not found",

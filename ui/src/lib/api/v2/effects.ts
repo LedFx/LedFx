@@ -13,8 +13,9 @@ export type Definition = SavedEffect['definition'];
 
 const at = (id: string) => ({ params: { path: { effect_id: id } } });
 
-export const getSavedEffects = (): Promise<SavedEffect[]> =>
-	answer(v2.GET('/api/v2/effects'));
+/** Without those that come with LedFx, whose settings getEffects knows. */
+export const getSavedEffects = async (): Promise<SavedEffect[]> =>
+	(await answer(v2.GET('/api/v2/effects'))).filter((effect) => !effect.builtin);
 
 // A definition goes back as LedFx gave it, whose type is that of an answer.
 const body = (name: string, definition: Definition) => ({ name, definition: definition as never });

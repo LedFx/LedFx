@@ -50,8 +50,8 @@ test.afterEach(async ({ request }) => {
 	for (const { id } of await drafts(request)) await request.delete(`/api/v2/effect-drafts/${id}`);
 	await run(request, SHELF, 'rainbow');
 	await request.delete(`/api/v2/virtuals/${DESK}/effect`);
-	for (const { id } of await read(request, '/api/v2/effects')) {
-		expect(await request.delete(`/api/v2/effects/${id}`)).toBeOK();
+	for (const { id, builtin } of await read(request, '/api/v2/effects')) {
+		if (!builtin) expect(await request.delete(`/api/v2/effects/${id}`)).toBeOK();
 	}
 });
 

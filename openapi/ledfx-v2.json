@@ -1314,6 +1314,38 @@
         "title": "AvailableDevice",
         "type": "object"
       },
+      "BuiltinEffect": {
+        "description": "An effect that comes with LedFx. It can't change, and has no definition.",
+        "properties": {
+          "available": {
+            "const": true,
+            "title": "Available",
+            "type": "boolean"
+          },
+          "builtin": {
+            "const": true,
+            "title": "Builtin",
+            "type": "boolean"
+          },
+          "id": {
+            "description": "Its effect type, for lights, scenes and presets",
+            "title": "ID",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "builtin",
+          "available"
+        ],
+        "title": "BuiltinEffect",
+        "type": "object"
+      },
       "ByFormula": {
         "description": "A number that a formula works out, as in \"0.5 + bass * wave(t)\".",
         "properties": {
@@ -1468,6 +1500,12 @@
             "title": "Available",
             "type": "boolean"
           },
+          "builtin": {
+            "const": false,
+            "description": "Somebody built it",
+            "title": "Builtin",
+            "type": "boolean"
+          },
           "definition": {
             "$ref": "#/components/schemas/EffectDescription-Output",
             "description": "As it was sent",
@@ -1494,6 +1532,7 @@
         "required": [
           "id",
           "name",
+          "builtin",
           "definition",
           "available",
           "missing_pictures",
@@ -35904,6 +35943,12 @@
             "title": "Available",
             "type": "boolean"
           },
+          "builtin": {
+            "const": false,
+            "description": "Somebody built it",
+            "title": "Builtin",
+            "type": "boolean"
+          },
           "definition": {
             "$ref": "#/components/schemas/EffectDescription-Output",
             "description": "As it was sent",
@@ -35930,6 +35975,7 @@
         "required": [
           "id",
           "name",
+          "builtin",
           "definition",
           "available",
           "missing_pictures"
@@ -38807,6 +38853,12 @@
             "title": "Available",
             "type": "boolean"
           },
+          "builtin": {
+            "const": false,
+            "description": "Somebody built it",
+            "title": "Builtin",
+            "type": "boolean"
+          },
           "definition": {
             "additionalProperties": true,
             "description": "As it was stored",
@@ -38834,6 +38886,7 @@
         "required": [
           "id",
           "name",
+          "builtin",
           "definition",
           "available",
           "problems"
@@ -45092,7 +45145,7 @@
     },
     "/api/v2/effects": {
       "get": {
-        "description": "Each is an effect type too: its id works wherever a type does, and its dials\nare its settings (GET /schemas/effect/{effect_id}).",
+        "description": "First those that come with LedFx, then the ones that people built and saved. The\nid of each works wherever a type of effect does. GET /schemas/effect/{effect_id}\nhas its settings, which are the dials of a saved one, and says of a built-in one\nwhat it shows.",
         "operationId": "list_effects",
         "responses": {
           "200": {
@@ -45101,6 +45154,9 @@
                 "schema": {
                   "items": {
                     "anyOf": [
+                      {
+                        "$ref": "#/components/schemas/BuiltinEffect"
+                      },
                       {
                         "$ref": "#/components/schemas/SavedEffect"
                       },
@@ -45136,7 +45192,7 @@
             "description": "Internal Server Error"
           }
         },
-        "summary": "List the effects that people built and saved.",
+        "summary": "List the effects.",
         "tags": [
           "effects"
         ]
@@ -45345,7 +45401,7 @@
     },
     "/api/v2/effects/{effect_id}": {
       "delete": {
-        "description": "409 while a light or a scene uses it. The answer says which.",
+        "description": "409 for a built-in one, and while a light or a scene uses it. The answer says\nwhich.",
         "operationId": "delete_effect",
         "parameters": [
           {
@@ -45353,7 +45409,8 @@
             "name": "effect_id",
             "required": true,
             "schema": {
-              "pattern": "^eff_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+              "maxLength": 128,
+              "minLength": 1,
               "type": "string"
             }
           }
@@ -45429,6 +45486,7 @@
         ]
       },
       "get": {
+        "description": "The definition of a saved one is as it was sent. A built-in one has none.",
         "operationId": "get_effect",
         "parameters": [
           {
@@ -45436,7 +45494,8 @@
             "name": "effect_id",
             "required": true,
             "schema": {
-              "pattern": "^eff_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+              "maxLength": 128,
+              "minLength": 1,
               "type": "string"
             }
           }
@@ -45447,6 +45506,9 @@
               "application/json": {
                 "schema": {
                   "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/BuiltinEffect"
+                    },
                     {
                       "$ref": "#/components/schemas/SavedEffect"
                     },
@@ -45500,13 +45562,13 @@
             "description": "Internal Server Error"
           }
         },
-        "summary": "Get a saved effect. Its definition is as it was sent.",
+        "summary": "Get an effect.",
         "tags": [
           "effects"
         ]
       },
       "put": {
-        "description": "What moves on a light goes on moving. A dial's id holds its value: under\nanother label it keeps it, and a dial that was never turned takes the new\ndefault on lights and in scenes. Where a dial is gone, or a value is out of its\nnew range, LedFx mends the stored settings of virtuals, scenes and presets in\nthe same step, and adjusted names them.\n\nRefused as when saving. A definition that stays as it is stored is not checked\nagain, so an effect that is not available can be renamed.",
+        "description": "What moves on a light goes on moving. A dial's id holds its value: under\nanother label it keeps it, and a dial that was never turned takes the new\ndefault on lights and in scenes. Where a dial is gone, or a value is out of its\nnew range, LedFx mends the stored settings of virtuals, scenes and presets in\nthe same step, and adjusted names them.\n\nRefused as when saving, and 409 for a built-in effect. A definition that stays as\nit is stored is not checked again, so an effect that is not available can be\nrenamed.",
         "operationId": "replace_effect",
         "parameters": [
           {
@@ -45514,7 +45576,8 @@
             "name": "effect_id",
             "required": true,
             "schema": {
-              "pattern": "^eff_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+              "maxLength": 128,
+              "minLength": 1,
               "type": "string"
             }
           }
@@ -46152,7 +46215,8 @@
             "name": "effect_id",
             "required": true,
             "schema": {
-              "pattern": "^eff_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+              "maxLength": 128,
+              "minLength": 1,
               "type": "string"
             }
           }
@@ -46209,7 +46273,7 @@
             "description": "Internal Server Error"
           }
         },
-        "summary": "Get what uses a saved effect, before it is changed or deleted.",
+        "summary": "Get what uses an effect, for a saved one before it is changed or deleted.",
         "tags": [
           "effects"
         ]

@@ -1,4 +1,5 @@
-"""v2 models of the effects that people build and save."""
+"""v2 models of the effects: those that come with LedFx, and those that people
+build and save."""
 
 from collections.abc import Set as AbstractSet
 from typing import TYPE_CHECKING, Annotated, Literal, Self
@@ -11,6 +12,7 @@ from ledfx.api.v2.models.names import Name
 from ledfx.api.v2.models.plugins import ObjectDocumentedAs
 from ledfx.effect_builder.node_types import Suits
 from ledfx.effect_builder.recipes import Recipe
+from ledfx.effects import Effect
 from ledfx.messages import MessageValue
 from ledfx.saved_effects import HolderKind, SavedChange, SavedEntry
 
@@ -43,11 +45,26 @@ class DefinitionProblem(BaseModel):
     )
 
 
-class _Saved(BaseModel):
+class _Effect(BaseModel):
     model_config = _CLOSED
 
     id: str = Field(description="Its effect type, for lights, scenes and presets")
     name: str
+
+
+class BuiltinEffect(_Effect):
+    """An effect that comes with LedFx. It can't change, and has no definition."""
+
+    builtin: Literal[True]
+    available: Literal[True]
+
+    @classmethod
+    def of(cls, type_id: str, effect: type[Effect]) -> Self:
+        return cls(id=type_id, name=effect.NAME, builtin=True, available=True)
+
+
+class _Saved(_Effect):
+    builtin: Literal[False] = Field(description="Somebody built it")
 
 
 MissingPictures = Annotated[
@@ -96,6 +113,7 @@ class ChangedEffect(SavedEffect):
 
 
 AnySavedEffect = SavedEffect | UnavailableEffect
+AnyEffect = BuiltinEffect | AnySavedEffect
 
 
 def shown_saved(entry: SavedEntry, missing: AbstractSet[str]) -> AnySavedEffect:
@@ -104,6 +122,7 @@ def shown_saved(entry: SavedEntry, missing: AbstractSet[str]) -> AnySavedEffect:
         return UnavailableEffect(
             id=entry.id,
             name=entry.name,
+            builtin=False,
             definition=dict(entry.document),
             available=False,
             problems=[
@@ -119,6 +138,7 @@ def shown_saved(entry: SavedEntry, missing: AbstractSet[str]) -> AnySavedEffect:
     return SavedEffect(
         id=entry.id,
         name=entry.name,
+        builtin=False,
         definition=dict(entry.document),
         available=True,
         missing_pictures=sorted(entry.pictures & missing),
@@ -135,6 +155,7 @@ def shown_change(
     return ChangedEffect(
         id=shown.id,
         name=shown.name,
+        builtin=False,
         definition=shown.definition,
         available=True,
         missing_pictures=shown.missing_pictures,
