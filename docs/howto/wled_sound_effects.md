@@ -63,9 +63,10 @@ Choose it in one of two places:
 
 - **In LedFx**, if you choose the WLEDs there: press **Choose its effect** at a WLED that is
   ready. The list has the effects that follow the sound, and with **All** the others too. If
-  the WLED has several segments, choose the **Segment** first. A playlist that runs in the
-  WLED ends. LedFx doesn't save the effect in the WLED: after a restart it shows what it is
-  set to show then.
+  the WLED has several segments, choose the **Segment** first. An effect comes with its own
+  speed and settings, as in WLED, and some with a palette. What you had set for that segment
+  before is gone, but its colours stay. A playlist that runs in the WLED ends. LedFx doesn't
+  save the effect in the WLED: after a restart it shows what it is set to show then.
 - **In WLED itself**: choose one with ♪ or ♫ beside its name.
 
 Does LedFx light the same WLED? Then it shows what LedFx draws. Its own effect shows once all
