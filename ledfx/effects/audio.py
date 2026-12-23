@@ -25,6 +25,7 @@ from typing import (
 import aubio
 import numpy as np
 import samplerate
+from typing_extensions import Buffer
 
 SENDSPIN_ONLY = os.getenv("LEDFX_SENDSPIN_ONLY") == "1"
 _sounddevice_error: Exception | None = None
@@ -89,6 +90,8 @@ from ledfx.snapcast.stream import SnapcastAudioStream
 from ledfx.stall_watch import SeenInput, StallWatch
 
 if TYPE_CHECKING:
+    from sounddevice import CallbackFlags
+
     from ledfx.core import LedFxCore
 
 # Sendspin server configurations discovered or configured
@@ -2130,7 +2133,7 @@ class AudioInputSource:
         finally:
             self._in_callback = False
 
-    def _take_block(self, in_data, status):
+    def _take_block(self, in_data: Buffer, status: "CallbackFlags | None") -> None:
         # Web audio and Sendspin have no status: only PortAudio reports one.
         if status and status.input_overflow:
             self._input_overflows.count_one()
