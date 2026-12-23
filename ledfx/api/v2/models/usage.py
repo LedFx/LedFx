@@ -38,8 +38,8 @@ class Usage(BaseModel):
     )
     presets: list[PresetInUsage] = Field(description="The user's presets that use it")
     definition_ids: list[str] = Field(
-        description="The saved effects that draw with a colour or a gradient, "
-        "whatever their settings"
+        description="The saved effects that draw with a colour, a gradient or a "
+        "picture, whatever their settings"
     )
     playlist_ids: list[str] = Field(
         description="The playlists that have a picture as their image. Nothing "

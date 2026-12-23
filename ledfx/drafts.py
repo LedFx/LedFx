@@ -8,7 +8,8 @@ own effect (VirtualManager.show_draft), so there is nothing to bring back.
 
 import asyncio
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from enum import StrEnum
 from functools import partial
@@ -31,7 +32,13 @@ from ledfx.effect_builder.effect import (
     grid_of,
 )
 from ledfx.effect_builder.pace import Pace
-from ledfx.effect_builder.program import Memory, NodeFailed, palette_ids
+from ledfx.effect_builder.pictures import Pictures, without_missing
+from ledfx.effect_builder.program import (
+    Memory,
+    NodeFailed,
+    palette_ids,
+    picture_srcs,
+)
 from ledfx.effect_builder.version import TooHeavy, Version, try_out, version_of
 from ledfx.effects import Effect
 from ledfx.errors import Conflict, Invalid, LedFxError, NotFound, ensure_writable
@@ -171,12 +178,20 @@ class Draft:
         return not status.is_dark and status.revision == self.revision
 
 
+@dataclass(eq=False)
+class _Sent:
+    """A definition that is being checked, which takes a while."""
+
+    description: Description
+
+
 class Drafts:
     """The effects that are being made. Runtime only, and loop only."""
 
     def __init__(self, ledfx: "LedFxCore") -> None:
         self._ledfx = ledfx
         self._drafts: dict[str, Draft] = {}
+        self._being_checked: list[_Sent] = []
 
     # ---- reading
 
@@ -218,12 +233,17 @@ class Drafts:
         if effect_id is not None:
             self._ledfx.saved_effects.get_or_raise(effect_id)
         self._ensure_room()
-        version = version_of(description, self._ledfx.palette)
         pace = None
-        if virtual_id is not None:
-            pace = await self._try_on_light(virtual_id, version, _in_definition)
-            version = self._with_present_colors(version)
-            self._ensure_room()  # others can have come meanwhile
+        with self._checking(description) as sent:
+            pictures = await self._ledfx.pictures.load(picture_srcs(description))
+            version = version_of(sent.description, self._ledfx.palette)
+            if virtual_id is not None:
+                pace = await self._try_on_light(
+                    virtual_id, version, pictures, _in_definition
+                )
+        description = sent.description
+        version = self._with_present_colors(version, description)
+        self._ensure_room()  # others can have come meanwhile
         draft_id = new_id(IdKind.DRAFT, self._drafts)
         look = partial(call_on_loop, self._ledfx.loop, self._look_at, draft_id)
         effect = DraftEffect(self._ledfx, version, look)
@@ -233,6 +253,8 @@ class Drafts:
             running = self._ledfx.virtuals.get_or_raise(virtual_id).active_effect
             if isinstance(running, BuiltEffect) and running.type == effect_id:
                 effect.go_on_from(running)
+        effect.take_pictures(pictures)
+        if virtual_id is not None:
             self._show(draft, virtual_id)
         self._drafts[draft_id] = draft
         self._renew(draft)
@@ -261,14 +283,18 @@ class Drafts:
         number = draft.changes_sent
         has_changed = False
         if description is not None:
-            version = version_of(description, self._ledfx.palette)
-            pace = await self._try_where_it_is(draft, version, description)
+            with self._checking(description) as sent:
+                pictures = await self._ledfx.pictures.load(picture_srcs(description))
+                draft = self.get_or_raise(draft_id)
+                draft.effect.take_pictures(pictures)
+                version = version_of(sent.description, self._ledfx.palette)
+                pace = await self._try_where_it_is(draft, version, description)
             draft = self.get_or_raise(draft_id)
             if draft.takes("definition", number):
                 has_changed = True
                 draft.revision += 1
-                draft.description = description
-                version = self._with_present_colors(version)
+                draft.description = sent.description
+                version = self._with_present_colors(version, sent.description)
                 draft.effect.show_revision(draft.revision, version, pace)
                 if draft.virtual_id is not None:
                     self._ledfx.virtuals.ask_for_light()
@@ -294,9 +320,19 @@ class Drafts:
         draft.moves_sent += 1
         number = draft.moves_sent
         tried: tuple[Version, Pace] | None = None
+        found: Pictures = {}
         if virtual_id is not None and virtual_id != draft.virtual_id:
+            # One that was missing can have been uploaded since. One that is shown and
+            # was deleted stays.
+            found = without_missing(
+                await self._ledfx.pictures.load(picture_srcs(draft.description))
+            )
+            draft = self.get_or_raise(draft_id)
+            pictures = {**draft.effect.pictures, **found}
             version = version_of(draft.description, self._ledfx.palette)
-            pace = await self._try_on_light(virtual_id, version, _on_this_light)
+            pace = await self._try_on_light(
+                virtual_id, version, pictures, _on_this_light
+            )
             tried = version, pace
             draft = self.get_or_raise(draft_id)
             if number >= draft.moves_done:
@@ -318,8 +354,9 @@ class Drafts:
                 # It failed where it was, but has just passed the trial, so it is
                 # shown at once.
                 version, pace = tried
-                version = self._with_present_colors(version)
+                version = self._with_present_colors(version, draft.description)
                 draft.effect.show_revision(draft.revision, version, pace)
+            draft.effect.take_pictures(found)
             self._show(draft, virtual_id)
         self._changed(draft)
         return draft
@@ -382,6 +419,11 @@ class Drafts:
         value, also in a node that isn't drawn. A definition with an id that is gone
         would be refused."""
         assert_loop_thread(self._ledfx.loop)
+        for sent in self._being_checked:
+            if has_palette_id(sent.description, palette_id):
+                sent.description = with_palette_id_replaced(
+                    sent.description, palette_id, value
+                )
         for draft in self._drafts.values():
             if has_palette_id(draft.description, palette_id):
                 draft.description = with_palette_id_replaced(
@@ -389,10 +431,22 @@ class Drafts:
                 )
                 self._changed(draft)
 
-    def _with_present_colors(self, version: Version) -> Version:
-        """version, or a new one if a colour of the palette in it has changed while
-        it was tried out."""
-        present = version_of(version.description, self._ledfx.palette)
+    @contextmanager
+    def _checking(self, description: Description) -> Iterator[_Sent]:
+        """While this runs, a colour that is deleted is replaced in description too."""
+        sent = _Sent(description)
+        self._being_checked.append(sent)
+        try:
+            yield sent
+        finally:
+            self._being_checked.remove(sent)
+
+    def _with_present_colors(
+        self, version: Version, description: Description
+    ) -> Version:
+        """version, or a new one of description if a colour of the palette in it has
+        changed, or was deleted, while it was checked."""
+        present = version_of(description, self._ledfx.palette)
         return version if version.has_colors_of(present) else present
 
     # ---- its light
@@ -463,6 +517,7 @@ class Drafts:
         self,
         virtual_id: VirtualIdStr,
         version: Version,
+        pictures: Pictures,
         refusal: "Callable[[Description, NodeFailed | TooHeavy], LedFxError]",
     ) -> Pace:
         """Try version out for a light that doesn't show it yet."""
@@ -474,7 +529,7 @@ class Drafts:
                 version,
                 grid_of(virtual),
                 budget_of(virtual),
-                Memory(),
+                Memory(pictures=pictures),
                 SILENCE,
             )
         except (NodeFailed, TooHeavy) as error:

@@ -7,7 +7,8 @@ it by that, and a change of it changes every light that runs it.
 """
 
 import logging
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Set as AbstractSet
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Literal
 
@@ -21,7 +22,7 @@ from ledfx.effect_builder.description import (
     read_description,
     with_palette_id_replaced,
 )
-from ledfx.effect_builder.program import palette_ids
+from ledfx.effect_builder.program import palette_ids, picture_srcs
 from ledfx.effect_builder.saved_type import (
     EffectChange,
     SavedEffect,
@@ -60,6 +61,8 @@ class SavedEntry:
     document: Document
     # Why no light can run it: a newer LedFx made it, or a hand edited it.
     problems: Sequence[Problem]
+    # The src of each picture in it.
+    pictures: AbstractSet[str] = frozenset()
 
 
 HolderKind = Literal["virtual", "scene", "preset"]
@@ -116,7 +119,9 @@ class SavedEffects:
         if stored is None:
             raise NotFound("Effect", effect_id)
         problems = self._problems.get(effect_id, ())
-        return SavedEntry(effect_id, stored.name, stored.definition, problems)
+        saved_type = self._types.get(effect_id)
+        pictures = picture_srcs(saved_type.DESCRIPTION) if saved_type else frozenset()
+        return SavedEntry(effect_id, stored.name, stored.definition, problems, pictures)
 
     def using(self, palette_id: str) -> dict[str, str]:
         """The names, by id, of the saved effects that draw a colour or gradient
@@ -125,6 +130,16 @@ class SavedEffects:
             effect_id: saved_type.NAME
             for effect_id, saved_type in self._types.items()
             if palette_id in palette_ids(saved_type.DESCRIPTION)
+        }
+
+    def drawing_picture(self, is_it: Callable[[str], bool]) -> dict[str, str]:
+        """The names, by id, of the saved effects that draw a picture whatever their
+        settings are. is_it says whether a src is that of the picture."""
+        assert_loop_thread(self._ledfx.loop)
+        return {
+            effect_id: saved_type.NAME
+            for effect_id, saved_type in self._types.items()
+            if any(is_it(src) for src in picture_srcs(saved_type.DESCRIPTION))
         }
 
     def usage(self, effect_id: str) -> UsedBy:

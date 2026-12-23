@@ -306,6 +306,24 @@ async def test_a_light_that_still_fades_out_takes_no_pixels_when_the_sound_is_ba
     controller.stop_monitoring()
 
 
+async def test_a_light_that_was_switched_off_stays_off_when_the_sound_is_back(
+    ledfx: MagicMock, lamps: Callable[..., Lamp]
+) -> None:
+    """Lit in the dark, and then switched off with its effect."""
+    lamp = lamps()
+    controller = await the_lights_go_dark(ledfx)
+    ledfx.virtuals.set_effect(STRIP, "single_color", cfg({}))
+    ledfx.virtuals.set_active(STRIP, False)
+    await settle()
+
+    await sound(controller)
+    assert controller.shown.state == "normal"
+    assert effect_on(ledfx, STRIP) == "single_color"
+    assert not ledfx.virtuals.get_or_raise(STRIP).active
+    assert not lamp.device.is_active()
+    controller.stop_monitoring()
+
+
 async def test_a_changed_setting_leaves_the_others_in_the_dark(
     ledfx: MagicMock, lamps: Callable[..., Lamp]
 ) -> None:

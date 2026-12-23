@@ -9,6 +9,7 @@ the speed and never makes a jump.
 from abc import ABC, abstractmethod
 from collections.abc import Mapping
 from dataclasses import dataclass, field
+from functools import cached_property
 
 import numpy as np
 from numpy.typing import NDArray
@@ -34,6 +35,7 @@ from ledfx.effect_builder.node_types import (
     LayerParams,
     NoiseParams,
     Params,
+    PictureParams,
     ShapeParams,
     SolidParams,
     SparksParams,
@@ -41,6 +43,8 @@ from ledfx.effect_builder.node_types import (
     TextParams,
     WavesParams,
 )
+from ledfx.effect_builder.parameters import Setting
+from ledfx.effect_builder.pictures import Picture
 
 _HALF = np.float32(0.5)
 _ONE = np.float32(1)
@@ -511,6 +515,120 @@ def _between(image: NDArray[np.uint8] | Floats, places: Floats, axis: int) -> Fl
     return first + second
 
 
+@dataclass
+class PictureDrawer(Drawer):
+    seconds: float = 0.0  # since the first frame of one that moves
+    _src: str = ""
+
+    def draw(
+        self, params: Params, moment: Moment, images: Mapping[str, Image]
+    ) -> Image:
+        assert isinstance(params, PictureParams)
+        picture = moment.pictures.get(params.image)
+        if picture is None:
+            return DARK
+        if self._src != params.image:
+            self._src, self.seconds = params.image, 0.0
+        self.seconds += moment.number(params.speed) * moment.passed
+        self.seconds %= picture.seconds
+        across, down = self._where(params, moment, picture)
+        pixels, covered = self._sampled(moment.grid, picture, across, down)
+        light = moment.per_pixel(params.brightness)
+        shown = pixels[..., :3]
+        if covered.min() < _ONE:
+            shown = shown * per_channel(covered)
+        if light.ndim or light != _ONE:
+            shown = shown * per_channel(light)
+        return Image(shown, pixels[..., 3] * covered)
+
+    @staticmethod
+    def _where(
+        params: PictureParams, moment: Moment, picture: Picture
+    ) -> "tuple[_Span, _Span]":
+        """The columns and the rows of the light that the picture takes. It is as wide
+        as a strip, which shows the mean of each column."""
+        grid = moment.grid
+        across, down = grid.columns / picture.columns, grid.rows / picture.rows
+        if grid.is_strip:
+            down = across
+        elif params.fit == "whole":
+            across = down = min(across, down)
+        elif params.fit == "fill":
+            across = down = max(across, down)
+        zoom = moment.number(params.zoom)
+        return (
+            _Span.around(
+                params.x, moment, grid.columns, picture.columns * across * zoom
+            ),
+            _Span.around(params.y, moment, grid.rows, picture.rows * down * zoom),
+        )
+
+    def _sampled(
+        self, grid: Grid, picture: Picture, across: "_Span", down: "_Span"
+    ) -> tuple[Floats, Floats]:
+        """The picture's pixels at those of the light, and how much of each pixel of
+        the light it takes."""
+        rows, columns = picture.sizes[0].frames.shape[1:3]
+        shrunk = columns / across.length
+        if not grid.is_strip:
+            shrunk = min(shrunk, rows / down.length)
+        size = picture.size_for(shrunk)
+        number = picture.frame_at(self.seconds)
+        if grid.is_strip:
+            pixels = across.pick(size.on_a_strip[number][np.newaxis], axis=1)
+            covered = across.covered[np.newaxis]
+        else:
+            # The rows first: what is cut off below and above costs nothing then.
+            pixels = across.pick(down.pick(size.frames[number], axis=0), axis=1)
+            covered = down.covered[:, np.newaxis] * across.covered
+        # Two parts of a full 1 can add up to a little more.
+        return np.minimum(pixels, _ONE, out=pixels), covered
+
+
+@dataclass(frozen=True)
+class _Span:
+    """Where a picture is along one side of the light, in pixels of the light."""
+
+    count: int  # the light has so many
+    start: float
+    length: float
+
+    @classmethod
+    def around(
+        cls, middle: Setting, moment: Moment, count: int, length: float
+    ) -> "_Span":
+        start = moment.number(middle) * count - length / 2
+        # One that nothing moves is sharp only on whole pixels.
+        return cls(
+            count,
+            round(start) if isinstance(middle, float) else start,
+            max(length, 1e-3),
+        )
+
+    @cached_property
+    def covered(self) -> Floats:
+        """How much of each pixel the picture takes: at its edge, a part."""
+        left = np.arange(self.count, dtype=np.float32)
+        end = np.minimum(left + _ONE, np.float32(self.start + self.length))
+        return np.clip(end - np.maximum(left, np.float32(self.start)), 0, _ONE)
+
+    def pick(self, image: NDArray[np.uint8] | Floats, axis: int) -> Floats:
+        """The rows (axis 0) or columns (axis 1) of image, which fills the span, at
+        each pixel: straight between the two next to it. Bytes become 0 to 1."""
+        last = image.shape[axis] - 1
+        places = _places(self.count, self.start) * np.float32((last + 1) / self.length)
+        places = np.clip(places - _HALF, np.float32(0), np.float32(last))
+        before = np.floor(places)
+        first, share = before.astype(np.intp), places - before
+        unit = np.float32(1 / 255 if image.dtype == np.uint8 else 1)
+        shape = (-1, 1, 1) if axis == 0 else (1, -1, 1)
+        picked = image.take(first, axis=axis) * ((_ONE - share) * unit).reshape(shape)
+        if share.any():
+            after = np.minimum(first + 1, last)
+            picked += image.take(after, axis=axis) * (share * unit).reshape(shape)
+        return picked
+
+
 # ---- the layer -------------------------------------------------------------
 
 
@@ -571,5 +689,6 @@ DRAWERS: Mapping[str, type[Drawer]] = {
     "spectrum": SpectrumDrawer,
     "shape": ShapeDrawer,
     "text": TextDrawer,
+    "picture": PictureDrawer,
     "layer": LayerDrawer,
 }

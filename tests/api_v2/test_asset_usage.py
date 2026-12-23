@@ -9,6 +9,7 @@ import pytest
 
 from ledfx.configuration.fields import PlaylistIdStr, VirtualIdStr
 from ledfx.configuration.models import Playlist, Preset, Scene
+from ledfx.effect_builder.description import read_description
 from ledfx.scenes import SceneManager
 from tests.api_v2.test_images_routes import png
 from tests.api_v2.virtuals_client import Client, core_of, expect_problem
@@ -88,6 +89,32 @@ async def test_what_uses_a_picture(v2_client: Client) -> None:
     assert await usage_of(v2_client, "other.png") == {
         **NOTHING,
         "scene_ids": ["neither"],
+    }
+
+
+async def test_what_uses_a_picture_of_a_saved_effect(v2_client: Client) -> None:
+    """With a dial for it, it is the lights and presets that choose one."""
+    core = core_of(v2_client)
+    nodes = [
+        {"id": "a", "type": "picture", "params": {"image": f"./{LED}"}},
+        {"id": "b", "type": "picture", "params": {"image": "builtin://skull.gif"}},
+    ]
+    dials = [{"id": "logo", "node": "b", "param": "image"}]
+    definition = {"version": 1, "nodes": nodes, "output": "a", "dials": dials}
+    effect_id = core.saved_effects.create("Logo", read_description(definition)).id
+    core.virtuals.set_effect(VirtualIdStr("mirror"), effect_id, cfg({"logo": LED}))
+    core.virtuals.set_effect(VirtualIdStr("dj bird"), effect_id, cfg({}))
+    core.config.user_presets[effect_id] = {
+        "other": Preset(name="Other", config={"logo": "other.png"})
+    }
+    assert await usage_of(v2_client, LED) == {
+        **NOTHING,
+        "virtual_ids": ["mirror"],
+        "definition_ids": [effect_id],
+    }
+    assert await usage_of(v2_client, "other.png") == {
+        **NOTHING,
+        "presets": [{"effect_type": effect_id, "preset_id": "other", "name": "Other"}],
     }
 
 

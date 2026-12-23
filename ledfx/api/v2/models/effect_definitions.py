@@ -1,5 +1,6 @@
 """v2 models of the effects that people build and save."""
 
+from collections.abc import Set as AbstractSet
 from typing import TYPE_CHECKING, Annotated, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -40,11 +41,22 @@ class _Saved(BaseModel):
     name: str
 
 
+MissingPictures = Annotated[
+    list[str],
+    Field(
+        description="The pictures in the definition that LedFx doesn't have now, such "
+        "as one that was deleted. Lights show nothing in their place. One that is "
+        "uploaded shows when the effect is set, or the draft sent, again"
+    ),
+]
+
+
 class EffectDefinition(_Saved):
     """An effect that somebody built and saved."""
 
     definition: DescriptionDocument = Field(description="As it was sent")
     available: Literal[True] = Field(description="Lights can run it")
+    missing_pictures: MissingPictures
 
 
 class UnavailableEffectDefinition(_Saved):
@@ -77,7 +89,10 @@ class ChangedEffectDefinition(EffectDefinition):
 AnyEffectDefinition = EffectDefinition | UnavailableEffectDefinition
 
 
-def shown_definition(entry: SavedEntry) -> AnyEffectDefinition:
+def shown_definition(
+    entry: SavedEntry, missing: AbstractSet[str]
+) -> AnyEffectDefinition:
+    """missing has the pictures that LedFx doesn't have, of this entry or of more."""
     if entry.problems:
         return UnavailableEffectDefinition(
             id=entry.id,
@@ -90,14 +105,18 @@ def shown_definition(entry: SavedEntry) -> AnyEffectDefinition:
             ],
         )
     return EffectDefinition(
-        id=entry.id, name=entry.name, definition=dict(entry.document), available=True
+        id=entry.id,
+        name=entry.name,
+        definition=dict(entry.document),
+        available=True,
+        missing_pictures=sorted(entry.pictures & missing),
     )
 
 
 def shown_change(
-    change: SavedChange,
+    change: SavedChange, missing: AbstractSet[str]
 ) -> ChangedEffectDefinition | UnavailableEffectDefinition:
-    shown = shown_definition(change.entry)
+    shown = shown_definition(change.entry, missing)
     if isinstance(shown, UnavailableEffectDefinition):
         return shown
     adjusted = [SettingsHolder(kind=h.kind, id=h.id) for h in change.adjusted]
@@ -106,6 +125,7 @@ def shown_change(
         name=shown.name,
         definition=shown.definition,
         available=True,
+        missing_pictures=shown.missing_pictures,
         adjusted=adjusted,
     )
 

@@ -28,10 +28,12 @@ from pydantic.fields import FieldInfo
 from pydantic.json_schema import JsonSchemaValue
 from pydantic_core import InitErrorDetails, PydanticCustomError, core_schema
 
+from ledfx.assets import BUILTIN_PREFIX
 from ledfx.color import validate_color, validate_gradient
 from ledfx.configuration.fields import (
     X_CHOICE_HELP,
     X_LABELS,
+    X_PICTURE,
     JsonExtra,
     PaletteSetting,
 )
@@ -246,6 +248,43 @@ TextLine = Annotated[
     Field(min_length=1, max_length=200),
     AfterValidator(_one_line),
     JsonExtra({"pattern": f"^[^{_NOT_IN_A_LINE}]*$"}),
+]
+
+
+# What stands before a colon: https, file, data, or a drive of Windows.
+_SCHEME = r"[A-Za-z][A-Za-z0-9+.\-]*:"
+_FROM_THE_WEB = re.compile(r"\s*(?:https?|ftp):", re.IGNORECASE)
+_NOT_A_PATH = re.compile(rf"\s*(?:{_SCHEME}|[/\\])")
+
+
+def _picture_of_ledfx(src: str) -> str:
+    path = src.removeprefix(BUILTIN_PREFIX)
+    if _FROM_THE_WEB.match(path):
+        raise PydanticCustomError(
+            "picture_from_the_web",
+            "A picture from the web can't be used here. Upload it first, then choose"
+            " it from your pictures",
+        )
+    if _NOT_A_PATH.match(path) or ".." in re.split(r"[/\\]", path):
+        raise PydanticCustomError(
+            "not_a_picture_of_ledfx",
+            "Choose one of your pictures or a built-in one. Upload a new one first",
+        )
+    return src
+
+
+# A picture that LedFx has: never one from the web, which a client reads in the
+# pattern. Empty: none.
+OwnPictureSrc = Annotated[
+    str,
+    Field(
+        max_length=2048,
+        json_schema_extra={
+            X_PICTURE: True,
+            "pattern": rf"^(?:{BUILTIN_PREFIX}|(?!{_SCHEME}|[/\\]))",
+        },
+    ),
+    AfterValidator(_picture_of_ledfx),
 ]
 
 

@@ -15,12 +15,11 @@ from ledfx.configuration.fields import (
     CoercedFloat,
     Color,
     Gradient,
-    JsonExtra,
     PaletteSetting,
 )
 from ledfx.effect_builder.description import Description, Dial, Node
 from ledfx.effect_builder.node_types import Params
-from ledfx.effect_builder.parameters import Choices, Follow, number_of
+from ledfx.effect_builder.parameters import IS_PLAIN, Choices, Follow, number_of
 from ledfx.ids import IdKind
 
 # The name in Follow of each part that a dial can have.
@@ -90,8 +89,11 @@ def _field_of(dial: Dial, node: Node) -> tuple[object, object]:
     own = copy.copy(param)
     own.default = default
     own.title = title
-    only_of_the_node = (Choices, JsonExtra)
-    own.metadata = [d for d in param.metadata if not isinstance(d, only_of_the_node)]
+    own.metadata = [
+        data
+        for data in param.metadata
+        if not isinstance(data, Choices) and data is not IS_PLAIN
+    ]
     return param.annotation, own
 
 

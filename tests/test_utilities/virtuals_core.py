@@ -16,6 +16,7 @@ import numpy as np
 import pytest
 from numpy.typing import NDArray
 
+from ledfx.assets import AssetWork
 from ledfx.configuration.fields import (
     EnumSource,
     LiveIds,
@@ -27,6 +28,7 @@ from ledfx.configuration.models import Venue, VirtualEntry
 from ledfx.configuration.plugin import PluginConfig
 from ledfx.devices import MatrixShape
 from ledfx.drafts import Drafts
+from ledfx.effect_builder.pictures import PictureLibrary
 from ledfx.effects import EffectRegistry
 from ledfx.effects.audio import AudioAnalysisSource
 from ledfx.effects.oneshots.oneshot import Flash
@@ -192,6 +194,8 @@ def install_virtuals(ledfx: MagicMock, ids: CoreIds = PLAIN_IDS) -> MagicMock:
     source.input_problem.return_value = None
     give_audio_source(ledfx, source)
     ledfx.presets = PresetManager(ledfx)
+    ledfx.asset_work = AssetWork()
+    ledfx.pictures = PictureLibrary(ledfx)
     ledfx.saved_effects = SavedEffects(ledfx)
     ledfx.drafts = Drafts(ledfx)
     ledfx.virtuals = VirtualManager(ledfx, core_device_frames(ledfx))

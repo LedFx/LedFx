@@ -56,7 +56,7 @@ async def test_a_speed_below_0_says_that_it_runs_backwards(v2_client: Client) ->
         if "speed" in node["schema"]["properties"]
     }
     both_ways = {t: s for t, s in speeds.items() if s["minimum"] == -5}
-    assert set(both_ways) == {"gradient", "waves", "bars", "text"}
+    assert set(both_ways) == {"gradient", "waves", "bars", "text", "picture"}
     for type_id, speed in both_ways.items():
         assert "Below 0 it runs backwards" in str(speed["description"]), type_id
 
