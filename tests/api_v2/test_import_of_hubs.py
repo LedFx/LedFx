@@ -287,20 +287,54 @@ async def test_what_cannot_be_read_is_reported_once(
     assert [kept["code"] for kept in written["kept"]] == ["unreadable_hub"]
 
 
-@pytest.mark.parametrize("take_access_settings", [True, False])
-async def test_v1s_own_export_keeps_which_bridge_ledfx_followed(
+@pytest.mark.parametrize("has_certificate", [True, False])
+async def test_a_login_in_the_file_is_not_for_the_bridge_that_ledfx_knows(
+    core: MagicMock, has_certificate: bool
+) -> None:
+    """The file is from after another bridge has taken the place."""
+    for own in core.config.hubs:
+        own.bridge_id, own.certificate = "001788fffeaabbcc", "a" * 64
+    file = core.config_store.data.model_dump(mode="json")
+    other = {"bridge_id": "001788fffe000000", "certificate": "b" * 64}
+    of_file = other if has_certificate else dict.fromkeys(other)
+    file["hubs"][0] |= {"login": {"username": "its", "clientkey": CLIENTKEY}, **of_file}
+    await core.settings.import_config(file, take_access_settings=False)
+    hub = core.config_store.data.hubs[0]
+    assert hub.login.username == "its"
+    assert {name: getattr(hub, name) for name in other} == of_file
+
+
+async def test_a_bridge_that_the_file_knows_is_not_replaced(core: MagicMock) -> None:
+    """The file is newer: the bridge had another certificate by then."""
+    core.config.hubs[0].certificate = "a" * 64
+    file = core.config_store.data.model_dump(mode="json")
+    file["hubs"][0]["certificate"] = "b" * 64
+    await core.settings.import_config(file, take_access_settings=False)
+    assert core.config_store.data.hubs[0].certificate == "b" * 64
+
+
+async def test_a_login_at_another_address_can_be_for_another_bridge(
+    core: MagicMock,
+) -> None:
+    core.config.hubs[0].certificate = "a" * 64
+    file = core.config_store.data.model_dump(mode="json")
+    file["hubs"][0]["address"] = ELSEWHERE
+    del file["hubs"][0]["certificate"]
+    await core.settings.import_config(file, take_access_settings=False)
+    hub = core.config_store.data.hubs[0]
+    assert (hub.address, hub.certificate) == (ELSEWHERE, None)
+
+
+@pytest.mark.parametrize("take_access_settings", [False, True])
+async def test_v1s_own_export_keeps_which_bridge_each_login_is_for(
     core: MagicMock, take_access_settings: bool
 ) -> None:
     known = {"bridge_id": "001788fffeaabbcc", "certificate": "a" * 64}
     for own in core.config.hubs:
         own.bridge_id, own.certificate = known.values()
-    core.config.hubs[0].found_at = FIRST
     async with TestClient(TestServer(build_app(core, (ConfigEndpoint,)))) as client:
         file = await (await client.get("/api/config")).json()
     assert "hubs" not in file
     await core.settings.import_config(file, take_access_settings=take_access_settings)
-    first, second = core.config_store.data.hubs
-    assert first.model_dump(include=set(known)) == known
-    assert first.was_followed
-    # A person entered this address: the next check learns who is there.
-    assert (second.bridge_id, second.certificate) == (None, None)
+    hubs = core.config_store.data.hubs
+    assert [hub.model_dump(include=set(known)) for hub in hubs] == [known, known]

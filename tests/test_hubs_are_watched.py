@@ -3,7 +3,6 @@ address. The login goes to nobody but the bridge that it was made for."""
 
 import asyncio
 import json
-import logging
 import socket
 from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass, field
@@ -19,7 +18,12 @@ from ledfx.configuration.models import HubEntry
 from ledfx.core import LedFxCore
 from ledfx.devices.hue import HueDevice
 from ledfx.hubs import HubManager
-from ledfx.hue_bridge import BridgeAccess, BridgeIdentity, HubTrouble
+from ledfx.hue_bridge import (
+    ANOTHER_BRIDGE,
+    BridgeAccess,
+    BridgeIdentity,
+    HubTrouble,
+)
 from ledfx.log_queue import LogQueue
 from ledfx.trouble import TroubleCode
 from tests.test_utilities.device_core import core_on_a_fake_network
@@ -192,35 +196,27 @@ async def test_another_bridge_at_the_address_gets_no_login(
     assert network.got_login == []
 
 
-async def test_a_new_certificate_at_the_address_is_told_once(
-    core: MagicMock,
-    network: Network,
-    hubs: HubManager,
-    caplog: pytest.LogCaptureFixture,
+async def test_the_same_id_with_another_certificate_is_another_bridge(
+    core: MagicMock, network: Network, hubs: HubManager
 ) -> None:
     await hubs.check_all()
     network.got_login.clear()
     network.bridges[OLD].certificate = "b" * 64
-    with caplog.at_level(logging.WARNING):
-        await hubs.check_all()
-        await hubs.check_all()
-    assert caplog.text.count("another certificate") == 1
-    assert hubs.trouble_of("hub_hue") is None
+    await hubs.check_all()
+    trouble = hubs.trouble_of("hub_hue")
+    assert trouble is not None
+    assert (trouble.code, trouble.reason) == (TroubleCode.WRONG_LOGIN, ANOTHER_BRIDGE)
     assert only_hub(core).certificate == CERTIFICATE
     assert network.got_login == []
 
 
-async def test_another_certificate_where_ledfx_followed_the_bridge_is_trouble(
+async def test_devices_keep_to_the_bridge_as_soon_as_it_is_known(
     core: MagicMock, network: Network, hubs: HubManager
 ) -> None:
-    """Somebody can have passed on what the bridge answered, until now."""
+    devices = [core.devices.get(name) for name in ("lounge", "kitchen")]
+    assert [device._certificate() for device in devices] == [None, None]
     await hubs.check_all()
-    change_hub(core, found_at=OLD)
-    network.got_login.clear()
-    network.bridges[OLD].certificate = "b" * 64
-    await hubs.check_all()
-    assert code_of(hubs) is TroubleCode.WRONG_LOGIN
-    assert network.got_login == []
+    assert [device._certificate() for device in devices] == [CERTIFICATE, CERTIFICATE]
 
 
 async def test_a_bridge_without_a_login_says_so(
@@ -322,7 +318,7 @@ async def test_a_bridge_is_followed_with_all_its_devices(
     hubs.bridge_announced(BRIDGE_ID, [IPv4Address(NEW)])
     await settled()
     assert only_hub(core).address == NEW
-    assert only_hub(core).was_followed
+    assert only_hub(core).certificate == CERTIFICATE
     assert hubs.trouble_of("hub_hue") is None
     addresses = {device.config.ip_address for device in core.devices.values()}
     assert addresses == {NEW}

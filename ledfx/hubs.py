@@ -14,13 +14,14 @@ from ipaddress import IPv4Address
 from typing import TYPE_CHECKING
 
 from ledfx.configuration.fields import DeviceIdStr
-from ledfx.configuration.hubs import HUB_NAMES, KNOWN_BRIDGE
+from ledfx.configuration.hubs import HUB_NAMES
 from ledfx.configuration.models import HubEntry, HubLogin, HubType
 from ledfx.devices import Device
 from ledfx.devices.addresses import address_text
 from ledfx.devices.hue import HueDevice
 from ledfx.errors import Conflict, InUse, Invalid, NeedsPairing, NotFound, NotReady
 from ledfx.hue_bridge import (
+    ANOTHER_BRIDGE,
     BridgeAccess,
     BridgeIdentity,
     HubTrouble,
@@ -99,7 +100,6 @@ class HubManager:
         self._is_started = False
         # The hubs that are looked for at another address now, or were just now.
         self._looked_for: set[str] = set()
-        self._told_new_certificate: set[str] = set()
 
     def start(self) -> None:
         """Ask the hubs whether they are there, now and once a minute. Loop only."""
@@ -119,9 +119,12 @@ class HubManager:
         await asyncio.gather(*(self._check(hub) for hub in hubs))
 
     def check_changed(self) -> None:
-        """Ask the hubs that are new, or have another address or login than when they
-        were asked. Loop only."""
+        """After a change of the devices: each keeps to the bridge that its hub knows,
+        and a hub that is new, or has another address or login than when it was asked,
+        is asked now. Loop only."""
         assert_loop_thread(self._ledfx.loop)
+        for hub in self._ledfx.config.hubs:
+            self._keep_devices_to(hub)
         if not self._is_started:
             return
         for hub in self._ledfx.config.hubs:
@@ -383,10 +386,7 @@ class HubManager:
         if login is None or not login.username:
             raise HubTrouble("It is not paired with LedFx", TroubleCode.WRONG_LOGIN)
         if hub.certificate not in (None, identity.certificate):
-            if hub.was_followed:
-                raise _another_bridge()
-            self._tell_new_certificate(hub)
-            return
+            raise _another_bridge()
         access = BridgeAccess(
             host=hub.address,
             address=IPv4Address(address),
@@ -406,15 +406,11 @@ class HubManager:
             hub.bridge_id = identity.bridge_id
             hub.certificate = identity.certificate
             self._ledfx.config_store.request_save()
+            self._keep_devices_to(hub)
 
-    def _tell_new_certificate(self, hub: HubEntry) -> None:
-        if hub.id not in self._told_new_certificate:
-            self._told_new_certificate.add(hub.id)
-            _LOGGER.warning(
-                "%s has another certificate than before. LedFx goes on using it at"
-                " its address, but would not follow it to another one.",
-                name_and_id(hub.name, hub.id),
-            )
+    def _keep_devices_to(self, hub: HubEntry) -> None:
+        for device in self._devices_behind(hub):
+            device.keep_to(hub)
 
     async def _look_for(self, hub: HubEntry, addresses: Sequence[str]) -> None:
         try:
@@ -488,9 +484,6 @@ class HubManager:
             login=login,
             bridge_id=bridge.bridge_id,
             certificate=bridge.certificate,
-            # The login is for the bridge that made it, and for nobody who comes to
-            # its address later.
-            found_at=address,
         )
         self._answers[hub.id] = _Answer(hub, None)
         self._forget_application_ids(hub)
@@ -519,9 +512,7 @@ class HubManager:
                 continue
             if hub.login == login or not self._has(hub):
                 return
-            # Whoever is at an address that a person entered can have made it.
-            forgotten = {} if hub.was_followed else dict.fromkeys(KNOWN_BRIDGE)
-            hub = self._replace(hub, login=login, **forgotten)
+            hub = self._replace(hub, login=login)
             self._forget_application_ids(hub)
             for other in self._devices_behind(hub):
                 if other is not device:
@@ -562,7 +553,7 @@ class HubManager:
             hub.address,
             address,
         )
-        hub = self._replace(hub, address=address, found_at=address)
+        hub = self._replace(hub, address=address)
         self._answers[hub.id] = _Answer(hub, None)
         for device in self._devices_behind(hub):
             if isinstance(device, HueDevice):
@@ -617,7 +608,7 @@ def ensure_not_restarting(ledfx: "LedFxCore") -> None:
 
 def _another_bridge() -> HubTrouble:
     return HubTrouble(
-        "Another Hue bridge answers at its address: pair it again",
+        ANOTHER_BRIDGE,
         TroubleCode.WRONG_LOGIN,  # LedFx has none for this one
     )
 

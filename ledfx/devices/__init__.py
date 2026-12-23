@@ -41,7 +41,7 @@ from ledfx.configuration.fields import (
     output_setting_fields,
     register_enum_source,
 )
-from ledfx.configuration.hubs import all_settings, hub_of
+from ledfx.configuration.hubs import all_settings, hub_of, hub_with_same
 from ledfx.configuration.models import DeviceEntry, HubEntry, PatternPart
 from ledfx.configuration.plugin import PluginConfig, TypedConfig
 from ledfx.device_patterns import DevicePatterns
@@ -472,8 +472,9 @@ class Device(BaseRegistry, Generic[OutputT]):
         with self.device_lock:
             yield
 
-    def loaded_behind(self, hub: HubEntry) -> None:
-        """The device was just made from config.json, where it is behind hub."""
+    def keep_to(self, hub: HubEntry) -> None:
+        """The device is behind hub, which may know its bridge by now: nobody else
+        gets a request."""
 
     def config_updated(self, config):
         """The device's config changed to config (already self.config).
@@ -1610,8 +1611,12 @@ class NetworkedDevice(AddressLookupDevice[OutputT]):
 
 
 def _no_answer(error: BaseException) -> str:
-    """What to tell a user about a library's error. Not its text: that can hold
-    the URL of the request, and a Nanoleaf's holds its token."""
+    """What to tell a user about an error: the words that LedFx has for it, if any.
+    Not its text: a library's can hold the URL of the request, and a Nanoleaf's holds
+    its token."""
+    told = getattr(error, "told", None)
+    if isinstance(told, str):
+        return told
     return f"The device did not answer as expected ({type(error).__name__})"
 
 
@@ -1871,7 +1876,7 @@ class DeviceManager(RegistryLoader[Device]):
                 store_host_as_loaded(device, created)
                 hub = hub_of(device, self._ledfx.config)
                 if hub is not None:
-                    created.loaded_behind(hub)
+                    created.keep_to(hub)
         self._log_shared_multicast_universes()
 
     @property
@@ -2306,6 +2311,9 @@ class DeviceManager(RegistryLoader[Device]):
         if self._lights_off:
             device.show_black(True)
         try:
+            hub = hub_with_same(self._ledfx.config, device_type, config.as_dict())
+            if hub is not None:
+                device.keep_to(hub)
             # All the waiting: nothing is registered or stored before it ends.
             if hasattr(device, "async_initialize"):
                 await device.async_initialize()

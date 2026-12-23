@@ -93,6 +93,9 @@ Hubs, the bridges and servers that devices are behind:
   `trouble` null means that it is still connecting.
 - No answer has the login of a bridge. `needs_pairing` is true when the bridge
   doesn't know LedFx, or no longer.
+- LedFx uses a login only with the bridge that made it. When another one answers at a
+  hub's address, or the bridge was reset, `needs_pairing` is true. Pairing again with
+  `POST /hubs/{hub_id}/pairing` keeps the hub and its devices.
 - A Hue bridge moves to a new address only when LedFx finds the same bridge there.
   Another one is a 409 (`urn:ledfx:problem:needs-pairing`), and gets no login.
 - While a pairing waits for somebody to press the button, the job's `progress` says

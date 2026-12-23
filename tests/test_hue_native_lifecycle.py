@@ -22,11 +22,12 @@ from ledfx_senders.frames import Frame
 from ledfx.assets import AssetWork
 from ledfx.audio_service import AudioService
 from ledfx.configuration.fields import VirtualIdStr
-from ledfx.configuration.models import HubLogin
+from ledfx.configuration.models import HubEntry, HubLogin
 from ledfx.core import LedFxCore
 from ledfx.devices import DeviceManager
 from ledfx.devices.hue import HueDevice
 from ledfx.devices.output_supervisor import OpenAttempt, OutputNotReady
+from ledfx.hue_bridge import ANOTHER_BRIDGE
 from ledfx.log_queue import LogQueue
 from ledfx.virtuals import Virtual
 from tests.test_utilities.device_context import context_of_core, device_context
@@ -151,6 +152,9 @@ class FakeBridge:
         # The bridge has left the network: each request takes its whole
         # connect timeout to fail.
         self.gone = False
+        # Another one, with this certificate, is at the address instead.
+        self.certificate: str | None = None
+        self.has_broken_tls = False
         # Zone actions are answered with errors, or refused (HTTP 403).
         self.reject_zone_actions = False
         self.refuse_zone_actions = False
@@ -213,6 +217,11 @@ class FakeBridge:
         if self.gone:
             time.sleep(timeout[0])
             raise requests.ConnectTimeout("the bridge has gone")
+        if self.has_broken_tls:
+            raise requests.exceptions.SSLError("wrong version number")
+        if certificate not in (None, self.certificate or certificate):
+            self.requests.pop()
+            raise requests.exceptions.SSLError("Fingerprints did not match")
         host = url.split("/")[2]
         path = "/".join(url.split("/")[3:])
         key = headers.get("hue-application-key")
@@ -1270,7 +1279,8 @@ async def test_nothing_asks_a_bridge_while_ledfx_does_not_know_where_it_is(
     bridge.insisted.clear()
     attempt = MagicMock(spec=OpenAttempt)
     attempt.is_current.return_value = True
-    assert not await device._stop_failed_zones(attempt)
+    with pytest.raises(OutputNotReady):
+        await device._stop_failed_zones(attempt)
     (lease,) = device._failed_leases
     device._draining = True
     await device._stop_zone_later(lease)
@@ -1353,6 +1363,133 @@ async def test_a_stream_goes_on_after_a_new_pairing(
         ("start", "new-user"),
     ]
     assert bridge.insisted[-1] == ("127.0.0.1", "its-own")
+
+
+def hub_at(address: str, certificate: str | None) -> HubEntry:
+    return HubEntry(
+        id="hub_1",
+        type="hue",
+        name="Bridge",
+        address=address,
+        port=443,
+        certificate=certificate,
+    )
+
+
+async def test_a_device_keeps_to_the_bridge_that_its_hub_knows(
+    device: HueDevice,
+) -> None:
+    device.keep_to(hub_at("127.0.0.1", None))
+    device.keep_to(hub_at("127.0.0.9", "a" * 64))  # not where the device is
+    assert device._certificate() is None
+    device.keep_to(hub_at("127.0.0.1", "a" * 64))
+    assert device._certificate() == "a" * 64
+    # Somebody has given it another login: whose, LedFx learns first.
+    device.keep_to(hub_at("127.0.0.1", None))
+    assert device._certificate() is None
+
+
+async def test_the_zones_of_a_bridge_are_let_go_with_it(
+    device: HueDevice, bridge: FakeBridge
+) -> None:
+    device.keep_to(hub_at("127.0.0.1", "a" * 64))
+    device.activate()
+    await settle(device)
+    bridge.failing_stops = 1
+    device.deactivate()
+    await settle(device)
+    assert len(device._failed_leases) == 1
+    bridge.zone_actions.clear()
+    device.keep_to(hub_at("127.0.0.1", None))
+    await device.async_shutdown()
+    assert bridge.zone_actions == []
+
+
+async def test_a_zone_goes_on_when_its_bridge_becomes_known(
+    device: HueDevice, bridge: FakeBridge
+) -> None:
+    device.activate()
+    await settle(device)
+    device.keep_to(hub_at("127.0.0.1", "a" * 64))
+    await device.async_shutdown()
+    assert bridge.actions() == ["start", "stop"]
+
+
+async def test_a_device_that_was_in_use_says_that_another_bridge_is_there(
+    device: HueDevice, bridge: FakeBridge
+) -> None:
+    """Its zone can't be stopped, which comes first."""
+    device.keep_to(hub_at("127.0.0.1", "a" * 64))
+    device.activate()
+    await settle(device)
+    bridge.certificate = "b" * 64
+    device.deactivate()
+    await settle(device)
+    device.activate()
+    await settle(device)
+    assert device.trouble is not None
+    assert device.trouble.reason == ANOTHER_BRIDGE
+    # The bridge is back, and does not stop it: that is another trouble.
+    bridge.certificate = None
+    bridge.failing_stops = 3
+    device.deactivate()
+    device.activate()
+    await settle(device)
+    assert device.trouble.reason != ANOTHER_BRIDGE
+    await device.async_shutdown()
+
+
+async def test_a_broken_connection_is_not_another_bridge(
+    device: HueDevice, bridge: FakeBridge
+) -> None:
+    """While LedFx doesn't know which one it is."""
+    bridge.has_broken_tls = True
+    device.activate()
+    await settle(device)
+    await device.async_shutdown()
+    assert device.trouble is not None
+    assert device.trouble.reason != ANOTHER_BRIDGE
+
+
+@pytest.mark.parametrize("was_discovered", [False, True])
+async def test_a_device_says_that_another_bridge_is_there(
+    device: HueDevice, bridge: FakeBridge, was_discovered: bool
+) -> None:
+    if was_discovered:
+        device.activate()
+        await settle(device)
+        device.deactivate()
+        await settle(device)
+    device.keep_to(hub_at("127.0.0.1", "a" * 64))
+    bridge.certificate = "b" * 64
+    bridge.requests.clear()
+    device.activate()
+    await settle(device)
+    assert device.trouble is not None
+    assert device.trouble.reason == ANOTHER_BRIDGE
+    assert bridge.requests == []
+    await device.async_shutdown()
+
+
+async def test_a_device_says_at_the_start_that_another_bridge_is_there(
+    bridge: FakeBridge,
+) -> None:
+    device = HueDevice(device_context(), config())
+    device.keep_to(hub_at("127.0.0.1", "a" * 64))
+    bridge.certificate = "b" * 64
+    with pytest.raises(ConnectionError):
+        await device.async_initialize()
+    assert device.trouble is not None
+    assert device.trouble.reason == ANOTHER_BRIDGE
+    await device.async_shutdown()
+
+
+async def test_a_device_still_knows_where_its_bridge_was(device: HueDevice) -> None:
+    """Else a zone that did not stop there would never be stopped."""
+    device.bridge_moved("127.0.0.2", "a" * 64)
+    device.keep_to(hub_at("127.0.0.2", "a" * 64))
+    assert device._known_bridge is not None
+    assert device._known_bridge.earlier_addresses == {"127.0.0.1"}
 
 
 async def test_an_address_set_by_hand_is_used_whoever_is_there(

@@ -220,7 +220,7 @@ async def test_a_blocking_request_goes_to_the_certificate_alone(
         assert await asyncio.to_thread(ask) == 200
         assert bridge.requests == [("/auth/v1", "me")]
     else:
-        with pytest.raises(requests.RequestException):
+        with pytest.raises(requests.exceptions.SSLError):
             await asyncio.to_thread(ask)
         assert bridge.requests == []
 
