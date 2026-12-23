@@ -53,6 +53,7 @@ from ledfx.translations import (
     Plural,
     Text,
     Translations,
+    of_ledfx,
 )
 from tests.catalogue import COMMAND, committed, update, without_outdated
 from tests.test_utilities.sentence_scan import keyed_sentences, sources
@@ -279,6 +280,55 @@ def test_a_file_that_cannot_be_read_costs_its_language(
     assert ours.languages == ours.languages == ("en", "de")
     assert ours.nearest("xx") is None
     assert caplog.text.count("xx.json") == 1
+
+
+def test_a_folder_for_tests_adds_its_languages(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    ours, for_tests = tmp_path / "ours", tmp_path / "for_tests"
+    ours.mkdir()
+    for_tests.mkdir()
+    for language in ("en", "de", "fr"):
+        (ours / f"{language}.json").write_text('{"missing": "ours"}', "utf-8")
+    for language in ("en", "de", "en-XA"):
+        (for_tests / f"{language}.json").write_text('{"missing": "theirs"}', "utf-8")
+    (for_tests / "fr.json").write_text("{", "utf-8")
+    monkeypatch.setenv("FOR_TESTS", str(for_tests))
+    both = Translations(ours, "FOR_TESTS")
+    assert {
+        language: both.texts(language)["missing"] for language in both.languages
+    } == {
+        "en": "ours",
+        "de": "theirs",
+        "en-XA": "theirs",
+        "fr": "ours",
+    }
+    assert both.languages[0] == "en"
+    assert both.nearest("en-xa") == "en-XA"
+    assert both.nearest("en-GB") == "en"
+    assert caplog.text.count("fr.json") == 1
+
+
+@pytest.mark.parametrize("named", ["none", "en.json"])
+def test_what_is_no_folder_for_tests_is_told(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    named: str,
+) -> None:
+    (tmp_path / "en.json").write_text("{}", "utf-8")
+    monkeypatch.setenv("FOR_TESTS", str(tmp_path / named))
+    assert Translations(tmp_path, "FOR_TESTS").languages == ("en",)
+    assert "FOR_TESTS names no folder" in caplog.text
+
+
+def test_ledfx_reads_the_folder_that_the_variable_names(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (tmp_path / "en-XA.json").write_text("{}", "utf-8")
+    assert "en-XA" not in of_ledfx().languages
+    monkeypatch.setenv("LEDFX_TRANSLATIONS", str(tmp_path))
+    assert "en-XA" in of_ledfx().languages
 
 
 def test_without_english_ledfx_goes_on(tmp_path: Path) -> None:

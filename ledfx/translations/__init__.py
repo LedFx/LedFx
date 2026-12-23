@@ -7,6 +7,7 @@ message format, which translators can edit in the browser.
 """
 
 import logging
+import os
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -59,20 +60,27 @@ _LOCAL = re.compile(r"local (\w+) = (\w+): plural")
 
 
 class Translations:
-    """The languages of a folder. Reads each file once, so call it off the loop at
-    first."""
+    """The languages of LedFx's folder, and of one more for tests: a language that both
+    have comes from there, but for English, which the keys go by. Reads each file once,
+    so call it off the loop at first."""
 
-    def __init__(self, folder: Path) -> None:
+    def __init__(self, folder: Path, variable: str | None = None) -> None:
+        """variable: that of the environment that names the folder for tests."""
         self._folder = folder
+        self._variable = variable
 
     @cached_property
     def _read(self) -> Mapping[str, Mapping[str, Text]]:
         """The texts of each language, English first. A file that can't be read costs
         its language, and a message that is wrong only itself."""
-        files = sorted(self._folder.glob("*.json"), key=lambda path: path.stem)
-        read = {path.stem: _texts_in(path) for path in files}
-        others = {tag: texts for tag, texts in read.items() if texts is not None}
-        return {ENGLISH: others.pop(ENGLISH, {}), **others}
+        read = _languages_in(self._folder)
+        english = read.pop(ENGLISH, {})
+        if self._variable is not None and (named := os.getenv(self._variable)):
+            if not Path(named).is_dir():
+                _LOGGER.warning("%s names no folder: %s", self._variable, named)
+            read |= _languages_in(Path(named))
+            read.pop(ENGLISH, None)
+        return {ENGLISH: english, **dict(sorted(read.items()))}
 
     @property
     def languages(self) -> tuple[str, ...]:
@@ -104,6 +112,11 @@ class Translations:
     def name(self, language: str) -> str:
         name = self.texts(language).get(LANGUAGE_NAME)
         return name if isinstance(name, str) else language
+
+
+def _languages_in(folder: Path) -> dict[str, Mapping[str, Text]]:
+    read = {path.stem: _texts_in(path) for path in sorted(folder.glob("*.json"))}
+    return {tag: texts for tag, texts in read.items() if texts is not None}
 
 
 def _texts_in(path: Path) -> Mapping[str, Text] | None:
@@ -142,4 +155,8 @@ def _text(message: str | list[_Choice]) -> Text:
     return Plural(number[2], forms)
 
 
-TRANSLATIONS = Translations(Path(__file__).parent)
+def of_ledfx() -> Translations:
+    return Translations(Path(__file__).parent, "LEDFX_TRANSLATIONS")
+
+
+TRANSLATIONS = of_ledfx()

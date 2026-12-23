@@ -244,6 +244,10 @@ This writes `ledfx/web/`. Without it, LedFx says at `/` how to build it, and `/c
 before `docker build` or `uv build` too: they take what is there. `pip install git+https://…` comes
 without it. `LEDFX_WEB_PAGE` names another folder with a built page. More is in `ui/README.md`.
 
+`LEDFX_TRANSLATIONS` names a folder with more languages, for tests: LedFx reads its `*.json` files
+beside [its own](translations.md) when a client first asks for a language. One that LedFx has too
+comes from that folder, but English is always LedFx's.
+
 ## Frontend Development
 
 This is about the classic page.
