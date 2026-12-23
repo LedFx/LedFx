@@ -83,7 +83,8 @@ LightsOff = Annotated[
     Field(
         description="Whether the lights are off. LedFx sends them black, and what "
         "runs on them goes on, as the previews show. These are the lights that LedFx "
-        "lights, or comes to light meanwhile. One that it doesn't use stays as it is"
+        "lights, or comes to light meanwhile. One that it doesn't use stays as it is, "
+        "or goes black if it may still show the last picture that LedFx sent"
     ),
 ]
 SendingPaused = Annotated[
