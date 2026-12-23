@@ -5,6 +5,7 @@ Real managers and a real drawing thread. The frame that hangs holds the lock of
 its light and of its effect, as in LedFx."""
 
 import asyncio
+import gc
 import threading
 import time
 from collections.abc import AsyncIterator, Callable, Iterable, Iterator
@@ -39,8 +40,8 @@ HALF_RED = [127.5, 0.0, 0.0]
 STRIP = VirtualId("strip")
 # How long a frame or a step may take here before it hangs. What waits for it
 # until it ends takes far longer.
-HANGS_AFTER_S = 0.3
-AT_ONCE_S = 0.2
+HANGS_AFTER_S = 0.6
+AT_ONCE_S = 0.45
 
 
 class Hang:
@@ -76,7 +77,12 @@ def hang(monkeypatch: pytest.MonkeyPatch) -> Iterator[Hang]:
     # So that a test of code that waits for the frame fails, and does not hang.
     release = threading.Timer(5, hang.let_go.set)
     release.start()
+    # After thousands of other tests, one collection takes 0.3 s and more. In the
+    # middle of a frame it looks like one that hangs.
+    gc.collect()
+    gc.disable()
     yield hang
+    gc.enable()
     release.cancel()
     hang.let_go.set()
 
@@ -472,7 +478,7 @@ async def test_steps_that_hang_are_waited_for_at_the_same_time_at_the_stop(
     core.virtuals._on_shutdown(LedFxShutdownEvent())
     took = time.perf_counter() - asked_at
 
-    # Once for all of them, not once for each: that would be 2.4 s.
+    # Once for all of them, not once for each: that would be 4.8 s.
     assert took < (AT_ONCE_S if for_long else HANGS_AFTER_S + AT_ONCE_S)
     assert not hang.let_go.is_set()
     for light, sent in lights:
@@ -611,7 +617,7 @@ async def test_a_temporary_effect_that_hangs_stays_temporary(
 ) -> None:
     light, sent = strip_of(core, monkeypatch)
     start(core, "#00ff00")
-    start(core, "#ff0000", fallback=1.0)
+    start(core, "#ff0000", fallback=2.0)
     await hangs(hang)
     patch(core, brightness=0.5)
     await until(lambda: shows(sent, HALF_RED))
