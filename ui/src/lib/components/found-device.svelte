@@ -20,8 +20,9 @@
 		 * it before it answers, and the row stays to say so.
 		 */
 		keep?: (kept: boolean) => void;
+		onadded?: (id: DeviceId) => void;
 	}
-	let { device, facts, id = null, showsKind = false, ignore, keep }: Props = $props();
+	let { device, facts, id = null, showsKind = false, ignore, keep, onadded }: Props = $props();
 	const ledfx = useLedFx();
 	const type = $derived(ledfx.deviceType(device.type));
 
@@ -44,6 +45,7 @@
 		keep?.(true);
 		try {
 			added = (await ledfx.api.addDevice(device.type, config, device.hub)).id;
+			onadded?.(added);
 		} catch (error) {
 			keep?.(false);
 			throw error;

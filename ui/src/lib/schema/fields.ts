@@ -36,6 +36,8 @@ export type Field = FieldBase &
 				optionHelp: Record<string, string>;
 		  }
 		| { kind: 'reference'; source: string }
+		/** Several of a source. types: only those of these types fit. */
+		| { kind: 'references'; source: string; types: string[] }
 		/** One of several things to do or to be, each with settings of its own. The value is an object. */
 		| {
 				kind: 'variant';
@@ -192,11 +194,19 @@ function shapeOf(property: Json, ownSource: unknown): Shape {
 			}
 			return textShape(asList(property.examples).map(String));
 		case 'array':
-			if (asObject(property.items).type === 'integer') return { kind: 'numbers' };
-			return { kind: 'unsupported' };
+			return listShape(asObject(property.items));
 		default:
 			return { kind: 'unsupported' };
 	}
+}
+
+function listShape(item: Json): Shape {
+	const source = asText(item['x-ledfx-enum-source']);
+	if (source) {
+		const types = asList(item['x-ledfx-enum-types']).map(String);
+		return { kind: 'references', source, types };
+	}
+	return item.type === 'integer' ? { kind: 'numbers' } : { kind: 'unsupported' };
 }
 
 const textShape = (examples: string[]): Shape =>

@@ -7,7 +7,7 @@
 	import PageHeader from '$lib/components/page-header.svelte';
 	import RemoveButton from '$lib/components/remove-button.svelte';
 	import SettingsForm from '$lib/components/settings-form.svelte';
-	import { GUIDES } from '$lib/integration-guides';
+	import { formFields, GUIDES } from '$lib/integration-guides';
 	import { m } from '$lib/paraglide/messages.js';
 	import { href } from '$lib/router.svelte';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
@@ -52,7 +52,7 @@
 				{#if type?.canAdd}
 					<SettingsForm
 						label={m.shared_integration_settings()}
-						fields={ledfx.fieldsOf(type)}
+						fields={formFields(ledfx.fieldsOf(type), guide)}
 						config={integration.config}
 						secrets={integration.secrets}
 						{save}

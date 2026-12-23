@@ -6,7 +6,7 @@
 	import IntegrationGuide from '$lib/components/integration-guide.svelte';
 	import PageHeader from '$lib/components/page-header.svelte';
 	import SettingsForm from '$lib/components/settings-form.svelte';
-	import { GUIDES } from '$lib/integration-guides';
+	import { formFields, GUIDES } from '$lib/integration-guides';
 	import { m } from '$lib/paraglide/messages.js';
 	import { goTo, href } from '$lib/router.svelte';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
@@ -30,7 +30,7 @@
 	const has = (type: string) => ledfx.integrations.filter((each) => each.type === type).length;
 
 	async function add(config: Settings) {
-		const id = await ledfx.api.addIntegration(type!.id, config);
+		const id = await ledfx.api.addIntegration(type!.id, { ...guide?.start?.(ledfx), ...config });
 		goTo({ name: 'integration', id }, { replace: true });
 	}
 </script>
@@ -82,7 +82,7 @@
 				bind:this={form}
 				label={m.shared_integration_settings()}
 				action={m.action_connect()}
-				fields={ledfx.fieldsOf(type)}
+				fields={formFields(ledfx.fieldsOf(type), guide)}
 				save={add}
 			/>
 		</section>

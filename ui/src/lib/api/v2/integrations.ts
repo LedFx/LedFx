@@ -1,14 +1,27 @@
 // Home Assistant, MQTT, QLC+ and lighting desks.
 import type { components } from '../generated/v2';
 import { answer, v2 } from '../http';
-import type { IntegrationId, Settings } from '../types';
-import { runJob, type Found } from './jobs';
+import type { DeviceId, IntegrationId, Settings } from '../types';
+import { followJob, runJob, type Found } from './jobs';
 import { loaded, type NotLoaded } from './not-loaded';
 import { STARTS } from './schemas';
 
 type Shown = components['schemas']['Integration_mqtt'];
 /** Why it isn't connected, in a sentence for people, and since when. */
 export type Trouble = components['schemas']['Trouble'];
+
+type ShownWled = components['schemas']['ChosenWled'];
+/** A WLED that gets the sound. */
+export interface WledWithSound {
+	id: DeviceId;
+	state: ShownWled['state'];
+	/** How it is with it, in a sentence for people. */
+	reason: string;
+	/** What setting it up would change in it. */
+	changes: ShownWled['changes'];
+	/** The last time it was set up: a job that still runs, or how it ended. */
+	setUpJob?: string;
+}
 
 export interface Integration {
 	id: IntegrationId;
@@ -26,6 +39,8 @@ export interface Integration {
 	secrets: string[];
 	/** Only for a lighting desk: it goes on listening, and lets go of the lights. */
 	isDeskPaused?: boolean;
+	/** Only for one that sends sound to WLEDs that somebody chose. */
+	wleds?: WledWithSound[];
 }
 
 const at = (id: IntegrationId) => ({ params: { path: { integration_id: id } } });
@@ -42,7 +57,14 @@ export function readIntegration(integration: Shown | NotLoaded): Integration {
 		trouble: shown?.trouble ?? undefined,
 		config: { ...shown?.config },
 		secrets: shown?.secrets_set ?? [],
-		isDeskPaused: shown?.dmx_paused ?? undefined
+		isDeskPaused: shown?.dmx_paused ?? undefined,
+		wleds: shown?.devices?.map(({ device_id, state, reason, changes, set_up_job_id }) => ({
+			id: device_id as DeviceId,
+			state,
+			reason,
+			changes,
+			setUpJob: set_up_job_id ?? undefined
+		}))
 	};
 }
 
@@ -87,6 +109,33 @@ const change = async (
 export const updateIntegration = (id: IntegrationId, config: Settings) => change(id, { config });
 export const setIntegrationActive = (id: IntegrationId, active: boolean) => change(id, { active });
 export const setDeskPaused = (id: IntegrationId, dmx_paused: boolean) => change(id, { dmx_paused });
+
+/**
+ * Changes what a WLED needs to follow the sound, and restarts it. That goes on after this resolves,
+ * for minutes with some: `setUpJob` says which job does it.
+ */
+export async function setUpWled(
+	integration_id: IntegrationId,
+	device_id: DeviceId
+): Promise<void> {
+	const url = '/api/v2/integrations/{integration_id}/devices/{device_id}/set-up';
+	await answer(v2.POST(url, { params: { path: { integration_id, device_id } } }));
+}
+
+/**
+ * Follows that job to its end. Gives the other settings of the WLED that aren't as they were.
+ * Leaving it doesn't end it.
+ */
+export async function endOfSetUp(job_id: string, signal: AbortSignal): Promise<string[]> {
+	const params = { path: { job_id } };
+	const job = await followJob(
+		(signal) => answer(v2.GET('/api/v2/jobs/{job_id}', { params, signal })),
+		() => {},
+		signal
+	);
+	const result = job?.result;
+	return result && 'also_changed' in result ? result.also_changed : [];
+}
 
 export async function removeIntegration(id: IntegrationId): Promise<void> {
 	await answer(v2.DELETE('/api/v2/integrations/{integration_id}', at(id)));

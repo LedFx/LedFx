@@ -21,6 +21,8 @@ export interface Removal {
 	nowPlaying: Shown['now_playing'];
 	/** How many DMX links are left without their light. */
 	dmxLinks: number;
+	/** The integrations that no longer send to it. */
+	integrations: IntegrationId[];
 }
 
 export interface SceneRemoval {
@@ -50,7 +52,8 @@ function read(plan: Shown, own: string): Removal {
 		scenes: plan.scene_ids as SceneId[],
 		venues: plan.pad_set_ids as VenueId[],
 		nowPlaying: plan.now_playing,
-		dmxLinks: entries(plan.dmx_mappings)
+		dmxLinks: entries(plan.dmx_mappings),
+		integrations: plan.integration_ids as IntegrationId[]
 	};
 }
 
