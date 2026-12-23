@@ -1,9 +1,9 @@
 import { readFile } from 'node:fs/promises';
 import { expect, SHELF, test, read } from './fixtures/ledfx';
 
-test('dim and pause all lights at once', async ({ page, request }) => {
+test('dim all lights at once, and switch them off', async ({ page, request }) => {
 	const config = async () => (await request.get('/api/config')).json();
-	const paused = async () => (await read(request, '/api/virtuals')).paused;
+	const isOff = async () => (await read(request, '/api/v2/system')).lights_off;
 	await page.goto('/#/');
 	const all = page.getByRole('region', { name: 'All lights' });
 	const brightness = all.getByRole('spinbutton', { name: 'Brightness of all lights' });
@@ -13,15 +13,37 @@ test('dim and pause all lights at once', async ({ page, request }) => {
 	await all.getByRole('button', { name: 'Reset Brightness of all lights' }).click();
 	await expect.poll(async () => (await config()).global_brightness).toBe(1);
 
-	await all.getByRole('button', { name: 'Pause all' }).click();
-	await expect.poll(paused).toBe(true);
-	// Someone else lets them go on.
-	await expect(all.getByRole('button', { name: 'Go on' })).toBeEnabled();
-	await request.put('/api/virtuals');
-	await expect(all.getByRole('button', { name: 'Pause all' })).toBeVisible();
-	await all.getByRole('button', { name: 'Pause all' }).click();
-	await all.getByRole('button', { name: 'Go on' }).click();
-	await expect.poll(paused).toBe(false);
+	await all.getByRole('button', { name: 'Lights off' }).click();
+	await expect.poll(isOff).toBe(true);
+	const said = page.getByText('Your lights are off.');
+	await expect(said).toBeVisible();
+	// Someone else brings them back.
+	await expect(all.getByRole('button', { name: 'Lights on' })).toBeEnabled();
+	await request.patch('/api/v2/system', { data: { lights_off: false } });
+	await expect(all.getByRole('button', { name: 'Lights off' })).toBeVisible();
+	await expect(said).toBeHidden();
+
+	// It says so on every page, with the way back.
+	await all.getByRole('button', { name: 'Lights off' }).click();
+	await page.getByRole('link', { name: 'Scenes' }).click();
+	await expect(said).toBeVisible();
+	await page.getByRole('button', { name: 'Lights on' }).click();
+	await expect(said).toBeHidden();
+	await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+	await expect.poll(isOff).toBe(false);
+});
+
+test('LedFx can leave the lights to another program', async ({ page, request }) => {
+	const sends = async () => !(await read(request, '/api/v2/system')).sending_paused;
+	await page.goto('/#/settings');
+	const sending = page.getByRole('switch', { name: 'Send to the lights' });
+	await sending.click();
+	await expect.poll(sends).toBe(false);
+	await page.getByRole('link', { name: 'Lights', exact: true }).click();
+	await page.getByRole('main').getByRole('link', { name: 'Settings' }).click();
+	await expect(sending).not.toBeChecked();
+	await sending.click();
+	await expect.poll(sends).toBe(true);
 });
 
 test('change a setting that counts after a restart', async ({ page, request }) => {

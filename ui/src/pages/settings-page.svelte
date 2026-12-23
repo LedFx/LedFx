@@ -9,6 +9,7 @@
 	import ConfirmDialog from '$lib/components/confirm-dialog.svelte';
 	import IntegrationList from '$lib/components/integration-list.svelte';
 	import PageHeader from '$lib/components/page-header.svelte';
+	import SendToLights from '$lib/components/send-to-lights.svelte';
 	import SettingsForm from '$lib/components/settings-form.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import { m } from '$lib/paraglide/messages.js';
@@ -64,6 +65,7 @@
 			</div>
 			<IntegrationList />
 		</section>
+		<SendToLights />
 		<section aria-labelledby="backup">
 			<h2 id="backup" class="mb-3 font-medium">{m.settings_backup()}</h2>
 			<ConfigBackup />

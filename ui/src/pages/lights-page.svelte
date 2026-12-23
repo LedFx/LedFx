@@ -45,7 +45,12 @@
 
 {#if ledfx.virtuals.length > 0}
 	<Player />
-	{#if ledfx.system?.silence_scene?.lights_let_go}
+	{#if ledfx.paused}
+		<p role="status" class="mb-4 text-sm text-muted-foreground">
+			{m.lights_not_sending()}
+			<a href={href({ name: 'settings' })} class="text-link">{m.page_settings()}</a>
+		</p>
+	{:else if ledfx.system?.silence_scene?.lights_let_go}
 		<!-- The previews go on: they show what runs, not what is lit. -->
 		<p role="status" class="mb-4 text-sm text-muted-foreground">{m.lights_let_go()}</p>
 	{:else if ledfx.system?.silence_scene?.state === 'silence_active'}
