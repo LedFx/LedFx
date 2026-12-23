@@ -41,6 +41,7 @@
 		onotherlight?: () => void;
 		onputback: () => void;
 		onshow: () => void;
+		ontestbeat: (hears: boolean) => void;
 		/** While it is being saved, as what changes then would be lost. */
 		busy?: boolean;
 		/** Whether it is saved, in words. */
@@ -67,6 +68,7 @@
 		onotherlight,
 		onputback,
 		onshow,
+		ontestbeat,
 		status,
 		notice,
 		canSave,
@@ -313,7 +315,7 @@
 		class="sticky top-0 z-10 -mx-4 grid grid-cols-1 gap-2 border-b bg-background px-4 pt-1 pb-3 md:mx-0 md:px-0"
 	>
 		{@render preview()}
-		<DraftBar draft={shownDraft} {onotherlight} {onputback} {onshow} />
+		<DraftBar draft={shownDraft} {onotherlight} {onputback} {onshow} {ontestbeat} />
 		{#if first}
 			<Button
 				variant="ghost"

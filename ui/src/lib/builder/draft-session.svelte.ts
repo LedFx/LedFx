@@ -1,6 +1,6 @@
 import { ApiError, messageOf } from '$lib/api/errors';
 import type { VirtualId } from '$lib/api/types';
-import type { EffectDraft } from '$lib/api/v2/effect-drafts';
+import type { DraftSound, EffectDraft, Shape } from '$lib/api/v2/effect-drafts';
 import { m } from '$lib/paraglide/messages.js';
 import { latest } from '$lib/state/latest';
 import type { LedFx } from '$lib/state/ledfx.svelte';
@@ -23,10 +23,13 @@ export class DraftSession {
 	reasons = $state.raw<readonly Reason[]>([]);
 	/** LedFx ended it, as after the browser slept or LedFx started again. */
 	hasEnded = $state(false);
+	/** What it is to hear, also when it begins anew. */
+	sound = $state<DraftSound>('live');
 
 	#ledfx: Pick<LedFx, 'api' | 'onDraftChanged'>;
 	#effect: string;
 	#light: VirtualId | null;
+	#shape: Shape;
 	#wanted!: Definition;
 	#isClosed = false;
 	#isStarting = false;
@@ -39,17 +42,19 @@ export class DraftSession {
 	#timer: ReturnType<typeof setInterval>;
 
 	/**
-	 * effect: the saved one that it is to change. light: null for none, until show(). The draft begins
-	 * with the first change.
+	 * effect: the saved one that it is to change. light: null for none, until show(). shape: to draw it in
+	 * meanwhile. The draft begins with the first change.
 	 */
 	constructor(
 		ledfx: Pick<LedFx, 'api' | 'onDraftChanged'>,
 		effect: string,
-		light: VirtualId | null
+		light: VirtualId | null,
+		shape: Shape
 	) {
 		this.#ledfx = ledfx;
 		this.#effect = effect;
 		this.#light = light;
+		this.#shape = shape;
 		this.#timer = setInterval(() => void this.#renew(), RENEW_MS);
 	}
 
@@ -62,6 +67,18 @@ export class DraftSession {
 	change(definition: Definition): void {
 		this.#wanted = definition;
 		if (!this.hasEnded) void this.#sync();
+	}
+
+	/** Lets it hear the real sound, or a made-up beat. */
+	async listenTo(sound: DraftSound): Promise<void> {
+		const before = this.sound;
+		this.sound = sound;
+		try {
+			await this.#tell((id) => this.#ledfx.api.changeDraft(id, { sound }));
+		} catch (error) {
+			this.sound = before;
+			throw error;
+		}
 	}
 
 	/** Puts it on a light, or takes it off with null. Rejects when the light can't show it. */
@@ -139,7 +156,8 @@ export class DraftSession {
 		const sent = this.#wanted;
 		try {
 			if (!this.draft) await this.#start(sent);
-			else if (!(await this.#tell((id) => this.#ledfx.api.changeDraft(id, sent)))) return;
+			else if (!(await this.#tell((id) => this.#ledfx.api.changeDraft(id, { definition: sent }))))
+				return;
 			this.reasons = [];
 		} catch (error) {
 			this.reasons = reasonsOf(error, sent);
@@ -151,14 +169,17 @@ export class DraftSession {
 		const { api } = this.#ledfx;
 		const light = this.#light;
 		const turn = ++this.#turn;
+		const on = { light, sound: this.sound, shape: light ? undefined : this.#shape };
 		this.#isStarting = true;
 		this.#startedOn = light;
 		try {
-			const draft = await api.startDraft(definition, this.#effect, light).catch((error) => {
-				if (!isGone(error)) throw error;
-				// Somebody removed the saved effect. The work on it can still become a new one.
-				return api.startDraft(definition, null, light);
-			});
+			const draft = await api
+				.startDraft(definition, { ...on, effect: this.#effect })
+				.catch((error) => {
+					if (!isGone(error)) throw error;
+					// Somebody removed the saved effect. The work on it can still become a new one.
+					return api.startDraft(definition, { ...on, effect: null });
+				});
 			if (this.#isClosed || this.hasEnded) {
 				// The page went meanwhile.
 				void api.endDraft(draft.id).catch(() => undefined);
@@ -177,7 +198,7 @@ export class DraftSession {
 		const id = this.draft?.id;
 		while (id && this.draft?.id === id && !this.#isClosed) {
 			try {
-				await this.#tell(() => this.#ledfx.api.changeDraft(id));
+				await this.#tell(() => this.#ledfx.api.changeDraft(id, { sound: this.sound }));
 				return;
 			} catch {
 				await new Promise((done) => setTimeout(done, RETRY_MS));

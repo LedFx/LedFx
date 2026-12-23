@@ -1,7 +1,7 @@
 import { createContext } from 'svelte';
 import { api } from '$lib/api/client';
 import { messageOf } from '$lib/api/errors';
-import { Live, TOPICS, type ConnectionStatus, type Topic } from '$lib/api/live';
+import { Live, TOPICS, type ConnectionStatus, type Heard, type Topic } from '$lib/api/live';
 import {
 	GAP,
 	type Audio,
@@ -279,6 +279,11 @@ export class LedFx {
 	/** Calls the listener with how loud the sound is, until the returned function is called. */
 	onSoundLevel(listener: (level: number | null) => void): () => void {
 		return this.#live.onSoundLevel(listener);
+	}
+
+	/** Calls the listener with what a draft of an effect hears, until the returned function is called. */
+	onSignals(draft: string, listener: (heard: Heard) => void): () => void {
+		return this.#live.onSignals(draft, listener);
 	}
 
 	/** Calls the listener with what a lighting desk sends, until the returned function is called. */

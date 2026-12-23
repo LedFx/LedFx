@@ -218,7 +218,7 @@ fixed paths only, so it has `index.html`, `static/`, `favicon/`, `manifest.json`
 part after `#`. The two service workers only remove themselves and their caches: browsers that used the UI before this one have one that would go
 on serving it.
 
-**The classic page stays until LedFx 3.0.0**, at `/classic/`, from `ledfx_frontend/`. Its scripts, styles, fonts and icons keep their addresses at the root (`ledfx/web_pages.py`).
+**The classic page stays until the release candidate of LedFx 3.0.0**, at `/classic/`, from `ledfx_frontend/`. Its scripts, styles, fonts and icons keep their addresses at the root (`ledfx/web_pages.py`).
 Its old links lead here (`router.svelte.ts`), or to `classic/` for what only it has (`classic.ts`). A Spotify login begins and ends there.
 
 **The source lives in LedFx, in `ui/`.** An API change and its UI change are then one pull request, and LedFx's CI runs the checks of this folder (the job "Web UI"). Two repositories need a UI release, a

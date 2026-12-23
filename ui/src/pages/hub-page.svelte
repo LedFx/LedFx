@@ -24,6 +24,7 @@
 
 	let pairing = $state<PairDialog>();
 	const pairAgain = () => attempt(m.hub_pair_failed(), () => pairing!.pair(id));
+	const TROUBLE = 'rounded-xl border border-destructive/40 bg-card p-4 text-sm md:px-5';
 	const save = (changes: Settings) => ledfx.api.updateHub(id, changes);
 </script>
 
@@ -48,11 +49,10 @@
 		</RemoveButton>
 	</PageHeader>
 	<div class="grid max-w-xl grid-cols-1 gap-6">
-		{#if hub.trouble}
-			<div
-				role="status"
-				class="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-destructive/40 bg-card p-4 text-sm md:px-5"
-			>
+		{#if !hub.address}
+			<p role="status" class={TROUBLE}>{m.hub_no_address()}</p>
+		{:else if hub.trouble}
+			<div role="status" class={['flex flex-wrap items-center justify-between gap-4', TROUBLE]}>
 				<p class="min-w-48 flex-1">
 					<TroubleText trouble={hub.trouble} />
 					{#if !hub.needsPairing}

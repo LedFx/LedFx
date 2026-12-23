@@ -14,10 +14,11 @@
 	import FollowControl from './follow-control.svelte';
 	import FormulaField from './formula-field.svelte';
 	import { tidy } from './stack';
-	import type { FormulaProblem } from './types';
+	import type { FormulaProblem, OnHeard } from './types';
 
 	export interface Shared {
 		signals: readonly Signal[];
+		onheard: OnHeard;
 		sources?: Sources;
 	}
 	interface Props extends Shared {
@@ -35,6 +36,7 @@
 		values,
 		errors = {},
 		signals,
+		onheard,
 		sources,
 		onchange,
 		onstop,
@@ -126,6 +128,7 @@
 				max={field.max ?? 1}
 				step={field.kind === 'slider' ? field.step : 0.01}
 				{signals}
+				{onheard}
 				error={isFollow(value as Follow) ? messages[field.key] : undefined}
 				onfollow={(follow) => onchange(field, follow)}
 				onstop={() => onstop(field)}

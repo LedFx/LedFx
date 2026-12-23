@@ -1,6 +1,6 @@
 // What LedFx tells by itself. The rest of the app knows only this module, not the messages.
 import { readFrame, type Frame } from '$lib/preview/frame';
-import type { Wanted } from '$lib/preview/previews';
+import type { Pictured, Wanted } from '$lib/preview/previews';
 import { websocketUrl } from './address';
 import { valuesOf, type DmxValues } from '$lib/dmx';
 import { BINARY_LAYOUTS } from './generated/live-messages';
@@ -55,6 +55,14 @@ export interface LiveOptions {
 	onStatus: (status: ConnectionStatus) => void;
 	/** What is read from now on can't miss a change. */
 	onReady: () => void;
+}
+
+/** By the ids of the signals. */
+export interface Heard {
+	/** From 0 to 1. */
+	levels: Readonly<Record<string, number>>;
+	/** What came since the last time, such as a kick. */
+	hits: ReadonlySet<string>;
 }
 
 export class Live {
@@ -141,6 +149,21 @@ export class Live {
 		);
 	}
 
+	/** What a draft hears, up to 30 times a second. Nothing comes while it hears nothing. */
+	onSignals(draft_id: string, listener: (heard: Heard) => void): () => void {
+		let before: Record<string, number> | undefined;
+		return this.#socket.open(
+			{ type: 'subscribe_signals', draft_id },
+			{
+				onMessage: ({ levels, hits }) => {
+					const came = Object.keys(hits).filter((id) => before && hits[id] !== before[id]);
+					before = hits;
+					listener({ levels, hits: new Set(came) });
+				}
+			}
+		);
+	}
+
 	/** What a lighting desk sends, at once and at each change. Nothing in it while its input is off. */
 	onDmx(integration_id: IntegrationId, listener: (values: DmxValues) => void): () => void {
 		return this.#socket.open(
@@ -191,17 +214,22 @@ export class Live {
 		);
 	}
 
-	/** The pictures of a light, in the colours that it gets, until the returned function is called. */
-	onFrame(id: VirtualId, wanted: Wanted, listener: (frame: Frame) => void): () => void {
+	/** Live pictures, until the returned function is called: of a light in the colours that it gets. */
+	onFrame(of: Pictured, wanted: Wanted, listener: (frame: Frame) => void): () => void {
 		const { maxPixels: max_pixels, fps } = wanted;
-		return this.#socket.open(
-			{ type: 'subscribe_virtual_preview', virtual_id: id, max_pixels, fps },
-			{
-				onMessage: (message) => {
-					const frame = readFrame(message);
-					if (frame) listener(frame);
-				}
-			}
-		);
+		const size = { max_pixels, fps };
+		const onMessage = (message: ArrayBuffer) => {
+			const frame = readFrame(message);
+			if (frame) listener(frame);
+		};
+		return 'light' in of
+			? this.#socket.open(
+					{ type: 'subscribe_virtual_preview', virtual_id: of.light, ...size },
+					{ onMessage }
+				)
+			: this.#socket.open(
+					{ type: 'subscribe_draft_preview', draft_id: of.draft, ...size },
+					{ onMessage }
+				);
 	}
 }

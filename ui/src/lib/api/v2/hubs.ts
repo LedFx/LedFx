@@ -12,6 +12,7 @@ export interface Hub {
 	id: HubId;
 	type: HubTypeId;
 	name: string;
+	/** Empty when an older LedFx stored none that can be used. */
 	address: string;
 	/** What PATCH takes. */
 	config: Settings;

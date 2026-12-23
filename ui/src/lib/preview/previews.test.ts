@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { VirtualId } from '$lib/api/types';
 import type { Frame } from './frame';
-import { Previews, type Wanted } from './previews';
+import { Previews, type Pictured, type Wanted } from './previews';
 
-const id = 'vrt_x' as VirtualId;
+const shelf: Pictured = { light: 'vrt_x' as VirtualId };
 const small: Wanted = { maxPixels: 64, fps: 60 };
 const frame = (): Frame => ({ rows: 1, columns: 1, rgb: new Uint8Array(3) });
 
@@ -19,7 +19,7 @@ afterEach(() => vi.unstubAllGlobals());
 function setUp() {
 	const stop = vi.fn();
 	const listeners: ((frame: Frame) => void)[] = [];
-	const onFrame = vi.fn((_: VirtualId, __: Wanted, listener: (frame: Frame) => void) => {
+	const onFrame = vi.fn((_: Pictured, __: Wanted, listener: (frame: Frame) => void) => {
 		listeners.push(listener);
 		return stop;
 	});
@@ -30,8 +30,8 @@ function setUp() {
 test('watchers of one light at one size share its pictures, until the last of them stops', () => {
 	const { previews, onFrame, stop, send } = setUp();
 	const [first, second] = [vi.fn(), vi.fn()];
-	const stopFirst = previews.watch(id, small, first);
-	const stopSecond = previews.watch(id, { ...small }, second);
+	const stopFirst = previews.watch(shelf, small, first);
+	const stopSecond = previews.watch(shelf, { ...small }, second);
 	send();
 	screenDraws();
 	expect(onFrame).toHaveBeenCalledOnce();
@@ -47,8 +47,8 @@ test('watchers of one light at one size share its pictures, until the last of th
 test('another size of the same light is asked for by itself', () => {
 	const { previews, onFrame, send } = setUp();
 	const [little, large] = [vi.fn(), vi.fn()];
-	previews.watch(id, small, little);
-	previews.watch(id, { ...small, maxPixels: 4096 }, large);
+	previews.watch(shelf, small, little);
+	previews.watch(shelf, { ...small, maxPixels: 4096 }, large);
 	expect(onFrame).toHaveBeenCalledTimes(2);
 	send();
 	screenDraws();
@@ -58,18 +58,18 @@ test('another size of the same light is asked for by itself', () => {
 
 test('a new watcher gets the last picture at once', () => {
 	const { previews, send } = setUp();
-	previews.watch(id, small, () => {});
+	previews.watch(shelf, small, () => {});
 	send();
 	screenDraws();
 	const late = vi.fn();
-	previews.watch(id, small, late);
+	previews.watch(shelf, small, late);
 	expect(late).toHaveBeenCalledOnce();
 });
 
 test('shows only the newest picture, once each time the screen draws', () => {
 	const { previews, send } = setUp();
 	const watcher = vi.fn();
-	previews.watch(id, small, watcher);
+	previews.watch(shelf, small, watcher);
 	const newer = frame();
 	send();
 	send(newer);
@@ -85,7 +85,7 @@ test('shows only the newest picture, once each time the screen draws', () => {
 test('nothing is drawn for a light that nobody watches any more', () => {
 	const { previews, send } = setUp();
 	const watcher = vi.fn();
-	const stop = previews.watch(id, small, watcher);
+	const stop = previews.watch(shelf, small, watcher);
 	send();
 	stop();
 	screenDraws();

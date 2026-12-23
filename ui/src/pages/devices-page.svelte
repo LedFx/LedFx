@@ -68,12 +68,14 @@
 					<a href={href({ name: 'hub', id: hub.id })} class="text-link">{hub.name}</a>
 				</h2>
 				<p class="truncate text-sm text-muted-foreground">
-					{ledfx.hubType(hub.type)?.name} · {hub.address}
+					{[ledfx.hubType(hub.type)?.name, hub.address].filter(Boolean).join(' · ')}
 				</p>
 			</div>
 			<HubStatus {hub} />
 			<Button variant="outline" href={href({ name: 'hub', id: hub.id })}>
-				{hub.needsPairing ? m.hub_pair_again() : m.devices_page_choose()}
+				{#if !hub.address}{m.hub_enter_address()}
+				{:else if hub.needsPairing}{m.hub_pair_again()}
+				{:else}{m.devices_page_choose()}{/if}
 			</Button>
 		</div>
 		{#if behind.length > 0}

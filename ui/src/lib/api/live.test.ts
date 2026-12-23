@@ -75,6 +75,22 @@ test('gives how loud each band is', () => {
 	expect(server.latest.sent.at(-1)).toEqual({ id, type: 'close' });
 });
 
+test('gives what a draft hears: a hit once, also when it came between two messages', () => {
+	const came = vi.fn();
+	live.onSignals('drf_1', came);
+	const id = opened();
+	const hear = (bass: number, kick: number) =>
+		server.latest.receive({ type: 'sound_signals', id, levels: { bass }, hits: { kick } });
+	hear(0.2, 7);
+	hear(0.5, 9);
+	hear(0.4, 9);
+	expect(came.mock.calls).toEqual([
+		[{ levels: { bass: 0.2 }, hits: new Set() }],
+		[{ levels: { bass: 0.5 }, hits: new Set(['kick']) }],
+		[{ levels: { bass: 0.4 }, hits: new Set() }]
+	]);
+});
+
 test('gives how loud the sound is, and that LedFx hears nothing', () => {
 	const came = vi.fn();
 	const stop = live.onSoundLevel(came);

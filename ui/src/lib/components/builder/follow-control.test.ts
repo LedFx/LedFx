@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { expect, test, vi } from 'vitest';
 import FollowControl from './follow-control.svelte';
+import type { OnHeard } from './types';
 import type { Signal } from '$lib/builder/signals';
 
 const source = (id: Signal['id'], name: string, kind: Signal['kind'], fallMs: number) => ({
@@ -19,6 +20,8 @@ const signals: Signal[] = [
 
 function show(value: number | object) {
 	const calls = { onfollow: vi.fn(), onstop: vi.fn(), onformula: vi.fn() };
+	const stopped = vi.fn();
+	const onheard = vi.fn<OnHeard>(() => stopped);
 	render(FollowControl, {
 		label: 'Width',
 		value: value as number,
@@ -26,9 +29,10 @@ function show(value: number | object) {
 		max: 1,
 		step: 0.01,
 		signals,
+		onheard,
 		...calls
 	});
-	return { ...calls, user: userEvent.setup() };
+	return { ...calls, onheard, stopped, user: userEvent.setup() };
 }
 const follow = { follow: 'bass', from: 0, to: 0.3, value: 0.3 };
 
@@ -62,4 +66,23 @@ test('a formula is the last thing to choose', async () => {
 	await user.click(screen.getByRole('button', { name: 'Follow, for Width' }));
 	await user.click(screen.getByRole('button', { name: 'Formula…' }));
 	expect(onformula).toHaveBeenCalled();
+});
+
+test('while it is open, each signal shows how loud it is now', async () => {
+	const { onheard, stopped, user } = show(follow);
+	expect(onheard).not.toHaveBeenCalled();
+	await user.click(screen.getByRole('button', { name: 'Edit how Width follows' }));
+	const flash = vi.fn();
+	const meter = (name: string) =>
+		screen.getByText(name, { selector: 'label' }).querySelector<HTMLElement>('[data-meter]')!;
+	meter('Kick').animate = flash;
+	const hear = onheard.mock.calls[0]![0];
+	hear({ levels: { bass: 0.4 }, hits: new Set() });
+	expect(meter('Bass').style.scale).toBe('0.4 1');
+	expect(flash).not.toHaveBeenCalled();
+	hear({ levels: { bass: 0.1 }, hits: new Set(['kick']) });
+	expect(flash).toHaveBeenCalledOnce();
+
+	await user.click(screen.getByRole('button', { name: 'Done' }));
+	expect(stopped).toHaveBeenCalled();
 });

@@ -11,10 +11,12 @@
 	import ChooseLight from '$lib/components/choose-light.svelte';
 	import ConfirmDialog from '$lib/components/confirm-dialog.svelte';
 	import LightPreview from '$lib/components/light-preview.svelte';
+	import LivePicture from '$lib/components/live-picture.svelte';
 	import NameDialog from '$lib/components/name-dialog.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import UseList from '$lib/components/use-list.svelte';
 	import { keepFocus } from '$lib/focus';
+	import { rowsOf } from '$lib/layout/layout';
 	import { m } from '$lib/paraglide/messages.js';
 	import { goTo, href } from '$lib/router.svelte';
 	import { attempt } from '$lib/state/attempt';
@@ -23,7 +25,7 @@
 	import { watchUnsaved } from '$lib/state/unsaved';
 	import { freeName } from '$lib/text';
 	import EditorLayout from './editor-layout.svelte';
-	import type { DraftState, NodeType } from './types';
+	import type { DraftState, NodeType, OnHeard } from './types';
 
 	interface Props {
 		/** The light to begin on. */
@@ -70,7 +72,8 @@
 	const session = new DraftSession(
 		ledfx,
 		id,
-		untrack(() => (asked ? first.id : null))
+		untrack(() => (asked ? first.id : null)),
+		untrack(() => ({ pixels: first.pixel_count, rows: rowsOf(first) }))
 	);
 	onDestroy(() => session.close());
 	/** Whether the light was to show it, at any time. */
@@ -119,6 +122,10 @@
 		// What somebody else tried out there has ended since.
 		return lost === 'other_draft' && !light?.draft ? undefined : lost;
 	});
+	const draftId = $derived(session.draft?.id);
+	const pictured = $derived(draftId ? { draft: draftId } : undefined);
+	/** What it is drawn on here while no light shows it. */
+	const onScreen = $derived(session.draft?.light ? undefined : session.draft?.shape);
 	const draft = $derived({
 		light: lightName,
 		before: light?.effect ? ledfx.effectName(light.effect.type) : undefined,
@@ -128,10 +135,14 @@
 		isOn: session.draft
 			? !!session.draft.light
 			: wasShown && !session.hasEnded && problems.length === 0,
+		isOnScreen: !!onScreen,
 		lost,
 		isStale: problems.length > 0 || !!session.draft?.isStale,
-		slowed: session.draft?.slowed ?? undefined
+		slowed: session.draft?.slowed ?? undefined,
+		hearsTest: session.sound === 'test'
 	});
+
+	const onheard: OnHeard = (listener) => (draftId ? ledfx.onSignals(draftId, listener) : () => {});
 
 	async function show(light: VirtualId | null) {
 		hasBegun = true;
@@ -194,6 +205,7 @@
 	{mixing}
 	masks={types}
 	{signals}
+	{onheard}
 	sources={ledfx.sources}
 	{problems}
 	{draft}
@@ -202,6 +214,8 @@
 		: undefined}
 	onputback={putBack}
 	onshow={putOn}
+	ontestbeat={(hears) =>
+		attempt(m.effect_editor_not_heard(), () => session.listenTo(hears ? 'test' : 'live'))}
 	status={history.value === base.saved
 		? m.shared_saved()
 		: isUnsaved
@@ -228,7 +242,11 @@
 		{/if}
 	{/snippet}
 	{#snippet preview()}
-		{#if light}<LightPreview {light} low />{/if}
+		{#if pictured && onScreen}
+			<LivePicture of={pictured} {...onScreen} low label={m.effect_editor_preview()} />
+		{:else if light}
+			<LightPreview {light} low />
+		{/if}
 	{/snippet}
 </EditorLayout>
 

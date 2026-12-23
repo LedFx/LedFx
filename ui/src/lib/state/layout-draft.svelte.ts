@@ -1,5 +1,12 @@
 import type { DeviceId, Segment, Virtual } from '$lib/api/types';
-import { fromSegments, pictureOf, segmentsOf, type Block, type Layout } from '$lib/layout/layout';
+import {
+	fromSegments,
+	pictureOf,
+	rowsOf,
+	segmentsOf,
+	type Block,
+	type Layout
+} from '$lib/layout/layout';
 import { fit, sized, swap } from '$lib/layout/change';
 import { isSameList } from './list-draft.svelte';
 
@@ -8,7 +15,6 @@ interface Stored {
 	rows: number;
 	segments: Segment[];
 }
-const rowsOf = (light: Virtual) => Number(light.config.rows ?? 1);
 const isSame = (one: Stored, other: Stored) =>
 	one.rows === other.rows && isSameList(one.segments, other.segments);
 
