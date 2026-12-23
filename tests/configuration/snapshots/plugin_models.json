@@ -906,7 +906,10 @@
     "maximum": 5.0,
     "minimum": 0.1,
     "title": "Scroll Time",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How many seconds a sound takes to move across the whole picture."
+    }
    },
    "frequency_range": {
     "default": "Lows (beat+bass)",
@@ -4454,7 +4457,10 @@
     "maximum": 60,
     "minimum": 1,
     "title": "Gif Fps",
-    "type": "integer"
+    "type": "integer",
+    "x-ledfx-v2": {
+     "description": "How many pictures of the GIF play per second."
+    }
    }
   },
   "type": "object"
@@ -4939,7 +4945,10 @@
     "maximum": 1.0,
     "minimum": 0.0,
     "title": "Switch Time",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How many seconds the lows or the mids have to stay below their threshold before the next higher sounds take over."
+    }
    }
   },
   "type": "object"
@@ -7403,7 +7412,10 @@
     "maximum": 5.0,
     "minimum": 0.01,
     "title": "Step Period",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How many seconds pass before the next pixels light up."
+    }
    },
    "pixels": {
     "default": 1,
@@ -8261,7 +8273,10 @@
     "maximum": 0.5,
     "minimum": -0.5,
     "title": "Rotation",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How far the picture is turned, in whole turns: 0.25 is a quarter of a turn. You see no change while Edges and Twist are 0."
+    }
    },
    "spin": {
     "default": 0.0,
@@ -8661,7 +8676,10 @@
     "maximum": 5.0,
     "minimum": 0.1,
     "title": "Hit Duration",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How many seconds a flash takes to fade out."
+    }
    },
    "hit_probability_per_sec": {
     "default": 0.1,
@@ -8677,7 +8695,10 @@
     "maximum": 100,
     "minimum": 1,
     "title": "Hit Relative Size",
-    "type": "integer"
+    "type": "integer",
+    "x-ledfx-v2": {
+     "description": "How much of the light one flash covers, in percent."
+    }
    }
   },
   "type": "object"
@@ -8866,7 +8887,10 @@
     "maximum": 1,
     "minimum": 0,
     "title": "Color Shift Delay",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How many seconds the bass strobe keeps a color before it takes the next one of the gradient."
+    }
    },
    "bass_strobe_trigger": {
     "default": "tempo beat",
@@ -12189,7 +12213,10 @@
     "minimum": 115200,
     "title": "Baudrate",
     "type": "integer",
-    "x-ledfx-required": true
+    "x-ledfx-required": true,
+    "x-ledfx-v2": {
+     "description": "How many bits per second LedFx sends. The device has to be set to the same number."
+    }
    },
    "pixel_count": {
     "default": 1,
@@ -12298,7 +12325,10 @@
     "maximum": 512,
     "minimum": 1,
     "title": "Packet Size",
-    "type": "integer"
+    "type": "integer",
+    "x-ledfx-v2": {
+     "description": "How many channels of each DMX universe the device uses."
+    }
    },
    "pre_amble": {
     "default": "",
@@ -12614,7 +12644,10 @@
     "description": "Size of each DMX universe",
     "minimum": 1,
     "title": "Universe Size",
-    "type": "integer"
+    "type": "integer",
+    "x-ledfx-v2": {
+     "description": "How many channels of each DMX universe the device uses."
+    }
    },
    "channel_offset": {
     "default": 0,

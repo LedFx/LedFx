@@ -4442,7 +4442,7 @@ export interface components {
         DeviceConfigView_adalight: {
             /**
              * Baud rate
-             * @description baudrate
+             * @description How many bits per second LedFx sends. The device has to be set to the same number.
              * @default 500000
              */
             baudrate?: number;
@@ -4573,7 +4573,7 @@ export interface components {
             name: string;
             /**
              * Packet size
-             * @description Size of each DMX universe
+             * @description How many channels of each DMX universe the device uses.
              * @default 510
              */
             packet_size?: number;
@@ -4963,7 +4963,7 @@ export interface components {
             universe?: number;
             /**
              * Universe size
-             * @description Size of each DMX universe
+             * @description How many channels of each DMX universe the device uses.
              * @default 510
              */
             universe_size?: number;
@@ -6318,7 +6318,7 @@ export interface components {
         DeviceConfig_adalight_Partial: {
             /**
              * Baud rate
-             * @description baudrate
+             * @description How many bits per second LedFx sends. The device has to be set to the same number.
              */
             baudrate?: number;
             /**
@@ -6438,7 +6438,7 @@ export interface components {
             name?: string;
             /**
              * Packet size
-             * @description Size of each DMX universe
+             * @description How many channels of each DMX universe the device uses.
              */
             packet_size?: number;
             /**
@@ -6799,7 +6799,7 @@ export interface components {
             universe?: number;
             /**
              * Universe size
-             * @description Size of each DMX universe
+             * @description How many channels of each DMX universe the device uses.
              */
             universe_size?: number;
         };
@@ -9057,7 +9057,7 @@ export interface components {
             rotate?: number;
             /**
              * Scroll time
-             * @description Time to scroll the bleep
+             * @description How many seconds a sound takes to move across the whole picture.
              */
             scroll_time?: number;
             /**
@@ -10921,7 +10921,7 @@ export interface components {
             flip_vertical?: boolean;
             /**
              * Frames per second
-             * @description How fast to play the gif
+             * @description How many pictures of the GIF play per second.
              */
             gif_fps?: number;
             /**
@@ -11192,7 +11192,7 @@ export interface components {
             mirror?: boolean;
             /**
              * Switch time
-             * @description Time Lows/Mids have to be below threshold before switch
+             * @description How many seconds the lows or the mids have to stay below their threshold before the next higher sounds take over.
              */
             switch_time?: number;
             /**
@@ -12554,7 +12554,7 @@ export interface components {
             speed?: number;
             /**
              * Step period
-             * @description Time between each pixel step to light up
+             * @description How many seconds pass before the next pixels light up.
              */
             step_period?: number;
         };
@@ -12983,7 +12983,7 @@ export interface components {
             rotate?: number;
             /**
              * Rotation
-             * @description static rotation
+             * @description How far the picture is turned, in whole turns: 0.25 is a quarter of a turn. You see no change while Edges and Twist are 0.
              */
             rotation?: number;
             /**
@@ -13211,7 +13211,7 @@ export interface components {
             hit_color?: string;
             /**
              * Hit duration
-             * @description Hit duration
+             * @description How many seconds a flash takes to fade out.
              */
             hit_duration?: number;
             /**
@@ -13221,7 +13221,7 @@ export interface components {
             hit_probability_per_sec?: number;
             /**
              * Hit relative size
-             * @description Hit size relative to LED strip
+             * @description How much of the light one flash covers, in percent.
              */
             hit_relative_size?: number;
             /**
@@ -13276,7 +13276,7 @@ export interface components {
             brightness?: number;
             /**
              * Color shift delay
-             * @description color shift delay for percussive strobes. Lower -> more shifts
+             * @description How many seconds the bass strobe keeps a color before it takes the next one of the gradient.
              */
             color_shift_delay?: number;
             /**
@@ -21730,7 +21730,7 @@ export interface components {
             transition_mode?: "Add" | "Dissolve" | "Push" | "Slide" | "Iris" | "Through White" | "Through Black" | "None";
             /**
              * Transition time
-             * @description Length of transition between effects
+             * @description How many seconds the change from one effect to the next takes.
              */
             transition_time?: number;
         };
@@ -21804,7 +21804,7 @@ export interface components {
             transition_mode?: "Add" | "Dissolve" | "Push" | "Slide" | "Iris" | "Through White" | "Through Black" | "None";
             /**
              * Transition time
-             * @description Length of transition between effects
+             * @description How many seconds the change from one effect to the next takes.
              */
             transition_time?: number;
         };
@@ -21885,7 +21885,7 @@ export interface components {
             transition_mode: "Add" | "Dissolve" | "Push" | "Slide" | "Iris" | "Through White" | "Through Black" | "None";
             /**
              * Transition time
-             * @description Length of transition between effects
+             * @description How many seconds the change from one effect to the next takes.
              * @default 0.4
              */
             transition_time: number;

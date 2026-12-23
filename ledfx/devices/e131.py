@@ -159,9 +159,11 @@ class E131Device(AddressLookupDevice[ConnectionlessOutput[E131Output]]):
         universe: Annotated[int, OutputSetting()] = Field(
             1, description="DMX universe for the device", ge=1
         )
-        universe_size: Annotated[int, OutputSetting()] = Field(
-            510, description="Size of each DMX universe", ge=1
-        )
+        universe_size: Annotated[
+            int,
+            OutputSetting(),
+            InForms(help="How many channels of each DMX universe the device uses."),
+        ] = Field(510, description="Size of each DMX universe", ge=1)
         channel_offset: Annotated[int, OutputSetting()] = Field(
             0, description="Channel offset within the DMX universe", ge=0
         )

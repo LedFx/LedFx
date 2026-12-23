@@ -697,9 +697,13 @@ class VirtualConfig(LedFxModel):
     preview_only: Annotated[bool, ADVANCED] = Field(
         False, description="Preview the pixels without updating the devices"
     )
-    transition_time: Annotated[CoercedFloat, ADVANCED] = Field(
-        0.4, ge=0, le=5, description="Length of transition between effects"
-    )
+    transition_time: Annotated[
+        CoercedFloat,
+        InForms(
+            help="How many seconds the change from one effect to the next takes.",
+            advanced=True,
+        ),
+    ] = Field(0.4, ge=0, le=5, description="Length of transition between effects")
     transition_mode: Annotated[str, OneOf(_transition_modes), ADVANCED] = Field(
         "Add", description="Type of transition between effects"
     )

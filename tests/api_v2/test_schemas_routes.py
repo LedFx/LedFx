@@ -774,6 +774,18 @@ async def test_every_setting_in_a_form_has_a_help_text(v2_client: Client) -> Non
     ] == []
 
 
+async def test_every_time_in_a_form_says_its_unit(v2_client: Client) -> None:
+    a_time = re.compile(r"_(time|duration|period|delay|timeout|interval|secs|ms)$")
+    unit = re.compile(r"\b(seconds|secs|ms)\b", re.IGNORECASE)
+    times = {
+        name: f"{setting.get('title')} {setting.get('description')}"
+        for name, setting in (await _settings_in_forms(v2_client)).items()
+        if a_time.search(name) and setting.get("type") in ("number", "integer")
+    }
+    assert "effect/bleep.scroll_time" in times
+    assert [name for name, text in times.items() if not unit.search(text)] == []
+
+
 async def test_the_switch_of_the_silence_scene_leads_its_settings(
     v2_client: Client,
 ) -> None:

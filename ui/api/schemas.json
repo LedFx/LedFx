@@ -833,7 +833,7 @@
         },
         "scroll_time": {
           "title": "Scroll time",
-          "description": "Time to scroll the bleep",
+          "description": "How many seconds a sound takes to move across the whole picture.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.1,
@@ -4397,7 +4397,7 @@
         },
         "gif_fps": {
           "title": "Frames per second",
-          "description": "How fast to play the gif",
+          "description": "How many pictures of the GIF play per second.",
           "type": "integer",
           "default": 10,
           "minimum": 1,
@@ -4886,7 +4886,7 @@
         },
         "switch_time": {
           "title": "Switch time",
-          "description": "Time Lows/Mids have to be below threshold before switch",
+          "description": "How many seconds the lows or the mids have to stay below their threshold before the next higher sounds take over.",
           "type": "number",
           "default": 0.1,
           "minimum": 0.0,
@@ -7360,7 +7360,7 @@
         },
         "step_period": {
           "title": "Step period",
-          "description": "Time between each pixel step to light up",
+          "description": "How many seconds pass before the next pixels light up.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.01,
@@ -8223,7 +8223,7 @@
         },
         "rotation": {
           "title": "Rotation",
-          "description": "static rotation",
+          "description": "How far the picture is turned, in whole turns: 0.25 is a quarter of a turn. You see no change while Edges and Twist are 0.",
           "type": "number",
           "default": 0,
           "minimum": -0.5,
@@ -8647,7 +8647,7 @@
         },
         "hit_duration": {
           "title": "Hit duration",
-          "description": "Hit duration",
+          "description": "How many seconds a flash takes to fade out.",
           "type": "number",
           "default": 0.5,
           "minimum": 0.1,
@@ -8663,7 +8663,7 @@
         },
         "hit_relative_size": {
           "title": "Hit relative size",
-          "description": "Hit size relative to LED strip",
+          "description": "How much of the light one flash covers, in percent.",
           "type": "integer",
           "default": 10,
           "minimum": 1,
@@ -8843,7 +8843,7 @@
         },
         "color_shift_delay": {
           "title": "Color shift delay",
-          "description": "color shift delay for percussive strobes. Lower -> more shifts",
+          "description": "How many seconds the bass strobe keeps a color before it takes the next one of the gradient.",
           "type": "number",
           "default": 1,
           "minimum": 0,
@@ -12235,7 +12235,7 @@
         },
         "baudrate": {
           "title": "Baud rate",
-          "description": "baudrate",
+          "description": "How many bits per second LedFx sends. The device has to be set to the same number.",
           "type": "integer",
           "default": 500000,
           "minimum": 115200
@@ -12381,7 +12381,7 @@
         },
         "packet_size": {
           "title": "Packet size",
-          "description": "Size of each DMX universe",
+          "description": "How many channels of each DMX universe the device uses.",
           "type": "integer",
           "default": 510,
           "minimum": 1,
@@ -12833,7 +12833,7 @@
         },
         "universe_size": {
           "title": "Universe size",
-          "description": "Size of each DMX universe",
+          "description": "How many channels of each DMX universe the device uses.",
           "type": "integer",
           "default": 510,
           "minimum": 1
@@ -16117,7 +16117,7 @@
         },
         "transition_time": {
           "title": "Transition time",
-          "description": "Length of transition between effects",
+          "description": "How many seconds the change from one effect to the next takes.",
           "type": "number",
           "default": 0.4,
           "minimum": 0,
@@ -17966,7 +17966,7 @@
             },
             "transition_time": {
               "title": "Transition time",
-              "description": "Length of transition between effects",
+              "description": "How many seconds the change from one effect to the next takes.",
               "type": "number",
               "default": 0.4,
               "minimum": 0,

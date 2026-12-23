@@ -1,4 +1,4 @@
-from typing import ClassVar, Literal
+from typing import Annotated, ClassVar, Literal
 
 import numpy as np
 from pydantic import Field
@@ -10,6 +10,7 @@ from ledfx.configuration.fields import (
     CoercedInt,
     Color,
     Gradient,
+    InForms,
 )
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.effects.audio import AudioReactiveEffect
@@ -76,7 +77,13 @@ class Strobe(AudioReactiveEffect, GradientEffect):
             ge=0,
             le=1,
         )
-        color_shift_delay: CoercedFloat = Field(
+        color_shift_delay: Annotated[
+            CoercedFloat,
+            InForms(
+                help="How many seconds the bass strobe keeps a color before it takes "
+                "the next one of the gradient."
+            ),
+        ] = Field(
             1,
             description="color shift delay for percussive strobes. Lower -> more shifts",
             ge=0,

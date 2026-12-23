@@ -1,11 +1,11 @@
 import random
-from typing import ClassVar
+from typing import Annotated, ClassVar
 
 import numpy as np
 from pydantic import Field
 
 from ledfx.color import parse_color
-from ledfx.configuration.fields import CoercedFloat, CoercedInt, Color
+from ledfx.configuration.fields import CoercedFloat, CoercedInt, Color, InForms
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.effects.temporal import TemporalEffect
 
@@ -29,15 +29,16 @@ class RandomFlashEffect(TemporalEffect):
             5.0, description="Speed of the effect", ge=0.1, le=10
         )
         hit_color: Color = Field("#FFFFFF", description="Hit color")
-        hit_duration: CoercedFloat = Field(
-            0.5, description="Hit duration", ge=0.1, le=5.0
-        )
+        hit_duration: Annotated[
+            CoercedFloat, InForms(help="How many seconds a flash takes to fade out.")
+        ] = Field(0.5, description="Hit duration", ge=0.1, le=5.0)
         hit_probability_per_sec: CoercedFloat = Field(
             0.1, description="Probability of hit per second", ge=0.01, le=1.0
         )
-        hit_relative_size: CoercedInt = Field(
-            10, description="Hit size relative to LED strip", ge=1, le=100
-        )
+        hit_relative_size: Annotated[
+            CoercedInt,
+            InForms(help="How much of the light one flash covers, in percent."),
+        ] = Field(10, description="Hit size relative to LED strip", ge=1, le=100)
 
     config = TypedConfig(Config)
 

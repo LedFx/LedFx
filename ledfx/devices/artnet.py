@@ -38,9 +38,11 @@ class ArtNetDevice(NativePacketDevice[ArtNetSender]):
         universe: Annotated[int, OutputSetting()] = Field(
             0, description="DMX universe for the device", ge=0
         )
-        packet_size: Annotated[int, OutputSetting()] = Field(
-            510, description="Size of each DMX universe", ge=1, le=512
-        )
+        packet_size: Annotated[
+            int,
+            OutputSetting(),
+            InForms(help="How many channels of each DMX universe the device uses."),
+        ] = Field(510, description="Size of each DMX universe", ge=1, le=512)
         pre_amble: Annotated[str, OutputSetting()] = Field(
             "", description="Channel bytes to insert before the RGB data"
         )

@@ -2841,7 +2841,7 @@
         "properties": {
           "baudrate": {
             "default": 500000,
-            "description": "baudrate",
+            "description": "How many bits per second LedFx sends. The device has to be set to the same number.",
             "minimum": 115200,
             "title": "Baud rate",
             "type": "integer"
@@ -2993,7 +2993,7 @@
           },
           "packet_size": {
             "default": 510,
-            "description": "Size of each DMX universe",
+            "description": "How many channels of each DMX universe the device uses.",
             "maximum": 512,
             "minimum": 1,
             "title": "Packet size",
@@ -3454,7 +3454,7 @@
           },
           "universe_size": {
             "default": 510,
-            "description": "Size of each DMX universe",
+            "description": "How many channels of each DMX universe the device uses.",
             "minimum": 1,
             "title": "Universe size",
             "type": "integer"
@@ -5071,7 +5071,7 @@
         "additionalProperties": false,
         "properties": {
           "baudrate": {
-            "description": "baudrate",
+            "description": "How many bits per second LedFx sends. The device has to be set to the same number.",
             "maximum": 10000000,
             "minimum": 115200,
             "title": "Baud rate",
@@ -5226,7 +5226,7 @@
             "type": "string"
           },
           "packet_size": {
-            "description": "Size of each DMX universe",
+            "description": "How many channels of each DMX universe the device uses.",
             "maximum": 512,
             "minimum": 1,
             "title": "Packet size",
@@ -5687,7 +5687,7 @@
             "type": "integer"
           },
           "universe_size": {
-            "description": "Size of each DMX universe",
+            "description": "How many channels of each DMX universe the device uses.",
             "maximum": 512,
             "minimum": 1,
             "title": "Universe size",
@@ -9063,7 +9063,7 @@
             "type": "integer"
           },
           "scroll_time": {
-            "description": "Time to scroll the bleep",
+            "description": "How many seconds a sound takes to move across the whole picture.",
             "maximum": 5.0,
             "minimum": 0.1,
             "title": "Scroll time",
@@ -11601,7 +11601,7 @@
             "type": "boolean"
           },
           "gif_fps": {
-            "description": "How fast to play the gif",
+            "description": "How many pictures of the GIF play per second.",
             "maximum": 60,
             "minimum": 1,
             "title": "Frames per second",
@@ -11972,7 +11972,7 @@
             "type": "boolean"
           },
           "switch_time": {
-            "description": "Time Lows/Mids have to be below threshold before switch",
+            "description": "How many seconds the lows or the mids have to stay below their threshold before the next higher sounds take over.",
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Switch time",
@@ -13835,7 +13835,7 @@
             "type": "number"
           },
           "step_period": {
-            "description": "Time between each pixel step to light up",
+            "description": "How many seconds pass before the next pixels light up.",
             "maximum": 5.0,
             "minimum": 0.01,
             "title": "Step period",
@@ -14428,7 +14428,7 @@
             "type": "integer"
           },
           "rotation": {
-            "description": "static rotation",
+            "description": "How far the picture is turned, in whole turns: 0.25 is a quarter of a turn. You see no change while Edges and Twist are 0.",
             "maximum": 0.5,
             "minimum": -0.5,
             "title": "Rotation",
@@ -14737,7 +14737,7 @@
             "type": "string"
           },
           "hit_duration": {
-            "description": "Hit duration",
+            "description": "How many seconds a flash takes to fade out.",
             "maximum": 5.0,
             "minimum": 0.1,
             "title": "Hit duration",
@@ -14751,7 +14751,7 @@
             "type": "number"
           },
           "hit_relative_size": {
-            "description": "Hit size relative to LED strip",
+            "description": "How much of the light one flash covers, in percent.",
             "maximum": 100,
             "minimum": 1,
             "title": "Hit relative size",
@@ -14836,7 +14836,7 @@
             "type": "number"
           },
           "color_shift_delay": {
-            "description": "color shift delay for percussive strobes. Lower -> more shifts",
+            "description": "How many seconds the bass strobe keeps a color before it takes the next one of the gradient.",
             "maximum": 1,
             "minimum": 0,
             "title": "Color shift delay",
@@ -38039,7 +38039,7 @@
             "type": "string"
           },
           "transition_time": {
-            "description": "Length of transition between effects",
+            "description": "How many seconds the change from one effect to the next takes.",
             "maximum": 5,
             "minimum": 0,
             "title": "Transition time",
@@ -38152,7 +38152,7 @@
             "type": "string"
           },
           "transition_time": {
-            "description": "Length of transition between effects",
+            "description": "How many seconds the change from one effect to the next takes.",
             "maximum": 5,
             "minimum": 0,
             "title": "Transition time",
@@ -38267,7 +38267,7 @@
           },
           "transition_time": {
             "default": 0.4,
-            "description": "Length of transition between effects",
+            "description": "How many seconds the change from one effect to the next takes.",
             "maximum": 5,
             "minimum": 0,
             "title": "Transition time",
