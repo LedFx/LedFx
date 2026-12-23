@@ -679,6 +679,53 @@ def test_the_nightly_run_does_nothing_when_main_has_not_changed(
 
 @on_linux
 @pytest.mark.parametrize(
+    ("gate", "other_job", "runs_again"),
+    [
+        pytest.param("failure", "success", True, id="the gate wants the lost job"),
+        pytest.param("success", "success", False, id="a PR may do without it"),
+        pytest.param("failure", "failure", False, id="another job really failed"),
+    ],
+)
+def test_a_lost_job_is_run_again_only_when_ci_passed_wants_it(
+    tmp_path: Path, gate: str, other_job: str, runs_again: bool
+) -> None:
+    steps = steps_for(path(workflow("runner-retry.yml"), "jobs", "retry"))
+    script = text(next(step for step in steps if step.get("id") == "rerun")["run"])
+    # One answer for every question: the run, its jobs, and a job's annotations.
+    script = script.replace("'.[].message'", "'.annotations[].message'")
+    answer: dict[str, object] = {
+        "run_attempt": 1,
+        "head_branch": "fix/x",
+        "event": "pull_request",
+        "workflow_id": 5,
+        "workflow_runs": [{"id": 1, "conclusion": "failure"}],
+        "jobs": [
+            {"id": 2, "name": "Test (Ubuntu, py3.14)", "conclusion": other_job},
+            {"id": 3, "name": "Frozen build (macOS)", "conclusion": "cancelled"},
+            {"id": 4, "name": "CI passed", "conclusion": gate},
+        ],
+        "annotations": [
+            {"message": "The job was not acquired by Runner of type hosted"}
+        ],
+    }
+    output = tmp_path / "output"
+
+    subprocess.run(
+        ["bash", "-e", "-c", script],
+        env=github_answers(tmp_path, answer)
+        | {"REPO": "LedFx/LedFx", "RUN_ID": "1", "GITHUB_OUTPUT": str(output)},
+        check=True,
+    )
+
+    log = tmp_path / "gh.log"
+    command = log.read_text() if log.exists() else ""
+    again = "run rerun 1 --failed --repo LedFx/LedFx\n"
+    assert command == (again if runs_again else "")
+    assert output.exists() is runs_again
+
+
+@on_linux
+@pytest.mark.parametrize(
     ("conclusion", "open_issues", "command"),
     [
         ("failure", [], "issue create"),

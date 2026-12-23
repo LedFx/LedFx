@@ -56,8 +56,8 @@ all of them pass.
 result. It also fails when a job got no machine and GitHub cancelled it.
 `runner-retry.yml` re-runs such jobs up to twice. After that, choose **Re-run
 failed jobs** on the run's page. Pull requests other than the release PR don't
-wait for a macOS machine that never comes, but a macOS job that failed still
-stops them.
+wait for a macOS machine that never comes, and their macOS jobs aren't re-run once
+`CI passed` is green. A macOS job that failed still stops them.
 
 ## Credentials and approvals
 
