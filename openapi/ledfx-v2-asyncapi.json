@@ -929,7 +929,7 @@
           "asset",
           "sendspin_server",
           "snapcast_server",
-          "venue",
+          "pad_set",
           "migration_report",
           "job",
           "found"

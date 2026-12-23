@@ -39,7 +39,7 @@ class Cause:
 
 def no_such(kind: ReportedKind) -> Cause:
     """A reference names a thing of this kind that isn't there."""
-    word = "preset" if kind == "user_preset" else kind
+    word = {"user_preset": "preset", "venue": "set of pads"}.get(kind, kind)
     return Cause("missing_reference", f"no such {word}", kind)
 
 

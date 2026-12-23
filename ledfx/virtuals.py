@@ -282,7 +282,7 @@ def stored_pixel_counts(devices: Sequence[DeviceEntry]) -> dict[DeviceIdStr, int
 
 
 class PadNotShown(StrEnum):
-    """Why a light in a venue doesn't show the pad that is on."""
+    """Why a light doesn't show the pad that is on."""
 
     SWITCHED_OFF = "switched_off"  # it has an effect, which doesn't run
     # Another light runs on them, or on a device that can't show both

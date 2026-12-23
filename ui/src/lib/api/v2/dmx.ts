@@ -60,7 +60,7 @@ export function linkOf(mapping: StoredMapping): DmxEntry {
 		const reasons = [...new Set(mapping.errors.map(({ msg }) => msg))];
 		return { id, isBroken: true, reasons };
 	}
-	const { active, universe, venue_id } = mapping;
+	const { active, universe, pad_set_id } = mapping;
 	const does = ACTIONS[type];
 	const channels: Partial<Record<string, number>> = mapping.channels;
 	const virtual_id = type === 'trigger' ? null : mapping.virtual_id;
@@ -73,8 +73,8 @@ export function linkOf(mapping: StoredMapping): DmxEntry {
 		channels: CHANNELS[does].map((name) => channels[name]!),
 		target: virtual_id
 			? { kind: 'light', id: virtual_id as VirtualId }
-			: venue_id
-				? { kind: 'venue', id: venue_id as VenueId }
+			: pad_set_id
+				? { kind: 'venue', id: pad_set_id as VenueId }
 				: undefined,
 		pad: type === 'trigger' ? (mapping.pad_index ?? undefined) : undefined
 	};
@@ -87,7 +87,7 @@ export function settingsOf({ does, active, universe, channels, target, pad }: Dm
 		active,
 		universe,
 		channels: Object.fromEntries(CHANNELS[does].map((name, i) => [name, channels[i]])),
-		venue_id: idOf('venue'),
+		pad_set_id: idOf('venue'),
 		...(does === 'press' ? { pad_index: pad ?? null } : { virtual_id: idOf('light') })
 	};
 }

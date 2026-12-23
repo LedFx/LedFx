@@ -48,7 +48,7 @@ function read(plan: Shown, own: string): Removal {
 		shorter: plan.shortened_virtual_ids as VirtualId[],
 		changed: plan.changed_virtual_ids as VirtualId[],
 		scenes: plan.scene_ids as SceneId[],
-		venues: plan.venue_ids as VenueId[],
+		venues: plan.pad_set_ids as VenueId[],
 		nowPlaying: plan.now_playing,
 		dmxLinks: entries(plan.dmx_mappings)
 	};

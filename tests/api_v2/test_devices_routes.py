@@ -950,7 +950,7 @@ async def test_removal_says_what_the_delete_then_does(v2_client: Client) -> None
         "shortened_virtual_ids": [SHELF],
         "changed_virtual_ids": [],
         "scene_ids": [],
-        "venue_ids": [],
+        "pad_set_ids": [],
         "now_playing": [],
         "dmx_mappings": [],
     }

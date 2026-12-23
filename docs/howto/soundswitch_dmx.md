@@ -16,14 +16,14 @@ to that Art-Net stream and maps DMX channels to LedFx actions.
 Each *mapping* connects one or more DMX channels to a LedFx target. There are
 three mapping types:
 
-1. **Trigger** &mdash; a button / static-look channel toggles a **venue color
-   pad override**. When the channel goes high the pad's color or gradient is
-   applied to every virtual in the venue; when it goes low the override is
-   released. Edge detection uses hysteresis (separate on/off thresholds) so a
+1. **Trigger** &mdash; a button / static-look channel presses a **color
+   pad**. When the channel goes high the pad's color or gradient is applied to
+   every virtual in its set of pads (a venue in the old web interface); when it
+   goes low the pad is released. Edge detection uses hysteresis (separate on/off thresholds) so a
    noisy channel does not flicker.
 2. **Color** &mdash; live **R/G/B passthrough**. The target's effect keeps
    animating, but its colors are recolored to the incoming DMX color in real
-   time (the same mechanism as a venue color override).
+   time (the same mechanism as a color pad).
 3. **Fixture / wash** &mdash; treat a virtual like a dumb DMX wash: a solid
    color driven by a **dimmer** channel and **R/G/B** channels. The wash takes
    over as soon as DMX arrives, and a dimmer at 0 is black. The virtual's effect
@@ -78,14 +78,14 @@ values while you press it:
 
 Add a mapping for each control you want to bridge.
 
-**Trigger (button &rarr; venue pad override)**
+**Trigger (button &rarr; color pad)**
 
 | Field          | Example         |
 | -------------- | --------------- |
 | type           | `trigger`       |
 | universe       | `0`             |
 | channel        | `1`             |
-| venue          | your venue      |
+| set of pads    | your pads       |
 | pad            | pad index       |
 | on / off       | `128` / `96`    |
 
@@ -96,7 +96,7 @@ Add a mapping for each control you want to bridge.
 | type           | `color`             |
 | universe       | `0`                 |
 | channels       | R, G, B (e.g. 1-3)  |
-| target         | a venue or virtual  |
+| target         | a set of pads or a virtual |
 
 **Fixture / wash**
 
@@ -120,8 +120,8 @@ when the dimmer strobes, so several of them don't flash in step.
   control effects normally from the LedFx UI alongside DMX control. A pad that
   you press by hand stays on when the DMX button is let go.
 - To keep your lights for a moment without DMX, pause it: for everything, for
-  one venue or for one virtual. SoundSwitch stays connected. Pausing a venue
-  also clears its color pad; pausing a virtual leaves a pad that you pressed by
+  one set of pads or for one virtual. SoundSwitch stays connected. Pausing a set
+  also releases the pad that is on; pausing a virtual leaves a pad that you pressed by
   hand.
 - If a channel is already high when LedFx starts, it will **not** auto-fire;
   LedFx waits for a fresh low&rarr;high edge. A mapping that you save or switch

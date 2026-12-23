@@ -359,16 +359,17 @@ def test_the_venue_tells_when_that_changes(core: MagicMock) -> None:
     _start_effect(core)
     core.venues.activate_override(STAGE, 0)
     changes = DerivedChanges(core)
-    stop = changes.watch([Resource.VENUE])
+    stop = changes.watch([Resource.PAD_SET])
     core.events.fire_event.reset_mock()
     core.virtuals.set_active(MATRIX, False)
-    changes.look_at(Resource.VENUE)
-    changes.look_at(Resource.VENUE)
+    changes.look_at(Resource.PAD_SET)
+    changes.look_at(Resource.PAD_SET)
     fired = [call.args[0] for call in core.events.fire_event.call_args_list]
     told = [
         event.id
         for event in fired
-        if isinstance(event, ResourceChangedEvent) and event.resource is Resource.VENUE
+        if isinstance(event, ResourceChangedEvent)
+        and event.resource is Resource.PAD_SET
     ]
     assert told == [STAGE]
     stop()

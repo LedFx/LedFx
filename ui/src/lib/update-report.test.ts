@@ -17,7 +17,7 @@ const NOTHING: UpdateReport = {
 		scenes: {},
 		playlists: {},
 		integrations: {},
-		venues: {},
+		pad_sets: {},
 		user_presets: {}
 	},
 	renamed: [],
@@ -63,7 +63,7 @@ test('says what uses something that is not there, and leads to the light', () =>
 test('says what LedFx took out, with the name it has in the report', () => {
 	expect(
 		textsOf({
-			removed: [entry('missing_reference', thing('venue', 'ven_1', 'Stage'), 'virtual')]
+			removed: [entry('missing_reference', thing('pad_set', 'ven_1', 'Stage'), 'virtual')]
 		})
 	).toEqual(['The set of pads “Stage” used a light that doesn’t exist. LedFx took it out.']);
 });

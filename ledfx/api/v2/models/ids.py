@@ -61,7 +61,7 @@ PlaylistIdParam = Annotated[
 ]
 # A built-in preset's id is a word, such as "reset".
 PresetIdParam = Annotated[str, _ID]
-VenueIdParam = Annotated[str, StringConstraints(pattern=id_pattern(IdKind.VENUE))]
+PadSetIdParam = Annotated[str, StringConstraints(pattern=id_pattern(IdKind.VENUE))]
 ColorIdParam = Annotated[str, JsonExtra({X_ENUM_SOURCE: "colors"}), _ID]
 GradientIdParam = Annotated[str, JsonExtra({X_ENUM_SOURCE: "gradients"}), _ID]
 IntegrationIdParam = Annotated[

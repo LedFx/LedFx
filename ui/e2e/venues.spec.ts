@@ -5,7 +5,7 @@ test('make a set of pads, colour its lights, change its pads, size and lights, a
 	page,
 	request
 }) => {
-	const stored = async () => (await request.get('/api/v2/venues')).json();
+	const stored = async () => (await request.get('/api/v2/pad-sets')).json();
 
 	await page.goto('/#/scenes');
 	await page.getByRole('link', { name: 'Colour pads' }).click();
@@ -28,8 +28,8 @@ test('make a set of pads, colour its lights, change its pads, size and lights, a
 	await settings.getByRole('button', { name: 'Save' }).click();
 	const pads = page.getByRole('group', { name: 'Pads' });
 	await expect(pads.getByRole('button')).toHaveCount(4);
-	const { pads: old } = before.color_pads;
-	expect((await stored())[0].color_pads).toMatchObject({
+	const { pads: old } = before.grid;
+	expect((await stored())[0].grid).toMatchObject({
 		rows: 2,
 		columns: 2,
 		pads: [0, 1, 4, 5].map((i) => old[i])
@@ -51,7 +51,7 @@ test('make a set of pads, colour its lights, change its pads, size and lights, a
 	const editor = page.getByRole('region', { name: 'Pad 2' });
 	await editor.getByRole('button', { name: 'Colour', exact: true }).click();
 	await page.getByLabel('Any colour').fill('#00ff00');
-	await expect.poll(async () => (await stored())[0].color_pads.pads[1].color).toBe('#00ff00');
+	await expect.poll(async () => (await stored())[0].grid.pads[1].color).toBe('#00ff00');
 	await page.keyboard.press('Escape');
 	await pads.getByRole('button', { name: 'Pad 3' }).click();
 	const third = page.getByRole('region', { name: 'Pad 3' });
@@ -59,9 +59,9 @@ test('make a set of pads, colour its lights, change its pads, size and lights, a
 	await third.getByRole('button', { name: /^Gradient / }).click();
 	await page.getByRole('button', { name: 'Rainbow', exact: true }).click();
 	await expect
-		.poll(async () => (await stored())[0].color_pads.pads[2])
+		.poll(async () => (await stored())[0].grid.pads[2])
 		.toMatchObject({ gradient: expect.stringContaining('linear-gradient') });
-	expect((await stored())[0].color_pads.pads[1].color).toBe('#00ff00');
+	expect((await stored())[0].grid.pads[1].color).toBe('#00ff00');
 
 	// The effect goes on in the colour of the pad, until it gets its own back.
 	const preview = page.getByLabel('Live preview of Shelf strip');
@@ -78,10 +78,10 @@ test('make a set of pads, colour its lights, change its pads, size and lights, a
 	await expect(back).toBeDisabled();
 
 	// Pressed elsewhere.
-	const override = `/api/v2/venues/${before.id}/override`;
-	await request.put(override, { data: { pad_index: 1 } });
+	const activePad = `/api/v2/pad-sets/${before.id}/active-pad`;
+	await request.put(activePad, { data: { pad_index: 1 } });
 	await expect(pad).toHaveAttribute('aria-pressed', 'true');
-	await request.delete(override);
+	await request.delete(activePad);
 	await expect(pad).toHaveAttribute('aria-pressed', 'false');
 
 	// A pad needs something to colour.
@@ -93,8 +93,8 @@ test('make a set of pads, colour its lights, change its pads, size and lights, a
 	await expect(dark).toBeHidden();
 
 	// A light that is in another venue moves.
-	const bar = await (await request.post('/api/v2/venues', { data: { name: 'Bar' } })).json();
-	await request.patch(`/api/v2/venues/${bar.id}`, { data: { virtual_ids: [DESK] } });
+	const bar = await (await request.post('/api/v2/pad-sets', { data: { name: 'Bar' } })).json();
+	await request.patch(`/api/v2/pad-sets/${bar.id}`, { data: { virtual_ids: [DESK] } });
 	await page.getByRole('button', { name: 'Choose lights…' }).click();
 	await dialog.getByRole('checkbox', { name: /Desk.*Bar/ }).click();
 	await dialog.getByRole('checkbox', { name: 'Panel' }).click();

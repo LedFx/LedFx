@@ -75,6 +75,24 @@
         "title": "ActivateSceneBody",
         "type": "object"
       },
+      "ActivePadPut": {
+        "additionalProperties": false,
+        "description": "PUT /pad-sets/{pad_set_id}/active-pad: press a pad.",
+        "properties": {
+          "pad_index": {
+            "description": "Counted from 0, row by row",
+            "exclusiveMaximum": 256,
+            "minimum": 0,
+            "title": "Pad index",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "pad_index"
+        ],
+        "title": "ActivePadPut",
+        "type": "object"
+      },
       "ApplyConfig": {
         "additionalProperties": false,
         "description": "POST /virtuals/apply-config: write these settings into every running\neffect that has them (default: on all virtuals). gradient is a gradient,\nor the id or name of a saved or built-in one; background_color a colour or\nthe id of one. flip and mirror are explicit booleans: v2 has no\n\"toggle\".",
@@ -1453,6 +1471,13 @@
             "title": "Integrations",
             "type": "object"
           },
+          "pad_sets": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Pad sets",
+            "type": "object"
+          },
           "playlists": {
             "additionalProperties": {
               "type": "string"
@@ -1478,13 +1503,6 @@
             "title": "User presets",
             "type": "object"
           },
-          "venues": {
-            "additionalProperties": {
-              "type": "string"
-            },
-            "title": "Pads",
-            "type": "object"
-          },
           "virtuals": {
             "additionalProperties": {
               "type": "string"
@@ -1499,7 +1517,7 @@
           "scenes",
           "playlists",
           "integrations",
-          "venues",
+          "pad_sets",
           "user_presets"
         ],
         "title": "ChangedIds",
@@ -1661,16 +1679,7 @@
             ],
             "title": "Name"
           },
-          "type": {
-            "const": "color",
-            "title": "Type",
-            "type": "string"
-          },
-          "universe": {
-            "title": "Universe",
-            "type": "integer"
-          },
-          "venue_id": {
+          "pad_set_id": {
             "anyOf": [
               {
                 "type": "string"
@@ -1679,7 +1688,16 @@
                 "type": "null"
               }
             ],
-            "title": "Pads"
+            "title": "Pad set"
+          },
+          "type": {
+            "const": "color",
+            "title": "Type",
+            "type": "string"
+          },
+          "universe": {
+            "title": "Universe",
+            "type": "integer"
           },
           "virtual_id": {
             "anyOf": [
@@ -1697,7 +1715,7 @@
           "name",
           "active",
           "universe",
-          "venue_id",
+          "pad_set_id",
           "type",
           "channels",
           "virtual_id",
@@ -1708,7 +1726,7 @@
       },
       "ColorMappingBody": {
         "additionalProperties": false,
-        "description": "Three channels (red, green, blue) that colour a virtual, or every\nvirtual of a venue.",
+        "description": "Three channels (red, green, blue) that colour a virtual, or every\nvirtual of a set of pads.",
         "properties": {
           "active": {
             "title": "Active",
@@ -1729,18 +1747,7 @@
             ],
             "title": "Name"
           },
-          "type": {
-            "const": "color",
-            "title": "Type",
-            "type": "string"
-          },
-          "universe": {
-            "maximum": 32767,
-            "minimum": 0,
-            "title": "Universe",
-            "type": "integer"
-          },
-          "venue_id": {
+          "pad_set_id": {
             "anyOf": [
               {
                 "maxLength": 128,
@@ -1751,7 +1758,18 @@
                 "type": "null"
               }
             ],
-            "title": "Pads"
+            "title": "Pad set"
+          },
+          "type": {
+            "const": "color",
+            "title": "Type",
+            "type": "string"
+          },
+          "universe": {
+            "maximum": 32767,
+            "minimum": 0,
+            "title": "Universe",
+            "type": "integer"
           },
           "virtual_id": {
             "anyOf": [
@@ -25537,6 +25555,17 @@
             ],
             "title": "Name"
           },
+          "pad_set_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pad set"
+          },
           "strobe_probability": {
             "title": "Strobe probability",
             "type": "number"
@@ -25549,17 +25578,6 @@
           "universe": {
             "title": "Universe",
             "type": "integer"
-          },
-          "venue_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Pads"
           },
           "virtual_id": {
             "anyOf": [
@@ -25577,7 +25595,7 @@
           "name",
           "active",
           "universe",
-          "venue_id",
+          "pad_set_id",
           "type",
           "channels",
           "virtual_id",
@@ -25589,7 +25607,7 @@
       },
       "FixtureMappingBody": {
         "additionalProperties": false,
-        "description": "A virtual, or every virtual of a venue, as a wash light: a dimmer and\nred, green and blue channels.",
+        "description": "A virtual, or every virtual of a set of pads, as a wash light: a dimmer and\nred, green and blue channels.",
         "properties": {
           "active": {
             "title": "Active",
@@ -25610,6 +25628,19 @@
             ],
             "title": "Name"
           },
+          "pad_set_id": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pad set"
+          },
           "strobe_probability": {
             "maximum": 1.0,
             "minimum": 0.0,
@@ -25626,19 +25657,6 @@
             "minimum": 0,
             "title": "Universe",
             "type": "integer"
-          },
-          "venue_id": {
-            "anyOf": [
-              {
-                "maxLength": 128,
-                "minLength": 1,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Pads"
           },
           "virtual_id": {
             "anyOf": [
@@ -27944,7 +27962,7 @@
                   "user_preset",
                   "playlist",
                   "integration",
-                  "venue"
+                  "pad_set"
                 ],
                 "type": "string"
               },
@@ -28594,6 +28612,19 @@
             "description": "Of a trigger",
             "title": "Pad index"
           },
+          "pad_set_id": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pad set"
+          },
           "strobe_probability": {
             "description": "Of a fixture",
             "maximum": 1.0,
@@ -28606,19 +28637,6 @@
             "minimum": 0,
             "title": "Universe",
             "type": "integer"
-          },
-          "venue_id": {
-            "anyOf": [
-              {
-                "maxLength": 128,
-                "minLength": 1,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Pads"
           },
           "virtual_id": {
             "anyOf": [
@@ -28640,7 +28658,7 @@
           "active",
           "universe",
           "channels",
-          "venue_id",
+          "pad_set_id",
           "virtual_id",
           "pad_index",
           "on_threshold",
@@ -28701,6 +28719,19 @@
             "description": "Of a trigger",
             "title": "Pad index"
           },
+          "pad_set_id": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pad set"
+          },
           "strobe_probability": {
             "description": "Of a fixture",
             "maximum": 1.0,
@@ -28713,19 +28744,6 @@
             "minimum": 0,
             "title": "Universe",
             "type": "integer"
-          },
-          "venue_id": {
-            "anyOf": [
-              {
-                "maxLength": 128,
-                "minLength": 1,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Pads"
           },
           "virtual_id": {
             "anyOf": [
@@ -30060,8 +30078,136 @@
         "title": "Oneshot",
         "type": "object"
       },
+      "Pad": {
+        "description": "What a pad gives the lights: a colour or a gradient.",
+        "properties": {
+          "color": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Color"
+          },
+          "gradient": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Gradient"
+          }
+        },
+        "title": "Pad",
+        "type": "object"
+      },
+      "PadGrid": {
+        "description": "The grid of pads, row by row.",
+        "properties": {
+          "columns": {
+            "title": "Columns",
+            "type": "integer"
+          },
+          "pads": {
+            "items": {
+              "$ref": "#/components/schemas/Pad"
+            },
+            "title": "Pads",
+            "type": "array"
+          },
+          "rows": {
+            "title": "Rows",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "rows",
+          "columns",
+          "pads"
+        ],
+        "title": "PadGrid",
+        "type": "object"
+      },
+      "PadGridPut": {
+        "additionalProperties": false,
+        "description": "The grid of pads, row by row: exactly rows x columns of them.",
+        "properties": {
+          "columns": {
+            "maximum": 16,
+            "minimum": 1,
+            "title": "Columns",
+            "type": "integer"
+          },
+          "pads": {
+            "items": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/PadPut"
+                }
+              ],
+              "required": [
+                "color",
+                "gradient"
+              ],
+              "type": "object"
+            },
+            "maxItems": 256,
+            "title": "Pads",
+            "type": "array"
+          },
+          "rows": {
+            "maximum": 16,
+            "minimum": 1,
+            "title": "Rows",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "rows",
+          "columns",
+          "pads"
+        ],
+        "title": "PadGridPut",
+        "type": "object"
+      },
+      "PadGridPutPartial": {
+        "additionalProperties": false,
+        "description": "The grid of pads, row by row: exactly rows x columns of them.",
+        "properties": {
+          "columns": {
+            "maximum": 16,
+            "minimum": 1,
+            "title": "Columns",
+            "type": "integer"
+          },
+          "pads": {
+            "items": {
+              "$ref": "#/components/schemas/PadPut"
+            },
+            "maxItems": 256,
+            "title": "Pads",
+            "type": "array"
+          },
+          "rows": {
+            "maximum": 16,
+            "minimum": 1,
+            "title": "Rows",
+            "type": "integer"
+          }
+        },
+        "title": "PadGridPut",
+        "type": "object"
+      },
       "PadNotShown": {
-        "description": "Why a light in a venue doesn't show the pad that is on.",
+        "description": "Why a light doesn't show the pad that is on.",
         "enum": [
           "switched_off",
           "pixels_in_use",
@@ -30091,6 +30237,231 @@
           "reason"
         ],
         "title": "PadNotShownOn",
+        "type": "object"
+      },
+      "PadPut": {
+        "additionalProperties": false,
+        "description": "A pad: a colour or a gradient, not both.",
+        "properties": {
+          "color": {
+            "anyOf": [
+              {
+                "maxLength": 256,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Color"
+          },
+          "gradient": {
+            "anyOf": [
+              {
+                "maxLength": 4096,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gradient"
+          }
+        },
+        "title": "PadPut",
+        "type": "object"
+      },
+      "PadSet": {
+        "description": "A named set of colour pads, and the virtuals that they all recolour. A\nvirtual is in one set at most.",
+        "properties": {
+          "active_pad": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The index of the pad that is on: the one pressed last, until it is released. Null when none is.",
+            "title": "Active pad"
+          },
+          "dmx_mapped": {
+            "description": "Whether a DMX input controls the set or one of its virtuals",
+            "title": "DMX mapped",
+            "type": "boolean"
+          },
+          "dmx_paused": {
+            "description": "Whether the DMX input is kept off the set's virtuals",
+            "title": "DMX paused",
+            "type": "boolean"
+          },
+          "grid": {
+            "$ref": "#/components/schemas/PadGrid"
+          },
+          "id": {
+            "title": "ID",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "pad_not_shown_on": {
+            "description": "The set's virtuals that don't show the pad that is on. Empty when no pad is. What holds for all lights, as when they are off or LedFx is paused, isn't named here.",
+            "items": {
+              "$ref": "#/components/schemas/PadNotShownOn"
+            },
+            "title": "Pad not shown on",
+            "type": "array"
+          },
+          "virtual_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Lights",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "virtual_ids",
+          "grid",
+          "active_pad",
+          "pad_not_shown_on",
+          "dmx_mapped",
+          "dmx_paused"
+        ],
+        "title": "PadSet",
+        "type": "object"
+      },
+      "PadSetCreate": {
+        "additionalProperties": false,
+        "description": "POST /pad-sets.",
+        "properties": {
+          "columns": {
+            "maximum": 16,
+            "minimum": 1,
+            "title": "Columns",
+            "type": "integer"
+          },
+          "move": {
+            "description": "Take the virtuals in virtual_ids that are in another set of pads out of it. Without it, such a virtual is a 409",
+            "title": "Move",
+            "type": "boolean"
+          },
+          "name": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "rows": {
+            "maximum": 16,
+            "minimum": 1,
+            "title": "Rows",
+            "type": "integer"
+          },
+          "virtual_ids": {
+            "items": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string",
+              "x-ledfx-enum-source": "virtuals"
+            },
+            "maxItems": 1024,
+            "title": "Lights",
+            "type": "array"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "PadSetCreate",
+        "type": "object"
+      },
+      "PadSetUpdate": {
+        "additionalProperties": false,
+        "description": "PATCH /pad-sets/{pad_set_id} (as Partial[PadSetUpdate]): any of these.",
+        "properties": {
+          "dmx_paused": {
+            "title": "DMX paused",
+            "type": "boolean"
+          },
+          "grid": {
+            "$ref": "#/components/schemas/PadGridPut"
+          },
+          "move": {
+            "description": "Take the virtuals in virtual_ids that are in another set of pads out of it. Without it, such a virtual is a 409",
+            "title": "Move",
+            "type": "boolean"
+          },
+          "name": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "virtual_ids": {
+            "items": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string",
+              "x-ledfx-enum-source": "virtuals"
+            },
+            "maxItems": 1024,
+            "title": "Lights",
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "virtual_ids",
+          "move",
+          "grid",
+          "dmx_paused"
+        ],
+        "title": "PadSetUpdate",
+        "type": "object"
+      },
+      "PadSetUpdatePartial": {
+        "additionalProperties": false,
+        "description": "PATCH /pad-sets/{pad_set_id} (as Partial[PadSetUpdate]): any of these.",
+        "properties": {
+          "dmx_paused": {
+            "title": "DMX paused",
+            "type": "boolean"
+          },
+          "grid": {
+            "$ref": "#/components/schemas/PadGridPutPartial"
+          },
+          "move": {
+            "description": "Take the virtuals in virtual_ids that are in another set of pads out of it. Without it, such a virtual is a 409",
+            "title": "Move",
+            "type": "boolean"
+          },
+          "name": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "virtual_ids": {
+            "items": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string",
+              "x-ledfx-enum-source": "virtuals"
+            },
+            "maxItems": 1024,
+            "title": "Lights",
+            "type": "array"
+          }
+        },
+        "title": "PadSetUpdate",
         "type": "object"
       },
       "Paired": {
@@ -33883,6 +34254,14 @@
             "title": "Now playing",
             "type": "array"
           },
+          "pad_set_ids": {
+            "description": "The sets of colour pads that lose a virtual",
+            "items": {
+              "type": "string"
+            },
+            "title": "Pad sets",
+            "type": "array"
+          },
           "scene_ids": {
             "description": "The scenes that change: they set a deleted virtual, or start an effect with a setting that names one",
             "items": {
@@ -33897,14 +34276,6 @@
               "type": "string"
             },
             "title": "Shortened lights",
-            "type": "array"
-          },
-          "venue_ids": {
-            "description": "The venues that lose a virtual",
-            "items": {
-              "type": "string"
-            },
-            "title": "Pads",
             "type": "array"
           },
           "virtual_ids": {
@@ -33922,7 +34293,7 @@
           "shortened_virtual_ids",
           "changed_virtual_ids",
           "scene_ids",
-          "venue_ids",
+          "pad_set_ids",
           "now_playing",
           "dmx_mappings"
         ],
@@ -33964,7 +34335,7 @@
                   "user_preset",
                   "playlist",
                   "integration",
-                  "venue"
+                  "pad_set"
                 ],
                 "type": "string"
               },
@@ -34027,7 +34398,7 @@
               "user_preset",
               "playlist",
               "integration",
-              "venue"
+              "pad_set"
             ],
             "title": "Kind",
             "type": "string"
@@ -34082,7 +34453,7 @@
               "user_preset",
               "playlist",
               "integration",
-              "venue",
+              "pad_set",
               "gradient"
             ],
             "title": "Kind",
@@ -36677,16 +37048,7 @@
             ],
             "title": "Pad index"
           },
-          "type": {
-            "const": "trigger",
-            "title": "Type",
-            "type": "string"
-          },
-          "universe": {
-            "title": "Universe",
-            "type": "integer"
-          },
-          "venue_id": {
+          "pad_set_id": {
             "anyOf": [
               {
                 "type": "string"
@@ -36695,14 +37057,23 @@
                 "type": "null"
               }
             ],
-            "title": "Pads"
+            "title": "Pad set"
+          },
+          "type": {
+            "const": "trigger",
+            "title": "Type",
+            "type": "string"
+          },
+          "universe": {
+            "title": "Universe",
+            "type": "integer"
           }
         },
         "required": [
           "name",
           "active",
           "universe",
-          "venue_id",
+          "pad_set_id",
           "type",
           "channels",
           "pad_index",
@@ -36715,7 +37086,7 @@
       },
       "TriggerMappingBody": {
         "additionalProperties": false,
-        "description": "A channel that presses a venue's colour pad when it reaches on_threshold,\nand releases it at off_threshold or below.",
+        "description": "A channel that presses a colour pad when it reaches on_threshold,\nand releases it at off_threshold or below.",
         "properties": {
           "active": {
             "title": "Active",
@@ -36761,18 +37132,7 @@
             ],
             "title": "Pad index"
           },
-          "type": {
-            "const": "trigger",
-            "title": "Type",
-            "type": "string"
-          },
-          "universe": {
-            "maximum": 32767,
-            "minimum": 0,
-            "title": "Universe",
-            "type": "integer"
-          },
-          "venue_id": {
+          "pad_set_id": {
             "anyOf": [
               {
                 "maxLength": 128,
@@ -36783,7 +37143,18 @@
                 "type": "null"
               }
             ],
-            "title": "Pads"
+            "title": "Pad set"
+          },
+          "type": {
+            "const": "trigger",
+            "title": "Type",
+            "type": "string"
+          },
+          "universe": {
+            "maximum": 32767,
+            "minimum": 0,
+            "title": "Universe",
+            "type": "integer"
           }
         },
         "required": [
@@ -37121,377 +37492,6 @@
         "title": "Usage",
         "type": "object"
       },
-      "Venue": {
-        "description": "A named group of virtuals, with a grid of pads that recolour them all.",
-        "properties": {
-          "active_pad": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The index of the pad that is on: the one pressed last, until the override is cleared. Null when none is.",
-            "title": "Active pad"
-          },
-          "color_pads": {
-            "$ref": "#/components/schemas/VenueColorPads"
-          },
-          "dmx_mapped": {
-            "description": "Whether a DMX input controls the venue or one of its virtuals",
-            "title": "DMX mapped",
-            "type": "boolean"
-          },
-          "dmx_paused": {
-            "description": "Whether the DMX input is kept off the venue's virtuals",
-            "title": "DMX paused",
-            "type": "boolean"
-          },
-          "id": {
-            "title": "ID",
-            "type": "string"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "pad_not_shown_on": {
-            "description": "The venue's virtuals that don't show the pad that is on. Empty when no pad is. What holds for all lights, as when they are off or LedFx is paused, isn't named here.",
-            "items": {
-              "$ref": "#/components/schemas/PadNotShownOn"
-            },
-            "title": "Pad not shown on",
-            "type": "array"
-          },
-          "virtual_ids": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Lights",
-            "type": "array"
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "virtual_ids",
-          "color_pads",
-          "active_pad",
-          "pad_not_shown_on",
-          "dmx_mapped",
-          "dmx_paused"
-        ],
-        "title": "Venue",
-        "type": "object"
-      },
-      "VenueColorPads": {
-        "description": "The grid of pads, row by row.",
-        "properties": {
-          "columns": {
-            "title": "Columns",
-            "type": "integer"
-          },
-          "pads": {
-            "items": {
-              "$ref": "#/components/schemas/VenuePad"
-            },
-            "title": "Pads",
-            "type": "array"
-          },
-          "rows": {
-            "title": "Rows",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "rows",
-          "columns",
-          "pads"
-        ],
-        "title": "VenueColorPads",
-        "type": "object"
-      },
-      "VenueColorPadsPut": {
-        "additionalProperties": false,
-        "description": "The grid of pads, row by row: exactly rows x columns of them.",
-        "properties": {
-          "columns": {
-            "maximum": 16,
-            "minimum": 1,
-            "title": "Columns",
-            "type": "integer"
-          },
-          "pads": {
-            "items": {
-              "allOf": [
-                {
-                  "$ref": "#/components/schemas/VenuePadPut"
-                }
-              ],
-              "required": [
-                "color",
-                "gradient"
-              ],
-              "type": "object"
-            },
-            "maxItems": 256,
-            "title": "Pads",
-            "type": "array"
-          },
-          "rows": {
-            "maximum": 16,
-            "minimum": 1,
-            "title": "Rows",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "rows",
-          "columns",
-          "pads"
-        ],
-        "title": "VenueColorPadsPut",
-        "type": "object"
-      },
-      "VenueColorPadsPutPartial": {
-        "additionalProperties": false,
-        "description": "The grid of pads, row by row: exactly rows x columns of them.",
-        "properties": {
-          "columns": {
-            "maximum": 16,
-            "minimum": 1,
-            "title": "Columns",
-            "type": "integer"
-          },
-          "pads": {
-            "items": {
-              "$ref": "#/components/schemas/VenuePadPut"
-            },
-            "maxItems": 256,
-            "title": "Pads",
-            "type": "array"
-          },
-          "rows": {
-            "maximum": 16,
-            "minimum": 1,
-            "title": "Rows",
-            "type": "integer"
-          }
-        },
-        "title": "VenueColorPadsPut",
-        "type": "object"
-      },
-      "VenueCreate": {
-        "additionalProperties": false,
-        "description": "POST /venues.",
-        "properties": {
-          "columns": {
-            "maximum": 16,
-            "minimum": 1,
-            "title": "Columns",
-            "type": "integer"
-          },
-          "move": {
-            "description": "Take the virtuals in virtual_ids that are in another venue out of it. Without it, such a virtual is a 409",
-            "title": "Move",
-            "type": "boolean"
-          },
-          "name": {
-            "maxLength": 128,
-            "minLength": 1,
-            "title": "Name",
-            "type": "string"
-          },
-          "rows": {
-            "maximum": 16,
-            "minimum": 1,
-            "title": "Rows",
-            "type": "integer"
-          },
-          "virtual_ids": {
-            "items": {
-              "maxLength": 128,
-              "minLength": 1,
-              "type": "string",
-              "x-ledfx-enum-source": "virtuals"
-            },
-            "maxItems": 1024,
-            "title": "Lights",
-            "type": "array"
-          }
-        },
-        "required": [
-          "name"
-        ],
-        "title": "VenueCreate",
-        "type": "object"
-      },
-      "VenueOverride": {
-        "additionalProperties": false,
-        "description": "PUT /venues/{venue_id}/override: press a pad.",
-        "properties": {
-          "pad_index": {
-            "description": "Counted from 0, row by row",
-            "exclusiveMaximum": 256,
-            "minimum": 0,
-            "title": "Pad index",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "pad_index"
-        ],
-        "title": "VenueOverride",
-        "type": "object"
-      },
-      "VenuePad": {
-        "description": "What a pad gives the lights: a colour or a gradient.",
-        "properties": {
-          "color": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Color"
-          },
-          "gradient": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Gradient"
-          }
-        },
-        "title": "VenuePad",
-        "type": "object"
-      },
-      "VenuePadPut": {
-        "additionalProperties": false,
-        "description": "A pad: a colour or a gradient, not both.",
-        "properties": {
-          "color": {
-            "anyOf": [
-              {
-                "maxLength": 256,
-                "minLength": 1,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Color"
-          },
-          "gradient": {
-            "anyOf": [
-              {
-                "maxLength": 4096,
-                "minLength": 1,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Gradient"
-          }
-        },
-        "title": "VenuePadPut",
-        "type": "object"
-      },
-      "VenueUpdate": {
-        "additionalProperties": false,
-        "description": "PATCH /venues/{venue_id} (as Partial[VenueUpdate]): any of these.",
-        "properties": {
-          "color_pads": {
-            "$ref": "#/components/schemas/VenueColorPadsPut"
-          },
-          "dmx_paused": {
-            "title": "DMX paused",
-            "type": "boolean"
-          },
-          "move": {
-            "description": "Take the virtuals in virtual_ids that are in another venue out of it. Without it, such a virtual is a 409",
-            "title": "Move",
-            "type": "boolean"
-          },
-          "name": {
-            "maxLength": 128,
-            "minLength": 1,
-            "title": "Name",
-            "type": "string"
-          },
-          "virtual_ids": {
-            "items": {
-              "maxLength": 128,
-              "minLength": 1,
-              "type": "string",
-              "x-ledfx-enum-source": "virtuals"
-            },
-            "maxItems": 1024,
-            "title": "Lights",
-            "type": "array"
-          }
-        },
-        "required": [
-          "name",
-          "virtual_ids",
-          "move",
-          "color_pads",
-          "dmx_paused"
-        ],
-        "title": "VenueUpdate",
-        "type": "object"
-      },
-      "VenueUpdatePartial": {
-        "additionalProperties": false,
-        "description": "PATCH /venues/{venue_id} (as Partial[VenueUpdate]): any of these.",
-        "properties": {
-          "color_pads": {
-            "$ref": "#/components/schemas/VenueColorPadsPutPartial"
-          },
-          "dmx_paused": {
-            "title": "DMX paused",
-            "type": "boolean"
-          },
-          "move": {
-            "description": "Take the virtuals in virtual_ids that are in another venue out of it. Without it, such a virtual is a 409",
-            "title": "Move",
-            "type": "boolean"
-          },
-          "name": {
-            "maxLength": 128,
-            "minLength": 1,
-            "title": "Name",
-            "type": "string"
-          },
-          "virtual_ids": {
-            "items": {
-              "maxLength": 128,
-              "minLength": 1,
-              "type": "string",
-              "x-ledfx-enum-source": "virtuals"
-            },
-            "maxItems": 1024,
-            "title": "Lights",
-            "type": "array"
-          }
-        },
-        "title": "VenueUpdate",
-        "type": "object"
-      },
       "Virtual": {
         "description": "A virtual: its settings, where its pixels go and what it shows.",
         "properties": {
@@ -37512,7 +37512,7 @@
                 "type": "null"
               }
             ],
-            "description": "The colour or gradient that recolours this virtual, from its venue's pad or a DMX mapping, or null. A virtual without an effect shows a pad's as it is, though it is not active; one that is switched off shows nothing (pad_not_shown_on of its venue)",
+            "description": "The colour or gradient that recolours this virtual, from a colour pad or a DMX mapping, or null. A virtual without an effect shows a pad's as it is, though it is not active; one that is switched off shows nothing (pad_not_shown_on of its pad set)",
             "title": "Color override"
           },
           "config": {
@@ -37531,12 +37531,12 @@
             "title": "Device"
           },
           "dmx_mapped": {
-            "description": "Whether a DMX input controls this virtual, itself or by its venue",
+            "description": "Whether a DMX input controls this virtual, itself or by its pads",
             "title": "DMX mapped",
             "type": "boolean"
           },
           "dmx_paused": {
-            "description": "Whether the DMX input is kept off this virtual. A pause of its venue or of the DMX input does not show here.",
+            "description": "Whether the DMX input is kept off this virtual. A pause of its pads or of the DMX input does not show here.",
             "title": "DMX paused",
             "type": "boolean"
           },
@@ -38849,7 +38849,7 @@
                 "type": "null"
               }
             ],
-            "description": "The colour or gradient that recolours this virtual, from its venue's pad or a DMX mapping, or null. A virtual without an effect shows a pad's as it is, though it is not active; one that is switched off shows nothing (pad_not_shown_on of its venue)",
+            "description": "The colour or gradient that recolours this virtual, from a colour pad or a DMX mapping, or null. A virtual without an effect shows a pad's as it is, though it is not active; one that is switched off shows nothing (pad_not_shown_on of its pad set)",
             "title": "Color override"
           },
           "config": {
@@ -38868,12 +38868,12 @@
             "title": "Device"
           },
           "dmx_mapped": {
-            "description": "Whether a DMX input controls this virtual, itself or by its venue",
+            "description": "Whether a DMX input controls this virtual, itself or by its pads",
             "title": "DMX mapped",
             "type": "boolean"
           },
           "dmx_paused": {
-            "description": "Whether the DMX input is kept off this virtual. A pause of its venue or of the DMX input does not show here.",
+            "description": "Whether the DMX input is kept off this virtual. A pause of its pads or of the DMX input does not show here.",
             "title": "DMX paused",
             "type": "boolean"
           },
@@ -47743,7 +47743,7 @@
         ]
       },
       "post": {
-        "description": "A trigger presses a venue's colour pad, a color mapping colours lights, and\na fixture makes them a wash light. A venue_id or virtual_id names the\nlights, and must be there.",
+        "description": "A trigger presses a colour pad, a color mapping colours lights, and a\nfixture makes them a wash light. A pad_set_id or virtual_id names the lights,\nand must be there.",
         "operationId": "create_mapping",
         "parameters": [
           {
@@ -49476,6 +49476,644 @@
         "summary": "The OpenAPI 3.2 document for this API.",
         "tags": [
           "meta"
+        ]
+      }
+    },
+    "/api/v2/pad-sets": {
+      "get": {
+        "operationId": "list_pad_sets",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PadSet"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "List the sets of colour pads.",
+        "tags": [
+          "pad-sets"
+        ]
+      },
+      "post": {
+        "description": "It has the virtuals sent, or none, and the hues of a rainbow on its pads.\nA name another set has, ignoring case and surrounding spaces, is a 409.\nA virtual in another set is a 409 that names that set; with move, it\nleaves that set. All or nothing: a 4xx means no set was made and no\nvirtual moved.",
+        "operationId": "create_pad_set",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PadSetCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PadSet"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Create a set of colour pads.",
+        "tags": [
+          "pad-sets"
+        ]
+      }
+    },
+    "/api/v2/pad-sets/{pad_set_id}": {
+      "delete": {
+        "description": "Its virtuals stay, and lose the colour of its pad.",
+        "operationId": "delete_pad_set",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pad_set_id",
+            "required": true,
+            "schema": {
+              "pattern": "^ven_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Delete a set of colour pads.",
+        "tags": [
+          "pad-sets"
+        ]
+      },
+      "get": {
+        "operationId": "get_pad_set",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pad_set_id",
+            "required": true,
+            "schema": {
+              "pattern": "^ven_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PadSet"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Get a set of colour pads.",
+        "tags": [
+          "pad-sets"
+        ]
+      },
+      "patch": {
+        "description": "Only the fields sent change; virtual_ids and pads replace their list. All\nor nothing: a 4xx means nothing changed. A name another set has, ignoring\ncase and surrounding spaces, is a 409. A virtual in another set is a\n409 that names that set; with move, it leaves that set in the same\nstep. While a pad is on, a virtual that joins gets its colour at once, and\none that leaves loses it. Changed pads count from the next press.\n\nWith rows or columns and no pads, the pads that still fit stay at their row\nand column, and new cells get a colour of the rainbow. A pads list that does\nnot have one pad for each cell is a 422. In a grid that only gets another\nsize, the pad that is on stays on at its row and column, or goes off with them.\n\ndmx_paused keeps the DMX input off the set's virtuals. Pausing also clears\nthe pad that is on.",
+        "operationId": "update_pad_set",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pad_set_id",
+            "required": true,
+            "schema": {
+              "pattern": "^ven_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PadSetUpdatePartial"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PadSet"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Change the name, virtuals or pads of a set, or pause DMX for it.",
+        "tags": [
+          "pad-sets"
+        ]
+      }
+    },
+    "/api/v2/pad-sets/{pad_set_id}/active-pad": {
+      "delete": {
+        "description": "204 whether or not a pad is on.",
+        "operationId": "release_pad",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pad_set_id",
+            "required": true,
+            "schema": {
+              "pattern": "^ven_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Release the pad that is on: the set's virtuals show their own colours again.",
+        "tags": [
+          "pad-sets"
+        ]
+      },
+      "put": {
+        "description": "Their effects keep running, in that colour. A virtual without an effect shows\nthe plain colour, and is dark again after the pad, but takes no pixels from\nanother that runs. One that is switched off stays off: pad_not_shown_on in the\nanswer names each that doesn't show the pad. It stays until another pad is\npressed or this one is released, and is not saved, so it works in safe\nmode too. A virtual that joins the set meanwhile gets it as well; a pad\nthat is changed meanwhile shows its new colour when it is pressed again. A\npad_index the grid does not have is a 422.",
+        "operationId": "press_pad",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "pad_set_id",
+            "required": true,
+            "schema": {
+              "pattern": "^ven_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ActivePadPut"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PadSet"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Press a pad: show its colour or gradient on all the set's virtuals.",
+        "tags": [
+          "pad-sets"
         ]
       }
     },
@@ -53132,644 +53770,6 @@
         ]
       }
     },
-    "/api/v2/venues": {
-      "get": {
-        "operationId": "list_venues",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/Venue"
-                  },
-                  "type": "array"
-                }
-              }
-            },
-            "description": "OK"
-          },
-          "403": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Forbidden"
-          },
-          "500": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Internal Server Error"
-          }
-        },
-        "summary": "List the venues.",
-        "tags": [
-          "venues"
-        ]
-      },
-      "post": {
-        "description": "It has the virtuals sent, or none, and the hues of a rainbow on its pads.\nA name another venue has, ignoring case and surrounding spaces, is a 409.\nA virtual in another venue is a 409 that names that venue; with move, it\nleaves that venue. All or nothing: a 4xx means no venue was made and no\nvirtual moved.",
-        "operationId": "create_venue",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/VenueCreate"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Venue"
-                }
-              }
-            },
-            "description": "Created"
-          },
-          "400": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Bad Request"
-          },
-          "403": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Forbidden"
-          },
-          "404": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Not Found"
-          },
-          "409": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Conflict"
-          },
-          "413": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Request Entity Too Large"
-          },
-          "415": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Unsupported Media Type"
-          },
-          "422": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Unprocessable Entity"
-          },
-          "500": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Internal Server Error"
-          }
-        },
-        "summary": "Create a venue.",
-        "tags": [
-          "venues"
-        ]
-      }
-    },
-    "/api/v2/venues/{venue_id}": {
-      "delete": {
-        "description": "Its virtuals stay, and lose the colour of its pad.",
-        "operationId": "delete_venue",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "venue_id",
-            "required": true,
-            "schema": {
-              "pattern": "^ven_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "No Content"
-          },
-          "403": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Forbidden"
-          },
-          "404": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Not Found"
-          },
-          "409": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Conflict"
-          },
-          "415": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Unsupported Media Type"
-          },
-          "422": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Unprocessable Entity"
-          },
-          "500": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Internal Server Error"
-          }
-        },
-        "summary": "Delete a venue.",
-        "tags": [
-          "venues"
-        ]
-      },
-      "get": {
-        "operationId": "get_venue",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "venue_id",
-            "required": true,
-            "schema": {
-              "pattern": "^ven_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Venue"
-                }
-              }
-            },
-            "description": "OK"
-          },
-          "403": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Forbidden"
-          },
-          "404": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Not Found"
-          },
-          "422": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Unprocessable Entity"
-          },
-          "500": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Internal Server Error"
-          }
-        },
-        "summary": "Get a venue.",
-        "tags": [
-          "venues"
-        ]
-      },
-      "patch": {
-        "description": "Only the fields sent change; virtual_ids and pads replace their list. All\nor nothing: a 4xx means nothing changed. A name another venue has, ignoring\ncase and surrounding spaces, is a 409. A virtual in another venue is a\n409 that names that venue; with move, it leaves that venue in the same\nstep. While a pad is on, a virtual that joins gets its colour at once, and\none that leaves loses it. Changed pads count from the next press.\n\nWith rows or columns and no pads, the pads that still fit stay at their row\nand column, and new cells get a colour of the rainbow. A pads list that does\nnot have one pad for each cell is a 422. In a grid that only gets another\nsize, the pad that is on stays on at its row and column, or goes off with them.\n\ndmx_paused keeps the DMX input off the venue's virtuals. Pausing also clears\nthe pad that is on.",
-        "operationId": "update_venue",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "venue_id",
-            "required": true,
-            "schema": {
-              "pattern": "^ven_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/VenueUpdatePartial"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Venue"
-                }
-              }
-            },
-            "description": "OK"
-          },
-          "400": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Bad Request"
-          },
-          "403": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Forbidden"
-          },
-          "404": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Not Found"
-          },
-          "409": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Conflict"
-          },
-          "413": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Request Entity Too Large"
-          },
-          "415": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Unsupported Media Type"
-          },
-          "422": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Unprocessable Entity"
-          },
-          "500": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Internal Server Error"
-          }
-        },
-        "summary": "Change a venue's name, virtuals or pads, or pause DMX for it.",
-        "tags": [
-          "venues"
-        ]
-      }
-    },
-    "/api/v2/venues/{venue_id}/override": {
-      "delete": {
-        "description": "204 whether or not a pad is on.",
-        "operationId": "clear_venue_override",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "venue_id",
-            "required": true,
-            "schema": {
-              "pattern": "^ven_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "No Content"
-          },
-          "403": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Forbidden"
-          },
-          "404": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Not Found"
-          },
-          "409": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Conflict"
-          },
-          "415": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Unsupported Media Type"
-          },
-          "422": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Unprocessable Entity"
-          },
-          "500": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Internal Server Error"
-          }
-        },
-        "summary": "Clear the override: the venue's virtuals show their own colours again.",
-        "tags": [
-          "venues"
-        ]
-      },
-      "put": {
-        "description": "Their effects keep running, in that colour. A virtual without an effect shows\nthe plain colour, and is dark again after the pad, but takes no pixels from\nanother that runs. One that is switched off stays off: pad_not_shown_on in the\nanswer names each that doesn't show the pad. It stays until another pad is\npressed or the override is cleared, and is not saved, so it works in safe\nmode too. A virtual that joins the venue meanwhile gets it as well; a pad\nthat is changed meanwhile shows its new colour when it is pressed again. A\npad_index the grid does not have is a 422.",
-        "operationId": "set_venue_override",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "venue_id",
-            "required": true,
-            "schema": {
-              "pattern": "^ven_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/VenueOverride"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Venue"
-                }
-              }
-            },
-            "description": "OK"
-          },
-          "400": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Bad Request"
-          },
-          "403": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Forbidden"
-          },
-          "404": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Not Found"
-          },
-          "409": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Conflict"
-          },
-          "413": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Request Entity Too Large"
-          },
-          "415": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Unsupported Media Type"
-          },
-          "422": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Unprocessable Entity"
-          },
-          "500": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Internal Server Error"
-          }
-        },
-        "summary": "Press a pad: show its colour or gradient on all the venue's virtuals.",
-        "tags": [
-          "venues"
-        ]
-      }
-    },
     "/api/v2/virtuals": {
       "get": {
         "operationId": "list_virtuals",
@@ -54486,7 +54486,7 @@
     },
     "/api/v2/virtuals/{virtual_id}": {
       "delete": {
-        "description": "A device's own virtual takes its device with it. Scenes and venues forget it;\nsee GET /virtuals/{virtual_id}/removal.",
+        "description": "A device's own virtual takes its device with it. Scenes and pads forget it;\nsee GET /virtuals/{virtual_id}/removal.",
         "operationId": "delete_virtual",
         "parameters": [
           {
@@ -55131,7 +55131,7 @@
     },
     "/api/v2/virtuals/{virtual_id}/duplicate": {
       "post": {
-        "description": "The copy has the settings, the segments and the stored effect of the\noriginal, and what it remembers for other effects. It is off, so the lights\ndon't change until it is switched on. A temporary effect is not copied, but\nthe one it replaced. The copy is a virtual of its own, also when the\noriginal is a device's; it is in no scene and no venue, and a DMX pause is\nnot copied.\n\nA name another virtual or a device has, ignoring case and surrounding\nspaces, is a 409.",
+        "description": "The copy has the settings, the segments and the stored effect of the\noriginal, and what it remembers for other effects. It is off, so the lights\ndon't change until it is switched on. A temporary effect is not copied, but\nthe one it replaced. The copy is a virtual of its own, also when the\noriginal is a device's; it is in no scene and no set of pads, and a DMX pause is\nnot copied.\n\nA name another virtual or a device has, ignoring case and surrounding\nspaces, is a 409.",
         "operationId": "duplicate_virtual",
         "parameters": [
           {
@@ -58333,6 +58333,9 @@
       "name": "now-playing"
     },
     {
+      "name": "pad-sets"
+    },
+    {
       "name": "pairing"
     },
     {
@@ -58358,9 +58361,6 @@
     },
     {
       "name": "system"
-    },
-    {
-      "name": "venues"
     },
     {
       "name": "virtuals"

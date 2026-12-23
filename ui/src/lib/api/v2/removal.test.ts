@@ -12,7 +12,7 @@ test('leaves out what is being removed, and counts the DMX links', async () => {
 		shortened_virtual_ids: [],
 		changed_virtual_ids: [],
 		scene_ids: ['calm'],
-		venue_ids: [],
+		pad_set_ids: [],
 		now_playing: ['track_text'],
 		dmx_mappings: [{ integration_id: 'desk', entry_ids: ['a', 'b'] }]
 	} as never);

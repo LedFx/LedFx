@@ -137,7 +137,7 @@ class VenueManager:
 
     def _changed(self, venue_id: str, change: ResourceChange = "changed") -> None:
         self._ledfx.events.fire_event(
-            ResourceChangedEvent(Resource.VENUE, venue_id, change)
+            ResourceChangedEvent(Resource.PAD_SET, venue_id, change)
         )
 
     def list_venues(self) -> dict[str, Venue]:
@@ -159,7 +159,7 @@ class VenueManager:
         assert_loop_thread(self._ledfx.loop)
         names = {venue_id: venue.name for venue_id, venue in self._venues.items()}
         ensure_unique_name(
-            "venue", name, names, exclude_id=renamed_id, loc=NAME_IN_BODY
+            "pad_set", name, names, exclude_id=renamed_id, loc=NAME_IN_BODY
         )
 
     def active_pad(self, venue_id: str) -> int | None:
@@ -255,7 +255,7 @@ class VenueManager:
         joins gets the colour the others have, and one that leaves loses it.
         With move, one that is in another venue leaves that one. Raises
         NotFound for a new one that isn't there, InUse for one in another venue
-        without move, and Invalid (loc body.color_pads.pads) unless there is
+        without move, and Invalid (loc body.grid.pads, as in v2) unless there is
         one pad per cell. Changed pads count from the next press.
 
         resize_to, in place of color_pads, keeps the pads that still fit (see
@@ -336,12 +336,12 @@ class VenueManager:
                 virtual = self._ledfx.virtuals.get_or_raise(virtual_id)
                 raise InUse(
                     Message(
-                        "light_in_other_pads",
-                        '"{light}" is already in "{pads}"',
+                        "light_in_other_pad_set",
+                        '"{light}" is already in "{pad_set}"',
                         light=virtual.name,
-                        pads=self._venues[owner_id].name,
+                        pad_set=self._venues[owner_id].name,
                     ),
-                    "venue",
+                    "pad_set",
                     owner_id,
                 )
 
@@ -506,5 +506,5 @@ def _check_pad_count(color_pads: VenueColorPads) -> None:
                 needed=n_cells,
                 sent=len(color_pads.pads),
             ),
-            loc=("body", "color_pads", "pads"),
+            loc=("body", "grid", "pads"),
         )

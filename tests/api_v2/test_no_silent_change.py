@@ -81,8 +81,8 @@ SHOWS: Mapping[str, Resource] = {
     "/snapcast-servers/{server_id}": Resource.SNAPCAST_SERVER,
     "/system": Resource.SYSTEM,
     "/system/migration-report": Resource.MIGRATION_REPORT,
-    "/venues": Resource.VENUE,
-    "/venues/{venue_id}": Resource.VENUE,
+    "/pad-sets": Resource.PAD_SET,
+    "/pad-sets/{pad_set_id}": Resource.PAD_SET,
     "/virtuals": Resource.VIRTUAL,
     "/virtuals/{virtual_id}": Resource.VIRTUAL,
     "/virtuals/{virtual_id}/effect": Resource.VIRTUAL,
@@ -269,7 +269,7 @@ CALLS: Mapping[str, Call] = {
         {
             "type": "trigger",
             "channels": {"button": 7},
-            "venue_id": "ven_stage00000",
+            "pad_set_id": "ven_stage00000",
             "pad_index": 0,
         },
     ),
@@ -329,15 +329,17 @@ CALLS: Mapping[str, Call] = {
     ),
     "DELETE /snapcast-servers/{server_id}": Call("/snapcast-servers/kitchen"),
     "PATCH /system": Call("/system", {"lights_off": True}),
-    "POST /venues": Call(
-        "/venues", {"name": "New", "virtual_ids": [IDS.bird], "move": True}
+    "POST /pad-sets": Call(
+        "/pad-sets", {"name": "New", "virtual_ids": [IDS.bird], "move": True}
     ),
-    "PATCH /venues/{venue_id}": Call("/venues/ven_stage00000", {"name": "Bar"}),
-    "DELETE /venues/{venue_id}": Call("/venues/ven_stage00000"),
-    "PUT /venues/{venue_id}/override": Call(
-        "/venues/ven_stage00000/override", {"pad_index": 1}
+    "PATCH /pad-sets/{pad_set_id}": Call("/pad-sets/ven_stage00000", {"name": "Bar"}),
+    "DELETE /pad-sets/{pad_set_id}": Call("/pad-sets/ven_stage00000"),
+    "PUT /pad-sets/{pad_set_id}/active-pad": Call(
+        "/pad-sets/ven_stage00000/active-pad", {"pad_index": 1}
     ),
-    "DELETE /venues/{venue_id}/override": Call("/venues/ven_stage00000/override"),
+    "DELETE /pad-sets/{pad_set_id}/active-pad": Call(
+        "/pad-sets/ven_stage00000/active-pad"
+    ),
     "POST /virtuals": Call("/virtuals", {"config": {"name": "New"}}),
     "PATCH /virtuals/{virtual_id}": Call(
         BIRD,
@@ -576,7 +578,7 @@ async def v2_ledfx(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> AsyncIterator[MagicMock]:
     """dj bird runs a rainbow, for a while in the place of a colour, and is
-    being calibrated. It is in a venue where a pad is on. empty remembers a
+    being calibrated. It is in a set of pads where one is on. empty remembers a
     colour. A playlist plays. A migration left a report. The user has one
     picture."""
     pictures, built_in = tmp_path / "assets", tmp_path / "built_in"
@@ -637,7 +639,7 @@ async def _shown(client: Client) -> Shown:
         Resource.SENDSPIN_SERVER: ("{server_id}", list(core.sendspin_servers.all())),
         Resource.SNAPCAST_SERVER: ("{server_id}", list(core.snapcast_servers.all())),
         Resource.INTEGRATION: ("{integration_id}", list(core.integrations)),
-        Resource.VENUE: ("{venue_id}", list(core.venues.list_venues())),
+        Resource.PAD_SET: ("{pad_set_id}", list(core.venues.list_venues())),
         Resource.JOB: ("{job_id}", []),  # test_jobs.py has its notices
         Resource.COLOR: ("{color_id}", core.palette.colors.ids()),
         Resource.GRADIENT: ("{gradient_id}", core.palette.gradients.ids()),
@@ -727,8 +729,8 @@ async def test_a_change_is_said(v2_client: Client, operation: str) -> None:
         ("/scenes/scn_party00000", Resource.SCENE),
         ("/devices", Resource.DEVICE),
         (f"/devices/{IDS.strip}", Resource.DEVICE),
-        ("/venues", Resource.VENUE),
-        ("/venues/ven_stage00000", Resource.VENUE),
+        ("/pad-sets", Resource.PAD_SET),
+        ("/pad-sets/ven_stage00000", Resource.PAD_SET),
         (f"/virtuals/{IDS.bird}/presets", Resource.PRESET),
     ],
 )

@@ -40,7 +40,7 @@ English can change, the key can't.
 1. **First what it is about, then what is wrong with it:** `light_not_active`,
    `device_not_found`, `name_in_use`, `port_out_of_range`. In lower case, with
    `_` between the words, and at least two of them.
-2. **In the words that people see.** It is a `light`, not a virtual, `pads`, not a
+2. **In the words that people see.** It is a `light`, not a virtual, a `pad_set`, not a
    venue, and a `picture`, not an asset. No names of classes, files, functions or
    HTTP statuses: these can change.
 3. **What happened, not where.** Not the page or the request it came from, so that

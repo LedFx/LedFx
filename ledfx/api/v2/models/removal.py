@@ -57,7 +57,9 @@ class Removal(BaseModel):
         description="The scenes that change: they set a deleted virtual, or start an "
         "effect with a setting that names one"
     )
-    venue_ids: list[str] = Field(description="The venues that lose a virtual")
+    pad_set_ids: list[str] = Field(
+        description="The sets of colour pads that lose a virtual"
+    )
     now_playing: list[NowPlayingPart] = Field(
         description="The parts of now playing that lose a virtual to show on. A "
         "gradient left with none is switched off"
@@ -75,7 +77,7 @@ class Removal(BaseModel):
             shortened_virtual_ids=removal.shrinking_virtual_ids(),
             changed_virtual_ids=references.virtual_ids,
             scene_ids=references.scene_ids,
-            venue_ids=references.venue_ids,
+            pad_set_ids=references.venue_ids,
             now_playing=references.now_playing,
             dmx_mappings=IntegrationEntries.each_of(references.dmx_mappings),
         )

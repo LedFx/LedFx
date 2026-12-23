@@ -3,11 +3,11 @@ import { expect, SHELF, test, read, removeAndConfirm } from './fixtures/ledfx';
 import { isGreen } from './fixtures/pixels';
 
 test('a lighting desk presses a pad, and its faders are a lamp', async ({ page, request }) => {
-	const made = await request.post('/api/v2/venues', { data: { name: 'Stage' } });
+	const made = await request.post('/api/v2/pad-sets', { data: { name: 'Stage' } });
 	const venue = await made.json();
-	const color_pads = { rows: 1, columns: 2, pads: [{ color: '#ff0000' }, { color: '#00ff00' }] };
-	const data = { virtual_ids: [SHELF], color_pads };
-	await request.patch(`/api/v2/venues/${venue.id}`, { data });
+	const grid = { rows: 1, columns: 2, pads: [{ color: '#ff0000' }, { color: '#00ff00' }] };
+	const data = { virtual_ids: [SHELF], grid };
+	await request.patch(`/api/v2/pad-sets/${venue.id}`, { data });
 
 	await page.goto('/#/settings');
 	await page.getByRole('link', { name: 'Add an integration' }).click();
@@ -41,7 +41,7 @@ test('a lighting desk presses a pad, and its faders are a lamp', async ({ page, 
 	await expect(part.getByRole('listitem')).toContainText('Pad 2 of Stage');
 	await expect(part.getByRole('listitem')).toContainText('Universe 3, channel 5');
 
-	const pressed = async () => (await read(request, `/api/v2/venues/${venue.id}`)).active_pad;
+	const pressed = async () => (await read(request, `/api/v2/pad-sets/${venue.id}`)).active_pad;
 	desk.set(5, 255);
 	await expect.poll(pressed).toBe(1);
 	desk.set(5, 0);
@@ -81,7 +81,7 @@ test('a lighting desk presses a pad, and its faders are a lamp', async ({ page, 
 	const here = page.getByRole('switch', { name: 'The lighting desk has a say in Stage' });
 	await here.click();
 	await expect(here).not.toBeChecked();
-	const venuePaused = async () => (await read(request, `/api/v2/venues/${venue.id}`)).dmx_paused;
+	const venuePaused = async () => (await read(request, `/api/v2/pad-sets/${venue.id}`)).dmx_paused;
 	await expect.poll(venuePaused).toBe(true);
 	expect(await presses()).toBe(false);
 	await here.click();
@@ -130,16 +130,16 @@ test('a lighting desk presses a pad, and its faders are a lamp', async ({ page, 
 	await expect(part).toContainText('Nothing yet.');
 	await removeAndConfirm(page);
 	await expect(page.getByText('None yet.')).toBeVisible();
-	await request.delete(`/api/v2/venues/${venue.id}`);
+	await request.delete(`/api/v2/pad-sets/${venue.id}`);
 });
 
 test('a link that an older LedFx stored says what has to change, at the control', async ({
 	page,
 	request
 }) => {
-	const venue = await (await request.post('/api/v2/venues', { data: { name: 'Stage' } })).json();
-	const color_pads = { rows: 1, columns: 2, pads: [{ color: '#ff0000' }, { color: '#00ff00' }] };
-	await request.patch(`/api/v2/venues/${venue.id}`, { data: { color_pads } });
+	const venue = await (await request.post('/api/v2/pad-sets', { data: { name: 'Stage' } })).json();
+	const grid = { rows: 1, columns: 2, pads: [{ color: '#ff0000' }, { color: '#00ff00' }] };
+	await request.patch(`/api/v2/pad-sets/${venue.id}`, { data: { grid } });
 	const desk = await (
 		await request.post('/api/v2/integrations', {
 			data: { type: 'dmx_input', config: { name: 'Old desk' } }
@@ -181,7 +181,7 @@ test('a link that an older LedFx stored says what has to change, at the control'
 	await save.click();
 	await expect(dialog).toBeHidden();
 	await expect(rows.first()).toContainText('Pad 1 of Stage');
-	expect(await stored(0)).toMatchObject({ venue_id: venue.id, pad_index: 0 });
+	expect(await stored(0)).toMatchObject({ pad_set_id: venue.id, pad_index: 0 });
 
 	await part.getByRole('button', { name: 'Change “Colour of lights that are gone”' }).click();
 	await expect(dialog.getByRole('alert')).toHaveText(
@@ -210,7 +210,7 @@ test('a link that an older LedFx stored says what has to change, at the control'
 
 	// LedFx tells of a change that somebody else makes.
 	const added = await request.post(mappings, {
-		data: { type: 'color', channels: { r: 1, g: 2, b: 3 }, venue_id: venue.id }
+		data: { type: 'color', channels: { r: 1, g: 2, b: 3 }, pad_set_id: venue.id }
 	});
 	expect(added.status()).toBe(201);
 	await expect(rows).toHaveCount(5);
@@ -244,7 +244,7 @@ test('a link that an older LedFx stored says what has to change, at the control'
 	await page.unrouteAll({ behavior: 'wait' });
 
 	await request.delete(`/api/v2/integrations/${desk.id}`);
-	await request.delete(`/api/v2/venues/${venue.id}`);
+	await request.delete(`/api/v2/pad-sets/${venue.id}`);
 });
 
 test('without a set of pads, a button of the desk leads to where one is made', async ({

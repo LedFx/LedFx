@@ -3,13 +3,14 @@
 import json
 from datetime import datetime
 from pathlib import Path
-from typing import Literal
+from typing import Literal, get_args
 from unittest.mock import MagicMock
 
 import pytest
 
+from ledfx.api.v2.models import migration_report as models
 from ledfx.configuration.migration_report import write_report
-from ledfx.configuration.migrations import CURRENT_SCHEMA_VERSION
+from ledfx.configuration.migrations import CURRENT_SCHEMA_VERSION, report
 from ledfx.configuration.migrations.report import (
     Cause,
     MigrationReport,
@@ -45,6 +46,7 @@ def v2_ledfx(tmp_path: Path) -> MagicMock:
     core.config.scenes["scn_party00000"] = Scene(name="Party (2)")
     report = MigrationReport()
     report.ids["virtuals"]["desk"] = "vrt_desk000000"
+    report.ids["venues"]["stage"] = "ven_stage00000"
     report.ids["user_presets"]["rainbow"] = {"calm": "pre_ca1m000000"}
     report.add_renamed("scene", "scn_party00000", "Party", "Party (2)")
     party: Thing = {"kind": "scene", "id": "scn_party00000"}
@@ -81,7 +83,7 @@ async def test_the_report_is_served(v2_client: Client, v2_ledfx: MagicMock) -> N
             "virtuals": {"desk": "vrt_desk000000"},
             "scenes": {},
             "playlists": {},
-            "venues": {},
+            "pad_sets": {"stage": "ven_stage00000"},
             "integrations": {},
             "user_presets": {"rainbow": {"calm": "pre_ca1m000000"}},
         },
@@ -187,7 +189,38 @@ async def test_an_entry_has_the_name_its_thing_has_now(
         v2_ledfx.config_dir, report, 6, None
     )
     (removed,) = (await (await v2_client.get(REPORT)).json())["removed"]
-    assert removed["thing"] == {"effect_type": None, **thing, "name": "Now"}
+    kind = "pad_set" if thing["kind"] == "venue" else thing["kind"]
+    assert removed["thing"] == {
+        "effect_type": None,
+        **thing,
+        "kind": kind,
+        "name": "Now",
+    }
+
+
+def test_v2_has_every_kind_that_the_file_can_have() -> None:
+    for stored, shown in (
+        (report.ReportedKind, models.ReportedKind),
+        (report.ThingKind, models.ThingKind),
+    ):
+        (kinds, _) = get_args(shown)
+        assert set(get_args(kinds)) == {*get_args(stored)} - {"venue"} | {"pad_set"}
+
+
+async def test_the_report_calls_a_venue_a_pad_set(
+    v2_client: Client, v2_ledfx: MagicMock
+) -> None:
+    """The file has the word of config.json."""
+    report = MigrationReport()
+    report.add_renamed("venue", "ven_stage00000", "Stage", "Stage (2)")
+    report.add_removed("integrations.desk", no_such("venue"), None)
+    v2_ledfx.config.migration_report = write_report(
+        v2_ledfx.config_dir, report, 6, None
+    )
+    shown = await (await v2_client.get(REPORT)).json()
+    assert shown["renamed"][0]["kind"] == "pad_set"
+    (removed,) = shown["removed"]
+    assert (removed["missing"], removed["reason"]) == ("pad_set", "no such set of pads")
 
 
 # As main wrote it at e763f4cdb, for a Govee light with 300 segments and two

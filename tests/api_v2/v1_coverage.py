@@ -178,15 +178,17 @@ COVERAGE: Mapping[str, ReplacedBy | NotCarriedOver] = {
     "DELETE /api/playlists": by("DELETE /playlists/{playlist_id}"),
     "GET /api/playlists/{id}": by("GET /playlists/{playlist_id}"),
     "DELETE /api/playlists/{id}": by("DELETE /playlists/{playlist_id}"),
-    # Venues
-    "GET /api/venues": by("GET /venues"),
-    "POST /api/venues": by("POST /venues"),
-    "GET /api/venues/{venue_id}": by("GET /venues/{venue_id}"),
-    "PUT /api/venues/{venue_id}": by("PATCH /venues/{venue_id}"),
-    "DELETE /api/venues/{venue_id}": by("DELETE /venues/{venue_id}"),
-    "POST /api/venues/{venue_id}/override": by("PUT /venues/{venue_id}/override"),
-    "DELETE /api/venues/{venue_id}/override": by("DELETE /venues/{venue_id}/override"),
-    "PUT /api/venues/{venue_id}/pause": by("PATCH /venues/{venue_id}"),
+    # Venues: pad sets in v2
+    "GET /api/venues": by("GET /pad-sets"),
+    "POST /api/venues": by("POST /pad-sets"),
+    "GET /api/venues/{venue_id}": by("GET /pad-sets/{pad_set_id}"),
+    "PUT /api/venues/{venue_id}": by("PATCH /pad-sets/{pad_set_id}"),
+    "DELETE /api/venues/{venue_id}": by("DELETE /pad-sets/{pad_set_id}"),
+    "POST /api/venues/{venue_id}/override": by("PUT /pad-sets/{pad_set_id}/active-pad"),
+    "DELETE /api/venues/{venue_id}/override": by(
+        "DELETE /pad-sets/{pad_set_id}/active-pad"
+    ),
+    "PUT /api/venues/{venue_id}/pause": by("PATCH /pad-sets/{pad_set_id}"),
     # Colours and gradients
     "GET /api/colors": by("GET /colors", "GET /gradients"),
     "POST /api/colors": by(

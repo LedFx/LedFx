@@ -116,7 +116,7 @@ def _pickled(error: LedFxError) -> LedFxError:
         SafeMode("bad json"),
         NameInUse("preset", "calm", "Calm", loc=NAME_IN_BODY),
         AddressInUse("Both use 192.0.2.7", "device", "strip"),
-        InUse("Taken", "venue", "stage", loc=NAME_IN_BODY),
+        InUse("Taken", "pad_set", "stage", loc=NAME_IN_BODY),
         InUse('Used by light "Shelf"', "virtual", "shelf", with_ids="Used by virtual"),
         Conflict('"Shelf" is not active', with_ids="Virtual vrt_1 is not active"),
         UnknownId("virtual", "vrt_1", loc=("body", "virtual_id")),

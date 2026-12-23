@@ -1,6 +1,6 @@
 """v2 playlists models: closed and bounded.
 
-As in models/venues.py, a stored value that breaks a v2 bound is shown as it is:
+As in models/pad_sets.py, a stored value that breaks a v2 bound is shown as it is:
 what a response holds has no request bounds.
 
 An empty stored list of items means every scene there is. v2 says that with

@@ -1511,9 +1511,9 @@ export interface paths {
         put?: never;
         /**
          * Let DMX channels control lights.
-         * @description A trigger presses a venue's colour pad, a color mapping colours lights, and
-         *     a fixture makes them a wash light. A venue_id or virtual_id names the
-         *     lights, and must be there.
+         * @description A trigger presses a colour pad, a color mapping colours lights, and a
+         *     fixture makes them a wash light. A pad_set_id or virtual_id names the lights,
+         *     and must be there.
          */
         post: operations["create_mapping"];
         delete?: never;
@@ -1754,6 +1754,100 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/pad-sets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the sets of colour pads. */
+        get: operations["list_pad_sets"];
+        put?: never;
+        /**
+         * Create a set of colour pads.
+         * @description It has the virtuals sent, or none, and the hues of a rainbow on its pads.
+         *     A name another set has, ignoring case and surrounding spaces, is a 409.
+         *     A virtual in another set is a 409 that names that set; with move, it
+         *     leaves that set. All or nothing: a 4xx means no set was made and no
+         *     virtual moved.
+         */
+        post: operations["create_pad_set"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/pad-sets/{pad_set_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get a set of colour pads. */
+        get: operations["get_pad_set"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete a set of colour pads.
+         * @description Its virtuals stay, and lose the colour of its pad.
+         */
+        delete: operations["delete_pad_set"];
+        options?: never;
+        head?: never;
+        /**
+         * Change the name, virtuals or pads of a set, or pause DMX for it.
+         * @description Only the fields sent change; virtual_ids and pads replace their list. All
+         *     or nothing: a 4xx means nothing changed. A name another set has, ignoring
+         *     case and surrounding spaces, is a 409. A virtual in another set is a
+         *     409 that names that set; with move, it leaves that set in the same
+         *     step. While a pad is on, a virtual that joins gets its colour at once, and
+         *     one that leaves loses it. Changed pads count from the next press.
+         *
+         *     With rows or columns and no pads, the pads that still fit stay at their row
+         *     and column, and new cells get a colour of the rainbow. A pads list that does
+         *     not have one pad for each cell is a 422. In a grid that only gets another
+         *     size, the pad that is on stays on at its row and column, or goes off with them.
+         *
+         *     dmx_paused keeps the DMX input off the set's virtuals. Pausing also clears
+         *     the pad that is on.
+         */
+        patch: operations["update_pad_set"];
+        trace?: never;
+    };
+    "/api/v2/pad-sets/{pad_set_id}/active-pad": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Press a pad: show its colour or gradient on all the set's virtuals.
+         * @description Their effects keep running, in that colour. A virtual without an effect shows
+         *     the plain colour, and is dark again after the pad, but takes no pixels from
+         *     another that runs. One that is switched off stays off: pad_not_shown_on in the
+         *     answer names each that doesn't show the pad. It stays until another pad is
+         *     pressed or this one is released, and is not saved, so it works in safe
+         *     mode too. A virtual that joins the set meanwhile gets it as well; a pad
+         *     that is changed meanwhile shows its new colour when it is pressed again. A
+         *     pad_index the grid does not have is a 422.
+         */
+        put: operations["press_pad"];
+        post?: never;
+        /**
+         * Release the pad that is on: the set's virtuals show their own colours again.
+         * @description 204 whether or not a pad is on.
+         */
+        delete: operations["release_pad"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2381,100 +2475,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v2/venues": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List the venues. */
-        get: operations["list_venues"];
-        put?: never;
-        /**
-         * Create a venue.
-         * @description It has the virtuals sent, or none, and the hues of a rainbow on its pads.
-         *     A name another venue has, ignoring case and surrounding spaces, is a 409.
-         *     A virtual in another venue is a 409 that names that venue; with move, it
-         *     leaves that venue. All or nothing: a 4xx means no venue was made and no
-         *     virtual moved.
-         */
-        post: operations["create_venue"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v2/venues/{venue_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get a venue. */
-        get: operations["get_venue"];
-        put?: never;
-        post?: never;
-        /**
-         * Delete a venue.
-         * @description Its virtuals stay, and lose the colour of its pad.
-         */
-        delete: operations["delete_venue"];
-        options?: never;
-        head?: never;
-        /**
-         * Change a venue's name, virtuals or pads, or pause DMX for it.
-         * @description Only the fields sent change; virtual_ids and pads replace their list. All
-         *     or nothing: a 4xx means nothing changed. A name another venue has, ignoring
-         *     case and surrounding spaces, is a 409. A virtual in another venue is a
-         *     409 that names that venue; with move, it leaves that venue in the same
-         *     step. While a pad is on, a virtual that joins gets its colour at once, and
-         *     one that leaves loses it. Changed pads count from the next press.
-         *
-         *     With rows or columns and no pads, the pads that still fit stay at their row
-         *     and column, and new cells get a colour of the rainbow. A pads list that does
-         *     not have one pad for each cell is a 422. In a grid that only gets another
-         *     size, the pad that is on stays on at its row and column, or goes off with them.
-         *
-         *     dmx_paused keeps the DMX input off the venue's virtuals. Pausing also clears
-         *     the pad that is on.
-         */
-        patch: operations["update_venue"];
-        trace?: never;
-    };
-    "/api/v2/venues/{venue_id}/override": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Press a pad: show its colour or gradient on all the venue's virtuals.
-         * @description Their effects keep running, in that colour. A virtual without an effect shows
-         *     the plain colour, and is dark again after the pad, but takes no pixels from
-         *     another that runs. One that is switched off stays off: pad_not_shown_on in the
-         *     answer names each that doesn't show the pad. It stays until another pad is
-         *     pressed or the override is cleared, and is not saved, so it works in safe
-         *     mode too. A virtual that joins the venue meanwhile gets it as well; a pad
-         *     that is changed meanwhile shows its new colour when it is pressed again. A
-         *     pad_index the grid does not have is a 422.
-         */
-        put: operations["set_venue_override"];
-        post?: never;
-        /**
-         * Clear the override: the venue's virtuals show their own colours again.
-         * @description 204 whether or not a pad is on.
-         */
-        delete: operations["clear_venue_override"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v2/virtuals": {
         parameters: {
             query?: never;
@@ -2619,7 +2619,7 @@ export interface paths {
         post?: never;
         /**
          * Delete a virtual.
-         * @description A device's own virtual takes its device with it. Scenes and venues forget it;
+         * @description A device's own virtual takes its device with it. Scenes and pads forget it;
          *     see GET /virtuals/{virtual_id}/removal.
          */
         delete: operations["delete_virtual"];
@@ -2724,7 +2724,7 @@ export interface paths {
          *     original, and what it remembers for other effects. It is off, so the lights
          *     don't change until it is switched on. A temporary effect is not copied, but
          *     the one it replaced. The copy is a virtual of its own, also when the
-         *     original is a device's; it is in no scene and no venue, and a DMX pause is
+         *     original is a device's; it is in no scene and no set of pads, and a DMX pause is
          *     not copied.
          *
          *     A name another virtual or a device has, ignoring case and surrounding
@@ -3039,6 +3039,17 @@ export interface components {
              * @enum {string}
              */
             type: "scene";
+        };
+        /**
+         * ActivePadPut
+         * @description PUT /pad-sets/{pad_set_id}/active-pad: press a pad.
+         */
+        ActivePadPut: {
+            /**
+             * Pad index
+             * @description Counted from 0, row by row
+             */
+            pad_index: number;
         };
         /**
          * ApplyConfig
@@ -3670,6 +3681,10 @@ export interface components {
             integrations: {
                 [key: string]: string;
             };
+            /** Pad sets */
+            pad_sets: {
+                [key: string]: string;
+            };
             /** Playlists */
             playlists: {
                 [key: string]: string;
@@ -3686,10 +3701,6 @@ export interface components {
                 [key: string]: {
                     [key: string]: string;
                 };
-            };
-            /** Pads */
-            venues: {
-                [key: string]: string;
             };
             /** Lights */
             virtuals: {
@@ -3770,6 +3781,8 @@ export interface components {
             id: string;
             /** Name */
             name: string | null;
+            /** Pad set */
+            pad_set_id: string | null;
             /**
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
@@ -3777,15 +3790,13 @@ export interface components {
             type: "color";
             /** Universe */
             universe: number;
-            /** Pads */
-            venue_id: string | null;
             /** Light */
             virtual_id: string | null;
         };
         /**
          * ColorMappingBody
          * @description Three channels (red, green, blue) that colour a virtual, or every
-         *     virtual of a venue.
+         *     virtual of a set of pads.
          */
         ColorMappingBody: {
             /** Active */
@@ -3793,6 +3804,8 @@ export interface components {
             channels?: components["schemas"]["ColorChannelsBody"];
             /** Name */
             name?: string | null;
+            /** Pad set */
+            pad_set_id?: string | null;
             /**
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
@@ -3800,8 +3813,6 @@ export interface components {
             type: "color";
             /** Universe */
             universe?: number;
-            /** Pads */
-            venue_id?: string | null;
             /** Light */
             virtual_id?: string | null;
         };
@@ -17168,6 +17179,8 @@ export interface components {
             id: string;
             /** Name */
             name: string | null;
+            /** Pad set */
+            pad_set_id: string | null;
             /** Strobe probability */
             strobe_probability: number;
             /**
@@ -17177,14 +17190,12 @@ export interface components {
             type: "fixture";
             /** Universe */
             universe: number;
-            /** Pads */
-            venue_id: string | null;
             /** Light */
             virtual_id: string | null;
         };
         /**
          * FixtureMappingBody
-         * @description A virtual, or every virtual of a venue, as a wash light: a dimmer and
+         * @description A virtual, or every virtual of a set of pads, as a wash light: a dimmer and
          *     red, green and blue channels.
          */
         FixtureMappingBody: {
@@ -17193,6 +17204,8 @@ export interface components {
             channels?: components["schemas"]["FixtureChannelsBody"];
             /** Name */
             name?: string | null;
+            /** Pad set */
+            pad_set_id?: string | null;
             /** Strobe probability */
             strobe_probability?: number;
             /**
@@ -17202,8 +17215,6 @@ export interface components {
             type: "fixture";
             /** Universe */
             universe?: number;
-            /** Pads */
-            venue_id?: string | null;
             /** Light */
             virtual_id?: string | null;
         };
@@ -18399,7 +18410,7 @@ export interface components {
              * Missing
              * @description For missing_reference: the kind of the thing that isn't there.
              */
-            missing: ("device" | "virtual" | "scene" | "user_preset" | "playlist" | "integration" | "venue") | null;
+            missing: ("device" | "virtual" | "scene" | "user_preset" | "playlist" | "integration" | "pad_set") | null;
             /**
              * Path
              * @description Where it was in the old config.json.
@@ -18737,6 +18748,8 @@ export interface components {
              * @description Of a trigger
              */
             pad_index: number | null;
+            /** Pad set */
+            pad_set_id: string | null;
             /**
              * Strobe probability
              * @description Of a fixture
@@ -18744,8 +18757,6 @@ export interface components {
             strobe_probability: number;
             /** Universe */
             universe: number;
-            /** Pads */
-            venue_id: string | null;
             /**
              * Light
              * @description Of a color or a fixture
@@ -18779,6 +18790,8 @@ export interface components {
              * @description Of a trigger
              */
             pad_index?: number | null;
+            /** Pad set */
+            pad_set_id?: string | null;
             /**
              * Strobe probability
              * @description Of a fixture
@@ -18786,8 +18799,6 @@ export interface components {
             strobe_probability?: number;
             /** Universe */
             universe?: number;
-            /** Pads */
-            venue_id?: string | null;
             /**
              * Light
              * @description Of a color or a fixture
@@ -19428,8 +19439,60 @@ export interface components {
             ramp_ms?: number;
         };
         /**
+         * Pad
+         * @description What a pad gives the lights: a colour or a gradient.
+         */
+        Pad: {
+            /**
+             * Color
+             * @default null
+             */
+            color?: string | null;
+            /**
+             * Gradient
+             * @default null
+             */
+            gradient?: string | null;
+        };
+        /**
+         * PadGrid
+         * @description The grid of pads, row by row.
+         */
+        PadGrid: {
+            /** Columns */
+            columns: number;
+            /** Pads */
+            pads: components["schemas"]["Pad"][];
+            /** Rows */
+            rows: number;
+        };
+        /**
+         * PadGridPut
+         * @description The grid of pads, row by row: exactly rows x columns of them.
+         */
+        PadGridPut: {
+            /** Columns */
+            columns: number;
+            /** Pads */
+            pads: WithRequired<components["schemas"]["PadPut"], "color" | "gradient">[];
+            /** Rows */
+            rows: number;
+        };
+        /**
+         * PadGridPut
+         * @description The grid of pads, row by row: exactly rows x columns of them.
+         */
+        PadGridPutPartial: {
+            /** Columns */
+            columns?: number;
+            /** Pads */
+            pads?: components["schemas"]["PadPut"][];
+            /** Rows */
+            rows?: number;
+        };
+        /**
          * PadNotShown
-         * @description Why a light in a venue doesn't show the pad that is on.
+         * @description Why a light doesn't show the pad that is on.
          * @enum {string}
          */
         PadNotShown: "switched_off" | "pixels_in_use" | "no_pixels" | "silence" | "draft" | "dmx_color" | "dmx_paused";
@@ -19442,6 +19505,105 @@ export interface components {
             reason: components["schemas"]["PadNotShown"];
             /** Light */
             virtual_id: string;
+        };
+        /**
+         * PadPut
+         * @description A pad: a colour or a gradient, not both.
+         */
+        PadPut: {
+            /** Color */
+            color?: string | null;
+            /** Gradient */
+            gradient?: string | null;
+        };
+        /**
+         * PadSet
+         * @description A named set of colour pads, and the virtuals that they all recolour. A
+         *     virtual is in one set at most.
+         */
+        PadSet: {
+            /**
+             * Active pad
+             * @description The index of the pad that is on: the one pressed last, until it is released. Null when none is.
+             */
+            active_pad: number | null;
+            /**
+             * DMX mapped
+             * @description Whether a DMX input controls the set or one of its virtuals
+             */
+            dmx_mapped: boolean;
+            /**
+             * DMX paused
+             * @description Whether the DMX input is kept off the set's virtuals
+             */
+            dmx_paused: boolean;
+            grid: components["schemas"]["PadGrid"];
+            /** ID */
+            id: string;
+            /** Name */
+            name: string;
+            /**
+             * Pad not shown on
+             * @description The set's virtuals that don't show the pad that is on. Empty when no pad is. What holds for all lights, as when they are off or LedFx is paused, isn't named here.
+             */
+            pad_not_shown_on: components["schemas"]["PadNotShownOn"][];
+            /** Lights */
+            virtual_ids: string[];
+        };
+        /**
+         * PadSetCreate
+         * @description POST /pad-sets.
+         */
+        PadSetCreate: {
+            /** Columns */
+            columns?: number;
+            /**
+             * Move
+             * @description Take the virtuals in virtual_ids that are in another set of pads out of it. Without it, such a virtual is a 409
+             */
+            move?: boolean;
+            /** Name */
+            name: string;
+            /** Rows */
+            rows?: number;
+            /** Lights */
+            virtual_ids?: string[];
+        };
+        /**
+         * PadSetUpdate
+         * @description PATCH /pad-sets/{pad_set_id} (as Partial[PadSetUpdate]): any of these.
+         */
+        PadSetUpdate: {
+            /** DMX paused */
+            dmx_paused: boolean;
+            grid: components["schemas"]["PadGridPut"];
+            /**
+             * Move
+             * @description Take the virtuals in virtual_ids that are in another set of pads out of it. Without it, such a virtual is a 409
+             */
+            move: boolean;
+            /** Name */
+            name: string;
+            /** Lights */
+            virtual_ids: string[];
+        };
+        /**
+         * PadSetUpdate
+         * @description PATCH /pad-sets/{pad_set_id} (as Partial[PadSetUpdate]): any of these.
+         */
+        PadSetUpdatePartial: {
+            /** DMX paused */
+            dmx_paused?: boolean;
+            grid?: components["schemas"]["PadGridPutPartial"];
+            /**
+             * Move
+             * @description Take the virtuals in virtual_ids that are in another set of pads out of it. Without it, such a virtual is a 409
+             */
+            move?: boolean;
+            /** Name */
+            name?: string;
+            /** Lights */
+            virtual_ids?: string[];
         };
         /**
          * Paired
@@ -19944,6 +20106,11 @@ export interface components {
              */
             now_playing: ("gradient" | "track_text" | "album_art")[];
             /**
+             * Pad sets
+             * @description The sets of colour pads that lose a virtual
+             */
+            pad_set_ids: string[];
+            /**
              * Scenes
              * @description The scenes that change: they set a deleted virtual, or start an effect with a setting that names one
              */
@@ -19953,11 +20120,6 @@ export interface components {
              * @description The virtuals that stay, without their pixels on those devices
              */
             shortened_virtual_ids: string[];
-            /**
-             * Pads
-             * @description The venues that lose a virtual
-             */
-            venue_ids: string[];
             /**
              * Lights
              * @description The virtuals that are deleted
@@ -19978,7 +20140,7 @@ export interface components {
              * Missing
              * @description For missing_reference: the kind of the thing that isn't there.
              */
-            missing: ("device" | "virtual" | "scene" | "user_preset" | "playlist" | "integration" | "venue") | null;
+            missing: ("device" | "virtual" | "scene" | "user_preset" | "playlist" | "integration" | "pad_set") | null;
             /**
              * Path
              * @description Where it was in the old config.json.
@@ -20008,7 +20170,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "device" | "virtual" | "scene" | "user_preset" | "playlist" | "integration" | "venue";
+            kind: "device" | "virtual" | "scene" | "user_preset" | "playlist" | "integration" | "pad_set";
             /** To */
             to: string;
         };
@@ -20032,7 +20194,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "device" | "virtual" | "scene" | "user_preset" | "playlist" | "integration" | "venue" | "gradient";
+            kind: "device" | "virtual" | "scene" | "user_preset" | "playlist" | "integration" | "pad_set" | "gradient";
             /**
              * Name
              * @description Null when it is gone, or has no name.
@@ -20982,6 +21144,8 @@ export interface components {
             on_threshold: number;
             /** Pad index */
             pad_index: number | null;
+            /** Pad set */
+            pad_set_id: string | null;
             /**
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
@@ -20989,12 +21153,10 @@ export interface components {
             type: "trigger";
             /** Universe */
             universe: number;
-            /** Pads */
-            venue_id: string | null;
         };
         /**
          * TriggerMappingBody
-         * @description A channel that presses a venue's colour pad when it reaches on_threshold,
+         * @description A channel that presses a colour pad when it reaches on_threshold,
          *     and releases it at off_threshold or below.
          */
         TriggerMappingBody: {
@@ -21009,6 +21171,8 @@ export interface components {
             on_threshold?: number;
             /** Pad index */
             pad_index?: number | null;
+            /** Pad set */
+            pad_set_id?: string | null;
             /**
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
@@ -21016,8 +21180,6 @@ export interface components {
             type: "trigger";
             /** Universe */
             universe?: number;
-            /** Pads */
-            venue_id?: string | null;
         };
         /**
          * TriggerUpdate
@@ -21219,167 +21381,6 @@ export interface components {
             virtual_ids: string[];
         };
         /**
-         * Venue
-         * @description A named group of virtuals, with a grid of pads that recolour them all.
-         */
-        Venue: {
-            /**
-             * Active pad
-             * @description The index of the pad that is on: the one pressed last, until the override is cleared. Null when none is.
-             */
-            active_pad: number | null;
-            color_pads: components["schemas"]["VenueColorPads"];
-            /**
-             * DMX mapped
-             * @description Whether a DMX input controls the venue or one of its virtuals
-             */
-            dmx_mapped: boolean;
-            /**
-             * DMX paused
-             * @description Whether the DMX input is kept off the venue's virtuals
-             */
-            dmx_paused: boolean;
-            /** ID */
-            id: string;
-            /** Name */
-            name: string;
-            /**
-             * Pad not shown on
-             * @description The venue's virtuals that don't show the pad that is on. Empty when no pad is. What holds for all lights, as when they are off or LedFx is paused, isn't named here.
-             */
-            pad_not_shown_on: components["schemas"]["PadNotShownOn"][];
-            /** Lights */
-            virtual_ids: string[];
-        };
-        /**
-         * VenueColorPads
-         * @description The grid of pads, row by row.
-         */
-        VenueColorPads: {
-            /** Columns */
-            columns: number;
-            /** Pads */
-            pads: components["schemas"]["VenuePad"][];
-            /** Rows */
-            rows: number;
-        };
-        /**
-         * VenueColorPadsPut
-         * @description The grid of pads, row by row: exactly rows x columns of them.
-         */
-        VenueColorPadsPut: {
-            /** Columns */
-            columns: number;
-            /** Pads */
-            pads: WithRequired<components["schemas"]["VenuePadPut"], "color" | "gradient">[];
-            /** Rows */
-            rows: number;
-        };
-        /**
-         * VenueColorPadsPut
-         * @description The grid of pads, row by row: exactly rows x columns of them.
-         */
-        VenueColorPadsPutPartial: {
-            /** Columns */
-            columns?: number;
-            /** Pads */
-            pads?: components["schemas"]["VenuePadPut"][];
-            /** Rows */
-            rows?: number;
-        };
-        /**
-         * VenueCreate
-         * @description POST /venues.
-         */
-        VenueCreate: {
-            /** Columns */
-            columns?: number;
-            /**
-             * Move
-             * @description Take the virtuals in virtual_ids that are in another venue out of it. Without it, such a virtual is a 409
-             */
-            move?: boolean;
-            /** Name */
-            name: string;
-            /** Rows */
-            rows?: number;
-            /** Lights */
-            virtual_ids?: string[];
-        };
-        /**
-         * VenueOverride
-         * @description PUT /venues/{venue_id}/override: press a pad.
-         */
-        VenueOverride: {
-            /**
-             * Pad index
-             * @description Counted from 0, row by row
-             */
-            pad_index: number;
-        };
-        /**
-         * VenuePad
-         * @description What a pad gives the lights: a colour or a gradient.
-         */
-        VenuePad: {
-            /**
-             * Color
-             * @default null
-             */
-            color?: string | null;
-            /**
-             * Gradient
-             * @default null
-             */
-            gradient?: string | null;
-        };
-        /**
-         * VenuePadPut
-         * @description A pad: a colour or a gradient, not both.
-         */
-        VenuePadPut: {
-            /** Color */
-            color?: string | null;
-            /** Gradient */
-            gradient?: string | null;
-        };
-        /**
-         * VenueUpdate
-         * @description PATCH /venues/{venue_id} (as Partial[VenueUpdate]): any of these.
-         */
-        VenueUpdate: {
-            color_pads: components["schemas"]["VenueColorPadsPut"];
-            /** DMX paused */
-            dmx_paused: boolean;
-            /**
-             * Move
-             * @description Take the virtuals in virtual_ids that are in another venue out of it. Without it, such a virtual is a 409
-             */
-            move: boolean;
-            /** Name */
-            name: string;
-            /** Lights */
-            virtual_ids: string[];
-        };
-        /**
-         * VenueUpdate
-         * @description PATCH /venues/{venue_id} (as Partial[VenueUpdate]): any of these.
-         */
-        VenueUpdatePartial: {
-            color_pads?: components["schemas"]["VenueColorPadsPutPartial"];
-            /** DMX paused */
-            dmx_paused?: boolean;
-            /**
-             * Move
-             * @description Take the virtuals in virtual_ids that are in another venue out of it. Without it, such a virtual is a 409
-             */
-            move?: boolean;
-            /** Name */
-            name?: string;
-            /** Lights */
-            virtual_ids?: string[];
-        };
-        /**
          * Virtual
          * @description A virtual: its settings, where its pixels go and what it shows.
          */
@@ -21390,7 +21391,7 @@ export interface components {
             auto_generated: boolean;
             /**
              * Color override
-             * @description The colour or gradient that recolours this virtual, from its venue's pad or a DMX mapping, or null. A virtual without an effect shows a pad's as it is, though it is not active; one that is switched off shows nothing (pad_not_shown_on of its venue)
+             * @description The colour or gradient that recolours this virtual, from a colour pad or a DMX mapping, or null. A virtual without an effect shows a pad's as it is, though it is not active; one that is switched off shows nothing (pad_not_shown_on of its pad set)
              */
             color_override: string | null;
             config: components["schemas"]["VirtualConfigView"];
@@ -21401,12 +21402,12 @@ export interface components {
             device_id: string | null;
             /**
              * DMX mapped
-             * @description Whether a DMX input controls this virtual, itself or by its venue
+             * @description Whether a DMX input controls this virtual, itself or by its pads
              */
             dmx_mapped: boolean;
             /**
              * DMX paused
-             * @description Whether the DMX input is kept off this virtual. A pause of its venue or of the DMX input does not show here.
+             * @description Whether the DMX input is kept off this virtual. A pause of its pads or of the DMX input does not show here.
              */
             dmx_paused: boolean;
             /** @description An effect that somebody makes at this moment and that shows in place of this virtual's (GET /effect-drafts/{draft_id}), also while it is not active. Everything else here is as without it. */
@@ -21793,7 +21794,7 @@ export interface components {
             auto_generated: boolean;
             /**
              * Color override
-             * @description The colour or gradient that recolours this virtual, from its venue's pad or a DMX mapping, or null. A virtual without an effect shows a pad's as it is, though it is not active; one that is switched off shows nothing (pad_not_shown_on of its venue)
+             * @description The colour or gradient that recolours this virtual, from a colour pad or a DMX mapping, or null. A virtual without an effect shows a pad's as it is, though it is not active; one that is switched off shows nothing (pad_not_shown_on of its pad set)
              */
             color_override: string | null;
             config: components["schemas"]["VirtualConfigView"];
@@ -21804,12 +21805,12 @@ export interface components {
             device_id: string | null;
             /**
              * DMX mapped
-             * @description Whether a DMX input controls this virtual, itself or by its venue
+             * @description Whether a DMX input controls this virtual, itself or by its pads
              */
             dmx_mapped: boolean;
             /**
              * DMX paused
-             * @description Whether the DMX input is kept off this virtual. A pause of its venue or of the DMX input does not show here.
+             * @description Whether the DMX input is kept off this virtual. A pause of its pads or of the DMX input does not show here.
              */
             dmx_paused: boolean;
             /** @description An effect that somebody makes at this moment and that shows in place of this virtual's (GET /effect-drafts/{draft_id}), also while it is not active. Everything else here is as without it. */
@@ -29521,6 +29522,542 @@ export interface operations {
             };
         };
     };
+    list_pad_sets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PadSet"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    create_pad_set: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PadSetCreate"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PadSet"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Request Entity Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unsupported Media Type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_pad_set: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pad_set_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PadSet"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    delete_pad_set: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pad_set_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unsupported Media Type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    update_pad_set: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pad_set_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PadSetUpdatePartial"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PadSet"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Request Entity Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unsupported Media Type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    press_pad: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pad_set_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ActivePadPut"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PadSet"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Request Entity Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unsupported Media Type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    release_pad: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pad_set_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unsupported Media Type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     start_pairing: {
         parameters: {
             query?: never;
@@ -32489,542 +33026,6 @@ export interface operations {
             };
             /** @description Forbidden */
             403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Internal Server Error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    list_venues: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Venue"][];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Internal Server Error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    create_venue: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["VenueCreate"];
-            };
-        };
-        responses: {
-            /** @description Created */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Venue"];
-                };
-            };
-            /** @description Bad Request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Request Entity Too Large */
-            413: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Unsupported Media Type */
-            415: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Unprocessable Entity */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Internal Server Error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    get_venue: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                venue_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Venue"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Unprocessable Entity */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Internal Server Error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    delete_venue: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                venue_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description No Content */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Unsupported Media Type */
-            415: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Unprocessable Entity */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Internal Server Error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    update_venue: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                venue_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["VenueUpdatePartial"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Venue"];
-                };
-            };
-            /** @description Bad Request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Request Entity Too Large */
-            413: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Unsupported Media Type */
-            415: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Unprocessable Entity */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Internal Server Error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    set_venue_override: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                venue_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["VenueOverride"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Venue"];
-                };
-            };
-            /** @description Bad Request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Request Entity Too Large */
-            413: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Unsupported Media Type */
-            415: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Unprocessable Entity */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Internal Server Error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    clear_venue_override: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                venue_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description No Content */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Unsupported Media Type */
-            415: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Unprocessable Entity */
-            422: {
                 headers: {
                     [name: string]: unknown;
                 };

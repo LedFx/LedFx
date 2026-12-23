@@ -65,7 +65,7 @@ NOTHING: dict[str, object] = {
     "shortened_virtual_ids": [],
     "changed_virtual_ids": [],
     "scene_ids": [],
-    "venue_ids": [],
+    "pad_set_ids": [],
     "now_playing": [],
     "dmx_mappings": [],
 }
@@ -188,7 +188,7 @@ async def test_removing_a_virtual(v2_client: Client) -> None:
         "virtual_ids": [IDS.bird],
         "changed_virtual_ids": [IDS.matrix],
         "scene_ids": [PARTY, MIRRORED],
-        "venue_ids": [STAGE],
+        "pad_set_ids": [STAGE],
         "now_playing": ["gradient", "album_art"],
         "dmx_mappings": [{"integration_id": LIGHTING_DESK, "entry_ids": [ON_BIRD]}],
     }
@@ -258,7 +258,7 @@ async def test_removing_a_devices_own_virtual(v2_client: Client) -> None:
         "virtual_ids": [IDS.matrix, CORNER],
         "shortened_virtual_ids": [BOTH],
         "scene_ids": [PARTY, MIRRORED, CALM],
-        "venue_ids": [BAR],
+        "pad_set_ids": [BAR],
         "now_playing": ["track_text", "album_art"],
     }
     await delete(v2_client, f"{V}/{IDS.matrix}")

@@ -1,11 +1,51 @@
 """The report of what the last update of LedFx changed in the config."""
 
-from typing import Literal, Self
+from typing import Annotated, Literal, Self
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
+from pydantic import (
+    AliasChoices,
+    AwareDatetime,
+    BaseModel,
+    BeforeValidator,
+    ConfigDict,
+    Field,
+    model_validator,
+)
 
 from ledfx.configuration.migration_report import MigrationReports, StoredReport
-from ledfx.configuration.migrations.report import ReportCode, ReportedKind, ThingKind
+from ledfx.configuration.migrations.report import ReportCode
+
+
+def _as_v2_names_it(stored_kind: object) -> object:
+    """The report on the disk has the word of config.json for a set of pads."""
+    return "pad_set" if stored_kind == "venue" else stored_kind
+
+
+ReportedKind = Annotated[
+    Literal[
+        "device",
+        "virtual",
+        "scene",
+        "user_preset",
+        "playlist",
+        "integration",
+        "pad_set",
+    ],
+    BeforeValidator(_as_v2_names_it),
+]
+ThingKind = Annotated[
+    Literal[
+        "device",
+        "virtual",
+        "scene",
+        "user_preset",
+        "playlist",
+        "integration",
+        "pad_set",
+        "gradient",
+    ],
+    BeforeValidator(_as_v2_names_it),
+]
 
 
 class ChangedIds(BaseModel):
@@ -16,7 +56,9 @@ class ChangedIds(BaseModel):
     scenes: dict[str, str]
     playlists: dict[str, str]
     integrations: dict[str, str]
-    venues: dict[str, str]
+    pad_sets: dict[str, str] = Field(
+        validation_alias=AliasChoices("pad_sets", "venues")
+    )
     user_presets: dict[str, dict[str, str]] = Field(description="By effect type.")
 
 
@@ -126,9 +168,8 @@ def _bring_up_to_date(
     thing: ReportedThing, stored: StoredReport, reports: MigrationReports
 ) -> None:
     """Give thing the id and the name that it has now."""
-    current = reports.current(
-        stored["ids"], thing.kind, thing.id or "", thing.effect_type
-    )
+    kind = "venue" if thing.kind == "pad_set" else thing.kind
+    current = reports.current(stored["ids"], kind, thing.id or "", thing.effect_type)
     thing.id = None if current is None else current.id
     thing.name = None if current is None else current.name
 

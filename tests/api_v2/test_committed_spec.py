@@ -36,6 +36,12 @@ def test_committed_spec_is_current() -> None:
     )
 
 
+def test_v2_calls_a_venue_a_pad_set() -> None:
+    """v1 and config.json have the old word, and v2 must not take it over."""
+    for name in ("ledfx-v2.json", "ledfx-v2-asyncapi.json"):
+        assert "venue" not in COMMITTED.with_name(name).read_text("utf-8").lower()
+
+
 # The spec-size budget, on the gzipped file: about 60% of the file is
 # indentation, which says nothing about duplicated components. History, on
 # the indented size: 800 KB with the virtuals routes (367 KB measured), 1.3 MB

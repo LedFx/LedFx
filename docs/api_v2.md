@@ -49,8 +49,8 @@ or `reason`.
 Every v2 path starts with `/api/v2`. LedFx makes the id of what it stores: a
 kind and ten random characters, such as `vrt_7k2m9x4qwe` for a virtual or
 `dev_0c3r8t5hzn` for a device. An id never changes and says nothing about the
-name. For a virtual, device, scene, playlist, integration, venue or DMX mapping,
-an id of another form in a path is a 422.
+name. For a virtual, device, scene, playlist, integration, set of pads or DMX
+mapping, an id of another form in a path is a 422.
 
 Other ids have forms of their own. A built-in preset, color or gradient has a
 word, such as `reset`, and a Sendspin or Snapcast server an id made from its
@@ -140,15 +140,16 @@ Hubs, the bridges and servers that devices are behind:
 - Tried with [diyHue](https://github.com/diyhue/diyHue), not yet with a real Hue
   bridge.
 
-Venues:
+Colour pads. A pad set has a grid of them, and the virtuals that they all recolour (a
+venue in v1):
 
 | Method and path | What it does |
 |---|---|
-| `GET /venues`, `GET /venues/{venue_id}` | List venues, or read one: its virtuals, its colour pads, which pad is on (`active_pad`), and which virtuals don't show it (`pad_not_shown_on`) |
-| `POST /venues` | Create a venue (`{"name": "Main Stage", "rows": 2, "columns": 4}`) with a rainbow on its pads, and with the virtuals in `virtual_ids`. A name another venue has is a 409, also in a `PATCH` |
-| `PATCH /venues/{venue_id}` | Change only what you send: `name`, `virtual_ids` (the whole list; with `"move": true` also those in another venue), `color_pads` (`pads` has one pad for each cell; `rows` or `columns` without it keep the pads that still fit), `dmx_paused` |
-| `DELETE /venues/{venue_id}` | Delete a venue; its virtuals stay |
-| `PUT`, `DELETE /venues/{venue_id}/override` | Press a pad (`{"pad_index": 0}`), or clear its colour. A virtual without an effect shows the plain colour meanwhile; one that is switched off, or whose pixels another one has, is in `pad_not_shown_on` with the `reason` |
+| `GET /pad-sets`, `GET /pad-sets/{pad_set_id}` | List the sets of pads, or read one: its virtuals, its colour pads, which pad is on (`active_pad`), and which virtuals don't show it (`pad_not_shown_on`) |
+| `POST /pad-sets` | Create a set of pads (`{"name": "Main Stage", "rows": 2, "columns": 4}`) with a rainbow on them, and with the virtuals in `virtual_ids`. A name another set has is a 409, also in a `PATCH` |
+| `PATCH /pad-sets/{pad_set_id}` | Change only what you send: `name`, `virtual_ids` (the whole list; with `"move": true` also those in another set), `grid` (`pads` has one pad for each cell; `rows` or `columns` without it keep the pads that still fit), `dmx_paused` |
+| `DELETE /pad-sets/{pad_set_id}` | Delete a set of pads; its virtuals stay |
+| `PUT`, `DELETE /pad-sets/{pad_set_id}/active-pad` | Press a pad (`{"pad_index": 0}`), or release the one that is on. A virtual without an effect shows the plain colour meanwhile; one that is switched off, or whose pixels another one has, is in `pad_not_shown_on` with the `reason` |
 
 Presets:
 
@@ -662,7 +663,7 @@ Behaviour worth knowing:
 - `duplicate` copies a virtual's settings, segments (also those on a device that
   is gone), stored effect and what it remembers for other effects. The copy is
   off and changes no light until you switch it on. It is a virtual of its own,
-  also when the original is a device's, and in no scene or venue.
+  also when the original is a device's, and in no scene or set of pads.
 - `PATCH` is all-or-nothing: if any part is refused, nothing changes. Arrays in
   a `PATCH` replace the stored array wholesale, so send every item complete.
 - v2 never adjusts a value it was sent. A segment must name a known device and
@@ -692,10 +693,10 @@ Behaviour worth knowing:
   v2 shows its host, or `""` when LedFx can't tell the host from a login. It
   stays until it is changed, so send only the settings that you change.
 - `dmx_paused` keeps the DMX input off the lights, which go on with their
-  effects: everywhere on the integration, or for one venue or one virtual. Each
-  shows its own pause only, and LedFx keeps it when it restarts. `dmx_mapped` on
-  a venue and a virtual says whether a DMX input controls it at all, so whether a
-  pause does anything.
+  effects: everywhere on the integration, or for one set of pads or one virtual.
+  Each shows its own pause only, and LedFx keeps it when it restarts. `dmx_mapped`
+  on a set of pads and a virtual says whether a DMX input controls it at all, so
+  whether a pause does anything.
 - A DMX input's mapping has an id that stays when it is replaced; v1 names it by
   its place in the list. Its `channels` have names: `button` for a `trigger`, `r`,
   `g` and `b` for a `color`, and `dimmer` too for a `fixture`. A `PATCH` takes the
@@ -705,12 +706,13 @@ Behaviour worth knowing:
   `{"type": "unusable", "id": "…", "stored": {…}, "errors": […]}`, with the refused
   fields as in a 422, their `loc` from `stored` on: put a usable one in its place,
   or delete it. A `PATCH` of it is a 409.
-- The venue or virtual that a mapping names must be there, and a trigger's
-  `pad_index` needs its `venue_id`. A mapping that v1 stored beyond a bound of
-  v2's bodies is shown as it is, so a `PUT` that sends it back can be a 422, which
-  names the field. A `PATCH` checks only what it changes.
-- A change of the mappings tells of the integration, and of each venue and virtual
-  whose `dmx_mapped` changes. No notice tells of `GET …/dmx`, which changes many
+- The pads or virtual that a mapping names must be there, and a trigger's
+  `pad_index` needs its `pad_set_id` (`venue_id` in v1, and in `stored`). A mapping
+  that v1 stored beyond a bound of v2's bodies is shown as it is, so a `PUT` that
+  sends it back can be a 422, which names the field. A `PATCH` checks only what it
+  changes.
+- A change of the mappings tells of the integration, and of each set of pads and
+  virtual whose `dmx_mapped` changes. No notice tells of `GET …/dmx`, which changes many
   times a second: `subscribe_dmx` over the websocket follows it.
 - An MQTT integration needs a `topic`: v1 also stores an empty one, which stays
   until it is changed.
@@ -868,7 +870,7 @@ Behaviour worth knowing:
   another one on the same pixels after it: that one must be off.
 - `GET …/removal` answers what a `DELETE` would do, and changes nothing. For a
   virtual or a device: the devices and virtuals that go, the virtuals, scenes,
-  venues and parts of now playing that change, and the DMX mappings that then do
+  sets of pads and parts of now playing that change, and the DMX mappings that then do
   nothing. For a scene: the playlists that go or lose it, the triggers and
   listeners that go, and whether LedFx starts with it or shows it in silence. A
   playlist of every scene is not listed.
@@ -1165,14 +1167,14 @@ than one call. The options of a call can differ.
 | `DELETE /api/playlists` | `DELETE /playlists/{playlist_id}` |
 | `GET /api/playlists/{id}` | `GET /playlists/{playlist_id}` |
 | `DELETE /api/playlists/{id}` | `DELETE /playlists/{playlist_id}` |
-| `GET /api/venues` | `GET /venues` |
-| `POST /api/venues` | `POST /venues` |
-| `GET /api/venues/{venue_id}` | `GET /venues/{venue_id}` |
-| `PUT /api/venues/{venue_id}` | `PATCH /venues/{venue_id}` |
-| `DELETE /api/venues/{venue_id}` | `DELETE /venues/{venue_id}` |
-| `POST /api/venues/{venue_id}/override` | `PUT /venues/{venue_id}/override` |
-| `DELETE /api/venues/{venue_id}/override` | `DELETE /venues/{venue_id}/override` |
-| `PUT /api/venues/{venue_id}/pause` | `PATCH /venues/{venue_id}` |
+| `GET /api/venues` | `GET /pad-sets` |
+| `POST /api/venues` | `POST /pad-sets` |
+| `GET /api/venues/{venue_id}` | `GET /pad-sets/{pad_set_id}` |
+| `PUT /api/venues/{venue_id}` | `PATCH /pad-sets/{pad_set_id}` |
+| `DELETE /api/venues/{venue_id}` | `DELETE /pad-sets/{pad_set_id}` |
+| `POST /api/venues/{venue_id}/override` | `PUT /pad-sets/{pad_set_id}/active-pad` |
+| `DELETE /api/venues/{venue_id}/override` | `DELETE /pad-sets/{pad_set_id}/active-pad` |
+| `PUT /api/venues/{venue_id}/pause` | `PATCH /pad-sets/{pad_set_id}` |
 | `GET /api/colors` | `GET /colors`, `GET /gradients` |
 | `POST /api/colors` | `POST /colors`, `PATCH /colors/{color_id}`, `POST /gradients`, `PATCH /gradients/{gradient_id}` |
 | `DELETE /api/colors` | `DELETE /colors/{color_id}`, `DELETE /gradients/{gradient_id}` |

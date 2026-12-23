@@ -120,7 +120,7 @@ async def duplicate_virtual(
     original, and what it remembers for other effects. It is off, so the lights
     don't change until it is switched on. A temporary effect is not copied, but
     the one it replaced. The copy is a virtual of its own, also when the
-    original is a device's; it is in no scene and no venue, and a DMX pause is
+    original is a device's; it is in no scene and no set of pads, and a DMX pause is
     not copied.
 
     A name another virtual or a device has, ignoring case and surrounding
@@ -133,7 +133,7 @@ async def duplicate_virtual(
 async def delete_virtual(virtual_id: VirtualIdParam, ledfx: LedFxDep) -> None:
     """Delete a virtual.
 
-    A device's own virtual takes its device with it. Scenes and venues forget it;
+    A device's own virtual takes its device with it. Scenes and pads forget it;
     see GET /virtuals/{virtual_id}/removal.
     """
     ledfx.virtuals.remove(virtual_id)

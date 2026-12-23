@@ -60,9 +60,9 @@ test('screenshots', async ({ page, request, ledfx }) => {
 	await snap(page, 'pictures-dark', 2000);
 	await request.put(`/api/v2/virtuals/${PANEL}/effect`, { data: { type: 'equalizer2d' } });
 	await shoot(page, 'log-dark', '/#/log');
-	const venue = await request.post('/api/v2/venues', { data: { name: 'Stage' } });
+	const venue = await request.post('/api/v2/pad-sets', { data: { name: 'Stage' } });
 	const stage = (await venue.json()).id;
-	await request.patch(`/api/v2/venues/${stage}`, { data: { virtual_ids: [PANEL] } });
+	await request.patch(`/api/v2/pad-sets/${stage}`, { data: { virtual_ids: [PANEL] } });
 	await shoot(page, 'venue-dark', `/#/pads/${stage}`);
 	await shoot(page, 'settings-dark', '/#/settings');
 	await shoot(page, 'about-dark', '/#/about');

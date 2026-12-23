@@ -110,7 +110,7 @@ _NAME_MISSING = {
     "Snapcast server": Sentence(
         "snapcast_server_name_missing", "A Snapcast server needs a name"
     ),
-    "venue": Sentence("pads_name_missing", "A set of pads needs a name"),
+    "pad_set": Sentence("pad_set_name_missing", "A set of pads needs a name"),
     "virtual": Sentence("light_name_missing", "A light needs a name"),
 }
 _NAME_TAKEN = {
@@ -131,8 +131,8 @@ _NAME_TAKEN = {
     ),
     "preset": Sentence("preset_name_taken", 'A preset called "{name}" already exists'),
     "scene": Sentence("scene_name_taken", 'A scene called "{name}" already exists'),
-    "venue": Sentence(
-        "pads_name_taken", 'A set of pads called "{name}" already exists'
+    "pad_set": Sentence(
+        "pad_set_name_taken", 'A set of pads called "{name}" already exists'
     ),
     "virtual": Sentence("light_name_taken", 'A light called "{name}" already exists'),
 }

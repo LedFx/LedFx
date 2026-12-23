@@ -34,39 +34,42 @@ if TYPE_CHECKING:
 router = Router(tag="integrations")
 
 
-_LIGHTS = frozenset({"venue_id", "virtual_id", "pad_index"})
+_LIGHTS = frozenset({"pad_set_id", "virtual_id", "pad_index"})
 
 
 def _check_lights(
     ledfx: "LedFxCore", body: MappingBody, changed: Collection[str] = _LIGHTS
 ) -> None:
-    """Raises Invalid for a venue, a virtual or a pad that is not there, of those
+    """Raises Invalid for a set of pads, a virtual or a pad that is not there, of those
     that changed names. The others may be gone: they were stored before."""
-    has_venue = body.venue_id in ledfx.venues.list_venues()
-    if "venue_id" in changed and body.venue_id is not None and not has_venue:
-        raise UnknownId("venue", body.venue_id, loc=("body", "venue_id"))
+    has_pad_set = body.pad_set_id in ledfx.venues.list_venues()
+    if "pad_set_id" in changed and body.pad_set_id is not None and not has_pad_set:
+        raise UnknownId("pad_set", body.pad_set_id, loc=("body", "pad_set_id"))
     match body:
         case (
             ColorMappingBody(virtual_id=str(virtual_id))
             | FixtureMappingBody(virtual_id=str(virtual_id))
         ) if "virtual_id" in changed and ledfx.virtuals.get(virtual_id) is None:
             raise UnknownId("virtual", virtual_id, loc=("body", "virtual_id"))
-        case TriggerMappingBody(venue_id=None, pad_index=int()):
+        case TriggerMappingBody(pad_set_id=None, pad_index=int()):
             # v1 stores one, which does nothing.
             raise Invalid(
-                Message("pads_id_missing", "A pad needs a venue_id"),
+                Message("pad_set_id_missing", "A pad needs a pad_set_id"),
                 loc=("body", "pad_index"),
             )
-        case TriggerMappingBody(venue_id=str(venue_id), pad_index=int(pad_index)):
-            if not has_venue:
-                raise UnknownId("venue", venue_id, loc=("body", "pad_index"))
-            ledfx.venues.pad_or_raise(venue_id, pad_index)
+        case TriggerMappingBody(pad_set_id=str(pad_set_id), pad_index=int(pad_index)):
+            if not has_pad_set:
+                raise UnknownId("pad_set", pad_set_id, loc=("body", "pad_index"))
+            ledfx.venues.pad_or_raise(pad_set_id, pad_index)
 
 
 def _stored(mapping: MappingBody | MappingView) -> dict[str, object]:
     """As v1 stores it, with null for what it has none of."""
+    stored = {
+        "venue_id" if name == "pad_set_id" else name: value for name, value in mapping
+    }
     channels = mapping.channels.model_dump()
-    return {**dict(mapping), "channels": stored_channels(channels, mapping.type)}
+    return {**stored, "channels": stored_channels(channels, mapping.type)}
 
 
 def _without_nulls(stored: dict[str, object]) -> dict[str, object]:
@@ -93,9 +96,9 @@ async def create_mapping(
 ) -> Mapping:
     """Let DMX channels control lights.
 
-    A trigger presses a venue's colour pad, a color mapping colours lights, and
-    a fixture makes them a wash light. A venue_id or virtual_id names the
-    lights, and must be there.
+    A trigger presses a colour pad, a color mapping colours lights, and a
+    fixture makes them a wash light. A pad_set_id or virtual_id names the lights,
+    and must be there.
     """
     ensure_writable(ledfx)  # safe mode answers before a 404 or a 422
     integration = ledfx.integrations.loaded_of_type(integration_id, DMXInput)
@@ -176,8 +179,9 @@ async def update_mapping(
     changes = {
         name: value for name, value in _stored(update).items() if value != was[name]
     }
-    if changes.keys() & _LIGHTS:
-        _check_lights(ledfx, update, changes.keys())
+    changed = {name for name, value in update if value != getattr(before, name)}
+    if changed & _LIGHTS:
+        _check_lights(ledfx, update, changed)
     if changes:
         integration.update_mapping(
             mapping_id, _without_nulls({**mapping.stored, **changes})
