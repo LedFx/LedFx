@@ -52,6 +52,36 @@ test('asks before a link, Back or a reload loses what is typed', async ({ page, 
 	expect((await read(request, '/api/v2/devices'))[0].config.name).toBe('Shelf strip');
 });
 
+test('Back closes a dialog, and leaves the page only without one', async ({ page }) => {
+	const title = (name: string) => page.getByRole('heading', { name, level: 1 });
+	await page.goto('/#/devices');
+	await expect(title('Devices')).toBeVisible();
+	await page.goto(`/#/light-settings/${SHELF}`);
+	const duplicate = page.getByRole('button', { name: 'Duplicate' });
+	await duplicate.click();
+	const dialog = page.getByRole('dialog');
+	await dialog.getByRole('textbox', { name: 'Name' }).fill('Stairs');
+
+	await page.goBack();
+	await expect(dialog).toBeHidden();
+	await expect(page).toHaveURL(/#\/light-settings\//);
+	await expect(duplicate).toBeFocused();
+
+	// The question about unsaved changes is one too: Back says "Stay".
+	const name = page.getByRole('textbox', { name: 'Name' }).first();
+	await name.fill('Shelf');
+	await page.goBack();
+	await expect(question(page)).toBeVisible();
+	await page.goBack();
+	await expect(question(page)).toBeHidden();
+	await expect(name).toHaveValue('Shelf');
+
+	await name.fill('Shelf strip');
+	await name.press('Tab');
+	await page.goBack();
+	await expect(title('Devices')).toBeVisible();
+});
+
 // In Firefox such a link takes away what the page keeps in the history.
 test('the menu’s link to the page one is on leaves the way back as it was', async ({ page }) => {
 	const menu = page.getByRole('navigation', { name: 'Main' });

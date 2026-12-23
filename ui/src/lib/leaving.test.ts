@@ -1,5 +1,6 @@
 import { expect, test, vi } from 'vitest';
 import { goTo, router } from './router.svelte';
+import { watchDialog } from './state/open-dialogs';
 import { watchUnsaved } from './state/unsaved';
 
 vi.stubGlobal('scrollTo', () => {}); // jsdom has none.
@@ -80,6 +81,46 @@ test('a link asks, and a page that the app leaves by itself does not', async () 
 	expect(location.hash).toBe('#/log');
 	expect(history.length).toBe(entries);
 	expect(router.leaving).toBeUndefined();
+	forget();
+});
+
+test('Back closes the dialog on top, and only then leaves the page', async () => {
+	goTo({ name: 'devices' });
+	await shows('devices');
+	goTo({ name: 'settings' });
+	await shows('settings');
+	const closed: string[] = [];
+	const forget = watchUnsaved(() => true);
+	for (const name of ['below', 'on top']) {
+		const close = watchDialog(() => {
+			closed.push(name);
+			close();
+		});
+	}
+	const entries = history.length;
+
+	for (const expected of [['on top'], ['on top', 'below']]) {
+		history.back();
+		await vi.waitFor(() => expect(closed).toEqual(expected));
+		await at('#/settings');
+		expect(router.leaving).toBeUndefined();
+		expect(history.length).toBe(entries);
+	}
+	history.back();
+	await asks();
+	router.leave();
+	await shows('devices');
+	forget();
+});
+
+test('a link in a dialog is followed', async () => {
+	goTo({ name: 'devices' });
+	await shows('devices');
+	const close = vi.fn();
+	const forget = watchDialog(close);
+	goTo({ name: 'audio' });
+	await shows('audio');
+	expect(close).not.toHaveBeenCalled();
 	forget();
 });
 

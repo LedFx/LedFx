@@ -8,6 +8,7 @@ import type {
 	VirtualId
 } from '$lib/api/types';
 import { classicAddress } from '$lib/classic';
+import { closeTopDialog } from '$lib/state/open-dialogs';
 import { hasUnsaved } from '$lib/state/unsaved';
 
 export type Route =
@@ -135,7 +136,7 @@ export function goTo(address: Address, { replace = false } = {}): void {
 }
 
 /**
- * Also keeps somebody on a page with unsaved changes. Each entry of the history gets its place in it, so
+ * Back closes an open dialog first. Also keeps somebody on a page with unsaved changes. Each entry of the history gets its place in it, so
  * that a step that is refused can be taken back, which leaves the history as it was.
  */
 class Router {
@@ -185,6 +186,8 @@ class Router {
 		if (isSame) {
 			// The same page, as after a step was taken back.
 			this.#place = place;
+		} else if (!this.#allowed && step < 0 && closeTopDialog()) {
+			history.go(-step);
 		} else if (!this.#allowed && step && hasUnsaved()) {
 			this.leaving = step;
 			history.go(-step);
