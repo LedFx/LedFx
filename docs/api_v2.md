@@ -821,14 +821,17 @@ Behaviour worth knowing:
 - A device's `online` is false when LedFx last failed to reach it. LedFx only
   tries while something uses the device, so `true` on an unused one means that
   nothing is known to be wrong. `POST …/ping` asks the device itself.
-- `contact` says what came of LedFx's last question to the device, or to the
-  bridge or server that it is behind: `answered`, `no_answer`, or `unknown`. LedFx
-  asks nothing more for it. It asks a WLED, a LIFX, a Nanoleaf and a Hue bridge
-  when it starts and when they are added, and other types only once something
-  uses them. Most that take plain UDP, such as Art-Net, DDP and E1.31, never
+- `contact` says whether the device, or the bridge or server that it is behind,
+  answered when LedFx last set it up: `answered`, `no_answer`, or `unknown`. LedFx
+  asks nothing more for it. An HTTP error is an answer too; another WLED, or a
+  web server that is no WLED, is `no_answer`. LedFx asks a WLED, a LIFX, a
+  Nanoleaf and a Hue bridge when it starts and when they are added, and other types
+  only once something uses them. Most that take plain UDP, such as Art-Net, DDP and E1.31, never
   answer, and stay `unknown`. So a light that nothing uses can be `online` with
-  the contact `no_answer`: nobody answered at its address. That can be old: LedFx
-  asks again when something uses the light.
+  the contact `no_answer`: nobody answered at its address. **It can be old**: LedFx
+  asks again only when something uses the light. A ping doesn't change it, nor does
+  what LedFx asks while a light streams (but for a WLED) or when it lets go of it.
+  With another address or port it is `unknown` until LedFx asks there.
 - An offline device has a `trouble`: a `reason` in one sentence for people, and
   `since`, the time it stopped working. Its `code` is `hub` when the
   bridge or server that it is behind can't be used, or null: devices don't name

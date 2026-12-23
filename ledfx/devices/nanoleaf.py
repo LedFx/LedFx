@@ -73,6 +73,10 @@ LAYOUT_NOT_USABLE = Message(
 )
 
 
+class ServerErrorReply(OddReply):
+    """An HTTP 5xx: what is there runs, but can't answer now."""
+
+
 class TokenReply(TypedDict):
     auth_token: str
 
@@ -674,7 +678,9 @@ class NanoleafDevice(NetworkedDevice[NanoleafOutput]):
         asking = (
             nullcontext()
             if destination is None
-            else self._asking(destination, no_answer=NO_NANOLEAF_ANSWERED)
+            else self._asking(
+                destination, no_answer=NO_NANOLEAF_ANSWERED, answered=ServerErrorReply
+            )
         )
         try:
             with asking, errors_without_the_url():
@@ -711,7 +717,7 @@ class NanoleafDevice(NetworkedDevice[NanoleafOutput]):
             bad_answer = error
         except ValueError:  # not JSON
             bad_answer = None
-        raise OddReply(
+        raise (ServerErrorReply if response.status >= 500 else OddReply)(
             f"{self.name}: something answered, but not like a Nanoleaf "
             f"(HTTP {response.status}). Check its IP address and port",
             told=NOT_A_NANOLEAF(address=self.config.ip_address),

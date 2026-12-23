@@ -3,6 +3,8 @@ import logging
 import math
 import os
 from abc import ABC, abstractmethod
+from collections.abc import Generator
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from ipaddress import IPv4Address
 from typing import Annotated, Literal, NotRequired, assert_never
@@ -103,13 +105,35 @@ WLED_PROBE_PERIOD_S = 30.0
 PROBE_PERIOD_VARIABLE = "LEDFX_WLED_PROBE_PERIOD_S"
 
 
-class AnotherWLED(OutputNotReady):
-    """The WLED that answers is not the device's own."""
+class ItsWLEDNotThere(OutputNotReady):
+    """Nobody answers at the address, or something else than the device does:
+    another WLED, or a router's page."""
 
 
-# What a question to a WLED raises when the device does not answer: also when
-# something else does, such as a router's page.
-NO_WLED_ANSWERED = (WLEDNoAnswer, RefusedConfig, json.JSONDecodeError, AnotherWLED)
+@contextmanager
+def probe_failures_told() -> Generator[None, None, None]:
+    """Around reading what a WLED tells of itself. None of the failures is a bug:
+    the probe is retried with backoff."""
+    try:
+        yield
+    except WLEDNoAnswer as error:
+        raise ItsWLEDNotThere(f"probing it failed: {error}") from error
+    except WLEDRefused as error:
+        told = wled_refused_because(error)
+        failure = ItsWLEDNotThere if told is NOT_A_WLED else OutputNotReady
+        raise failure(f"probing it failed: {error}", told=told) from error
+    except (RefusedConfig, json.JSONDecodeError) as error:
+        # JSON without a brand, or no JSON at all: a router's page, say.
+        raise ItsWLEDNotThere(f"probing it failed: {error}", told=NOT_A_WLED) from error
+    except (ValueError, KeyError, TypeError) as error:
+        # JSON without the LED info (KeyError), or of the wrong shape
+        # (TypeError).
+        raise OutputNotReady(
+            f"probing it failed: {error}",
+            told=Message(
+                "wled_answer_not_readable", "LedFx could not read the WLED's answer."
+            ),
+        ) from error
 
 
 def wled_probe_period() -> float:
@@ -435,44 +459,21 @@ class WLEDDevice(NativePacketDevice[WLEDSender]):
         not answer, or the preparation went stale meanwhile: the probe runs
         again, before the next connect, or behind the output (see
         _can_connect_before_preparing)."""
-        wled = WLED(address_text(destination))
-        try:
-            with self._asking(destination, no_answer=NO_WLED_ANSWERED):
-                wled_config = await wled.get_config()
+        with self._asking(destination, no_answer=ItsWLEDNotThere):
+            with probe_failures_told():
+                wled_config = await WLED(address_text(destination)).get_config()
+                led_count = wled_config["leds"]["count"]
+                rgbw = wled_config["leds"]["rgbw"]
+                matrix_shape = reported_matrix(wled_config["leds"])
                 mac = mac_or_none(wled_config.get("mac"))
-                has_new_board = await self._has_new_board(mac)
-            led_count = wled_config["leds"]["count"]
-            rgbw = wled_config["leds"]["rgbw"]
-            matrix_shape = reported_matrix(wled_config["leds"])
-        # None of these is a bug: the probe is retried with backoff.
-        except WLEDNoAnswer as error:
-            raise OutputNotReady(f"probing it failed: {error}") from error
-        except WLEDRefused as error:
-            told = wled_refused_because(error)
-            raise OutputNotReady(f"probing it failed: {error}", told=told) from error
-        except (RefusedConfig, json.JSONDecodeError) as error:
-            # JSON without a brand, or no JSON at all: a router's page, say.
-            raise OutputNotReady(
-                f"probing it failed: {error}",
-                told=NOT_A_WLED,
-            ) from error
-        except (ValueError, KeyError, TypeError) as error:
-            # JSON without the LED info (KeyError), or of the wrong shape
-            # (TypeError).
-            raise OutputNotReady(
-                f"probing it failed: {error}",
-                told=Message(
-                    "wled_answer_not_readable",
-                    "LedFx could not read the WLED's answer.",
-                ),
-            ) from error
-        if type(led_count) is not int or led_count < 1:
-            # A device still starting up can report no LEDs. Keep the
-            # stored count, and probe again with backoff.
-            raise OutputNotReady(
-                f"probing it failed: it reported {led_count!r} LEDs",
-                told=Message("wled_without_leds", "The WLED reports no LEDs."),
-            )
+            if type(led_count) is not int or led_count < 1:
+                # A device still starting up can report no LEDs. Keep the
+                # stored count, and probe again with backoff.
+                raise OutputNotReady(
+                    f"probing it failed: it reported {led_count!r} LEDs",
+                    told=Message("wled_without_leds", "The WLED reports no LEDs."),
+                )
+            has_new_board = await self._has_new_board(mac)
         with self.device_lock:
             if not preparation.is_current():
                 raise OutputNotReady("superseded while probing")
@@ -499,7 +500,7 @@ class WLEDDevice(NativePacketDevice[WLEDSender]):
 
     async def _has_new_board(self, mac: str | None) -> bool:
         """Whether the WLED that answers with this MAC address replaces the one the
-        device had. Raises AnotherWLED when it is another light: a router can
+        device had. Raises ItsWLEDNotThere when it is another light: a router can
         give one the address that another had."""
         its_own = self.hardware_id
         if mac is None or its_own is None or mac == its_own:
@@ -513,7 +514,7 @@ class WLEDDevice(NativePacketDevice[WLEDSender]):
             output = self.open_output
             if output is not None:  # which sends to the other one
                 self._supervisor.report_lost(output, "another WLED answers", told=told)
-            raise AnotherWLED("probing it failed: another WLED answers", told=told)
+            raise ItsWLEDNotThere("probing it failed: another WLED answers", told=told)
         return True
 
     @override

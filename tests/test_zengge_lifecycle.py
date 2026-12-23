@@ -35,6 +35,8 @@ class FakeBulb:
         self.address = address
         self._socket: socket.socket | None = None
         self.connected = True
+        # Whether it told its state when it was connected.
+        self.available = True
         # Each thread that connected a bulb.
         self.connected_on = connected_on
         self.calls: list[str] = []

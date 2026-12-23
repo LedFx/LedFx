@@ -200,8 +200,18 @@ def identify(device: LifxApiDevice[DeviceState]) -> tuple[str, str]:
     return LIFX_TYPE_MAP.get(type(device).__name__, "light"), "LIFX"
 
 
+class NoLifxThere(OutputNotReady):
+    """No LIFX device was found at the address."""
+
+
 # What a question to a LIFX device raises when it does not answer.
-NO_LIFX_ANSWERED = (LifxTimeoutError, LifxConnectionError, LifxNetworkError, OSError)
+NO_LIFX_ANSWERED = (
+    NoLifxThere,
+    LifxTimeoutError,
+    LifxConnectionError,
+    LifxNetworkError,
+    OSError,
+)
 
 
 class NoTilesYet(LifxError):
@@ -578,6 +588,8 @@ class LifxDevice(NetworkedDevice[LifxOutput]):
                 detection = await detect_lifx_device(
                     str(destination), self._port, self.name
                 )
+                if detection is None:
+                    raise NoLifxThere(f"no LIFX device answered at {destination}")
         except NoTilesYet as error:
             raise OutputNotReady(
                 str(error),
@@ -588,9 +600,6 @@ class LifxDevice(NetworkedDevice[LifxOutput]):
             ) from error
         except LifxError as error:
             raise OutputNotReady(str(error)) from error
-        if detection is None:
-            self._note_contact(destination, "no_answer")
-            raise OutputNotReady(f"no LIFX device answered at {destination}")
         with self.device_lock:
             if not preparation.is_current():
                 raise OutputNotReady("the config changed while detecting")
@@ -807,7 +816,8 @@ class LifxDevice(NetworkedDevice[LifxOutput]):
                 # its component layout.
                 await device.set_power(True)
             try:
-                sender = await self._make_sender(device, destination, pixel_count)
+                with self._asking(destination, no_answer=NO_LIFX_ANSWERED):
+                    sender = await self._make_sender(device, destination, pixel_count)
             except BaseException:
                 # No output is published, so _disconnect won't do it.
                 await self._power_off(device)

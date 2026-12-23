@@ -215,6 +215,10 @@ class HueAnotherBridge(ConnectionError):
     told = ANOTHER_BRIDGE
 
 
+class HueHttpError(ConnectionError):
+    """The bridge answered with an HTTP error: opens go on trying."""
+
+
 class HueBusy(Exception):
     """The bridge refused to start a zone while it streams to one, of
     another app: the start can succeed once that app stops."""
@@ -597,12 +601,14 @@ class HueDevice(NetworkedDevice[HueOutput]):
                 )
             response.raise_for_status()
             if not 200 <= response.status_code < 300:
-                raise ConnectionError("Hue HTTPS request rejected")
+                raise HueHttpError("Hue HTTPS request rejected")
             return cast(object, response.json()), response.headers
         except requests.exceptions.SSLError:
             if access.certificate is not None:
                 raise HueAnotherBridge("Another Hue bridge answered") from None
             raise ConnectionError("Hue HTTPS request failed") from None
+        except requests.HTTPError:
+            raise HueHttpError("Hue HTTPS request failed") from None
         except requests.RequestException:
             # requests errors include the URL; v1 endpoints contain a credential.
             raise ConnectionError("Hue HTTPS request failed") from None
@@ -813,7 +819,7 @@ class HueDevice(NetworkedDevice[HueOutput]):
                 ),
             )
         try:
-            with self._asking(destination, no_answer=OSError):
+            with self._asking(destination, no_answer=OSError, answered=HueHttpError):
                 zone = await self._run_blocking(self._discover_zone, settings)
         except (HueRejected, HueAppNeeded) as error:
             raise OutputUnsupported(str(error), told=error.told) from None
@@ -893,7 +899,7 @@ class HueDevice(NetworkedDevice[HueOutput]):
         self._leases.add(lease)
         sender: HueSender | None = None
         try:
-            with self._asking(destination, no_answer=OSError):
+            with self._asking(destination, no_answer=OSError, answered=HueHttpError):
                 await self._run_blocking(self._start_zone_sync, lease)
             with self.device_lock:
                 # The zone start can take seconds: don't connect if the
@@ -1159,7 +1165,9 @@ class HueDevice(NetworkedDevice[HueOutput]):
         try:
             credentials = None
             if settings is not None and destination is not None:
-                with self._asking(destination, no_answer=OSError):
+                with self._asking(
+                    destination, no_answer=OSError, answered=HueHttpError
+                ):
                     credentials = await self._run_blocking(self._hue_register, settings)
         except ConnectionError as error:
             # The bridge did not answer: show the device offline until a

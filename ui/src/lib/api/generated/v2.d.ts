@@ -4606,7 +4606,7 @@ export interface components {
             columns: number | null;
             /**
              * Contact
-             * @description Whether the device, or the bridge or server that it is behind, answered when LedFx last asked it something: when LedFx started or the device was added, when something began to use it, and for a WLED also while it is used. It can be old, and online says how it goes now. unknown: LedFx has not asked at this address, or can't tell. Some types are only asked once something uses them, and with most that take plain UDP, such as Art-Net, DDP and E1.31, nothing ever answers.
+             * @description Whether the device, or the bridge or server that it is behind, answered when LedFx last asked it something: when LedFx started or the device was added, when something began to use it, and for a WLED also while it is used. A ping, and what LedFx asks while a light streams or when it lets go, don't count. It can be old. unknown: LedFx has not asked at this address, or can't tell. Some types are only asked once something uses them, and with most that take plain UDP, such as Art-Net, DDP and E1.31, nothing ever answers.
              * @enum {string}
              */
             contact: "answered" | "no_answer" | "unknown";

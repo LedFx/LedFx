@@ -34,6 +34,7 @@ from ledfx.devices.twinkly_client import (
     FULL_BRIGHTNESS,
     Brightness,
     LedPosition,
+    LightBusy,
     LightInfo,
     LightState,
     NoAnswer,
@@ -421,7 +422,7 @@ class TwinklyDevice(NetworkedDevice[ConnectionlessOutput[TwinklyOutput]]):
         with self.device_lock:
             layout = self.config.layout
         try:
-            with self._asking(destination, no_answer=NoAnswer):
+            with self._asking(destination, no_answer=NoAnswer, answered=LightBusy):
                 light = await self._read_light(destination, layout)
         except TwinklyError as error:
             if (
@@ -504,7 +505,7 @@ class TwinklyDevice(NetworkedDevice[ConnectionlessOutput[TwinklyOutput]]):
         if light is None:
             raise OutputNotReady("it has not been read")
         try:
-            with self._asking(destination, no_answer=NoAnswer):
+            with self._asking(destination, no_answer=NoAnswer, answered=LightBusy):
                 stream = await self._start_real_time(light, white_mode)
         except TwinklyError as error:
             told = what_went_wrong(error)

@@ -26,7 +26,7 @@ from ledfx.devices.output_supervisor import (
 )
 from ledfx.finders import OPENRGB_FINDER
 from ledfx.messages import Message
-from ledfx.openrgb_client import EndingOpenRGBClient
+from ledfx.openrgb_client import EndingOpenRGBClient, TooManyDevices
 from ledfx.openrgb_identity import CHOSEN_BY_NUMBER, Identified, Wanted, identify
 
 _LOGGER = logging.getLogger(__name__)
@@ -101,7 +101,8 @@ def connect_to_server(
     try:
         client = EndingOpenRGBClient(destination, port, client_name, PROTOCOL_VERSION)
     except OSError as error:
-        raise ServerNotReached(
+        answered = isinstance(error, TooManyDevices)
+        raise (OutputNotReady if answered else ServerNotReached)(
             f"OpenRGB server {destination}:{port} not reachable. "
             f"Is OpenRGB server running? {error}"
         ) from error

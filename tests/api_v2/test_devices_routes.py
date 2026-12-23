@@ -479,6 +479,7 @@ async def test_an_unused_device_says_whether_it_answered(
     kitchen = await add(v2_client, "wled", ip_address="wled.test")
     assert (kitchen["online"], kitchen["contact"]) == (True, "answered")
     device: WLEDDevice = v2_ledfx.devices.get_or_raise(kitchen["id"])
+    assert not device.is_being_added
     device.deactivate()
     await settle(device)
     device._prepare_again()
