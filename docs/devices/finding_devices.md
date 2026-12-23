@@ -11,6 +11,7 @@ minute. It adds nothing by itself: it only lists what it found.
 
 | Device | How LedFx finds it | What has to be on | What comes next |
 |---|---|---|---|
+| Govee | LedFx asks for it | Turn on LAN Control for the light in the Govee app | Add it |
 | Launchpad | LedFx asks for it |  | Add it |
 | LIFX | It announces itself, and LedFx asks for it |  | Add it |
 | Nanoleaf | It announces itself |  | Pair with it: its button has to be pressed |
@@ -19,13 +20,18 @@ minute. It adds nothing by itself: it only lists what it found.
 | WLED | It announces itself |  | Add it |
 | Zengge / MagicHome | LedFx asks for it |  | Add it |
 
-LedFx can't find these by itself, so add them by hand: Adalight, Art-Net, DDP, Dummy, E1.31 (sACN), Govee, Open Pixel Control, OSC, Raspberry Pi (WS281x), Raspberry Pi SPI (WS281x), Twinkly Squares, UDP Realtime.
+LedFx can't find these by itself, so add them by hand: Adalight, Art-Net, DDP, Dummy, E1.31 (sACN), Open Pixel Control, OSC, Raspberry Pi (WS281x), Raspberry Pi SPI (WS281x), Twinkly Squares, UDP Realtime.
 
 <!-- found: end -->
 
-Finding Hue bridges, Nanoleaf controllers and Zengge / MagicHome lights is new in
-LedFx 3.0.0, and nobody has tried it with real ones yet, only with programs that
-answer as those do. Please tell us if yours isn't found.
+Finding Govee lights, Hue bridges, Nanoleaf controllers and Zengge / MagicHome lights
+is new in LedFx 3.0.0, and nobody has tried it with real ones yet, only with programs
+that answer as those do. Please tell us if yours isn't found.
+
+A [Govee light](govee.md) doesn't tell how many segments it has. Look that up in the
+Govee app, and enter it when you add the light. While another program on the same
+computer uses UDP port 4002, such as Home Assistant with its Govee integration, LedFx
+can't look for Govee lights.
 
 Some smart plugs have the same Wi-Fi module as MagicHome lights and give the same
 answer, so LedFx may list one as a light. Don't add it: LedFx would switch it on and

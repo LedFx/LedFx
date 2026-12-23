@@ -10,7 +10,7 @@ keys.
 """
 
 import logging
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Container, Mapping
 from functools import cache
 from typing import Annotated, Literal, Required
 
@@ -238,17 +238,21 @@ def schema_of(model: type[BaseModel]) -> ObjectSchema:
 
 
 def _schema_of_settings(
-    kind: PluginKind, type_id: str, model: type[PluginConfig]
+    kind: PluginKind,
+    type_id: str,
+    model: type[PluginConfig],
+    to_fill_in: Container[str] = (),
 ) -> ObjectSchema:
     """The schema of a plugin's settings, without those that a hub has. One whose
-    default v2 refuses in a request is required, and has no default."""
+    default v2 refuses in a request is required, and has no default, and so is one
+    in to_fill_in."""
     schema = schema_of(model)
     for name in settings_of_hub(kind, type_id):
         schema["properties"].pop(name, None)
     required = [
         name
         for name, setting in plugin_variant(kind, type_id, model).model_fields.items()
-        if setting.is_required()
+        if setting.is_required() or name in to_fill_in
     ]
     for name in required:
         schema["properties"][name].pop("default", None)
@@ -407,7 +411,9 @@ class DeviceSchema(_SettingsSchema):
     )
     ask_when_adding: list[str] = Field(
         description="Settings to ask for when adding a device: they only count "
-        "then. The config of a device that a search found leaves them out."
+        "then, or the device doesn't tell them. The config of a device that a "
+        "search found leaves them out. One that is in the schema's required has to "
+        "be filled in: POST /devices refuses a device without it."
     )
     hub_type: HubType | None = Field(
         description="The type of the bridge or server that these devices are "
@@ -430,9 +436,9 @@ class DeviceSchema(_SettingsSchema):
             discoverable=type_id in discoverable_types(),
             found_by_itself=device.FINDER is not None,
             has_to_be_on=None if device.FINDER is None else device.FINDER.has_to_be_on,
-            ask_when_adding=list(device.ONLY_COUNT_WHEN_ADDED),
+            ask_when_adding=[*device.ONLY_COUNT_WHEN_ADDED, *device.not_told()],
             hub_type=_HUB_TYPES.get(type_id),
-            schema=_schema_of_settings("device", type_id, model),
+            schema=_schema_of_settings("device", type_id, model, device.not_told()),
         )
 
 

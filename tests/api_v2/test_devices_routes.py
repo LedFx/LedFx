@@ -554,6 +554,27 @@ async def test_a_missing_address_is_told_with_the_other_mistakes(
     assert told["ip_address"] == "unicast needs an ip_address"
 
 
+async def test_a_govee_is_not_added_without_its_number_of_segments(
+    v2_client: Client,
+) -> None:
+    """It doesn't tell the number, and its default of 1 is hardly ever right."""
+    core = core_of(v2_client)
+    before = core.config.model_dump()
+    config = {"name": "New", "ip_address": "127.0.0.9"}
+    resp = await v2_client.post(D, json={"type": "govee", "config": config})
+    problem = await expect_problem(resp, 422, "validation")
+    [error] = problem["errors"]
+    assert (error["loc"], error["type"]) == (
+        ["body", "config", "pixel_count"],
+        "missing",
+    )
+    resp = await v2_client.post(D, json={"type": "govee", "config": {"name": "New"}})
+    problem = await expect_problem(resp, 422, "validation")
+    told = {(error["loc"][-1], error["type"]) for error in problem["errors"]}
+    assert told == {("ip_address", "missing"), ("pixel_count", "missing")}
+    assert core.config.model_dump() == before
+
+
 @pytest.mark.parametrize("address", [{}, {"ip_address": None}, {"ip_address": ""}])
 async def test_multicast_needs_no_address(
     v2_client: Client, address: dict[str, object]

@@ -398,6 +398,9 @@ export interface paths {
          *     that is a 409 of the type needs-pairing, whose detail says what to do before
          *     trying again.
          *
+         *     A Govee doesn't tell how many segments it has, so without its pixel_count the
+         *     answer is a 422, not a device with one segment.
+         *
          *     A device behind a bridge or a server needs its hub_id, and has no address of
          *     its own: add in GET /hubs/{hub_id}/behind is the body to send. A Hue bridge
          *     has to be paired with LedFx first, see POST /pairing.
@@ -8136,7 +8139,7 @@ export interface components {
             advanced: string[];
             /**
              * Ask When Adding
-             * @description Settings to ask for when adding a device: they only count then. The config of a device that a search found leaves them out.
+             * @description Settings to ask for when adding a device: they only count then, or the device doesn't tell them. The config of a device that a search found leaves them out. One that is in the schema's required has to be filled in: POST /devices refuses a device without it.
              */
             ask_when_adding: string[];
             /**

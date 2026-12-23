@@ -83,6 +83,8 @@ class Finder:
     is_followed: bool = False
     # What people have to turn on before LedFx can find it.
     has_to_be_on: str | None = None
+    # Settings that a device doesn't tell, so that people have to.
+    ask_for: tuple[str, ...] = ()
 
 
 def can_be_a_device(address: str) -> bool:

@@ -16,6 +16,7 @@ class FakeUdpNetwork:
         self.taken_ports: set[int] = set()  # which another program uses
         self.has_failed = False
         self.asked: list[tuple[Question, int | None]] = []  # and from which port
+        self.counted: list[bool] = []  # whether each packet counted as an answer
 
     def install(self, monkeypatch: pytest.MonkeyPatch, *modules: ModuleType) -> None:
         """Make these modules ask here."""
@@ -35,4 +36,4 @@ class FakeUdpNetwork:
         if from_port in self.taken_ports:
             raise Unavailable("Searching the network", "another program uses the port")
         for data, sender in self.answers:
-            await on_answer(data, sender)
+            self.counted.append(await on_answer(data, sender))

@@ -7522,7 +7522,7 @@
             "type": "array"
           },
           "ask_when_adding": {
-            "description": "Settings to ask for when adding a device: they only count then. The config of a device that a search found leaves them out.",
+            "description": "Settings to ask for when adding a device: they only count then, or the device doesn't tell them. The config of a device that a search found leaves them out. One that is in the schema's required has to be filled in: POST /devices refuses a device without it.",
             "items": {
               "type": "string"
             },
@@ -40782,7 +40782,7 @@
         ]
       },
       "post": {
-        "description": "The virtual's id is own_virtual_id. A WLED needs only its ip_address:\nLedFx reads the rest from it, and names it after itself unless config has a\nname. rgbw_led, sync_mode and icon_name are always the ones LedFx finds for\nthe WLED; change them once it is added. Its pixel_count can't be set. An add\ncan take some seconds, as LedFx asks the device about itself.\n\nAn address that another device uses is a 409 that names that device, and\nso is a name in use. A device that does not answer is a 503. A Nanoleaf\nwithout credentials is paired with LedFx first: until its button is pressed\nthat is a 409 of the type needs-pairing, whose detail says what to do before\ntrying again.\n\nA device behind a bridge or a server needs its hub_id, and has no address of\nits own: add in GET /hubs/{hub_id}/behind is the body to send. A Hue bridge\nhas to be paired with LedFx first, see POST /pairing.",
+        "description": "The virtual's id is own_virtual_id. A WLED needs only its ip_address:\nLedFx reads the rest from it, and names it after itself unless config has a\nname. rgbw_led, sync_mode and icon_name are always the ones LedFx finds for\nthe WLED; change them once it is added. Its pixel_count can't be set. An add\ncan take some seconds, as LedFx asks the device about itself.\n\nAn address that another device uses is a 409 that names that device, and\nso is a name in use. A device that does not answer is a 503. A Nanoleaf\nwithout credentials is paired with LedFx first: until its button is pressed\nthat is a 409 of the type needs-pairing, whose detail says what to do before\ntrying again.\n\nA Govee doesn't tell how many segments it has, so without its pixel_count the\nanswer is a 422, not a device with one segment.\n\nA device behind a bridge or a server needs its hub_id, and has no address of\nits own: add in GET /hubs/{hub_id}/behind is the body to send. A Hue bridge\nhas to be paired with LedFx first, see POST /pairing.",
         "operationId": "create_device",
         "requestBody": {
           "content": {

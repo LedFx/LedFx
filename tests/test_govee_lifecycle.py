@@ -37,6 +37,8 @@ class FakeGoveeSocket:
         self.turn = asyncio.Lock()
         # What it answers to a status enquiry.
         self.status = b'{"msg": {"cmd": "devStatus", "data": {"onOff": 1}}}'
+        # What comes from it before that.
+        self.earlier: list[bytes] = []
         # How many of the next enquiries it does not answer.
         self.replies_to_miss = 0
         # Raised by every send from now on, if set.
@@ -56,7 +58,8 @@ class FakeGoveeSocket:
         if self.replies_to_miss:
             self.replies_to_miss -= 1
             raise TimeoutError
-        return self.status, (self.reply_from, 4003)
+        reply = self.earlier.pop(0) if self.earlier else self.status
+        return reply, (self.reply_from, 4003)
 
     def release(self) -> None:
         self.releases += 1
@@ -242,6 +245,15 @@ async def test_a_status_that_cannot_be_read_does_not_say_that_it_is_on() -> None
     udp.status = b"{}"
     output = GoveeOutput(udp, "127.0.0.1", stretch_to_fit=False)
     assert output.ask_whether_it_is_on() is SessionAnswer.UNCLEAR
+
+
+async def test_an_answer_to_a_search_is_not_the_status() -> None:
+    """It comes to the same port."""
+    udp = FakeGoveeSocket()
+    udp.status = b'{"msg": {"cmd": "devStatus", "data": {"onOff": 0}}}'
+    udp.earlier = [b'{"msg": {"cmd": "scan", "data": {"sku": "Hxxxx"}}}'] * 2
+    output = GoveeOutput(udp, "127.0.0.1", stretch_to_fit=False)
+    assert output.ask_whether_it_is_on() is SessionAnswer.GIVEN_AWAY
 
 
 async def test_a_govee_whose_streaming_command_cannot_be_sent_is_not_online() -> None:
