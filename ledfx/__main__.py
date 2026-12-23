@@ -411,7 +411,7 @@ def entry_point(icon=None):
 
         if args.sentry_test:
             _LOGGER.warning("Steering LedFx into a brick wall.")
-            _ = 1 / 0
+            raise ZeroDivisionError("division by zero")
 
         exit_code = ledfx.start(open_ui=args.open_ui, pause_all=args.pause_all)
         # Left open, each restart would keep the loop's sockets. A thread that

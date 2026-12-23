@@ -14,20 +14,29 @@ import threading
 from collections.abc import Generator
 from concurrent.futures import CancelledError, Future
 from contextlib import contextmanager
-from typing import NamedTuple
+from typing import Literal, NamedTuple
 
 from typing_extensions import override
 
 from ledfx.loop_thread import start_on_a_daemon_thread
 
 # What socket.getaddrinfo answers with, once for each address.
-AddressInfo = tuple[
-    socket.AddressFamily,
-    socket.SocketKind,
-    int,
-    str,
-    tuple[str, int] | tuple[str, int, int, int] | tuple[int, bytes],
-]
+AddressInfo = (
+    tuple[
+        Literal[socket.AddressFamily.AF_INET],
+        socket.SocketKind,
+        int,
+        str,
+        tuple[str, int],
+    ]
+    | tuple[
+        Literal[socket.AddressFamily.AF_INET6],
+        socket.SocketKind,
+        int,
+        str,
+        tuple[str, int, int, int] | tuple[int, bytes],
+    ]
+)
 
 _THREAD_NAME = "name lookup"
 

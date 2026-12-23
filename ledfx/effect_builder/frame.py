@@ -10,7 +10,7 @@ from collections.abc import Mapping
 from collections.abc import Set as AbstractSet
 from dataclasses import dataclass, field
 from functools import cached_property, lru_cache
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 import numpy as np
 from numpy.typing import NDArray
@@ -68,10 +68,11 @@ class Grid:
         down = np.sin(np.radians(angle)) * self.rows
         length = abs(across) + abs(down)
         half = np.float32(0.5)
-        return (
+        return cast(
+            Floats,
             (self.x - half) * np.float32(across / length)
             + (self.y - half) * np.float32(down / length)
-            + half
+            + half,
         )
 
     def pixels_along(self, angle: float) -> float:

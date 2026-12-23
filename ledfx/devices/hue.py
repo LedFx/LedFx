@@ -16,7 +16,7 @@ import numpy as np
 import requests
 from ledfx_senders import HueSender
 from numpy.typing import NDArray
-from pydantic import Field, StrictFloat, model_validator
+from pydantic import Field, JsonValue, StrictFloat, model_validator
 from pydantic.json_schema import SkipJsonSchema
 from typing_extensions import override
 
@@ -234,7 +234,7 @@ class HueOutput:
             raise TypeError("Hue frames must be numpy arrays")
         try:
             self.sender.send(frame)
-        except (OSError, ConnectionError, TimeoutError):
+        except OSError:
             # Native errors can carry credentials: never interpolate them.
             raise OutputLost("Hue stream failed") from None
 
@@ -571,7 +571,7 @@ class HueDevice(NetworkedDevice[HueOutput]):
         access: BridgeAccess,
         method: str,
         endpoint: str,
-        data: dict[str, object] | None = None,
+        data: dict[str, JsonValue] | None = None,
     ) -> tuple[object, Mapping[str, str]]:
         # Preserve Hue's existing certificate policy, with bounded HTTPS only.
         timeout = self._request_timeout()
@@ -821,7 +821,7 @@ class HueDevice(NetworkedDevice[HueOutput]):
             raise OutputUnsupported(str(problem)) from None
         except HueAnotherBridge as error:
             raise OutputNotReady(str(error), told=error.told) from None
-        except (OSError, ConnectionError, TimeoutError, TypeError):
+        except (OSError, TypeError):
             # Also a reply of a shape Hue cannot use (_object, _items).
             raise OutputNotReady("Hue bridge did not answer its discovery") from None
         with self.device_lock:
@@ -920,7 +920,7 @@ class HueDevice(NetworkedDevice[HueOutput]):
         except HueAnotherBridge as error:
             await self._stop_session(lease, sender)
             raise OutputNotReady(str(error), told=error.told) from None
-        except (OSError, ConnectionError, TimeoutError):
+        except OSError:
             await self._stop_session(lease, sender)
             # Native and HTTPS errors can carry credentials.
             raise OutputNotReady("Hue bridge did not start streaming") from None
@@ -956,7 +956,7 @@ class HueDevice(NetworkedDevice[HueOutput]):
             await asyncio.sleep(0.1)
             try:
                 await self._run_blocking(output.sender.service)
-            except (OSError, ConnectionError, TimeoutError):
+            except OSError:
                 self._supervisor.report_lost(output, "Hue stream failed")
                 return
             except Exception:

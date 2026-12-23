@@ -6,7 +6,7 @@ import time
 from dataclasses import dataclass
 from weakref import ReferenceType, WeakKeyDictionary, ref
 
-from pydantic import BaseModel, ConfigDict, ValidationError
+from pydantic import BaseModel, ConfigDict
 
 from ledfx.devices.native_packet import ConnectionlessOutput
 from ledfx.devices.wled import WLEDDevice, WLEDSender
@@ -106,7 +106,7 @@ class WledReports:
     async def _keep_answer(self, wled: WLEDDevice, asked: _Asked) -> None:
         try:
             asked.info = WledInfo.model_validate(await wled.wled.get_info())
-        except (ValueError, ValidationError) as error:
+        except ValueError as error:
             _LOGGER.debug("WLED %s says nothing of itself: %s", wled.name, error)
             asked.info = None
         finally:

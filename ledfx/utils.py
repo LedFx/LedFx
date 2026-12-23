@@ -1,4 +1,6 @@
+import builtins
 import importlib
+import importlib.util
 import io
 import ipaddress
 import json
@@ -11,6 +13,7 @@ import socket
 import sys
 import time
 import timeit
+import urllib.error
 import urllib.parse
 import urllib.request
 from abc import ABC
@@ -30,7 +33,7 @@ from platform import (
 )
 
 # from asyncio import coroutines, ensure_future
-from typing import TYPE_CHECKING, Generic, NamedTuple, TypeVar
+from typing import TYPE_CHECKING, ClassVar, Generic, NamedTuple, TypeVar, cast
 
 import aiohttp
 import numpy as np
@@ -716,6 +719,11 @@ def pixel_range_problem(
     return None
 
 
+# The kind of object a registry or a RegistryLoader holds: a Device, an Effect and
+# so on.
+RegistryObject = TypeVar("RegistryObject", bound="BaseRegistry")
+
+
 class BaseRegistry(ABC):
     """
     Base registry class used for effects and devices. This maintains a
@@ -727,8 +735,12 @@ class BaseRegistry(ABC):
         @Effect.no_registration
     """
 
+    # By module name, one for each kind (_registry of Device, of Effect ...).
+    # builtins.type, since "type" in this class is the property below.
+    _registry: ClassVar[dict[str, "builtins.type[BaseRegistry]"]]
+
     @classmethod
-    def config_model(cls) -> "type[PluginConfig]":
+    def config_model(cls) -> "builtins.type[PluginConfig]":
         """The pydantic model for this class's config (its declared ``Config``)."""
         model = getattr(cls, "Config", None)
         if model is None:
@@ -767,10 +779,13 @@ class BaseRegistry(ABC):
         return cls
 
     @classmethod
-    def registry(self):
+    def registry(
+        cls: "builtins.type[RegistryObject]",
+    ) -> "dict[str, builtins.type[RegistryObject]]":
         """Returns all the subclasses in the registry"""
 
-        return self._registry
+        # Each kind has a registry of its own: Device's holds devices only.
+        return cast("dict[str, builtins.type[RegistryObject]]", cls._registry)
 
     @property
     def id(self) -> str:
@@ -786,10 +801,6 @@ class BaseRegistry(ABC):
         """Give a new object its id and its type."""
         self._id = id
         self._type = type
-
-
-# The kind of object a RegistryLoader holds: a Device, an Effect and so on.
-RegistryObject = TypeVar("RegistryObject", bound=BaseRegistry)
 
 
 class RegistryLoader(Generic[RegistryObject]):
@@ -937,21 +948,20 @@ class RegistryLoader(Generic[RegistryObject]):
         with suppress(ValidationError):
             return model.model_validate(raw)
         path = path or f"{self._cls.__name__.lower()}s.{id}.config"
-        repairs = 0
+        repaired: list[str] = []
 
-        def counted(record_path: str, value: object, errors: list[str]) -> None:
-            nonlocal repairs
-            repairs += 1
+        def noted(record_path: str, value: object, errors: list[str]) -> None:
+            repaired.append(record_path)
             quarantine(record_path, value, errors)
 
-        config = lenient_validate(model, raw, path, counted)
+        config = lenient_validate(model, raw, path, noted)
         if config is None:
             _LOGGER.warning(
                 "Skipping %s %s: its config is unusable.",
                 type,
                 stored_name_and_id(raw, id),
             )
-        elif repairs and entry is not None:
+        elif repaired and entry is not None:
             if self._ledfx.config_store.quarantine_failed:
                 # The dropped values exist only in config.json; keep it as is.
                 _LOGGER.error(

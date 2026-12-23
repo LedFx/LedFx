@@ -8,6 +8,7 @@ from unittest.mock import MagicMock, patch
 import numpy as np
 import pytest
 
+from ledfx.configuration.fields import VirtualIdStr
 from ledfx.configuration.models import VirtualConfig
 from ledfx.devices import Device
 from ledfx.devices.e131 import E131Device
@@ -88,6 +89,7 @@ def test_transition_follows_effective_pixel_count() -> None:
     # LEDFX-V2-REL-4SD: the dissolve mask kept the old length after the
     # effective pixel count changed, so every transition frame raised.
     virtual = object.__new__(Virtual)
+    virtual._id = VirtualIdStr("v")
     virtual._ledfx = MagicMock()
     virtual._ledfx.config.global_brightness = 1
     virtual._config = VirtualConfig.model_validate({"name": "v"})

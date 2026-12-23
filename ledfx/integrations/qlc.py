@@ -5,7 +5,7 @@ import asyncio
 # import pkgutil
 import logging
 import re
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Sequence
 from typing import TYPE_CHECKING, Annotated, ClassVar, Literal, NamedTuple
 
 import aiohttp
@@ -163,6 +163,8 @@ class StoredEvent(NamedTuple):
 def stored_event(entry: object) -> StoredEvent | None:
     """The event that an entry of the stored data holds, or None for a
     damaged entry."""
+    if not isinstance(entry, Sequence):
+        return None
     match entry:
         case [
             str() as event_type,

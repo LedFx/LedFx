@@ -32,10 +32,11 @@ class Scan:
         self.bar: float = 0
         self.power_func = power_func
         self.power = 0.0
-        if graph_dump:
-            self.graph = Graph(
-                f"Scan Filter {power_func}", ["p_in", "p_out"], y_title="Power"
-            )
+        self.graph = (
+            Graph(f"Scan Filter {power_func}", ["p_in", "p_out"], y_title="Power")
+            if graph_dump
+            else None
+        )
 
     def set_color_scan_cache(self, color):
         self.color_scan_cache = np.array(parse_color(color), dtype=float)
@@ -140,6 +141,8 @@ class ScanMultiAudioEffect(AudioReactiveEffect, GradientEffect):
 
         if graph_dump:
             for scan in self.scans:
+                if scan.graph is None:
+                    continue
                 if self.config.flip != self.flip_was:
                     scan.graph.dump_graph("Flip")
                 scan.graph.append_tag("Config changed", scan.power, color="red")
@@ -155,11 +158,11 @@ class ScanMultiAudioEffect(AudioReactiveEffect, GradientEffect):
                 scan.power = getattr(data, scan.power_func)() * 2
 
         for scan in self.scans:
-            if graph_dump:
+            if scan.graph is not None:
                 scan.graph.append_by_key("p_in", scan.power)
             if self.config.filter:
                 scan.power = scan._p_filter.update(scan.power)
-            if graph_dump:
+            if scan.graph is not None:
                 scan.graph.append_by_key("p_out", scan.power)
 
             scan.bar = scan.power * self.config.multiplier
@@ -177,8 +180,8 @@ class ScanMultiAudioEffect(AudioReactiveEffect, GradientEffect):
         step_per_sec = self.pixel_count / 100.0 * self.config.speed
         base_step_size = self.passed * step_per_sec
 
-        scan_width_pixels = int(
-            max(1, int(self.pixel_count / 100.0 * self.config.scan_width))
+        scan_width_pixels = max(
+            1, int(self.pixel_count / 100.0 * self.config.scan_width)
         )
 
         self.pixels[0 : self.pixel_count] = 0  # get_pixels adds the background

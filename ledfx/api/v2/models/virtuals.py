@@ -255,16 +255,6 @@ class VirtualUpdate(BaseModel):
     active: bool
     dmx_paused: bool
 
-    @classmethod
-    def of(cls, virtual: "VirtualObject") -> Self:
-        """The virtual's current state: what a PATCH is applied to."""
-        return cls.model_construct(
-            config=VirtualConfig.model_construct(**virtual.config.model_dump()),
-            segments=_segments(virtual),
-            active=virtual.active,
-            dmx_paused=virtual.is_dmx_paused(),
-        )
-
 
 class VirtualUpdateView(BaseModel):
     """VirtualUpdate with the request bounds left out: what a PATCH is checked
@@ -276,6 +266,16 @@ class VirtualUpdateView(BaseModel):
     segments: list[VirtualSegmentView]
     active: bool
     dmx_paused: bool
+
+    @classmethod
+    def of(cls, virtual: "VirtualObject") -> Self:
+        """The virtual's current state: what a PATCH is applied to."""
+        return cls.model_construct(
+            config=VirtualConfigView.model_construct(**virtual.config.model_dump()),
+            segments=_segments(virtual),
+            active=virtual.active,
+            dmx_paused=virtual.is_dmx_paused(),
+        )
 
 
 class SwitchedOff(BaseModel):

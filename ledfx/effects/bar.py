@@ -90,7 +90,7 @@ class BarAudioEffect(AudioReactiveEffect, GradientEffect):
             if phase == 0:
                 bar_end = x
                 bar_start = 0
-            elif phase == 1:
+            else:
                 bar_end = 1
                 bar_start = x
 
@@ -99,7 +99,7 @@ class BarAudioEffect(AudioReactiveEffect, GradientEffect):
             if phase == 0:
                 bar_end = x + self.bar_len
                 bar_start = x
-            elif phase == 1:
+            else:
                 bar_end = 1 - x
                 bar_start = 1 - (x + self.bar_len)
 
@@ -107,7 +107,7 @@ class BarAudioEffect(AudioReactiveEffect, GradientEffect):
             if phase == 0:
                 bar_end = x
                 bar_start = 0
-            elif phase == 1:
+            else:
                 bar_end = 1 - x
                 bar_start = 0
 

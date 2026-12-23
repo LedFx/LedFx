@@ -421,7 +421,8 @@ class OffBecause:
 
 class Virtual:
     # Set by VirtualManager.create.
-    is_device: str | Literal[False] = False
+    _id: VirtualIdStr
+    is_device: DeviceIdStr | Literal[False] = False
     auto_generated: bool = False
     # The device part this virtual was made for, if any.
     part_of: DevicePart | None = None
@@ -2013,7 +2014,7 @@ class Virtual:
     @property
     def id(self) -> VirtualIdStr:
         """Returns the id for the virtual"""
-        return getattr(self, "_id", None)
+        return self._id
 
     @property
     def segments(self):
@@ -2646,11 +2647,11 @@ class VirtualManager:
 
     def create(
         self,
-        id: str,
+        id: VirtualIdStr,
         *,
         ledfx: "LedFxCore",
         config: VirtualConfig | Mapping[str, object],
-        is_device: str | Literal[False] = False,
+        is_device: DeviceIdStr | Literal[False] = False,
         auto_generated: bool = False,
         part_of: DevicePart | None = None,
     ) -> Virtual:
