@@ -16,6 +16,7 @@ interface PluginType extends SettingsSchema {
 	name: string;
 }
 export interface EffectType extends PluginType {
+	/** The group that it is in, as people call it. */
 	category: string;
 	/** What it shows, and what in the music it follows. Not of a saved one. */
 	summary: string | null;
@@ -148,9 +149,15 @@ type Schema = Answer[
 ];
 type Kind = Schema['kind'];
 
-const effectTypeOf = ({ type, search_words, ...rest }: Answer['EffectSchema']): EffectType => ({
+const effectTypeOf = ({
+	type,
+	search_words,
+	category_name,
+	...rest
+}: Answer['EffectSchema']): EffectType => ({
 	id: type,
 	...rest,
+	category: category_name,
 	searchWords: search_words
 });
 

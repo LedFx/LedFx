@@ -233,9 +233,11 @@ bundling PR and a backend PR, in that order. The [test bed](../../testbed/README
 
 ## 11. Texts
 
-Every text that this app shows is in `messages/en.json`. Paraglide compiles it into typed functions (`npm run texts`; the dev server and the build do it themselves), so a missing text or a forgotten value fails to compile. Names, help and reasons that come from LedFx are LedFx's, and are not in there.
+Every text that this app shows is in `messages/en.json`. Paraglide compiles it into typed functions (`npm run texts`; the dev server and the build do it themselves), so a missing text or a forgotten value fails to compile. What comes from LedFx, such as the names and help of settings and the reasons for a refusal, is in LedFx's own catalogue (`ledfx/translations/`).
 
-**Another language** is another file, `messages/de.json`, and its name in `locales` in `project.inlang/settings.json`. With that the settings offer a choice, and until somebody chooses, the browser's language counts. A text that is missing shows in English. `e2e/languages.spec.ts` opens every page in a made-up language and fails when a text of ours shows without it.
+**Another language** is another file, `messages/de.json`, and its name in `locales` in `project.inlang/settings.json`. With that the settings offer a choice, and until somebody chooses, the browser's language counts. A text that is missing shows in English. `e2e/languages.spec.ts` opens every page in a made-up language, LedFx's catalogue too, and fails when a text shows without it.
+
+**What LedFx says** comes in English, with the key of the sentence and its values beside it. `answer()` in `src/lib/api/http.ts` puts the translated sentence in its place, for every answer alike, so components show what they get. The schemas are asked for in the language of the page. LedFx's sentences are never cut, put in lower case or gone on with: `withStop()` ends one where another follows.
 
 - **Whole sentences.** Never put one together from parts, and give no component a piece of one, such as `of="the topic"`: other languages have another order. The caller passes the whole text.
 - **Typographic marks:** ’ for an apostrophe, and “ ” around a name. `messages.test.ts` holds it.

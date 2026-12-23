@@ -1,5 +1,5 @@
-// Builds the page with a made-up language beside English: "[Sáve]" for "Save". What then shows
-// without the marks can't be translated. Nobody else gets that page.
+// Builds the page with a made-up language beside English, "[Sáve]" for "Save", and puts what LedFx
+// says into it too. What then shows without the marks can't be translated. Nobody else gets that page.
 import { execFile } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -14,6 +14,7 @@ const madeUp = (text: string) =>
 	`[${text.replace(/\{[^}]*\}|[aeiou]/g, (part) => ACCENTS[part] ?? part)}]`;
 
 type Message = string | { match: Record<string, string> }[];
+type Messages = Record<string, Message>;
 function translated(message: Message): Message {
 	if (typeof message === 'string') return madeUp(message);
 	return message.map((each) => ({
@@ -24,22 +25,25 @@ function translated(message: Message): Message {
 	}));
 }
 
-/** Gives the folder of the page, for LedFx to serve. */
-export async function buildTestLanguage(): Promise<string> {
+const allTranslated = ({ $schema, ...messages }: Messages) => ({
+	$schema,
+	...Object.fromEntries(Object.entries(messages).map(([key, text]) => [key, translated(text)]))
+});
+
+/** Gives the folders of the page and of LedFx's texts, for a LedFx to start with. */
+export async function buildTestLanguage() {
 	const dir = join(ui, '.test-language');
 	rmSync(dir, { recursive: true, force: true });
-	for (const each of ['project.inlang', 'messages'])
+	for (const each of ['project.inlang', 'messages', 'ledfx'])
 		mkdirSync(join(dir, each), { recursive: true });
 	const read = (path: string) => JSON.parse(readFileSync(join(ui, path), 'utf8'));
 	const save = (path: string, content: object) =>
 		writeFileSync(join(dir, path), JSON.stringify(content));
 
-	const { $schema, ...messages }: Record<string, Message> = read('messages/en.json');
-	save('messages/en.json', { $schema, ...messages });
-	save(`messages/${TEST_LANGUAGE}.json`, {
-		$schema,
-		...Object.fromEntries(Object.entries(messages).map(([key, text]) => [key, translated(text)]))
-	});
+	const messages: Messages = read('messages/en.json');
+	save('messages/en.json', messages);
+	save(`messages/${TEST_LANGUAGE}.json`, allTranslated(messages));
+	save(`ledfx/${TEST_LANGUAGE}.json`, allTranslated(read('../ledfx/translations/en.json')));
 	const settings = read('project.inlang/settings.json');
 	save('project.inlang/settings.json', {
 		...settings,
@@ -57,5 +61,5 @@ export async function buildTestLanguage(): Promise<string> {
 		cwd: ui,
 		env: { ...process.env, TEST_LANGUAGE: dir }
 	});
-	return join(dir, 'page');
+	return { page: join(dir, 'page'), languages: join(dir, 'ledfx') };
 }
