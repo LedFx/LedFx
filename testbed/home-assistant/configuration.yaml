@@ -1,0 +1,11 @@
+# Only what the tests and a person looking in need: none of what searches the network or calls home.
+homeassistant:
+  name: Test bed
+  time_zone: UTC
+  unit_system: metric
+  country: NL
+api:
+config:
+frontend:
+history:
+logbook:

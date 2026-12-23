@@ -1,0 +1,241 @@
+# LedFx among real services, on a network without a way out. See README.md.
+#
+# Only "door" is on a normal network too, and only on 127.0.0.1 of this machine. Never give another
+# service "ports" or "network_mode: host": LedFx searches, broadcasts and drives whatever it finds.
+name: ledfx-testbed
+
+networks:
+  lan:
+    # Without a parent interface, and internal: it reaches neither this machine nor its network. Not a
+    # bridge, since Docker's rules for an internal bridge drop multicast between its own containers.
+    driver: macvlan
+    internal: true
+  outside: {}
+
+volumes:
+  # Only what is downloaded or installed. The services keep their data in memory, so each start is the same.
+  ledfx-env: {}
+  uv-cache: {}
+  music: {}
+
+services:
+  door:
+    image: nginx:1.31-alpine@sha256:25a0ee122bb000ec1286aa01f6dd34c8e01fb1a2c730e723398c513093cdc2c8
+    networks: [lan, outside]
+    ports:
+      - 127.0.0.1:18888:18888
+      - 127.0.0.1:18080:18080
+      - 127.0.0.1:18123:18123
+      - 127.0.0.1:19999:19999
+      - 127.0.0.1:18095:18095
+    # Docker asks this machine's DNS for a service that isn't running. With this, it says there is none.
+    dns_opt: ['ndots:1']
+    sysctls:
+      net.ipv4.ip_forward: 0
+    volumes:
+      - ./door/nginx.conf:/etc/nginx/nginx.conf:ro
+    cpus: 1
+    mem_limit: 128m
+
+  # Installs LedFx's packages, and never runs LedFx: this one can reach the internet.
+  ledfx-packages:
+    profiles: [packages]
+    build: ledfx
+    image: ledfx-testbed/ledfx
+    networks: [outside]
+    environment:
+      UV_PROJECT_ENVIRONMENT: /env
+      UV_CACHE_DIR: /cache
+      UV_LINK_MODE: copy
+    volumes:
+      - ${LEDFX_DIR:?a LedFx checkout}:/ledfx:ro
+      - ledfx-env:/env
+      - uv-cache:/cache
+    command: uv sync --frozen --no-install-project --project /ledfx
+    cpus: 4
+    mem_limit: 4g
+
+  # Makes the test music, once.
+  music:
+    profiles: [packages]
+    image: ghcr.io/music-assistant/server:2.11.0@sha256:2cb55dec1724650df3c265bae5a5d9af259a32122b749ec39adbd2a6fb2d43fb
+    network_mode: none
+    entrypoint: /make.sh
+    volumes:
+      - ./music/make.sh:/make.sh:ro
+      - music:/music
+    cpus: 1
+    mem_limit: 512m
+
+  ledfx:
+    build: ledfx
+    image: ledfx-testbed/ledfx
+    networks: [lan]
+    # start.sh adds the route for multicast, and starts LedFx without this right.
+    cap_add: [NET_ADMIN]
+    volumes:
+      - ${LEDFX_DIR:?a LedFx checkout}:/ledfx:ro
+      - ledfx-env:/env:ro
+      - ./ledfx:/testbed:ro
+      - music:/music:ro
+    tmpfs: [/home/ledfx]
+    environment:
+      # Every 30 seconds otherwise: a test would wait long for LedFx to notice what became of a WLED.
+      LEDFX_WLED_PROBE_PERIOD_S: 2
+    command: /testbed/start.sh
+    healthcheck:
+      test: python3 -c "import urllib.request as r; r.urlopen('http://127.0.0.1:8888/api/v2/system')"
+      interval: 2s
+      start_period: 60s
+    init: true
+    cpus: 4
+    mem_limit: 3g
+
+  wall:
+    build: { context: ., dockerfile: wall/Dockerfile } # with the lock file of all
+    image: ledfx-testbed/wall
+    networks: [lan]
+    # So that LedFx finds the WLED stand-in by name as well.
+    hostname: wled-wall
+    # Nanoleaf's port is among those that Linux gives to anyone who asks for some port, as Docker's own
+    # name service does in here. The wall wouldn't start then.
+    sysctls: { net.ipv4.ip_local_reserved_ports: '60222' }
+    user: node
+    volumes:
+      - ./wall:/srv/wall:ro
+    healthcheck:
+      test: wget -qO- http://127.0.0.1:8080/lights
+      interval: 2s
+      start_period: 20s
+    init: true
+    cpus: 2
+    mem_limit: 512m
+
+  lifx:
+    build: lifx
+    image: ledfx-testbed/lifx
+    networks: [lan]
+    healthcheck:
+      test: python -c "import urllib.request as r; r.urlopen('http://127.0.0.1:8080/api/devices')"
+      interval: 2s
+      start_period: 20s
+    init: true
+    cpus: 1
+    mem_limit: 256m
+
+  openrgb:
+    build: openrgb
+    image: ledfx-testbed/openrgb
+    networks: [lan]
+    healthcheck:
+      test: grep -q ':1A56 00000000:0000 0A' /proc/net/tcp # listens on 6742
+      interval: 2s
+      start_period: 20s
+    init: true
+    cpus: 1
+    mem_limit: 512m
+
+  # WLED's own firmware on an emulated ESP32. Only with "up wled": building it takes minutes.
+  wled:
+    profiles: [wled]
+    build: wled
+    image: ledfx-testbed/wled
+    networks:
+      lan:
+        aliases: [wled.local]
+    depends_on: [wall]
+    # start.sh hands this container's place on the network to the ESP32.
+    cap_add: [NET_ADMIN]
+    devices: [/dev/net/tun]
+    healthcheck:
+      test: test -s /var/lib/misc/dnsmasq.leases
+      interval: 2s
+      start_period: 90s
+    cpus: 2
+    mem_limit: 1g
+
+  mosquitto:
+    image: eclipse-mosquitto:2@sha256:fa12172a051310efe5bcb7a6a11b77bd5faacb82cbacd7742aa758bf024fd8e4
+    networks: [lan]
+    volumes:
+      - ./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+    tmpfs: [/mosquitto/data, /run/mosquitto]
+    # The account of setup/accounts.ts.
+    command: sh -c "mosquitto_passwd -c -b /run/mosquitto/passwords testbed only-in-here && chown -R mosquitto /run/mosquitto && exec mosquitto -c /mosquitto/config/mosquitto.conf"
+    healthcheck:
+      test: mosquitto_sub -u testbed -P only-in-here -t '$$SYS/broker/uptime' -C 1 -W 2
+      interval: 2s
+      start_period: 20s
+    cpus: 1
+    mem_limit: 128m
+
+  home-assistant:
+    image: ghcr.io/home-assistant/home-assistant:2026.12.3@sha256:fa89e5dd48140095bf5294949a4c8fdf5fd1bcf25bd2ef5b94638a68a140bbae
+    networks: [lan]
+    volumes:
+      - ./home-assistant/configuration.yaml:/config/configuration.yaml:ro
+    tmpfs: [/config]
+    healthcheck:
+      test: wget -qO- http://127.0.0.1:8123/api/onboarding
+      interval: 2s
+      start_period: 90s
+    cpus: 4
+    mem_limit: 2g
+
+  qlcplus:
+    build: qlcplus
+    image: ledfx-testbed/qlcplus
+    networks: [lan]
+    depends_on: [ledfx] # for its address
+    volumes:
+      - ./qlcplus/project.qxw:/project.qxw:ro
+    healthcheck:
+      test: curl -sf -o /dev/null http://127.0.0.1:9999/vc.json
+      interval: 2s
+      start_period: 30s
+    init: true # xvfb-run waits for ever without
+    cpus: 2
+    mem_limit: 1g
+
+  sendspin:
+    build: sendspin
+    image: ledfx-testbed/sendspin
+    networks: [lan]
+    cap_add: [NET_ADMIN]
+    volumes:
+      - music:/music:ro
+    healthcheck:
+      test: python3 -c "import socket; socket.create_connection(('127.0.0.1', 8927), 1)"
+      interval: 2s
+      start_period: 30s
+    init: true
+    cpus: 1
+    mem_limit: 512m
+
+  snapcast:
+    build: snapcast
+    image: ledfx-testbed/snapcast
+    networks: [lan]
+    volumes:
+      - music:/music:ro
+    healthcheck:
+      # 06A8 is 1704, where its clients connect. In state 0A it listens.
+      test: grep -q ":06A8 .* 0A " /proc/net/tcp6
+      interval: 2s
+      start_period: 30s
+    init: true
+    cpus: 1
+    mem_limit: 256m
+
+  music-assistant:
+    image: ghcr.io/music-assistant/server:2.11.0@sha256:2cb55dec1724650df3c265bae5a5d9af259a32122b749ec39adbd2a6fb2d43fb
+    networks: [lan]
+    volumes:
+      - music:/media/testbed:ro
+    tmpfs: [/data]
+    healthcheck:
+      test: python3 -c "import urllib.request as r; r.urlopen('http://127.0.0.1:8095/info')"
+      interval: 3s
+      start_period: 90s
+    cpus: 4
+    mem_limit: 2g

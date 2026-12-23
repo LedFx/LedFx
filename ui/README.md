@@ -60,4 +60,6 @@ treatment, its schema has to say so.
 `npm run build` writes `ledfx/web/`, in the folder above. Start LedFx again, and it serves that. To serve it from a LedFx in another folder, set `LEDFX_WEB_PAGE` to the
 path of this one's `ledfx/web`.
 
+To try it with real services, such as Home Assistant, QLC+ and WLED: see the [test bed](../testbed/README.md).
+
 The design is in [docs/design.md](docs/design.md).

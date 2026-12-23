@@ -222,7 +222,7 @@ on serving it.
 Its old links lead here (`router.svelte.ts`), or to `classic/` for what only it has (`classic.ts`). A Spotify login begins and ends there.
 
 **The source lives in LedFx, in `ui/`.** An API change and its UI change are then one pull request, and LedFx's CI runs the checks of this folder (the job "Web UI"). Two repositories need a UI release, a
-bundling PR and a backend PR, in that order.
+bundling PR and a backend PR, in that order. The [test bed](../../testbed/README.md) is beside it in `testbed/`, not in here: most of it tests LedFx.
 
 ## 10. Quality
 
