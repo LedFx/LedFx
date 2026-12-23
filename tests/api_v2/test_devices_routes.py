@@ -18,10 +18,11 @@ from ledfx.configuration.models import DeviceEntry
 from ledfx.devices import Device, DeviceManager, MatrixShape, NetworkedDevice
 from ledfx.devices.addresses import LOOKUP_TIMEOUT_S
 from ledfx.devices.dummy import DummyDevice
+from ledfx.devices.wled import WLEDDevice
 from ledfx.errors import SafeMode
 from ledfx.ids import IdKind, is_id
 from ledfx.messages import BadValue, Message
-from ledfx.utils import WLED
+from ledfx.utils import WLED, WLEDNoAnswer
 from tests.api_v2.live_client import greeted
 from tests.api_v2.virtuals_client import (
     Client,
@@ -34,6 +35,7 @@ from tests.test_utilities.device_core import (
     STRIP_ADDRESS,
     core_on_a_fake_network,
 )
+from tests.test_utilities.device_output import settle
 from tests.test_utilities.fake_nanoleaf import running_nanoleaf
 from tests.test_utilities.virtuals_core import enter_safe_mode
 
@@ -170,6 +172,7 @@ class DeviceJson(TypedDict):
     hub_id: str | None
     config: NotRequired[dict[str, object]]
     online: NotRequired[bool]
+    contact: NotRequired[str]
     trouble: NotRequired[TroubleJson | None]
     address: NotRequired[str | None]
     pixel_count: NotRequired[int]
@@ -236,6 +239,7 @@ async def test_a_device(v2_client: Client) -> None:
         "type": "dummy",
         "available": True,
         "online": True,
+        "contact": "unknown",
         "trouble": None,
         "address": None,
         "pixel_count": 10,
@@ -466,6 +470,23 @@ async def test_add_answers_with_the_device_and_its_virtual(v2_client: Client) ->
 async def test_a_wled_needs_its_address_only(v2_client: Client) -> None:
     kitchen = await add(v2_client, "wled", ip_address="wled.test")
     assert (kitchen["name"], kitchen["address"]) == ("Kitchen", "wled.test")
+
+
+async def test_an_unused_device_says_whether_it_answered(
+    v2_client: Client, v2_ledfx: MagicMock
+) -> None:
+    """online stays as it was: nothing is wrong while nobody uses it."""
+    kitchen = await add(v2_client, "wled", ip_address="wled.test")
+    assert (kitchen["online"], kitchen["contact"]) == (True, "answered")
+    device: WLEDDevice = v2_ledfx.devices.get_or_raise(kitchen["id"])
+    assert not device.is_being_added
+    device.deactivate()
+    await settle(device)
+    device._prepare_again()
+    with patch.object(WLED, "get_config", AsyncMock(side_effect=WLEDNoAnswer("off"))):
+        await device.async_initialize()  # as when LedFx starts
+    kitchen = await get(v2_client, kitchen["id"])
+    assert (kitchen["online"], kitchen["contact"]) == (True, "no_answer")
 
 
 @pytest.mark.parametrize(

@@ -364,10 +364,11 @@ class Govee(NetworkedDevice[GoveeOutput]):
                 _LOGGER.info("Fetching govee %s device info...", self.name)
                 # TODO(track A): a blocking receive, in the executor until
                 # Govee's I/O moves to asyncio.
-                async with udp.turn:
-                    reply = await self._run_blocking(output.status_reply)
-                if reply is None:
-                    raise OutputNotReady("did not answer the status enquiry")
+                with self._asking(destination, no_answer=(OSError, OutputNotReady)):
+                    async with udp.turn:
+                        reply = await self._run_blocking(output.status_reply)
+                    if reply is None:
+                        raise OutputNotReady("did not answer the status enquiry")
                 _LOGGER.info("%s status: %s", self.name, reply)
             await asyncio.sleep(ACTIVATION_DELAY_S)
             with self.device_lock:

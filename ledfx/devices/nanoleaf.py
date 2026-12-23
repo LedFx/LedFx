@@ -2,7 +2,7 @@ import asyncio
 import logging
 import threading
 from collections.abc import Generator
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass
 from ipaddress import IPv4Address
 from typing import Annotated, Literal, NotRequired, TypeVar
@@ -41,6 +41,9 @@ REQUEST_TIMEOUT_S = 5.0
 # The shorter timeout of the requests made to start or feed the stream (a
 # frame, the switch to streaming) and of the LED count lookup.
 SHORT_REQUEST_TIMEOUT_S = 2.0
+# What a request to the panel raises when none answers: also when something else
+# does.
+NO_NANOLEAF_ANSWERED = (aiohttp.ClientError, TimeoutError, OddReply)
 # The HTTP statuses of a refused frame that the next frame will get too: a
 # bad request, a revoked token, an unknown URL. So does any redirect, as
 # none is followed.
@@ -68,6 +71,10 @@ LAYOUT_NOT_USABLE = Message(
     "nanoleaf_layout_not_usable",
     "LedFx can't use the panel layout that the Nanoleaf reports.",
 )
+
+
+class ServerErrorReply(OddReply):
+    """An HTTP 5xx: what is there runs, but can't answer now."""
 
 
 class TokenReply(TypedDict):
@@ -555,7 +562,8 @@ class NanoleafDevice(NetworkedDevice[NanoleafOutput]):
             )
             return output
         try:
-            reply = await put_udp_command(session, url, version)
+            with self._asking(destination, no_answer=NO_NANOLEAF_ANSWERED):
+                reply = await put_udp_command(session, url, version)
         except (aiohttp.ClientError, TimeoutError) as error:
             raise OutputNotReady(
                 f"Nanoleaf did not answer the streaming command: {error!r}"
@@ -666,8 +674,16 @@ class NanoleafDevice(NetworkedDevice[NanoleafOutput]):
     def _failure_to_fetch(self, what: str) -> Generator[None, None, None]:
         """Around a request to the panel: a ValueError naming what if the panel
         does not answer in time, or its answer is broken."""
+        destination = self.destination
+        asking = (
+            nullcontext()
+            if destination is None
+            else self._asking(
+                destination, no_answer=NO_NANOLEAF_ANSWERED, answered=ServerErrorReply
+            )
+        )
         try:
-            with errors_without_the_url():
+            with asking, errors_without_the_url():
                 yield
         except (aiohttp.ClientError, TimeoutError) as e:
             raise ValueError(
@@ -701,7 +717,7 @@ class NanoleafDevice(NetworkedDevice[NanoleafOutput]):
             bad_answer = error
         except ValueError:  # not JSON
             bad_answer = None
-        raise OddReply(
+        raise (ServerErrorReply if response.status >= 500 else OddReply)(
             f"{self.name}: something answered, but not like a Nanoleaf "
             f"(HTTP {response.status}). Check its IP address and port",
             told=NOT_A_NANOLEAF(address=self.config.ip_address),

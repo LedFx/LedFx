@@ -55,6 +55,10 @@ class NoAnswer(TwinklyError):
     """The light did not answer in time, or is busy or still starting."""
 
 
+class LightBusy(NoAnswer):
+    """The light answered that it can't now (HTTP 5xx)."""
+
+
 class RequestRefused(TwinklyError):
     """The light answered that it does not do this: with an HTTP status, or
     with a code of its own in a reply that has the status 200."""
@@ -273,7 +277,7 @@ class TwinklyClient:
         except (aiohttp.ClientError, TimeoutError) as error:
             raise NoAnswer(f"no answer to {path} ({type(error).__name__})") from None
         if status >= 500:
-            raise NoAnswer(f"HTTP {status} to {path}")
+            raise LightBusy(f"HTTP {status} to {path}")
         if status != 200:
             raise RequestRefused(f"HTTP {status} to {path}", status=status)
         try:

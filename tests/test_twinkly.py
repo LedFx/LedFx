@@ -388,6 +388,7 @@ async def test_a_light_that_does_not_say_how_bright_it_is(
     light.refuses_with = {"led/out/brightness": status}
     async with running(lamp()) as device:
         assert reason_offline(device).rstrip(".") == reason.rstrip(".")
+        assert device.contact == "answered"
 
 
 async def test_a_light_that_gives_no_mode_says_so(light: FakeTwinkly) -> None:

@@ -115,7 +115,7 @@ from ledfx.names import (
     stored_name_and_id,
 )
 from ledfx.preview import PreviewKind
-from ledfx.trouble import NO_ANSWER, Trouble
+from ledfx.trouble import NO_ANSWER, Contact, Trouble
 from ledfx.utils import (
     AVAILABLE_FPS,
     WLED,
@@ -379,6 +379,8 @@ class Device(BaseRegistry, Generic[OutputT]):
         # When the sender last logged a send that failed with a bug.
         self._send_error_logged_at = float("-inf")
         self._deleted = False  # see mark_deleted
+        # Nobody knows it yet, and nobody will if adding it fails.
+        self.is_being_added = False
         # Whether _prepare succeeded, so _connect may run.
         # Advanced by _prepare_again: what _prepare found out is out of
         # date (a new address).
@@ -1262,6 +1264,12 @@ class Device(BaseRegistry, Generic[OutputT]):
         being sent."""
         return self._supervisor.trouble
 
+    @property
+    def contact(self) -> Contact:
+        """Whether the device answered when LedFx last asked it something.
+        By default LedFx asks nothing, and can't know."""
+        return "unknown"
+
     @cached_property
     def virtuals(self):
         return [segment[0] for segment in self._segments]
@@ -1432,9 +1440,70 @@ class AddressLookupDevice(Device[OutputT]):
         # next open to connect to without looking it up again. Guarded by
         # device_lock.
         self._refreshed_destination: IPv4Address | None = None
+        # What came of the last question (_asking), and the address that it
+        # went to: another one may be another device. Always written as a
+        # whole, so that it is read without device_lock: a frame that waits for
+        # the device holds that.
+        self._last_contact: tuple[IPv4Address, Contact] | None = None
 
     async def async_initialize(self):
         await self.resolve_address()
+
+    @property
+    @override
+    def contact(self) -> Contact:
+        last_contact = self._last_contact
+        if last_contact is None:
+            return "unknown"
+        asked_at, contact = last_contact
+        return contact if asked_at == self._destination else "unknown"
+
+    def _note_contact(self, asked_at: IPv4Address, contact: Contact) -> None:
+        """What came of a question to the device at this address. Loop only."""
+        if asked_at != self._destination:
+            return  # it has another address by now
+        before = self.contact
+        self._last_contact = (asked_at, contact)
+        self._tell_new_contact(before)
+
+    def _is_now_at(self, destination: IPv4Address) -> None:
+        """Take on what the address resolved to. What another address answered
+        no longer counts. The caller holds device_lock. Loop only."""
+        before = self.contact
+        self._destination = destination
+        self._tell_new_contact(before)
+
+    def _tell_new_contact(self, before: Contact) -> None:
+        """Only v2 shows contact, so only v2's clients hear of a change."""
+        if self.contact != before and not (self._deleted or self.is_being_added):
+            self._context.events.fire_event(
+                ResourceChangedEvent(Resource.DEVICE, self.id)
+            )
+
+    @contextmanager
+    def _asking(
+        self,
+        destination: IPv4Address,
+        *,
+        no_answer: type[Exception] | tuple[type[Exception], ...],
+        answered: type[Exception] | tuple[type[Exception], ...] = (),
+    ) -> Generator[None, None, None]:
+        """Around one question to the device at destination, and nothing else:
+        notes whether it answered. no_answer is what the question raises when
+        the device does not, but for the kinds of it in answered. Any other error
+        is about its answer. Loop only."""
+        try:
+            yield
+        except answered:
+            self._note_contact(destination, "answered")
+            raise
+        except no_answer:
+            self._note_contact(destination, "no_answer")
+            raise
+        except Exception:
+            self._note_contact(destination, "answered")
+            raise
+        self._note_contact(destination, "answered")
 
     def _address(self) -> Host | None:
         """The address to look up, or None if the output needs none. Called
@@ -1463,6 +1532,9 @@ class AddressLookupDevice(Device[OutputT]):
                 if self._address() == old_address:
                     # Rejected, or no change of address.
                     self._destination = old_destination
+            if "port" in changed:
+                # Nobody was asked at the new one.
+                self._last_contact = None
             if self._address() != old_address:
                 # The new address may be another device.
                 self._refreshed_destination = None
@@ -1534,7 +1606,7 @@ class AddressLookupDevice(Device[OutputT]):
         """Act on what a refresh found. The caller holds device_lock."""
         _LOGGER.info("Device %s: Resolved destination to %s", self.name, destination)
         if destination != self._destination:
-            self._destination = destination
+            self._is_now_at(destination)
             # An output open, or opening, to the old address reopens to
             # this one, without looking it up again.
             self._refreshed_destination = destination
@@ -1572,7 +1644,7 @@ class AddressLookupDevice(Device[OutputT]):
                 if destination != self._destination:
                     # The same host at a new address may be another device.
                     self._prepare_again()
-                self._destination = destination
+                self._is_now_at(destination)
         if self._is_anothers_light(destination):
             raise OutputNotReady(
                 "the light of another device has its address",
@@ -2506,6 +2578,7 @@ class DeviceManager(RegistryLoader[Device]):
         taken_ids = [known.id for known in self._known_devices()]
         device.identify(new_id(IdKind.DEVICE, taken_ids), device_type)
         self._being_added[device.id] = _DeviceBeingAdded(device, resolved_dest)
+        device.is_being_added = True
         if self._lights_let_go:
             device.let_go()
         if self._lights_off:
@@ -2521,6 +2594,7 @@ class DeviceManager(RegistryLoader[Device]):
                 await device.async_initialize()
             sub_virtuals = await device.find_sub_virtuals()
             self._store_new_device(device, wled_matrix, sub_virtuals, hub)
+            device.is_being_added = False
         except BaseException:
             start_on_loop(self._ledfx.loop, shut_down(device))
             raise

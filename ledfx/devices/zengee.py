@@ -126,9 +126,18 @@ class ZenggeDevice(NetworkedDevice[ZenggeOutput]):
     ) -> ZenggeOutput:
         """Connect to the bulb in the executor. Break-before-make: the
         supervisor turns the old connection's bulb off first."""
-        return await self._run_blocking(
-            connect_to_bulb, str(destination), discard=ZenggeOutput.close
+        try:
+            output = await self._run_blocking(
+                connect_to_bulb, str(destination), discard=ZenggeOutput.close
+            )
+        except OutputNotReady:
+            self._note_contact(destination, "no_answer")
+            raise
+        # One that is reached but doesn't tell its state takes frames all the same.
+        self._note_contact(
+            destination, "answered" if output.bulb.available else "no_answer"
         )
+        return output
 
     @override
     async def _disconnect(self, output: ZenggeOutput) -> None:

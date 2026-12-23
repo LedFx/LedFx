@@ -27,7 +27,11 @@ from lifx import Device as LifxApiDevice
 from lifx.animation import FrameBuffer
 from lifx.const import LIFX_UDP_PORT
 from lifx.devices.base import DeviceState
-from lifx.exceptions import LifxNetworkError, LifxTimeoutError
+from lifx.exceptions import (
+    LifxConnectionError,
+    LifxNetworkError,
+    LifxTimeoutError,
+)
 from lifx.products import MirrorComponentLayout
 from lifx.protocol import packets
 from numpy.typing import NDArray
@@ -194,6 +198,20 @@ def identify(device: LifxApiDevice[DeviceState]) -> tuple[str, str]:
     if isinstance(device, (Light, HevLight, InfraredLight)):
         return "light", "LIFX Light"
     return LIFX_TYPE_MAP.get(type(device).__name__, "light"), "LIFX"
+
+
+class NoLifxThere(OutputNotReady):
+    """No LIFX device was found at the address."""
+
+
+# What a question to a LIFX device raises when it does not answer.
+NO_LIFX_ANSWERED = (
+    NoLifxThere,
+    LifxTimeoutError,
+    LifxConnectionError,
+    LifxNetworkError,
+    OSError,
+)
 
 
 class NoTilesYet(LifxError):
@@ -566,9 +584,12 @@ class LifxDevice(NetworkedDevice[LifxOutput]):
         """Detect what the device is, and store it, unless the config
         changed meanwhile."""
         try:
-            detection = await detect_lifx_device(
-                str(destination), self._port, self.name
-            )
+            with self._asking(destination, no_answer=NO_LIFX_ANSWERED):
+                detection = await detect_lifx_device(
+                    str(destination), self._port, self.name
+                )
+                if detection is None:
+                    raise NoLifxThere(f"no LIFX device answered at {destination}")
         except NoTilesYet as error:
             raise OutputNotReady(
                 str(error),
@@ -579,8 +600,6 @@ class LifxDevice(NetworkedDevice[LifxOutput]):
             ) from error
         except LifxError as error:
             raise OutputNotReady(str(error)) from error
-        if detection is None:
-            raise OutputNotReady(f"no LIFX device answered at {destination}")
         with self.device_lock:
             if not preparation.is_current():
                 raise OutputNotReady("the config changed while detecting")
@@ -754,7 +773,7 @@ class LifxDevice(NetworkedDevice[LifxOutput]):
         )
         try:
             if detection.lifx_type == "light":
-                output = await self._open_light(device)
+                output = await self._open_light(device, destination)
             else:
                 output = await self._open_stream(device, destination, pixel_count)
         except BaseException:
@@ -764,13 +783,16 @@ class LifxDevice(NetworkedDevice[LifxOutput]):
             self._report_matrix_rows()
         return output
 
-    async def _open_light(self, device: Light) -> LifxLightOutput:
+    async def _open_light(
+        self, device: Light, destination: IPv4Address
+    ) -> LifxLightOutput:
         """Power a single bulb on. It not answering is expected: no
         traceback."""
         try:
-            await device.ensure_capabilities()
-            _LOGGER.info("LIFX %s: Configured as single bulb", self.name)
-            await device.set_power(True)
+            with self._asking(destination, no_answer=NO_LIFX_ANSWERED):
+                await device.ensure_capabilities()
+                _LOGGER.info("LIFX %s: Configured as single bulb", self.name)
+                await device.set_power(True)
         except (LifxError, OSError) as error:
             raise OutputNotReady(f"Connection failed: {error}") from error
         return LifxLightOutput(
@@ -784,16 +806,18 @@ class LifxDevice(NetworkedDevice[LifxOutput]):
         that does not answer is expected (no traceback); another failure keeps
         its traceback."""
         try:
-            if isinstance(device, CeilingLight):
-                # Usually done by entering CeilingLight as an async context
-                # manager; built directly for speed, its state is read here,
-                # before set_power.
-                await device.refresh_state()
-            # For a Mirror this initialises the state, whose version gives
-            # its component layout.
-            await device.set_power(True)
+            with self._asking(destination, no_answer=NO_LIFX_ANSWERED):
+                if isinstance(device, CeilingLight):
+                    # Usually done by entering CeilingLight as an async context
+                    # manager; built directly for speed, its state is read here,
+                    # before set_power.
+                    await device.refresh_state()
+                # For a Mirror this initialises the state, whose version gives
+                # its component layout.
+                await device.set_power(True)
             try:
-                sender = await self._make_sender(device, destination, pixel_count)
+                with self._asking(destination, no_answer=NO_LIFX_ANSWERED):
+                    sender = await self._make_sender(device, destination, pixel_count)
             except BaseException:
                 # No output is published, so _disconnect won't do it.
                 await self._power_off(device)

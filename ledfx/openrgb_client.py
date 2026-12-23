@@ -160,6 +160,10 @@ class _Connection(NetworkClient):
             ) from error
 
 
+class TooManyDevices(ConnectionError):
+    """The server answered with more devices than LedFx reads."""
+
+
 class EndingOpenRGBClient(OpenRGBClient):
     """Connects to the server at address and lists its devices, with None in
     the place of one whose description can't be read. Blocking, for
@@ -200,5 +204,5 @@ class EndingOpenRGBClient(OpenRGBClient):
         if type == PacketType.REQUEST_CONTROLLER_COUNT:
             assert isinstance(data, int)
             if data > MAX_DEVICES:
-                raise ConnectionError(f"the OpenRGB server claims {data} devices")
+                raise TooManyDevices(f"the OpenRGB server claims {data} devices")
         super()._callback(device, type, data)

@@ -26,7 +26,7 @@ from ledfx.devices.output_supervisor import (
 )
 from ledfx.finders import OPENRGB_FINDER
 from ledfx.messages import Message
-from ledfx.openrgb_client import EndingOpenRGBClient
+from ledfx.openrgb_client import EndingOpenRGBClient, TooManyDevices
 from ledfx.openrgb_identity import CHOSEN_BY_NUMBER, Identified, Wanted, identify
 
 _LOGGER = logging.getLogger(__name__)
@@ -45,6 +45,10 @@ def send_out(sock: socket.socket, data: NDArray[np.generic], device_id: int) -> 
     packet = encode_openrgb(data, device_id)
     # TCP may accept only part of a large frame in one send().
     sock.sendall(packet)
+
+
+class ServerNotReached(OutputNotReady):
+    """No OpenRGB server answers."""
 
 
 class OpenRGBOutput:
@@ -97,7 +101,8 @@ def connect_to_server(
     try:
         client = EndingOpenRGBClient(destination, port, client_name, PROTOCOL_VERSION)
     except OSError as error:
-        raise OutputNotReady(
+        answered = isinstance(error, TooManyDevices)
+        raise (OutputNotReady if answered else ServerNotReached)(
             f"OpenRGB server {destination}:{port} not reachable. "
             f"Is OpenRGB server running? {error}"
         ) from error
@@ -340,15 +345,17 @@ class OpenRGB(NetworkedDevice[OpenRGBOutput]):
         """What the server says of the device, or None when it doesn't: the
         device is then added with the LED count it was given."""
         try:
-            if self.destination is None:
+            destination = self.destination
+            if destination is None:
                 raise OutputNotReady("its address could not be looked up")
-            return await self._run_blocking(
-                read_layout,
-                str(self.destination),
-                self.config.port,
-                self.name,
-                self.wanted(),
-            )
+            with self._asking(destination, no_answer=ServerNotReached):
+                return await self._run_blocking(
+                    read_layout,
+                    str(destination),
+                    self.config.port,
+                    self.name,
+                    self.wanted(),
+                )
         except OutputError as reason:
             _LOGGER.warning(
                 "Device %s: its LED count and zones were not read, so it has %s "
@@ -370,14 +377,15 @@ class OpenRGB(NetworkedDevice[OpenRGBOutput]):
         with self.device_lock:
             port = self.config.port
             wanted = self.wanted()
-        output = await self._run_blocking(
-            connect_to_server,
-            str(destination),
-            port,
-            self.name,
-            wanted,
-            discard=OpenRGBOutput.close,
-        )
+        with self._asking(destination, no_answer=ServerNotReached):
+            output = await self._run_blocking(
+                connect_to_server,
+                str(destination),
+                port,
+                self.name,
+                wanted,
+                discard=OpenRGBOutput.close,
+            )
         with self.device_lock:
             if attempt.is_current():
                 # A new number makes this attempt stale: the next one starts at once.
