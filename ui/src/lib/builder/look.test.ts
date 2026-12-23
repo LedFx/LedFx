@@ -268,6 +268,17 @@ test('of one that follows the value at loud is opened, and both ends are closed'
 	expect(closeDial(ends, width).dials).toEqual([]);
 });
 
+test('one that is opened again is the one that was saved', () => {
+	const saved = labelDial(openDial(look, width), width, 'Size');
+	const closed = closeDial(saved, width);
+	expect(openDial(closed, width, saved).dials).toEqual(saved.dials);
+	// Of a follow, a light sets another thing.
+	const following = openDial(follow(closed, width, 'bass', 0, 1), width, saved);
+	expect(following.dials[0]!.id).not.toBe(saved.dials[0]!.id);
+	const taken = { ...closed, dials: [{ ...saved.dials[0]!, node: night.key }] };
+	expect(new Set(openDial(taken, width, saved).dials.map(({ id }) => id)).size).toBe(2);
+});
+
 test('a gradient takes the colours of an album when no other does', () => {
 	const colours = { key: waves.key, part: 'params', name: 'gradient' } as const;
 	const others = { ...colours, key: night.key };

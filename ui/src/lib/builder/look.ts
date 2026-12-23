@@ -374,18 +374,25 @@ export const labelOfDial = (look: Look, place: Place) => dialsOf(look, place)[0]
 
 /**
  * Lets every light that runs the effect have a value of its own there. Of a follow it is the one at
- * loud.
+ * loud. One that was closed since the look was saved comes back as it was, as lights keep their values by
+ * its id.
  */
-export function openDial(look: Look, place: Place): Look {
+export function openDial(look: Look, place: Place, saved?: Look): Look {
 	const layer = layerOf(look, place.key);
 	const node = layer && nodeFor(layer, place);
 	if (!node || hasDial(look, place)) return look;
 	const value = paramAt(layer, node, place.name);
+	const follows = value !== undefined && isFollow(value);
+	const before = (saved ? dialsOf(saved, place) : []).filter(
+		(dial) => !!dial.end === follows && !look.dials.some(({ id }) => id === dial.id)
+	);
+	if (before.length > 0)
+		return { ...look, dials: [...look.dials, ...before.map((dial) => ({ ...dial, node }))] };
 	const dial: Dial = {
 		id: `dial_${newKey()}`,
 		node,
 		param: place.name,
-		...(value !== undefined && isFollow(value) && { end: 'to' })
+		...(follows && { end: 'to' })
 	};
 	return { ...look, dials: [...look.dials, dial] };
 }

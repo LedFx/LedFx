@@ -51,7 +51,7 @@
 		let now = items
 			.filter((each) => !isIn(each))
 			.reduce((l, { place }) => looks.closeDial(l, place), look);
-		now = chosen.reduce((l, { place }) => looks.openDial(l, place), now);
+		now = chosen.reduce((l, { place }) => looks.openDial(l, place, saved), now);
 		const shown = chosen.map(({ place, name }) => looks.labelOfDial(now, place) ?? name);
 		for (const { place, field, layer, name } of chosen) {
 			// Two of one name can't be told apart on a light.
