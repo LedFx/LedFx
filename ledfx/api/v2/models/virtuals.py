@@ -6,8 +6,8 @@ request bounds, so a stored value that breaks a v2 bound is shown as it is
 (and still passes response validation) instead of failing the request.
 """
 
-from collections.abc import Mapping
-from typing import TYPE_CHECKING, Annotated, Self
+from collections.abc import Mapping, Sequence
+from typing import TYPE_CHECKING, Annotated, Literal, Self
 
 from annotated_types import Ge, Le
 from pydantic import (
@@ -47,6 +47,7 @@ from ledfx.ids import IdKind
 if TYPE_CHECKING:
     from ledfx.drafts import Draft
     from ledfx.effects import EffectRegistry
+    from ledfx.virtuals import OffBecause
     from ledfx.virtuals import Virtual as VirtualObject
 
 _CLOSED = ConfigDict(extra="forbid", frozen=True)
@@ -274,6 +275,32 @@ class VirtualUpdateView(BaseModel):
     dmx_paused: bool
 
 
+class SwitchedOff(BaseModel):
+    """A light that LedFx switched off, as another one took its place. It keeps
+    its effect: active true switches it on again, and the other one off."""
+
+    model_config = _CLOSED
+
+    virtual_id: str
+    by_virtual_id: str = Field(description="The light that took its place")
+    reason: Literal["same_leds", "same_device"] = Field(
+        description="same_leds: they share LEDs. same_device: a device shows "
+        "either its own light or those that others put on it"
+    )
+
+    @classmethod
+    def of(cls, because: "OffBecause") -> Self:
+        return cls(
+            virtual_id=because.virtual_id,
+            by_virtual_id=because.by_virtual_id,
+            reason=because.reason,
+        )
+
+    @classmethod
+    def each(cls, switched_off: "Sequence[OffBecause]") -> list[Self]:
+        return [cls.of(because) for because in switched_off]
+
+
 def current_effect(
     virtual: "VirtualObject", effects: "EffectRegistry"
 ) -> BaseModel | None:
@@ -336,6 +363,10 @@ class Virtual(BaseModel):
         "gaps; a pixel that two segments share counts once"
     )
     active: bool
+    off_because: SwitchedOff | None = Field(
+        description="Why it is off, if LedFx switched it off for another light. Null "
+        "while it is on, and when somebody switched it off"
+    )
     streaming: bool
     last_effect_type: str | None
     effect: EffectState | UnknownPlugin | None
@@ -382,6 +413,9 @@ class Virtual(BaseModel):
             pixel_count=virtual.pixel_count,
             led_count=virtual.led_count,
             active=virtual.active,
+            off_because=(
+                SwitchedOff.of(virtual.off_because) if virtual.off_because else None
+            ),
             streaming=virtual.streaming,
             last_effect_type=entry.last_effect if entry is not None else None,
             effect=current_effect(virtual, effects),
@@ -392,6 +426,40 @@ class Virtual(BaseModel):
             if draft is not None
             else None,
             dmx_paused=virtual.is_dmx_paused(),
+        )
+
+
+class VirtualUpdated(Virtual):
+    """A virtual after a change, and the lights that LedFx switched off for it."""
+
+    switched_off: list[SwitchedOff]
+
+    @classmethod
+    def after(cls, shown: Virtual, switched_off: "Sequence[OffBecause]") -> Self:
+        return cls.model_construct(
+            **dict(shown), switched_off=SwitchedOff.each(switched_off)
+        )
+
+
+class EffectStarted(BaseModel):
+    """The effect that a virtual runs now, and the lights that LedFx switched off
+    for it."""
+
+    model_config = _LAZY
+
+    effect: EffectState | UnknownPlugin
+    switched_off: list[SwitchedOff]
+
+    @classmethod
+    def on(
+        cls,
+        virtual: "VirtualObject",
+        effects: "EffectRegistry",
+        switched_off: "Sequence[OffBecause]",
+    ) -> Self:
+        return cls.model_construct(
+            effect=shown_effect(virtual, effects),
+            switched_off=SwitchedOff.each(switched_off),
         )
 
 
@@ -497,6 +565,7 @@ class SetEffectAllCounts(BaseModel):
     applied: int
     blocked: int
     failed: int
+    switched_off: list[SwitchedOff]
 
 
 class Oneshot(BaseModel):
@@ -576,3 +645,4 @@ class CopyEffectResult(BaseModel):
     model_config = _CLOSED
 
     not_set: list[VirtualNotSet]
+    switched_off: list[SwitchedOff]

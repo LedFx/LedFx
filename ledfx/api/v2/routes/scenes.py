@@ -18,7 +18,7 @@ from ledfx.api.v2.models.scenes import (
     SceneUpdateView,
     stored_entries,
 )
-from ledfx.api.v2.models.virtuals import VirtualNotSet
+from ledfx.api.v2.models.virtuals import SwitchedOff, VirtualNotSet
 from ledfx.configuration.models import Scene as StoredScene
 from ledfx.configuration.models import replace_model
 from ledfx.errors import NotFound, ensure_writable
@@ -172,10 +172,15 @@ async def activate_scene(scene_id: SceneIdParam, ledfx: LedFxDep) -> SceneActiva
     """Give the scene's virtuals what it has for them.
 
     Answers the virtuals it could not set, and why: one that is gone, say, or
-    whose effect type is. The others are set.
+    whose effect type is. The others are set. switched_off has the lights that
+    LedFx switched off for them, but none that the scene stops itself.
     """
-    not_set = ledfx.scenes.start(scene_id)
-    return SceneActivation(not_set=VirtualNotSet.each(not_set))
+    with ledfx.virtuals.noting_switched_off() as switched_off:
+        not_set = ledfx.scenes.start(scene_id)
+    return SceneActivation(
+        not_set=VirtualNotSet.each(not_set),
+        switched_off=SwitchedOff.each(switched_off),
+    )
 
 
 @router.post("/scenes/{scene_id}/deactivate", status=204)

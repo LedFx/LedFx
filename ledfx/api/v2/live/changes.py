@@ -23,7 +23,8 @@ class SubscribeChanges(ClientMessage):
     is, a preset (by its effect type) when a light begins or ceases to show it,
     and a device when its virtual_ids or active_virtual_ids change. These come up to a
     quarter of a second later. What a scene or a virtual shows of a preset
-    follows that preset, and has no notice of its own.
+    follows that preset, and has no notice of its own. A virtual that LedFx switched
+    off for another one says so itself, in off_because.
     """
 
     type: Literal["subscribe_changes"]

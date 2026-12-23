@@ -9,6 +9,7 @@ from ledfx.api.v2.models.playlists import (
     PlaylistTiming,
     PlaylistTimingPut,
 )
+from ledfx.api.v2.models.virtuals import SwitchedOff
 from ledfx.playlists import PlayerState
 
 _CLOSED = ConfigDict(extra="forbid", frozen=True)
@@ -56,6 +57,9 @@ class PlaylistPlayer(BaseModel):
     remaining_ms: int | None = Field(
         description="What is left of duration_ms. It stands still while paused"
     )
+    switched_off: list[SwitchedOff] = Field(
+        description="The lights that LedFx switched off for that scene, when it began"
+    )
 
     @classmethod
     def of(cls, player: PlayerState | None) -> Self:
@@ -70,6 +74,7 @@ class PlaylistPlayer(BaseModel):
                 scene_id=None,
                 duration_ms=None,
                 remaining_ms=None,
+                switched_off=[],
             )
         return cls.model_construct(
             playlist_id=player.playlist_id,
@@ -81,4 +86,5 @@ class PlaylistPlayer(BaseModel):
             scene_id=player.scene_id,
             duration_ms=player.duration_ms,
             remaining_ms=player.remaining_ms,
+            switched_off=SwitchedOff.each(player.switched_off),
         )

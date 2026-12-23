@@ -15,7 +15,7 @@ import time
 from collections.abc import Callable
 from contextlib import nullcontext
 from dataclasses import dataclass
-from typing import TypedDict
+from typing import TYPE_CHECKING, TypedDict
 
 from pydantic import ValidationError
 
@@ -42,6 +42,9 @@ from ledfx.ids import IdKind, new_id
 from ledfx.loop_thread import assert_loop_thread
 from ledfx.names import NAME_IN_BODY, ensure_unique_name, name_and_id
 from ledfx.playlist_order import order_after_change
+
+if TYPE_CHECKING:
+    from ledfx.virtuals import OffBecause
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -76,6 +79,8 @@ class PlayerState:
     # Of the item that is up; None until its scene begins.
     duration_ms: int | None
     remaining_ms: int | None
+    # What went off for that scene when it began.
+    switched_off: list[OffBecause]
 
     @property
     def scene_id(self) -> str:
@@ -129,6 +134,8 @@ class PlaylistManager:
         # runtime-resolved items list (for dynamic "all scenes" playlists with empty items)
         self._runtime_items: list | None = None
         self._skip_scene_on_resume = False
+        # what went off for the current scene when it began
+        self._switched_off: list[OffBecause] = []
         # the running playlist as it was stored when the run last followed it
         self._playing: Playlist | None = None
 
@@ -575,8 +582,13 @@ class PlaylistManager:
             if self._skip_scene_on_resume:
                 self._skip_scene_on_resume = False
             elif hasattr(self._core, "scenes"):
-                with automated():
+                self._switched_off = []
+                with (
+                    automated(),
+                    self._core.virtuals.noting_switched_off() as switched_off,
+                ):
                     self._core.scenes.activate(scene_id, save_config_after=False)
+                self._switched_off = switched_off
         except SafeMode:
             _LOGGER.debug(
                 "Playlist scene %s skipped: safe mode",
@@ -875,6 +887,7 @@ class PlaylistManager:
         self._runtime_items = None
         self._playing = None
         self._skip_scene_on_resume = False
+        self._switched_off = []
 
         if pid:
             self._fire(
@@ -1137,6 +1150,7 @@ class PlaylistManager:
             position=self._active_index % len(self._order),
             duration_ms=self._item_effective_duration_ms,
             remaining_ms=self._time_left_ms(),
+            switched_off=self._switched_off,
         )
 
     async def get_state(self) -> dict:

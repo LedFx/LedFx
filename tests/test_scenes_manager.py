@@ -563,6 +563,7 @@ def playlist_core(
         config_store=ledfx.config_store,
         events=ledfx.events,
         scenes=scenes,
+        virtuals=ledfx.virtuals,
     )
 
 

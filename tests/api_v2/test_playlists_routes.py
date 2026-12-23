@@ -51,6 +51,7 @@ NOTHING_PLAYS = {
     "scene_id": None,
     "duration_ms": None,
     "remaining_ms": None,
+    "switched_off": NONE,
 }
 
 
@@ -331,6 +332,7 @@ async def test_start_plays_the_first_scene(
         "scene_id": "scn_warm000000",
         "duration_ms": MINUTE,
         "remaining_ms": MINUTE,
+        "switched_off": NONE,
     }
     assert await get(v2_client, PLAYER) == NOTHING_PLAYS
     assert await send(v2_client, "POST", START) == playing

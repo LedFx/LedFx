@@ -17,7 +17,7 @@ from ledfx.effect_builder.version import version_of
 from ledfx.effects import Effect
 from ledfx.errors import Conflict, NotFound
 from ledfx.events import EffectSetEvent, Events, VirtualPauseEvent
-from ledfx.virtuals import Virtual, VirtualChanges, VirtualManager
+from ledfx.virtuals import OffBecause, Virtual, VirtualChanges, VirtualManager
 from tests.test_utilities.virtuals_core import (
     FakeDevice,
     add_virtual,
@@ -456,11 +456,13 @@ def test_the_light_in_its_way_comes_back_after_it(core: MagicMock) -> None:
     mirror = core.virtuals.get_or_raise(MIRROR)
     light = _Light(core, BIRD)
     assert not mirror.active
+    assert mirror.off_because == OffBecause(MIRROR, BIRD, "same_leds")
     assert core.virtuals.will_run(MIRROR)
     assert _device(core).segments == [(BIRD, 0, 49)]
 
     core.virtuals.end_draft(BIRD, light.draft)
     assert mirror.active
+    assert mirror.off_because is None
     assert _device(core).segments == [(MIRROR, 0, 9)]
     assert _device(core).is_active()
 

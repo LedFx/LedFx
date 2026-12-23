@@ -2478,10 +2478,18 @@
             },
             "title": "Not Set",
             "type": "array"
+          },
+          "switched_off": {
+            "items": {
+              "$ref": "#/components/schemas/SwitchedOff"
+            },
+            "title": "Switched Off",
+            "type": "array"
           }
         },
         "required": [
-          "not_set"
+          "not_set",
+          "switched_off"
         ],
         "title": "CopyEffectResult",
         "type": "object"
@@ -21649,6 +21657,308 @@
         "title": "EffectSettings",
         "type": "object"
       },
+      "EffectStarted": {
+        "description": "The effect that a virtual runs now, and the lights that LedFx switched off\nfor it.",
+        "properties": {
+          "effect": {
+            "anyOf": [
+              {
+                "discriminator": {
+                  "mapping": {
+                    "bands": "#/components/schemas/EffectState_bands",
+                    "bands_matrix": "#/components/schemas/EffectState_bands_matrix",
+                    "bar": "#/components/schemas/EffectState_bar",
+                    "blade_power_plus": "#/components/schemas/EffectState_blade_power_plus",
+                    "bleep": "#/components/schemas/EffectState_bleep",
+                    "blender": "#/components/schemas/EffectState_blender",
+                    "block_reflections": "#/components/schemas/EffectState_block_reflections",
+                    "blocks": "#/components/schemas/EffectState_blocks",
+                    "clone": "#/components/schemas/EffectState_clone",
+                    "color_chord": "#/components/schemas/EffectState_color_chord",
+                    "concentric": "#/components/schemas/EffectState_concentric",
+                    "crawler": "#/components/schemas/EffectState_crawler",
+                    "digitalrain2d": "#/components/schemas/EffectState_digitalrain2d",
+                    "drop_pulse": "#/components/schemas/EffectState_drop_pulse",
+                    "energy": "#/components/schemas/EffectState_energy",
+                    "energy2": "#/components/schemas/EffectState_energy2",
+                    "equalizer": "#/components/schemas/EffectState_equalizer",
+                    "equalizer2d": "#/components/schemas/EffectState_equalizer2d",
+                    "fade": "#/components/schemas/EffectState_fade",
+                    "filter": "#/components/schemas/EffectState_filter",
+                    "fire": "#/components/schemas/EffectState_fire",
+                    "flame2d": "#/components/schemas/EffectState_flame2d",
+                    "frontend": "#/components/schemas/EffectState_frontend",
+                    "game_of_life": "#/components/schemas/EffectState_game_of_life",
+                    "gifplayer": "#/components/schemas/EffectState_gifplayer",
+                    "glitch": "#/components/schemas/EffectState_glitch",
+                    "gradient": "#/components/schemas/EffectState_gradient",
+                    "hierarchy": "#/components/schemas/EffectState_hierarchy",
+                    "imagespin": "#/components/schemas/EffectState_imagespin",
+                    "keybeat2d": "#/components/schemas/EffectState_keybeat2d",
+                    "lava_lamp": "#/components/schemas/EffectState_lava_lamp",
+                    "magnitude": "#/components/schemas/EffectState_magnitude",
+                    "marching": "#/components/schemas/EffectState_marching",
+                    "melt": "#/components/schemas/EffectState_melt",
+                    "melt_and_sparkle": "#/components/schemas/EffectState_melt_and_sparkle",
+                    "metro": "#/components/schemas/EffectState_metro",
+                    "multi_bar": "#/components/schemas/EffectState_multi_bar",
+                    "noise2d": "#/components/schemas/EffectState_noise2d",
+                    "number": "#/components/schemas/EffectState_number",
+                    "pitch_spectrum": "#/components/schemas/EffectState_pitch_spectrum",
+                    "pixels": "#/components/schemas/EffectState_pixels",
+                    "plasma2d": "#/components/schemas/EffectState_plasma2d",
+                    "plasmawled": "#/components/schemas/EffectState_plasmawled",
+                    "power": "#/components/schemas/EffectState_power",
+                    "radial": "#/components/schemas/EffectState_radial",
+                    "rain": "#/components/schemas/EffectState_rain",
+                    "rainbow": "#/components/schemas/EffectState_rainbow",
+                    "random_flash": "#/components/schemas/EffectState_random_flash",
+                    "real_strobe": "#/components/schemas/EffectState_real_strobe",
+                    "scan": "#/components/schemas/EffectState_scan",
+                    "scan_and_flare": "#/components/schemas/EffectState_scan_and_flare",
+                    "scan_multi": "#/components/schemas/EffectState_scan_multi",
+                    "scroll": "#/components/schemas/EffectState_scroll",
+                    "scroll_plus": "#/components/schemas/EffectState_scroll_plus",
+                    "single_color": "#/components/schemas/EffectState_single_color",
+                    "smoke2d": "#/components/schemas/EffectState_smoke2d",
+                    "soap2d": "#/components/schemas/EffectState_soap2d",
+                    "spectrum": "#/components/schemas/EffectState_spectrum",
+                    "spotlight": "#/components/schemas/EffectState_spotlight",
+                    "strobe": "#/components/schemas/EffectState_strobe",
+                    "texter2d": "#/components/schemas/EffectState_texter2d",
+                    "twinklefox": "#/components/schemas/EffectState_twinklefox",
+                    "vumeter": "#/components/schemas/EffectState_vumeter",
+                    "water": "#/components/schemas/EffectState_water",
+                    "waterfall2d": "#/components/schemas/EffectState_waterfall2d",
+                    "wavelength": "#/components/schemas/EffectState_wavelength"
+                  },
+                  "propertyName": "type"
+                },
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/EffectState_bands"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_bands_matrix"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_bar"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_blade_power_plus"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_bleep"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_blender"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_block_reflections"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_blocks"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_clone"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_color_chord"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_concentric"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_crawler"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_digitalrain2d"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_drop_pulse"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_energy"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_energy2"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_equalizer"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_equalizer2d"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_fade"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_filter"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_fire"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_flame2d"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_frontend"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_game_of_life"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_gifplayer"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_glitch"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_gradient"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_hierarchy"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_imagespin"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_keybeat2d"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_lava_lamp"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_magnitude"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_marching"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_melt"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_melt_and_sparkle"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_metro"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_multi_bar"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_noise2d"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_number"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_pitch_spectrum"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_pixels"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_plasma2d"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_plasmawled"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_power"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_radial"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_rain"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_rainbow"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_random_flash"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_real_strobe"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_scan"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_scan_and_flare"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_scan_multi"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_scroll"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_scroll_plus"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_single_color"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_smoke2d"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_soap2d"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_spectrum"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_spotlight"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_strobe"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_texter2d"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_twinklefox"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_vumeter"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_water"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_waterfall2d"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_wavelength"
+                  }
+                ]
+              },
+              {
+                "$ref": "#/components/schemas/SavedEffectState"
+              },
+              {
+                "$ref": "#/components/schemas/UnknownPlugin"
+              }
+            ],
+            "title": "Effect"
+          },
+          "switched_off": {
+            "items": {
+              "$ref": "#/components/schemas/SwitchedOff"
+            },
+            "title": "Switched Off",
+            "type": "array"
+          }
+        },
+        "required": [
+          "effect",
+          "switched_off"
+        ],
+        "title": "EffectStarted",
+        "type": "object"
+      },
       "EffectState_bands": {
         "properties": {
           "config": {
@@ -29283,6 +29593,14 @@
             "title": "Scene Ids",
             "type": "array"
           },
+          "switched_off": {
+            "description": "The lights that LedFx switched off for that scene, when it began",
+            "items": {
+              "$ref": "#/components/schemas/SwitchedOff"
+            },
+            "title": "Switched Off",
+            "type": "array"
+          },
           "timing": {
             "anyOf": [
               {
@@ -29304,7 +29622,8 @@
           "position",
           "scene_id",
           "duration_ms",
-          "remaining_ms"
+          "remaining_ms",
+          "switched_off"
         ],
         "title": "PlaylistPlayer",
         "type": "object"
@@ -32877,10 +33196,18 @@
             },
             "title": "Not Set",
             "type": "array"
+          },
+          "switched_off": {
+            "items": {
+              "$ref": "#/components/schemas/SwitchedOff"
+            },
+            "title": "Switched Off",
+            "type": "array"
           }
         },
         "required": [
-          "not_set"
+          "not_set",
+          "switched_off"
         ],
         "title": "SceneActivation",
         "type": "object"
@@ -34307,12 +34634,20 @@
           "failed": {
             "title": "Failed",
             "type": "integer"
+          },
+          "switched_off": {
+            "items": {
+              "$ref": "#/components/schemas/SwitchedOff"
+            },
+            "title": "Switched Off",
+            "type": "array"
           }
         },
         "required": [
           "applied",
           "blocked",
-          "failed"
+          "failed",
+          "switched_off"
         ],
         "title": "SetEffectAllCounts",
         "type": "object"
@@ -34868,6 +35203,36 @@
         ],
         "title": "Suits",
         "type": "string"
+      },
+      "SwitchedOff": {
+        "description": "A light that LedFx switched off, as another one took its place. It keeps\nits effect: active true switches it on again, and the other one off.",
+        "properties": {
+          "by_virtual_id": {
+            "description": "The light that took its place",
+            "title": "By Virtual Id",
+            "type": "string"
+          },
+          "reason": {
+            "description": "same_leds: they share LEDs. same_device: a device shows either its own light or those that others put on it",
+            "enum": [
+              "same_leds",
+              "same_device"
+            ],
+            "title": "Reason",
+            "type": "string"
+          },
+          "virtual_id": {
+            "title": "Virtual Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "virtual_id",
+          "by_virtual_id",
+          "reason"
+        ],
+        "title": "SwitchedOff",
+        "type": "object"
       },
       "SystemInfo": {
         "description": "LedFx itself: what it is, and how it runs.",
@@ -36423,6 +36788,17 @@
             "title": "Name",
             "type": "string"
           },
+          "off_because": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SwitchedOff"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why it is off, if LedFx switched it off for another light. Null while it is on, and when somebody switched it off"
+          },
           "part_of": {
             "anyOf": [
               {
@@ -36462,6 +36838,7 @@
           "pixel_count",
           "led_count",
           "active",
+          "off_because",
           "streaming",
           "last_effect_type",
           "effect",
@@ -37352,6 +37729,459 @@
           }
         },
         "title": "VirtualUpdate",
+        "type": "object"
+      },
+      "VirtualUpdated": {
+        "description": "A virtual after a change, and the lights that LedFx switched off for it.",
+        "properties": {
+          "active": {
+            "title": "Active",
+            "type": "boolean"
+          },
+          "auto_generated": {
+            "title": "Auto Generated",
+            "type": "boolean"
+          },
+          "color_override": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The colour or gradient of the venue's pad that recolours this virtual, or null",
+            "title": "Color Override"
+          },
+          "config": {
+            "$ref": "#/components/schemas/VirtualConfigView"
+          },
+          "device_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The device whose own virtual this is. Null for any other, whichever devices its segments are on",
+            "title": "Device Id"
+          },
+          "dmx_mapped": {
+            "description": "Whether a DMX input controls this virtual, itself or by its venue",
+            "title": "Dmx Mapped",
+            "type": "boolean"
+          },
+          "dmx_paused": {
+            "description": "Whether the DMX input is kept off this virtual. A pause of its venue or of the DMX input does not show here.",
+            "title": "Dmx Paused",
+            "type": "boolean"
+          },
+          "draft": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DraftOnLight"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "An effect that somebody makes at this moment and that shows in place of this virtual's (GET /effect-drafts/{draft_id}), also while it is not active. Everything else here is as without it."
+          },
+          "effect": {
+            "anyOf": [
+              {
+                "discriminator": {
+                  "mapping": {
+                    "bands": "#/components/schemas/EffectState_bands",
+                    "bands_matrix": "#/components/schemas/EffectState_bands_matrix",
+                    "bar": "#/components/schemas/EffectState_bar",
+                    "blade_power_plus": "#/components/schemas/EffectState_blade_power_plus",
+                    "bleep": "#/components/schemas/EffectState_bleep",
+                    "blender": "#/components/schemas/EffectState_blender",
+                    "block_reflections": "#/components/schemas/EffectState_block_reflections",
+                    "blocks": "#/components/schemas/EffectState_blocks",
+                    "clone": "#/components/schemas/EffectState_clone",
+                    "color_chord": "#/components/schemas/EffectState_color_chord",
+                    "concentric": "#/components/schemas/EffectState_concentric",
+                    "crawler": "#/components/schemas/EffectState_crawler",
+                    "digitalrain2d": "#/components/schemas/EffectState_digitalrain2d",
+                    "drop_pulse": "#/components/schemas/EffectState_drop_pulse",
+                    "energy": "#/components/schemas/EffectState_energy",
+                    "energy2": "#/components/schemas/EffectState_energy2",
+                    "equalizer": "#/components/schemas/EffectState_equalizer",
+                    "equalizer2d": "#/components/schemas/EffectState_equalizer2d",
+                    "fade": "#/components/schemas/EffectState_fade",
+                    "filter": "#/components/schemas/EffectState_filter",
+                    "fire": "#/components/schemas/EffectState_fire",
+                    "flame2d": "#/components/schemas/EffectState_flame2d",
+                    "frontend": "#/components/schemas/EffectState_frontend",
+                    "game_of_life": "#/components/schemas/EffectState_game_of_life",
+                    "gifplayer": "#/components/schemas/EffectState_gifplayer",
+                    "glitch": "#/components/schemas/EffectState_glitch",
+                    "gradient": "#/components/schemas/EffectState_gradient",
+                    "hierarchy": "#/components/schemas/EffectState_hierarchy",
+                    "imagespin": "#/components/schemas/EffectState_imagespin",
+                    "keybeat2d": "#/components/schemas/EffectState_keybeat2d",
+                    "lava_lamp": "#/components/schemas/EffectState_lava_lamp",
+                    "magnitude": "#/components/schemas/EffectState_magnitude",
+                    "marching": "#/components/schemas/EffectState_marching",
+                    "melt": "#/components/schemas/EffectState_melt",
+                    "melt_and_sparkle": "#/components/schemas/EffectState_melt_and_sparkle",
+                    "metro": "#/components/schemas/EffectState_metro",
+                    "multi_bar": "#/components/schemas/EffectState_multi_bar",
+                    "noise2d": "#/components/schemas/EffectState_noise2d",
+                    "number": "#/components/schemas/EffectState_number",
+                    "pitch_spectrum": "#/components/schemas/EffectState_pitch_spectrum",
+                    "pixels": "#/components/schemas/EffectState_pixels",
+                    "plasma2d": "#/components/schemas/EffectState_plasma2d",
+                    "plasmawled": "#/components/schemas/EffectState_plasmawled",
+                    "power": "#/components/schemas/EffectState_power",
+                    "radial": "#/components/schemas/EffectState_radial",
+                    "rain": "#/components/schemas/EffectState_rain",
+                    "rainbow": "#/components/schemas/EffectState_rainbow",
+                    "random_flash": "#/components/schemas/EffectState_random_flash",
+                    "real_strobe": "#/components/schemas/EffectState_real_strobe",
+                    "scan": "#/components/schemas/EffectState_scan",
+                    "scan_and_flare": "#/components/schemas/EffectState_scan_and_flare",
+                    "scan_multi": "#/components/schemas/EffectState_scan_multi",
+                    "scroll": "#/components/schemas/EffectState_scroll",
+                    "scroll_plus": "#/components/schemas/EffectState_scroll_plus",
+                    "single_color": "#/components/schemas/EffectState_single_color",
+                    "smoke2d": "#/components/schemas/EffectState_smoke2d",
+                    "soap2d": "#/components/schemas/EffectState_soap2d",
+                    "spectrum": "#/components/schemas/EffectState_spectrum",
+                    "spotlight": "#/components/schemas/EffectState_spotlight",
+                    "strobe": "#/components/schemas/EffectState_strobe",
+                    "texter2d": "#/components/schemas/EffectState_texter2d",
+                    "twinklefox": "#/components/schemas/EffectState_twinklefox",
+                    "vumeter": "#/components/schemas/EffectState_vumeter",
+                    "water": "#/components/schemas/EffectState_water",
+                    "waterfall2d": "#/components/schemas/EffectState_waterfall2d",
+                    "wavelength": "#/components/schemas/EffectState_wavelength"
+                  },
+                  "propertyName": "type"
+                },
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/EffectState_bands"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_bands_matrix"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_bar"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_blade_power_plus"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_bleep"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_blender"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_block_reflections"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_blocks"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_clone"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_color_chord"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_concentric"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_crawler"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_digitalrain2d"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_drop_pulse"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_energy"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_energy2"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_equalizer"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_equalizer2d"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_fade"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_filter"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_fire"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_flame2d"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_frontend"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_game_of_life"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_gifplayer"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_glitch"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_gradient"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_hierarchy"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_imagespin"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_keybeat2d"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_lava_lamp"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_magnitude"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_marching"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_melt"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_melt_and_sparkle"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_metro"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_multi_bar"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_noise2d"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_number"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_pitch_spectrum"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_pixels"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_plasma2d"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_plasmawled"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_power"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_radial"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_rain"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_rainbow"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_random_flash"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_real_strobe"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_scan"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_scan_and_flare"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_scan_multi"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_scroll"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_scroll_plus"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_single_color"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_smoke2d"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_soap2d"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_spectrum"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_spotlight"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_strobe"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_texter2d"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_twinklefox"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_vumeter"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_water"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_waterfall2d"
+                  },
+                  {
+                    "$ref": "#/components/schemas/EffectState_wavelength"
+                  }
+                ]
+              },
+              {
+                "$ref": "#/components/schemas/SavedEffectState"
+              },
+              {
+                "$ref": "#/components/schemas/UnknownPlugin"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Effect"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "last_effect_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Effect Type"
+          },
+          "led_count": {
+            "description": "How many device pixels the segments hold, without the gaps; a pixel that two segments share counts once",
+            "title": "Led Count",
+            "type": "integer"
+          },
+          "matching_preset_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The first preset of the effect's type with the settings of effect, or null",
+            "title": "Matching Preset Id"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "off_because": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SwitchedOff"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why it is off, if LedFx switched it off for another light. Null while it is on, and when somebody switched it off"
+          },
+          "part_of": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DevicePart"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The part of a device that this virtual was made for"
+          },
+          "pixel_count": {
+            "description": "How many pixels the effect draws: with the gaps, and with the mapping copy only the longest segment",
+            "title": "Pixel Count",
+            "type": "integer"
+          },
+          "segments": {
+            "items": {
+              "$ref": "#/components/schemas/VirtualSegmentView"
+            },
+            "title": "Segments",
+            "type": "array"
+          },
+          "streaming": {
+            "title": "Streaming",
+            "type": "boolean"
+          },
+          "switched_off": {
+            "items": {
+              "$ref": "#/components/schemas/SwitchedOff"
+            },
+            "title": "Switched Off",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "config",
+          "device_id",
+          "part_of",
+          "auto_generated",
+          "segments",
+          "pixel_count",
+          "led_count",
+          "active",
+          "off_because",
+          "streaming",
+          "last_effect_type",
+          "effect",
+          "matching_preset_id",
+          "color_override",
+          "dmx_mapped",
+          "draft",
+          "dmx_paused",
+          "switched_off"
+        ],
+        "title": "VirtualUpdated",
         "type": "object"
       },
       "WLEDConfigToAdd": {
@@ -48238,7 +49068,7 @@
     },
     "/api/v2/scenes/{scene_id}/activate": {
       "post": {
-        "description": "Answers the virtuals it could not set, and why: one that is gone, say, or\nwhose effect type is. The others are set.",
+        "description": "Answers the virtuals it could not set, and why: one that is gone, say, or\nwhose effect type is. The others are set. switched_off has the lights that\nLedFx switched off for them, but none that the scene stops itself.",
         "operationId": "activate_scene",
         "parameters": [
           {
@@ -51963,7 +52793,7 @@
         ]
       },
       "patch": {
-        "description": "Only the fields sent change; a config object merges into the current one,\nand segments replace the list. All or nothing: a 4xx means nothing\nchanged. Values are never adjusted: a segment must name a known device\nand pixels inside it (start not after end), frequency_min must be below\nfrequency_max, and rotate needs more than one row; anything else is 422.\nThose bounds apply to what the change sets: a stored setting it leaves\nalone is kept even if it lies outside them. A new name another virtual\nhas, ignoring case and surrounding spaces, is a 409.\n\ndmx_paused keeps the DMX input off the virtual, which goes on with its\neffect.",
+        "description": "Only the fields sent change; a config object merges into the current one,\nand segments replace the list. All or nothing: a 4xx means nothing\nchanged. Values are never adjusted: a segment must name a known device\nand pixels inside it (start not after end), frequency_min must be below\nfrequency_max, and rotate needs more than one row; anything else is 422.\nThose bounds apply to what the change sets: a stored setting it leaves\nalone is kept even if it lies outside them. A new name another virtual\nhas, ignoring case and surrounding spaces, is a 409.\n\ndmx_paused keeps the DMX input off the virtual, which goes on with its\neffect.\n\nswitched_off has the lights that make room: for one that goes on, or for the\nnew segments of one that is on.",
         "operationId": "update_virtual",
         "parameters": [
           {
@@ -51992,7 +52822,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Virtual"
+                  "$ref": "#/components/schemas/VirtualUpdated"
                 }
               }
             },
@@ -52116,287 +52946,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "anyOf": [
-                    {
-                      "discriminator": {
-                        "mapping": {
-                          "bands": "#/components/schemas/EffectState_bands",
-                          "bands_matrix": "#/components/schemas/EffectState_bands_matrix",
-                          "bar": "#/components/schemas/EffectState_bar",
-                          "blade_power_plus": "#/components/schemas/EffectState_blade_power_plus",
-                          "bleep": "#/components/schemas/EffectState_bleep",
-                          "blender": "#/components/schemas/EffectState_blender",
-                          "block_reflections": "#/components/schemas/EffectState_block_reflections",
-                          "blocks": "#/components/schemas/EffectState_blocks",
-                          "clone": "#/components/schemas/EffectState_clone",
-                          "color_chord": "#/components/schemas/EffectState_color_chord",
-                          "concentric": "#/components/schemas/EffectState_concentric",
-                          "crawler": "#/components/schemas/EffectState_crawler",
-                          "digitalrain2d": "#/components/schemas/EffectState_digitalrain2d",
-                          "drop_pulse": "#/components/schemas/EffectState_drop_pulse",
-                          "energy": "#/components/schemas/EffectState_energy",
-                          "energy2": "#/components/schemas/EffectState_energy2",
-                          "equalizer": "#/components/schemas/EffectState_equalizer",
-                          "equalizer2d": "#/components/schemas/EffectState_equalizer2d",
-                          "fade": "#/components/schemas/EffectState_fade",
-                          "filter": "#/components/schemas/EffectState_filter",
-                          "fire": "#/components/schemas/EffectState_fire",
-                          "flame2d": "#/components/schemas/EffectState_flame2d",
-                          "frontend": "#/components/schemas/EffectState_frontend",
-                          "game_of_life": "#/components/schemas/EffectState_game_of_life",
-                          "gifplayer": "#/components/schemas/EffectState_gifplayer",
-                          "glitch": "#/components/schemas/EffectState_glitch",
-                          "gradient": "#/components/schemas/EffectState_gradient",
-                          "hierarchy": "#/components/schemas/EffectState_hierarchy",
-                          "imagespin": "#/components/schemas/EffectState_imagespin",
-                          "keybeat2d": "#/components/schemas/EffectState_keybeat2d",
-                          "lava_lamp": "#/components/schemas/EffectState_lava_lamp",
-                          "magnitude": "#/components/schemas/EffectState_magnitude",
-                          "marching": "#/components/schemas/EffectState_marching",
-                          "melt": "#/components/schemas/EffectState_melt",
-                          "melt_and_sparkle": "#/components/schemas/EffectState_melt_and_sparkle",
-                          "metro": "#/components/schemas/EffectState_metro",
-                          "multi_bar": "#/components/schemas/EffectState_multi_bar",
-                          "noise2d": "#/components/schemas/EffectState_noise2d",
-                          "number": "#/components/schemas/EffectState_number",
-                          "pitch_spectrum": "#/components/schemas/EffectState_pitch_spectrum",
-                          "pixels": "#/components/schemas/EffectState_pixels",
-                          "plasma2d": "#/components/schemas/EffectState_plasma2d",
-                          "plasmawled": "#/components/schemas/EffectState_plasmawled",
-                          "power": "#/components/schemas/EffectState_power",
-                          "radial": "#/components/schemas/EffectState_radial",
-                          "rain": "#/components/schemas/EffectState_rain",
-                          "rainbow": "#/components/schemas/EffectState_rainbow",
-                          "random_flash": "#/components/schemas/EffectState_random_flash",
-                          "real_strobe": "#/components/schemas/EffectState_real_strobe",
-                          "scan": "#/components/schemas/EffectState_scan",
-                          "scan_and_flare": "#/components/schemas/EffectState_scan_and_flare",
-                          "scan_multi": "#/components/schemas/EffectState_scan_multi",
-                          "scroll": "#/components/schemas/EffectState_scroll",
-                          "scroll_plus": "#/components/schemas/EffectState_scroll_plus",
-                          "single_color": "#/components/schemas/EffectState_single_color",
-                          "smoke2d": "#/components/schemas/EffectState_smoke2d",
-                          "soap2d": "#/components/schemas/EffectState_soap2d",
-                          "spectrum": "#/components/schemas/EffectState_spectrum",
-                          "spotlight": "#/components/schemas/EffectState_spotlight",
-                          "strobe": "#/components/schemas/EffectState_strobe",
-                          "texter2d": "#/components/schemas/EffectState_texter2d",
-                          "twinklefox": "#/components/schemas/EffectState_twinklefox",
-                          "vumeter": "#/components/schemas/EffectState_vumeter",
-                          "water": "#/components/schemas/EffectState_water",
-                          "waterfall2d": "#/components/schemas/EffectState_waterfall2d",
-                          "wavelength": "#/components/schemas/EffectState_wavelength"
-                        },
-                        "propertyName": "type"
-                      },
-                      "oneOf": [
-                        {
-                          "$ref": "#/components/schemas/EffectState_bands"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_bands_matrix"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_bar"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_blade_power_plus"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_bleep"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_blender"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_block_reflections"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_blocks"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_clone"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_color_chord"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_concentric"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_crawler"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_digitalrain2d"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_drop_pulse"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_energy"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_energy2"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_equalizer"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_equalizer2d"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_fade"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_filter"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_fire"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_flame2d"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_frontend"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_game_of_life"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_gifplayer"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_glitch"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_gradient"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_hierarchy"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_imagespin"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_keybeat2d"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_lava_lamp"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_magnitude"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_marching"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_melt"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_melt_and_sparkle"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_metro"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_multi_bar"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_noise2d"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_number"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_pitch_spectrum"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_pixels"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_plasma2d"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_plasmawled"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_power"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_radial"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_rain"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_rainbow"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_random_flash"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_real_strobe"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_scan"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_scan_and_flare"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_scan_multi"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_scroll"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_scroll_plus"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_single_color"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_smoke2d"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_soap2d"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_spectrum"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_spotlight"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_strobe"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_texter2d"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_twinklefox"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_vumeter"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_water"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_waterfall2d"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_wavelength"
-                        }
-                      ]
-                    },
-                    {
-                      "$ref": "#/components/schemas/SavedEffectState"
-                    },
-                    {
-                      "$ref": "#/components/schemas/UnknownPlugin"
-                    }
-                  ]
+                  "$ref": "#/components/schemas/EffectStarted"
                 }
               }
             },
@@ -53697,7 +54247,7 @@
         ]
       },
       "put": {
-        "description": "config is checked against the type's settings; without it the settings\nthis virtual last used for the type apply (409 if they no longer pass\nthe type's checks). With fallback_s the current effect comes back after\nthat many seconds (409 if the virtual is being streamed to), and so do the\nvirtuals that it paused to get their pixels. Starting an effect makes the\nvirtual active.",
+        "description": "config is checked against the type's settings; without it the settings\nthis virtual last used for the type apply (409 if they no longer pass\nthe type's checks). With fallback_s the current effect comes back after\nthat many seconds (409 if the virtual is being streamed to), and so do the\nvirtuals that it paused to get their pixels: those in switched_off. Starting an\neffect makes the virtual active.",
         "operationId": "set_effect",
         "parameters": [
           {
@@ -53726,287 +54276,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "anyOf": [
-                    {
-                      "discriminator": {
-                        "mapping": {
-                          "bands": "#/components/schemas/EffectState_bands",
-                          "bands_matrix": "#/components/schemas/EffectState_bands_matrix",
-                          "bar": "#/components/schemas/EffectState_bar",
-                          "blade_power_plus": "#/components/schemas/EffectState_blade_power_plus",
-                          "bleep": "#/components/schemas/EffectState_bleep",
-                          "blender": "#/components/schemas/EffectState_blender",
-                          "block_reflections": "#/components/schemas/EffectState_block_reflections",
-                          "blocks": "#/components/schemas/EffectState_blocks",
-                          "clone": "#/components/schemas/EffectState_clone",
-                          "color_chord": "#/components/schemas/EffectState_color_chord",
-                          "concentric": "#/components/schemas/EffectState_concentric",
-                          "crawler": "#/components/schemas/EffectState_crawler",
-                          "digitalrain2d": "#/components/schemas/EffectState_digitalrain2d",
-                          "drop_pulse": "#/components/schemas/EffectState_drop_pulse",
-                          "energy": "#/components/schemas/EffectState_energy",
-                          "energy2": "#/components/schemas/EffectState_energy2",
-                          "equalizer": "#/components/schemas/EffectState_equalizer",
-                          "equalizer2d": "#/components/schemas/EffectState_equalizer2d",
-                          "fade": "#/components/schemas/EffectState_fade",
-                          "filter": "#/components/schemas/EffectState_filter",
-                          "fire": "#/components/schemas/EffectState_fire",
-                          "flame2d": "#/components/schemas/EffectState_flame2d",
-                          "frontend": "#/components/schemas/EffectState_frontend",
-                          "game_of_life": "#/components/schemas/EffectState_game_of_life",
-                          "gifplayer": "#/components/schemas/EffectState_gifplayer",
-                          "glitch": "#/components/schemas/EffectState_glitch",
-                          "gradient": "#/components/schemas/EffectState_gradient",
-                          "hierarchy": "#/components/schemas/EffectState_hierarchy",
-                          "imagespin": "#/components/schemas/EffectState_imagespin",
-                          "keybeat2d": "#/components/schemas/EffectState_keybeat2d",
-                          "lava_lamp": "#/components/schemas/EffectState_lava_lamp",
-                          "magnitude": "#/components/schemas/EffectState_magnitude",
-                          "marching": "#/components/schemas/EffectState_marching",
-                          "melt": "#/components/schemas/EffectState_melt",
-                          "melt_and_sparkle": "#/components/schemas/EffectState_melt_and_sparkle",
-                          "metro": "#/components/schemas/EffectState_metro",
-                          "multi_bar": "#/components/schemas/EffectState_multi_bar",
-                          "noise2d": "#/components/schemas/EffectState_noise2d",
-                          "number": "#/components/schemas/EffectState_number",
-                          "pitch_spectrum": "#/components/schemas/EffectState_pitch_spectrum",
-                          "pixels": "#/components/schemas/EffectState_pixels",
-                          "plasma2d": "#/components/schemas/EffectState_plasma2d",
-                          "plasmawled": "#/components/schemas/EffectState_plasmawled",
-                          "power": "#/components/schemas/EffectState_power",
-                          "radial": "#/components/schemas/EffectState_radial",
-                          "rain": "#/components/schemas/EffectState_rain",
-                          "rainbow": "#/components/schemas/EffectState_rainbow",
-                          "random_flash": "#/components/schemas/EffectState_random_flash",
-                          "real_strobe": "#/components/schemas/EffectState_real_strobe",
-                          "scan": "#/components/schemas/EffectState_scan",
-                          "scan_and_flare": "#/components/schemas/EffectState_scan_and_flare",
-                          "scan_multi": "#/components/schemas/EffectState_scan_multi",
-                          "scroll": "#/components/schemas/EffectState_scroll",
-                          "scroll_plus": "#/components/schemas/EffectState_scroll_plus",
-                          "single_color": "#/components/schemas/EffectState_single_color",
-                          "smoke2d": "#/components/schemas/EffectState_smoke2d",
-                          "soap2d": "#/components/schemas/EffectState_soap2d",
-                          "spectrum": "#/components/schemas/EffectState_spectrum",
-                          "spotlight": "#/components/schemas/EffectState_spotlight",
-                          "strobe": "#/components/schemas/EffectState_strobe",
-                          "texter2d": "#/components/schemas/EffectState_texter2d",
-                          "twinklefox": "#/components/schemas/EffectState_twinklefox",
-                          "vumeter": "#/components/schemas/EffectState_vumeter",
-                          "water": "#/components/schemas/EffectState_water",
-                          "waterfall2d": "#/components/schemas/EffectState_waterfall2d",
-                          "wavelength": "#/components/schemas/EffectState_wavelength"
-                        },
-                        "propertyName": "type"
-                      },
-                      "oneOf": [
-                        {
-                          "$ref": "#/components/schemas/EffectState_bands"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_bands_matrix"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_bar"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_blade_power_plus"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_bleep"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_blender"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_block_reflections"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_blocks"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_clone"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_color_chord"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_concentric"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_crawler"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_digitalrain2d"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_drop_pulse"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_energy"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_energy2"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_equalizer"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_equalizer2d"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_fade"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_filter"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_fire"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_flame2d"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_frontend"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_game_of_life"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_gifplayer"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_glitch"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_gradient"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_hierarchy"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_imagespin"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_keybeat2d"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_lava_lamp"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_magnitude"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_marching"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_melt"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_melt_and_sparkle"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_metro"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_multi_bar"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_noise2d"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_number"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_pitch_spectrum"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_pixels"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_plasma2d"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_plasmawled"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_power"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_radial"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_rain"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_rainbow"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_random_flash"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_real_strobe"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_scan"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_scan_and_flare"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_scan_multi"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_scroll"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_scroll_plus"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_single_color"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_smoke2d"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_soap2d"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_spectrum"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_spotlight"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_strobe"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_texter2d"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_twinklefox"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_vumeter"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_water"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_waterfall2d"
-                        },
-                        {
-                          "$ref": "#/components/schemas/EffectState_wavelength"
-                        }
-                      ]
-                    },
-                    {
-                      "$ref": "#/components/schemas/SavedEffectState"
-                    },
-                    {
-                      "$ref": "#/components/schemas/UnknownPlugin"
-                    }
-                  ]
+                  "$ref": "#/components/schemas/EffectStarted"
                 }
               }
             },

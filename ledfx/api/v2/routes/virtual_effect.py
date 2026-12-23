@@ -14,6 +14,7 @@ from ledfx.api.v2.models.virtuals import (
     EffectHistoryItem,
     EffectPatch,
     EffectPut,
+    EffectStarted,
     current_effect,
     shown_effect,
 )
@@ -38,15 +39,15 @@ async def get_effect(
 @router.put("/virtuals/{virtual_id}/effect")
 async def set_effect(
     virtual_id: VirtualIdParam, body: EffectPut, ledfx: LedFxDep
-) -> EffectHistoryItem:
+) -> EffectStarted:
     """Start an effect.
 
     config is checked against the type's settings; without it the settings
     this virtual last used for the type apply (409 if they no longer pass
     the type's checks). With fallback_s the current effect comes back after
     that many seconds (409 if the virtual is being streamed to), and so do the
-    virtuals that it paused to get their pixels. Starting an effect makes the
-    virtual active.
+    virtuals that it paused to get their pixels: those in switched_off. Starting an
+    effect makes the virtual active.
     """
     ensure_writable(ledfx)  # safe mode answers before a 404 or a 422
     ledfx.virtuals.get_or_raise(virtual_id)
@@ -56,10 +57,11 @@ async def set_effect(
         config = PluginConfig.model_validate(
             checked_config(variant, body.config, body.config)
         )
-    virtual = ledfx.virtuals.set_effect(
-        virtual_id, body.type, config, fallback=body.fallback_s
-    )
-    return shown_effect(virtual, ledfx.effects)
+    with ledfx.virtuals.noting_switched_off() as switched_off:
+        virtual = ledfx.virtuals.set_effect(
+            virtual_id, body.type, config, fallback=body.fallback_s
+        )
+    return EffectStarted.on(virtual, ledfx.effects, switched_off)
 
 
 @router.patch("/virtuals/{virtual_id}/effect")

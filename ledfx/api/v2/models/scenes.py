@@ -24,6 +24,7 @@ from ledfx.api.v2.models.plugins import (
 from ledfx.api.v2.models.virtuals import (
     MAX_TARGETS,
     EffectHistoryItem,
+    SwitchedOff,
     VirtualIds,
     VirtualNotSet,
 )
@@ -378,3 +379,4 @@ class SceneActivation(BaseModel):
     model_config = _CLOSED
 
     not_set: list[VirtualNotSet]
+    switched_off: list[SwitchedOff]

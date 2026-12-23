@@ -76,6 +76,7 @@ async def patch(client: Client, path: str, body: object) -> dict[str, object]:
     resp = await client.patch(path, json=body)
     assert resp.status == 200, await resp.text()
     answer: dict[str, object] = await resp.json()
+    answer.pop("switched_off", None)  # only a light's answer has it
     assert await shown(client, path) == answer
     return answer
 

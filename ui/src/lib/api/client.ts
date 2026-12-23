@@ -144,10 +144,12 @@ export const api = {
 	},
 
 	/** Starts an effect with the settings this virtual last used for it. */
-	startEffect: async (id: VirtualId, type: string) =>
-		(await answer(
+	startEffect: async (id: VirtualId, type: string) => {
+		const { effect } = await answer(
 			v2.PUT('/api/v2/virtuals/{virtual_id}/effect', { ...at(id), body: { type } })
-		)) as Effect,
+		);
+		return effect as Effect;
+	},
 
 	/** Of this type of effect. LedFx refuses it (409) when another one, or none, runs by now. */
 	updateEffect: async (id: VirtualId, type: string, config: Settings) =>
