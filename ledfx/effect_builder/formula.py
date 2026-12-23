@@ -18,6 +18,8 @@ from difflib import get_close_matches
 import numpy as np
 from numpy.typing import NDArray
 
+from ledfx.messages import Message
+
 Numbers = np.float32 | NDArray[np.float32]
 
 MAX_LENGTH = 500
@@ -41,7 +43,11 @@ class FormulaProblem:
     """What is wrong with a formula, and at which character (from 0)."""
 
     position: int
-    message: str
+    told: Message
+
+    @property
+    def message(self) -> str:
+        return str(self.told)
 
 
 class FormulaRefused(ValueError):
@@ -171,12 +177,6 @@ class Operation:
     least: int
     most: int
 
-    @property
-    def argument_count(self) -> str:
-        if self.least == self.most:
-            return f"{self.least} value{'' if self.least == 1 else 's'}"
-        return f"{self.least} to {self.most} values"
-
 
 _NEGATIVE = "-x"  # in a tree; no text can name it
 OPERATORS: Mapping[str, Operation] = {
@@ -288,13 +288,33 @@ _TOKEN = re.compile(
     re.VERBOSE | re.ASCII,
 )
 _COMPARISONS = frozenset({"<", "<=", ">", ">="})
+# What to write in place of a character that other languages have there.
 _HINTS = {
-    "^": "write a power as **",
-    "=": "a formula has no =",
-    "!": "a formula has no !",
-    "?": "write a choice as where(condition, then, otherwise)",
-    "&": "multiply two conditions to ask for both",
-    "|": "use max to ask for either of two conditions",
+    "^": Message(
+        "formula_wrong_power_sign",
+        "'^' can't be used in a formula: write a power as **",
+    ),
+    "=": Message(
+        "formula_with_equals_sign",
+        "'=' can't be used in a formula: a formula has no =",
+    ),
+    "!": Message(
+        "formula_with_exclamation_mark",
+        "'!' can't be used in a formula: a formula has no !",
+    ),
+    "?": Message(
+        "formula_with_question_mark",
+        "'?' can't be used in a formula: write a choice as"
+        " where(condition, then, otherwise)",
+    ),
+    "&": Message(
+        "formula_with_and_sign",
+        "'&' can't be used in a formula: multiply two conditions to ask for both",
+    ),
+    "|": Message(
+        "formula_with_or_sign",
+        "'|' can't be used in a formula: use max to ask for either of two conditions",
+    ),
 }
 
 
@@ -317,9 +337,15 @@ def _tokens(text: str) -> list[_Token]:
         start = match.start(kind)
         if kind == "unknown":
             character = match[kind]
-            hint = _HINTS.get(character)
-            message = f"{character!r} can't be used in a formula"
-            raise _Unreadable(start, f"{message}: {hint}" if hint else message)
+            raise _Unreadable(
+                start,
+                _HINTS.get(character)
+                or Message(
+                    "formula_character_not_allowed",
+                    "'{character}' can't be used in a formula",
+                    character=character,
+                ),
+            )
         tokens.append(_Token(kind, match[kind], start))
         position = match.end()
     return tokens
@@ -328,9 +354,9 @@ def _tokens(text: str) -> list[_Token]:
 class _Unreadable(Exception):
     """The parser can't go on from here."""
 
-    def __init__(self, position: int, message: str) -> None:
-        super().__init__(message)
-        self.problem = FormulaProblem(position, message)
+    def __init__(self, position: int, told: Message) -> None:
+        super().__init__(str(told))
+        self.problem = FormulaProblem(position, told)
 
 
 class _Parser:
@@ -351,7 +377,7 @@ class _Parser:
 
     def whole(self) -> Tree:
         if self._peek().kind == "end":
-            raise _Unreadable(0, "The formula is empty")
+            raise _Unreadable(0, Message("formula_empty", "The formula is empty"))
         tree = self._comparison()
         token = self._peek()
         if token.kind != "end":
@@ -370,7 +396,10 @@ class _Parser:
         if second.text in _COMPARISONS:
             raise _Unreadable(
                 second.position,
-                "Compare two values at a time: (a < b) * (b < c) asks for both",
+                Message(
+                    "formula_compares_three",
+                    "Compare two values at a time: (a < b) * (b < c) asks for both",
+                ),
             )
         return tree
 
@@ -430,7 +459,14 @@ class _Parser:
     def _number(self, token: _Token) -> Tree:
         value = float(token.text)
         if value > MAX_NUMBER:
-            self._refuse(token, f"A number can be at most {MAX_NUMBER:,.0f}")
+            self._refuse(
+                token,
+                Message(
+                    "formula_number_too_large",
+                    "A number can be at most {most}",
+                    most=int(MAX_NUMBER),
+                ),
+            )
         return Number(value)
 
     def _name(self, token: _Token) -> Tree:
@@ -438,10 +474,17 @@ class _Parser:
         if name in _CONSTANTS:
             return Number(_CONSTANTS[name])
         if name in FUNCTIONS:
-            self._refuse(token, f"{name} needs its values in brackets: {name}(...)")
+            self._refuse(
+                token,
+                Message(
+                    "formula_brackets_missing",
+                    "{function} needs its values in brackets: {function}(...)",
+                    function=name,
+                ),
+            )
         elif name not in self._allowed_names:
             known = [*self._allowed_names, *_CONSTANTS]
-            self._refuse(token, _no_such("name", name, known))
+            self._refuse(token, _no_such_name(name, known))
         else:
             self.names.setdefault(name, token.position)
         return Name(name)
@@ -460,21 +503,30 @@ class _Parser:
         function = FUNCTIONS.get(name)
         if function is None:
             if name in self._allowed_names or name in _CONSTANTS:
-                self._refuse(token, f"{name} is a value, not a function")
+                self._refuse(
+                    token,
+                    Message(
+                        "formula_value_is_no_function",
+                        "{name} is a value, not a function",
+                        name=name,
+                    ),
+                )
             else:
-                self._refuse(token, _no_such("function", name, FUNCTIONS))
+                self._refuse(token, _no_such_function(name))
         elif not function.least <= len(arguments) <= function.most:
-            self._refuse(
-                token,
-                f"{name} takes {function.argument_count}, not {len(arguments)}",
-            )
+            self._refuse(token, _wrong_count(name, function, len(arguments)))
         return self._call(token, tuple(arguments))
 
     def _call(self, token: _Token, arguments: tuple[Tree, ...]) -> Tree:
         self._steps += 1
         if self._steps > MAX_STEPS:
             raise _Unreadable(
-                token.position, f"A formula can have at most {MAX_STEPS} steps"
+                token.position,
+                Message(
+                    "formula_too_many_steps",
+                    "A formula can have at most {most} steps",
+                    most=MAX_STEPS,
+                ),
             )
         return Call(token.text, arguments)
 
@@ -485,7 +537,11 @@ class _Parser:
             case Number(value) | Call("-x", (Number(value),)) if value > MAX_EXPONENT:
                 self._refuse(
                     operator,
-                    f"An exponent can be from -{MAX_EXPONENT:g} to {MAX_EXPONENT:g}",
+                    Message(
+                        "formula_exponent_too_large",
+                        "An exponent can be from -{most} to {most}",
+                        most=int(MAX_EXPONENT),
+                    ),
                 )
             case _:
                 pass
@@ -513,43 +569,116 @@ class _Parser:
             return
         token = self._peek()
         if token.kind == "end":
-            raise _Unreadable(opening.position, "This bracket is never closed")
+            raise _Unreadable(
+                opening.position,
+                Message("formula_bracket_not_closed", "This bracket is never closed"),
+            )
         raise self._unexpected(token)
 
     def _enter(self, token: _Token) -> None:
         self._depth += 1
         if self._depth > MAX_DEPTH:
             raise _Unreadable(
-                token.position, f"A formula can be at most {MAX_DEPTH} levels deep"
+                token.position,
+                Message(
+                    "formula_too_deep",
+                    "A formula can be at most {most} levels deep",
+                    most=MAX_DEPTH,
+                ),
             )
 
     def _leave(self) -> None:
         self._depth -= 1
 
-    def _refuse(self, token: _Token, message: str) -> None:
+    def _refuse(self, token: _Token, told: Message) -> None:
         if len(self.problems) == MAX_PROBLEMS - 1:
-            raise _Unreadable(token.position, message)
-        self.problems.append(FormulaProblem(token.position, message))
+            raise _Unreadable(token.position, told)
+        self.problems.append(FormulaProblem(token.position, told))
 
     def _unexpected(self, token: _Token) -> _Unreadable:
         if token.kind == "end":
-            return _Unreadable(token.position, "Something is missing at the end")
+            return _Unreadable(
+                token.position,
+                Message("formula_ends_too_soon", "Something is missing at the end"),
+            )
         after_a_value = self._next > 0 and token is self._peek()
         if after_a_value and token.kind != "symbol":
             return _Unreadable(
-                token.position, f"An operator is missing before {_shown(token.text)}"
+                token.position,
+                Message(
+                    "formula_operator_missing",
+                    "An operator is missing before '{text}'",
+                    text=_short(token.text),
+                ),
             )
-        return _Unreadable(token.position, f"{token.text!r} can't be here")
+        return _Unreadable(
+            token.position,
+            Message(
+                "formula_symbol_not_here", "'{text}' can't be here", text=token.text
+            ),
+        )
 
 
-def _shown(name: str) -> str:
-    return repr(name if len(name) <= 32 else f"{name[:32]}...")
+def _short(name: str) -> str:
+    return name if len(name) <= 32 else f"{name[:32]}..."
 
 
-def _no_such(what: str, name: str, known: Collection[str]) -> str:
-    message = f"There is no {what} {_shown(name)}"
-    alike = get_close_matches(name[:32], known, n=1)
-    return f"{message}. Did you mean {alike[0]}?" if alike else message
+def _alike(name: str, known: Collection[str]) -> str | None:
+    return next(iter(get_close_matches(name[:32], known, n=1)), None)
+
+
+def _no_such_name(name: str, known: Collection[str]) -> Message:
+    if (alike := _alike(name, known)) is None:
+        return Message(
+            "formula_name_unknown", "There is no name '{name}'", name=_short(name)
+        )
+    return Message(
+        "formula_name_misspelt",
+        "There is no name '{name}'. Did you mean {alike}?",
+        name=_short(name),
+        alike=alike,
+    )
+
+
+def _no_such_function(name: str) -> Message:
+    if (alike := _alike(name, FUNCTIONS)) is None:
+        return Message(
+            "formula_function_unknown",
+            "There is no function '{name}'",
+            name=_short(name),
+        )
+    return Message(
+        "formula_function_misspelt",
+        "There is no function '{name}'. Did you mean {alike}?",
+        name=_short(name),
+        alike=alike,
+    )
+
+
+def _wrong_count(name: str, function: Operation, sent: int) -> Message:
+    if function.least < function.most:
+        return Message(
+            "formula_function_takes_between",
+            "{function} takes {least} to {most} values, not {sent}",
+            function=name,
+            least=function.least,
+            most=function.most,
+            sent=sent,
+        )
+    if function.least == 1:
+        return Message(
+            "formula_function_takes_one",
+            "{function} takes 1 value, not {sent}",
+            function=name,
+            sent=sent,
+        )
+    return Message(
+        "formula_function_takes_several",
+        "{function} takes {count} values, not {sent}",
+        function=name,
+        count=function.least,
+        sent=sent,
+    )
 
 
 def parse_formula(text: str, names: Collection[str]) -> Formula:
@@ -559,7 +688,12 @@ def parse_formula(text: str, names: Collection[str]) -> Formula:
         raise FormulaRefused(
             [
                 FormulaProblem(
-                    MAX_LENGTH, f"A formula can have at most {MAX_LENGTH} characters"
+                    MAX_LENGTH,
+                    Message(
+                        "formula_too_long",
+                        "A formula can have at most {most} characters",
+                        most=MAX_LENGTH,
+                    ),
                 )
             ]
         )

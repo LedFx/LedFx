@@ -463,7 +463,7 @@ def test_one_from_a_newer_ledfx_is_kept_and_runs_nothing(
     core.saved_effects = SavedEffects(core)
     entry = core.saved_effects.get_or_raise(effect_id)
     assert entry.document == NEWER
-    assert [problem.kind for problem in entry.problems] == ["newer_version"]
+    assert [problem.kind for problem in entry.problems] == ["effect_too_new"]
     assert not core.effects.knows(effect_id)
     with pytest.raises(Invalid):
         core.virtuals.set_effect(STRIP, effect_id, cfg({}))
@@ -518,8 +518,8 @@ def test_one_effect_that_cannot_be_made_does_not_stop_ledfx(
     }
     _start_with(core, stored)
     [bad, good] = core.saved_effects.entries()
-    assert [problem.kind for problem in bad.problems] == ["not_usable"]
-    assert "no such thing" in bad.problems[0].message
+    assert [problem.kind for problem in bad.problems] == ["effect_not_usable"]
+    assert "no such thing" in caplog.text
     assert "Effect Wrong can't be used" in caplog.text
     assert not core.effects.knows(bad.id)
     core.virtuals.set_effect(STRIP, good.id, cfg({}))
@@ -533,7 +533,7 @@ def test_a_hand_cannot_put_one_in_the_place_of_a_built_in_effect(
     _start_with(core, {"rainbow": EffectDefinition(name="Me", definition=_document())})
     assert core.effects.get_class("rainbow") is rainbow
     [entry] = core.saved_effects.entries()
-    assert [problem.kind for problem in entry.problems] == ["not_usable"]
+    assert [problem.kind for problem in entry.problems] == ["effect_id_not_valid"]
 
 
 def test_a_light_whose_effect_is_gone_starts_without_one(

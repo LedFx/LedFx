@@ -5,11 +5,13 @@ from typing import TYPE_CHECKING, Annotated, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from ledfx.api.v2.core.message import as_params
 from ledfx.api.v2.models.effect_nodes import EffectDescription
 from ledfx.api.v2.models.names import Name
 from ledfx.api.v2.models.plugins import ObjectDocumentedAs
 from ledfx.effect_builder.node_types import Suits
 from ledfx.effect_builder.recipes import Recipe
+from ledfx.messages import MessageValue
 from ledfx.saved_effects import HolderKind, SavedChange, SavedEntry
 
 _CLOSED = ConfigDict(extra="forbid", frozen=True)
@@ -30,8 +32,15 @@ class DefinitionProblem(BaseModel):
     model_config = _CLOSED
 
     loc: list[str | int]
-    msg: str
-    type: str
+    msg: str = Field(
+        description="What is wrong, for people, in English. Its wording can change"
+    )
+    type: str = Field(
+        description="What is wrong, for programs. A later LedFx can add types"
+    )
+    params: dict[str, MessageValue] = Field(
+        description="The values in msg by name, such as the limit"
+    )
 
 
 class _Saved(BaseModel):
@@ -100,7 +109,12 @@ def shown_definition(
             definition=dict(entry.document),
             available=False,
             problems=[
-                DefinitionProblem(loc=list(p.loc), msg=p.message, type=p.kind)
+                DefinitionProblem(
+                    loc=list(p.loc),
+                    msg=p.message,
+                    type=p.kind,
+                    params=as_params(p.params),
+                )
                 for p in entry.problems
             ],
         )

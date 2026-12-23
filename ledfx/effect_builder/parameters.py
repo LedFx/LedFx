@@ -26,7 +26,11 @@ from pydantic import (
 )
 from pydantic.fields import FieldInfo
 from pydantic.json_schema import JsonSchemaValue
-from pydantic_core import InitErrorDetails, PydanticCustomError, core_schema
+from pydantic_core import (
+    InitErrorDetails,
+    PydanticCustomError,
+    core_schema,
+)
 
 from ledfx.assets import BUILTIN_PREFIX
 from ledfx.color import validate_color, validate_gradient
@@ -44,7 +48,9 @@ from ledfx.effect_builder.formula import (
     parse_formula,
 )
 from ledfx.effect_builder.sources import SOURCES, SourceName
+from ledfx.errors import as_pydantic
 from ledfx.ids import IdKind
+from ledfx.messages import Message
 
 X_VARIES = "x-ledfx-varies"
 
@@ -107,7 +113,7 @@ class Follow(BaseModel):
 
 
 def _error_at(position: int, problem: FormulaProblem, text: str) -> InitErrorDetails:
-    reason = PydanticCustomError("formula", "{reason}", {"reason": problem.message})
+    reason = as_pydantic(problem.told)
     return InitErrorDetails(type=reason, loc=(position,), input=text)
 
 
@@ -174,8 +180,12 @@ class Number:
         problems = [
             FormulaProblem(
                 formula.names[name],
-                f"{name} can't be used here: this setting is one number for the"
-                " whole light",
+                Message(
+                    "formula_name_not_here",
+                    "{name} can't be used here: this setting is one number for the"
+                    " whole light",
+                    name=name,
+                ),
             )
             for name in PIXEL_NAMES
             if name in formula.names
