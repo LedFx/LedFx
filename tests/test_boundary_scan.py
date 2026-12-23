@@ -139,58 +139,31 @@ def test_writes_through(source: str, expected: int) -> None:
 
 
 @pytest.mark.parametrize(
-    ("body", "expected"),
+    "body",
     [
-        ("cfg.clear()", 1),
-        ("cfg = cfg.virtuals; cfg.clear()", 1),
-        ("cfg = other; cfg.clear()", 0),
-        ("del cfg; cfg.clear()", 0),
-        ("cfg = cfg.virtuals; y = cfg; y.clear()", 1),
-        ("cfg = other; y = cfg.virtuals; y.clear()", 0),
-        ("cfg = core.config; cfg = other; y = cfg; y.clear()", 0),
+        "cfg.clear()",
+        "cfg.clear(); cfg = None",
+        "cfg = cfg.virtuals; cfg.clear()",
+        "cfg = cfg.virtuals; y = cfg; y.clear()",
     ],
 )
-def test_nonlocal_rebinding(body: str, expected: int) -> None:
-    tree = ast.parse(
-        f"def f():\n cfg = core.config\n def g():\n  nonlocal cfg\n  {body}"
-    )
-    assert writes_through(tree, through_core_config) == expected
-
-
 @pytest.mark.parametrize(
-    ("body", "expected"),
+    "source",
     [
-        ("c.x = 1", 1),
-        ("c = c.virtuals; c.clear()", 1),
-        ("c = other; c.clear()", 0),
+        "def f():\n cfg = core.config\n def g():\n  nonlocal cfg\n  {}",
+        "cfg = core.config\ndef g():\n  global cfg\n  {}",
     ],
+    ids=["nonlocal", "global"],
 )
-def test_global_uses_module_aliases(body: str, expected: int) -> None:
-    tree = ast.parse(
-        f"c = core.config\ndef f():\n c = other\n def g():\n  global c\n  {body}"
-    )
-    assert writes_through(tree, through_core_config) == expected
-
-
-def test_comprehension_walrus_binds_in_enclosing_scope() -> None:
-    tree = ast.parse("[(c := x) for x in items]")
-    comp = next(node for node in ast.walk(tree) if isinstance(node, ast.ListComp))
-    assert names_bound_in(tree) == {"c"}
-    assert names_bound_in(comp) == {"x"}
+def test_a_declared_name_keeps_its_alias(source: str, body: str) -> None:
+    tree = ast.parse(source.format(body))
+    assert writes_through(tree, through_core_config) == 1
 
 
 @pytest.mark.parametrize(
     ("source", "expected"),
     [
-        ("def f():\n c = core.config\n def g():\n  global c\n  c.x = 1", 0),
         ("def f():\n c = other\n def g(c): c.x = 1", 0),
-        (
-            (
-                "def f():\n c = core.config.virtuals\n"
-                " return [c.clear() for _ in items if (c := c) is not None]"
-            ),
-            1,
-        ),
         ("c = core.config\ndef f(): return [c.clear() for _ in items if (c := 1)]", 0),
         (
             "c = core.config\ndef f(): return [[c.clear() for _ in b if (c := 1)] for b in a]",

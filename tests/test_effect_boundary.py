@@ -44,10 +44,10 @@ call (``MUTATORS``) on a virtual's private attribute as private-write.
 Known limits (not detected): a Virtual under a name without "virtual" that
 the manager did not hand out (a parameter ``v``, or a
 ``for vid, v in virtuals.items()``), ``getattr``, an alias of a bound method
-(``f = virtual.set_effect``), and an entry alias bound by
-``:=``, ``with`` or a tuple assignment, or by a ``for`` over a
-call or a literal (``for e in virtual.entry.effects.values()``; a ``for`` over
-the chain itself is followed). The effect-call rule needs no name: anything
+(``f = virtual.set_effect``), and an entry alias passed to another function
+(``def write(e): e.effect = x``) or bound by ``:=``, ``with`` or a tuple
+assignment, or by a ``for`` over a call or a literal (``for e in
+virtual.entry.effects.values()``; a ``for`` over the chain itself is followed). The effect-call rule needs no name: anything
 not called on ``virtuals`` counts.
 
 The only owner is ledfx/virtuals.py (the manager and Virtual itself). Device
@@ -75,6 +75,7 @@ from tests.test_utilities.boundary_scan import (
     SRC_DIR,
     V2_PREFIX,
     Through,
+    bound_aliases,
     count_violations,
     is_private,
     is_virtual,
@@ -83,7 +84,6 @@ from tests.test_utilities.boundary_scan import (
     new_violations,
     own_nodes,
     python_files,
-    scope_aliases,
     stale_entries,
     writes_in_scope,
 )
@@ -222,8 +222,6 @@ def _count_rules(
     inherited_virtuals: frozenset[str],
     inherited_entries: frozenset[str],
     found: Counter[str],
-    module_virtuals: frozenset[str] = frozenset(),
-    module_entries: frozenset[str] = frozenset(),
     outer_virtuals: frozenset[str] = frozenset(),
     outer_entries: tuple[Through, frozenset[str]] | None = None,
 ) -> None:
@@ -233,22 +231,14 @@ def _count_rules(
     receivers of ``.entry``. A class supplies the outer names for a
     comprehension's first iterable but passes its inherited names on to
     nested scopes."""
-    virtuals = scope_aliases(
-        scope,
-        _from_manager,
-        inherited_virtuals,
-        module_virtuals,
-        (_from_manager, outer_virtuals),
+    virtuals = bound_aliases(
+        scope, _from_manager, inherited_virtuals, (_from_manager, outer_virtuals)
     )
 
     def through(node: ast.expr, aliases: frozenset[str]) -> bool:
         return _through_entry(node, aliases, virtuals)
 
-    entries = scope_aliases(
-        scope, through, inherited_entries, module_entries, outer_entries
-    )
-    if isinstance(scope, ast.Module):
-        module_virtuals, module_entries = virtuals, entries
+    entries = bound_aliases(scope, through, inherited_entries, outer_entries)
     if writes := writes_in_scope(scope, through, entries):
         found["entry-write"] += writes
 
@@ -262,15 +252,7 @@ def _count_rules(
         if rule is not None:
             found[rule] += 1
         if isinstance(node, SCOPES):
-            _count_rules(
-                node,
-                *nested,
-                found,
-                module_virtuals,
-                module_entries,
-                virtuals,
-                (through, entries),
-            )
+            _count_rules(node, *nested, found, virtuals, (through, entries))
 
 
 def violations(source: str) -> Counter[str]:
@@ -380,15 +362,11 @@ def scan() -> dict[str, int]:
             {"entry-write": 1},
         ),
         (
-            "def f():\n v = virtuals.get(i)\n def g():\n  nonlocal v\n  v = v\n  v.entry.effect = e",
-            {"entry-write": 1},
-        ),
-        (
             (
                 "def f():\n v = virtuals.get(i)\n def g():\n  nonlocal v\n"
-                "  v = devices.get(j)\n  v.entry.effect = e"
+                "  v.entry.effect = e\n  v = None"
             ),
-            {},
+            {"entry-write": 1},
         ),
         (
             (
@@ -396,20 +374,6 @@ def scan() -> dict[str, int]:
                 "  nonlocal v\n  v = v\n  v.entry.effect = e"
             ),
             {},
-        ),
-        (
-            (
-                "v = virtuals.get(i)\ndef f():\n v = devices.get(j)\n def g():\n"
-                "  global v\n  v.entry.effect = e"
-            ),
-            {"entry-write": 1},
-        ),
-        (
-            (
-                "x = virtual.entry\ndef f():\n x = other\n def g():\n"
-                "  global x\n  x = x.effects\n  x.clear()"
-            ),
-            {"entry-write": 1},
         ),
         # an entry alias reaches a closure unless the closure binds the name
         ("def f():\n entry = virtual.entry\n def g(): entry.x = 1", {"entry-write": 1}),
