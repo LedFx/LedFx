@@ -326,3 +326,58 @@ test('the page says what to do when you have none yet', async ({ page }) => {
 	await expect(page.getByText('No colours of your own yet')).toBeVisible();
 	await expect(page.getByText('No gradients of your own yet')).toBeVisible();
 });
+
+test('a gradient takes the colours of a picture', async ({ page, request }) => {
+	await page.goto('/#/colors');
+	await page.getByRole('button', { name: 'New gradient' }).click();
+	const dialog = page.getByRole('dialog', { name: 'New gradient' });
+	await dialog.getByRole('textbox', { name: 'Name' }).fill('Skull');
+	await dialog.getByRole('button', { name: 'Take the colours of a picture…' }).click();
+	const pictures = page.getByRole('dialog', { name: 'Choose a picture' });
+	await expect(pictures.getByRole('button', { name: 'The effect’s own' })).toBeHidden();
+	await pictures.getByRole('button', { name: 'Burning skull' }).click();
+	await expect(pictures).toBeHidden();
+	const styles = dialog.getByRole('group', { name: 'How strong the colours are' });
+	await expect(styles.getByRole('button', { name: 'Vivid' })).toHaveAttribute(
+		'aria-pressed',
+		'true'
+	);
+	await styles.getByRole('button', { name: 'Strong' }).click();
+	await dialog.getByRole('button', { name: 'Save' }).click();
+	await expect(dialog).toBeHidden();
+	const of = 'src=' + encodeURIComponent('builtin://skull.gif');
+	const { led_max, led_safe } = await read(request, `/api/v2/images/gradients?${of}`);
+	const all: { id: string; name: string; value: string }[] = await read(
+		request,
+		'/api/v2/gradients'
+	);
+	const { id, value } = all.find(({ name }) => name === 'Skull')!;
+	/** LedFx writes them without spaces, the page with. */
+	const colours = (css: string) => css.replaceAll(' ', '').match(/\d+,\d+,\d+/g);
+	expect(colours(value)).toEqual(colours(led_max));
+	expect(colours(value)).not.toEqual(colours(led_safe));
+	await request.delete(`/api/v2/gradients/${id}`);
+});
+
+test('the colours of a picture that come after Cancel are let go', async ({ page }) => {
+	let answer = () => {};
+	await page.route('**/api/v2/images/gradients?*', async (route) => {
+		await new Promise<void>((done) => (answer = done));
+		await route.continue();
+	});
+	await page.goto('/#/colors');
+	const make = page.getByRole('button', { name: 'New gradient' });
+	const dialog = page.getByRole('dialog', { name: 'New gradient' });
+	await make.click();
+	const asked = page.waitForRequest('**/api/v2/images/gradients?*');
+	await dialog.getByRole('button', { name: 'Take the colours of a picture…' }).click();
+	await page.getByRole('button', { name: 'Burning skull' }).click();
+	await asked;
+	await dialog.getByRole('button', { name: 'Cancel' }).click();
+	await expect(dialog).toBeHidden();
+	const answered = page.waitForResponse('**/api/v2/images/gradients?*');
+	answer();
+	await answered;
+	await make.click();
+	await expect(dialog.getByRole('slider')).toHaveCount(2); // red to blue, as at first
+});

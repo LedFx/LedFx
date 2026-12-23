@@ -37,6 +37,7 @@ import {
 	addPicture,
 	getAcceptedPictures,
 	getPictures,
+	getPictureGradients,
 	getPictureUse,
 	removePicture,
 	replacePicture
@@ -239,6 +240,7 @@ export const api = {
 	pictures: getPictures,
 	acceptedPictures: getAcceptedPictures,
 	pictureUse: getPictureUse,
+	pictureGradients: getPictureGradients,
 	addPicture,
 	replacePicture,
 	removePicture,

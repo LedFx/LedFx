@@ -1,6 +1,5 @@
 <script lang="ts">
 	import { m } from '$lib/paraglide/messages.js';
-	import type { CoverStyle } from '$lib/api/types';
 	import NowPlayingUse from '$lib/components/now-playing-use.svelte';
 	import PageHeader from '$lib/components/page-header.svelte';
 	import QuickSwitch from '$lib/components/quick-switch.svelte';
@@ -8,16 +7,11 @@
 	import { cssGradient } from '$lib/components/schema-form/palette';
 	import Track from '$lib/components/track.svelte';
 	import { Label } from '$lib/components/ui/label';
+	import { PICTURE_STYLES } from '$lib/picture-styles';
 	import { href } from '$lib/router.svelte';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
 
 	const ledfx = useLedFx();
-
-	const STYLES: { key: CoverStyle; label: () => string }[] = [
-		{ key: 'led_safe', label: m.now_playing_soft },
-		{ key: 'led_punchy', label: m.now_playing_vivid },
-		{ key: 'led_max', label: m.now_playing_strong }
-	];
 
 	const PLAYERS = m.now_playing_players();
 	/** What LedFx writes a title with. */
@@ -58,7 +52,7 @@
 		>
 			{#snippet children(values, set)}
 				<div role="radiogroup" aria-label={m.now_playing_colours()} class="grid grid-cols-3 gap-3">
-					{#each STYLES as { key, label } (key)}
+					{#each PICTURE_STYLES as { key, label } (key)}
 						<label
 							class="grid cursor-pointer gap-2 rounded-lg border p-3 text-sm has-checked:border-primary has-focus-visible:ring-2"
 						>

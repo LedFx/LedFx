@@ -17,7 +17,6 @@ for (const colorScheme of ['dark', 'light'] as const) {
 		for (const address of pages.addresses) {
 			await page.goto(address);
 			await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-			await page.waitForTimeout(300); // what LedFx answers for this page
 			expect.soft(await faults(page), address).toEqual([]);
 		}
 

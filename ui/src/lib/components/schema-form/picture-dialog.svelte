@@ -11,6 +11,7 @@
 	import { Button } from '$lib/components/ui/button';
 	import * as Dialog from '$lib/components/ui/dialog';
 	import { keepFocus } from '$lib/focus';
+	import type { PictureList } from '$lib/state/picture-list.svelte';
 	import { Submission } from '$lib/state/submission.svelte';
 	import { isFound } from '$lib/text';
 	import ConfirmDialog from '../confirm-dialog.svelte';
@@ -23,13 +24,14 @@
 	interface Props {
 		open: boolean;
 		path: string;
-		/** All that LedFx has. */
-		pictures: Picture[];
-		/** Reads them again. */
-		read: () => Promise<void>;
+		list: PictureList;
+		/** It can also be none, which the empty path stands for. */
+		canBeNone?: boolean;
 		onchange: (path: string) => void;
 	}
-	let { open = $bindable(), path, pictures, read, onchange }: Props = $props();
+	let { open = $bindable(), path, list, canBeNone = true, onchange }: Props = $props();
+	const pictures = $derived(list.all ?? []);
+	const read = () => list.read();
 	const ledfx = useLedFx();
 
 	const submission = new Submission();
@@ -146,9 +148,11 @@
 			>
 				<UploadIcon />{m.picture_dialog_add()}
 			</Button>
-			<Button variant="ghost" disabled={path === ''} onclick={() => onchange('')}>
-				{m.shared_effects_own()}
-			</Button>
+			{#if canBeNone}
+				<Button variant="ghost" disabled={path === ''} onclick={() => onchange('')}>
+					{m.shared_effects_own()}
+				</Button>
+			{/if}
 			{#if chosen?.isMine}
 				<Button
 					variant="ghost"

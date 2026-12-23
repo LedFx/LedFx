@@ -13,6 +13,7 @@
 	} from '$lib/schema/gradient';
 	import IconButton from '../icon-button.svelte';
 	import NumberInput from './number-input.svelte';
+	import PictureColours from './picture-colours.svelte';
 
 	/** css: where to start. */
 	let { css, onchange }: { css: string; onchange: (css: string) => void } = $props();
@@ -21,9 +22,9 @@
 		{ color: '#ff0000', at: 0 },
 		{ color: '#0000ff', at: 100 }
 	];
-	let stops = $state(
-		(untrack(() => parseGradient(css)) ?? START).map((stop, key) => ({ ...stop, key }))
-	);
+	const stopsOf = (css: string) =>
+		(parseGradient(css) ?? START).map((stop, key) => ({ ...stop, key }));
+	let stops = $state(untrack(() => stopsOf(css)));
 	let selected = $state(0);
 	const current = $derived(stops.find(({ key }) => key === selected) ?? stops[0]!);
 	const place = $derived(stops.toSorted((a, b) => a.at - b.at).indexOf(current) + 1);
@@ -41,6 +42,11 @@
 	function remove() {
 		stops = stops.filter((stop) => stop !== current);
 		selected = stops[0]!.key;
+		report();
+	}
+	function startFrom(css: string) {
+		stops = stopsOf(css);
+		selected = 0;
 		report();
 	}
 	function addWhere({ clientX, currentTarget }: MouseEvent & { currentTarget: HTMLElement }) {
@@ -106,6 +112,7 @@
 			onclick={() => add(widestGap(stops))}
 		/>
 	</div>
+	<PictureColours onchange={startFrom} />
 </div>
 
 <style>

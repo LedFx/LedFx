@@ -1,11 +1,10 @@
 <!-- Shows a picture that an effect uses, and opens the others. -->
 <script lang="ts">
 	import { m } from '$lib/paraglide/messages.js';
-	import type { Picture } from '$lib/api/types';
 	import { isFromWeb, nameOfPicture } from '$lib/api/v2/pictures';
 	import { connection } from '$lib/state/connection.svelte';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
-	import { byName } from '$lib/text';
+	import { PictureList } from '$lib/state/picture-list.svelte';
 	import type { ControlProps } from './control-props';
 	import PictureDialog from './picture-dialog.svelte';
 	import Thumbnail from './thumbnail.svelte';
@@ -19,24 +18,12 @@
 	let open = $state(false);
 	const path = $derived(typeof value === 'string' ? value : '');
 
-	let pictures = $state.raw<Picture[]>();
-	let begun = 0;
-	let shown = 0;
-	/** Two can run at once: an older answer doesn't replace a newer one. */
-	const read = async () => {
-		const turn = ++begun;
-		const all = await ledfx.api.pictures();
-		if (turn < shown) return;
-		shown = turn;
-		pictures = all.toSorted(byName);
-	};
+	const list = new PictureList(ledfx);
 	$effect(() => {
 		void connection.times; // what changed while LedFx was away was not told
-		// Without the list it still shows what is chosen. The dialog says why there is none.
-		const follow = () => void read().catch(() => (pictures ??= []));
-		follow();
-		return ledfx.onPicturesChanged(follow);
+		return list.follow();
 	});
+	const pictures = $derived(list.all);
 
 	const chosen = $derived(pictures?.find((each) => each.path === path));
 	let isMissing = $state(false);
@@ -71,4 +58,4 @@
 		{#if note}<span class="block text-muted-foreground">{note}</span>{/if}
 	</span>
 </button>
-<PictureDialog bind:open {path} pictures={pictures ?? []} {read} {onchange} />
+<PictureDialog bind:open {path} {list} {onchange} />

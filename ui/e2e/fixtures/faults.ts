@@ -3,6 +3,7 @@ import type { Page } from '@playwright/test';
 
 /** What is wrong, as "rule: element", so that a failure says what to change. */
 export async function faults(page: Page): Promise<string[]> {
+	await page.waitForTimeout(300); // what LedFx still answers for it
 	// Something that still fades in has too little contrast for a moment.
 	await page.evaluate(() => {
 		const ending = document
