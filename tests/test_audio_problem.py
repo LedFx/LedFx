@@ -7,6 +7,7 @@ import pytest
 from ledfx.configuration.models import AudioConfig
 from ledfx.effects.audio import AudioInputSource
 from ledfx.events import AudioSourceErrorEvent, Event, ResourceChangedEvent
+from ledfx.messages import Message
 from tests.test_utilities.audio_core import MICROPHONE, a_core, an_effect_callback
 from tests.test_utilities.fake_portaudio import FakePortAudio, listen, portaudio
 
@@ -82,11 +83,15 @@ def test_no_input_at_all(
     monkeypatch.setattr("ledfx.effects.audio.WEB_AUDIO_CLIENTS", {})
     monkeypatch.setattr("ledfx.effects.audio.SENDSPIN_SERVERS", {})
     listen(core)
-    assert core.audio_service.input_problem() == "LedFx found no audio input."
+    assert core.audio_service.input_problem() == Message(
+        "audio_inputs_missing", "LedFx found no audio input."
+    )
 
 
 @pytest.mark.usefixtures("portaudio")
-def test_a_sendspin_server_that_is_gone(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_sendspin_server_that_is_gone(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
     monkeypatch.setattr("ledfx.effects.audio.SENDSPIN_SERVERS", {})
     core = a_core(always_on=False, audio=KITCHEN)
     heard = Heard(core, Event.AUDIO_SOURCE_ERROR)
@@ -96,7 +101,16 @@ def test_a_sendspin_server_that_is_gone(monkeypatch: pytest.MonkeyPatch) -> None
     last = heard.events[-1]
     assert isinstance(last, AudioSourceErrorEvent)
     assert last.device_name == "SENDSPIN: kitchen"
-    assert core.audio_service.input_problem() == last.message
+    problem = core.audio_service.input_problem()
+    assert problem == Message(
+        "audio_server_not_available",
+        "{kind} audio source '{id}' is not available. Check your {kind} server "
+        "configuration or select a different audio source.",
+        kind="Sendspin",
+        id="kitchen",
+    )
+    assert str(problem) == last.message
+    assert "audio device 'SENDSPIN: kitchen' is not available. Not" in caplog.text
 
 
 def test_choosing_another_input_ends_the_problem(
@@ -172,6 +186,6 @@ def test_a_local_input_with_only_sendspin(monkeypatch: pytest.MonkeyPatch) -> No
     monkeypatch.setattr("ledfx.effects.audio.SENDSPIN_SERVERS", {"kitchen": {}})
     core = a_core(always_on=False, audio=MICROPHONE)
     listen(core)
-    assert core.audio_service.input_problem() == (
+    assert str(core.audio_service.input_problem()) == (
         "LedFx uses only Sendspin inputs here. Choose one of them."
     )

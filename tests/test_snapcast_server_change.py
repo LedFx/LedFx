@@ -31,6 +31,8 @@ from ledfx.events import (
     BaseConfigUpdateEvent,
 )
 from ledfx.log_queue import LogQueue
+from ledfx.messages import BadValue
+from ledfx.snapcast.config import build_server_config
 from ledfx.snapcast_servers import SnapcastServers
 from tests.test_utilities import fake_sounddevice
 from tests.test_utilities.audio_core import an_effect_callback, no_stream_is_open
@@ -399,8 +401,15 @@ def test_a_server_that_is_missing_when_the_devices_change_is_told(
     core.audio_service.source.recover_device_after_list_change()
 
     assert errors_told(core) == ["snapcast_device_not_found"]
-    assert "'living-room' was not found" in core.audio_service.input_problem()
+    problem = core.audio_service.input_problem()
+    assert "'living-room' was not found" in str(problem)
     assert hosts_opened(streams) == ["192.0.2.12"]
+
+
+def test_a_port_that_is_no_number_is_refused() -> None:
+    """True would count as 1."""
+    with pytest.raises(BadValue, match="port must be an integer"):
+        build_server_config({"host": "192.0.2.12", "port": True})
 
 
 def test_a_server_whose_name_begins_the_same_is_another_one(

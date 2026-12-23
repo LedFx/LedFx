@@ -1,11 +1,6 @@
 # Sentences for people without a key, by file. See test_messages.py.
-ledfx/audio_service.py:reason:4
 ledfx/client_log.py:refusal:1
 ledfx/configuration/store.py:reason:8
-ledfx/effects/audio.py:reason:3
 ledfx/errors.py:reason:4
 ledfx/errors.py:refusal:3
-ledfx/network_audio_servers.py:refusal:1
-ledfx/sendspin/config.py:reason:1
 ledfx/settings.py:refusal:11
-ledfx/snapcast/config.py:reason:3

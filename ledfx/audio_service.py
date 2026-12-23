@@ -266,10 +266,24 @@ class AudioService:
         await asyncio.wait([look], timeout=LOOK_LIMIT_SECONDS)
         what = "The list of sound inputs"
         if not look.done():
-            raise Unavailable(what, "this computer's sound system doesn't answer")
+            raise Unavailable(
+                what,
+                "this computer's sound system doesn't answer",
+                told=Message(
+                    "sound_system_not_answering",
+                    "This computer's sound system doesn't answer, so LedFx can't list "
+                    "the sound inputs.",
+                ),
+            )
         error = look.result()
         if error is not None:
-            raise Unavailable(what, str(error) or type(error).__name__) from error
+            raise Unavailable(
+                what,
+                str(error) or type(error).__name__,
+                told=Message(
+                    "audio_inputs_not_listed", "LedFx could not list the sound inputs."
+                ),
+            ) from error
 
     def _start_look(self) -> asyncio.Future[Exception | None]:
         """Handle a device list change. The future gets the error, if it fails."""
@@ -568,12 +582,28 @@ class AudioService:
             return None
         if is_missing:
             if active is None:
-                return f"{chosen.name} isn't available."
-            return f"{chosen.name} isn't available, so LedFx listens to {active.name}."
+                return Message(
+                    "audio_input_missing", "{name} isn't available.", name=chosen.name
+                )
+            return Message(
+                "audio_input_missing_uses_another",
+                "{name} isn't available, so LedFx listens to {other}.",
+                name=chosen.name,
+                other=active.name,
+            )
         # It didn't open, or it came back and LedFx hasn't tried it yet.
         if active is None:
-            return f"{chosen.name} is available, but LedFx doesn't listen to it."
-        return f"{chosen.name} is available, but LedFx listens to {active.name}."
+            return Message(
+                "audio_input_not_used",
+                "{name} is available, but LedFx doesn't listen to it.",
+                name=chosen.name,
+            )
+        return Message(
+            "audio_input_not_used_uses_another",
+            "{name} is available, but LedFx listens to {other}.",
+            name=chosen.name,
+            other=active.name,
+        )
 
     async def close(self) -> None:
         """Close the stream for good: LedFx is stopping. Loop only: the stop

@@ -19,6 +19,7 @@ from ledfx.events import (
     ResourceChangedEvent,
 )
 from ledfx.loop_thread import assert_loop_thread
+from ledfx.messages import Message
 from ledfx.names import NAME_IN_BODY, ensure_named
 
 if TYPE_CHECKING:
@@ -95,8 +96,13 @@ class NetworkAudioServers(ABC, Generic[ServerConfigT]):
         server_id = server_id_of(name)
         if server_id in self.all():
             raise InUse(
-                f'"{name}" gives the id "{server_id}", which another {self.kind} '
-                "server has",
+                Message(
+                    "audio_server_id_taken",
+                    '"{name}" gives the id "{id}", which another {kind} server has',
+                    name=name,
+                    id=server_id,
+                    kind=self.kind,
+                ),
                 self.resource.value,
                 server_id,
                 with_ids=f"{self.kind} server '{server_id}' already exists",
