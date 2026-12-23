@@ -17763,7 +17763,10 @@ export interface components {
          *     server. It has the address, and for a bridge the login, of all its devices.
          */
         Hub: {
-            /** Address */
+            /**
+             * Address
+             * @description Its host name or IP address. Empty when LedFx has an address from an old config in which it can't tell the host: enter it again
+             */
             address: string;
             /**
              * Devices

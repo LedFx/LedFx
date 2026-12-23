@@ -17,6 +17,8 @@ from ledfx import behind_hubs, openrgb_discovery
 from ledfx import hubs as hubs_module
 from ledfx.api.device import DeviceEndpoint
 from ledfx.api.virtual import VirtualEndpoint
+from ledfx.configuration.migrations.hubs import give_devices_hubs
+from ledfx.configuration.migrations.report import MigrationReport
 from ledfx.configuration.models import HubEntry
 from ledfx.derived_changes import DerivedChanges
 from ledfx.devices import Device, SubVirtual
@@ -709,6 +711,33 @@ async def test_a_hub_that_was_not_asked_yet_is_offline_without_trouble(
 ) -> None:
     shown = await answer_of(v2_client)
     assert (shown["online"], shown["trouble"]) == (False, None)
+
+
+@pytest.mark.parametrize("type_id", ["hue", "openrgb"])
+@pytest.mark.parametrize(
+    ("stored", "shown"),
+    [
+        ("me:hunter2@gone.test", "gone.test"),
+        ("http://me:hunter2@gone.test", "gone.test"),
+        ("me:hun/ter2@gone.test", ""),
+    ],
+)
+async def test_a_hub_of_an_old_config_shows_the_host_of_its_address(
+    v2_client: Client, type_id: str, stored: str, shown: str
+) -> None:
+    core = core_of(v2_client)
+    config = {"ip_address": stored, "port": 6742, "username": "a", "clientkey": "b"}
+    old: Json = {"id": "old", "type": type_id, "config": config}
+    hubs = give_devices_hubs({"devices": [old]}, MigrationReport())["hubs"]
+    assert isinstance(hubs, list)
+    hub = HubEntry.model_validate(hubs[0])
+    assert hub.address == stored
+    core.config.hubs.append(hub)
+    await core.hubs.check_all()
+    answer = await answer_of(v2_client, f"{HUBS}/{hub.id}")
+    assert answer["address"] == shown
+    assert as_json(answer["trouble"])["code"] == "unknown_host"
+    assert "ter2" not in json.dumps(answer)
 
 
 async def test_a_bridge_that_forgot_ledfx_needs_pairing(
