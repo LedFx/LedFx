@@ -3,12 +3,19 @@
 from ledfx.api.v2.core.binding import LedFxDep
 from ledfx.api.v2.core.partial import Partial
 from ledfx.api.v2.core.router import Router
-from ledfx.api.v2.models.hubs import Hub, HubCreate, HubUpdate, HubUpdateView
+from ledfx.api.v2.models.hubs import (
+    BehindHub,
+    Hub,
+    HubCreate,
+    HubUpdate,
+    HubUpdateView,
+)
 from ledfx.api.v2.models.ids import HubIdParam
+from ledfx.behind_hubs import what_is_behind
 from ledfx.configuration.models import HubEntry
 from ledfx.core import LedFxCore
 from ledfx.devices.addresses import normalise_host
-from ledfx.errors import NeedsPairing, NotReady, ensure_writable
+from ledfx.errors import Conflict, NeedsPairing, NotReady, ensure_writable
 from ledfx.events import Resource
 
 router = Router(tag="hubs")
@@ -52,6 +59,19 @@ async def get_hub(hub_id: HubIdParam, ledfx: LedFxDep) -> Hub:
     """Get a bridge or a server."""
     ledfx.derived_changes.look_at(Resource.HUB)
     return _shown(ledfx, ledfx.hubs.get_or_raise(hub_id))
+
+
+@router.get("/hubs/{hub_id}/behind", errors=(NotReady, NeedsPairing, Conflict))
+async def list_behind_hub(hub_id: HubIdParam, ledfx: LedFxDep) -> list[BehindHub]:
+    """List what is behind a bridge or a server, and could be a device.
+
+    The entertainment areas of a Hue bridge, which people make in the Hue app, or
+    the devices of an OpenRGB server that LedFx can drive. It is asked each time,
+    which can take some seconds: a 503 when it does not answer, and a 409 of the
+    type needs-pairing when a bridge does not accept LedFx. When the list is
+    empty, nothing_behind in GET /schemas/hub says what people can do.
+    """
+    return [BehindHub.of(known) for known in await what_is_behind(ledfx, hub_id)]
 
 
 @router.patch("/hubs/{hub_id}", errors=(NotReady, NeedsPairing))

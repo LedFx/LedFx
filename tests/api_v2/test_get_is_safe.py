@@ -24,6 +24,7 @@ from aiohttp import web
 from aiohttp.test_utils import TestClient
 from yarl import URL
 
+from ledfx import behind_hubs
 from ledfx.api.v2.core.app import BOUND_ROUTES_KEY, V2_PREFIX
 from ledfx.api.v2.core.binding import LEDFX_KEY
 from ledfx.api.v2.core.jobs import JOBS_KEY
@@ -216,6 +217,7 @@ async def _seed(app: web.Application, monkeypatch: pytest.MonkeyPatch) -> None:
         id="hub_server0000", type="openrgb", name="PC", address="192.0.2.9", port=6742
     )
     core.config.hubs = [server]
+    monkeypatch.setattr(behind_hubs, "ask_for_devices", AsyncMock(return_value=[]))
     core.config.venues = {"ven_stage00000": Venue(name="Stage")}
     core.venues = VenueManager(core)
     rainbow = {"type": "rainbow", "preset": "reset"}
@@ -322,6 +324,7 @@ def test_layer_get_routes_are_discovered() -> None:
         "/now-playing",
         "/hubs",
         "/hubs/{hub_id}",
+        "/hubs/{hub_id}/behind",
         "/venues",
         "/venues/{venue_id}",
         "/integrations",

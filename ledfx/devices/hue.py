@@ -141,6 +141,12 @@ def shared_zone(settings: HueSettings) -> SharedZone:
     )
 
 
+def is_streamed_here(address: IPv4Address, entertainment_id: str) -> bool:
+    """Whether a device of this LedFx streams to the zone. Loop only."""
+    zone = _shared_zones.get((address, entertainment_id))
+    return zone is not None and zone.started_for is not None
+
+
 @dataclass(eq=False)
 class HueZoneLease:
     """An entertainment zone this device asked the bridge to start."""

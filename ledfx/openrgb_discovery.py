@@ -42,7 +42,7 @@ def devices_of_server(
         client.disconnect()
 
 
-async def _ask_for_devices(address: str, port: int) -> list[ServerDevice]:
+async def ask_for_devices(address: str, port: int) -> list[ServerDevice]:
     """devices_of_server, in a thread. When this is cancelled, it ends once the
     thread has disconnected and ended."""
     stop = threading.Event()
@@ -56,6 +56,17 @@ async def _ask_for_devices(address: str, port: int) -> list[ServerDevice]:
         await asyncio.gather(asking, return_exceptions=True)
         raise
     return asking.result()
+
+
+def can_be_driven(device: ServerDevice) -> bool:
+    """Not without LEDs, and not without a direct mode."""
+    if not device.leds:
+        _LOGGER.debug("OpenRGB device %s has no LEDs: left out", device.name)
+        return False
+    if not has_direct_mode(device):
+        _LOGGER.info("OpenRGB device %s has no direct mode: left out", device.name)
+        return False
+    return True
 
 
 class OpenRGBConfigToAdd(TypedDict):
@@ -105,7 +116,7 @@ async def find_openrgb_devices(
     Unavailable when no OpenRGB server answers there."""
     try:
         address = await look_up_host(server)
-        devices = await _ask_for_devices(address_text(address), port)
+        devices = await ask_for_devices(address_text(address), port)
     except (OutputNotReady, OSError) as error:
         reason = str(error) or "it did not answer as one"
         raise Unavailable(f"The OpenRGB server at {server}:{port}", reason) from error
@@ -116,11 +127,7 @@ async def find_openrgb_devices(
         if isinstance(device, OpenRGB) and ledfx.devices.get(device.id) is device
     }
     for device in devices:
-        if not device.leds:
-            _LOGGER.debug("OpenRGB device %s has no LEDs: left out", device.name)
-            continue
-        if not has_direct_mode(device):
-            _LOGGER.info("OpenRGB device %s has no direct mode: left out", device.name)
+        if not can_be_driven(device):
             continue
         name = reported_name(device.name, otherwise=f"OpenRGB device {device.id}")
         existing = at_server.get((port, device.id))

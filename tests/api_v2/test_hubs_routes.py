@@ -5,16 +5,19 @@ import asyncio
 import json
 import socket
 from collections.abc import AsyncIterator, Iterator
-from unittest.mock import MagicMock
+from ipaddress import IPv4Address
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
+from openrgb.utils import DeviceType
 
+from ledfx import behind_hubs, openrgb_discovery
 from ledfx import hubs as hubs_module
 from ledfx.api.device import DeviceEndpoint
 from ledfx.api.virtual import VirtualEndpoint
 from ledfx.derived_changes import DerivedChanges
 from ledfx.events import Event, Resource, ResourceChangedEvent
-from ledfx.hue_bridge import HubTrouble
+from ledfx.hue_bridge import Area, BridgeAccess, HubTrouble
 from ledfx.trouble import TroubleCode
 from tests.api_v2.virtuals_client import Client, core_of, expect_problem
 from tests.test_hubs_are_watched import (
@@ -26,6 +29,7 @@ from tests.test_hubs_are_watched import (
     Network,
 )
 from tests.test_utilities.device_core import ADDRESS_OF_HOST, core_on_a_fake_network
+from tests.test_utilities.fake_openrgb import About, FakeOpenRGB, ServerDevice
 from tests.test_utilities.virtuals_core import enter_safe_mode
 from tests.v1_golden.harness import Step, build_app, replay
 
@@ -117,6 +121,163 @@ def as_json(value: object) -> Json:
 
 def addresses(core: MagicMock) -> dict[str, object]:
     return {device.id: device.config.ip_address for device in core.devices.values()}
+
+
+# ---- what is behind one ----
+async def behind(client: Client, hub: str) -> list[Json]:
+    response = await client.get(f"{hub}/behind")
+    assert response.status == 200, await response.text()
+    listed: list[Json] = await response.json()
+    return listed
+
+
+async def test_the_areas_of_a_bridge(
+    v2_client: Client, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """With the devices that LedFx has for them."""
+    core = core_of(v2_client)
+    entries = {entry.id: entry for entry in core.config.devices}
+    # It streams to an area that has another name by now, and Kitchen has not
+    # looked for its area yet.
+    entries[LOUNGE].config["entertainment_id"] = "area-1"
+    asked: list[BridgeAccess] = []
+
+    async def areas_of(access: BridgeAccess, port: int) -> list[Area]:
+        asked.append(access)
+        return [
+            Area("area-1", "Cinema", light_count=2, channel_count=6, is_active=True),
+            Area("area-2", "kitchen", light_count=1, channel_count=1, is_active=False),
+            Area("area-3", "Lounge", light_count=0, channel_count=0, is_active=True),
+        ]
+
+    def is_streamed_here(address: IPv4Address, area_id: str) -> bool:
+        assert str(address) == OLD
+        return area_id == "area-1"
+
+    monkeypatch.setattr(behind_hubs, "areas_of", areas_of)
+    monkeypatch.setattr(behind_hubs, "is_streamed_here", is_streamed_here)
+    assert await behind(v2_client, BRIDGE) == [
+        {
+            "key": "area-1",
+            "name": "Cinema",
+            "light_count": 2,
+            "led_count": 6,
+            "device_id": LOUNGE,
+            "used_by_another_app": False,
+        },
+        {
+            "key": "area-2",
+            "name": "kitchen",
+            "light_count": 1,
+            "led_count": 1,
+            "device_id": KITCHEN,
+            "used_by_another_app": False,
+        },
+        {
+            "key": "area-3",
+            "name": "Lounge",
+            "light_count": 0,
+            "led_count": 0,
+            "device_id": None,
+            "used_by_another_app": True,
+        },
+    ]
+    assert [(a.certificate, a.username) for a in asked] == [(CERTIFICATE, "me")]
+    assert "k3y" not in str(await behind(v2_client, BRIDGE))
+    assert len(asked) == 2  # each time
+
+
+async def test_the_devices_of_a_server(
+    v2_client: Client, server_port: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def ram(id: int, place: str) -> ServerDevice:
+        return ServerDevice(id, "RAM", DeviceType.DRAM, 8, metadata=About("", place))
+
+    fan = ServerDevice(0, "Fan", DeviceType.COOLER, 4, metadata=About("F1", "usb"))
+    none = ServerDevice(1, "Mouse", DeviceType.MOUSE, 0)
+    server = FakeOpenRGB("127.0.0.1", server_port, fan, none, ram(2, "a"), ram(3, "b"))
+    server.install(monkeypatch, openrgb_discovery)
+    listed = await behind(v2_client, SERVER)
+    shown = [(d["name"], d["led_count"], d["device_id"]) for d in listed]
+    assert shown == [("Fan", 4, BOARD), ("RAM", 8, None), ("RAM", 8, None)]
+    assert {d["light_count"] for d in listed} == {None}
+    assert {d["used_by_another_app"] for d in listed} == {None}
+    # The fan goes, and the server numbers the others anew. Another stick says the
+    # same of itself as the first.
+    server.devices = [ram(0, "a"), ram(1, "a"), ram(2, "b")]
+    keys = [d["key"] for d in await behind(v2_client, SERVER)]
+    assert [keys[0], keys[2]] == [d["key"] for d in listed[1:]]
+    assert len(set(keys)) == 3
+
+
+async def test_a_device_behind_another_hub_is_none_of_this_one(
+    v2_client: Client, server_port: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Each has a Lounge, and each server a device 0."""
+    core = core_of(v2_client)
+    for hub_id, address in (("hub_br1dge0001", NEW), ("hub_server0001", "127.0.0.1")):
+        like = next(h for h in core.config.hubs if h.id == hub_id[:-1] + "0")
+        other = like.model_copy(update={"id": hub_id, "address": address, "port": 1})
+        core.config.hubs.insert(0, other)
+    entries = {entry.id: entry for entry in core.config.devices}
+    entries[LOUNGE].hub_id = "hub_br1dge0001"
+    entries[BOARD].hub_id = "hub_server0001"
+
+    async def areas_of(access: BridgeAccess, port: int) -> list[Area]:
+        return [Area("area-1", "Lounge", 1, 1, is_active=False)]
+
+    monkeypatch.setattr(behind_hubs, "areas_of", areas_of)
+    fan = ServerDevice(0, "Fan", DeviceType.COOLER, 4)
+    FakeOpenRGB("127.0.0.1", server_port, fan).install(monkeypatch, openrgb_discovery)
+    for hub in (BRIDGE, SERVER):
+        assert [d["device_id"] for d in await behind(v2_client, hub)] == [None]
+
+
+async def test_a_stored_device_without_its_number_is_the_first(
+    v2_client: Client, server_port: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """As its settings say when it starts."""
+    entry = core_of(v2_client).config_store.device_entry(BOARD)
+    del entry.config["openrgb_id"]
+    fan = ServerDevice(0, "Fan", DeviceType.COOLER, 4)
+    FakeOpenRGB("127.0.0.1", server_port, fan).install(monkeypatch, openrgb_discovery)
+    assert [d["device_id"] for d in await behind(v2_client, SERVER)] == [BOARD]
+
+
+async def test_a_bridge_that_does_not_know_ledfx_lists_nothing(
+    v2_client: Client, network: Network
+) -> None:
+    network.bridges[OLD].knows_login = False
+    response = await v2_client.get(f"{BRIDGE}/behind")
+    problem = await expect_problem(response, 409, "needs-pairing")
+    assert "no longer accepts LedFx" in str(problem["detail"])
+
+
+async def test_who_is_silent_lists_nothing(
+    v2_client: Client, network: Network, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Not what LedFx knew before either."""
+    FakeOpenRGB("127.0.0.1", 1).install(monkeypatch, openrgb_discovery)
+    network.bridges.clear()
+    for hub, said in ((BRIDGE, "Nothing answers"), (SERVER, "No OpenRGB server")):
+        response = await v2_client.get(f"{hub}/behind")
+        problem = await expect_problem(response, 503, "unavailable")
+        assert said in str(problem["detail"])
+
+
+async def test_a_hub_that_changes_while_it_is_asked_lists_nothing(
+    v2_client: Client, network: Network, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    core = core_of(v2_client)
+    core.virtuals.remove_device(KITCHEN)
+    monkeypatch.setattr(behind_hubs, "areas_of", AsyncMock(return_value=[]))
+    network.meanwhile[OLD] = lambda: give_only_device_another_bridge(core)
+    await expect_problem(await v2_client.get(f"{BRIDGE}/behind"), 409, "conflict")
+    network.meanwhile[ELSEWHERE] = lambda: core.hubs.remove(
+        "hub_br1dge0000", with_devices=True
+    )
+    network.bridges[ELSEWHERE] = network.bridges[OLD]
+    await expect_problem(await v2_client.get(f"{BRIDGE}/behind"), 404, "not-found")
 
 
 # ---- reading ----

@@ -27,6 +27,7 @@ from ledfx.hue_bridge import (
     HubTrouble,
     identity_at,
     looked_up,
+    not_accepted,
     takes_login,
 )
 from ledfx.ids import IdKind, new_id
@@ -90,7 +91,7 @@ class _Answer:
 class HubManager:
     """An entry in the config never gets another address, port, login or bridge: a
     new entry with the same id takes its place. So who has waited sees whether the
-    hub is still the one that it was (_has, _ensure_still), and an answer never
+    hub is still the one that it was (_has, ensure_still), and an answer never
     counts for another."""
 
     def __init__(self, ledfx: "LedFxCore") -> None:
@@ -202,7 +203,7 @@ class HubManager:
             if port != hub.port:
                 raise Invalid("A Hue bridge has no other port", loc=("body", "port"))
             certificate = await self._certificate_of_same(hub, address)
-            self._ensure_still(hub)
+            self.ensure_still(hub)
         if name is not None:
             names = {other.id: other.name for other in self._ledfx.config.hubs}
             ensure_unique_name("hub", name, names, hub_id, loc=NAME_IN_BODY)
@@ -305,9 +306,10 @@ class HubManager:
         ]
         return now
 
-    def _ensure_still(self, hub: HubEntry) -> None:
+    def ensure_still(self, hub: HubEntry) -> None:
         """After a wait: raises NotReady when what runs has no say any more, NotFound
-        when hub is gone, and Conflict when it is another by now."""
+        when hub is gone, and Conflict when it is another by now. Loop only."""
+        assert_loop_thread(self._ledfx.loop)
         ensure_not_restarting(self._ledfx)
         if self.get_or_raise(hub.id) is not hub:
             raise Conflict(f'"{hub.name}" was changed meanwhile: try again')
@@ -375,10 +377,16 @@ class HubManager:
 
     async def _ask(self, hub: HubEntry) -> None:
         """Raises HubTrouble when the hub can't be used."""
-        address = await looked_up(hub.address)
         if hub.type == "openrgb":
-            await _connect(address, hub.port)
-            return
+            await _connect(await looked_up(hub.address), hub.port)
+        else:
+            await self.access_to(hub)
+
+    async def access_to(self, hub: HubEntry) -> BridgeAccess:
+        """How to ask the bridge of a Hue hub, which has just accepted the login.
+        Raises HubTrouble when it can't be used. Loop only."""
+        assert_loop_thread(self._ledfx.loop)
+        address = await looked_up(hub.address)
         login = hub.login
         identity = await identity_at(address, hub.port)
         if hub.bridge_id not in (None, identity.bridge_id):
@@ -396,9 +404,7 @@ class HubManager:
             application_id=None,
         )
         if not await takes_login(access, hub.port):
-            raise HubTrouble(
-                "It no longer accepts LedFx: pair it again", TroubleCode.WRONG_LOGIN
-            )
+            raise not_accepted()
         is_new = None in (hub.bridge_id, hub.certificate)
         if is_new and self._has(hub):
             # Only now: a bridge that doesn't know the login may be another one,
@@ -407,6 +413,7 @@ class HubManager:
             hub.certificate = identity.certificate
             self._ledfx.config_store.request_save()
             self._keep_devices_to(hub)
+        return access
 
     def _keep_devices_to(self, hub: HubEntry) -> None:
         for device in self._devices_behind(hub):
@@ -457,13 +464,13 @@ class HubManager:
         """Store the login that a bridge at address has just made, for every device
         behind it. It is for hub as it was before the wait, whichever bridge that had,
         or else for the one that LedFx has for the bridge, or a new one. Raises what
-        _ensure_still does. Loop only."""
+        ensure_still does. Loop only."""
         assert_loop_thread(self._ledfx.loop)
         ensure_not_restarting(self._ledfx)
         if hub is None:
             hub = self._hub_for(bridge, address)
         else:
-            self._ensure_still(hub)
+            self.ensure_still(hub)
         is_another = hub is not None and hub.bridge_id not in (None, bridge.bridge_id)
         others = [own.name for own in self._ledfx.config.hubs if own is not hub]
         if hub is None:

@@ -83,6 +83,7 @@ Hubs, the bridges and servers that devices are behind:
 | Method and path | What it does |
 |---|---|
 | `GET /hubs`, `GET /hubs/{hub_id}` | List them, or read one: a Philips Hue bridge or an OpenRGB server, its address, whether it is online and why not, and its devices |
+| `GET /hubs/{hub_id}/behind` | List what is behind it now: the entertainment areas of a Hue bridge, or the devices of an OpenRGB server, each with the device that LedFx has for it |
 | `POST /hubs` | Add an OpenRGB server (`{"type": "openrgb", "address": "192.0.2.20"}`), also one that doesn't answer |
 | `PATCH /hubs/{hub_id}` | Change its name, address or port, for all of its devices |
 | `POST /pairing` | Pair with a Hue bridge (`{"type": "hue", "address": "192.0.2.4"}`) or a Nanoleaf; answers 202 with a job |

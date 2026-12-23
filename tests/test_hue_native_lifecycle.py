@@ -25,7 +25,7 @@ from ledfx.configuration.fields import VirtualIdStr
 from ledfx.configuration.models import HubEntry, HubLogin
 from ledfx.core import LedFxCore
 from ledfx.devices import DeviceManager
-from ledfx.devices.hue import HueDevice
+from ledfx.devices.hue import HueDevice, is_streamed_here
 from ledfx.devices.output_supervisor import OpenAttempt, OutputNotReady
 from ledfx.hue_bridge import ANOTHER_BRIDGE
 from ledfx.log_queue import LogQueue
@@ -964,6 +964,21 @@ async def test_an_idle_hue_shows_online_when_its_bridge_answers(
     device = HueDevice(device_context(), config())
     await device.async_initialize()
     assert device.online and not device.is_active()
+    await device.async_shutdown()
+
+
+async def test_ledfx_knows_which_zones_it_streams_to(
+    device: HueDevice, bridge: FakeBridge
+) -> None:
+    here = IPv4Address("127.0.0.1")
+    assert not is_streamed_here(here, ZONE)
+    device.activate()
+    await settle(device)
+    assert is_streamed_here(here, ZONE)
+    assert not is_streamed_here(IPv4Address("127.0.0.2"), ZONE)
+    device.deactivate()
+    await settle(device)
+    assert not is_streamed_here(here, ZONE)
     await device.async_shutdown()
 
 

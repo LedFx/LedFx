@@ -22,9 +22,11 @@ from cryptography.x509.oid import NameOID
 from ledfx import hue_bridge
 from ledfx.configuration.models import HubLogin
 from ledfx.hue_bridge import (
+    Area,
     BridgeAccess,
     BridgeIdentity,
     HubTrouble,
+    areas_of,
     connected_only_to,
     identity_at,
     new_login,
@@ -35,6 +37,7 @@ from ledfx.trouble import TroubleCode
 HERE = "127.0.0.1"
 BRIDGE_ID = "001788fffeaabbcc"
 OTHER_CERTIFICATE = "0" * 64
+AREAS = "/clip/v2/resource/entertainment_configuration"
 
 
 @dataclass
@@ -45,6 +48,7 @@ class Bridge:
     # What it answers to /api/config.
     config: str = json.dumps({"name": "Hue Bridge", "bridgeid": BRIDGE_ID.upper()})
     login_status: int = 200
+    areas: str = '{"data": []}'
     # Seconds between the two halves of what it answers.
     pause: float = 0
     # The path and login of each request it got.
@@ -88,6 +92,8 @@ async def bridge(tmp_path: Path) -> AsyncIterator[Bridge]:
     async def answer(request: web.Request) -> web.StreamResponse:
         login = request.headers.get("hue-application-key")
         bridge.requests.append((request.path, login))
+        if request.path == AREAS:
+            return web.Response(status=bridge.login_status, text=bridge.areas)
         if request.path == "/auth/v1":
             # Where a redirect leads, everything is accepted.
             return web.Response(
@@ -305,6 +311,77 @@ async def test_an_error_says_nothing_about_the_login(
     with pytest.raises(HubTrouble) as trouble:
         await takes_login(access_with(bridge.certificate), bridge.port)
     assert trouble.value.code is TroubleCode.OTHER
+
+
+def area(area_id: str, name: str, status: str, lights: int, channels: int) -> object:
+    """What a bridge says of one, shortened."""
+    return {
+        "id": area_id,
+        "type": "entertainment_configuration",
+        "metadata": {"name": name},
+        "status": status,
+        "locations": {"service_locations": [{"equalization_factor": 1}] * lights},
+        "channels": [{"channel_id": n} for n in range(channels)],
+    }
+
+
+async def test_a_bridge_lists_its_areas(bridge: Bridge) -> None:
+    areas = [
+        area("one", "Lounge", "active", 2, 6),
+        area("two", "Hall", "inactive", 1, 1),
+    ]
+    bridge.areas = json.dumps({"errors": [], "data": areas})
+    listed = await areas_of(access_with(bridge.certificate), bridge.port)
+    assert listed == [
+        Area("one", "Lounge", light_count=2, channel_count=6, is_active=True),
+        Area("two", "Hall", light_count=1, channel_count=1, is_active=False),
+    ]
+    assert bridge.requests == [(AREAS, "me")]
+
+
+async def test_an_area_that_can_not_be_read_hides_no_other(
+    bridge: Bridge, caplog: pytest.LogCaptureFixture
+) -> None:
+    areas = [{"id": "one"}, area("two", "Hall", "inactive", 1, 1), "three"]
+    bridge.areas = json.dumps({"data": areas})
+    listed = await areas_of(access_with(bridge.certificate), bridge.port)
+    assert [known.id for known in listed] == ["two"]
+    assert "can't read its metadata, locations, channels, status" in caplog.text
+    assert "can't read its answer" in caplog.text
+
+
+async def test_many_areas_are_a_long_answer(bridge: Bridge) -> None:
+    areas = [area(str(n), "x" * 100, "inactive", 10, 20) for n in range(100)]
+    bridge.areas = json.dumps({"data": areas})
+    assert len(bridge.areas) > hue_bridge._MOST_BYTES
+    assert len(await areas_of(access_with(bridge.certificate), bridge.port)) == 100
+
+
+@pytest.mark.parametrize(
+    ("status", "areas", "code"),
+    [
+        (403, "{}", TroubleCode.WRONG_LOGIN),
+        (401, "{}", TroubleCode.WRONG_LOGIN),
+        (200, "<html>", TroubleCode.OTHER),
+        (200, '{"data": {}}', TroubleCode.OTHER),
+        (503, '{"errors": [{"description": "busy"}]}', TroubleCode.OTHER),
+    ],
+)
+async def test_a_bridge_that_lists_no_areas(
+    bridge: Bridge, status: int, areas: str, code: TroubleCode
+) -> None:
+    bridge.login_status, bridge.areas = status, areas
+    with pytest.raises(HubTrouble) as trouble:
+        await areas_of(access_with(bridge.certificate), bridge.port)
+    assert trouble.value.code is code
+
+
+async def test_only_a_known_bridge_is_asked_for_its_areas(bridge: Bridge) -> None:
+    with pytest.raises(ValueError, match="known bridge"):
+        await areas_of(access_with(None), bridge.port)
+    with pytest.raises(HubTrouble):
+        await areas_of(access_with(OTHER_CERTIFICATE), bridge.port)
+    assert bridge.requests == []
 
 
 async def test_nothing_listens() -> None:

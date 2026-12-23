@@ -1168,6 +1168,30 @@ export interface paths {
         patch: operations["update_hub"];
         trace?: never;
     };
+    "/api/v2/hubs/{hub_id}/behind": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List what is behind a bridge or a server, and could be a device.
+         * @description The entertainment areas of a Hue bridge, which people make in the Hue app, or
+         *     the devices of an OpenRGB server that LedFx can drive. It is asked each time,
+         *     which can take some seconds: a 503 when it does not answer, and a 409 of the
+         *     type needs-pairing when a bridge does not accept LedFx. When the list is
+         *     empty, nothing_behind in GET /schemas/hub says what people can do.
+         */
+        get: operations["list_behind_hub"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/hubs/{hub_id}/pairing": {
         parameters: {
             query?: never;
@@ -3493,6 +3517,39 @@ export interface components {
              * @enum {string}
              */
             tempo_range?: "auto" | "slow" | "house" | "fast" | "custom";
+        };
+        /**
+         * BehindHub
+         * @description An entertainment area of a Hue bridge, or a device of an OpenRGB server.
+         */
+        BehindHub: {
+            /**
+             * Device Id
+             * @description The device that LedFx has for it, or null
+             */
+            device_id: string | null;
+            /**
+             * Key
+             * @description Tells it from the others behind this hub. It stays the same when others come or go, except among devices of an OpenRGB server that are alike in name, serial number and place
+             */
+            key: string;
+            /**
+             * Led Count
+             * @description The LEDs that LedFx can give a colour of their own: a gradient light in an entertainment area has several
+             */
+            led_count: number;
+            /**
+             * Light Count
+             * @description The lights in an entertainment area. Null for a device of an OpenRGB server
+             */
+            light_count: number | null;
+            /** Name */
+            name: string;
+            /**
+             * Used By Another App
+             * @description Whether another app streams to it now, which keeps LedFx out. Null when that can't be told: for an OpenRGB server
+             */
+            used_by_another_app: boolean | null;
         };
         /**
          * ByFormula
@@ -26560,6 +26617,82 @@ export interface operations {
             };
             /** @description Unsupported Media Type */
             415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_behind_hub: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                hub_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BehindHub"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

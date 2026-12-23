@@ -1146,6 +1146,71 @@
         "title": "AudioSettingsUpdate",
         "type": "object"
       },
+      "BehindHub": {
+        "description": "An entertainment area of a Hue bridge, or a device of an OpenRGB server.",
+        "properties": {
+          "device_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The device that LedFx has for it, or null",
+            "title": "Device Id"
+          },
+          "key": {
+            "description": "Tells it from the others behind this hub. It stays the same when others come or go, except among devices of an OpenRGB server that are alike in name, serial number and place",
+            "title": "Key",
+            "type": "string"
+          },
+          "led_count": {
+            "description": "The LEDs that LedFx can give a colour of their own: a gradient light in an entertainment area has several",
+            "title": "Led Count",
+            "type": "integer"
+          },
+          "light_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The lights in an entertainment area. Null for a device of an OpenRGB server",
+            "title": "Light Count"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "used_by_another_app": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whether another app streams to it now, which keeps LedFx out. Null when that can't be told: for an OpenRGB server",
+            "title": "Used By Another App"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "light_count",
+          "led_count",
+          "device_id",
+          "used_by_another_app"
+        ],
+        "title": "BehindHub",
+        "type": "object"
+      },
       "ByFormula": {
         "description": "A number that a formula works out, as in \"0.5 + bass * wave(t)\".",
         "properties": {
@@ -45419,6 +45484,102 @@
           }
         },
         "summary": "Change a hub's name, address or port, for all devices behind it.",
+        "tags": [
+          "hubs"
+        ]
+      }
+    },
+    "/api/v2/hubs/{hub_id}/behind": {
+      "get": {
+        "description": "The entertainment areas of a Hue bridge, which people make in the Hue app, or\nthe devices of an OpenRGB server that LedFx can drive. It is asked each time,\nwhich can take some seconds: a 503 when it does not answer, and a 409 of the\ntype needs-pairing when a bridge does not accept LedFx. When the list is\nempty, nothing_behind in GET /schemas/hub says what people can do.",
+        "operationId": "list_behind_hub",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "hub_id",
+            "required": true,
+            "schema": {
+              "pattern": "^hub_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/BehindHub"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "List what is behind a bridge or a server, and could be a device.",
         "tags": [
           "hubs"
         ]
