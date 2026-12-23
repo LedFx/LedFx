@@ -219,6 +219,8 @@ class TwinklyClient:
         self._base_url = f"http://{address}:{HTTP_PORT}/xled/v1/"
         self._http = aiohttp.ClientSession()
         self._login: Login | None = None
+        # Whether the light has accepted the last login that was asked for.
+        self._login_is_verified = False
 
     async def __aenter__(self) -> Self:
         return self
@@ -312,6 +314,9 @@ class TwinklyClient:
         light_uptime = (await self._ask("gestalt", GESTALT_REPLY)).get("uptime")
         asked_at = time.monotonic()
         challenge = base64.b64encode(os.urandom(32)).decode()
+        # From here on the light may know the old token no more, and the new one
+        # not yet, also if an answer is lost.
+        self._login_is_verified = False
         reply = await self._ask("login", LOGIN_REPLY, send={"challenge": challenge})
         self._login = read_login(reply, asked_at, light_uptime)
         await self._ask(
@@ -319,6 +324,7 @@ class TwinklyClient:
             CODE_REPLY,
             send={"challenge-response": reply.get("challenge_response", "")},
         )
+        self._login_is_verified = True
 
     async def read_positions(self) -> list[LedPosition]:
         """Where each LED is, in the light's own order. Empty when the light
@@ -390,7 +396,10 @@ class TwinklyClient:
         uptime = gestalt.get("uptime")
         if uptime is not None and uptime * uptime_unit_s < open_for_s - slack_s:
             return SessionAnswer.FORGOT  # it has restarted
-        if mode is None and self._has_outlived_token(uptime, uptime_unit_s):
+        if mode is None and (
+            not self._login_is_verified
+            or self._has_outlived_token(uptime, uptime_unit_s)
+        ):
             return SessionAnswer.FORGOT
         if mode is None or mode == "off":
             # Another app logged in, or turned it off.

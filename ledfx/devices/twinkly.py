@@ -36,6 +36,7 @@ from ledfx.devices.twinkly_client import (
     LightInfo,
     LightState,
     NoAnswer,
+    OddAnswer,
     RequestRefused,
     TwinklyClient,
     TwinklyError,
@@ -225,6 +226,9 @@ class TwinklyOutput:
         self._output_mode = output_mode
         self._info = info
         self._started_at = started_at
+        # Whether somebody turned the light off or took it over, and it has not
+        # streamed since.
+        self.was_given_away = False
 
     def send(self, frame: NDArray[np.generic]) -> None:
         self.sender.send(self._output_mode.apply(frame))
@@ -233,10 +237,15 @@ class TwinklyOutput:
         self.sender.close()
 
     async def ask_for_real_time(self) -> SessionAnswer:
-        return await self.client.ask_for_real_time(
+        answer = await self.client.ask_for_real_time(
             self._started_at,
             uptime_unit_s=1.0 if self._info.frame_version == 1 else 0.001,
         )
+        if answer is SessionAnswer.GIVEN_AWAY:
+            self.was_given_away = True
+        elif answer is SessionAnswer.STREAMS:
+            self.was_given_away = False
+        return answer
 
 
 class TwinklyDevice(NetworkedDevice[ConnectionlessOutput[TwinklyOutput]]):
@@ -545,13 +554,17 @@ class TwinklyDevice(NetworkedDevice[ConnectionlessOutput[TwinklyOutput]]):
         """Keep what the light does now, unless that is LedFx's own doing: it
         could not be put back the last time, and nobody has changed it since."""
         state = await client.read_state()
-        if (
-            self._before is not None
-            and self._before[0] == address
-            and state.mode in (*LEFT_BY_LEDFX, self._before[1].mode)
-            and state.brightness in (FULL_BRIGHTNESS, self._before[1].brightness)
-        ):
-            return
+        if self._before is not None:
+            address_before, before = self._before
+            if (
+                address_before == address
+                and (
+                    state.mode in LEFT_BY_LEDFX
+                    or (state.mode, state.effect_id) == (before.mode, before.effect_id)
+                )
+                and state.brightness in (FULL_BRIGHTNESS, before.brightness)
+            ):
+                return
         if state.mode == "rt":
             # Left by an app that ended without a word. With no frames, the
             # light would go back to this by itself.
@@ -610,22 +623,27 @@ class TwinklyDevice(NetworkedDevice[ConnectionlessOutput[TwinklyOutput]]):
 
     async def _put_back(self, stream: TwinklyOutput) -> None:
         """Have the light do again what it did before, unless somebody else has
-        it now. If it does not answer, that is kept for the next output."""
+        it now. What it does not take is kept for the next output."""
         if self._before is None:
             return
-        state = self._before[1]
+        before = self._before[1]
+        brightness_is_back = True
         answer = await stream.ask_for_real_time()
         if answer is SessionAnswer.NO_ANSWER:
             raise NoAnswer("the light does not answer")
-        if answer is not SessionAnswer.GIVEN_AWAY:
+        if answer is SessionAnswer.UNCLEAR:
+            raise OddAnswer("the light does not say whether it still streams")
+        if not stream.was_given_away:
             if answer is SessionAnswer.FORGOT:
                 await stream.client.log_in()
-            if state.brightness is not None:
+            if before.brightness is not None:
                 try:
-                    await stream.client.set_brightness(state.brightness)
+                    await stream.client.set_brightness(before.brightness)
                 except RequestRefused as refusal:
+                    brightness_is_back = False
                     _LOGGER.warning(
                         "Device %s keeps its brightness: %s", self.name, refusal
                     )
-            await stream.client.set_mode(state.mode, state.effect_id)
-        self._before = None
+            await stream.client.set_mode(before.mode, before.effect_id)
+        if brightness_is_back:
+            self._before = None
