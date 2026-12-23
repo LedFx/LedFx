@@ -32,7 +32,7 @@ This has now been set as the default. If UDP is not working, try TCP mode, howev
 
 It is necessary to obtain an authentication token from your Nanoleaf device when first configuring in LedFx
 
-**Press and hold** the power button on your Nanoleaf controller for 5-7 seconds until the LEDs flash
+**Press and hold** the power button on your Nanoleaf controller for 5-7 seconds until the LEDs flash. For a Skylight, choose **Connect to API** in the settings of the device in the Nanoleaf app instead.
 
 Within 30 seconds, press the GET TOKEN button in the LedFx device config. A token should appear in the text box. This token will be saved with your LedFx config and will only need replacing should you reset your Nanoleaf device Firmware.
 

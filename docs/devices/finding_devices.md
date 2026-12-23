@@ -64,8 +64,8 @@ off. MagicHome lights that use only Bluetooth can't be found.
   networks, or its firewall keeps the answers from LedFx.
 - A device that LedFx has already isn't listed. When LedFx finds one at another address,
   and doesn't take that by itself, the list says so. A Hue bridge is then listed as a
-  new one. So is a Nanoleaf that LedFx has from before 3.0.0 and hasn't connected to
-  since: change the address of its device by hand.
+  new one. So is a light that LedFx has by an IP address, and hasn't found or connected
+  to there since 3.0.0: change the address of its device by hand.
 - Apart from OpenRGB and a Launchpad, LedFx doesn't list what runs on its own
   computer. Add that by hand.
 
@@ -100,9 +100,9 @@ LedFx follows a Hue bridge too, with all its devices, when it is sure that it is
 same one, and somebody typed no name in place of its address. If it isn't sure, the
 bridge is offline and the list has it as a new one: pair with it again.
 
-When LedFx has two devices for the same light, it does neither. It also does nothing
-while the setting `find_devices` is off, and with `--offline`. Give the light a fixed
-address in the router then.
+When LedFx has two devices for the same light, it changes both if they had the same
+address, and else neither. It also does nothing while the setting `find_devices` is off,
+and with `--offline`. Give the light a fixed address in the router then.
 
 A name such as `wled-kitchen.local` works as an address only if your computer knows
 such names. LedFx never looks one up by itself: a computer that doesn't know them asks

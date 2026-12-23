@@ -540,7 +540,8 @@ Behaviour worth knowing:
 - An entry's `next_step` says what a client does with it. `add`: create a device
   with its `type`, and `add` as the `config`. `pair`: its button has to be
   pressed. That is a hub, a Hue bridge, or a device, a Nanoleaf: send its `type`, and
-  the address and port in `add`, to `POST /pairing`. `choose`: a hub
+  the address and port in `add`, to `POST /pairing`. The job's `progress` says what to
+  do, as a Nanoleaf Skylight has no such button. `choose`: a hub
   that needs nothing, an OpenRGB server: send the same to `POST /hubs`, and let the
   user pick from its devices (`GET /hubs/{hub_id}/behind`).
   `change_address`: LedFx has this light, but at an address where it doesn't answer.
@@ -548,9 +549,11 @@ Behaviour worth knowing:
 - `GET /found` leaves out all else that LedFx has already. It knows a WLED by its MAC
   address, a LIFX device by its serial number, a Nanoleaf by the name printed on it,
   MagicHome lights, Twinkly Squares and Art-Net nodes by their MAC address and a Govee
-  by its device id, so also at a new address. A node may not tell its MAC address, or
+  by its device id, so also at a new address, once LedFx has connected to it at the old
+  one, or a search has found it there. A node may not tell its MAC address, or
   have the same one as another: LedFx knows those only where they are. When LedFx has two
-  devices for one light, neither is listed, as it can't tell which one moved.
+  devices for one light at different addresses, neither is listed, as it can't tell which
+  one moved.
 - LedFx gives a WLED, a LIFX device, a MagicHome light, a Govee or Twinkly Squares the
   new address by itself, once a further search finds the light at that one address only,
   and the old one doesn't answer as that light.
