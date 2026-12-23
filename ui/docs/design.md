@@ -1,16 +1,16 @@
 # The new web UI: design
 
-A new web UI for LedFx, in Svelte 5, Vite, TypeScript, Tailwind CSS 4 and shadcn-svelte, in the folder `ui/`. Today's UI is LedFx-Frontend-v2, a repository of its own.
+A new web UI for LedFx, in Svelte 5, Vite, TypeScript, Tailwind CSS 4 and shadcn-svelte, in the folder `ui/`. The UI before it, up to LedFx 2, is LedFx-Frontend-v2, a repository of its own.
 
 ## 1. Why, and what for
 
-It is to be cohesive, modern, understandable, data-driven and easily maintained. Today's UI grew with LedFx over years, and showed what
+It is to be cohesive, modern, understandable, data-driven and easily maintained. The UI before it grew with LedFx over years, and showed what
 people need. It came before LedFx had schemas for everything, API v2, or ids that aren't names. This one starts from those, and lives in
 LedFx's repository, so that both change together.
 
 - **Goals:** someone new gets from "LedFx is running" to "my strip reacts to music" without the docs. A new effect or device type in
   LedFx appears here with no change here. An API change that breaks the UI fails `npm run verify`, not a user.
-- **Not goals:** everything today's page can do, in the first release; a plugin system; Electron; supporting LedFx releases before API v2.
+- **Not goals:** everything the page before it can do, in the first release; a plugin system; Electron; supporting LedFx releases before API v2.
 - **Would be a failure:** hand-built forms per effect, or an id made from a name.
 
 ## 2. Approaches considered
@@ -253,12 +253,16 @@ Generated, never written by hand. API v2 comes from the spec beside this folder;
 ## 9. How it ships
 
 **LedFx serves the build at `/`.** `npm run build` writes `ledfx/web/`, which is not committed: CI builds it once, for the wheel, the frozen builds and Docker. LedFx serves
-fixed paths only, so it has `index.html`, `static/`, `favicon/`, `manifest.json`, `frontend_config.json` and both service worker files, and routing uses the
-part after `#`. The two service workers only remove themselves and their caches: browsers that used the UI before this one have one that would go
-on serving it.
+fixed paths only, so it has `index.html`, `static/`, `favicon/`, `manifest.json` and both service worker files, and routing uses the
+part after `#`.
 
-**The classic page stays until the release candidate of LedFx 3.0.0**, at `/classic/`, from `ledfx_frontend/`. Its scripts, styles, fonts and icons keep their addresses at the root (`ledfx/web_pages.py`).
-Its old links lead here (`router.svelte.ts`), or to `classic/` for what only it has (`classic.ts`). A Spotify login begins and ends there.
+**Browsers that know the page of LedFx 2.** Three things bring them here:
+
+- Its bookmarks lead to the page that has the same, or to the start (`OLD_SECTIONS` in `router.svelte.ts`).
+- It registered a service worker. The two here take its place, drop its caches, fetch the page again and remove themselves.
+- LedFx 2 didn't say how long a browser may keep the page, so some show it for days from their cache. When that asks for a script that is gone, LedFx
+  answers with one that reloads (`ledfx/web_page.py`). Only where the browser kept the scripts too, and there is no service worker because the address
+  is neither `localhost` nor HTTPS, the old page stays until somebody reloads it.
 
 **The source lives in LedFx, in `ui/`.** An API change and its UI change are then one pull request, and LedFx's CI runs the checks of this folder (the job "Web UI"). Two repositories need a UI release, a
 bundling PR and a backend PR, in that order. The [test bed](../../testbed/README.md) is beside it in `testbed/`, not in here: most of it tests LedFx.
