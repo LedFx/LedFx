@@ -58,6 +58,14 @@ def ceiling() -> EmulatedLifxDevice:
     return create_device(product_id=201, serial=SERIAL)
 
 
+def luna_on_its_side() -> EmulatedLifxDevice:
+    """7 x 5 pixels, which show a picture of 5 x 7."""
+    light = create_device(product_id=219, serial=SERIAL)
+    [tile] = light.state.tile_devices
+    tile["accel_meas_x"], tile["accel_meas_y"], tile["accel_meas_z"] = 0, 0, 4096
+    return light
+
+
 def mirror() -> EmulatedLifxDevice:
     return create_device(product_id=MIRROR_PRODUCT_ID, serial=SERIAL)
 
@@ -132,8 +140,9 @@ def protocol_colors(rgb: NDArray[np.uint8]) -> list[tuple[int, int, int, int]]:
     return [(hue, sat, value, 3500) for hue, sat, value in zip(*protocol, strict=True)]
 
 
-async def show_with_the_animator(port: int, frame: NDArray[np.uint8]) -> None:
-    """Send frame as LedFx did through lifx-async."""
+async def show_with_the_animator(port: int, frame: NDArray[np.uint8]) -> frozenset[int]:
+    """Send frame as LedFx did through lifx-async. Gives the places of the light
+    that have no LED: lifx-async keeps them dark, LedFx sends them a colour."""
     light_class = {120: MultiZoneLight, 50: MirrorLight}.get(len(frame), MatrixLight)
     async with light_class(serial=SERIAL, ip="127.0.0.1", port=port) as light:
         animator = await light.animator.prepare()
@@ -143,9 +152,17 @@ async def show_with_the_animator(port: int, frame: NDArray[np.uint8]) -> None:
             frame = canvas
         animator.send_frame(protocol_colors(frame))
         animator.close()
+        assert light.capabilities is not None
+        return light.capabilities.masked_zones
 
 
-@pytest.mark.parametrize("emulate", [strip, turned_tiles, candle, ceiling, mirror])
+def without(places: frozenset[int], colors: list[LightHsbk]) -> list[LightHsbk]:
+    return [color for place, color in enumerate(colors) if place not in places]
+
+
+@pytest.mark.parametrize(
+    "emulate", [strip, turned_tiles, candle, ceiling, luna_on_its_side, mirror]
+)
 async def test_a_light_shows_what_the_animator_would_have_it_show(
     emulate: Callable[[], EmulatedLifxDevice],
 ) -> None:
@@ -161,9 +178,9 @@ async def test_a_light_shows_what_the_animator_would_have_it_show(
         device.flush(np.zeros((device.pixel_count, 3)))
         await next_look(light, from_ledfx)
         dark = shown(light)
-        await show_with_the_animator(port, frame)
+        no_led = await show_with_the_animator(port, frame)
         await next_look(light, dark)
-        assert from_ledfx == shown(light)
+        assert without(no_led, from_ledfx) == without(no_led, shown(light))
 
 
 async def test_a_light_that_lifx_async_would_not_stream_to_gets_no_frames(

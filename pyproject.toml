@@ -20,7 +20,9 @@ dependencies = [
     "pystray>=0.19.5",
     "python-rtmidi>=1.5.8",
     "requests>=2.31.0",
-    "sentry-sdk>=2.0.0",
+    # 3 has other settings for what a crash report may hold, and sends log lines
+    # apart from it: crash_reports.py has to be made for it first.
+    "sentry-sdk>=2.0.0,<3.0.0",
     "sounddevice>=0.4.6",
     "icmplib>=3.0.4",
     "pydantic>=2.14.2,<3",
