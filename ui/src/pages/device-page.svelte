@@ -41,6 +41,8 @@
 			<TroubleText trouble={device.trouble} />
 			{#if !hub}<span class="text-muted-foreground">{m.device_tries_again()}</span>{/if}
 		</p>
+	{:else if device.isSilent}
+		<p class="mb-6 max-w-xl text-sm text-muted-foreground">{m.device_silent_about()}</p>
 	{/if}
 
 	<div class="grid max-w-xl grid-cols-1 gap-6">

@@ -326,6 +326,24 @@ test('an unknown type or device is not found', async ({ page }) => {
 	await expect(page.getByRole('heading', { name: 'Whole room' })).toBeVisible();
 });
 
+test('a device that didn’t answer says so, though nothing has failed yet', async ({ page }) => {
+	const contacts = ['no_answer', 'unknown'];
+	await page.route('**/api/v2/devices', async (route) => {
+		const answer = await route.fetch();
+		const devices: { online: boolean }[] = await answer.json();
+		const json = devices.map((each, at) => ({ ...each, contact: contacts[at] ?? 'answered' }));
+		await route.fulfill({ response: answer, json });
+	});
+	const said = page.getByText('Didn’t answer at its address');
+	await page.goto('/#/devices');
+	await expect(page.getByText('Online', { exact: true }).first()).toBeVisible();
+	await expect(said).toHaveCount(1);
+	const row = page.getByRole('listitem').filter({ has: said }).first();
+	await row.getByRole('link').first().click();
+	await expect(said).toBeVisible();
+	await expect(page.getByText('Check that it has power')).toBeVisible();
+});
+
 test('a device that is offline says why, and since when', async ({ page }) => {
 	const since = new Date(Date.now() - 60_000).toISOString();
 	const reason = 'No answer from 192.0.2.7.';
