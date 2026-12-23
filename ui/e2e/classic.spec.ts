@@ -56,23 +56,6 @@ test('a link to scenes of the classic page opens them here', async ({ page }) =>
 	await expect(page.getByRole('heading', { name: 'Scenes', level: 1 })).toBeVisible();
 });
 
-test('a Spotify login ends on the classic page', async ({ page, context, baseURL }) => {
-	await context.route('https://accounts.spotify.com/api/token', (route) =>
-		route.fulfill({
-			headers: { 'access-control-allow-origin': '*' },
-			json: { access_token: 'made-up', refresh_token: 'made-up', expires_in: 3600 }
-		})
-	);
-	await context.route('https://api.spotify.com/**', (route) => route.abort());
-	// The classic page leaves this when it sends someone to Spotify.
-	await context.addCookies([{ name: 'verifier', value: 'made-up', url: baseURL! }]);
-	await page.goto('/callback/?code=made-up#/Integrations?');
-	await expect(page).toHaveURL(/\/classic\/#\/Integrations/);
-	const names = (await context.cookies()).map(({ name }) => name);
-	expect(names).toContain('access_token');
-	await expect(page.locator('#root')).not.toBeEmpty();
-});
-
 test('the way to the classic page holds in a folder of another server', async ({ page, ledfx }) => {
 	const proxy = await startProxy(ledfx.url, '/ingress/Ab-1');
 	await page.goto(`${proxy.url}#/settings`);

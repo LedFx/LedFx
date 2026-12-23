@@ -46,9 +46,6 @@ ADDED_TO_CLASSIC = (
     '<a href="../" style="position:fixed;z-index:2000;bottom:4px;left:4px;'
     'font:12px sans-serif;color:#aaa">New page</a>'
 )
-# After a login the classic page goes to what it takes for its own integrations, at /.
-# With this in the tab, the new page sends people on to /classic/ (ui/src/lib/classic.ts).
-AFTER_LOGIN = "<script>sessionStorage.setItem('ledfx-classic-login','1')</script>"
 
 
 def add_web_pages(app: web.Application) -> None:
@@ -74,9 +71,7 @@ def _add_classic_page(router: web.UrlDispatcher) -> None:
         router.add_static(f"/{folder}", os.path.join(CLASSIC_PAGE, folder))
     router.add_get("/fonts.css", _file(CLASSIC_PAGE, "fonts.css"))
     router.add_get("/classic", _to_classic)
-    router.add_get("/classic/", _classic_page(ADDED_TO_CLASSIC))
-    # Where Spotify sends people after a login that the classic page began.
-    router.add_get("/callback/", _classic_page(ADDED_TO_CLASSIC + AFTER_LOGIN))
+    router.add_get("/classic/", _classic_page)
     for name in FILES:
         router.add_get(f"/classic/{name}", _file(CLASSIC_PAGE, name))
 
@@ -99,16 +94,13 @@ async def _to_classic(_request: web.Request) -> web.Response:
     raise web.HTTPMovedPermanently("classic/")
 
 
-def _classic_page(added: str) -> Handler:
-    async def answer(_request: web.Request) -> web.Response:
-        page = await asyncio.to_thread(_read, os.path.join(CLASSIC_PAGE, "index.html"))
-        return web.Response(
-            text=page.replace("<body>", "<body>" + added, 1),
-            content_type="text/html",
-            headers=ASK_AGAIN,
-        )
-
-    return answer
+async def _classic_page(_request: web.Request) -> web.Response:
+    page = await asyncio.to_thread(_read, os.path.join(CLASSIC_PAGE, "index.html"))
+    return web.Response(
+        text=page.replace("<body>", "<body>" + ADDED_TO_CLASSIC, 1),
+        content_type="text/html",
+        headers=ASK_AGAIN,
+    )
 
 
 def _read(path: str) -> str:

@@ -74,23 +74,16 @@ async def test_the_new_page_is_at_the_root(client: Client, name: str) -> None:
     assert await read(client, path) == NEW_FILES[name]
 
 
-@pytest.mark.parametrize("folder", ["/classic/", "/callback/"])
-async def test_the_classic_page_finds_ledfx_and_the_new_page(
-    client: Client, folder: str
-) -> None:
-    """Spotify sends people back to /callback/, where only that page knows what to do."""
-    page = await read(client, folder)
+async def test_the_classic_page_finds_ledfx_and_the_new_page(client: Client) -> None:
+    page = await read(client, "/classic/")
     assert '<div id="root">' in page
     assert '<a href="../"' in page
     assert page.index("ledfx-host") < page.index('<div id="root">')
 
 
-async def test_only_a_login_leaves_its_mark_in_the_tab(client: Client) -> None:
-    """The new page sends whoever has it on to the classic page (ui/src/lib/classic.ts)."""
-    assert "sessionStorage.setItem('ledfx-classic-login'" in await read(
-        client, "/callback/"
-    )
-    assert "ledfx-classic-login" not in await read(client, "/classic/")
+async def test_no_login_comes_back_to_ledfx(client: Client) -> None:
+    async with client.get("/callback/") as response:
+        assert response.status == 404
 
 
 async def test_what_the_classic_page_loads_is_there(client: Client) -> None:
@@ -129,7 +122,7 @@ async def test_classic_without_a_slash_leads_to_it(client: Client) -> None:
 
 @pytest.mark.parametrize(
     "path",
-    ["/", "/classic/", "/callback/"]
+    ["/", "/classic/"]
     + [f"{folder}{worker}" for folder in ("/", "/classic/") for worker in WORKERS],
 )
 async def test_browsers_ask_for_a_newer_page_each_time(

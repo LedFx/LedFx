@@ -1,11 +1,5 @@
-import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { expect, test } from 'vitest';
 import { classicAddress } from './classic';
-
-beforeEach(() => sessionStorage.clear());
-afterEach(() => vi.restoreAllMocks());
-
-/** What LedFx's page at callback/ leaves behind. */
-const logIn = () => sessionStorage.setItem('ledfx-classic-login', '1');
 
 test.each([
 	'#/visualiser',
@@ -31,25 +25,4 @@ test.each([
 	'#/%E0%A4%A'
 ])('"%s" stays here', (hash) => {
 	expect(classicAddress(hash)).toBeUndefined();
-});
-
-test('a Spotify login ends on the classic page, once', () => {
-	logIn();
-	expect(classicAddress('#/Integrations')).toBe('classic/#/Integrations');
-	expect(classicAddress('#/Integrations')).toBeUndefined();
-});
-
-test('a browser that keeps nothing opens this page too', () => {
-	const off = () => {
-		throw new DOMException('Storage is off', 'SecurityError');
-	};
-	vi.spyOn(window, 'sessionStorage', 'get').mockImplementation(off);
-	expect(classicAddress('#/Integrations')).toBeUndefined();
-	expect(classicAddress('#/user')).toBe('classic/#/user');
-});
-
-test('someone who goes elsewhere after a login stays here', () => {
-	logIn();
-	expect(classicAddress('#/scenes')).toBeUndefined();
-	expect(classicAddress('#/Integrations')).toBeUndefined();
 });
