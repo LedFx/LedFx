@@ -407,6 +407,28 @@ class WLED:
             "POST", self.ip_address, "json/state", WLED_INFO_TIMEOUT_S, {"rb": True}
         )
 
+    async def get_effect_names(self) -> object:
+        """Of each effect that it draws itself, at the place that is its number. Raises
+        as get_info does."""
+        return await self._read_json("json/effects", timeout=WLED_INFO_TIMEOUT_S)
+
+    async def get_effect_data(self) -> object:
+        """What each of them needs and follows, in the same order. Raises as get_info
+        does."""
+        return await self._read_json("json/fxdata", timeout=WLED_INFO_TIMEOUT_S)
+
+    async def get_whole_state(self) -> object:
+        """What it shows, as it sent it. Raises as get_info does."""
+        return await self._read_json("json/state", timeout=WLED_INFO_TIMEOUT_S)
+
+    async def choose_effect(self, segment_id: int, effect_id: int) -> None:
+        """Of one segment, and nothing else of it. The WLED doesn't pass this change on
+        to others. Raises WLEDNoAnswer and WLEDRefused."""
+        state = {"seg": {"id": segment_id, "fx": effect_id}, "udpn": {"nn": True}}
+        await WLED._wled_request(
+            "POST", self.ip_address, "json/state", WLED_INFO_TIMEOUT_S, state
+        )
+
     async def get_nodes(self):
         """
             Uses a JSON API call to pull WLED nodes from the known WLED instance

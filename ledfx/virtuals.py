@@ -2336,7 +2336,7 @@ class VirtualReferences:
     # The ids of the DMX mappings on them, by the integration's id. These stay
     # as they are.
     dmx_mappings: dict[str, list[str]]
-    integration_ids: list[str]  # those whose settings name one of the devices
+    integration_ids: list[str]  # those that use one of the devices
 
 
 class Removal:

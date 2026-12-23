@@ -269,7 +269,7 @@ class Integration(BaseRegistry):
         return []
 
     def uses_device(self, device_id: str) -> bool:
-        """Whether its settings name the device. None do by default."""
+        """Whether the device's removal changes what it does. None's by default."""
         return False
 
     def forget_device(self, device_id: str) -> bool:
@@ -593,7 +593,7 @@ class IntegrationManager(RegistryLoader[Integration]):
         return {integration_id: ids for integration_id, ids in entries.items() if ids}
 
     def using_devices(self, device_ids: Collection[str]) -> list[str]:
-        """The ids of the integrations whose settings name one of these devices."""
+        """The ids of the integrations that use one of these devices."""
         return [
             integration.id
             for integration in self.values()

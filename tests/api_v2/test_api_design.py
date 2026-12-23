@@ -44,6 +44,7 @@ SINGLETONS = {
     "thumbnail",
     "update",
     "usage",
+    "wled-effect",
 }
 
 

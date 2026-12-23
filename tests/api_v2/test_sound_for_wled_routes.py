@@ -2,7 +2,10 @@
 The WLED is a stand-in on loopback, and LedFx is on no network."""
 
 import asyncio
+import copy
 from collections.abc import AsyncIterator
+from ipaddress import IPv4Address
+from typing import Literal, cast
 from unittest.mock import MagicMock
 
 import pytest
@@ -252,3 +255,270 @@ async def test_a_deleted_wled_leaves_the_list_as_its_removal_says(
     assert integration["devices"] == []
     [entry] = core_of(v2_client).config.integrations
     assert entry.config["device_ids"] == []
+
+
+# ---- its own effects ------------------------------------------------------------
+
+WLED_EFFECT_URL = f"{URL}/devices/{SHELF}/wled-effect"
+
+
+async def test_the_own_effects_of_a_wled(v2_client: Client, shelf: StandInWled) -> None:
+    """Also while the integration is off: it is about the WLED only."""
+    for_strips = {"needs_matrix": False}
+    resp = await v2_client.get(WLED_EFFECT_URL)
+    assert resp.status == 200
+    assert await resp.json() == {
+        "is_on": True,
+        "runs_playlist": False,
+        "effects": [
+            {"id": 0, "name": "Solid", "follows": [], **for_strips},
+            {"id": 1, "name": "Blink", "follows": [], **for_strips},
+            {"id": 4, "name": "Gravcenter", "follows": ["volume"], **for_strips},
+            {"id": 6, "name": "Rocktaves", "follows": ["frequencies"], **for_strips},
+            {"id": 7, "name": "Drip", "follows": [], **for_strips},
+        ],
+        "segments": [
+            {
+                "id": 0,
+                "name": None,
+                "is_on": True,
+                "wled_effect_id": 0,
+                "is_matrix": False,
+            },
+            {
+                "id": 2,
+                "name": "Edge",
+                "is_on": False,
+                "wled_effect_id": 1,
+                "is_matrix": False,
+            },
+        ],
+    }
+    assert shelf.state_writes == []
+
+
+async def test_a_matrix_with_a_strip_beside_it(
+    v2_client: Client, shelf: StandInWled
+) -> None:
+    matrix, strip = shelf.state["seg"]
+    matrix.update({"start": 0, "stop": 16, "startY": 0, "stopY": 16})
+    strip.update({"start": 256, "stop": 300, "startY": 0, "stopY": 1})
+    column = copy.copy(matrix)
+    column.update({"id": 3, "start": 15})
+    shelf.state["seg"].append(column)
+    shown = await (await v2_client.get(WLED_EFFECT_URL)).json()
+    assert [each["is_matrix"] for each in shown["segments"]] == [True, False, False]
+    need_it = [each["name"] for each in shown["effects"] if each["needs_matrix"]]
+    assert need_it == ["Hiphotic", "GEQ"]
+
+
+async def test_a_wled_that_is_off_says_so(
+    v2_client: Client, shelf: StandInWled
+) -> None:
+    shelf.state["on"] = False
+    assert not (await (await v2_client.get(WLED_EFFECT_URL)).json())["is_on"]
+
+
+async def test_an_effect_is_chosen_for_one_segment(
+    v2_client: Client, shelf: StandInWled
+) -> None:
+    before = copy.deepcopy(shelf.state)
+    resp = await v2_client.patch(
+        WLED_EFFECT_URL, json={"segment_id": 2, "wled_effect_id": 4}
+    )
+    assert resp.status == 200
+    segments = (await resp.json())["segments"]
+    assert [(each["id"], each["wled_effect_id"]) for each in segments] == [
+        (0, 0),
+        (2, 4),
+    ]
+    # Nothing else goes along, and this change isn't passed on to other WLEDs.
+    [write] = shelf.state_writes
+    assert write == {"seg": {"id": 2, "fx": 4}, "udpn": {"nn": True}}
+    before["seg"][1]["fx"] = 4
+    before["ps"] = -1  # it no longer shows its preset as it is saved
+    assert shelf.state == before
+
+
+@pytest.mark.parametrize("playlist", [0, 7])  # 0 is one that isn't saved
+async def test_a_playlist_is_told_of_before_it_ends(
+    v2_client: Client, shelf: StandInWled, playlist: int
+) -> None:
+    shelf.state["pl"] = playlist
+    assert (await (await v2_client.get(WLED_EFFECT_URL)).json())["runs_playlist"]
+    resp = await v2_client.patch(
+        WLED_EFFECT_URL, json={"segment_id": 0, "wled_effect_id": 4}
+    )
+    assert not (await resp.json())["runs_playlist"]
+
+
+@pytest.mark.parametrize(
+    ("segment_id", "wled_effect_id", "field"),
+    [
+        (0, 99, "wled_effect_id"),
+        (0, 2, "wled_effect_id"),
+        (0, 8, "wled_effect_id"),
+        (0, 9, "wled_effect_id"),
+        (0, 5, "wled_effect_id"),
+        (1, 4, "segment_id"),
+    ],
+    ids=["unknown", "RSVD", "-", "RSVD 2", "for a matrix", "no such segment"],
+)
+async def test_what_the_wled_does_not_have_is_not_sent(
+    v2_client: Client,
+    shelf: StandInWled,
+    segment_id: int,
+    wled_effect_id: int,
+    field: str,
+) -> None:
+    body = {"segment_id": segment_id, "wled_effect_id": wled_effect_id}
+    resp = await v2_client.patch(WLED_EFFECT_URL, json=body)
+    problem = await expect_problem(resp, 422, "validation")
+    assert [error["loc"] for error in problem["errors"]] == [["body", field]]
+    assert shelf.state_writes == []
+
+
+async def test_a_segment_that_is_gone_after_the_choice(
+    v2_client: Client, shelf: StandInWled
+) -> None:
+    shelf.with_a_choice = "has no segments"
+    resp = await v2_client.patch(
+        WLED_EFFECT_URL, json={"segment_id": 0, "wled_effect_id": 4}
+    )
+    problem = await expect_problem(resp, 422, "validation")
+    assert "This WLED has no such segment." in str(problem)
+
+
+async def test_the_effects_fit_the_segments_after_the_choice(
+    v2_client: Client, shelf: StandInWled
+) -> None:
+    """Somebody changes them in the WLED at the same time."""
+    matrix, _ = shelf.state["seg"]
+    matrix.update({"start": 0, "stop": 16, "startY": 0, "stopY": 16})
+    shelf.with_a_choice = "has strips only"
+    body = {"segment_id": 0, "wled_effect_id": 4}
+    shown = await (await v2_client.patch(WLED_EFFECT_URL, json=body)).json()
+    assert not any(segment["is_matrix"] for segment in shown["segments"])
+    assert not any(effect["needs_matrix"] for effect in shown["effects"])
+
+
+async def test_a_wled_that_shows_another_effect_after_the_choice(
+    v2_client: Client, shelf: StandInWled
+) -> None:
+    shelf.with_a_choice = "ignores"
+    resp = await v2_client.patch(
+        WLED_EFFECT_URL, json={"segment_id": 0, "wled_effect_id": 4}
+    )
+    problem = await expect_problem(resp, 409, "conflict")
+    assert problem["detail"] == (
+        "This WLED shows another effect than the chosen one. Try again."
+    )
+
+
+async def test_a_wled_that_ledfx_does_not_know_is_left_alone(
+    v2_client: Client, shelf: StandInWled
+) -> None:
+    shelf.version = "17.0.0"
+    for resp in (
+        await v2_client.get(WLED_EFFECT_URL),
+        await v2_client.patch(
+            WLED_EFFECT_URL, json={"segment_id": 0, "wled_effect_id": 4}
+        ),
+    ):
+        problem = await expect_problem(resp, 409, "conflict")
+        assert problem["detail"] == (
+            "LedFx doesn't know WLED 17.0.0. Choose the effect in the WLED itself."
+        )
+    assert shelf.state_writes == []
+
+
+async def test_another_wled_at_the_address_keeps_its_effect(
+    v2_client: Client, shelf: StandInWled
+) -> None:
+    core_of(v2_client).devices.get(SHELF).hardware_id = "112233445566"
+    body = {"segment_id": 0, "wled_effect_id": 4}
+    problem = await expect_problem(
+        await v2_client.patch(WLED_EFFECT_URL, json=body), 409, "conflict"
+    )
+    assert "Another WLED answers" in problem["detail"]
+    assert shelf.state_writes == []
+
+
+async def test_another_wled_keeps_its_effect_when_the_device_is_deleted_meanwhile(
+    v2_client: Client, shelf: StandInWled, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    device = core_of(v2_client).devices.get(SHELF)
+    device.hardware_id = "112233445566"
+
+    async def look_up(host: str) -> IPv4Address:
+        device.hardware_id = None
+        return IPv4Address(host)
+
+    monkeypatch.setattr(wled_audio_sync, "look_up", look_up)
+    body = {"segment_id": 0, "wled_effect_id": 4}
+    problem = await expect_problem(
+        await v2_client.patch(WLED_EFFECT_URL, json=body), 409, "conflict"
+    )
+    assert "Another WLED answers" in problem["detail"]
+    assert shelf.state_writes == []
+
+
+async def test_something_else_answers_at_the_address(
+    v2_client: Client, shelf: StandInWled
+) -> None:
+    """A router's page, say: it has no list of effects."""
+    cast("dict[str, object]", shelf.state).clear()
+    problem = await expect_problem(
+        await v2_client.get(WLED_EFFECT_URL), 409, "conflict"
+    )
+    assert problem["detail"] == "What answers at the address of this WLED is none."
+
+
+@pytest.mark.parametrize("answer", ["busy", "half"])
+async def test_a_wled_that_does_not_tell_its_effects_now(
+    v2_client: Client, shelf: StandInWled, answer: Literal["busy", "half"]
+) -> None:
+    shelf.next_answers = ["good", answer]
+    problem = await expect_problem(
+        await v2_client.get(WLED_EFFECT_URL), 503, "unavailable"
+    )
+    assert problem["detail"] == "This WLED does not answer."
+
+
+async def test_no_effect_is_chosen_while_it_is_set_up(
+    v2_client: Client, shelf: StandInWled
+) -> None:
+    """Also when another integration sets it up."""
+    config = {"name": "Other", "send_to": "chosen", "device_ids": [SHELF]}
+    new = {"type": "wled_audio_sync", "config": config}
+    other = (await (await v2_client.post("/api/v2/integrations", json=new)).json())[
+        "id"
+    ]
+    shelf.seconds_away = 1
+    assert (await v2_client.patch(URL, json={"active": True})).status == 200
+    await the_shelf(v2_client, once_not="not_checked")
+    job = await (await v2_client.post(f"{URL}/devices/{SHELF}/set-up")).json()
+    body = {"segment_id": 0, "wled_effect_id": 4}
+    for url in (WLED_EFFECT_URL, WLED_EFFECT_URL.replace(SOUND, other)):
+        for resp in (await v2_client.get(url), await v2_client.patch(url, json=body)):
+            problem = await expect_problem(resp, 409, "conflict")
+            assert "LedFx is setting up this WLED already" in problem["detail"]
+    async with asyncio.timeout(5):
+        while job["status"] == "running":
+            await asyncio.sleep(0.02)
+            job = await (await v2_client.get(f"/api/v2/jobs/{job['id']}")).json()
+    assert shelf.state_writes == []
+
+
+async def test_only_a_chosen_wled_shows_its_effects(v2_client: Client) -> None:
+    url = f"{URL}/devices/{STRIP}/wled-effect"
+    await expect_problem(await v2_client.get(url), 404, "not-found")
+
+
+async def test_no_wled_shows_its_effects_while_ledfx_sends_to_all(
+    v2_client: Client,
+) -> None:
+    """Also one that is still in the list."""
+    resp = await v2_client.patch(URL, json={"config": {"send_to": "all"}})
+    assert resp.status == 200
+    await expect_problem(await v2_client.get(WLED_EFFECT_URL), 404, "not-found")

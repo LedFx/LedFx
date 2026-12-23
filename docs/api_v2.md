@@ -769,6 +769,21 @@ Behaviour worth knowing:
   (`cannot_set_up`): `reason` then says what to choose in the WLED itself.
   `lit_by_ledfx` is true while LedFx lights the WLED, also with a draft or a pad on a light
   that is off: the WLED's own effects don't show then.
+- `GET /integrations/{integration_id}/devices/{device_id}/wled-effect` says what a chosen
+  WLED shows by itself, and lists the `effects` that it can draw. `follows` has `volume`
+  for those with ♪ in WLED, and `frequencies` for those with ♫. `segments` says what each
+  part of the WLED shows: its `wled_effect_id` is the `id` of one of these effects, and has
+  nothing to do with `/effects`. A segment can be a strip beside a matrix: an effect with
+  `needs_matrix` is mostly a plain colour on a segment without `is_matrix`. If no segment is
+  a matrix, such effects are left out.
+- `PATCH …/wled-effect` with a `segment_id` and a `wled_effect_id` chooses another for one
+  segment, and changes nothing else of it: not its speed, colours or palette. If
+  `runs_playlist` is true, say first that this ends the playlist. The WLED also no longer
+  counts as showing its preset, and doesn't save the effect. It doesn't pass this change on
+  to other WLEDs, but its next change of its own, of the brightness for example, brings the
+  effect to those that follow its effects. If the WLED shows another effect afterwards, that
+  is a 409. After a 503 the effect can have changed all the same: read it again.
+- LedFx asks the WLED each time, so ask when a person opens the list, not every few seconds.
 
 - With `tls: true`, an MQTT or Home Assistant integration connects over TLS, and
   checks the broker's certificate and that it is for the `ip_address`. For a

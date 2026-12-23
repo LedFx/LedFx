@@ -125,6 +125,16 @@ class ChosenWled(BaseModel):
         )
 
 
+class WledEffectUpdate(BaseModel):
+    """PATCH /integrations/{integration_id}/devices/{device_id}/wled-effect: another
+    effect for one segment. Both numbers are WLED's own, from the GET."""
+
+    model_config = _CLOSED
+
+    segment_id: int = Field(ge=0, le=255)
+    wled_effect_id: int = Field(ge=0, le=255)
+
+
 class IntegrationBase(BaseModel):
     """What every loaded integration has, besides its type and its config."""
 

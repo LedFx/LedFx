@@ -54,6 +54,7 @@ from ledfx.scenes import SceneManager
 from ledfx.utils import init_image_cache
 from ledfx.venues import VenueManager
 from ledfx.virtuals import Virtual
+from ledfx.wled_effects import WledEffects
 from tests.test_utilities.device_context import context_of_core
 from tests.test_utilities.virtuals_core import add_virtual, install_virtuals, no_render
 
@@ -91,6 +92,7 @@ _INTEGRATION_WITH: dict[str, str] = {
     "/integrations/{integration_id}/mappings": "int_11ghts0000",
     "/integrations/{integration_id}/mappings/{mapping_id}": "int_11ghts0000",
     "/integrations/{integration_id}/dmx": "int_11ghts0000",
+    "/integrations/{integration_id}/devices/{device_id}/wled-effect": "int_s0vnd00000",
 }
 
 # The value of each query parameter that a route can't do without.
@@ -199,6 +201,9 @@ async def _seed(app: web.Application, monkeypatch: pytest.MonkeyPatch) -> None:
             config={"name": "Lights"},
             data={"mappings": [{"type": "trigger", "id": "dmx_0123456789"}]},
         ),
+        IntegrationEntry(
+            id="int_s0vnd00000", type="wled_audio_sync", config={"name": "Sound"}
+        ),
     ]
     core.integrations = IntegrationManager(core)
     core.integrations.create_from_config(core.config.integrations)
@@ -206,6 +211,14 @@ async def _seed(app: web.Application, monkeypatch: pytest.MonkeyPatch) -> None:
     desk = core.integrations.get("int_desk000000")
     assert isinstance(desk, QLC)
     desk._client = MagicMock(read_console=AsyncMock(return_value=[]))
+    # A WLED, which has no effects.
+    sound = core.integrations.get("int_s0vnd00000")
+    nothing_to_choose = WledEffects(
+        is_on=True, runs_playlist=False, effects=[], segments=[]
+    )
+    monkeypatch.setattr(
+        sound, "wled_effects", AsyncMock(return_value=nothing_to_choose)
+    )
     add_virtual(
         core,
         "vrt_djb1rd0000",

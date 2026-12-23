@@ -1484,6 +1484,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/integrations/{integration_id}/devices/{device_id}/wled-effect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get what each segment of a WLED shows by itself, and the effects to choose from.
+         * @description For a WLED that Sound for WLED sends to: one that is not chosen is a 404. LedFx asks
+         *     the WLED anew each time, also while the integration is off, so ask when a person
+         *     opens the list and not again and again. While LedFx lights the WLED (lit_by_ledfx) it
+         *     shows none of them.
+         *
+         *     A WLED that does not answer is a 503. While LedFx sets it up, or when LedFx doesn't
+         *     know its version, it is a 409: the effect is then chosen in the WLED itself.
+         */
+        get: operations["get_wled_effect"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Choose the effect that a segment of a WLED draws itself.
+         * @description Only when a person asks for it. The segment keeps its speed, its colours and its
+         *     palette, and whether it is switched on. A playlist that runs in the WLED ends
+         *     (runs_playlist), and the WLED no longer counts as showing its preset, as when the
+         *     effect is chosen in the WLED. The WLED doesn't save the effect: after a restart it
+         *     shows what it is set to show then. It doesn't pass this change on to other WLEDs, but
+         *     its next change of its own, of the brightness for example, brings the effect to those
+         *     that follow its effects.
+         *
+         *     Answers as the GET, with what the WLED shows afterwards. A segment or an effect
+         *     that it doesn't have is a 422. It refuses as the GET does. If the WLED shows another
+         *     effect afterwards, as when somebody else chose one at the same time, that is a 409.
+         *     After a 503 the effect can have changed all the same, when only the WLED's answer got
+         *     lost: read it again.
+         */
+        patch: operations["update_wled_effect"];
+        trace?: never;
+    };
     "/api/v2/integrations/{integration_id}/dmx": {
         parameters: {
             query?: never;
@@ -20936,7 +20978,7 @@ export interface components {
             dmx_mappings: components["schemas"]["IntegrationEntries"][];
             /**
              * Integrations
-             * @description The integrations that stay, whose settings name a deleted device: it leaves the list, and Sound for WLED no longer sends to it
+             * @description The integrations that stay, and use a deleted device: Sound for WLED no longer sends to it. One that sends to all WLEDs is not among them: it goes on
              */
             integration_ids: string[];
             /**
@@ -22820,6 +22862,68 @@ export interface components {
              * @description The id of a widget (GET …/widgets)
              */
             widget_id: string;
+        };
+        /**
+         * WledEffect
+         * @description An effect that a WLED draws itself. follows says what of the sound it follows:
+         *     volume is ♪ in WLED, frequencies is ♫. Empty for one that follows none.
+         *     needs_matrix: on a segment that is no matrix (is_matrix) it is mostly a plain
+         *     colour.
+         */
+        WledEffect: {
+            /** Follows */
+            follows: ("volume" | "frequencies")[];
+            /** ID */
+            id: number;
+            /** Name */
+            name: string;
+            /** Needs matrix */
+            needs_matrix: boolean;
+        };
+        /**
+         * WledEffectUpdate
+         * @description PATCH /integrations/{integration_id}/devices/{device_id}/wled-effect: another
+         *     effect for one segment. Both numbers are WLED's own, from the GET.
+         */
+        WledEffectUpdate: {
+            /** Segment */
+            segment_id: number;
+            /** WLED effect */
+            wled_effect_id: number;
+        };
+        /**
+         * WledEffects
+         * @description What a WLED can show by itself, and what it shows. is_on: whether the WLED is
+         *     switched on. runs_playlist: it changes its effect by itself, until a person chooses
+         *     one. effects is in WLED's order, and has those that need a matrix only if a segment is
+         *     one.
+         */
+        WledEffects: {
+            /** Effects */
+            effects: components["schemas"]["WledEffect"][];
+            /** Is on */
+            is_on: boolean;
+            /** Runs playlist */
+            runs_playlist: boolean;
+            /** Segments */
+            segments: components["schemas"]["WledSegment"][];
+        };
+        /**
+         * WledSegment
+         * @description Some of a WLED's LEDs, with an effect of their own. name is null for one that
+         *     has none in the WLED.
+         */
+        WledSegment: {
+            /** ID */
+            id: number;
+            /** Is matrix */
+            is_matrix: boolean;
+            /** Is on */
+            is_on: boolean;
+            /** Name */
+            name: string | null;
+            /** WLED effect */
+            wled_effect_id: number;
         };
         /**
          * WledSetUp
@@ -28947,6 +29051,191 @@ export interface operations {
             };
             /** @description Internal Server Error */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_wled_effect: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                integration_id: string;
+                device_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WledEffects"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    update_wled_effect: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                integration_id: string;
+                device_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WledEffectUpdate"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WledEffects"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Request Entity Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unsupported Media Type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

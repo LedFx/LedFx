@@ -34,7 +34,7 @@ from ledfx.utils import WLED, Form, WLEDNoAnswer, WLEDRefused
 from ledfx.wled_discovery import mac_or_none
 
 # Whose set.cpp, cfg.cpp and AudioReactive were read for this module. Not their betas.
-_KNOWN_VERSION = re.compile(r"(0\.14|0\.15|16\.0)\.\d+")
+_KNOWN_VERSION = re.compile(r"(0\.14|0\.15|16\.0)\.[0-9]+")
 
 # WLED's numbers for what it does with the sound of others.
 _SENDS = 1
@@ -126,7 +126,7 @@ NO_SOUND_EFFECTS = Sentence(
     "This WLED has no AudioReactive, so its effects can't follow sound. An ESP32 has it "
     "from WLED 0.15 on, an ESP8266 from WLED 16 on.",
 )
-_NO_WLED = Sentence(
+NO_WLED = Sentence(
     "no_wled_at_address", "What answers at the address of this WLED is none."
 )
 _VERSION_UNKNOWN = Sentence(
@@ -189,7 +189,7 @@ class UnknownSettings(Exception):
 
     def told(self, port: int) -> Message:
         if self.version is None:
-            return _NO_WLED()
+            return NO_WLED()
         return _VERSION_UNKNOWN(version=self.version, port=port)
 
 
@@ -248,19 +248,23 @@ def _mode_name(mode: int) -> str:
     return "receive" if mode & _RECEIVES else "off"
 
 
+def is_known_version(version: str) -> bool:
+    return _KNOWN_VERSION.fullmatch(version) is not None
+
+
 async def read(wled: WLED) -> Reading:
     """Raises WLEDNoAnswer, and UnknownSettings."""
     try:
-        info = _INFO.validate_python(await _answer(wled.get_info()))
+        info = _INFO.validate_python(await ask(wled.get_info()))
     except WLEDNoAnswer:
         raise
     except ValueError as error:  # also a WLEDRefused, and a ValidationError
         raise UnknownSettings(None) from error
     version = info["ver"]
-    if _KNOWN_VERSION.fullmatch(version) is None:
+    if not is_known_version(version):
         raise UnknownSettings(version)
     try:
-        settings = _SETTINGS.validate_python(await _answer(wled.get_settings()))
+        settings = _SETTINGS.validate_python(await ask(wled.get_settings()))
         audio = settings.get("um", {}).get("AudioReactive")
         return Reading(
             version=version,
@@ -277,7 +281,7 @@ async def read(wled: WLED) -> Reading:
         raise UnknownSettings(version) from error
 
 
-async def _answer(asked: Awaitable[_Said]) -> _Said:
+async def ask(asked: Awaitable[_Said]) -> _Said:
     """A WLED that is busy says so (503), or gives half an answer. That is as good as
     none: a later one will do."""
     try:
@@ -308,7 +312,7 @@ async def filled_in_page(wled: WLED, reading: Reading, port: int) -> Form:
     }
     usermods = {**reading.settings.get("um", {}), "AudioReactive": audio}
     try:
-        script = await _answer(wled.get_usermods_page_script())
+        script = await ask(wled.get_usermods_page_script())
     except WLEDRefused as error:
         if error.status == 401:
             raise LockedWithPin(_LOCKED(port=port)) from error

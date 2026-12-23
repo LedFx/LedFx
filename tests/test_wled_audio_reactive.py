@@ -211,7 +211,7 @@ async def test_audioreactive_can_be_gone_after_the_restart(
 
 
 @pytest.mark.parametrize(
-    "version", ["0.13.3", "0.15.0-b7", "14.7.1", "16.1.0", "17.0.0"]
+    "version", ["0.13.3", "0.15.0-b7", "14.7.1", "16.0.\u0661", "16.1.0", "17.0.0"]
 )
 async def test_nothing_is_written_to_a_version_that_ledfx_does_not_know(
     monkeypatch: pytest.MonkeyPatch, version: str

@@ -35882,7 +35882,7 @@
             "type": "array"
           },
           "integration_ids": {
-            "description": "The integrations that stay, whose settings name a deleted device: it leaves the list, and Sound for WLED no longer sends to it",
+            "description": "The integrations that stay, and use a deleted device: Sound for WLED no longer sends to it. One that sends to all WLEDs is not among them: it goes on",
             "items": {
               "type": "string"
             },
@@ -41226,6 +41226,142 @@
           "widget_id"
         ],
         "title": "WidgetValue",
+        "type": "object"
+      },
+      "WledEffect": {
+        "description": "An effect that a WLED draws itself. follows says what of the sound it follows:\nvolume is \u266a in WLED, frequencies is \u266b. Empty for one that follows none.\nneeds_matrix: on a segment that is no matrix (is_matrix) it is mostly a plain\ncolour.",
+        "properties": {
+          "follows": {
+            "items": {
+              "enum": [
+                "volume",
+                "frequencies"
+              ],
+              "type": "string"
+            },
+            "title": "Follows",
+            "type": "array"
+          },
+          "id": {
+            "title": "ID",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "needs_matrix": {
+            "title": "Needs matrix",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "follows",
+          "needs_matrix"
+        ],
+        "title": "WledEffect",
+        "type": "object"
+      },
+      "WledEffectUpdate": {
+        "additionalProperties": false,
+        "description": "PATCH /integrations/{integration_id}/devices/{device_id}/wled-effect: another\neffect for one segment. Both numbers are WLED's own, from the GET.",
+        "properties": {
+          "segment_id": {
+            "maximum": 255,
+            "minimum": 0,
+            "title": "Segment",
+            "type": "integer"
+          },
+          "wled_effect_id": {
+            "maximum": 255,
+            "minimum": 0,
+            "title": "WLED effect",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "segment_id",
+          "wled_effect_id"
+        ],
+        "title": "WledEffectUpdate",
+        "type": "object"
+      },
+      "WledEffects": {
+        "description": "What a WLED can show by itself, and what it shows. is_on: whether the WLED is\nswitched on. runs_playlist: it changes its effect by itself, until a person chooses\none. effects is in WLED's order, and has those that need a matrix only if a segment is\none.",
+        "properties": {
+          "effects": {
+            "items": {
+              "$ref": "#/components/schemas/WledEffect"
+            },
+            "title": "Effects",
+            "type": "array"
+          },
+          "is_on": {
+            "title": "Is on",
+            "type": "boolean"
+          },
+          "runs_playlist": {
+            "title": "Runs playlist",
+            "type": "boolean"
+          },
+          "segments": {
+            "items": {
+              "$ref": "#/components/schemas/WledSegment"
+            },
+            "title": "Segments",
+            "type": "array"
+          }
+        },
+        "required": [
+          "is_on",
+          "runs_playlist",
+          "effects",
+          "segments"
+        ],
+        "title": "WledEffects",
+        "type": "object"
+      },
+      "WledSegment": {
+        "description": "Some of a WLED's LEDs, with an effect of their own. name is null for one that\nhas none in the WLED.",
+        "properties": {
+          "id": {
+            "title": "ID",
+            "type": "integer"
+          },
+          "is_matrix": {
+            "title": "Is matrix",
+            "type": "boolean"
+          },
+          "is_on": {
+            "title": "Is on",
+            "type": "boolean"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "wled_effect_id": {
+            "title": "WLED effect",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "is_on",
+          "wled_effect_id",
+          "is_matrix"
+        ],
+        "title": "WledSegment",
         "type": "object"
       },
       "WledSetUp": {
@@ -49385,6 +49521,250 @@
           }
         },
         "summary": "Set up a WLED for the sound that Sound for WLED sends.",
+        "tags": [
+          "integrations"
+        ]
+      }
+    },
+    "/api/v2/integrations/{integration_id}/devices/{device_id}/wled-effect": {
+      "get": {
+        "description": "For a WLED that Sound for WLED sends to: one that is not chosen is a 404. LedFx asks\nthe WLED anew each time, also while the integration is off, so ask when a person\nopens the list and not again and again. While LedFx lights the WLED (lit_by_ledfx) it\nshows none of them.\n\nA WLED that does not answer is a 503. While LedFx sets it up, or when LedFx doesn't\nknow its version, it is a 409: the effect is then chosen in the WLED itself.",
+        "operationId": "get_wled_effect",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "integration_id",
+            "required": true,
+            "schema": {
+              "pattern": "^int_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "device_id",
+            "required": true,
+            "schema": {
+              "pattern": "^dev_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+              "type": "string",
+              "x-ledfx-enum-source": "devices"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WledEffects"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Get what each segment of a WLED shows by itself, and the effects to choose from.",
+        "tags": [
+          "integrations"
+        ]
+      },
+      "patch": {
+        "description": "Only when a person asks for it. The segment keeps its speed, its colours and its\npalette, and whether it is switched on. A playlist that runs in the WLED ends\n(runs_playlist), and the WLED no longer counts as showing its preset, as when the\neffect is chosen in the WLED. The WLED doesn't save the effect: after a restart it\nshows what it is set to show then. It doesn't pass this change on to other WLEDs, but\nits next change of its own, of the brightness for example, brings the effect to those\nthat follow its effects.\n\nAnswers as the GET, with what the WLED shows afterwards. A segment or an effect\nthat it doesn't have is a 422. It refuses as the GET does. If the WLED shows another\neffect afterwards, as when somebody else chose one at the same time, that is a 409.\nAfter a 503 the effect can have changed all the same, when only the WLED's answer got\nlost: read it again.",
+        "operationId": "update_wled_effect",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "integration_id",
+            "required": true,
+            "schema": {
+              "pattern": "^int_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "device_id",
+            "required": true,
+            "schema": {
+              "pattern": "^dev_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+              "type": "string",
+              "x-ledfx-enum-source": "devices"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WledEffectUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WledEffects"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Choose the effect that a segment of a WLED draws itself.",
         "tags": [
           "integrations"
         ]

@@ -34,7 +34,13 @@ from ledfx.devices.output_supervisor import OutputNotReady
 from ledfx.devices.wled import WLEDDevice
 from ledfx.effects.audio import AudioAnalysisSource
 from ledfx.errors import Conflict, NotFound, NotReady
-from ledfx.events import Event, GlobalPauseEvent, Resource, ResourceChangedEvent
+from ledfx.events import (
+    DeviceGeometryChangedEvent,
+    Event,
+    GlobalPauseEvent,
+    Resource,
+    ResourceChangedEvent,
+)
 from ledfx.integrations import Integration, Status, StoredData
 from ledfx.loop_thread import call_on_loop
 from ledfx.messages import Message, Sentence, Told
@@ -60,6 +66,7 @@ from ledfx.wled_audio_reactive import (
     read,
     set_up,
 )
+from ledfx.wled_effects import WledEffects, choose_effect, read_effects
 from ledfx.wled_sound import (
     SILENCE,
     WLED_SOUND_GROUP,
@@ -413,7 +420,7 @@ class WledAudioSync(Integration):
         self._others: _OtherSenders | None = None
         self._found: dict[Host, IPv4Address] = {}
         self._tasks: list[asyncio.Task[None]] = []
-        self._stop_hearing_of_pauses: Callable[[], None] | None = None
+        self._stop_listeners: list[Callable[[], None]] = []
         self._saying_silence: asyncio.Task[None] | None = None
         self._shown_unreachable: set[_Destination] = set()
 
@@ -441,9 +448,11 @@ class WledAudioSync(Integration):
         self._findings = {}
         self._shown_unreachable = set()
         self._sender = _Sender(self.config.port)
-        self._stop_hearing_of_pauses = self._ledfx.events.add_listener(
-            self._on_pause, Event.GLOBAL_PAUSE
-        )
+        events = self._ledfx.events
+        self._stop_listeners = [
+            events.add_listener(self._on_pause, Event.GLOBAL_PAUSE),
+            events.add_listener(self._on_device_change, Event.DEVICE_GEOMETRY_CHANGED),
+        ]
         self._tasks = [
             asyncio.create_task(self._keep_looking(self._sender)),
             asyncio.create_task(self._keep_asking()),
@@ -464,9 +473,9 @@ class WledAudioSync(Integration):
 
     async def _stop(self) -> None:
         self._listen(False)
-        if self._stop_hearing_of_pauses is not None:
-            self._stop_hearing_of_pauses()
-            self._stop_hearing_of_pauses = None
+        for stop in self._stop_listeners:
+            stop()
+        self._stop_listeners = []
         for task in self._tasks:
             task.cancel()
         if self._tasks:
@@ -495,8 +504,6 @@ class WledAudioSync(Integration):
                 self._others.join(networks)
             if self.config.send_to == "chosen":
                 await self._look_up_addresses()
-                if any(map(self._is_out_of_date, self._chosen())):
-                    self._ask_now.set()
                 # Two devices can be one WLED.
                 destinations = [
                     _Destination(ip)
@@ -669,8 +676,13 @@ class WledAudioSync(Integration):
         host, finding = self._findings[device_id]
         return finding if host == self._host_of(device_id) else None
 
-    def _is_out_of_date(self, device_id: DeviceIdStr) -> bool:
-        return device_id in self._findings and self._finding(device_id) is None
+    def _on_device_change(self, event: DeviceGeometryChangedEvent) -> None:
+        """Its address can be another one now, also while LedFx asks the old one."""
+        id = event.device_id
+        if self.uses_device(id) and self._finding(id) is None:
+            self._ask_now.set()
+            self._look_now.set()
+            self._say_changed()
 
     def _shown(self, device_id: DeviceIdStr, light: str | None) -> ChosenWled:
         if self.is_setting_up(device_id):
@@ -800,21 +812,19 @@ class WledAudioSync(Integration):
         a person who asked for it. Raises as ledfx.wled_audio_reactive.set_up does."""
         # What the person saw. The device can be deleted meanwhile.
         port, mac = self.config.port, self._mac_of(device_id)
+        host = self._host_of(device_id)
         self._being_set_up.add(device_id)
         self._say_set_up_changed(device_id)
         try:
-            try:
-                wled = await self._wled(device_id)
-            except OutputNotReady as error:
-                raise NotReady(
-                    Message("wled_not_found", "LedFx can't find this WLED.")
-                ) from error
+            wled = await self._wled_for_a_person(device_id)
 
             async def find_again() -> WLED:
-                try:
-                    return await self._wled(device_id)
-                except OutputNotReady:  # or its device is deleted
-                    return wled
+                nonlocal wled, host
+                host_now = self._host_of(device_id)
+                with suppress(OutputNotReady):  # or its device is deleted
+                    wled = await self._wled(device_id)
+                    host = host_now
+                return wled
 
             done = await set_up(wled, device_id, port, mac=mac, find_again=find_again)
         except NotRestarted:
@@ -822,14 +832,46 @@ class WledAudioSync(Integration):
             raise
         except NotSeenAgain:
             # What LedFx found before says no more what the WLED needs.
-            self._findings[device_id] = (self._host_of(device_id), _NO_ANSWER)
+            self._findings[device_id] = (host, _NO_ANSWER)
             raise
         else:
-            self._findings[device_id] = (self._host_of(device_id), _READY)
+            self._findings[device_id] = (host, _READY)
             return done
         finally:
             self._being_set_up.discard(device_id)
             self._say_set_up_changed(device_id)
+
+    async def wled_effects(self, device_id: DeviceIdStr) -> WledEffects:
+        """The effects that a chosen WLED draws itself, also while the integration is
+        off. Raises NotFound for one that is not chosen, and as
+        ledfx.wled_effects.read_effects does."""
+        self._check_chosen(device_id)
+        mac = self._mac_of(device_id)  # the device can be deleted meanwhile
+        return await read_effects(await self._wled_for_a_person(device_id), mac)
+
+    async def choose_wled_effect(
+        self, device_id: DeviceIdStr, *, segment_id: int, wled_effect_id: int
+    ) -> WledEffects:
+        """Only for a person who asked for it. Raises as wled_effects, and Invalid for
+        what the WLED doesn't have."""
+        self._check_chosen(device_id)
+        mac = self._mac_of(device_id)  # as above
+        wled = await self._wled_for_a_person(device_id)
+        return await choose_effect(
+            wled, mac, segment_id=segment_id, wled_effect_id=wled_effect_id
+        )
+
+    async def _wled_for_a_person(self, device_id: DeviceIdStr) -> WLED:
+        try:
+            return await self._wled(device_id)
+        except OutputNotReady as error:
+            raise NotReady(
+                Message("wled_not_found", "LedFx can't find this WLED.")
+            ) from error
+
+    def _check_chosen(self, device_id: DeviceIdStr) -> None:
+        if self.config.send_to == "all" or device_id not in self._chosen():
+            raise NotFound("Device", device_id)
 
     def is_setting_up(self, device_id: DeviceIdStr) -> bool:
         return device_id in self._being_set_up
@@ -837,8 +879,7 @@ class WledAudioSync(Integration):
     def check_can_set_up(self, device_id: DeviceIdStr) -> None:
         """Raise NotFound for a WLED that is not chosen, and Conflict while LedFx has
         not told what it would change."""
-        if self.config.send_to == "all" or device_id not in self._chosen():
-            raise NotFound("Device", device_id)
+        self._check_chosen(device_id)
         if not self._active:
             raise Conflict(
                 Message(
@@ -852,11 +893,11 @@ class WledAudioSync(Integration):
 
     @override
     def uses_device(self, device_id: str) -> bool:
-        return device_id in self.config.device_ids
+        return self.config.send_to == "chosen" and device_id in self.config.device_ids
 
     @override
     def forget_device(self, device_id: str) -> bool:
-        if not self.uses_device(device_id):
+        if device_id not in self.config.device_ids:
             return False
         kept = [id for id in self.config.device_ids if id != device_id]
         self._config = self.config.model_copy(update={"device_ids": kept})
