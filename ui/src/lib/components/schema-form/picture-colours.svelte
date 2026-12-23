@@ -1,5 +1,6 @@
 <!-- A gradient made of a picture's colours: choose the picture, then how strong. -->
 <script lang="ts">
+	import { onDestroy } from 'svelte';
 	import ImageIcon from '@lucide/svelte/icons/image';
 	import type { CoverStyle } from '$lib/api/types';
 	import { Button } from '$lib/components/ui/button';
@@ -23,10 +24,15 @@
 		style = key;
 		onchange(gradients![key]);
 	}
+	// Closed before LedFx answers, the editor has nobody to tell.
+	let isGone = false;
+	onDestroy(() => (isGone = true));
 	async function read(path: string) {
 		open = false;
 		await submission.run(async () => {
-			gradients = await ledfx.api.pictureGradients(path);
+			const made = await ledfx.api.pictureGradients(path);
+			if (isGone) return;
+			gradients = made;
 			choose('led_punchy');
 		});
 	}

@@ -358,3 +358,26 @@ test('a gradient takes the colours of a picture', async ({ page, request }) => {
 	expect(colours(value)).not.toEqual(colours(led_safe));
 	await request.delete(`/api/v2/gradients/${id}`);
 });
+
+test('the colours of a picture that come after Cancel are let go', async ({ page }) => {
+	let answer = () => {};
+	await page.route('**/api/v2/images/gradients?*', async (route) => {
+		await new Promise<void>((done) => (answer = done));
+		await route.continue();
+	});
+	await page.goto('/#/colors');
+	const make = page.getByRole('button', { name: 'New gradient' });
+	const dialog = page.getByRole('dialog', { name: 'New gradient' });
+	await make.click();
+	const asked = page.waitForRequest('**/api/v2/images/gradients?*');
+	await dialog.getByRole('button', { name: 'Take the colours of a picture…' }).click();
+	await page.getByRole('button', { name: 'Burning skull' }).click();
+	await asked;
+	await dialog.getByRole('button', { name: 'Cancel' }).click();
+	await expect(dialog).toBeHidden();
+	const answered = page.waitForResponse('**/api/v2/images/gradients?*');
+	answer();
+	await answered;
+	await make.click();
+	await expect(dialog.getByRole('slider')).toHaveCount(2); // red to blue, as at first
+});
