@@ -12,7 +12,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import numpy as np
 import pytest
 
-from ledfx.sendspin.config import is_always_on, validate_sendspin_server_url
+from ledfx.sendspin.config import is_always_on, wrong_with_server_url
 
 if TYPE_CHECKING:
     from aiosendspin.noise import Identity
@@ -22,9 +22,7 @@ if TYPE_CHECKING:
 
 @pytest.mark.parametrize("port", ["not-a-port", "65536", "-1"])
 def test_invalid_port_is_a_validation_error(port: str) -> None:
-    valid, reason = validate_sendspin_server_url(f"ws://localhost:{port}/sendspin")
-    assert not valid
-    assert reason
+    assert wrong_with_server_url(f"ws://localhost:{port}/sendspin") is not None
 
 
 def test_negative_hostapi_does_not_select_last_entry() -> None:

@@ -4,7 +4,7 @@ import logging
 import urllib.parse
 from collections.abc import Callable, Mapping, Sequence
 
-from ledfx.messages import Message, Told
+from ledfx.messages import Message
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -23,11 +23,11 @@ MANUFACTURER = "LedFx Developers"
 BUFFER_CAPACITY = 384000
 
 
-def validate_sendspin_server_url(url: object) -> tuple[bool, Told]:
-    """Validate a Sendspin server WebSocket URL.
+def wrong_with_server_url(url: object) -> Message | None:
+    """Why url can't be the WebSocket URL of a Sendspin server, or None if it can.
 
     Checks:
-    - Input must be a string (returns False instead of raising AttributeError)
+    - Input must be a string
     - Leading/trailing whitespace is allowed by callers who strip first; this
       function validates the already-stripped value
     - Scheme must be "ws" or "wss"
@@ -36,66 +36,54 @@ def validate_sendspin_server_url(url: object) -> tuple[bool, Told]:
     - Path must not contain null bytes or path-traversal sequences
     - No @ after the host: it ends a login with a raw / or ? in it, so what
       looks like the host is the user name
-
-    Returns:
-        (True, "")            — URL is valid
-        (False, reason_str)   — URL is invalid, reason describes why
     """
     if not isinstance(url, str):
-        return False, Message("sendspin_url_not_a_text", "server_url must be a string")
+        return Message("sendspin_url_not_a_text", "server_url must be a string")
 
     try:
         parsed = urllib.parse.urlparse(url)
         hostname = parsed.hostname
         port = parsed.port
     except Exception:  # noqa: BLE001
-        return False, Message(
-            "sendspin_url_not_readable", "server_url could not be parsed"
-        )
+        return Message("sendspin_url_not_readable", "server_url could not be parsed")
 
     if parsed.scheme not in ("ws", "wss"):
-        return (
-            False,
-            Message(
-                "sendspin_url_scheme_not_allowed",
-                "server_url scheme '{scheme}' is not allowed; must be ws or wss",
-                scheme=parsed.scheme,
-            ),
+        return Message(
+            "sendspin_url_scheme_not_allowed",
+            "server_url scheme '{scheme}' is not allowed; must be ws or wss",
+            scheme=parsed.scheme,
         )
 
     if not hostname:
-        return False, Message(
+        return Message(
             "sendspin_url_host_missing", "server_url must contain a non-empty hostname"
         )
 
     if port is not None and not (0 <= port <= 65535):
-        return (
-            False,
-            Message(
-                "sendspin_url_port_out_of_range",
-                "server_url port {port} is out of range (0-65535)",
-                port=port,
-            ),
+        return Message(
+            "sendspin_url_port_out_of_range",
+            "server_url port {port} is out of range (0-65535)",
+            port=port,
         )
 
     path = parsed.path
     if "\x00" in path:
-        return False, Message(
+        return Message(
             "sendspin_url_path_has_nul", "server_url path contains null bytes"
         )
     if ".." in path.split("/"):
-        return False, Message(
+        return Message(
             "sendspin_url_path_leaves_folder",
             "server_url path contains path-traversal sequence",
         )
     if "@" in parsed.path + parsed.query + parsed.fragment:
-        return False, Message(
+        return Message(
             "sendspin_url_login_not_escaped",
             "server_url has an @ after its host. In a user name or password, write"
             " / as %2F, ? as %3F, # as %23 and @ as %40",
         )
 
-    return True, ""
+    return None
 
 
 def is_always_on(

@@ -14,7 +14,7 @@ from ledfx.errors import Invalid
 from ledfx.events import Resource
 from ledfx.loop_thread import assert_loop_thread
 from ledfx.network_audio_servers import NetworkAudioServers
-from ledfx.sendspin.config import DEFAULT_CLIENT_NAME, validate_sendspin_server_url
+from ledfx.sendspin.config import DEFAULT_CLIENT_NAME, wrong_with_server_url
 from ledfx.utilities.security_utils import ws_url_without_login
 
 
@@ -78,7 +78,8 @@ def _checked_url(server_url: object, *, stored: str | None = None) -> str:
     url = server_url.strip() if isinstance(server_url, str) else server_url
     if isinstance(url, str) and url == stored:
         return url
-    valid, reason = validate_sendspin_server_url(url)
-    if not valid or not isinstance(url, str):
-        raise Invalid(reason, loc=("body", "server_url"))
+    wrong = wrong_with_server_url(url)
+    if wrong is not None:
+        raise Invalid(wrong, loc=("body", "server_url"))
+    assert isinstance(url, str)
     return url

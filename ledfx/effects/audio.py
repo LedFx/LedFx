@@ -832,7 +832,17 @@ class AudioInputSource:
         """The chosen server isn't in the list: it was removed, or isn't loaded
         yet."""
         self._report_server(
-            kind, server_id, f"{kind.lower()}_device_not_found", "was not found"
+            f"{kind.lower()}_device_not_found",
+            kind,
+            server_id,
+            "was not found",
+            Message(
+                "audio_server_missing",
+                "{kind} audio source '{id}' was not found. Check your {kind} server "
+                "configuration or select a different audio source.",
+                kind=kind,
+                id=server_id,
+            ),
         )
 
     def _report_server_unavailable(
@@ -840,14 +850,29 @@ class AudioInputSource:
     ) -> None:
         """The chosen server isn't there, or its stream didn't open."""
         self._report_server(
-            kind, server_id, f"{kind.lower()}_device_unavailable", "is not available"
+            f"{kind.lower()}_device_unavailable",
+            kind,
+            server_id,
+            "is not available",
+            Message(
+                "audio_server_not_available",
+                "{kind} audio source '{id}' is not available. Check your {kind} server "
+                "configuration or select a different audio source.",
+                kind=kind,
+                id=server_id,
+            ),
         )
 
     def _report_server(
-        self, kind: NetworkSourceKind, server_id: str, error_type: str, trouble: str
+        self,
+        error_type: str,
+        kind: NetworkSourceKind,
+        server_id: str,
+        trouble: str,
+        told: Message,
     ) -> None:
         """No local device takes the server's place: LedFx tells the clients, so
-        the user can act."""
+        the user can act. trouble is for the log."""
         device_name = network_device_name(kind, server_id)
         _LOGGER.warning(
             "%s audio device '%s' %s. Not falling back to default audio device.",
@@ -855,14 +880,7 @@ class AudioInputSource:
             device_name,
             trouble,
         )
-        self._report_problem(
-            error_type,
-            (
-                f"{kind} audio source '{server_id}' {trouble}. Check your {kind} "
-                "server configuration or select a different audio source."
-            ),
-            device_name,
-        )
+        self._report_problem(error_type, told, device_name)
 
     def input_problem(self) -> Told | None:
         """Why LedFx can't read the open input, or why none could be opened when
@@ -1121,7 +1139,9 @@ class AudioInputSource:
                 "Audio input device not found. Unable to activate audio source. Deactivating."
             )
             self.deactivate()
-            self._note_problem("LedFx found no audio input.")
+            self._note_problem(
+                Message("audio_inputs_missing", "LedFx found no audio input.")
+            )
             return
         _LOGGER.debug("********************************************")
         _LOGGER.debug("Valid audio input devices:")
@@ -1150,7 +1170,10 @@ class AudioInputSource:
         if SENDSPIN_ONLY and not configured_name.startswith(f"{SENDSPIN}:"):
             _LOGGER.warning("Select a Sendspin input to replace %r", configured_name)
             self._note_problem(
-                "LedFx uses only Sendspin inputs here. Choose one of them."
+                Message(
+                    "audio_input_not_sendspin",
+                    "LedFx uses only Sendspin inputs here. Choose one of them.",
+                )
             )
             return
         network_source = network_audio_source(configured_name)

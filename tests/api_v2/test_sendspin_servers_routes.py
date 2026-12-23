@@ -179,7 +179,8 @@ async def test_without_sendspin_every_route_is_a_503(
         await v2_client.patch(KITCHEN, json={"client_name": "Oven"}),
         await v2_client.delete(KITCHEN),
     ):
-        await expect_problem(resp, 503, "unavailable")
+        problem = await expect_problem(resp, 503, "unavailable")
+        assert problem["detail"] == "This LedFx can't use Sendspin."
     assert list(core_of(v2_client).config.sendspin_servers) == ["kitchen"]
 
 

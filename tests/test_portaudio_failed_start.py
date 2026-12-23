@@ -143,7 +143,8 @@ def test_an_effect_that_starts_does_not_try_again(sounddevice: StandIn) -> None:
     effects_come_and_go(core)
 
     assert sounddevice.imports() == 0
-    assert core.audio_service.input_problem() == "LedFx found no audio input."
+    problem = core.audio_service.input_problem()
+    assert str(problem) == "LedFx found no audio input."
 
 
 def tried_at(core: MagicMock, sounddevice: StandIn, clock: HandClock) -> list[int]:

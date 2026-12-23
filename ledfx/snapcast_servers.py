@@ -13,6 +13,7 @@ from ledfx.effects.audio import SNAPCAST_SERVERS, NetworkSourceKind
 from ledfx.errors import Invalid
 from ledfx.events import Resource
 from ledfx.loop_thread import assert_loop_thread
+from ledfx.messages import BadValue
 from ledfx.network_audio_servers import NetworkAudioServers
 from ledfx.snapcast.config import build_server_config
 from ledfx.snapcast.stream import FLAC_AVAILABLE
@@ -67,7 +68,8 @@ def _checked_server(
     """The server with settings, over those of old. Other keys are ignored.
     Raises Invalid."""
     existing = None if old is None else old.model_dump()
-    entry, reason = build_server_config(settings, existing)
-    if entry is None:
-        raise Invalid(reason)
+    try:
+        entry = build_server_config(settings, existing)
+    except BadValue as err:
+        raise Invalid(err.told) from err
     return SnapcastServerConfig.model_validate(entry)

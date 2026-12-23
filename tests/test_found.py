@@ -1788,7 +1788,9 @@ async def test_it_says_which_devices_it_can_not_look_for(
     assert core.found.state().reason is None
 
     ask = govee_discovery.ask_the_network
-    elsewhere = AnswersGoElsewhere("Searching the network", "port in use")
+    elsewhere = AnswersGoElsewhere(
+        "Searching the network", "port in use", told=NETWORK_NOT_SEARCHED
+    )
     port_in_use = AsyncMock(side_effect=elsewhere)
     monkeypatch.setattr(govee_discovery, "ask_the_network", port_in_use)
     await core.found._search()

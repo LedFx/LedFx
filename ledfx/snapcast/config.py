@@ -3,8 +3,7 @@
 import ipaddress
 from collections.abc import Mapping
 
-from ledfx.errors import told_in
-from ledfx.messages import BadValue, Message, Told
+from ledfx.messages import BadValue, Message
 
 DEFAULT_PORT = 1704
 DEFAULT_CLIENT_NAME = "LedFx"
@@ -66,55 +65,51 @@ def checked_client_name(client_name: str) -> str:
     return client_name
 
 
-def validate_snapcast_port(port: object) -> tuple[bool, str]:
+def _checked_port(port: object) -> int:
     if isinstance(port, bool) or not isinstance(port, int):
-        return False, "port must be an integer"
+        raise BadValue(Message("snapcast_port_not_a_number", "port must be an integer"))
     if not 1 <= port <= 65535:
-        return False, f"port {port} is out of range (1-65535)"
-    return True, ""
+        raise BadValue(
+            Message(
+                "snapcast_port_out_of_range",
+                "port {port} is out of range (1-65535)",
+                port=port,
+            )
+        )
+    return port
 
 
 def build_server_config(
     data: Mapping[str, object], existing: Mapping[str, object] | None = None
-) -> tuple[dict[str, object] | None, Told]:
-    """Validate API input and merge it into a server config entry.
+) -> dict[str, object]:
+    """Validate API input and merge it into a server config entry. Raises BadValue.
 
     Args:
         data: Fields supplied by the client (host, port, client_name).
         existing: The current entry when updating; None when creating, in
             which case ``host`` is required.
-
-    Returns:
-        (entry, "") on success, or (None, reason) if the input is invalid.
     """
     entry: dict[str, object] = dict(existing) if existing else {}
     if existing is None:
         if "host" not in data:
-            return None, "Required key not provided: 'host'"
+            raise BadValue(
+                Message("snapcast_host_not_given", "Required key not provided: 'host'")
+            )
         entry = {"port": DEFAULT_PORT, "client_name": DEFAULT_CLIENT_NAME}
 
     if "host" in data:
         host = data["host"]
         if not isinstance(host, str):
-            return None, "host must be a string"
-        try:
-            entry["host"] = checked_host(host)
-        except ValueError as err:
-            return None, told_in(err)
+            raise BadValue(Message("snapcast_host_not_a_text", "host must be a string"))
+        entry["host"] = checked_host(host)
 
     if "port" in data:
-        valid, reason = validate_snapcast_port(data["port"])
-        if not valid:
-            return None, reason
-        entry["port"] = data["port"]
+        entry["port"] = _checked_port(data["port"])
 
     if "client_name" in data:
         client_name = data["client_name"]
         if not isinstance(client_name, str):
-            return None, _NO_CLIENT_NAME
-        try:
-            entry["client_name"] = checked_client_name(client_name)
-        except ValueError as err:
-            return None, told_in(err)
+            raise BadValue(_NO_CLIENT_NAME)
+        entry["client_name"] = checked_client_name(client_name)
 
-    return entry, ""
+    return entry

@@ -38,7 +38,7 @@ from ledfx.left_out_secrets import (
     put_back_secrets,
 )
 from ledfx.loop_thread import assert_loop_thread
-from ledfx.messages import Told
+from ledfx.messages import Message, Told
 from ledfx.power import RESTART_EXIT_CODE
 
 if TYPE_CHECKING:
@@ -46,8 +46,12 @@ if TYPE_CHECKING:
 
 _LOGGER = logging.getLogger(__name__)
 
-NOT_A_CONFIG = "Imported config is not a LedFx config."
-WRITE_FAILED = "Could not write config.json; nothing was changed."
+NOT_A_CONFIG = Message(
+    "imported_file_not_of_ledfx", "Imported config is not a LedFx config."
+)
+WRITE_FAILED = Message(
+    "settings_not_written", "Could not write config.json; nothing was changed."
+)
 
 
 class ConfigNotWritten(LedFxError):
@@ -93,7 +97,9 @@ def _section(patch: Mapping[str, object], name: str) -> dict[str, object]:
 
 def _object(value: object, name: str) -> dict[str, object]:
     if not isinstance(value, dict):
-        raise Invalid(f"{name} must be a JSON object")
+        raise Invalid(
+            Message("settings_not_an_object", "{name} must be a JSON object", name=name)
+        )
     return dict(value)
 
 
@@ -105,7 +111,18 @@ def _chosen_input(audio: AudioConfig) -> tuple[int | None, str | None]:
 def _check_keys(section: Mapping[str, object], name: str) -> None:
     for key in section:
         if key not in PERMITTED_KEYS[name]:
-            raise Invalid(f"Unknown/forbidden {name} config key: '{key}'")
+            raise _unknown_setting(name, key)
+
+
+def _unknown_setting(section: str, name: str) -> Invalid:
+    return Invalid(
+        Message(
+            "setting_unknown",
+            "Unknown/forbidden {section} config key: '{name}'",
+            section=section,
+            name=name,
+        )
+    )
 
 
 class Settings:
@@ -126,8 +143,9 @@ class Settings:
 
     @property
     def safe_mode_reason(self) -> Told | None:
-        """Why LedFx runs in safe mode, or None when it doesn't."""
-        return self._ledfx.config_store.error
+        """Why LedFx runs in safe mode, for people, or None when it doesn't."""
+        store = self._ledfx.config_store
+        return store.told or store.error
 
     @property
     def restart_required(self) -> bool:
@@ -168,7 +186,7 @@ class Settings:
         top_level = {key: value for key, value in patch.items() if key not in sections}
         for key in top_level:
             if key not in PERMITTED_KEYS["core"] and key != "user_presets":
-                raise Invalid(f"Unknown/forbidden core config key: '{key}'")
+                raise _unknown_setting("core", key)
 
         config = self._ledfx.config
         candidate = config.model_copy(deep=True)
@@ -285,8 +303,11 @@ class Settings:
         # Lenient validation would drop a newer release's fields yet succeed.
         if schema_version_of(raw) > CURRENT_SCHEMA_VERSION:
             raise Invalid(
-                "This config is from a newer version of LedFx;"
-                " update LedFx to import it."
+                Message(
+                    "imported_file_too_new",
+                    "This config is from a newer version of LedFx;"
+                    " update LedFx to import it.",
+                )
             )
         from_version = schema_version_of(raw)
         report = MigrationReport()
@@ -350,8 +371,11 @@ class Settings:
         config.json did not load: a file of those would pass for a backup."""
         if self._ledfx.config_store.on_defaults:
             raise ConfigNotLoaded(
-                "LedFx could not load config.json, so it runs on the default"
-                " settings and can't export yours. Copy config.json itself."
+                Message(
+                    "settings_not_loaded",
+                    "LedFx could not load config.json, so it runs on the default"
+                    " settings and can't export yours. Copy config.json itself.",
+                )
             )
         config: dict[str, object] = json.loads(self._ledfx.config_store.serialise())
         if not include_secrets:
@@ -376,7 +400,10 @@ class Settings:
         # import or a reset is how safe mode recovers from it, so go ahead.
         if backup is None and not store.unreadable:
             raise ConfigNotWritten(
-                "Could not back up config.json; nothing was changed."
+                Message(
+                    "settings_not_backed_up",
+                    "Could not back up config.json; nothing was changed.",
+                )
             )
         return backup
 
@@ -410,7 +437,10 @@ def _migrated(
     except Exception as err:
         _LOGGER.error("Could not migrate an imported config: %s", where_it_failed(err))
         raise MigrationFailed(
-            "The config could not be migrated to this version of LedFx."
+            Message(
+                "imported_file_not_upgraded",
+                "The config could not be migrated to this version of LedFx.",
+            )
         ) from err
 
 

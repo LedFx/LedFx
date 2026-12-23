@@ -129,7 +129,7 @@ class QLCEndpoint(RestEndpoint):
         except NotFound as err:
             return await self.invalid_request(f"{err.kind} {err.id} does not exist")
         except Conflict as err:
-            return await self.invalid_request(f"{err.detail}; use PUT to move it")
+            return await self.invalid_request(f"{err}; use PUT to move it")
         return await self.request_success()
 
     async def delete(self, integration_id, request) -> web.Response:

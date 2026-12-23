@@ -15,6 +15,7 @@ from ledfx.configuration.fields import (
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.effects.audio import AudioReactiveEffect
 from ledfx.errors import NotFound, Unavailable
+from ledfx.messages import Message
 
 if TYPE_CHECKING:
     from ledfx.virtuals import VirtualManager
@@ -50,7 +51,14 @@ class BlendVirtual:
             # A virtual has no such attribute before its first frame.
             frame = getattr(virtual, "assembled_frame", None)
             if frame is None:
-                raise Unavailable(f"A frame of virtual '{virtual_id}'")
+                raise Unavailable(
+                    f"A frame of virtual '{virtual_id}'",
+                    told=Message(
+                        "light_shown_nothing_yet",
+                        "Light '{id}' has shown nothing yet.",
+                        id=virtual_id,
+                    ),
+                )
             # An effect draws one pixel for each group of the light's.
             pixels = np.repeat(frame, virtual.group_size, axis=0)
             # Those that fill no group or no row are left over.

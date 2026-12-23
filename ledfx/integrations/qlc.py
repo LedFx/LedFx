@@ -14,17 +14,18 @@ from typing_extensions import override
 
 from ledfx.configuration.fields import ADVANCED, HIDDEN, X_REQUIRED, CoercedInt, InForms
 from ledfx.configuration.plugin import PluginConfig, TypedConfig
-from ledfx.devices.addresses import address_text, look_up
+from ledfx.devices.addresses import ADDRESS_NOT_FOUND, address_text, look_up
 from ledfx.devices.output_supervisor import OutputNotReady
 from ledfx.effects import Effect
 from ledfx.errors import Conflict, NotFound, NotReady, ensure_writable
 from ledfx.ids import IdKind, id_from_place, is_id, new_id
 
 # from ledfx.events import Event
-from ledfx.integrations import Integration, StoredData, check_host_name
+from ledfx.integrations import Integration, StoredData, check_host_name, told_of
 from ledfx.loop_thread import start_on_loop
+from ledfx.messages import Message, Sentence
 from ledfx.old_effect_types import filter_with_current_type
-from ledfx.trouble import TroubleCode
+from ledfx.trouble import NO_ANSWER, NOT_CONNECTED, TroubleCode
 from ledfx.utilities.security_utils import host_for_people
 
 # import time
@@ -47,6 +48,17 @@ HEARTBEAT = 10
 CONSOLE_TIMEOUT = 10
 # Seconds QLC+ has to accept the websocket.
 WEBSOCKET_OPEN_TIMEOUT = 10
+
+
+_TOO_OLD = Sentence(
+    "qlc_too_old",
+    "LedFx needs QLC+ 5.2 or newer, and {address} did not answer as that does.",
+)
+_ASKS_FOR_LOGIN = Sentence(
+    "qlc_asks_for_login",
+    "QLC+ at {address} asks for a login, and LedFx can't give one.",
+)
+_NOT_QLC = Sentence("qlc_not_recognised", "{address} did not answer as QLC+ does.")
 
 
 class NoConsole(Exception):
@@ -536,7 +548,9 @@ class QLC(Integration):
         QLC+ does not send its widgets."""
         client = self._client
         if client is None or not client.is_connected():
-            raise Conflict("The integration is not connected to QLC+")
+            raise Conflict(
+                Message("qlc_not_connected", "The integration is not connected to QLC+")
+            )
         return await self._read_widgets(client)
 
     async def _read_widgets(self, client: "QLCWebsocketClient") -> list[ConsoleWidget]:
@@ -547,9 +561,15 @@ class QLC(Integration):
         except (NoConsole, aiohttp.ClientError, TimeoutError, RuntimeError) as e:
             # RuntimeError: its session was closed meanwhile.
             _LOGGER.warning("QLC+ %s did not send its widgets: %r", self.name, e)
-            raise NotReady("QLC+ did not send its widgets") from e
+            raise NotReady(
+                Message("qlc_widgets_not_sent", "QLC+ did not send its widgets")
+            ) from e
         if self._client is not client:
-            raise Conflict("The integration was disconnected from QLC+")
+            raise Conflict(
+                Message(
+                    "qlc_disconnected", "The integration was disconnected from QLC+"
+                )
+            )
         return self._widgets_on(pages)
 
     async def get_widgets(self) -> list[tuple[str, str, str]]:
@@ -628,17 +648,18 @@ class QLC(Integration):
         check_host_name(self.config.ip_address)
         try:
             domain = await self._find_domain()
-        except OutputNotReady as e:
+        except OutputNotReady:
             # A host that does not resolve is a config error: report it and
             # stop, rather than staying on "connecting".
             # A newer attempt may have connected meanwhile; leave its status.
             if generation == self._connect_generation:
-                address = self._shown_address()
                 _LOGGER.warning(
-                    "QLC+ %s: the address of %s could not be found", self.name, address
+                    "QLC+ %s: the address of %s could not be found",
+                    self.name,
+                    self._shown_address(),
                 )
                 self._give_up(
-                    TroubleCode.UNKNOWN_HOST, e.told or f"No answer from {address}"
+                    TroubleCode.UNKNOWN_HOST, told_of(self.address, ADDRESS_NOT_FOUND)
                 )
             return
         if generation != self._connect_generation:
@@ -673,33 +694,22 @@ class QLC(Integration):
                 self._show_connected(True)
         except Exception:
             _LOGGER.exception("QLC+ %s does not connect again", self.name)
-            self._give_up(
-                TroubleCode.OTHER, f"LedFx could not connect to {self._shown_address()}"
-            )
+            self._give_up(TroubleCode.OTHER, told_of(self.address, NOT_CONNECTED))
 
     def _connect_failed(self, error: Exception) -> None:
         """An attempt to connect failed; the client tries again."""
-        address = self._shown_address()
         match error:
             case NoConsole():
-                code = TroubleCode.TOO_OLD
-                reason = (
-                    "LedFx needs QLC+ 5.2 or newer, "
-                    f"and {address} did not answer as that does"
-                )
+                code, sentence = TroubleCode.TOO_OLD, _TOO_OLD
             case aiohttp.ClientResponseError(status=401):
-                code = TroubleCode.WRONG_LOGIN
-                reason = f"QLC+ at {address} asks for a login, and LedFx can't give one"
+                code, sentence = TroubleCode.WRONG_LOGIN, _ASKS_FOR_LOGIN
             case OutputNotReady():
-                code = TroubleCode.UNKNOWN_HOST
-                reason = error.told or f"No answer from {address}"
+                code, sentence = TroubleCode.UNKNOWN_HOST, ADDRESS_NOT_FOUND
             case aiohttp.ClientConnectorError() | TimeoutError():
-                code = TroubleCode.NO_ANSWER
-                reason = f"No answer from {address}"
+                code, sentence = TroubleCode.NO_ANSWER, NO_ANSWER
             case _:
-                code = TroubleCode.NOT_THIS_SERVICE
-                reason = f"{address} did not answer as QLC+ does"
-        self._failed(code, reason)
+                code, sentence = TroubleCode.NOT_THIS_SERVICE, _NOT_QLC
+        self._failed(code, told_of(self.address, sentence))
 
     async def disconnect(self):
         self._connect_generation += 1
@@ -785,10 +795,12 @@ class QLCWebsocketClient:
                 TimeoutError,
             ) as e:
                 self._connect_failed(e)
+                # The text of a failed look-up names the address as it was entered.
+                why = e.__cause__ if isinstance(e, OutputNotReady) else e
                 _LOGGER.info(
                     "Connection to %s failed (%r). Retrying in %ss...",
                     self.domain,
-                    e,
+                    why,
                     RETRY_AFTER,
                 )
                 await asyncio.sleep(RETRY_AFTER)

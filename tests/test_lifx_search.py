@@ -15,6 +15,7 @@ from typing_extensions import override
 
 from ledfx import lifx_discovery
 from ledfx.errors import Unavailable
+from ledfx.finding import NETWORK_NOT_SEARCHED
 from ledfx.lifx_discovery import (
     LIFX_SERVICE,
     FoundLIFX,
@@ -454,7 +455,11 @@ async def test_a_search_that_found_something_did_not_fail(
 
     async def breaks_off(*args: object) -> None:
         await search(*args)
-        raise Unavailable("Searching the network", "Network is unreachable")
+        raise Unavailable(
+            "Searching the network",
+            "Network is unreachable",
+            told=NETWORK_NOT_SEARCHED,
+        )
 
     monkeypatch.setattr(core.mdns, "search", breaks_off)
     found: list[FoundLIFX] = []

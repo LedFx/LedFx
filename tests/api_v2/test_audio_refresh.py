@@ -116,8 +116,8 @@ async def test_a_sound_system_that_hangs_ends_the_job(
         let_go.set()
     assert job["status"] == "failed"
     assert cast(Json, job["problem"])["detail"] == (
-        "The list of sound inputs is not available:"
-        " this computer's sound system doesn't answer"
+        "This computer's sound system doesn't answer, so LedFx can't list the sound"
+        " inputs."
     )
 
 
@@ -162,7 +162,7 @@ async def test_a_look_that_goes_wrong_fails_at_once(
     job = await ended(v2_client, await refresh(v2_client))
     assert job["status"] == "failed"
     assert cast(Json, job["problem"])["detail"] == (
-        "The list of sound inputs is not available: broken"
+        "LedFx could not list the sound inputs."
     )
 
 

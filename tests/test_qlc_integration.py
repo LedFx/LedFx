@@ -178,7 +178,9 @@ async def _never_answer(_: web.Request) -> web.Response:
     raise AssertionError("unreachable")
 
 
-NEEDS_NEWER = "LedFx needs QLC+ 5.2 or newer, and 127.0.0.1 did not answer as that does"
+NEEDS_NEWER = (
+    "LedFx needs QLC+ 5.2 or newer, and 127.0.0.1 did not answer as that does."
+)
 
 
 async def check_it_says_why_it_does_not_connect(
@@ -207,13 +209,13 @@ async def check_it_says_why_it_does_not_connect(
         pytest.param(
             _wants_a_login,
             TroubleCode.WRONG_LOGIN,
-            "QLC+ at 127.0.0.1 asks for a login, and LedFx can't give one",
+            "QLC+ at 127.0.0.1 asks for a login, and LedFx can't give one.",
             id="login",
         ),
         pytest.param(
             _server_error,
             TroubleCode.NOT_THIS_SERVICE,
-            "127.0.0.1 did not answer as QLC+ does",
+            "127.0.0.1 did not answer as QLC+ does.",
             id="error",
         ),
     ],
@@ -230,7 +232,7 @@ async def test_when_qlc_never_answers_it_says_so_after_the_time_limit(
     # Only here: a busy machine needs longer than this for an answer.
     monkeypatch.setattr("ledfx.integrations.qlc.CONSOLE_TIMEOUT", 0.2)
     await check_it_says_why_it_does_not_connect(
-        _never_answer, TroubleCode.NO_ANSWER, "No answer from 127.0.0.1"
+        _never_answer, TroubleCode.NO_ANSWER, "No answer from 127.0.0.1."
     )
 
 
@@ -437,7 +439,7 @@ async def test_it_connects_again_after_qlc_closed(
         await until(lambda: integration.status == Status.CONNECTED)
 
         await qlc.close_connections()
-        await troubles.first("The connection to 127.0.0.1 was lost")
+        await troubles.first("The connection to 127.0.0.1 was lost.")
         await until(lambda: integration.status == Status.CONNECTED)
         assert integration.trouble is None
         await integration._send_payload({"2": 0})
@@ -456,8 +458,8 @@ async def test_it_connects_again_after_qlc_was_restarted(
     async with StandInQlc(port=port):
         await integration.activate()
         await until(lambda: integration.status == Status.CONNECTED)
-    lost = await troubles.first("The connection to 127.0.0.1 was lost")
-    not_answering = await troubles.first("No answer from 127.0.0.1")
+    lost = await troubles.first("The connection to 127.0.0.1 was lost.")
+    not_answering = await troubles.first("No answer from 127.0.0.1.")
     assert not_answering.since == lost.since
 
     await integration._send_payload({"1": 255})
@@ -478,7 +480,7 @@ async def test_it_notices_a_qlc_that_no_longer_answers(
     async with StandInQlc(answers_pings=False) as qlc:
         integration = qlc_integration(qlc.port)
         await integration.activate()
-        await troubles.first("The connection to 127.0.0.1 was lost")
+        await troubles.first("The connection to 127.0.0.1 was lost.")
         assert integration.status == Status.CONNECTING
         await integration.deactivate()
 
@@ -549,7 +551,7 @@ async def test_it_looks_up_the_address_again_after_a_loss(
         await until(lambda: integration.status == Status.CONNECTED)
         assert look_up.await_count == 1
         look_up.side_effect = OutputNotReady("the host did not resolve")
-    await troubles.first("No answer from 127.0.0.1")
+    await troubles.first("127.0.0.1 was not found in the network.")
     assert integration.status == Status.CONNECTING
 
     look_up.side_effect = None
@@ -578,7 +580,7 @@ async def test_a_websocket_that_gets_no_answer_is_tried_again(
     async with StandInQlc(accepts_websockets=False) as qlc:
         integration = qlc_integration(qlc.port)
         await integration.activate()
-        await troubles.first("No answer from 127.0.0.1")
+        await troubles.first("No answer from 127.0.0.1.")
         assert integration.status == Status.CONNECTING
         await integration.deactivate()
 
@@ -609,7 +611,7 @@ async def test_an_error_nobody_expected_shows(
         await qlc.close_connections()
         await until(lambda: integration.status == Status.DISCONNECTED)
         assert integration.trouble is not None
-        assert integration.trouble.reason == "LedFx could not connect to 127.0.0.1"
+        assert integration.trouble.reason == "LedFx could not connect to 127.0.0.1."
         assert "does not connect again" in caplog.text
         await integration.deactivate()
 

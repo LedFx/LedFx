@@ -47,6 +47,8 @@ class ClientLog:
         }
         last_line_at = self._last_line_at.get(address, float("-inf"))
         if now - last_line_at < SECONDS_BETWEEN_LINES:
-            raise RateLimited("Rate limit exceeded. Try again later.")
+            raise RateLimited(
+                Message("log_lines_too_many", "Rate limit exceeded. Try again later.")
+            )
         self._last_line_at[address] = now
         _LOGGER.info("Frontend log: %s", line)

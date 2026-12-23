@@ -451,10 +451,18 @@ def _why_not_listening(
     error: OSError, bind: str, port: int
 ) -> tuple[TroubleCode, Told]:
     if error.errno == errno.EADDRINUSE:
-        return TroubleCode.IN_USE, f"Port {port} is in use by another program"
+        return TroubleCode.IN_USE, Message(
+            "port_in_use", "Port {port} is in use by another program.", port=port
+        )
     if error.errno == errno.EADDRNOTAVAIL or isinstance(error, socket.gaierror):
-        return TroubleCode.SETTINGS, f"{bind} is not an address of this computer"
-    return TroubleCode.LOCAL, f"LedFx could not listen on port {port}"
+        return TroubleCode.SETTINGS, Message(
+            "address_not_of_this_computer",
+            "{address} is not an address of this computer.",
+            address=bind,
+        )
+    return TroubleCode.LOCAL, Message(
+        "port_not_opened", "LedFx could not listen on port {port}.", port=port
+    )
 
 
 def _channel(dmx: bytes, ch: int) -> int:
@@ -831,7 +839,14 @@ class DMXInput(Integration):
             await port.ask_nodes(question, seconds, on_answer)
         if port is None or port is not self._port:
             # Who didn't answer isn't gone.
-            raise Unavailable("Searching the network", "DMX Input closed its port")
+            raise Unavailable(
+                "Searching the network",
+                "DMX Input closed its port",
+                told=Message(
+                    "dmx_input_closed_its_port",
+                    "DMX Input closed its port while LedFx searched the network.",
+                ),
+            )
 
     # ------------------------------------------------------------------
     # Connection lifecycle
@@ -893,7 +908,11 @@ class DMXInput(Integration):
         try:
             await port.read()
         except OSError as e:
-            reason = f"LedFx can't read from port {self.config.port} any more"
+            reason = Message(
+                "port_not_readable",
+                "LedFx can't read from port {port} any more.",
+                port=self.config.port,
+            )
             _LOGGER.warning("%s: %s (%s)", self.name, reason, e)
             self._give_up(TroubleCode.LOCAL, reason)
             # Not from here: disconnect waits for this task.

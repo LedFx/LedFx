@@ -88,7 +88,7 @@ async def test_a_port_that_is_taken_is_a_trouble(core: MagicMock) -> None:
         await integration.activate()
         assert await settled(integration) == Status.DISCONNECTED
     assert integration.trouble is not None
-    assert integration.trouble.reason == f"Port {port} is in use by another program"
+    assert integration.trouble.reason == f"Port {port} is in use by another program."
     assert integration.trouble.code == TroubleCode.IN_USE
 
     await integration.activate()
@@ -131,7 +131,7 @@ async def test_an_address_of_another_computer_is_a_trouble(core: MagicMock) -> N
     integration = running(core)
     assert await settled(integration) == Status.DISCONNECTED
     assert integration.trouble is not None
-    assert integration.trouble.reason == "192.0.2.1 is not an address of this computer"
+    assert integration.trouble.reason == "192.0.2.1 is not an address of this computer."
     assert integration.trouble.code == TroubleCode.SETTINGS
 
 
@@ -261,7 +261,7 @@ async def test_a_port_that_it_can_not_read_any_more_is_a_trouble(
         while integration.trouble is None:
             await asyncio.sleep(0.01)
     assert integration.status == Status.DISCONNECTED
-    assert integration.trouble.reason == f"LedFx can't read from port {port} any more"
+    assert integration.trouble.reason == f"LedFx can't read from port {port} any more."
     assert integration.trouble.code == TroubleCode.LOCAL
 
     await integration.activate()  # it has let go of the port

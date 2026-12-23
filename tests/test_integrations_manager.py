@@ -315,8 +315,12 @@ async def test_each_trigger_command_is_stored(core: MagicMock) -> None:
             "song2-5": ["song2", "Song Two", 5],
         }
     }
-    with pytest.raises(Conflict, match="already belongs to scene party"):
+    core.scenes.names_by_id.return_value = {"party": "Party night"}
+    with pytest.raises(Conflict, match="already belongs to scene party") as taken:
         spotify.create_trigger("chill", "song2", "Song Two", 5)
+    assert taken.value.detail == (
+        'This moment of the song activates the scene "Party night" already'
+    )
     spotify.move_trigger("chill", "song2", "Song 2", 5)
     spotify.remove_trigger("song1-0")
     assert stored(core, "spotify").data == {

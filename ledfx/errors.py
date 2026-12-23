@@ -337,12 +337,12 @@ class Unavailable(LedFxError):
     title: ClassVar[str] = "Unavailable"
 
     def __init__(
-        self, feature: str, reason: str | None = None, *, told: Message | None = None
+        self, feature: str, reason: str | None = None, *, told: Message
     ) -> None:
         english = f"{feature} is not available"
         if reason is not None:
             english = f"{english}: {reason}"
-        super().__init__(english if told is None else told, with_ids=english)
+        super().__init__(told, with_ids=english)
         self.feature = feature
         self.reason = reason
 
@@ -405,8 +405,16 @@ class SafeMode(LedFxError):
     problem: ClassVar[str] = "safe-mode"
     title: ClassVar[str] = "Safe mode"
 
-    def __init__(self, reason: Told) -> None:
-        super().__init__(f"Config changes are disabled in safe mode: {reason}")
+    def __init__(self, reason: str) -> None:
+        """reason: why LedFx is in safe mode, for v1 and the log. Clients of v2
+        have it from GET /system."""
+        super().__init__(
+            Message(
+                "safe_mode_saves_nothing",
+                "LedFx is in safe mode, so it saves no changes",
+            ),
+            with_ids=f"Config changes are disabled in safe mode: {reason}",
+        )
         self.reason = reason
 
     def __reduce__(self):

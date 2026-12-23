@@ -5,6 +5,7 @@ from types import ModuleType
 import pytest
 
 from ledfx.errors import Unavailable
+from ledfx.finding import NETWORK_NOT_SEARCHED
 from ledfx.udp_search import OnAnswer, Question
 
 
@@ -32,8 +33,16 @@ class FakeUdpNetwork:
     ) -> None:
         self.asked.append((question, from_port))
         if self.has_failed:
-            raise Unavailable("Searching the network", "Network is unreachable")
+            raise Unavailable(
+                "Searching the network",
+                "Network is unreachable",
+                told=NETWORK_NOT_SEARCHED,
+            )
         if from_port in self.taken_ports:
-            raise Unavailable("Searching the network", "another program uses the port")
+            raise Unavailable(
+                "Searching the network",
+                "another program uses the port",
+                told=NETWORK_NOT_SEARCHED,
+            )
         for data, sender in self.answers:
             self.counted.append(await on_answer(data, sender))

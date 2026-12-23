@@ -18,6 +18,7 @@ import serial.tools.list_ports
 from ledfx.api.websocket import WebsocketConnection
 from ledfx.consts import PROJECT_VERSION
 from ledfx.events import GlobalPauseEvent
+from ledfx.messages import Message
 from ledfx.nowplaying.local_players import can_read_local_players
 from ledfx.power import RESTART_EXIT_CODE, SHUTDOWN_EXIT_CODE
 from ledfx.silence_scene import ShownSilence, SilenceSceneController
@@ -132,6 +133,22 @@ async def test_get_of_a_release_in_safe_mode_that_is_still_starting(
     assert (body["is_release"], body["github_sha"]) == (True, "abc1234")
     assert body["config_error"] == core.config_store.error
     assert body["silence_scene"] is None
+
+
+async def test_get_says_why_nothing_is_saved_in_a_sentence_for_people(
+    v2_client: Client,
+) -> None:
+    core = core_of(v2_client)
+    enter_safe_mode(core)
+    core.config_store.told = Message(
+        "settings_file_has_mistake", "config.json has a mistake in line {line}.", line=3
+    )
+    body = await (await v2_client.get(SYSTEM)).json()
+    assert body["config_error"] == "config.json has a mistake in line 3."
+    assert body["config_error_message"] == {
+        "key": "settings_file_has_mistake",
+        "params": {"line": 3},
+    }
 
 
 async def test_get_says_how_ledfx_was_installed(

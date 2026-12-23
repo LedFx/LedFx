@@ -54,19 +54,6 @@ PING_NOT_ALLOWED = Message("ping_not_allowed", "LedFx may not ping.")
         ),
         (Conflict("Preset 'x' is built in"), 409, "conflict", "Preset 'x' is built in"),
         (Invalid("bad value"), 422, "validation", "bad value"),
-        (Unavailable("Spotify"), 503, "unavailable", "Spotify is not available"),
-        (
-            Unavailable("mDNS", "Network is unreachable"),
-            503,
-            "unavailable",
-            "mDNS is not available: Network is unreachable",
-        ),
-        (
-            SafeMode("config.json is not valid JSON"),
-            409,
-            "safe-mode",
-            "Config changes are disabled in safe mode: config.json is not valid JSON",
-        ),
     ],
 )
 def test_error_status_problem_and_detail(
@@ -99,6 +86,23 @@ async def test_people_read_names_and_v1_keeps_its_text_with_the_ids() -> None:
     }
 
 
+async def test_people_read_that_nothing_is_saved_and_v1_the_error_too() -> None:
+    error = SafeMode("config.json is not valid JSON: line 3")
+    assert (error.status, error.problem) == (409, "safe-mode")
+    assert error.told == Message(
+        "safe_mode_saves_nothing", "LedFx is in safe mode, so it saves no changes"
+    )
+    _status, body = await _v1_call(error)
+    assert body == {
+        "status": "failed",
+        "payload": {
+            "type": "error",
+            "reason": "Config changes are disabled in safe mode:"
+            " config.json is not valid JSON: line 3",
+        },
+    }
+
+
 async def test_people_read_the_sentence_and_v1_what_is_not_available() -> None:
     error = Unavailable("Ping", "[Errno 1] secret", told=PING_NOT_ALLOWED)
     assert (error.told, error.detail) == (PING_NOT_ALLOWED, str(PING_NOT_ALLOWED))
@@ -126,8 +130,7 @@ def _pickled(error: LedFxError) -> LedFxError:
     [
         NotFound("Virtual", "dj bird"),
         NotFound("Virtual", "a", "b"),
-        Unavailable("Spotify"),
-        Unavailable("mDNS", "Network is unreachable"),
+        Unavailable("Ping", told=PING_NOT_ALLOWED),
         Unavailable("Ping", "not allowed", told=PING_NOT_ALLOWED),
         SafeMode("bad json"),
         NameInUse("preset", "calm", "Calm", loc=NAME_IN_BODY),
