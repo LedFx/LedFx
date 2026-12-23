@@ -20,3 +20,14 @@ test('works in a folder of another server', async ({ page, request, ledfx }) => 
 	}
 	proxy.stop();
 });
+
+test('its script and styles come compressed', async ({ page }) => {
+	const encodings: Record<string, string | undefined> = {};
+	page.on('response', (response) => {
+		const kind = /\/static\/.*\.(js|css)$/.exec(response.url())?.[1];
+		if (kind) encodings[kind] = response.headers()['content-encoding'];
+	});
+	await page.goto('/');
+	await expect(page.getByRole('heading', { name: 'Lights', level: 1 })).toBeVisible();
+	expect(encodings).toEqual({ js: 'gzip', css: 'gzip' });
+});

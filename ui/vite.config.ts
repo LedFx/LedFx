@@ -2,9 +2,10 @@
 import tailwindcss from '@tailwindcss/vite';
 import { paraglideVitePlugin } from '@inlang/paraglide-js';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
-import { appendFileSync, readFileSync } from 'node:fs';
+import { appendFileSync, globSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { gzipSync } from 'node:zlib';
 import { defineConfig, type Plugin } from 'vite';
 
 const here = (path: string) => fileURLToPath(new URL(path, import.meta.url));
@@ -30,6 +31,20 @@ function otherLicenses(): Plugin {
 	};
 }
 const LICENSES = 'static/licenses.txt';
+
+/** LedFx's web server sends the .gz beside a file to every browser that takes it. */
+function compressed(): Plugin {
+	return {
+		name: 'compressed',
+		enforce: 'post',
+		writeBundle({ dir }) {
+			for (const name of globSync('static/*.{js,css,txt}', { cwd: dir })) {
+				const path = join(dir!, name);
+				writeFileSync(`${path}.gz`, gzipSync(readFileSync(path), { level: 9 }));
+			}
+		}
+	};
+}
 
 /** A folder that scripts/test-language.ts made: the page in one more language, built beside the real one. */
 const testLanguage = process.env.TEST_LANGUAGE;
@@ -64,6 +79,7 @@ export default defineConfig(({ mode }) => ({
 		paraglideVitePlugin({ project: `${testLanguage ?? here('.')}/project.inlang` }),
 		svelte(),
 		otherLicenses(),
+		compressed(), // last, as the licences are written late too
 		noSearches()
 	],
 	resolve: {
