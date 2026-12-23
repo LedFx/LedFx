@@ -2,7 +2,7 @@
 stand-in on loopback, and loses what the real one loses."""
 
 import copy
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Awaitable, Callable
 from typing import Literal
 
 import pytest
@@ -322,33 +322,54 @@ async def test_what_is_no_wled_is_not_told_as_an_unknown_version(
         await set_up(HERE, "shelf", PORT)
 
 
-async def test_one_that_does_not_come_back(
+LimitOnceGone = Callable[[str, float], Callable[[], Awaitable[WLED]]]
+
+
+@pytest.fixture
+def limit_once_gone(
     wled: StandInWled, monkeypatch: pytest.MonkeyPatch
+) -> LimitOnceGone:
+    """Gives a find_again that sets one of the limits as soon as the WLED has gone. Set
+    before, a slow computer could reach it while the WLED still answers."""
+
+    def find_and_limit(limit: str, seconds: float) -> Callable[[], Awaitable[WLED]]:
+        async def find_again() -> WLED:
+            if wled.restarts:
+                monkeypatch.setattr(wled_audio_reactive, limit, seconds)
+            return HERE
+
+        return find_again
+
+    return find_and_limit
+
+
+async def test_one_that_does_not_come_back(
+    wled: StandInWled, monkeypatch: pytest.MonkeyPatch, limit_once_gone: LimitOnceGone
 ) -> None:
-    monkeypatch.setattr(wled_audio_reactive, "_SECONDS_TO_COME_BACK", 0.2)
     monkeypatch.setattr(wled, "_come_back", lambda: None)
+    find_again = limit_once_gone("_SECONDS_TO_COME_BACK", 0.2)
     with pytest.raises(NotSeenAgain, match="can't see whether they arrived"):
-        await set_up(HERE, "shelf", PORT)
+        await set_up(HERE, "shelf", PORT, find_again=find_again)
 
 
 async def test_one_that_does_not_come_back_with_settings_that_were_right(
-    wled: StandInWled, monkeypatch: pytest.MonkeyPatch
+    wled: StandInWled, monkeypatch: pytest.MonkeyPatch, limit_once_gone: LimitOnceGone
 ) -> None:
-    monkeypatch.setattr(wled_audio_reactive, "_SECONDS_TO_COME_BACK", 0.2)
     monkeypatch.setattr(wled, "_come_back", lambda: None)
     wled.set_audio(enabled=True, mode=2, port=PORT)
+    find_again = limit_once_gone("_SECONDS_TO_COME_BACK", 0.2)
     with pytest.raises(NotSeenAgain, match="LedFx let this WLED restart"):
-        await set_up(HERE, "shelf", PORT)
+        await set_up(HERE, "shelf", PORT, find_again=find_again)
     assert wled.written == []
 
 
 async def test_one_that_is_long_in_getting_back_to_its_network(
-    wled: StandInWled, monkeypatch: pytest.MonkeyPatch
+    wled: StandInWled, limit_once_gone: LimitOnceGone
 ) -> None:
     """A real one took over five minutes, and was set up all the same."""
-    monkeypatch.setattr(wled_audio_reactive, "_SECONDS_TO_RESTART", 0.1)
     wled.seconds_away = 0.5
-    done = await set_up(HERE, "shelf", PORT)
+    find_again = limit_once_gone("_SECONDS_TO_RESTART", 0.1)
+    done = await set_up(HERE, "shelf", PORT, find_again=find_again)
     assert (len(done.changed), done.also_changed, wled.restarts) == (3, [], 1)
 
 
