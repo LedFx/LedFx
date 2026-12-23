@@ -5,11 +5,16 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
+from ledfx.configuration.models import VirtualEntry
 from ledfx.core import LedFxCore
 from ledfx.http_manager import HttpServer
 from ledfx.silence_scene import StartupRecoveryOutcome
+from ledfx.virtuals import Virtual
 from tests.test_utilities.fake_ledfx import fake_ledfx
-from tests.test_utilities.virtuals_core import running_core
+from tests.test_utilities.virtuals_core import PLAIN_IDS, running_core
+
+# The running core below draws nothing by itself.
+draw_frame = Virtual.draw_frame
 
 
 @pytest.fixture
@@ -33,6 +38,36 @@ async def test_pause_all_leaves_the_lights_paused(
     await core._start_output(pause_all=True)
 
     assert core.virtuals.paused
+
+
+@pytest.mark.parametrize("pause_all", [False, True])
+async def test_pause_all_sends_not_even_a_first_frame(
+    lights: MagicMock, monkeypatch: pytest.MonkeyPatch, pause_all: bool
+) -> None:
+    """A stored effect is drawn from the moment it starts, on another thread. Here
+    that thread is as quick as it can be."""
+    activate = Virtual.activate
+
+    def activate_and_draw(virtual: Virtual) -> None:
+        activate(virtual)
+        draw_frame(virtual)
+
+    monkeypatch.setattr(Virtual, "activate", activate_and_draw)
+    stored = VirtualEntry.model_validate(
+        {
+            "id": "shelf",
+            "config": {"name": "Shelf"},
+            "segments": [[PLAIN_IDS.strip, 0, 49, False]],
+            "effect": {"type": "rainbow", "config": {}},
+        }
+    )
+
+    lights.virtuals.create_from_config([stored], pause_all=pause_all)
+
+    shelf = lights.virtuals.get_or_raise("shelf")
+    assert shelf.assembled_frame is not None, "it draws, for the previews"
+    frames_sent = lights.devices.get_or_raise(PLAIN_IDS.strip).frames
+    assert frames_sent == (0 if pause_all else 1)
 
 
 @pytest.mark.parametrize(
