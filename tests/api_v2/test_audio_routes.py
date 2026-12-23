@@ -6,7 +6,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from ledfx.audio_inputs import input_id
+from ledfx.audio_inputs import AudioInput, input_id
 from ledfx.configuration.models import AudioConfig
 from ledfx.effects.audio import AudioInputSource
 from tests.api_v2.virtuals_client import Client, core_of
@@ -55,6 +55,11 @@ class FakeSource:
 
     def input_problem(self) -> str | None:
         return self.problem
+
+    def find_chosen_by(self, audio: AudioConfig) -> AudioInput | None:
+        return AudioInputSource.find_stored_input(
+            audio.audio_device_name, audio.audio_device_id, audio.audio_device
+        )
 
 
 @pytest.fixture

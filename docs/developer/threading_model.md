@@ -500,7 +500,9 @@ for a step of an effect to end.
   end that. An id or an index that LedFx itself corrects doesn't. Until then only
   the very same input will do (`find_very_same`), not another one with its name: a
   try lists the devices when nobody plugged one in or out, and a card that is busy
-  for a moment isn't listed.
+  for a moment isn't listed. So a sound card that comes back with a new number, and
+  without a notice from the system, stays silent until the device list is refreshed
+  or somebody chooses an input.
   An open that fails after a choice of another input is tried on in the same way.
   PipeWire sends nothing to a stream that nobody has linked to a source, and would
   link a new one to the default source. So on Linux a quiet stream that is open

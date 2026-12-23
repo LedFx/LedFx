@@ -11,6 +11,8 @@ import logging
 from collections.abc import Callable
 from dataclasses import dataclass
 
+from ledfx.configuration.models import AudioConfig
+
 _LOGGER = logging.getLogger(__name__)
 
 STALL_CHECK_SECONDS = 2.5
@@ -26,7 +28,8 @@ _MOST_CHECKS = int(STALL_RETRY_MAX_SECONDS / STALL_CHECK_SECONDS)
 class SeenInput:
     """What there is to see of the input at one moment."""
 
-    chosen: object  # which choice of an input it is
+    # Which choice of an input it is: its number, or its config until its turn comes.
+    chosen: AudioConfig | int
     stream: object | None  # None: it is closed
     blocks: int  # how many came until now, from any stream
     ended: bool
@@ -50,7 +53,7 @@ class StallWatch:
         self._see = see
         self._reopen = reopen
         self._timer: asyncio.TimerHandle | None = None
-        self._chosen: object = None
+        self._chosen: AudioConfig | int | None = None
         self._blocks = 0
         self._forget()
 
