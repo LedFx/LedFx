@@ -18,6 +18,32 @@ export function jobChanged(id: string | null): void {
 	for (const listener of listeners) listener(id);
 }
 
+/** Until it is time to read again, the signal aborts, or `wakeBy` is given what ends it. */
+const pause = (signal: AbortSignal, wakeBy: (go: () => void) => void = () => {}) =>
+	new Promise<void>((done) => {
+		const go = () => {
+			clearTimeout(timer);
+			signal.removeEventListener('abort', go);
+			done();
+		};
+		const timer = setTimeout(go, FALLBACK_MS);
+		signal.addEventListener('abort', go);
+		wakeBy(go);
+	});
+
+/** Asks again while no answer comes: the job goes on without anybody who reads it. */
+export async function readJob(job_id: string, signal: AbortSignal): Promise<Job> {
+	for (;;) {
+		try {
+			return await answer(v2.GET('/api/v2/jobs/{job_id}', { params: { path: { job_id } }, signal }));
+		} catch (error) {
+			const isPassing = error instanceof ApiError && (error.status === 0 || error.status >= 500);
+			if (!isPassing || signal.aborted) throw error;
+			await pause(signal);
+		}
+	}
+}
+
 /**
  * Starts a job and reads it at each of its notices. Gives it once it has ended, or nothing when the
  * signal aborts, which doesn't cancel it.
@@ -39,7 +65,6 @@ export async function followJob(
 	listeners.add(hear);
 	try {
 		let job = await start(signal);
-		const params = { path: { job_id: job.id } };
 		while (!signal.aborted) {
 			tell(job);
 			if (signal.aborted) return;
@@ -50,23 +75,16 @@ export async function followJob(
 			if (job.status !== 'running') return job;
 			const isTold = () => changed.has(job.id) || changed.has(null);
 			if (!isTold()) {
-				await new Promise<void>((done) => {
-					const go = () => {
-						clearTimeout(timer);
-						signal.removeEventListener('abort', go);
-						wake = () => {};
-						done();
-					};
-					const timer = setTimeout(go, FALLBACK_MS);
-					signal.addEventListener('abort', go);
+				await pause(signal, (go) => {
 					wake = () => {
 						if (isTold()) go();
 					};
 				});
+				wake = () => {};
 			}
 			if (signal.aborted) return;
 			changed.clear();
-			job = await answer(v2.GET('/api/v2/jobs/{job_id}', { params, signal }));
+			job = await readJob(job.id, signal);
 		}
 	} catch (error) {
 		if (!signal.aborted) throw error;

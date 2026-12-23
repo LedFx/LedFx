@@ -87,6 +87,21 @@ test('asks no more once the page is left', async () => {
 	expect(v2.POST).not.toHaveBeenCalled();
 });
 
+test('goes on when no answer came, until LedFx refuses', async () => {
+	vi.mocked(v2.GET)
+		.mockRejectedValueOnce(new ApiError(0, 'LedFx doesn’t answer.'))
+		.mockRejectedValueOnce(new ApiError(503, 'Starting.'))
+		.mockResolvedValueOnce(job('running', ['a']))
+		.mockRejectedValueOnce(new ApiError(404, 'No such job.'));
+	const tell = vi.fn();
+	const run = runJob(start(job('running', [])), isServer, tell, new AbortController().signal);
+	const ended = expect(run).rejects.toThrow('No such job.');
+	await vi.runAllTimersAsync();
+	await ended;
+	expect(names(tell)).toEqual([[], ['a']]);
+	expect(v2.GET).toHaveBeenCalledTimes(4);
+});
+
 test('a request that leaving the page stops is no failure', async () => {
 	const page = new AbortController();
 	vi.mocked(v2.GET).mockImplementation(() => {

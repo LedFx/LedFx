@@ -41,7 +41,7 @@ test('names what goes and what changes, one line for each', () => {
 		'Now playing no longer shows colours from the cover there.',
 		'Now playing no longer shows the cover there.',
 		'2 DMX links stay, and do nothing until they get another light.',
-		'“WLED” no longer sends to it.'
+		'“WLED” no longer sends to what is removed.'
 	]);
 });
 

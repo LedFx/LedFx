@@ -2,7 +2,7 @@
 import type { components } from '../generated/v2';
 import { answer, v2 } from '../http';
 import type { DeviceId, IntegrationId, Settings } from '../types';
-import { followJob, runJob, type Found } from './jobs';
+import { followJob, readJob, runJob, type Found } from './jobs';
 import { loaded, type NotLoaded } from './not-loaded';
 import { STARTS } from './schemas';
 
@@ -127,9 +127,8 @@ export async function setUpWled(
  * Leaving it doesn't end it.
  */
 export async function endOfSetUp(job_id: string, signal: AbortSignal): Promise<string[]> {
-	const params = { path: { job_id } };
 	const job = await followJob(
-		(signal) => answer(v2.GET('/api/v2/jobs/{job_id}', { params, signal })),
+		(signal) => readJob(job_id, signal),
 		() => {},
 		signal
 	);

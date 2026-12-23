@@ -1244,8 +1244,8 @@
 			"declarations": ["input count", "input names", "local many = count: plural"],
 			"selectors": ["many"],
 			"match": {
-				"many=one": "{names} no longer sends to it.",
-				"many=other": "{names} no longer send to it."
+				"many=one": "{names} no longer sends to what is removed.",
+				"many=other": "{names} no longer send to what is removed."
 			}
 		}
 	],

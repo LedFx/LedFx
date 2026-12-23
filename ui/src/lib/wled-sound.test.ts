@@ -1,0 +1,19 @@
+import { expect, test } from 'vitest';
+import type { LedFx } from './state/ledfx.svelte';
+import { startOf } from './wled-sound';
+
+/** Two can be chosen at most. */
+const withWleds = (...ids: string[]) =>
+	({
+		integrationType: () => undefined,
+		fieldsOf: () => [
+			{ key: 'device_ids', kind: 'references', source: 'devices', types: ['wled'], max: 2 }
+		],
+		devices: [{ id: 'bulb', type: 'lifx' }, ...ids.map((id) => ({ id, type: 'wled' }))]
+	}) as unknown as LedFx;
+
+test('starts with the WLEDs that LedFx has, or with all in the network', () => {
+	expect(startOf(withWleds('a', 'b'))).toEqual({ send_to: 'chosen', device_ids: ['a', 'b'] });
+	expect(startOf(withWleds())).toEqual({});
+	expect(startOf(withWleds('a', 'b', 'c'))).toEqual({}); // more than can be chosen
+});
