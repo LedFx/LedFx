@@ -1117,6 +1117,7 @@ async def test_a_refresh_that_the_cache_cannot_store_keeps_the_picture(
     assert thumbnail.getpixel((0, 0)) == (0, 0, 255)
 
 
+@pytest.mark.usefixtures("v2_ledfx")  # makes the cache
 async def test_a_picture_that_is_not_stored_is_told_without_its_login(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

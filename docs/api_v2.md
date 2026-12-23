@@ -42,7 +42,21 @@ or `reason`.
 - An entry in `errors` has the values in `params`, such as the limit:
   `{"type": "less_than_equal", "params": {"le": 10}}`. If LedFx itself refused the
   value, its `type` is the key of the sentence.
-- The names that people gave their lights and scenes are never translated.
+- What people wrote, such as the names of lights and scenes or the label of a dial, is
+  never translated, and neither is what an extension says.
+- `GET /translations` lists the languages that LedFx has, and
+  `GET /translations/{language}` has the sentences of one by their keys, also by the
+  `type` of an entry in `errors`. Put the `params` in the place of their names in braces.
+  Where a sentence depends on a number, it is
+  `{"value": "count", "forms": {"one": "…", "other": "…"}}`: take the form by the plural
+  category of that value, as `Intl.PluralRules` gives it, or else `other`. The built-in
+  colors are there too, `red` as `color_name_red`. What isn't translated is missing.
+- The texts of the settings come translated: `GET /schemas?language=de`, and the same for
+  `/effect-nodes` and `/effect-recipes`. A text without a translation is in English, and
+  all of them are if LedFx doesn't have the language. `de-AT` gets `de`, and `pt`
+  gets `pt-BR` if that is the only Portuguese. The header
+  `Content-Language` says which one came. A `category` of effects is always in English,
+  to group by.
 
 ## Using v2
 
@@ -470,7 +484,7 @@ pinging a device or showing a test pattern on it. Shutdown and restart work too.
 A shutdown or restart that waits for its `delay_s` can't be called off. A restart
 in the meantime, also that of an import or a reset, drops it.
 
-Settings schemas, for making forms:
+Settings schemas, for making forms (`?language=` for [their texts](#texts-for-people)):
 
 | Method and path | What it does |
 |---|---|

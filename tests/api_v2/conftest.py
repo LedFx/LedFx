@@ -18,6 +18,7 @@ from ledfx.api.v2.core.binding import LEDFX_KEY, bind
 from ledfx.api.v2.core.problem import problem_for, problem_response
 from ledfx.api.v2.core.router import Router
 from ledfx.errors import FieldError, field_error
+from ledfx.translations import ENGLISH, TRANSLATIONS
 from tests.test_utilities.boundary_scan import SRC_DIR
 from tests.test_utilities.fake_ledfx import fake_ledfx
 
@@ -29,8 +30,10 @@ ServeCore = Callable[[MagicMock], Awaitable[Client]]
 @pytest.fixture(autouse=True)
 def every_type_says_what_is_wrong(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     """A ValueError of one of LedFx's validators needs a key (BadValue): it is the
-    type of the error, which clients may go by. Of value_error they learn nothing."""
+    type of the error, which clients may go by. Of value_error they learn nothing.
+    And the catalogue has the English of each type, for translators."""
     without_key: list[str] = []
+    untranslatable: set[str] = set()
 
     def noted(error: ErrorDetails) -> FieldError:
         found = field_error(error)
@@ -39,11 +42,14 @@ def every_type_says_what_is_wrong(monkeypatch: pytest.MonkeyPatch) -> Iterator[N
             place = traceback.extract_tb(raised.__traceback__)[-1]
             if Path(place.filename).is_relative_to(SRC_DIR):
                 without_key.append(f"{place.filename}:{place.lineno}: {raised}")
+        elif found.type not in TRANSLATIONS.texts(ENGLISH):
+            untranslatable.add(found.type)
         return found
 
     monkeypatch.setattr(problem, "field_error", noted)
     yield
     assert not without_key
+    assert not untranslatable, "add them to OF_PYDANTIC in tests/catalogue.py"
 
 
 @web.middleware

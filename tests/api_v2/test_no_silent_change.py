@@ -96,6 +96,8 @@ NEVER_CHANGES = frozenset(
         "/effect-nodes",
         "/effect-recipes",
         "/system/crash-report-example",
+        "/translations",
+        "/translations/{language}",
         "/openapi.json",
         "/asyncapi.json",
         "/docs",

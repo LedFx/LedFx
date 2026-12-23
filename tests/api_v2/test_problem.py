@@ -49,7 +49,9 @@ def _refuse(speed: int) -> int:
 
 
 def _not_a_color(value: str) -> str:
-    raise RefusedConfig(Message("not_a_color", "Invalid color: {value}", value=value))
+    raise RefusedConfig(
+        Message("color_not_valid", "Invalid color: {value}", value=value)
+    )
 
 
 def _validation_error() -> ValidationError:
@@ -150,7 +152,7 @@ def test_a_field_error_of_pydantic_has_the_limit() -> None:
     assert [(e.type, e.params) for e in validation_errors(info.value)] == [
         ("less_than_equal", {"le": 10}),
         ("literal_error", {"expected": "'left' or 'right'"}),
-        ("not_a_color", {"value": "x"}),
+        ("color_not_valid", {"value": "x"}),
         # An exception's text is never a value.
         ("value_error", {}),
     ]
@@ -233,8 +235,14 @@ def test_http_exceptions_keep_their_status(
 ) -> None:
     problem = problem_for(exc, "req-1")
     assert (problem.status, problem.type) == (status, PROBLEM_PREFIX + suffix)
-    if status in (404, 405, 413):
+    keys = {
+        404: "api_path_unknown",
+        405: "request_method_not_allowed",
+        413: "request_too_large",
+    }
+    if status in keys:
         assert problem.message is not None
+        assert problem.message.key == keys[status]
     else:
         assert problem.detail == exc.reason
 

@@ -20,7 +20,7 @@ from typing import (
 )
 from urllib.parse import quote
 
-from aiohttp import web
+from aiohttp import hdrs, web
 from pydantic import (
     BaseModel,
     PydanticUserError,
@@ -53,6 +53,7 @@ from ledfx.api.v2.core.problem import (
 from ledfx.api.v2.core.router import RouteSpec
 from ledfx.configuration.fields import RUNTIME_CONTEXT
 from ledfx.messages import Message
+from ledfx.translations import ENGLISH, TRANSLATIONS
 
 if TYPE_CHECKING:
     from ledfx.core import LedFxCore
@@ -120,7 +121,11 @@ class BoundRoute:
         if self.request_param is not None:
             kwargs[self.request_param] = request
         result = await self.spec.handler(**kwargs)
-        return await self._respond(request, result)
+        response = await self._respond(request, result)
+        if self.spec.localised:
+            language = TRANSLATIONS.nearest(str(kwargs["language"])) or ENGLISH
+            response.headers[hdrs.CONTENT_LANGUAGE] = language
+        return response
 
     def _check_media_type(self, request: web.Request) -> None:
         # A body on an unsafe method must be JSON, or a form where the route
@@ -345,6 +350,8 @@ def bind(spec: RouteSpec) -> BoundRoute:
             )
         if placeholder not in signature.parameters:
             raise BuildError(f"{where}: {{{placeholder}}} has no parameter")
+    if spec.localised and "language" not in signature.parameters:
+        raise BuildError(f"{where}: localised needs the parameter language")
 
     fields: dict[str, tuple[object, object]] = {}
     path_params: list[str] = []

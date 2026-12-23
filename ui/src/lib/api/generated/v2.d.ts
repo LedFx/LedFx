@@ -880,7 +880,7 @@ export interface paths {
         /**
          * List what a definition can be made of.
          * @description Each type of node with its settings, and what a setting can follow in the sound.
-         *     The answer changes only with the version of LedFx.
+         *     The answer changes only with the version of LedFx. language: as in GET /schemas.
          */
         get: operations["list_effect_nodes"];
         put?: never;
@@ -901,7 +901,8 @@ export interface paths {
         /**
          * List the ready-made effects to start from.
          * @description They are no effect types: save a copy of a definition, changed or as it is
-         *     (POST /effect-definitions), and lights can run that.
+         *     (POST /effect-definitions), and lights can run that. language: as in GET
+         *     /schemas, for the help.
          */
         get: operations["list_effect_recipes"];
         put?: never;
@@ -2233,6 +2234,10 @@ export interface paths {
          * @description The effects that people saved come after the built-in ones. A schema changes
          *     only when LedFx, its plugins or a saved effect do, so send the ETag back in
          *     If-None-Match to get a 304.
+         *
+         *     language: for the titles, the help, the choices and the summaries. What isn't
+         *     translated is in English, and all of it is if LedFx doesn't have the language.
+         *     Content-Language says which one came.
          */
         get: operations["list_schemas"];
         put?: never;
@@ -2519,6 +2524,44 @@ export interface paths {
          *     check_for_updates is off, or it is not a release itself.
          */
         get: operations["get_updates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/translations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the languages that LedFx has, English first. */
+        get: operations["list_translations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/translations/{language}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get LedFx's sentences in a language, by key.
+         * @description The texts of the settings are not among them: GET /schemas gives those in the
+         *     language that it is asked for. A language that LedFx doesn't have is a 404.
+         */
+        get: operations["get_translation"];
         put?: never;
         post?: never;
         delete?: never;
@@ -18756,6 +18799,22 @@ export interface components {
             name: string;
         };
         /**
+         * Language
+         * @description A language that LedFx has texts in.
+         */
+        Language: {
+            /**
+             * Language
+             * @description Its tag, such as de
+             */
+            language: string;
+            /**
+             * Name
+             * @description What it is called in itself, such as Deutsch
+             */
+            name: string;
+        };
+        /**
          * LaunchpadConfigToAdd
          * @description All that adding a Launchpad takes.
          */
@@ -20254,6 +20313,24 @@ export interface components {
             timing?: components["schemas"]["PlaylistTimingPut"];
         };
         /**
+         * PluralText
+         * @description A sentence whose form depends on a number in it.
+         */
+        PluralText: {
+            /**
+             * Forms
+             * @description By plural category of the language, as Unicode's CLDR has them and Intl.PluralRules gives them. other is always there: use it for a category that isn't
+             */
+            forms: {
+                [key: string]: string;
+            };
+            /**
+             * Value
+             * @description The name of the number, among the params
+             */
+            value: string;
+        };
+        /**
          * Preset
          * @description A preset: an effect type with settings. Settings the preset does not
          *     store have their defaults. A built-in one can't be changed.
@@ -21378,6 +21455,24 @@ export interface components {
             title: string | null;
             /** Track */
             track_id: string | null;
+        };
+        /**
+         * Translation
+         * @description What LedFx says, in one language.
+         */
+        Translation: {
+            /**
+             * Language
+             * @description The language that came, such as de for de-AT
+             */
+            language: string;
+            /**
+             * Messages
+             * @description By key: that of a message, or the type of a refused field. Put the params in the place of their names in braces. One that isn't translated is missing: show the English of the answer. color_name_red is the name of the built-in color red
+             */
+            messages: {
+                [key: string]: string | components["schemas"]["PluralText"];
+            };
         };
         /**
          * Trigger
@@ -25595,7 +25690,9 @@ export interface operations {
     };
     list_effect_nodes: {
         parameters: {
-            query?: never;
+            query?: {
+                language?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -25605,6 +25702,8 @@ export interface operations {
             /** @description OK */
             200: {
                 headers: {
+                    /** @description The language of the texts for people, such as de */
+                    "Content-Language"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -25613,6 +25712,15 @@ export interface operations {
             };
             /** @description Forbidden */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -25633,7 +25741,9 @@ export interface operations {
     };
     list_effect_recipes: {
         parameters: {
-            query?: never;
+            query?: {
+                language?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -25643,6 +25753,8 @@ export interface operations {
             /** @description OK */
             200: {
                 headers: {
+                    /** @description The language of the texts for people, such as de */
+                    "Content-Language"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -25651,6 +25763,15 @@ export interface operations {
             };
             /** @description Forbidden */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -32205,7 +32326,9 @@ export interface operations {
     };
     list_schemas: {
         parameters: {
-            query?: never;
+            query?: {
+                language?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -32215,6 +32338,8 @@ export interface operations {
             /** @description OK */
             200: {
                 headers: {
+                    /** @description The language of the texts for people, such as de */
+                    "Content-Language"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -32237,6 +32362,15 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             /** @description Internal Server Error */
             500: {
                 headers: {
@@ -32250,7 +32384,9 @@ export interface operations {
     };
     list_schemas_of_kind: {
         parameters: {
-            query?: never;
+            query?: {
+                language?: string;
+            };
             header?: never;
             path: {
                 kind: "effect" | "device" | "integration" | "hub" | "audio_server" | "now_playing" | "config";
@@ -32262,6 +32398,8 @@ export interface operations {
             /** @description OK */
             200: {
                 headers: {
+                    /** @description The language of the texts for people, such as de */
+                    "Content-Language"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -32315,7 +32453,9 @@ export interface operations {
     };
     get_schema: {
         parameters: {
-            query?: never;
+            query?: {
+                language?: string;
+            };
             header?: never;
             path: {
                 kind: "effect" | "device" | "integration" | "hub" | "audio_server" | "now_playing" | "config";
@@ -32328,6 +32468,8 @@ export interface operations {
             /** @description OK */
             200: {
                 headers: {
+                    /** @description The language of the texts for people, such as de */
+                    "Content-Language"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -33668,6 +33810,111 @@ export interface operations {
             };
             /** @description Forbidden */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_translations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Language"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_translation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                language: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    /** @description The language of the texts for people, such as de */
+                    "Content-Language"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Translation"];
+                };
+            };
+            /** @description Not Modified */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

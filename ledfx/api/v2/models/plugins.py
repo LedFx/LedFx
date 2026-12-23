@@ -102,7 +102,6 @@ MAX_TEXT = 8192
 MAX_PIXEL = 1_000_000
 MAX_ROWS = 4096
 TypeId = Annotated[str, Field(min_length=1, max_length=128)]
-_NOT_A_HOST = "not_a_host"
 
 
 def _host_alone(address: str) -> str:
@@ -110,7 +109,7 @@ def _host_alone(address: str) -> str:
     works."""
     if not is_host(address):
         raise PydanticCustomError(
-            _NOT_A_HOST, "must be a host name or an IP address, and nothing else"
+            "not_a_host", "must be a host name or an IP address, and nothing else"
         )
     return address
 
@@ -609,7 +608,7 @@ _BOUNDS = frozenset(
         "string_too_long",
         "string_pattern_mismatch",
         "finite_number",
-        _NOT_A_HOST,
+        "not_a_host",
     }
 )
 

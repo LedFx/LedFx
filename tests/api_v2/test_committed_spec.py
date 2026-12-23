@@ -13,8 +13,11 @@ from pathlib import Path
 import pytest
 
 from ledfx.api.v2.core.registry import build_standalone_spec
+from tests.catalogue import COMMAND, as_file, catalogue
 
-COMMITTED = Path(__file__).resolve().parents[2] / "openapi" / "ledfx-v2.json"
+ROOT = Path(__file__).resolve().parents[2]
+COMMITTED = ROOT / "openapi" / "ledfx-v2.json"
+CATALOGUE = ROOT / "ledfx" / "translations" / "en.json"
 
 canonical_only = pytest.mark.skipif(
     os.environ.get("LEDFX_CANONICAL_SPEC") != "1",
@@ -40,6 +43,13 @@ def test_v2_calls_a_venue_a_pad_set() -> None:
     """v1 and config.json have the old word, and v2 must not take it over."""
     for name in ("ledfx-v2.json", "ledfx-v2-asyncapi.json"):
         assert "venue" not in COMMITTED.with_name(name).read_text("utf-8").lower()
+
+
+@canonical_only
+def test_committed_catalogue_is_current() -> None:
+    """As text, so that a merge by lines can't leave a key in it twice."""
+    committed = CATALOGUE.read_text(encoding="utf-8")
+    assert committed == as_file(catalogue()), f"{CATALOGUE} is stale: run `{COMMAND}`"
 
 
 # The spec-size budget, on the gzipped file: about 60% of the file is

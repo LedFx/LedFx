@@ -28261,6 +28261,27 @@
         "title": "LIFXConfigToAdd",
         "type": "object"
       },
+      "Language": {
+        "description": "A language that LedFx has texts in.",
+        "properties": {
+          "language": {
+            "description": "Its tag, such as de",
+            "title": "Language",
+            "type": "string"
+          },
+          "name": {
+            "description": "What it is called in itself, such as Deutsch",
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "language",
+          "name"
+        ],
+        "title": "Language",
+        "type": "object"
+      },
       "LaunchpadConfigToAdd": {
         "description": "All that adding a Launchpad takes.",
         "properties": {
@@ -31408,6 +31429,40 @@
           }
         },
         "title": "PlaylistUpdate",
+        "type": "object"
+      },
+      "PluralText": {
+        "description": "A sentence whose form depends on a number in it.",
+        "properties": {
+          "forms": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "By plural category of the language, as Unicode's CLDR has them and Intl.PluralRules gives them. other is always there: use it for a category that isn't",
+            "propertyNames": {
+              "enum": [
+                "zero",
+                "one",
+                "two",
+                "few",
+                "many",
+                "other"
+              ]
+            },
+            "title": "Forms",
+            "type": "object"
+          },
+          "value": {
+            "description": "The name of the number, among the params",
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "forms"
+        ],
+        "title": "PluralText",
         "type": "object"
       },
       "Preset": {
@@ -37084,6 +37139,37 @@
           "track_id"
         ],
         "title": "Track",
+        "type": "object"
+      },
+      "Translation": {
+        "description": "What LedFx says, in one language.",
+        "properties": {
+          "language": {
+            "description": "The language that came, such as de for de-AT",
+            "title": "Language",
+            "type": "string"
+          },
+          "messages": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "$ref": "#/components/schemas/PluralText"
+                }
+              ]
+            },
+            "description": "By key: that of a message, or the type of a refused field. Put the params in the place of their names in braces. One that isn't translated is missing: show the English of the answer. color_name_red is the name of the built-in color red",
+            "title": "Messages",
+            "type": "object"
+          }
+        },
+        "required": [
+          "language",
+          "messages"
+        ],
+        "title": "Translation",
         "type": "object"
       },
       "Trigger": {
@@ -44123,8 +44209,22 @@
     },
     "/api/v2/effect-nodes": {
       "get": {
-        "description": "Each type of node with its settings, and what a setting can follow in the sound.\nThe answer changes only with the version of LedFx.",
+        "description": "Each type of node with its settings, and what a setting can follow in the sound.\nThe answer changes only with the version of LedFx. language: as in GET /schemas.",
         "operationId": "list_effect_nodes",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "language",
+            "required": false,
+            "schema": {
+              "default": "en",
+              "description": "A language tag, such as de or pt-BR. de-AT gets de if LedFx has no de-AT, and pt gets pt-BR if that is the only Portuguese",
+              "maxLength": 35,
+              "pattern": "^[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8})*$",
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -44134,7 +44234,15 @@
                 }
               }
             },
-            "description": "OK"
+            "description": "OK",
+            "headers": {
+              "Content-Language": {
+                "description": "The language of the texts for people, such as de",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
           },
           "403": {
             "content": {
@@ -44145,6 +44253,16 @@
               }
             },
             "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
           },
           "500": {
             "content": {
@@ -44165,8 +44283,22 @@
     },
     "/api/v2/effect-recipes": {
       "get": {
-        "description": "They are no effect types: save a copy of a definition, changed or as it is\n(POST /effect-definitions), and lights can run that.",
+        "description": "They are no effect types: save a copy of a definition, changed or as it is\n(POST /effect-definitions), and lights can run that. language: as in GET\n/schemas, for the help.",
         "operationId": "list_effect_recipes",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "language",
+            "required": false,
+            "schema": {
+              "default": "en",
+              "description": "A language tag, such as de or pt-BR. de-AT gets de if LedFx has no de-AT, and pt gets pt-BR if that is the only Portuguese",
+              "maxLength": 35,
+              "pattern": "^[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8})*$",
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -44179,7 +44311,15 @@
                 }
               }
             },
-            "description": "OK"
+            "description": "OK",
+            "headers": {
+              "Content-Language": {
+                "description": "The language of the texts for people, such as de",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
           },
           "403": {
             "content": {
@@ -44190,6 +44330,16 @@
               }
             },
             "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
           },
           "500": {
             "content": {
@@ -52496,104 +52646,18 @@
     },
     "/api/v2/schemas": {
       "get": {
-        "description": "The effects that people saved come after the built-in ones. A schema changes\nonly when LedFx, its plugins or a saved effect do, so send the ETag back in\nIf-None-Match to get a 304.",
+        "description": "The effects that people saved come after the built-in ones. A schema changes\nonly when LedFx, its plugins or a saved effect do, so send the ETag back in\nIf-None-Match to get a 304.\n\nlanguage: for the titles, the help, the choices and the summaries. What isn't\ntranslated is in English, and all of it is if LedFx doesn't have the language.\nContent-Language says which one came.",
         "operationId": "list_schemas",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "discriminator": {
-                      "mapping": {
-                        "audio_server": "#/components/schemas/AudioServerSchema",
-                        "config": "#/components/schemas/ConfigSchema",
-                        "device": "#/components/schemas/DeviceSchema",
-                        "effect": "#/components/schemas/EffectSchema",
-                        "hub": "#/components/schemas/HubSchema",
-                        "integration": "#/components/schemas/IntegrationSchema",
-                        "now_playing": "#/components/schemas/NowPlayingSchema"
-                      },
-                      "propertyName": "kind"
-                    },
-                    "oneOf": [
-                      {
-                        "$ref": "#/components/schemas/EffectSchema"
-                      },
-                      {
-                        "$ref": "#/components/schemas/DeviceSchema"
-                      },
-                      {
-                        "$ref": "#/components/schemas/IntegrationSchema"
-                      },
-                      {
-                        "$ref": "#/components/schemas/HubSchema"
-                      },
-                      {
-                        "$ref": "#/components/schemas/AudioServerSchema"
-                      },
-                      {
-                        "$ref": "#/components/schemas/NowPlayingSchema"
-                      },
-                      {
-                        "$ref": "#/components/schemas/ConfigSchema"
-                      }
-                    ]
-                  },
-                  "type": "array"
-                }
-              }
-            },
-            "description": "OK"
-          },
-          "304": {
-            "description": "Not Modified"
-          },
-          "403": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Forbidden"
-          },
-          "500": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Internal Server Error"
-          }
-        },
-        "summary": "List the settings schema of every plugin and config section.",
-        "tags": [
-          "schemas"
-        ]
-      }
-    },
-    "/api/v2/schemas/{kind}": {
-      "get": {
-        "operationId": "list_schemas_of_kind",
         "parameters": [
           {
-            "in": "path",
-            "name": "kind",
-            "required": true,
+            "in": "query",
+            "name": "language",
+            "required": false,
             "schema": {
-              "enum": [
-                "effect",
-                "device",
-                "integration",
-                "hub",
-                "audio_server",
-                "now_playing",
-                "config"
-              ],
+              "default": "en",
+              "description": "A language tag, such as de or pt-BR. de-AT gets de if LedFx has no de-AT, and pt gets pt-BR if that is the only Portuguese",
+              "maxLength": 35,
+              "pattern": "^[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8})*$",
               "type": "string"
             }
           }
@@ -52644,7 +52708,145 @@
                 }
               }
             },
-            "description": "OK"
+            "description": "OK",
+            "headers": {
+              "Content-Language": {
+                "description": "The language of the texts for people, such as de",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not Modified"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "List the settings schema of every plugin and config section.",
+        "tags": [
+          "schemas"
+        ]
+      }
+    },
+    "/api/v2/schemas/{kind}": {
+      "get": {
+        "operationId": "list_schemas_of_kind",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "enum": [
+                "effect",
+                "device",
+                "integration",
+                "hub",
+                "audio_server",
+                "now_playing",
+                "config"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "language",
+            "required": false,
+            "schema": {
+              "default": "en",
+              "description": "A language tag, such as de or pt-BR. de-AT gets de if LedFx has no de-AT, and pt gets pt-BR if that is the only Portuguese",
+              "maxLength": 35,
+              "pattern": "^[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8})*$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "discriminator": {
+                      "mapping": {
+                        "audio_server": "#/components/schemas/AudioServerSchema",
+                        "config": "#/components/schemas/ConfigSchema",
+                        "device": "#/components/schemas/DeviceSchema",
+                        "effect": "#/components/schemas/EffectSchema",
+                        "hub": "#/components/schemas/HubSchema",
+                        "integration": "#/components/schemas/IntegrationSchema",
+                        "now_playing": "#/components/schemas/NowPlayingSchema"
+                      },
+                      "propertyName": "kind"
+                    },
+                    "oneOf": [
+                      {
+                        "$ref": "#/components/schemas/EffectSchema"
+                      },
+                      {
+                        "$ref": "#/components/schemas/DeviceSchema"
+                      },
+                      {
+                        "$ref": "#/components/schemas/IntegrationSchema"
+                      },
+                      {
+                        "$ref": "#/components/schemas/HubSchema"
+                      },
+                      {
+                        "$ref": "#/components/schemas/AudioServerSchema"
+                      },
+                      {
+                        "$ref": "#/components/schemas/NowPlayingSchema"
+                      },
+                      {
+                        "$ref": "#/components/schemas/ConfigSchema"
+                      }
+                    ]
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "Content-Language": {
+                "description": "The language of the texts for people, such as de",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
           },
           "304": {
             "description": "Not Modified"
@@ -52726,6 +52928,18 @@
               "minLength": 1,
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "language",
+            "required": false,
+            "schema": {
+              "default": "en",
+              "description": "A language tag, such as de or pt-BR. de-AT gets de if LedFx has no de-AT, and pt gets pt-BR if that is the only Portuguese",
+              "maxLength": 35,
+              "pattern": "^[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8})*$",
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -52771,7 +52985,15 @@
                 }
               }
             },
-            "description": "OK"
+            "description": "OK",
+            "headers": {
+              "Content-Language": {
+                "description": "The language of the texts for people, such as de",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
           },
           "304": {
             "description": "Not Modified"
@@ -54343,6 +54565,136 @@
         "summary": "Look for a newer LedFx.",
         "tags": [
           "system"
+        ]
+      }
+    },
+    "/api/v2/translations": {
+      "get": {
+        "operationId": "list_translations",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Language"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "List the languages that LedFx has, English first.",
+        "tags": [
+          "translations"
+        ]
+      }
+    },
+    "/api/v2/translations/{language}": {
+      "get": {
+        "description": "The texts of the settings are not among them: GET /schemas gives those in the\nlanguage that it is asked for. A language that LedFx doesn't have is a 404.",
+        "operationId": "get_translation",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "language",
+            "required": true,
+            "schema": {
+              "description": "A language tag, such as de or pt-BR. de-AT gets de if LedFx has no de-AT, and pt gets pt-BR if that is the only Portuguese",
+              "maxLength": 35,
+              "pattern": "^[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8})*$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Translation"
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "Content-Language": {
+                "description": "The language of the texts for people, such as de",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not Modified"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Get LedFx's sentences in a language, by key.",
+        "tags": [
+          "translations"
         ]
       }
     },
@@ -58592,6 +58944,9 @@
     },
     {
       "name": "system"
+    },
+    {
+      "name": "translations"
     },
     {
       "name": "virtuals"
