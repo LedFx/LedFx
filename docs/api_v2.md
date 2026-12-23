@@ -777,13 +777,15 @@ Behaviour worth knowing:
   `needs_matrix` is mostly a plain colour on a segment without `is_matrix`. If no segment is
   a matrix, such effects are left out.
 - `PATCH …/wled-effect` with a `segment_id` and a `wled_effect_id` chooses another for one
-  segment, and LedFx changes nothing else of it: not its speed, colours or palette. (A few of
-  WLED's effects set some of the segment's other sliders themselves while they run.) If
-  `runs_playlist` is true, say first that this ends the playlist. The WLED also no longer
-  counts as showing its preset, and doesn't save the effect. It doesn't pass this change on
-  to other WLEDs, but its next change of its own, of the brightness for example, brings the
-  effect to those that follow its effects. If the WLED shows another effect afterwards, that
-  is a 409. After a 503 the effect can have changed all the same: read it again.
+  segment. As in WLED, the effect comes with its own speed, intensity and other settings, and
+  with its own palette if it has one: the segment loses those that it had, unless it shows this
+  effect already. LedFx changes nothing else: not its colours, not the other segments, not the
+  brightness, and not what is switched on or off. If `runs_playlist` is true, say first that
+  this ends the playlist. The WLED also no longer counts as showing its preset, and doesn't
+  save the effect. It doesn't pass this change on to other WLEDs, but its next change of its
+  own, of the brightness for example, brings the effect to those that follow its effects. If
+  the WLED shows another effect afterwards, that is a 409. After a 503 the effect can have
+  changed all the same: read it again.
 - LedFx asks the WLED each time, so ask when a person opens the list, not every few seconds.
 
 - With `tls: true`, an MQTT or Home Assistant integration connects over TLS, and

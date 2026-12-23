@@ -100,7 +100,9 @@ class Segment(TypedDict):
     on: bool
     fx: int
     sx: int
+    ix: int
     pal: int
+    col: list[list[int]]
     start: int
     stop: int
     startY: NotRequired[int]
@@ -137,7 +139,9 @@ def _new_state() -> State:
         "on": True,
         "fx": 0,
         "sx": 128,
+        "ix": 128,
         "pal": 0,
+        "col": [[255, 160, 0], [0, 0, 0], [0, 0, 0]],
         "start": 0,
         "stop": 40,
     }
@@ -147,7 +151,9 @@ def _new_state() -> State:
         "on": False,
         "fx": 1,
         "sx": 90,
+        "ix": 30,
         "pal": 6,
+        "col": [[0, 0, 255], [0, 255, 0], [0, 0, 0]],
         "start": 40,
         "stop": 60,
     }
@@ -320,9 +326,22 @@ class StandInWled:
             if self.with_a_choice == "ignores":
                 continue
             if "seg" in sent and segment["id"] == sent["seg"]["id"]:
-                segment["fx"] = sent["seg"]["fx"]
+                self._show(segment, sent["seg"])
                 self.state["pl"] = self.state["ps"] = -1
         return web.json_response({"success": True})
+
+    def _show(self, segment: Segment, sent: Mapping[str, object]) -> None:
+        """As WLED's Segment::setMode, with some of the sliders."""
+        effect = sent["fx"]
+        assert isinstance(effect, int)
+        if effect == segment["fx"]:
+            return
+        segment["fx"] = effect
+        if sent.get("fxdef"):
+            brings = dict(re.findall(r"(\w+)=(\d+)", self.effects[effect]))
+            segment["sx"] = int(brings.get("sx", 128))
+            segment["ix"] = int(brings.get("ix", 128))
+            segment["pal"] = int(brings.get("pal", segment["pal"]))
 
     def _restart_soon(self) -> None:
         """It answers a little longer."""
