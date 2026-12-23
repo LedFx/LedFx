@@ -1,9 +1,15 @@
-import type { Grid } from '$lib/pads';
 import { isGradient } from '$lib/schema/gradient';
 import { renaming } from '../errors';
 import type { components } from '../generated/v2';
 import { answer, v2 } from '../http';
 import type { VenueId, VirtualId } from '../types';
+
+export interface Grid {
+	rows: number;
+	columns: number;
+	/** A CSS colour or gradient for each place, row by row. */
+	pads: string[];
+}
 
 /** A group of lights that get a colour together: "pad set" in the API. A light is in one venue
  * at most. */
@@ -67,21 +73,23 @@ export async function addVenue(name: string, lights: VirtualId[]): Promise<Venue
 	return venue.id as VenueId;
 }
 
-/** Only what is given changes. Another size needs its pads with it. */
+/** Only what is given changes. In another size each pad keeps its row and column. */
 export async function updateVenue(
 	id: VenueId,
-	{ name, rows, columns, pads }: Partial<Grid & { name: string }>
+	{ name, ...grid }: { name?: string; rows?: number; columns?: number }
 ): Promise<void> {
-	await change(id, {
-		name,
-		...(pads && {
-			grid: {
-				rows,
-				columns,
-				pads: pads.map((pad) => (isGradient(pad) ? { gradient: pad } : { color: pad }))
-			}
-		})
-	});
+	await change(id, { name, ...(Object.keys(grid).length > 0 && { grid }) });
+}
+
+/** Colours or gradients by pad, counted from 0. The others stay, as somebody else may change them now. */
+export async function changePads(id: VenueId, changed: Record<string, string>): Promise<void> {
+	const pads = Object.entries(changed);
+	const names = Object.fromEntries(pads.map(([pad], at) => [`changed_pads.${at}`, pad]));
+	const changed_pads = pads.map(([pad, value]) => ({
+		pad_index: Number(pad),
+		...(isGradient(value) ? { gradient: value } : { color: value })
+	}));
+	await renaming(names, change(id, { changed_pads }));
 }
 
 /** Exactly these. One that is in another venue leaves that one. */

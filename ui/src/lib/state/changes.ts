@@ -25,6 +25,7 @@ export const CHANGES = {
 	applyPreset: ['lights'],
 	// The lights read their settings again: one that no longer fits was put right.
 	changeSavedEffect: ['effects', 'lights'],
+	changePads: ['venues'],
 	chooseInput: ['audio'],
 	control: ['playlists'],
 	copyEffect: ['lights'],

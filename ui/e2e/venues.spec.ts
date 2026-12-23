@@ -124,6 +124,46 @@ test('make a set of pads, colour its lights, change its pads, size and lights, a
 	await expect(page.getByText('No colour pads yet')).toBeVisible();
 });
 
+test('a pad or a size that is saved leaves a pad that somebody else has just changed', async ({
+	page,
+	request
+}) => {
+	const { id } = await (await request.post('/api/v2/pad-sets', { data: { name: 'Bar' } })).json();
+	const at = `/api/v2/pad-sets/${id}`;
+	const colorOf = async (pad: number) =>
+		(await (await request.get(at)).json()).grid.pads[pad].color;
+	// Theirs arrives while the page's change is on its way, so the page can't know of it.
+	let theirs = '';
+	await page.route(`**${at}`, async (route) => {
+		const data = { changed_pads: [{ pad_index: 0, color: theirs }] };
+		if (theirs) expect((await request.patch(at, { data })).ok()).toBe(true);
+		theirs = '';
+		await route.continue();
+	});
+
+	await page.goto(`/#/pads/${id}`);
+	await page.getByRole('button', { name: 'Change', exact: true }).click();
+	await page.getByRole('group', { name: 'Pads' }).getByRole('button', { name: 'Pad 2' }).click();
+	const editor = page.getByRole('region', { name: 'Pad 2' });
+	await editor.getByRole('button', { name: 'Colour', exact: true }).click();
+	theirs = '#010203';
+	await page.getByLabel('Any colour').fill('#00ff00');
+	await expect.poll(() => colorOf(1)).toBe('#00ff00');
+	expect(await colorOf(0)).toBe('#010203');
+	await page.keyboard.press('Escape');
+
+	const settings = page.getByRole('form', { name: 'Name and size of the set' });
+	const rows = settings.getByRole('spinbutton', { name: 'Rows of pads' });
+	await rows.fill('2');
+	await rows.press('Tab');
+	theirs = '#040506';
+	await settings.getByRole('button', { name: 'Save' }).click();
+	await expect.poll(async () => (await (await request.get(at)).json()).grid.rows).toBe(2);
+	expect(await colorOf(0)).toBe('#040506');
+	expect(await colorOf(1)).toBe('#00ff00');
+	await request.delete(at);
+});
+
 test('a pad lights a light that has no effect too', async ({ page, request }) => {
 	const venue = await (await request.post('/api/v2/pad-sets', { data: { name: 'Bar' } })).json();
 	const green = { rows: 1, columns: 1, pads: [{ color: '#00ff00' }] };

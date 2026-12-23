@@ -94,6 +94,7 @@ import {
 import { getEffectType, getSchemas } from './v2/schemas';
 import {
 	addVenue,
+	changePads,
 	getVenues,
 	pressPad,
 	releasePads,
@@ -229,6 +230,7 @@ export const api = {
 	venues: getVenues,
 	addVenue,
 	updateVenue,
+	changePads,
 	setVenueLights,
 	removeVenue,
 	pressPad,

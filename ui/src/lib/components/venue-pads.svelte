@@ -36,10 +36,14 @@
 	let mode = $state<(typeof MODES)[number]['key']>('use');
 	let selected = $state(0);
 
+	/** Of each pad by itself. */
 	const draft = new Draft((changes) =>
-		ledfx.api.updateVenue(venue.id, { pads: changes.pads as string[] })
+		ledfx.api.changePads(venue.id, changes as Record<string, string>)
 	);
-	const pads = $derived(draft.over({ pads: venue.pads }).pads as string[]);
+	const pads = $derived.by(() => {
+		const edited = draft.over({});
+		return venue.pads.map((pad, at) => (edited[at] as string | undefined) ?? pad);
+	});
 	/** The grid may have become smaller. */
 	const place = $derived(Math.min(selected, pads.length - 1));
 	const pad = $derived(pads[place]!);
@@ -88,9 +92,9 @@
 			<SchemaForm
 				fields={FIELDS[kind]}
 				values={{ pad }}
-				onchange={(_, value) => draft.set('pads', pads.with(place, plain(value)))}
+				onchange={(_, value) => draft.set(String(place), plain(value))}
 			/>
-			<ErrorText message={draft.errors.pads} />
+			<ErrorText message={draft.errors[place]} />
 		</section>
 	{/if}
 </div>
