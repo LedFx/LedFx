@@ -12,14 +12,15 @@ and, under ledfx/api/** only:
 - private: a ``_private`` (not dunder) attribute of the core or of anything
   reached from it by attributes (``self._ledfx.virtuals._paused``).
 
-Aliases count: a name bound in a function by ``x = <core.config chain>`` or
+Aliases count: a name bound by ``x = <core.config chain>`` or
 ``for x in <core.config chain>`` is the config, so writes and mutator calls
-rooted at it are config-write. Known limits (not detected): ``setattr(...)``,
-passing the config to a helper that writes it, a mutator after a call
-(``core.config.items().x``), aliases across functions, via ``self.x`` or at
-module level, and aliases bound by ``:=``, ``with ... as`` or a tuple
-right-hand side. Alias tracking ignores order, so a name
-rebound to something else before a write still counts (none in the tree).
+rooted at it are config-write. This includes module-level aliases and
+aliases read in closures unless the nested scope binds the name itself.
+Known limits (not detected): ``setattr(...)``, passing the config to a helper
+that writes it, a mutator after a call (``core.config.items().x``), aliases
+via ``self.x``, and aliases bound by ``:=``, ``with ... as`` or a tuple right-hand
+side. Alias tracking ignores order within a scope, so a name rebound to
+something else before a write still counts (none in the tree).
 
 OWNERS lists the modules allowed config-store and config-write: the config
 package, the core's wiring, and the managers that own a persisted section.
@@ -200,6 +201,27 @@ def scan() -> dict[str, int]:
         # a nested function is not counted twice
         (
             "def f():\n c = ledfx.config\n def g():\n  c.x = 1",
+            {"config-write": 1, "core-config": 1},
+        ),
+        ("cfg = ledfx.config\ncfg.x = 1", {"config-write": 1, "core-config": 1}),
+        (
+            "def f():\n cfg = ledfx.config\n def g():\n  cfg = other\n  cfg.x = 1",
+            {"core-config": 1},
+        ),
+        ("def f():\n cfg = ledfx.config\n def g(cfg): cfg.x = 1", {"core-config": 1}),
+        (
+            (
+                "def f():\n cfg: Config = ledfx.config\n def g():\n"
+                "  cfg: Other = other\n  cfg.x = 1"
+            ),
+            {"core-config": 1},
+        ),
+        ("class C:\n cfg = ledfx.config\n def m(self): cfg.x = 1", {"core-config": 1}),
+        (
+            (
+                "def f():\n cfg = ledfx.config\n class C:\n  cfg = other\n"
+                "  def m(self): cfg.x = 1"
+            ),
             {"config-write": 1, "core-config": 1},
         ),
         # an alias only read, rebound, or in another function

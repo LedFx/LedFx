@@ -216,6 +216,12 @@ def scan() -> dict[str, int]:
         # config-write: through the core's config
         ("self._ledfx.config.virtuals.append(e)", EffectHost, {"config-write": 1}),
         ("self._ledfx.config.port = 1", EffectHost, {"config-write": 1}),
+        (
+            "def f():\n c = ledfx.config\n def g():\n  c = other\n  c.x = 1",
+            EffectHost,
+            {},
+        ),
+        ("def f():\n c = ledfx.config\n def g(c): c.x = 1", EffectHost, {}),
         # private: state another component owns
         ("x = self._ledfx.virtuals._virtuals", EffectHost, {"private": 1}),
         ("x = self._ledfx._load_sendspin_servers", EffectHost, {"private": 1}),
