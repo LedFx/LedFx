@@ -1,6 +1,7 @@
 // The plain logic of the builder's components, apart from their markup.
 import { LAYER_DEFAULTS, type Follow, type Layer, type Param, type Place } from '$lib/builder/look';
 import type { Signal } from '$lib/builder/signals';
+import { parseFields, type Field } from '$lib/schema/fields';
 import { m } from '$lib/paraglide/messages.js';
 import type { NodeType } from './types';
 
@@ -17,6 +18,51 @@ export function layerNames(
 		return [key, nth > 1 ? m.stack_layer_numbered({ name, number: nth }) : name] as const;
 	});
 	return new Map(names.reverse());
+}
+
+/** A setting of a layer, of its mask, or of how it mixes with what is below. */
+export interface Setting {
+	/** Only for telling them apart. */
+	id: string;
+	layer: Layer;
+	place: Place;
+	field: Field;
+}
+
+export interface NodeTypes {
+	types: readonly NodeType[];
+	masks: readonly NodeType[];
+	mixing: NodeType;
+}
+
+export function settingsOf(layer: Layer, { types, masks, mixing }: NodeTypes): Setting[] {
+	const schemas: Record<Place['part'], unknown> = {
+		params: types.find(({ id }) => id === layer.type)?.schema,
+		layer: mixing.schema,
+		mask: masks.find(({ id }) => id === layer.mask?.type)?.schema
+	};
+	return Object.entries(schemas).flatMap(([part, schema]) =>
+		(schema ? parseFields(schema) : []).map((field) => ({
+			id: `${layer.key}.${part}.${field.key}`,
+			layer,
+			place: { key: layer.key, part, name: field.key } as Place,
+			field
+		}))
+	);
+}
+
+/** LedFx's limits. */
+export const MOST_DIALS = 24;
+const LONGEST_LABEL = 64;
+
+/** A setting's name with that of its layer, which is cut in the middle when it is too long: a number is at its end. */
+export function labelWithLayer(setting: string, layer: string): string {
+	const label = (name: string) => m.editor_layout_change_setting({ setting, layer: name });
+	const letters = [...layer];
+	const room = LONGEST_LABEL - label('').length;
+	if (letters.length <= room) return label(layer);
+	const end = letters.slice(-8);
+	return label([...letters.slice(0, Math.max(0, room - 9)), '…', ...end].join(''));
 }
 
 /** The place for the row that was at `from` and whose middle is now at `y`. */
