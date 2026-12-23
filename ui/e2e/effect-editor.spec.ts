@@ -14,11 +14,11 @@ async function open(page: Page, light = 'Shelf strip', id = SHELF) {
 }
 /** Saves it from somewhere else, with this for the width of the waves. */
 async function saveElsewhere(request: APIRequestContext, width: number) {
-	const { name, definition } = await read(request, `/api/v2/effect-definitions/${mine}`);
+	const { name, definition } = await read(request, `/api/v2/effects/${mine}`);
 	const node = definition.nodes.find(({ type }: { type: string }) => type === 'waves');
 	node.params.width = width;
 	const data = { name, definition };
-	expect(await request.put(`/api/v2/effect-definitions/${mine}`, { data })).toBeOK();
+	expect(await request.put(`/api/v2/effects/${mine}`, { data })).toBeOK();
 }
 /** How many colours a live preview has now. */
 const colorsIn = (preview: Locator) =>
@@ -33,7 +33,7 @@ const undo = (page: Page) => page.getByRole('button', { name: /^Undo/ });
 let mine: string;
 /** What is saved, by the type of its node. */
 async function saved(request: APIRequestContext, id = mine) {
-	const { definition } = await read(request, `/api/v2/effect-definitions/${id}`);
+	const { definition } = await read(request, `/api/v2/effects/${id}`);
 	const nodes: { type: string; params?: Record<string, unknown> }[] = definition.nodes;
 	return Object.fromEntries(nodes.map(({ type, params }) => [type, params]));
 }
@@ -42,7 +42,7 @@ test.beforeEach(async ({ request }) => {
 	const recipes = await read(request, '/api/v2/effect-recipes');
 	const { definition } = recipes.find(({ id }: { id: string }) => id === 'bass-wave');
 	const data = { name: 'Mine', definition };
-	const made = await (await request.post('/api/v2/effect-definitions', { data })).json();
+	const made = await (await request.post('/api/v2/effects', { data })).json();
 	mine = made.id;
 	await run(request, SHELF, mine);
 });
@@ -50,8 +50,8 @@ test.afterEach(async ({ request }) => {
 	for (const { id } of await drafts(request)) await request.delete(`/api/v2/effect-drafts/${id}`);
 	await run(request, SHELF, 'rainbow');
 	await request.delete(`/api/v2/virtuals/${DESK}/effect`);
-	for (const { id } of await read(request, '/api/v2/effect-definitions')) {
-		expect(await request.delete(`/api/v2/effect-definitions/${id}`)).toBeOK();
+	for (const { id } of await read(request, '/api/v2/effects')) {
+		expect(await request.delete(`/api/v2/effects/${id}`)).toBeOK();
 	}
 });
 
@@ -247,7 +247,7 @@ test('nobody loses work because the effect is removed meanwhile', async ({ page,
 	await page.getByRole('button', { name: 'Hide Waves' }).click();
 	await expect(page.getByText('Shelf strip is dark: no layer shows.')).toBeVisible();
 	await run(request, SHELF, 'rainbow');
-	expect(await request.delete(`/api/v2/effect-definitions/${mine}`)).toBeOK();
+	expect(await request.delete(`/api/v2/effects/${mine}`)).toBeOK();
 	await expect(page.getByText('Shelf strip does something else now.')).toBeVisible();
 	await expect(page.getByText('“Mine” was removed elsewhere.')).toBeVisible();
 	await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeDisabled();

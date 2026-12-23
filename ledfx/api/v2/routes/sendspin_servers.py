@@ -32,7 +32,7 @@ async def list_sendspin_servers(ledfx: LedFxDep) -> list[SendspinServer]:
 
 
 @router.post("/sendspin-servers", status=201, errors=[Unavailable])
-async def add_sendspin_server(
+async def create_sendspin_server(
     body: SendspinServerCreate, ledfx: LedFxDep
 ) -> SendspinServer:
     """Add a Sendspin server. It then is one of the audio devices.
@@ -82,7 +82,7 @@ async def update_sendspin_server(
 
 
 @router.delete("/sendspin-servers/{server_id}", status=204, errors=[Unavailable])
-async def remove_sendspin_server(server_id: ServerIdParam, ledfx: LedFxDep) -> None:
+async def delete_sendspin_server(server_id: ServerIdParam, ledfx: LedFxDep) -> None:
     """Remove a Sendspin server. Its audio stops if LedFx is taking it."""
     ensure_sendspin_available()
     ensure_writable(ledfx)

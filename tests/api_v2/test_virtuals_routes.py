@@ -814,7 +814,8 @@ async def test_a_duplicate_has_what_the_original_has_and_is_off(
     assert original["active"] is True
     # The settings remembered for the other effect too.
     remembered = [
-        await (await v2_client.get(f"{path}/effects")).json() for path in (BIRD, bird_2)
+        await (await v2_client.get(f"{path}/effect-history")).json()
+        for path in (BIRD, bird_2)
     ]
     assert remembered[0] == remembered[1]
     assert {effect["type"] for effect in remembered[1]} == {"single_color", "rainbow"}

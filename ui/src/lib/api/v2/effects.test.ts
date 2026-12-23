@@ -1,6 +1,6 @@
 import { expect, test, vi } from 'vitest';
 import { v2 } from '../http';
-import { getEffectNodes } from './effect-definitions';
+import { getEffectNodes } from './effects';
 
 vi.mock('../http');
 

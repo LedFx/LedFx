@@ -162,7 +162,7 @@ SchemaNode = TypedDict(
         "x-ledfx-varies": Annotated[
             Literal["never", "time", "pixel"],
             Field(
-                description="Only in GET /effect-nodes. never: a plain number. time: "
+                description="Only in GET /effect-node-types. never: a plain number. time: "
                 "it can also follow the sound or be a formula, one number for the "
                 "whole light. pixel: a formula can also differ from pixel to pixel."
             ),
@@ -491,7 +491,7 @@ class DeviceSchema(_SettingsSchema):
     )
     found_by_itself: bool = Field(
         description="Whether LedFx looks for these devices by itself, or for the "
-        "hub they are behind. GET /found lists them"
+        "hub they are behind. GET /found-devices lists them"
     )
     has_to_be_on: str | None = Field(
         description="What people have to turn on before LedFx can find it, for "
@@ -505,7 +505,7 @@ class DeviceSchema(_SettingsSchema):
     )
     hub_type: HubType | None = Field(
         description="The type of the bridge or server that these devices are "
-        "behind, which POST /devices then needs as hub_id. GET /hubs/{hub_id}/behind "
+        "behind, which POST /devices then needs as hub_id. GET /hubs/{hub_id}/available-devices "
         "lists what can be added. Null for a device that LedFx reaches by itself."
     )
 

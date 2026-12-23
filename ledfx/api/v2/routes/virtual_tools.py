@@ -108,7 +108,7 @@ async def force_color(body: ForceColor, ledfx: LedFxDep) -> None:
 
 
 @router.put("/virtuals/{virtual_id}/calibration", status=204)
-async def set_calibration(
+async def replace_calibration(
     virtual_id: VirtualIdParam, body: Calibration, ledfx: LedFxDep
 ) -> None:
     """Turn calibration mode, where highlights show, on or off.
@@ -120,7 +120,7 @@ async def set_calibration(
 
 
 @router.put("/virtuals/{virtual_id}/highlight", status=204)
-async def set_highlight(
+async def replace_highlight(
     virtual_id: VirtualIdParam, body: Highlight, ledfx: LedFxDep
 ) -> None:
     """Light a device's pixels on a calibrating virtual (409 otherwise)."""
@@ -130,7 +130,7 @@ async def set_highlight(
 
 
 @router.delete("/virtuals/{virtual_id}/highlight", status=204)
-async def clear_highlight(virtual_id: VirtualIdParam, ledfx: LedFxDep) -> None:
+async def delete_highlight(virtual_id: VirtualIdParam, ledfx: LedFxDep) -> None:
     """Turn the highlight off (204 whether or not the virtual is calibrating)."""
     ledfx.virtuals.set_highlight(virtual_id, None)
 

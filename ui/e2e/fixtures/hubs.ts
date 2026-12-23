@@ -29,7 +29,7 @@ export const AWAY: Hub = {
 	}
 };
 
-export const area = (name: string, more: Partial<Schemas['BehindHub']> = {}) =>
+export const area = (name: string, more: Partial<Schemas['AvailableDevice']> = {}) =>
 	({
 		key: name,
 		name,
@@ -41,7 +41,7 @@ export const area = (name: string, more: Partial<Schemas['BehindHub']> = {}) =>
 		cannot_add: null,
 		message: null,
 		...more
-	}) satisfies Schemas['BehindHub'];
+	}) satisfies Schemas['AvailableDevice'];
 
 export const PRESS = 'Press the round button on the bridge.';
 
@@ -49,7 +49,11 @@ export const PRESS = 'Press the round button on the bridge.';
  * Answers for LedFx which hubs it has, what is behind them, and a pairing, which waits for its button
  * until press or fail is called. Gives those, and the paths that were posted to.
  */
-export async function answerHubs(page: Page, start: Hub[], behind: Schemas['BehindHub'][] = []) {
+export async function answerHubs(
+	page: Page,
+	start: Hub[],
+	behind: Schemas['AvailableDevice'][] = []
+) {
 	let hubs = start;
 	let ended: Partial<Schemas['Job']> = {};
 	const posted: string[] = [];
@@ -71,7 +75,9 @@ export async function answerHubs(page: Page, start: Hub[], behind: Schemas['Behi
 			...ended
 		}) satisfies Schemas['Job'];
 	await page.route('**/api/v2/hubs', (route) => route.fulfill({ json: hubs }));
-	await page.route('**/api/v2/hubs/*/behind', (route) => route.fulfill({ json: behind }));
+	await page.route('**/api/v2/hubs/*/available-devices', (route) =>
+		route.fulfill({ json: behind })
+	);
 	for (const path of ['pairing', 'hubs/*/pairing']) {
 		await page.route(`**/api/v2/${path}`, async (route) => {
 			posted.push(new URL(route.request().url()).pathname);

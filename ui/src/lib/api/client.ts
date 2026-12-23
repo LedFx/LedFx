@@ -37,7 +37,7 @@ import {
 	getSavedEffects,
 	getSavedEffectUse,
 	removeSavedEffect
-} from './v2/effect-definitions';
+} from './v2/effects';
 import { changeDraft, endDraft, getDraft, moveDraft, saveDraft, startDraft } from './v2/effect-drafts';
 import {
 	getDmxLinks,

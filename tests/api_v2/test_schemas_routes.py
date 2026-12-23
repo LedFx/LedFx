@@ -975,7 +975,7 @@ async def test_discoverable_is_true_of_the_devices_that_have_a_search(
         if spec.path.startswith("/discovery/")
     }
     assert discoverable == searches - {"sendspin", "mqtt"}  # these are no devices
-    # GET /hubs/{hub_id}/behind lists these.
+    # GET /hubs/{hub_id}/available-devices lists these.
     assert "openrgb" not in discoverable
     assert "wled" in discoverable
     assert "e131" not in discoverable

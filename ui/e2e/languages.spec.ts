@@ -45,7 +45,7 @@ function unmarked(text: string): string[] {
 
 /** An answer of LedFx without the parts whose names it translates. */
 function namesThatStay(path: string, body: unknown): unknown {
-	if (path.endsWith('/effect-nodes')) return null;
+	if (path.endsWith('/effect-node-types')) return null;
 	if (!Array.isArray(body)) return body;
 	if (path.endsWith('/colors')) return body.filter(({ builtin }) => !builtin);
 	if (path.endsWith('/schemas')) return body.filter(({ kind }) => kind !== 'now_playing');

@@ -2,11 +2,6 @@
 
 from ledfx.api.v2.core.binding import LedFxDep
 from ledfx.api.v2.core.router import Router
-from ledfx.api.v2.models.effect_definitions import (
-    ChangedEffectDefinition,
-    UnavailableEffectDefinition,
-    shown_change,
-)
 from ledfx.api.v2.models.effect_drafts import (
     EffectDraft,
     EffectDraftChange,
@@ -14,8 +9,13 @@ from ledfx.api.v2.models.effect_drafts import (
     EffectDraftOutput,
     EffectDraftSave,
 )
+from ledfx.api.v2.models.effects import (
+    ChangedEffect,
+    UnavailableEffect,
+    shown_change,
+)
 from ledfx.api.v2.models.ids import DraftIdParam
-from ledfx.api.v2.routes.effect_definitions import checked
+from ledfx.api.v2.routes.effects import checked
 from ledfx.drafts import Draft
 from ledfx.effect_builder.program import picture_srcs
 from ledfx.errors import NotFound
@@ -120,11 +120,11 @@ async def move_effect_draft(
 @router.post("/effect-drafts/{draft_id}/save")
 async def save_effect_draft(
     draft_id: DraftIdParam, body: EffectDraftSave, ledfx: LedFxDep
-) -> ChangedEffectDefinition | UnavailableEffectDefinition:
+) -> ChangedEffect | UnavailableEffect:
     """Save a draft as a new effect, or in place of a saved one, and end it.
 
     Its light runs the saved effect from now on, and what moves goes on moving. The
-    answer is that of PUT /effect-definitions/{effect_id}. When it is refused, the
+    answer is that of PUT /effects/{effect_id}. When it is refused, the
     draft goes on.
     """
     change = ledfx.drafts.save(draft_id, name=body.name, effect_id=body.effect_id)

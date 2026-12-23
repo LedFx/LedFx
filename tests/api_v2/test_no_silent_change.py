@@ -51,12 +51,12 @@ SHOWS: Mapping[str, Resource] = {
     "/config": Resource.CONFIG,
     "/devices": Resource.DEVICE,
     "/devices/{device_id}": Resource.DEVICE,
-    "/effect-definitions": Resource.EFFECT_DEFINITION,
-    "/effect-definitions/{effect_id}": Resource.EFFECT_DEFINITION,
+    "/effects": Resource.EFFECT,
+    "/effects/{effect_id}": Resource.EFFECT,
     "/effect-drafts": Resource.EFFECT_DRAFT,
     "/effect-drafts/{draft_id}": Resource.EFFECT_DRAFT,
-    "/effects/{effect_type}/presets": Resource.PRESET,
-    "/found": Resource.FOUND,
+    "/effects/{effect_id}/presets": Resource.PRESET,
+    "/found-devices": Resource.FOUND_DEVICE,
     "/gradients": Resource.GRADIENT,
     "/gradients/{gradient_id}": Resource.GRADIENT,
     "/hubs": Resource.HUB,
@@ -87,13 +87,13 @@ SHOWS: Mapping[str, Resource] = {
     "/virtuals": Resource.VIRTUAL,
     "/virtuals/{virtual_id}": Resource.VIRTUAL,
     "/virtuals/{virtual_id}/effect": Resource.VIRTUAL,
-    "/virtuals/{virtual_id}/effects": Resource.VIRTUAL,
+    "/virtuals/{virtual_id}/effect-history": Resource.VIRTUAL,
 }
 # These show nothing that changes while LedFx runs.
 NEVER_CHANGES = frozenset(
     {
         "/assets/accepted",
-        "/effect-nodes",
+        "/effect-node-types",
         "/effect-recipes",
         "/system/crash-report-example",
         "/translations",
@@ -111,12 +111,12 @@ NO_NOTICE = frozenset(
     {
         "/assets/usage",  # it follows virtuals, scenes, presets and playlists
         "/colors/{color_id}/usage",  # it follows virtuals, scenes and presets
-        "/effect-definitions/{effect_id}/usage",  # the same
+        "/effects/{effect_id}/usage",  # the same
         "/config/export",  # it holds everything
         "/devices/{device_id}/removal",  # it follows the device and the virtuals
-        "/effects/{effect_type}/presets/{preset_id}",  # the notice has the type
+        "/effects/{effect_id}/presets/{preset_id}",  # the notice has the type
         "/gradients/{gradient_id}/usage",  # it follows virtuals, scenes and presets
-        "/hubs/{hub_id}/behind",  # the bridge or server is asked each time
+        "/hubs/{hub_id}/available-devices",  # the bridge or server is asked each time
         "/hubs/{hub_id}/removal",  # it follows the devices and the virtuals
         "/image-cache",  # LedFx changes it whenever it shows a picture
         "/images/content",  # it follows the asset, or the web
@@ -205,13 +205,11 @@ CALLS: Mapping[str, Call] = {
     "PATCH /system/migration-report": Call(
         "/system/migration-report", {"acknowledged": True}
     ),
-    "POST /effect-definitions": Call(
-        "/effect-definitions", {"name": "New", "definition": NOTHING}
+    "POST /effects": Call("/effects", {"name": "New", "definition": NOTHING}),
+    "PUT /effects/{effect_id}": Call(
+        f"/effects/{WAVE}", {"name": "Our wave", "definition": NOTHING}
     ),
-    "PUT /effect-definitions/{effect_id}": Call(
-        f"/effect-definitions/{WAVE}", {"name": "Our wave", "definition": NOTHING}
-    ),
-    "DELETE /effect-definitions/{effect_id}": Call(f"/effect-definitions/{WAVE}"),
+    "DELETE /effects/{effect_id}": Call(f"/effects/{WAVE}"),
     "POST /effect-drafts": Call(
         "/effect-drafts", {"definition": NOTHING, "virtual_id": IDS.matrix}
     ),
@@ -225,16 +223,18 @@ CALLS: Mapping[str, Call] = {
     "POST /effect-drafts/{draft_id}/save": Call(
         f"/effect-drafts/{DRAFT}/save", {"name": "New"}
     ),
-    "POST /effects/{effect_type}/presets": Call(
+    "POST /effects/{effect_id}/presets": Call(
         "/effects/rainbow/presets", {"name": "New", "config": {"speed": 1.0}}
     ),
-    "PATCH /effects/{effect_type}/presets/{preset_id}": Call(
+    "PATCH /effects/{effect_id}/presets/{preset_id}": Call(
         "/effects/rainbow/presets/slow", {"name": "Calm"}
     ),
-    "DELETE /effects/{effect_type}/presets/{preset_id}": Call(
+    "DELETE /effects/{effect_id}/presets/{preset_id}": Call(
         "/effects/texter2d/presets/title"
     ),
-    "PATCH /found/{key}": Call("/found/wled_aabbccddeeff", {"ignored": True}),
+    "PATCH /found-devices/{key}": Call(
+        "/found-devices/wled_aabbccddeeff", {"ignored": True}
+    ),
     # Nothing listens at these ports, which a server may be added for.
     "POST /hubs": Call("/hubs", {"type": "openrgb", "address": "127.0.0.1", "port": 2}),
     "PATCH /hubs/{hub_id}": Call(f"/hubs/{SERVER}", {"name": "Tower"}),
@@ -311,7 +311,7 @@ CALLS: Mapping[str, Call] = {
     "PATCH /playlist-player": Call("/playlist-player", {"paused": True}),
     "POST /playlist-player/stop": Call("/playlist-player/stop"),
     "POST /playlist-player/next": Call("/playlist-player/next"),
-    "POST /playlist-player/prev": Call("/playlist-player/prev"),
+    "POST /playlist-player/previous": Call("/playlist-player/previous"),
     "POST /scenes": Call("/scenes", {"name": "New"}),
     "PATCH /scenes/{scene_id}": Call("/scenes/scn_party00000", {"name": "Night"}),
     "DELETE /scenes/{scene_id}": Call("/scenes/scn_party00000"),
@@ -364,10 +364,10 @@ CALLS: Mapping[str, Call] = {
     "DELETE /virtuals/{virtual_id}/effect": Call(f"{BIRD}/effect"),
     "POST /virtuals/{virtual_id}/effect/randomize": Call(f"{BIRD}/effect/randomize"),
     "POST /virtuals/{virtual_id}/effect/reset": Call(f"{BIRD}/effect/reset"),
-    "DELETE /virtuals/{virtual_id}/effects/{effect_type}": Call(
-        f"/virtuals/{IDS.empty}/effects/single_color"
+    "DELETE /virtuals/{virtual_id}/effect-history/{effect_id}": Call(
+        f"/virtuals/{IDS.empty}/effect-history/single_color"
     ),
-    "POST /virtuals/{virtual_id}/fallback": Call(f"{BIRD}/fallback"),
+    "POST /virtuals/{virtual_id}/restore-effect": Call(f"{BIRD}/restore-effect"),
     "POST /virtuals/clear-effects": Call("/virtuals/clear-effects", {}),
     "POST /virtuals/apply-config": Call("/virtuals/apply-config", {"brightness": 0.3}),
     "POST /virtuals/set-effect": Call("/virtuals/set-effect", {"type": "single_color"}),
@@ -428,7 +428,7 @@ NOT_CALLED = frozenset(
         "POST /discovery/mqtt",  # it only searches
         "POST /audio/devices/refresh",  # the system's inputs change, not LedFx
         "POST /discovery/sendspin",  # it only searches
-        "POST /effect-definitions/validate",  # it only checks
+        "POST /effects/validate",  # it only checks
         "POST /discovery/wled",  # what it adds comes from DeviceManager.add()
         "DELETE /image-cache",  # the cache has no notice
         "POST /image-cache/refresh",  # the same
@@ -641,7 +641,7 @@ async def _shown(client: Client) -> Shown:
         Resource.VIRTUAL: ("{virtual_id}", core.virtuals.ids()),
         Resource.DEVICE: ("{device_id}", list(core.devices)),
         Resource.HUB: ("{hub_id}", [hub.id for hub in core.hubs.all()]),
-        Resource.PRESET: ("{effect_type}", ["rainbow", "single_color", "texter2d"]),
+        Resource.PRESET: ("{effect_id}", ["rainbow", "single_color", "texter2d"]),
         Resource.PLAYLIST: ("{playlist_id}", core.playlists.ids()),
         Resource.SCENE: ("{scene_id}", core.scenes.ids()),
         Resource.SENDSPIN_SERVER: ("{server_id}", list(core.sendspin_servers.all())),
@@ -652,7 +652,7 @@ async def _shown(client: Client) -> Shown:
         Resource.COLOR: ("{color_id}", core.palette.colors.ids()),
         Resource.GRADIENT: ("{gradient_id}", core.palette.gradients.ids()),
         Resource.EFFECT_DRAFT: ("{draft_id}", [d.id for d in core.drafts.all()]),
-        Resource.EFFECT_DEFINITION: (
+        Resource.EFFECT: (
             "{effect_id}",
             [entry.id for entry in core.saved_effects.entries()],
         ),

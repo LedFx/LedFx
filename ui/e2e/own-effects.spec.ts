@@ -2,7 +2,7 @@ import { expect, lights, read, SHELF, test } from './fixtures/ledfx';
 import type { APIRequestContext, Page } from '@playwright/test';
 
 const saved = (request: APIRequestContext): Promise<{ id: string; name: string }[]> =>
-	read(request, '/api/v2/effect-definitions');
+	read(request, '/api/v2/effects');
 const shelf = async (request: APIRequestContext) =>
 	(await lights(request)).find(({ id }) => id === SHELF)!;
 const recipe = (page: Page, name: string) =>
@@ -15,7 +15,7 @@ test.afterEach(async ({ request }) => {
 		await request.delete(`/api/v2/scenes/${scene.id}`);
 	}
 	for (const { id } of await saved(request)) {
-		expect(await request.delete(`/api/v2/effect-definitions/${id}`)).toBeOK();
+		expect(await request.delete(`/api/v2/effects/${id}`)).toBeOK();
 	}
 });
 

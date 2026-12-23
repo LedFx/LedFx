@@ -17,7 +17,7 @@ export async function everyPage(request: APIRequestContext, named = (name: strin
 	const venue = await make('/api/v2/pad-sets', { name: named('Stage') });
 	const [device] = await read(request, '/api/v2/devices');
 	const [recipe] = await read(request, '/api/v2/effect-recipes');
-	const effect = await make('/api/v2/effect-definitions', {
+	const effect = await make('/api/v2/effects', {
 		name: named('Mine'),
 		definition: recipe.definition
 	});
@@ -61,7 +61,7 @@ export async function everyPage(request: APIRequestContext, named = (name: strin
 			await request.delete(`/api/v2/playlists/${playlist.id}`);
 			await removeScene(request, scene);
 			await request.delete(`/api/v2/pad-sets/${venue.id}`);
-			await request.delete(`/api/v2/effect-definitions/${effect.id}`);
+			await request.delete(`/api/v2/effects/${effect.id}`);
 		}
 	};
 }

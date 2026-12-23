@@ -6,7 +6,7 @@ from typing import Annotated, Literal, Self
 from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator
 
 from ledfx.api.v2.core.message import WHICH_SENTENCE, MessageKey, message_key
-from ledfx.api.v2.models.effect_definitions import DescriptionDocument, MissingPictures
+from ledfx.api.v2.models.effects import DescriptionDocument, MissingPictures
 from ledfx.api.v2.models.ids import SavedEffectIdParam, VirtualIdParam
 from ledfx.api.v2.models.names import Name
 from ledfx.api.v2.models.plugins import MAX_PIXEL, MAX_ROWS

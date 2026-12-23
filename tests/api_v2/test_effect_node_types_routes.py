@@ -1,4 +1,4 @@
-"""GET /effect-nodes: all that a client needs to show the settings of a layer."""
+"""GET /effect-node-types: all that a client needs to show the settings of a layer."""
 
 from typing import TypedDict, get_args
 
@@ -10,7 +10,7 @@ from ledfx.effect_builder.sources import SOURCES, SourceKind, SourceName
 from tests.api_v2.virtuals_client import Client
 
 Json = dict[str, object]
-PATH = "/api/v2/effect-nodes"
+PATH = "/api/v2/effect-node-types"
 
 
 class SchemaJson(TypedDict):

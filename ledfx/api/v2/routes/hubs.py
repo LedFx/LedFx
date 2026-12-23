@@ -4,7 +4,7 @@ from ledfx.api.v2.core.binding import LedFxDep
 from ledfx.api.v2.core.partial import Partial
 from ledfx.api.v2.core.router import Router
 from ledfx.api.v2.models.hubs import (
-    BehindHub,
+    AvailableDevice,
     Hub,
     HubCreate,
     HubUpdate,
@@ -43,7 +43,7 @@ async def list_hubs(ledfx: LedFxDep) -> list[Hub]:
 
 
 @router.post("/hubs", status=201)
-async def add_hub(body: HubCreate, ledfx: LedFxDep) -> Hub:
+async def create_hub(body: HubCreate, ledfx: LedFxDep) -> Hub:
     """Add an OpenRGB server.
 
     One that does not answer is added too: it is offline, and trouble says why.
@@ -63,8 +63,12 @@ async def get_hub(hub_id: HubIdParam, ledfx: LedFxDep) -> Hub:
     return _shown(ledfx, ledfx.hubs.get_or_raise(hub_id))
 
 
-@router.get("/hubs/{hub_id}/behind", errors=(NotReady, NeedsPairing, Conflict))
-async def list_behind_hub(hub_id: HubIdParam, ledfx: LedFxDep) -> list[BehindHub]:
+@router.get(
+    "/hubs/{hub_id}/available-devices", errors=(NotReady, NeedsPairing, Conflict)
+)
+async def list_available_devices(
+    hub_id: HubIdParam, ledfx: LedFxDep
+) -> list[AvailableDevice]:
     """List what is behind a bridge or a server, and could be a device.
 
     The entertainment areas of a Hue bridge, which people make in the Hue app, or
@@ -73,7 +77,7 @@ async def list_behind_hub(hub_id: HubIdParam, ledfx: LedFxDep) -> list[BehindHub
     type needs-pairing when a bridge does not accept LedFx. When the list is
     empty, nothing_behind in GET /schemas/hub says what people can do.
     """
-    return [BehindHub.of(known) for known in await what_is_behind(ledfx, hub_id)]
+    return [AvailableDevice.of(known) for known in await what_is_behind(ledfx, hub_id)]
 
 
 @router.patch("/hubs/{hub_id}", errors=(NotReady, NeedsPairing))
@@ -119,7 +123,7 @@ async def get_hub_removal(hub_id: HubIdParam, ledfx: LedFxDep) -> Removal:
 
 
 @router.delete("/hubs/{hub_id}", status=204)
-async def remove_hub(
+async def delete_hub(
     hub_id: HubIdParam, ledfx: LedFxDep, with_devices: bool = False
 ) -> None:
     """Remove a bridge or a server, and its login.

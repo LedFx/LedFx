@@ -6,16 +6,16 @@ from pydantic import StringConstraints
 
 from ledfx.api.v2.core.binding import LedFxDep
 from ledfx.api.v2.core.router import Router
-from ledfx.api.v2.models.found import FoundAnswer, FoundUpdate
-from ledfx.found import MOST_ID_LENGTH, Found
+from ledfx.api.v2.models.found import FoundDevices, FoundDeviceUpdate
+from ledfx.found import MOST_ID_LENGTH, FoundDevice
 
 router = Router(tag="discovery")
 
 FoundKey = Annotated[str, StringConstraints(min_length=1, max_length=MOST_ID_LENGTH)]
 
 
-@router.get("/found")
-async def get_found(ledfx: LedFxDep) -> FoundAnswer:
+@router.get("/found-devices")
+async def list_found_devices(ledfx: LedFxDep) -> FoundDevices:
     """List what LedFx found on the network and doesn't use yet.
 
     LedFx listens for devices and hubs (a Hue bridge, an OpenRGB server) while it
@@ -30,13 +30,15 @@ async def get_found(ledfx: LedFxDep) -> FoundAnswer:
     address and no add.
 
     Names come from the network: show them as text only. subscribe_changes tells
-    when the list changes, as resource found.
+    when the list changes, as resource found_device.
     """
-    return FoundAnswer.of(ledfx.found)
+    return FoundDevices.of(ledfx.found)
 
 
-@router.patch("/found/{key}")
-async def update_found(key: FoundKey, body: FoundUpdate, ledfx: LedFxDep) -> Found:
+@router.patch("/found-devices/{key}")
+async def update_found_device(
+    key: FoundKey, body: FoundDeviceUpdate, ledfx: LedFxDep
+) -> FoundDevice:
     """Ignore something that LedFx found, or bring it back.
 
     An ignored one that isn't heard any more leaves the list when it is brought

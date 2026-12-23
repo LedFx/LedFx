@@ -243,7 +243,7 @@ def test_what_is_new_is_said_by_whoever_made_it(lights: Lights) -> None:
         VirtualPauseEvent(BIRD, True),
         VirtualRemovedEvent(BIRD),
         ResourceChangedEvent(Resource.COLOR, "usr_red0000000"),
-        ResourceChangedEvent(Resource.EFFECT_DEFINITION, "usr_waves00000"),
+        ResourceChangedEvent(Resource.EFFECT, "usr_waves00000"),
         ResourceChangedEvent(Resource.GRADIENT, "usr_dusk000000"),
         ResourceChangedEvent(Resource.PRESET, "rainbow"),
         ResourceChangedEvent(Resource.SCENE, "calm"),

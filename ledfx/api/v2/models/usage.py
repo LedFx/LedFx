@@ -37,7 +37,7 @@ class Usage(BaseModel):
         "from a preset isn't here: the preset is"
     )
     presets: list[PresetInUsage] = Field(description="The user's presets that use it")
-    definition_ids: list[str] = Field(
+    effect_ids: list[str] = Field(
         description="The saved effects that draw with a colour, a gradient or a "
         "picture, whatever their settings"
     )
@@ -57,6 +57,6 @@ class Usage(BaseModel):
                 )
                 for key, name in usage.presets.items()
             ],
-            definition_ids=list(usage.effects),
+            effect_ids=list(usage.effects),
             playlist_ids=list(usage.playlists),
         )

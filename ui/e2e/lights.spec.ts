@@ -47,7 +47,7 @@ test('an effect that somebody builds, renames or removes meanwhile', async ({ pa
 	await expect(page.getByRole('button', { name: 'Rainbow', exact: true })).toBeVisible();
 	await expect(own).toHaveCount(0);
 
-	const effects = '/api/v2/effect-definitions';
+	const effects = '/api/v2/effects';
 	const [{ definition }] = await (await request.get('/api/v2/effect-recipes')).json();
 	const made = await request.post(effects, { data: { name: 'Lagoon', definition } });
 	const { id } = await made.json();

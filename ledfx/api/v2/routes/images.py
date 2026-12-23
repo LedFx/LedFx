@@ -62,7 +62,7 @@ async def get_accepted_pictures() -> AcceptedPictures:
 
 
 @router.post("/assets", status=201)
-async def upload_asset(body: AssetUpload, ledfx: LedFxDep) -> Asset:
+async def create_asset(body: AssetUpload, ledfx: LedFxDep) -> Asset:
     """Store a picture in the user's assets.
 
     It is a PNG, JPEG, GIF, WebP, BMP, TIFF or ICO file of up to 10 MB. Folders in
@@ -177,7 +177,7 @@ async def get_image_cache() -> ImageCacheState:
 
 
 @router.delete("/image-cache", status=204, errors=[NotReady])
-async def clear_image_cache(url: PictureUrl | None = None) -> None:
+async def delete_image_cache(url: PictureUrl | None = None) -> None:
     """Empty the cache, or with url drop that picture and its thumbnails.
 
     204 whether or not it was cached. LedFx downloads a picture again when an

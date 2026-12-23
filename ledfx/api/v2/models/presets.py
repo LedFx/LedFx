@@ -61,7 +61,7 @@ class VirtualPreset(Preset):
 
 
 class PresetCreate(BaseModel):
-    """POST /effects/{effect_type}/presets: a new preset. Settings left out of
+    """POST /effects/{effect_id}/presets: a new preset. Settings left out of
     config take their defaults."""
 
     model_config = _LAZY
@@ -71,7 +71,7 @@ class PresetCreate(BaseModel):
 
 
 class PresetUpdate(BaseModel):
-    """PATCH /effects/{effect_type}/presets/{preset_id} (as
+    """PATCH /effects/{effect_id}/presets/{preset_id} (as
     Partial[PresetUpdate]): any of these. config merges into the preset's
     settings."""
 

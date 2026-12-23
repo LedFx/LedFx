@@ -7,8 +7,8 @@ from typing import TypeVar
 
 from pydantic import BaseModel
 
-from ledfx.api.v2.models.effect_definitions import EffectRecipe
 from ledfx.api.v2.models.effect_node_types import EffectNodeTypes
+from ledfx.api.v2.models.effects import EffectRecipe
 from ledfx.api.v2.models.schemas import DialWords, SettingsSchema
 from ledfx.configuration.fields import X_CHOICE_HELP, X_LABELS
 from ledfx.translations import ENGLISH, OF_A_SCHEMA, Translations

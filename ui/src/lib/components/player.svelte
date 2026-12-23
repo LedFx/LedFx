@@ -62,7 +62,7 @@
 				</p>
 			</div>
 			<div class="flex gap-1">
-				{@render button(m.player_previous(), SkipBackIcon, 'prev')}
+				{@render button(m.player_previous(), SkipBackIcon, 'previous')}
 				{#if player.playlist !== pageOf}
 					<!-- One button, so that it keeps the focus. -->
 					{@render button(

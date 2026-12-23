@@ -18,7 +18,7 @@ from aiohttp import web
 
 from ledfx import twinkly_discovery
 from ledfx.configuration.models import DeviceEntry
-from ledfx.found import Found, FoundList
+from ledfx.found import FoundDevice, FoundList
 from tests.test_utilities.device_core import core_with_devices, find_stand_ins_here
 from tests.test_utilities.fake_udp_network import FakeUdpNetwork
 
@@ -96,7 +96,7 @@ async def core(
         yield core
 
 
-async def searched(core: MagicMock) -> list[Found]:
+async def searched(core: MagicMock) -> list[FoundDevice]:
     found: FoundList = core.found
     await found._search_for("twinkly_squares", found._finders()["twinkly_squares"])
     return found.items()
@@ -106,7 +106,7 @@ async def test_squares_that_answer_are_listed(
     core: MagicMock, network: FakeUdpNetwork, light: Light
 ) -> None:
     assert await searched(core) == [
-        Found(
+        FoundDevice(
             key="twinkly_squares_" + MAC.replace(":", ""),
             kind="device",
             type="twinkly_squares",

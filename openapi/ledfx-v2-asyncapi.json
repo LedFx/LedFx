@@ -281,7 +281,7 @@
         "summary": "Hear what LedFx logs, from the level info up."
       },
       "SubscribeSignals": {
-        "description": "The sources are those of GET /effect-nodes, as they come from the sound: a\nsetting that follows one takes its own time to rise and to fall. They come only\nwhile LedFx listens to sound, which it does while an effect needs it. With a\ndraft_id it is what that draft hears, so also a made-up beat, until the draft\nends. Only the newest message waits for a slow client.",
+        "description": "The sources are those of GET /effect-node-types, as they come from the sound: a\nsetting that follows one takes its own time to rise and to fall. They come only\nwhile LedFx listens to sound, which it does while an effect needs it. With a\ndraft_id it is what that draft hears, so also a made-up beat, until the draft\nends. Only the newest message waits for a slow client.",
         "name": "subscribe_signals",
         "payload": {
           "$ref": "#/components/schemas/SubscribeSignals"
@@ -917,7 +917,7 @@
           "playlist_player",
           "color",
           "gradient",
-          "effect_definition",
+          "effect",
           "effect_draft",
           "schema",
           "integration",
@@ -932,7 +932,7 @@
           "pad_set",
           "migration_report",
           "job",
-          "found"
+          "found_device"
         ],
         "title": "Resource",
         "type": "string"
@@ -1315,7 +1315,7 @@
       },
       "SubscribeSignals": {
         "additionalProperties": false,
-        "description": "Hear what a setting can follow in the sound.\n\nThe sources are those of GET /effect-nodes, as they come from the sound: a\nsetting that follows one takes its own time to rise and to fall. They come only\nwhile LedFx listens to sound, which it does while an effect needs it. With a\ndraft_id it is what that draft hears, so also a made-up beat, until the draft\nends. Only the newest message waits for a slow client.",
+        "description": "Hear what a setting can follow in the sound.\n\nThe sources are those of GET /effect-node-types, as they come from the sound: a\nsetting that follows one takes its own time to rise and to fall. They come only\nwhile LedFx listens to sound, which it does while an effect needs it. With a\ndraft_id it is what that draft hears, so also a made-up beat, until the draft\nends. Only the newest message waits for a slow client.",
         "properties": {
           "draft_id": {
             "anyOf": [

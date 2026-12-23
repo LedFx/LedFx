@@ -388,7 +388,7 @@ def test_each_change_is_told(core: MagicMock) -> None:
         (resource, resource_id, change)
         for change in ("changed", "changed", "removed")
         for resource, resource_id in (
-            (Resource.EFFECT_DEFINITION, effect_id),
+            (Resource.EFFECT, effect_id),
             (Resource.SCHEMA, f"effect/{effect_id}"),
         )
     ]

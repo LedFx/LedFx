@@ -22,7 +22,7 @@ from tests.test_utilities.virtuals_core import cfg, enter_safe_mode, running_cor
 
 Json = dict[str, object]
 PATH = "/api/v2/effect-drafts"
-DEFINITIONS = "/api/v2/effect-definitions"
+DEFINITIONS = "/api/v2/effects"
 GONE = "drf_0000000000"
 
 

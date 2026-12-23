@@ -270,7 +270,7 @@ test('a saved effect that draws with a gradient keeps it, and is named', async (
 		definition.nodes.some(({ params }) => 'gradient' in params)
 	)!;
 	definition.nodes.find(({ params }) => 'gradient' in params)!.params.gradient = gradient.id;
-	const made = await request.post('/api/v2/effect-definitions', {
+	const made = await request.post('/api/v2/effects', {
 		data: { name: 'Northern sky', definition }
 	});
 	expect(made.ok()).toBe(true);
@@ -289,7 +289,7 @@ test('a saved effect that draws with a gradient keeps it, and is named', async (
 	await expect(dialog.getByRole('button', { name: 'Remove' })).toBeDisabled();
 	await dialog.getByRole('button', { name: 'Cancel' }).click();
 
-	expect((await request.delete(`/api/v2/effect-definitions/${effect.id}`)).ok()).toBe(true);
+	expect((await request.delete(`/api/v2/effects/${effect.id}`)).ok()).toBe(true);
 	expect((await request.delete(`/api/v2/gradients/${gradient.id}`)).ok()).toBe(true);
 });
 

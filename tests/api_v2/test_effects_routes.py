@@ -1,4 +1,4 @@
-"""/api/v2/effect-definitions, and saved effects wherever v2 has an effect."""
+"""/api/v2/effects, and saved effects wherever v2 has an effect."""
 
 import gc
 import weakref
@@ -25,7 +25,7 @@ from tests.api_v2.virtuals_client import (
 from tests.test_utilities.virtuals_core import enter_safe_mode, running_core
 
 Json = dict[str, object]
-PATH = "/api/v2/effect-definitions"
+PATH = "/api/v2/effects"
 SCENES = "/api/v2/scenes"
 SCHEMAS = "/api/v2/schemas/effect"
 GONE = "eff_0000000000"
@@ -103,7 +103,7 @@ async def test_a_saved_effect_from_its_creation_to_its_end(v2_client: Client) ->
         (resource, resource_id, change)
         for change in ("changed", "changed", "removed")
         for resource, resource_id in (
-            ("effect_definition", saved["id"]),
+            ("effect", saved["id"]),
             ("schema", f"effect/{saved['id']}"),
         )
     ]
@@ -196,7 +196,7 @@ async def test_what_uses_it(v2_client: Client) -> None:
         "virtual_ids": list[str](),
         "scene_ids": list[str](),
         "presets": list[Json](),
-        "definition_ids": list[str](),
+        "effect_ids": list[str](),
         "playlist_ids": list[str](),
     }
     assert await (await v2_client.get(where)).json() == unused
@@ -211,7 +211,7 @@ async def test_what_uses_it(v2_client: Client) -> None:
         "presets": [{"effect_type": effect_id, "preset_id": preset_id, "name": "Wide"}],
     }
     color = await v2_client.get("/api/v2/colors/col_0000000001/usage")
-    assert await color.json() == {**unused, "definition_ids": [effect_id]}
+    assert await color.json() == {**unused, "effect_ids": [effect_id]}
     gone = await v2_client.get(f"{PATH}/{GONE}/usage")
     await expect_problem(gone, 404, "not-found")
 
@@ -321,7 +321,7 @@ async def test_a_light_runs_it(v2_client: Client) -> None:
     resp = await v2_client.patch(effect, json={"config": {"width": 2}})
     assert (await resp.json())["config"]["width"] == 2
     assert (await (await v2_client.get(BIRD)).json())["effect"]["type"] == effect_id
-    history = await (await v2_client.get(f"{BIRD}/effects")).json()
+    history = await (await v2_client.get(f"{BIRD}/effect-history")).json()
     assert effect_id in {entry["type"] for entry in history}
 
     for wrong in ({"width": 9}, {"width": "1"}, {"height": 1}):

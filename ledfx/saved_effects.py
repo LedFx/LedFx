@@ -313,7 +313,7 @@ class SavedEffects:
     def _changed(self, effect_id: str, change: "ResourceChange") -> None:
         self._ledfx.config_store.request_save()
         for resource, resource_id in (
-            (Resource.EFFECT_DEFINITION, effect_id),
+            (Resource.EFFECT, effect_id),
             (Resource.SCHEMA, f"effect/{effect_id}"),
         ):
             self._ledfx.events.fire_event(

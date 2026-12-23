@@ -10,9 +10,9 @@ export type Preset = Omit<components['schemas']['Preset'], 'id' | 'effect'> & {
 	effect: Effect;
 };
 
-const of = (type: string) => ({ params: { path: { effect_type: type } } });
+const of = (type: string) => ({ params: { path: { effect_id: type } } });
 const one = (type: string, id: PresetId) => ({
-	params: { path: { effect_type: type, preset_id: id } }
+	params: { path: { effect_id: type, preset_id: id } }
 });
 const on = (light: VirtualId) => ({ params: { path: { virtual_id: light } } });
 
@@ -20,7 +20,7 @@ const on = (light: VirtualId) => ({ params: { path: { virtual_id: light } } });
 export async function getPresets(type: string): Promise<Preset[]> {
 	// LedFx has its own first, and of those the defaults.
 	const [defaults, ...others] = (await answer(
-		v2.GET('/api/v2/effects/{effect_type}/presets', of(type))
+		v2.GET('/api/v2/effects/{effect_id}/presets', of(type))
 	)) as unknown as Preset[];
 	return [
 		...(defaults ? [{ ...defaults, name: m.presets_default() }] : []),
@@ -56,7 +56,7 @@ export async function savePreset(light: VirtualId, name: string): Promise<Preset
 
 export async function renamePreset(type: string, id: PresetId, name: string): Promise<void> {
 	await answer(
-		v2.PATCH('/api/v2/effects/{effect_type}/presets/{preset_id}', {
+		v2.PATCH('/api/v2/effects/{effect_id}/presets/{preset_id}', {
 			...one(type, id),
 			body: { name }
 		})
@@ -64,5 +64,5 @@ export async function renamePreset(type: string, id: PresetId, name: string): Pr
 }
 
 export async function removePreset(type: string, id: PresetId): Promise<void> {
-	await answer(v2.DELETE('/api/v2/effects/{effect_type}/presets/{preset_id}', one(type, id)));
+	await answer(v2.DELETE('/api/v2/effects/{effect_id}/presets/{preset_id}', one(type, id)));
 }

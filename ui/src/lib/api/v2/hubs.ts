@@ -75,7 +75,7 @@ export async function removeHub(id: HubId): Promise<void> {
 
 /** LedFx asks the hub each time, which can take some seconds. */
 export async function getBehind(id: HubId): Promise<Behind[]> {
-	const behind = await answer(v2.GET('/api/v2/hubs/{hub_id}/behind', at(id)));
+	const behind = await answer(v2.GET('/api/v2/hubs/{hub_id}/available-devices', at(id)));
 	return behind.map((each) => ({
 		key: each.key,
 		name: each.name,

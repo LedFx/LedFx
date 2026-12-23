@@ -145,7 +145,7 @@ VirtualIds = Annotated[
     list[VirtualIdParam], Field(min_length=1, max_length=MAX_TARGETS)
 ]
 
-# One entry of GET /virtuals/{virtual_id}/effects: a registered type's
+# One entry of GET /virtuals/{virtual_id}/effect-history: a registered type's
 # settings, or an UnknownPlugin for a type that is gone.
 EffectHistoryItem = EffectState | UnknownPlugin
 

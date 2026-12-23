@@ -60,7 +60,7 @@ test('pictures of the guides', async ({ page, request, ledfx }) => {
 
 	const recipes = await (await request.get('/api/v2/effect-recipes')).json();
 	const recipe = recipes.find(({ id }: { id: string }) => id === 'kick-sparks');
-	const mine = await make(request, '/api/v2/effect-definitions', {
+	const mine = await make(request, '/api/v2/effects', {
 		name: 'Kick sparks',
 		definition: recipe.definition
 	});

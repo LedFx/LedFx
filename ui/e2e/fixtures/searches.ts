@@ -45,7 +45,7 @@ async function routeNotices(page: Page) {
 	return (resource: string, id: string | null) => tell(resource, id);
 }
 
-type FoundAnswer = components['schemas']['FoundAnswer'];
+type FoundAnswer = components['schemas']['FoundDevices'];
 export type FoundEntry = FoundAnswer['items'][number];
 
 /** Something that LedFx found by itself. */
@@ -78,10 +78,10 @@ export async function answerFound(page: Page, start: Partial<FoundAnswer>) {
 	const tell = await noticesOf(page);
 	const change = (next: Partial<FoundAnswer>) => {
 		now = { ...now, ...next };
-		tell('found', null);
+		tell('found_device', null);
 	};
-	await page.route('**/api/v2/found', (route) => route.fulfill({ json: now }));
-	await page.route('**/api/v2/found/*', async (route) => {
+	await page.route('**/api/v2/found-devices', (route) => route.fulfill({ json: now }));
+	await page.route('**/api/v2/found-devices/*', async (route) => {
 		const key = decodeURIComponent(route.request().url().split('/').pop()!);
 		const entry = now.items.find((each) => each.key === key)!;
 		const json = { ...entry, ...route.request().postDataJSON() };

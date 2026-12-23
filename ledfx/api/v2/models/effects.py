@@ -60,7 +60,7 @@ MissingPictures = Annotated[
 ]
 
 
-class EffectDefinition(_Saved):
+class SavedEffect(_Saved):
     """An effect that somebody built and saved."""
 
     definition: DescriptionDocument = Field(description="As it was sent")
@@ -68,7 +68,7 @@ class EffectDefinition(_Saved):
     missing_pictures: MissingPictures
 
 
-class UnavailableEffectDefinition(_Saved):
+class UnavailableEffect(_Saved):
     """A saved effect that no light can run: a newer LedFx made it, say."""
 
     definition: dict[str, object] = Field(description="As it was stored")
@@ -85,7 +85,7 @@ class SettingsHolder(BaseModel):
     id: str
 
 
-class ChangedEffectDefinition(EffectDefinition):
+class ChangedEffect(SavedEffect):
     """A saved effect after a change."""
 
     adjusted: list[SettingsHolder] = Field(
@@ -95,15 +95,13 @@ class ChangedEffectDefinition(EffectDefinition):
     )
 
 
-AnyEffectDefinition = EffectDefinition | UnavailableEffectDefinition
+AnySavedEffect = SavedEffect | UnavailableEffect
 
 
-def shown_definition(
-    entry: SavedEntry, missing: AbstractSet[str]
-) -> AnyEffectDefinition:
+def shown_saved(entry: SavedEntry, missing: AbstractSet[str]) -> AnySavedEffect:
     """missing has the pictures that LedFx doesn't have, of this entry or of more."""
     if entry.problems:
-        return UnavailableEffectDefinition(
+        return UnavailableEffect(
             id=entry.id,
             name=entry.name,
             definition=dict(entry.document),
@@ -118,7 +116,7 @@ def shown_definition(
                 for p in entry.problems
             ],
         )
-    return EffectDefinition(
+    return SavedEffect(
         id=entry.id,
         name=entry.name,
         definition=dict(entry.document),
@@ -129,12 +127,12 @@ def shown_definition(
 
 def shown_change(
     change: SavedChange, missing: AbstractSet[str]
-) -> ChangedEffectDefinition | UnavailableEffectDefinition:
-    shown = shown_definition(change.entry, missing)
-    if isinstance(shown, UnavailableEffectDefinition):
+) -> ChangedEffect | UnavailableEffect:
+    shown = shown_saved(change.entry, missing)
+    if isinstance(shown, UnavailableEffect):
         return shown
     adjusted = [SettingsHolder(kind=h.kind, id=h.id) for h in change.adjusted]
-    return ChangedEffectDefinition(
+    return ChangedEffect(
         id=shown.id,
         name=shown.name,
         definition=shown.definition,
@@ -167,8 +165,8 @@ class EffectRecipe(BaseModel):
         )
 
 
-class EffectDefinitionBody(BaseModel):
-    """POST /effect-definitions and PUT /effect-definitions/{effect_id}."""
+class EffectBody(BaseModel):
+    """POST /effects and PUT /effects/{effect_id}."""
 
     model_config = _CLOSED
 
@@ -177,7 +175,7 @@ class EffectDefinitionBody(BaseModel):
 
 
 class DefinitionToCheck(BaseModel):
-    """POST /effect-definitions/validate."""
+    """POST /effects/validate."""
 
     model_config = _CLOSED
 

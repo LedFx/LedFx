@@ -392,7 +392,7 @@ async def test_next_and_prev(v2_client: Client) -> None:
     second = await send(v2_client, "POST", f"{PLAYER}/next")
     assert (second["position"], second["scene_id"]) == (1, "scn_ca1m000000")
     assert second["remaining_ms"] == 2 * MINUTE
-    first = await send(v2_client, "POST", f"{PLAYER}/prev")
+    first = await send(v2_client, "POST", f"{PLAYER}/previous")
     assert (first["position"], first["scene_id"]) == (0, "scn_warm000000")
 
 
@@ -401,7 +401,7 @@ async def test_controls_with_nothing_playing(v2_client: Client) -> None:
         ("PATCH", PLAYER, {"paused": True}),
         ("PATCH", PLAYER, {"paused": False}),
         ("POST", f"{PLAYER}/next", None),
-        ("POST", f"{PLAYER}/prev", None),
+        ("POST", f"{PLAYER}/previous", None),
     ):
         resp = await v2_client.request(method, path, json=body)
         problem = await expect_problem(resp, 409, "conflict")

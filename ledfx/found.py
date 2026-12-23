@@ -90,7 +90,7 @@ NOT_SEARCHED = Sentence(
 
 
 @dataclass(frozen=True)
-class Found:
+class FoundDevice:
     """One entry of the list."""
 
     # Its type and what identifies it: also the same at another address.
@@ -210,12 +210,12 @@ class FoundList:
             return sentence(types=", ".join(self._failed))
         return None
 
-    def items(self) -> list[Found]:
+    def items(self) -> list[FoundDevice]:
         """What LedFx doesn't have, by name, what it has at an old address, and all
         that is ignored."""
         ignored = self._ledfx.config.ignored_found
         finders = self._finders()
-        items: list[Found] = []
+        items: list[FoundDevice] = []
         names: list[str] = []
         for key, entry in self._entries.items():
             finder = finders[entry.type]
@@ -230,7 +230,7 @@ class FoundList:
                 names.append(name)
                 to_add["name"] = name
             items.append(
-                Found(
+                FoundDevice(
                     key=key,
                     kind=finder.kind,
                     type=entry.type,
@@ -244,7 +244,7 @@ class FoundList:
                 )
             )
         items += [
-            Found(
+            FoundDevice(
                 key=key,
                 kind=finders[one.type].kind,
                 type=one.type,
@@ -269,13 +269,13 @@ class FoundList:
                 return device
         return None
 
-    def get_or_raise(self, key: str) -> Found:
+    def get_or_raise(self, key: str) -> FoundDevice:
         for item in self.items():
             if item.key == key:
                 return item
         raise NotFound("Found device", key)
 
-    def ignore(self, key: str, ignored: bool) -> Found:
+    def ignore(self, key: str, ignored: bool) -> FoundDevice:
         """Leave it out of what people are offered, also after a restart, or
         bring it back. Raises NotFound, and SafeMode in safe mode."""
         assert_loop_thread(self._ledfx.loop)
@@ -841,7 +841,9 @@ class FoundList:
         shown = (self.state(), self.items())
         if shown != self._told_of:
             self._told_of = shown
-            self._ledfx.events.fire_event(ResourceChangedEvent(Resource.FOUND, None))
+            self._ledfx.events.fire_event(
+                ResourceChangedEvent(Resource.FOUND_DEVICE, None)
+            )
 
     def _log_once(self, message: str) -> None:
         if message not in self._logged:

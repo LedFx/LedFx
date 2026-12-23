@@ -142,7 +142,7 @@ async def test_a_change_of_the_palette_gives_one_notice(ledfx: MagicMock) -> Non
 async def test_only_a_light_that_keeps_the_value_of_a_deleted_color_is_said(
     ledfx: MagicMock,
 ) -> None:
-    """GET /virtuals/{virtual_id}/effects shows it."""
+    """GET /virtuals/{virtual_id}/effect-history shows it."""
     room = load_room(ledfx)
     hall = add_virtual(ledfx, "hall", "Hall", [["desk", 0, 4, False]])
     ledfx.virtuals.set_effect(hall.id, "single_color", cfg({"color": "#ff7f50"}))

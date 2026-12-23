@@ -304,7 +304,7 @@ export interface components {
          * @description What can change, as API v2 names it.
          * @enum {string}
          */
-        Resource: "virtual" | "device" | "hub" | "scene" | "preset" | "playlist" | "playlist_player" | "color" | "gradient" | "effect_definition" | "effect_draft" | "schema" | "integration" | "config" | "audio_device" | "system" | "now_playing" | "client" | "asset" | "sendspin_server" | "snapcast_server" | "pad_set" | "migration_report" | "job" | "found";
+        Resource: "virtual" | "device" | "hub" | "scene" | "preset" | "playlist" | "playlist_player" | "color" | "gradient" | "effect" | "effect_draft" | "schema" | "integration" | "config" | "audio_device" | "system" | "now_playing" | "client" | "asset" | "sendspin_server" | "snapcast_server" | "pad_set" | "migration_report" | "job" | "found_device";
         /**
          * ResourceNotice
          * @description One thing to read again.
@@ -541,7 +541,7 @@ export interface components {
          * SubscribeSignals
          * @description Hear what a setting can follow in the sound.
          *
-         *     The sources are those of GET /effect-nodes, as they come from the sound: a
+         *     The sources are those of GET /effect-node-types, as they come from the sound: a
          *     setting that follows one takes its own time to rise and to fall. They come only
          *     while LedFx listens to sound, which it does while an effect needs it. With a
          *     draft_id it is what that draft hears, so also a made-up beat, until the draft

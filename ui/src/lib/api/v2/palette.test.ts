@@ -44,7 +44,7 @@ test('the saved effects that draw with it are among what uses it', async () => {
 		scene_ids: [],
 		playlist_ids: [],
 		presets: [],
-		definition_ids: ['eff_1']
+		effect_ids: ['eff_1']
 	} as never);
 	expect((await getSwatchUse('gradients', 'grd_1')).effects).toEqual(['eff_1']);
 });

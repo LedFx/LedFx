@@ -5,10 +5,10 @@ from typing import Self
 from pydantic import BaseModel, ConfigDict, Field
 
 from ledfx.api.v2.core.message import WHICH_SENTENCE, MessageKey, message_key
-from ledfx.found import Found, FoundList, ListState
+from ledfx.found import FoundDevice, FoundList, ListState
 
 
-class FoundAnswer(BaseModel):
+class FoundDevices(BaseModel):
     """What LedFx found, and whether it looks."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
@@ -25,7 +25,7 @@ class FoundAnswer(BaseModel):
     )
     message: MessageKey | None = Field(description=WHICH_SENTENCE.format("reason"))
     searching: bool = Field(description="Whether one of LedFx's own searches runs now")
-    items: list[Found] = Field(description="By name")
+    items: list[FoundDevice] = Field(description="By name")
 
     @classmethod
     def of(cls, found: FoundList) -> Self:
@@ -39,8 +39,8 @@ class FoundAnswer(BaseModel):
         )
 
 
-class FoundUpdate(BaseModel):
-    """PATCH /found/{key}."""
+class FoundDeviceUpdate(BaseModel):
+    """PATCH /found-devices/{key}."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 

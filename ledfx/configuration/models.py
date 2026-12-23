@@ -1371,10 +1371,10 @@ class LedFxConfig(HoldsSecrets):
     ] = Field(
         True,
         description="Listen for devices on the network, and search for them every"
-        " ten minutes. GET /found lists what LedFx found. It adds none by itself",
+        " ten minutes. GET /found-devices lists what LedFx found. It adds none by itself",
         json_schema_extra={X_LEGACY: {"omit": True}},
     )
-    # What GET /found shows as ignored, by its key there.
+    # What GET /found-devices shows as ignored, by its key there.
     ignored_found: dict[str, IgnoredFind] = Field(
         dict[str, IgnoredFind](), json_schema_extra={X_LEGACY: {"omit": True}}
     )

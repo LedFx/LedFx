@@ -234,7 +234,7 @@ async def test_a_paused_playlist_moved_to_another_scene_has_not_begun_it(
     [
         ("PATCH", BIRD, {"active": False}),
         ("DELETE", f"{BIRD}/effect", None),
-        ("DELETE", f"{BIRD}/effects/rainbow", None),
+        ("DELETE", f"{BIRD}/effect-history/rainbow", None),
         ("POST", f"{V}/clear-effects", {"virtual_ids": [IDS.bird]}),
         ("DELETE", MIRROR, None),
     ],
@@ -261,7 +261,7 @@ async def test_the_reason_goes_and_a_notice_says_so(
 
 async def test_a_temporary_effect_gives_the_light_back(v2_client: Client) -> None:
     await ask(v2_client, "PUT", f"{MIRROR}/effect", {**RED, "fallback_s": 60})
-    assert (await v2_client.post(f"{MIRROR}/fallback")).status == 204
+    assert (await v2_client.post(f"{MIRROR}/restore-effect")).status == 204
 
     bird = await ask(v2_client, "GET", BIRD)
 
@@ -278,7 +278,7 @@ async def test_a_light_that_only_ran_for_a_temporary_effect_goes_off_with_it(
     assert await off_because(v2_client, MIRROR) == MIRROR_FOR_BIRD
     core_of(v2_client).events.fire_event.reset_mock()
 
-    assert (await v2_client.post(f"{MIRROR}/fallback")).status == 204
+    assert (await v2_client.post(f"{MIRROR}/restore-effect")).status == 204
 
     mirror = await ask(v2_client, "GET", MIRROR)
     assert isinstance(mirror, dict)
@@ -295,7 +295,7 @@ async def test_a_light_that_was_off_before_a_temporary_effect_is_off_again(
     await ask(v2_client, "PATCH", BIRD, {"active": True})
     assert await off_because(v2_client, MIRROR) == MIRROR_FOR_BIRD
 
-    assert (await v2_client.post(f"{MIRROR}/fallback")).status == 204
+    assert (await v2_client.post(f"{MIRROR}/restore-effect")).status == 204
 
     mirror = await ask(v2_client, "GET", MIRROR)
     assert isinstance(mirror, dict)
@@ -314,7 +314,7 @@ async def test_a_reason_comes_back_after_a_temporary_effect(
     assert await off_because(v2_client, BIRD) is None
     core_of(v2_client).events.fire_event.reset_mock()
 
-    assert (await v2_client.post(f"{BIRD}/fallback")).status == 204
+    assert (await v2_client.post(f"{BIRD}/restore-effect")).status == 204
 
     assert await off_because(v2_client, BIRD) == BIRD_FOR_MIRROR
     assert await off_because(v2_client, MIRROR) is None
@@ -334,7 +334,7 @@ async def test_a_reason_that_went_during_a_temporary_effect_stays_away(
     resp = await v2_client.request(method, path, json=body)
     assert resp.ok, await resp.text()
 
-    assert (await v2_client.post(f"{BIRD}/fallback")).status == 204
+    assert (await v2_client.post(f"{BIRD}/restore-effect")).status == 204
 
     assert await off_because(v2_client, BIRD) is None
 
@@ -456,7 +456,7 @@ async def test_a_refused_way_back_keeps_the_reason(
     assert (await v2_client.patch(BIRD, json=no_leds)).status == 409
     assert await off_because(v2_client, BIRD) == BIRD_FOR_MIRROR
 
-    assert (await v2_client.post(f"{BIRD}/fallback")).status == 204
+    assert (await v2_client.post(f"{BIRD}/restore-effect")).status == 204
     assert await off_because(v2_client, BIRD) == BIRD_FOR_MIRROR
 
 
@@ -517,5 +517,5 @@ async def test_a_refused_way_back_keeps_the_reason_from_before(
     assert (await v2_client.patch(BIRD, json=no_leds)).status == 409
     assert await off_because(v2_client, BIRD) == bird_for_lamp
 
-    assert (await v2_client.post(f"{BIRD}/fallback")).status == 204
+    assert (await v2_client.post(f"{BIRD}/restore-effect")).status == 204
     assert await off_because(v2_client, BIRD) == BIRD_FOR_MIRROR

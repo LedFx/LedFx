@@ -1212,7 +1212,7 @@
         "title": "AudioSettingsUpdate",
         "type": "object"
       },
-      "BehindHub": {
+      "AvailableDevice": {
         "description": "An entertainment area of a Hue bridge, or a device of an OpenRGB server.",
         "properties": {
           "add": {
@@ -1311,7 +1311,7 @@
           "cannot_add",
           "message"
         ],
-        "title": "BehindHub",
+        "title": "AvailableDevice",
         "type": "object"
       },
       "ByFormula": {
@@ -1451,7 +1451,7 @@
         "title": "Calibration",
         "type": "object"
       },
-      "ChangedEffectDefinition": {
+      "ChangedEffect": {
         "description": "A saved effect after a change.",
         "properties": {
           "adjusted": {
@@ -1499,7 +1499,7 @@
           "missing_pictures",
           "adjusted"
         ],
-        "title": "ChangedEffectDefinition",
+        "title": "ChangedEffect",
         "type": "object"
       },
       "ChangedIds": {
@@ -2822,7 +2822,7 @@
       },
       "DefinitionToCheck": {
         "additionalProperties": false,
-        "description": "POST /effect-definitions/validate.",
+        "description": "POST /effects/validate.",
         "properties": {
           "definition": {
             "$ref": "#/components/schemas/EffectDescription-Input",
@@ -8072,7 +8072,7 @@
             "type": "boolean"
           },
           "found_by_itself": {
-            "description": "Whether LedFx looks for these devices by itself, or for the hub they are behind. GET /found lists them",
+            "description": "Whether LedFx looks for these devices by itself, or for the hub they are behind. GET /found-devices lists them",
             "title": "Found by itself",
             "type": "boolean"
           },
@@ -8109,7 +8109,7 @@
                 "type": "null"
               }
             ],
-            "description": "The type of the bridge or server that these devices are behind, which POST /devices then needs as hub_id. GET /hubs/{hub_id}/behind lists what can be added. Null for a device that LedFx reaches by itself.",
+            "description": "The type of the bridge or server that these devices are behind, which POST /devices then needs as hub_id. GET /hubs/{hub_id}/available-devices lists what can be added. Null for a device that LedFx reaches by itself.",
             "title": "Hub type"
           },
           "kind": {
@@ -8907,6 +8907,28 @@
         ],
         "title": "DraftSound",
         "type": "string"
+      },
+      "EffectBody": {
+        "additionalProperties": false,
+        "description": "POST /effects and PUT /effects/{effect_id}.",
+        "properties": {
+          "definition": {
+            "$ref": "#/components/schemas/EffectDescription-Input",
+            "title": "Definition"
+          },
+          "name": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "definition"
+        ],
+        "title": "EffectBody",
+        "type": "object"
       },
       "EffectConfig_bands": {
         "properties": {
@@ -18325,70 +18347,6 @@
         "title": "EffectConfig_wavelength",
         "type": "object"
       },
-      "EffectDefinition": {
-        "description": "An effect that somebody built and saved.",
-        "properties": {
-          "available": {
-            "const": true,
-            "description": "Lights can run it",
-            "title": "Available",
-            "type": "boolean"
-          },
-          "definition": {
-            "$ref": "#/components/schemas/EffectDescription-Output",
-            "description": "As it was sent",
-            "title": "Definition"
-          },
-          "id": {
-            "description": "Its effect type, for lights, scenes and presets",
-            "title": "ID",
-            "type": "string"
-          },
-          "missing_pictures": {
-            "description": "The pictures in the definition that LedFx doesn't have now, such as one that was deleted. Lights show nothing in their place. One that is uploaded shows when the effect is set, or the draft sent, again",
-            "items": {
-              "type": "string"
-            },
-            "title": "Missing pictures",
-            "type": "array"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "definition",
-          "available",
-          "missing_pictures"
-        ],
-        "title": "EffectDefinition",
-        "type": "object"
-      },
-      "EffectDefinitionBody": {
-        "additionalProperties": false,
-        "description": "POST /effect-definitions and PUT /effect-definitions/{effect_id}.",
-        "properties": {
-          "definition": {
-            "$ref": "#/components/schemas/EffectDescription-Input",
-            "title": "Definition"
-          },
-          "name": {
-            "maxLength": 128,
-            "minLength": 1,
-            "title": "Name",
-            "type": "string"
-          }
-        },
-        "required": [
-          "name",
-          "definition"
-        ],
-        "title": "EffectDefinitionBody",
-        "type": "object"
-      },
       "EffectDescription-Input": {
         "additionalProperties": false,
         "description": "What a built effect is made of: nodes that draw images and lay them over\neach other.",
@@ -26958,7 +26916,37 @@
         "title": "ForceColor",
         "type": "object"
       },
-      "Found": {
+      "FoundBroker": {
+        "description": "An MQTT broker on the network. To use it, create an integration with\nthis address as its ip_address, and this port.",
+        "properties": {
+          "address": {
+            "title": "Address",
+            "type": "string"
+          },
+          "found": {
+            "const": "broker",
+            "title": "Found",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "port": {
+            "title": "Port",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "found",
+          "name",
+          "address",
+          "port"
+        ],
+        "title": "FoundBroker",
+        "type": "object"
+      },
+      "FoundDevice": {
         "description": "One entry of the list.",
         "properties": {
           "add": {
@@ -27062,16 +27050,32 @@
           "device_count",
           "ignored"
         ],
-        "title": "Found",
+        "title": "FoundDevice",
         "type": "object"
       },
-      "FoundAnswer": {
+      "FoundDeviceUpdate": {
+        "additionalProperties": false,
+        "description": "PATCH /found-devices/{key}.",
+        "properties": {
+          "ignored": {
+            "description": "True: nobody wants to be offered it. It stays in the list, also after a restart, for people to bring it back with false",
+            "title": "Ignored",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ignored"
+        ],
+        "title": "FoundDeviceUpdate",
+        "type": "object"
+      },
+      "FoundDevices": {
         "description": "What LedFx found, and whether it looks.",
         "properties": {
           "items": {
             "description": "By name",
             "items": {
-              "$ref": "#/components/schemas/Found"
+              "$ref": "#/components/schemas/FoundDevice"
             },
             "title": "Items",
             "type": "array"
@@ -27124,37 +27128,7 @@
           "searching",
           "items"
         ],
-        "title": "FoundAnswer",
-        "type": "object"
-      },
-      "FoundBroker": {
-        "description": "An MQTT broker on the network. To use it, create an integration with\nthis address as its ip_address, and this port.",
-        "properties": {
-          "address": {
-            "title": "Address",
-            "type": "string"
-          },
-          "found": {
-            "const": "broker",
-            "title": "Found",
-            "type": "string"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "port": {
-            "title": "Port",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "found",
-          "name",
-          "address",
-          "port"
-        ],
-        "title": "FoundBroker",
+        "title": "FoundDevices",
         "type": "object"
       },
       "FoundHomeAssistant": {
@@ -27311,22 +27285,6 @@
           "server_id"
         ],
         "title": "FoundSendspinServer",
-        "type": "object"
-      },
-      "FoundUpdate": {
-        "additionalProperties": false,
-        "description": "PATCH /found/{key}.",
-        "properties": {
-          "ignored": {
-            "description": "True: nobody wants to be offered it. It stays in the list, also after a restart, for people to bring it back with false",
-            "title": "Ignored",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "ignored"
-        ],
-        "title": "FoundUpdate",
         "type": "object"
       },
       "FoundWLED": {
@@ -32955,7 +32913,7 @@
       },
       "PresetCreate": {
         "additionalProperties": false,
-        "description": "POST /effects/{effect_type}/presets: a new preset. Settings left out of\nconfig take their defaults.",
+        "description": "POST /effects/{effect_id}/presets: a new preset. Settings left out of\nconfig take their defaults.",
         "properties": {
           "config": {
             "anyOf": [
@@ -33293,7 +33251,7 @@
       },
       "PresetUpdate": {
         "additionalProperties": false,
-        "description": "PATCH /effects/{effect_type}/presets/{preset_id} (as\nPartial[PresetUpdate]): any of these. config merges into the preset's\nsettings.",
+        "description": "PATCH /effects/{effect_id}/presets/{preset_id} (as\nPartial[PresetUpdate]): any of these. config merges into the preset's\nsettings.",
         "properties": {
           "config": {
             "anyOf": [
@@ -35191,7 +35149,7 @@
       },
       "PresetUpdatePartial": {
         "additionalProperties": false,
-        "description": "PATCH /effects/{effect_type}/presets/{preset_id} (as\nPartial[PresetUpdate]): any of these. config merges into the preset's\nsettings.",
+        "description": "PATCH /effects/{effect_id}/presets/{preset_id} (as\nPartial[PresetUpdate]): any of these. config merges into the preset's\nsettings.",
         "properties": {
           "config": {
             "anyOf": [
@@ -35935,6 +35893,48 @@
           "name"
         ],
         "title": "SavePreset",
+        "type": "object"
+      },
+      "SavedEffect": {
+        "description": "An effect that somebody built and saved.",
+        "properties": {
+          "available": {
+            "const": true,
+            "description": "Lights can run it",
+            "title": "Available",
+            "type": "boolean"
+          },
+          "definition": {
+            "$ref": "#/components/schemas/EffectDescription-Output",
+            "description": "As it was sent",
+            "title": "Definition"
+          },
+          "id": {
+            "description": "Its effect type, for lights, scenes and presets",
+            "title": "ID",
+            "type": "string"
+          },
+          "missing_pictures": {
+            "description": "The pictures in the definition that LedFx doesn't have now, such as one that was deleted. Lights show nothing in their place. One that is uploaded shows when the effect is set, or the draft sent, again",
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing pictures",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "definition",
+          "available",
+          "missing_pictures"
+        ],
+        "title": "SavedEffect",
         "type": "object"
       },
       "SavedEffectSettings": {
@@ -36990,7 +36990,7 @@
             "type": "boolean"
           },
           "x-ledfx-varies": {
-            "description": "Only in GET /effect-nodes. never: a plain number. time: it can also follow the sound or be a formula, one number for the whole light. pixel: a formula can also differ from pixel to pixel.",
+            "description": "Only in GET /effect-node-types. never: a plain number. time: it can also follow the sound or be a formula, one number for the whole light. pixel: a formula can also differ from pixel to pixel.",
             "enum": [
               "never",
               "time",
@@ -38799,7 +38799,7 @@
         "title": "TroubleCode",
         "type": "string"
       },
-      "UnavailableEffectDefinition": {
+      "UnavailableEffect": {
         "description": "A saved effect that no light can run: a newer LedFx made it, say.",
         "properties": {
           "available": {
@@ -38838,7 +38838,7 @@
           "available",
           "problems"
         ],
-        "title": "UnavailableEffectDefinition",
+        "title": "UnavailableEffect",
         "type": "object"
       },
       "Universe": {
@@ -38969,12 +38969,12 @@
       "Usage": {
         "description": "What uses something: what changes with it, and what keeps it from being\ndeleted.",
         "properties": {
-          "definition_ids": {
+          "effect_ids": {
             "description": "The saved effects that draw with a colour, a gradient or a picture, whatever their settings",
             "items": {
               "type": "string"
             },
-            "title": "Definitions",
+            "title": "Effects",
             "type": "array"
           },
           "playlist_ids": {
@@ -39014,7 +39014,7 @@
           "virtual_ids",
           "scene_ids",
           "presets",
-          "definition_ids",
+          "effect_ids",
           "playlist_ids"
         ],
         "title": "Usage",
@@ -41214,7 +41214,7 @@
       },
       "post": {
         "description": "It is a PNG, JPEG, GIF, WebP, BMP, TIFF or ICO file of up to 10 MB. Folders in\nthe path are made. Names that mean something else to Windows are refused, such\nas `CON.png` and `a:b.png`.\n\nA JPEG or WebP photo that a camera took on its side is stored upright, without\nwhat else the camera noted in it, such as the place. Of a JPEG that holds\nseveral pictures, as some phones write, the first is stored, or refused when it\nis over 10 MB by itself. Any other photo that can't be turned, or would be over\n10 MB then, is stored as it came, with those notes.\n\nWhen something has this path, the picture gets a free one beside it, such as\n`icons/led (2).png`: use the `src` of the answer. With `overwrite=true` it\nreplaces the picture that is there. Effects that use that one show the new one\nwhen they start again.",
-        "operationId": "upload_asset",
+        "operationId": "create_asset",
         "requestBody": {
           "content": {
             "multipart/form-data": {
@@ -42691,7 +42691,7 @@
         ]
       },
       "post": {
-        "description": "The virtual's id is own_virtual_id. A WLED needs only its ip_address:\nLedFx reads the rest from it, and names it after itself unless config has a\nname. rgbw_led, sync_mode and icon_name are always the ones LedFx finds for\nthe WLED; change them once it is added. Its pixel_count can't be set. An add\ncan take some seconds, as LedFx asks the device about itself.\n\nAn address that another device uses is a 409 that names that device, and\nso is a name in use. A device that does not answer is a 503. A Nanoleaf\nwithout credentials is paired with LedFx first: until its button is pressed\nthat is a 409 of the type needs-pairing, whose detail says what to do before\ntrying again.\n\nA Govee doesn't tell how many segments it has, nor an Art-Net node how many\npixels, so without its pixel_count the answer is a 422, not a device with one.\n\nA device behind a bridge or a server needs its hub_id, and has no address of\nits own: add in GET /hubs/{hub_id}/behind is the body to send. A Hue bridge\nhas to be paired with LedFx first, see POST /pairing.",
+        "description": "The virtual's id is own_virtual_id. A WLED needs only its ip_address:\nLedFx reads the rest from it, and names it after itself unless config has a\nname. rgbw_led, sync_mode and icon_name are always the ones LedFx finds for\nthe WLED; change them once it is added. Its pixel_count can't be set. An add\ncan take some seconds, as LedFx asks the device about itself.\n\nAn address that another device uses is a 409 that names that device, and\nso is a name in use. A device that does not answer is a 503. A Nanoleaf\nwithout credentials is paired with LedFx first: until its button is pressed\nthat is a 409 of the type needs-pairing, whose detail says what to do before\ntrying again.\n\nA Govee doesn't tell how many segments it has, nor an Art-Net node how many\npixels, so without its pixel_count the answer is a 422, not a device with one.\n\nA device behind a bridge or a server needs its hub_id, and has no address of\nits own: add in GET /hubs/{hub_id}/available-devices is the body to send. A Hue bridge\nhas to be paired with LedFx first, see POST /pairing.",
         "operationId": "create_device",
         "requestBody": {
           "content": {
@@ -43727,7 +43727,7 @@
     },
     "/api/v2/devices/{device_id}/test-pattern": {
       "delete": {
-        "operationId": "end_test_pattern",
+        "operationId": "delete_test_pattern",
         "parameters": [
           {
             "in": "path",
@@ -43812,7 +43812,7 @@
       },
       "put": {
         "description": "To find out where they are. They are numbered as in a virtual's segments,\nand the global brightness applies. It also shows while the lights are off, or\nthe sending to them is paused.\n\nIt ends by itself after duration_s seconds, and what runs on the device\nshows again. Send the request again before then to go on, with the same\nparts or others. Nothing is saved. A device that is offline is a 503, and a\npart past its last pixel a 422.",
-        "operationId": "show_test_pattern",
+        "operationId": "replace_test_pattern",
         "parameters": [
           {
             "in": "path",
@@ -44253,623 +44253,6 @@
         "summary": "Search the network for WLEDs.",
         "tags": [
           "discovery"
-        ]
-      }
-    },
-    "/api/v2/effect-definitions": {
-      "get": {
-        "description": "Each is an effect type too: its id works wherever a type does, and its dials\nare its settings (GET /schemas/effect/{effect_id}).",
-        "operationId": "list_effect_definitions",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "anyOf": [
-                      {
-                        "$ref": "#/components/schemas/EffectDefinition"
-                      },
-                      {
-                        "$ref": "#/components/schemas/UnavailableEffectDefinition"
-                      }
-                    ]
-                  },
-                  "type": "array"
-                }
-              }
-            },
-            "description": "OK"
-          },
-          "403": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Forbidden"
-          },
-          "500": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Internal Server Error"
-          }
-        },
-        "summary": "List the effects that people built and saved.",
-        "tags": [
-          "effects"
-        ]
-      },
-      "post": {
-        "description": "A 422 names everything that is wrong with the definition at once; in a\nformula, down to the character. A name that another effect has, a built-in\none too, ignoring case and surrounding spaces, is a 409. A picture that LedFx\ndoesn't have is no problem: missing_pictures names it.",
-        "operationId": "create_effect_definition",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/EffectDefinitionBody"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "anyOf": [
-                    {
-                      "$ref": "#/components/schemas/EffectDefinition"
-                    },
-                    {
-                      "$ref": "#/components/schemas/UnavailableEffectDefinition"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "Created"
-          },
-          "400": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Bad Request"
-          },
-          "403": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Forbidden"
-          },
-          "409": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Conflict"
-          },
-          "413": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Request Entity Too Large"
-          },
-          "415": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Unsupported Media Type"
-          },
-          "422": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Unprocessable Entity"
-          },
-          "500": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Internal Server Error"
-          }
-        },
-        "summary": "Save an effect.",
-        "tags": [
-          "effects"
-        ]
-      }
-    },
-    "/api/v2/effect-definitions/validate": {
-      "post": {
-        "operationId": "validate_effect_definition",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/DefinitionToCheck"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "204": {
-            "description": "No Content"
-          },
-          "400": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Bad Request"
-          },
-          "403": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Forbidden"
-          },
-          "409": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Conflict"
-          },
-          "413": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Request Entity Too Large"
-          },
-          "415": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Unsupported Media Type"
-          },
-          "422": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Unprocessable Entity"
-          },
-          "500": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Internal Server Error"
-          }
-        },
-        "summary": "Check a definition without saving it: 204, or a 422 as when saving.",
-        "tags": [
-          "effects"
-        ]
-      }
-    },
-    "/api/v2/effect-definitions/{effect_id}": {
-      "delete": {
-        "description": "409 while a light or a scene uses it. The answer says which.",
-        "operationId": "delete_effect_definition",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "effect_id",
-            "required": true,
-            "schema": {
-              "pattern": "^eff_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "No Content"
-          },
-          "403": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Forbidden"
-          },
-          "404": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Not Found"
-          },
-          "409": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Conflict"
-          },
-          "415": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Unsupported Media Type"
-          },
-          "422": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Unprocessable Entity"
-          },
-          "500": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Internal Server Error"
-          }
-        },
-        "summary": "Delete a saved effect, with its presets.",
-        "tags": [
-          "effects"
-        ]
-      },
-      "get": {
-        "operationId": "get_effect_definition",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "effect_id",
-            "required": true,
-            "schema": {
-              "pattern": "^eff_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "anyOf": [
-                    {
-                      "$ref": "#/components/schemas/EffectDefinition"
-                    },
-                    {
-                      "$ref": "#/components/schemas/UnavailableEffectDefinition"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "OK"
-          },
-          "403": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Forbidden"
-          },
-          "404": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Not Found"
-          },
-          "422": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Unprocessable Entity"
-          },
-          "500": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Internal Server Error"
-          }
-        },
-        "summary": "Get a saved effect. Its definition is as it was sent.",
-        "tags": [
-          "effects"
-        ]
-      },
-      "put": {
-        "description": "What moves on a light goes on moving. A dial's id holds its value: under\nanother label it keeps it, and a dial that was never turned takes the new\ndefault on lights and in scenes. Where a dial is gone, or a value is out of its\nnew range, LedFx mends the stored settings of virtuals, scenes and presets in\nthe same step, and adjusted names them.\n\nRefused as when saving. A definition that stays as it is stored is not checked\nagain, so an effect that is not available can be renamed.",
-        "operationId": "replace_effect_definition",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "effect_id",
-            "required": true,
-            "schema": {
-              "pattern": "^eff_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/EffectDefinitionBody"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "anyOf": [
-                    {
-                      "$ref": "#/components/schemas/ChangedEffectDefinition"
-                    },
-                    {
-                      "$ref": "#/components/schemas/UnavailableEffectDefinition"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "OK"
-          },
-          "400": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Bad Request"
-          },
-          "403": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Forbidden"
-          },
-          "404": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Not Found"
-          },
-          "409": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Conflict"
-          },
-          "413": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Request Entity Too Large"
-          },
-          "415": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Unsupported Media Type"
-          },
-          "422": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Unprocessable Entity"
-          },
-          "500": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Internal Server Error"
-          }
-        },
-        "summary": "Change a saved effect, on every light and in every scene at once.",
-        "tags": [
-          "effects"
-        ]
-      }
-    },
-    "/api/v2/effect-definitions/{effect_id}/usage": {
-      "get": {
-        "description": "A change reaches all of it. While a virtual or a scene uses the effect, it can't\nbe deleted. Its presets are deleted with it.",
-        "operationId": "get_effect_definition_usage",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "effect_id",
-            "required": true,
-            "schema": {
-              "pattern": "^eff_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Usage"
-                }
-              }
-            },
-            "description": "OK"
-          },
-          "403": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Forbidden"
-          },
-          "404": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Not Found"
-          },
-          "422": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Unprocessable Entity"
-          },
-          "500": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Internal Server Error"
-          }
-        },
-        "summary": "Get what uses a saved effect, before it is changed or deleted.",
-        "tags": [
-          "effects"
         ]
       }
     },
@@ -45428,7 +44811,7 @@
     },
     "/api/v2/effect-drafts/{draft_id}/save": {
       "post": {
-        "description": "Its light runs the saved effect from now on, and what moves goes on moving. The\nanswer is that of PUT /effect-definitions/{effect_id}. When it is refused, the\ndraft goes on.",
+        "description": "Its light runs the saved effect from now on, and what moves goes on moving. The\nanswer is that of PUT /effects/{effect_id}. When it is refused, the\ndraft goes on.",
         "operationId": "save_effect_draft",
         "parameters": [
           {
@@ -45458,10 +44841,10 @@
                 "schema": {
                   "anyOf": [
                     {
-                      "$ref": "#/components/schemas/ChangedEffectDefinition"
+                      "$ref": "#/components/schemas/ChangedEffect"
                     },
                     {
-                      "$ref": "#/components/schemas/UnavailableEffectDefinition"
+                      "$ref": "#/components/schemas/UnavailableEffect"
                     }
                   ]
                 }
@@ -45556,10 +44939,10 @@
         ]
       }
     },
-    "/api/v2/effect-nodes": {
+    "/api/v2/effect-node-types": {
       "get": {
         "description": "Each type of node with its settings, and what a setting can follow in the sound.\nThe answer changes only with the version of LedFx. language: as in GET /schemas.",
-        "operationId": "list_effect_nodes",
+        "operationId": "list_effect_node_types",
         "parameters": [
           {
             "in": "query",
@@ -45632,7 +45015,7 @@
     },
     "/api/v2/effect-recipes": {
       "get": {
-        "description": "They are no effect types: save a copy of a definition, changed or as it is\n(POST /effect-definitions), and lights can run that. language: as in GET\n/schemas, for the help.",
+        "description": "They are no effect types: save a copy of a definition, changed or as it is\n(POST /effects), and lights can run that. language: as in GET\n/schemas, for the help.",
         "operationId": "list_effect_recipes",
         "parameters": [
           {
@@ -45707,14 +45090,558 @@
         ]
       }
     },
-    "/api/v2/effects/{effect_type}/presets": {
+    "/api/v2/effects": {
+      "get": {
+        "description": "Each is an effect type too: its id works wherever a type does, and its dials\nare its settings (GET /schemas/effect/{effect_id}).",
+        "operationId": "list_effects",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/components/schemas/SavedEffect"
+                      },
+                      {
+                        "$ref": "#/components/schemas/UnavailableEffect"
+                      }
+                    ]
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "List the effects that people built and saved.",
+        "tags": [
+          "effects"
+        ]
+      },
+      "post": {
+        "description": "A 422 names everything that is wrong with the definition at once; in a\nformula, down to the character. A name that another effect has, a built-in\none too, ignoring case and surrounding spaces, is a 409. A picture that LedFx\ndoesn't have is no problem: missing_pictures names it.",
+        "operationId": "create_effect",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EffectBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/SavedEffect"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UnavailableEffect"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Save an effect.",
+        "tags": [
+          "effects"
+        ]
+      }
+    },
+    "/api/v2/effects/validate": {
+      "post": {
+        "operationId": "validate_effect",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DefinitionToCheck"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Check a definition without saving it: 204, or a 422 as when saving.",
+        "tags": [
+          "effects"
+        ]
+      }
+    },
+    "/api/v2/effects/{effect_id}": {
+      "delete": {
+        "description": "409 while a light or a scene uses it. The answer says which.",
+        "operationId": "delete_effect",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "effect_id",
+            "required": true,
+            "schema": {
+              "pattern": "^eff_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Delete a saved effect, with its presets.",
+        "tags": [
+          "effects"
+        ]
+      },
+      "get": {
+        "operationId": "get_effect",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "effect_id",
+            "required": true,
+            "schema": {
+              "pattern": "^eff_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/SavedEffect"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UnavailableEffect"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Get a saved effect. Its definition is as it was sent.",
+        "tags": [
+          "effects"
+        ]
+      },
+      "put": {
+        "description": "What moves on a light goes on moving. A dial's id holds its value: under\nanother label it keeps it, and a dial that was never turned takes the new\ndefault on lights and in scenes. Where a dial is gone, or a value is out of its\nnew range, LedFx mends the stored settings of virtuals, scenes and presets in\nthe same step, and adjusted names them.\n\nRefused as when saving. A definition that stays as it is stored is not checked\nagain, so an effect that is not available can be renamed.",
+        "operationId": "replace_effect",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "effect_id",
+            "required": true,
+            "schema": {
+              "pattern": "^eff_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EffectBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ChangedEffect"
+                    },
+                    {
+                      "$ref": "#/components/schemas/UnavailableEffect"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Change a saved effect, on every light and in every scene at once.",
+        "tags": [
+          "effects"
+        ]
+      }
+    },
+    "/api/v2/effects/{effect_id}/presets": {
       "get": {
         "description": "The built-in ones come first, starting with \"reset\": the type's defaults.",
         "operationId": "list_presets",
         "parameters": [
           {
             "in": "path",
-            "name": "effect_type",
+            "name": "effect_id",
             "required": true,
             "schema": {
               "maxLength": 128,
@@ -45789,7 +45716,7 @@
         "parameters": [
           {
             "in": "path",
-            "name": "effect_type",
+            "name": "effect_id",
             "required": true,
             "schema": {
               "maxLength": 128,
@@ -45906,13 +45833,13 @@
         ]
       }
     },
-    "/api/v2/effects/{effect_type}/presets/{preset_id}": {
+    "/api/v2/effects/{effect_id}/presets/{preset_id}": {
       "delete": {
         "operationId": "delete_preset",
         "parameters": [
           {
             "in": "path",
-            "name": "effect_type",
+            "name": "effect_id",
             "required": true,
             "schema": {
               "maxLength": 128,
@@ -46006,7 +45933,7 @@
         "parameters": [
           {
             "in": "path",
-            "name": "effect_type",
+            "name": "effect_id",
             "required": true,
             "schema": {
               "maxLength": 128,
@@ -46088,7 +46015,7 @@
         "parameters": [
           {
             "in": "path",
-            "name": "effect_type",
+            "name": "effect_id",
             "required": true,
             "schema": {
               "maxLength": 128,
@@ -46212,6 +46139,79 @@
         "summary": "Rename a preset, change its settings, or both.",
         "tags": [
           "presets"
+        ]
+      }
+    },
+    "/api/v2/effects/{effect_id}/usage": {
+      "get": {
+        "description": "A change reaches all of it. While a virtual or a scene uses the effect, it can't\nbe deleted. Its presets are deleted with it.",
+        "operationId": "get_effect_usage",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "effect_id",
+            "required": true,
+            "schema": {
+              "pattern": "^eff_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Usage"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Get what uses a saved effect, before it is changed or deleted.",
+        "tags": [
+          "effects"
         ]
       }
     },
@@ -46585,16 +46585,16 @@
         ]
       }
     },
-    "/api/v2/found": {
+    "/api/v2/found-devices": {
       "get": {
-        "description": "LedFx listens for devices and hubs (a Hue bridge, an OpenRGB server) while it\nruns, and searches every ten minutes. A search with POST /discovery/{type}\nadds what it finds here too. Nothing is added to LedFx by itself. next_step\nsays what comes next: add, create a device with this type and add as its\nconfig; pair, its button has to be pressed; choose, pick from the devices\nbehind the hub; change_address, LedFx has this light as the device device_id,\nbut at an address where it doesn't answer: give that device this ip_address.\nWhat else LedFx has already isn't listed. What doesn't answer three searches in\na row leaves the list. An ignored entry that LedFx doesn't hear now has no\naddress and no add.\n\nNames come from the network: show them as text only. subscribe_changes tells\nwhen the list changes, as resource found.",
-        "operationId": "get_found",
+        "description": "LedFx listens for devices and hubs (a Hue bridge, an OpenRGB server) while it\nruns, and searches every ten minutes. A search with POST /discovery/{type}\nadds what it finds here too. Nothing is added to LedFx by itself. next_step\nsays what comes next: add, create a device with this type and add as its\nconfig; pair, its button has to be pressed; choose, pick from the devices\nbehind the hub; change_address, LedFx has this light as the device device_id,\nbut at an address where it doesn't answer: give that device this ip_address.\nWhat else LedFx has already isn't listed. What doesn't answer three searches in\na row leaves the list. An ignored entry that LedFx doesn't hear now has no\naddress and no add.\n\nNames come from the network: show them as text only. subscribe_changes tells\nwhen the list changes, as resource found_device.",
+        "operationId": "list_found_devices",
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/FoundAnswer"
+                  "$ref": "#/components/schemas/FoundDevices"
                 }
               }
             },
@@ -46627,10 +46627,10 @@
         ]
       }
     },
-    "/api/v2/found/{key}": {
+    "/api/v2/found-devices/{key}": {
       "patch": {
         "description": "An ignored one that isn't heard any more leaves the list when it is brought\nback; the answer is what it was.",
-        "operationId": "update_found",
+        "operationId": "update_found_device",
         "parameters": [
           {
             "in": "path",
@@ -46647,7 +46647,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/FoundUpdate"
+                "$ref": "#/components/schemas/FoundDeviceUpdate"
               }
             }
           },
@@ -46658,7 +46658,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Found"
+                  "$ref": "#/components/schemas/FoundDevice"
                 }
               }
             },
@@ -47299,7 +47299,7 @@
       },
       "post": {
         "description": "One that does not answer is added too: it is offline, and trouble says why.\nThe answer can take some seconds then. A server at the same address and port,\nor with the same name, is a 409 that names it.",
-        "operationId": "add_hub",
+        "operationId": "create_hub",
         "requestBody": {
           "content": {
             "application/json": {
@@ -47401,7 +47401,7 @@
     "/api/v2/hubs/{hub_id}": {
       "delete": {
         "description": "While devices are behind it that is a 409 that names one, unless with_devices\nis true: they go first then, as DELETE /devices/{device_id} removes them. See\nGET /hubs/{hub_id}/removal.",
-        "operationId": "remove_hub",
+        "operationId": "delete_hub",
         "parameters": [
           {
             "in": "path",
@@ -47694,10 +47694,10 @@
         ]
       }
     },
-    "/api/v2/hubs/{hub_id}/behind": {
+    "/api/v2/hubs/{hub_id}/available-devices": {
       "get": {
         "description": "The entertainment areas of a Hue bridge, which people make in the Hue app, or\nthe devices of an OpenRGB server that LedFx can drive. It is asked each time,\nwhich can take some seconds: a 503 when it does not answer, and a 409 of the\ntype needs-pairing when a bridge does not accept LedFx. When the list is\nempty, nothing_behind in GET /schemas/hub says what people can do.",
-        "operationId": "list_behind_hub",
+        "operationId": "list_available_devices",
         "parameters": [
           {
             "in": "path",
@@ -47715,7 +47715,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/BehindHub"
+                    "$ref": "#/components/schemas/AvailableDevice"
                   },
                   "type": "array"
                 }
@@ -47959,7 +47959,7 @@
     "/api/v2/image-cache": {
       "delete": {
         "description": "204 whether or not it was cached. LedFx downloads a picture again when an\neffect shows it.",
-        "operationId": "clear_image_cache",
+        "operationId": "delete_image_cache",
         "parameters": [
           {
             "in": "query",
@@ -52629,7 +52629,7 @@
         ]
       }
     },
-    "/api/v2/playlist-player/prev": {
+    "/api/v2/playlist-player/previous": {
       "post": {
         "operationId": "play_previous_scene",
         "responses": {
@@ -54569,7 +54569,7 @@
       },
       "post": {
         "description": "Its id is made from the name (lowercase, other characters as \"-\") and\nstays the same. A name that gives the id of another server is a 409.",
-        "operationId": "add_sendspin_server",
+        "operationId": "create_sendspin_server",
         "requestBody": {
           "content": {
             "application/json": {
@@ -54680,7 +54680,7 @@
     },
     "/api/v2/sendspin-servers/{server_id}": {
       "delete": {
-        "operationId": "remove_sendspin_server",
+        "operationId": "delete_sendspin_server",
         "parameters": [
           {
             "in": "path",
@@ -55076,7 +55076,7 @@
       },
       "post": {
         "description": "Its id is made from the name (lowercase, other characters as \"-\") and\nstays the same. A name that gives the id of another server is a 409.\n\nWhen `features.snapcast_flac` in GET /system is false, the server's stream\nmust use the pcm codec: this LedFx can't decode flac, which is what\nsnapserver uses unless it is set to another one.",
-        "operationId": "add_snapcast_server",
+        "operationId": "create_snapcast_server",
         "requestBody": {
           "content": {
             "application/json": {
@@ -55177,7 +55177,7 @@
     },
     "/api/v2/snapcast-servers/{server_id}": {
       "delete": {
-        "operationId": "remove_snapcast_server",
+        "operationId": "delete_snapcast_server",
         "parameters": [
           {
             "in": "path",
@@ -57140,7 +57140,7 @@
     "/api/v2/virtuals/{virtual_id}/calibration": {
       "put": {
         "description": "It ends by itself after duration_s seconds. Send the request again before\nthen to keep it on; a highlight stays.",
-        "operationId": "set_calibration",
+        "operationId": "replace_calibration",
         "parameters": [
           {
             "in": "path",
@@ -57504,7 +57504,7 @@
     },
     "/api/v2/virtuals/{virtual_id}/effect": {
       "delete": {
-        "operationId": "clear_effect",
+        "operationId": "delete_virtual_effect",
         "parameters": [
           {
             "in": "path",
@@ -57589,7 +57589,7 @@
       },
       "get": {
         "description": "A stored effect whose type is no longer registered shows as an\nUnknownPlugin (available: false); it cannot run.",
-        "operationId": "get_effect",
+        "operationId": "get_virtual_effect",
         "parameters": [
           {
             "in": "path",
@@ -57944,7 +57944,7 @@
       },
       "patch": {
         "description": "With type, it is a 409 and nothing changes when another effect runs, or\nnone: a client that edits the effect it last read can't change one that\nstarted meanwhile. While a temporary effect runs, that is the one changed.\nThe settings are checked against the running effect's type. A setting\nthe change leaves alone is kept even if it lies outside the bounds v2\naccepts in a request. A colour\nchange on an effect that blends colours restarts it, so it fades in.\nA restart keeps the virtual's pause state.",
-        "operationId": "update_effect",
+        "operationId": "update_virtual_effect",
         "parameters": [
           {
             "in": "path",
@@ -58346,7 +58346,7 @@
       },
       "put": {
         "description": "config is checked against the type's settings; without it the settings\nthis virtual last used for the type apply (409 if they no longer pass\nthe type's checks). With fallback_s the current effect comes back after\nthat many seconds (409 if the virtual is being streamed to), and so do the\nvirtuals that it paused to get their pixels: those in switched_off. Starting an\neffect makes the virtual active.",
-        "operationId": "set_effect",
+        "operationId": "replace_virtual_effect",
         "parameters": [
           {
             "in": "path",
@@ -58462,6 +58462,459 @@
           }
         },
         "summary": "Start an effect.",
+        "tags": [
+          "virtuals"
+        ]
+      }
+    },
+    "/api/v2/virtuals/{virtual_id}/effect-history": {
+      "get": {
+        "operationId": "list_effect_history",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "virtual_id",
+            "required": true,
+            "schema": {
+              "pattern": "^vrt_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+              "type": "string",
+              "x-ledfx-enum-source": "virtuals"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "anyOf": [
+                      {
+                        "discriminator": {
+                          "mapping": {
+                            "bands": "#/components/schemas/EffectState_bands",
+                            "bands_matrix": "#/components/schemas/EffectState_bands_matrix",
+                            "bar": "#/components/schemas/EffectState_bar",
+                            "blade_power_plus": "#/components/schemas/EffectState_blade_power_plus",
+                            "bleep": "#/components/schemas/EffectState_bleep",
+                            "blender": "#/components/schemas/EffectState_blender",
+                            "block_reflections": "#/components/schemas/EffectState_block_reflections",
+                            "blocks": "#/components/schemas/EffectState_blocks",
+                            "clone": "#/components/schemas/EffectState_clone",
+                            "color_chord": "#/components/schemas/EffectState_color_chord",
+                            "concentric": "#/components/schemas/EffectState_concentric",
+                            "crawler": "#/components/schemas/EffectState_crawler",
+                            "digitalrain2d": "#/components/schemas/EffectState_digitalrain2d",
+                            "drop_pulse": "#/components/schemas/EffectState_drop_pulse",
+                            "energy": "#/components/schemas/EffectState_energy",
+                            "energy2": "#/components/schemas/EffectState_energy2",
+                            "equalizer": "#/components/schemas/EffectState_equalizer",
+                            "equalizer2d": "#/components/schemas/EffectState_equalizer2d",
+                            "fade": "#/components/schemas/EffectState_fade",
+                            "filter": "#/components/schemas/EffectState_filter",
+                            "fire": "#/components/schemas/EffectState_fire",
+                            "flame2d": "#/components/schemas/EffectState_flame2d",
+                            "frontend": "#/components/schemas/EffectState_frontend",
+                            "game_of_life": "#/components/schemas/EffectState_game_of_life",
+                            "gifplayer": "#/components/schemas/EffectState_gifplayer",
+                            "glitch": "#/components/schemas/EffectState_glitch",
+                            "gradient": "#/components/schemas/EffectState_gradient",
+                            "hierarchy": "#/components/schemas/EffectState_hierarchy",
+                            "imagespin": "#/components/schemas/EffectState_imagespin",
+                            "keybeat2d": "#/components/schemas/EffectState_keybeat2d",
+                            "lava_lamp": "#/components/schemas/EffectState_lava_lamp",
+                            "magnitude": "#/components/schemas/EffectState_magnitude",
+                            "marching": "#/components/schemas/EffectState_marching",
+                            "melt": "#/components/schemas/EffectState_melt",
+                            "melt_and_sparkle": "#/components/schemas/EffectState_melt_and_sparkle",
+                            "metro": "#/components/schemas/EffectState_metro",
+                            "multi_bar": "#/components/schemas/EffectState_multi_bar",
+                            "noise2d": "#/components/schemas/EffectState_noise2d",
+                            "number": "#/components/schemas/EffectState_number",
+                            "pitch_spectrum": "#/components/schemas/EffectState_pitch_spectrum",
+                            "pixels": "#/components/schemas/EffectState_pixels",
+                            "plasma2d": "#/components/schemas/EffectState_plasma2d",
+                            "plasmawled": "#/components/schemas/EffectState_plasmawled",
+                            "power": "#/components/schemas/EffectState_power",
+                            "radial": "#/components/schemas/EffectState_radial",
+                            "rain": "#/components/schemas/EffectState_rain",
+                            "rainbow": "#/components/schemas/EffectState_rainbow",
+                            "random_flash": "#/components/schemas/EffectState_random_flash",
+                            "real_strobe": "#/components/schemas/EffectState_real_strobe",
+                            "scan": "#/components/schemas/EffectState_scan",
+                            "scan_and_flare": "#/components/schemas/EffectState_scan_and_flare",
+                            "scan_multi": "#/components/schemas/EffectState_scan_multi",
+                            "scroll": "#/components/schemas/EffectState_scroll",
+                            "scroll_plus": "#/components/schemas/EffectState_scroll_plus",
+                            "single_color": "#/components/schemas/EffectState_single_color",
+                            "smoke2d": "#/components/schemas/EffectState_smoke2d",
+                            "soap2d": "#/components/schemas/EffectState_soap2d",
+                            "spectrum": "#/components/schemas/EffectState_spectrum",
+                            "spotlight": "#/components/schemas/EffectState_spotlight",
+                            "strobe": "#/components/schemas/EffectState_strobe",
+                            "texter2d": "#/components/schemas/EffectState_texter2d",
+                            "twinklefox": "#/components/schemas/EffectState_twinklefox",
+                            "vumeter": "#/components/schemas/EffectState_vumeter",
+                            "water": "#/components/schemas/EffectState_water",
+                            "waterfall2d": "#/components/schemas/EffectState_waterfall2d",
+                            "wavelength": "#/components/schemas/EffectState_wavelength"
+                          },
+                          "propertyName": "type"
+                        },
+                        "oneOf": [
+                          {
+                            "$ref": "#/components/schemas/EffectState_bands"
+                          },
+                          {
+                            "$ref": "#/components/schemas/EffectState_bands_matrix"
+                          },
+                          {
+                            "$ref": "#/components/schemas/EffectState_bar"
+                          },
+                          {
+                            "$ref": "#/components/schemas/EffectState_blade_power_plus"
+                          },
+                          {
+                            "$ref": "#/components/schemas/EffectState_bleep"
+                          },
+                          {
+                            "$ref": "#/components/schemas/EffectState_blender"
+                          },
+                          {
+                            "$ref": "#/components/schemas/EffectState_block_reflections"
+                          },
+                          {
+                            "$ref": "#/components/schemas/EffectState_blocks"
+                          },
+                          {
+                            "$ref": "#/components/schemas/EffectState_clone"
+                          },
+                          {
+                            "$ref": "#/components/schemas/EffectState_color_chord"
+                          },
+                          {
+                            "$ref": "#/components/schemas/EffectState_concentric"
+                          },
+                          {
+                            "$ref": "#/components/schemas/EffectState_crawler"
+                          },
+                          {
+                            "$ref": "#/components/schemas/EffectState_digitalrain2d"
+                          },
+                          {
+                            "$ref": "#/components/schemas/EffectState_drop_pulse"
+                          },
+                          {
+                            "$ref": "#/components/schemas/EffectState_energy"
+                          },
+                          {
+                            "$ref": "#/components/schemas/EffectState_energy2"
+                          },
+                          {
+                            "$ref": "#/components/schemas/EffectState_equalizer"
+                          },
+                          {
+                            "$ref": "#/components/schemas/EffectState_equalizer2d"
+                          },
+                          {
+                            "$ref": "#/components/schemas/EffectState_fade"
+                          },
+                          {
+                            "$ref": "#/components/schemas/EffectState_filter"
+                          },
+                          {
+                            "$ref": "#/components/schemas/EffectState_fire"
+                          },
+                          {
+                            "$ref": "#/components/schemas/EffectState_flame2d"
+                          },
+                          {
+                            "$ref": "#/components/schemas/EffectState_frontend"
+                          },
+                          {
+                            "$ref": "#/components/schemas/EffectState_game_of_life"
+                          },
+                          {
+                            "$ref": "#/components/schemas/EffectState_gifplayer"
+                          },
+                          {
+                            "$ref": "#/components/schemas/EffectState_glitch"
+                          },
+                          {
+                            "$ref": "#/components/schemas/EffectState_gradient"
+                          },
+                          {
+                            "$ref": "#/components/schemas/EffectState_hierarchy"
+                          },
+                          {
+                            "$ref": "#/components/schemas/EffectState_imagespin"
+                          },
+                          {
+                            "$ref": "#/components/schemas/EffectState_keybeat2d"
+                          },
+                          {
+                            "$ref": "#/components/schemas/EffectState_lava_lamp"
+                          },
+                          {
+                            "$ref": "#/components/schemas/EffectState_magnitude"
+                          },
+                          {
+                            "$ref": "#/components/schemas/EffectState_marching"
+                          },
+                          {
+                            "$ref": "#/components/schemas/EffectState_melt"
+                          },
+                          {
+                            "$ref": "#/components/schemas/EffectState_melt_and_sparkle"
+                          },
+                          {
+                            "$ref": "#/components/schemas/EffectState_metro"
+                          },
+                          {
+                            "$ref": "#/components/schemas/EffectState_multi_bar"
+                          },
+                          {
+                            "$ref": "#/components/schemas/EffectState_noise2d"
+                          },
+                          {
+                            "$ref": "#/components/schemas/EffectState_number"
+                          },
+                          {
+                            "$ref": "#/components/schemas/EffectState_pitch_spectrum"
+                          },
+                          {
+                            "$ref": "#/components/schemas/EffectState_pixels"
+                          },
+                          {
+                            "$ref": "#/components/schemas/EffectState_plasma2d"
+                          },
+                          {
+                            "$ref": "#/components/schemas/EffectState_plasmawled"
+                          },
+                          {
+                            "$ref": "#/components/schemas/EffectState_power"
+                          },
+                          {
+                            "$ref": "#/components/schemas/EffectState_radial"
+                          },
+                          {
+                            "$ref": "#/components/schemas/EffectState_rain"
+                          },
+                          {
+                            "$ref": "#/components/schemas/EffectState_rainbow"
+                          },
+                          {
+                            "$ref": "#/components/schemas/EffectState_random_flash"
+                          },
+                          {
+                            "$ref": "#/components/schemas/EffectState_real_strobe"
+                          },
+                          {
+                            "$ref": "#/components/schemas/EffectState_scan"
+                          },
+                          {
+                            "$ref": "#/components/schemas/EffectState_scan_and_flare"
+                          },
+                          {
+                            "$ref": "#/components/schemas/EffectState_scan_multi"
+                          },
+                          {
+                            "$ref": "#/components/schemas/EffectState_scroll"
+                          },
+                          {
+                            "$ref": "#/components/schemas/EffectState_scroll_plus"
+                          },
+                          {
+                            "$ref": "#/components/schemas/EffectState_single_color"
+                          },
+                          {
+                            "$ref": "#/components/schemas/EffectState_smoke2d"
+                          },
+                          {
+                            "$ref": "#/components/schemas/EffectState_soap2d"
+                          },
+                          {
+                            "$ref": "#/components/schemas/EffectState_spectrum"
+                          },
+                          {
+                            "$ref": "#/components/schemas/EffectState_spotlight"
+                          },
+                          {
+                            "$ref": "#/components/schemas/EffectState_strobe"
+                          },
+                          {
+                            "$ref": "#/components/schemas/EffectState_texter2d"
+                          },
+                          {
+                            "$ref": "#/components/schemas/EffectState_twinklefox"
+                          },
+                          {
+                            "$ref": "#/components/schemas/EffectState_vumeter"
+                          },
+                          {
+                            "$ref": "#/components/schemas/EffectState_water"
+                          },
+                          {
+                            "$ref": "#/components/schemas/EffectState_waterfall2d"
+                          },
+                          {
+                            "$ref": "#/components/schemas/EffectState_wavelength"
+                          }
+                        ]
+                      },
+                      {
+                        "$ref": "#/components/schemas/SavedEffectState"
+                      },
+                      {
+                        "$ref": "#/components/schemas/UnknownPlugin"
+                      }
+                    ]
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "List the settings the virtual last used for each effect type.",
+        "tags": [
+          "virtuals"
+        ]
+      }
+    },
+    "/api/v2/virtuals/{virtual_id}/effect-history/{effect_id}": {
+      "delete": {
+        "description": "404 for a type the virtual has neither stored nor running.",
+        "operationId": "delete_effect_history",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "virtual_id",
+            "required": true,
+            "schema": {
+              "pattern": "^vrt_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+              "type": "string",
+              "x-ledfx-enum-source": "virtuals"
+            }
+          },
+          {
+            "in": "path",
+            "name": "effect_id",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Forget an effect type's settings, stopping it if it is running.",
         "tags": [
           "virtuals"
         ]
@@ -59214,546 +59667,6 @@
         ]
       }
     },
-    "/api/v2/virtuals/{virtual_id}/effects": {
-      "get": {
-        "operationId": "list_effect_history",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "virtual_id",
-            "required": true,
-            "schema": {
-              "pattern": "^vrt_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
-              "type": "string",
-              "x-ledfx-enum-source": "virtuals"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "anyOf": [
-                      {
-                        "discriminator": {
-                          "mapping": {
-                            "bands": "#/components/schemas/EffectState_bands",
-                            "bands_matrix": "#/components/schemas/EffectState_bands_matrix",
-                            "bar": "#/components/schemas/EffectState_bar",
-                            "blade_power_plus": "#/components/schemas/EffectState_blade_power_plus",
-                            "bleep": "#/components/schemas/EffectState_bleep",
-                            "blender": "#/components/schemas/EffectState_blender",
-                            "block_reflections": "#/components/schemas/EffectState_block_reflections",
-                            "blocks": "#/components/schemas/EffectState_blocks",
-                            "clone": "#/components/schemas/EffectState_clone",
-                            "color_chord": "#/components/schemas/EffectState_color_chord",
-                            "concentric": "#/components/schemas/EffectState_concentric",
-                            "crawler": "#/components/schemas/EffectState_crawler",
-                            "digitalrain2d": "#/components/schemas/EffectState_digitalrain2d",
-                            "drop_pulse": "#/components/schemas/EffectState_drop_pulse",
-                            "energy": "#/components/schemas/EffectState_energy",
-                            "energy2": "#/components/schemas/EffectState_energy2",
-                            "equalizer": "#/components/schemas/EffectState_equalizer",
-                            "equalizer2d": "#/components/schemas/EffectState_equalizer2d",
-                            "fade": "#/components/schemas/EffectState_fade",
-                            "filter": "#/components/schemas/EffectState_filter",
-                            "fire": "#/components/schemas/EffectState_fire",
-                            "flame2d": "#/components/schemas/EffectState_flame2d",
-                            "frontend": "#/components/schemas/EffectState_frontend",
-                            "game_of_life": "#/components/schemas/EffectState_game_of_life",
-                            "gifplayer": "#/components/schemas/EffectState_gifplayer",
-                            "glitch": "#/components/schemas/EffectState_glitch",
-                            "gradient": "#/components/schemas/EffectState_gradient",
-                            "hierarchy": "#/components/schemas/EffectState_hierarchy",
-                            "imagespin": "#/components/schemas/EffectState_imagespin",
-                            "keybeat2d": "#/components/schemas/EffectState_keybeat2d",
-                            "lava_lamp": "#/components/schemas/EffectState_lava_lamp",
-                            "magnitude": "#/components/schemas/EffectState_magnitude",
-                            "marching": "#/components/schemas/EffectState_marching",
-                            "melt": "#/components/schemas/EffectState_melt",
-                            "melt_and_sparkle": "#/components/schemas/EffectState_melt_and_sparkle",
-                            "metro": "#/components/schemas/EffectState_metro",
-                            "multi_bar": "#/components/schemas/EffectState_multi_bar",
-                            "noise2d": "#/components/schemas/EffectState_noise2d",
-                            "number": "#/components/schemas/EffectState_number",
-                            "pitch_spectrum": "#/components/schemas/EffectState_pitch_spectrum",
-                            "pixels": "#/components/schemas/EffectState_pixels",
-                            "plasma2d": "#/components/schemas/EffectState_plasma2d",
-                            "plasmawled": "#/components/schemas/EffectState_plasmawled",
-                            "power": "#/components/schemas/EffectState_power",
-                            "radial": "#/components/schemas/EffectState_radial",
-                            "rain": "#/components/schemas/EffectState_rain",
-                            "rainbow": "#/components/schemas/EffectState_rainbow",
-                            "random_flash": "#/components/schemas/EffectState_random_flash",
-                            "real_strobe": "#/components/schemas/EffectState_real_strobe",
-                            "scan": "#/components/schemas/EffectState_scan",
-                            "scan_and_flare": "#/components/schemas/EffectState_scan_and_flare",
-                            "scan_multi": "#/components/schemas/EffectState_scan_multi",
-                            "scroll": "#/components/schemas/EffectState_scroll",
-                            "scroll_plus": "#/components/schemas/EffectState_scroll_plus",
-                            "single_color": "#/components/schemas/EffectState_single_color",
-                            "smoke2d": "#/components/schemas/EffectState_smoke2d",
-                            "soap2d": "#/components/schemas/EffectState_soap2d",
-                            "spectrum": "#/components/schemas/EffectState_spectrum",
-                            "spotlight": "#/components/schemas/EffectState_spotlight",
-                            "strobe": "#/components/schemas/EffectState_strobe",
-                            "texter2d": "#/components/schemas/EffectState_texter2d",
-                            "twinklefox": "#/components/schemas/EffectState_twinklefox",
-                            "vumeter": "#/components/schemas/EffectState_vumeter",
-                            "water": "#/components/schemas/EffectState_water",
-                            "waterfall2d": "#/components/schemas/EffectState_waterfall2d",
-                            "wavelength": "#/components/schemas/EffectState_wavelength"
-                          },
-                          "propertyName": "type"
-                        },
-                        "oneOf": [
-                          {
-                            "$ref": "#/components/schemas/EffectState_bands"
-                          },
-                          {
-                            "$ref": "#/components/schemas/EffectState_bands_matrix"
-                          },
-                          {
-                            "$ref": "#/components/schemas/EffectState_bar"
-                          },
-                          {
-                            "$ref": "#/components/schemas/EffectState_blade_power_plus"
-                          },
-                          {
-                            "$ref": "#/components/schemas/EffectState_bleep"
-                          },
-                          {
-                            "$ref": "#/components/schemas/EffectState_blender"
-                          },
-                          {
-                            "$ref": "#/components/schemas/EffectState_block_reflections"
-                          },
-                          {
-                            "$ref": "#/components/schemas/EffectState_blocks"
-                          },
-                          {
-                            "$ref": "#/components/schemas/EffectState_clone"
-                          },
-                          {
-                            "$ref": "#/components/schemas/EffectState_color_chord"
-                          },
-                          {
-                            "$ref": "#/components/schemas/EffectState_concentric"
-                          },
-                          {
-                            "$ref": "#/components/schemas/EffectState_crawler"
-                          },
-                          {
-                            "$ref": "#/components/schemas/EffectState_digitalrain2d"
-                          },
-                          {
-                            "$ref": "#/components/schemas/EffectState_drop_pulse"
-                          },
-                          {
-                            "$ref": "#/components/schemas/EffectState_energy"
-                          },
-                          {
-                            "$ref": "#/components/schemas/EffectState_energy2"
-                          },
-                          {
-                            "$ref": "#/components/schemas/EffectState_equalizer"
-                          },
-                          {
-                            "$ref": "#/components/schemas/EffectState_equalizer2d"
-                          },
-                          {
-                            "$ref": "#/components/schemas/EffectState_fade"
-                          },
-                          {
-                            "$ref": "#/components/schemas/EffectState_filter"
-                          },
-                          {
-                            "$ref": "#/components/schemas/EffectState_fire"
-                          },
-                          {
-                            "$ref": "#/components/schemas/EffectState_flame2d"
-                          },
-                          {
-                            "$ref": "#/components/schemas/EffectState_frontend"
-                          },
-                          {
-                            "$ref": "#/components/schemas/EffectState_game_of_life"
-                          },
-                          {
-                            "$ref": "#/components/schemas/EffectState_gifplayer"
-                          },
-                          {
-                            "$ref": "#/components/schemas/EffectState_glitch"
-                          },
-                          {
-                            "$ref": "#/components/schemas/EffectState_gradient"
-                          },
-                          {
-                            "$ref": "#/components/schemas/EffectState_hierarchy"
-                          },
-                          {
-                            "$ref": "#/components/schemas/EffectState_imagespin"
-                          },
-                          {
-                            "$ref": "#/components/schemas/EffectState_keybeat2d"
-                          },
-                          {
-                            "$ref": "#/components/schemas/EffectState_lava_lamp"
-                          },
-                          {
-                            "$ref": "#/components/schemas/EffectState_magnitude"
-                          },
-                          {
-                            "$ref": "#/components/schemas/EffectState_marching"
-                          },
-                          {
-                            "$ref": "#/components/schemas/EffectState_melt"
-                          },
-                          {
-                            "$ref": "#/components/schemas/EffectState_melt_and_sparkle"
-                          },
-                          {
-                            "$ref": "#/components/schemas/EffectState_metro"
-                          },
-                          {
-                            "$ref": "#/components/schemas/EffectState_multi_bar"
-                          },
-                          {
-                            "$ref": "#/components/schemas/EffectState_noise2d"
-                          },
-                          {
-                            "$ref": "#/components/schemas/EffectState_number"
-                          },
-                          {
-                            "$ref": "#/components/schemas/EffectState_pitch_spectrum"
-                          },
-                          {
-                            "$ref": "#/components/schemas/EffectState_pixels"
-                          },
-                          {
-                            "$ref": "#/components/schemas/EffectState_plasma2d"
-                          },
-                          {
-                            "$ref": "#/components/schemas/EffectState_plasmawled"
-                          },
-                          {
-                            "$ref": "#/components/schemas/EffectState_power"
-                          },
-                          {
-                            "$ref": "#/components/schemas/EffectState_radial"
-                          },
-                          {
-                            "$ref": "#/components/schemas/EffectState_rain"
-                          },
-                          {
-                            "$ref": "#/components/schemas/EffectState_rainbow"
-                          },
-                          {
-                            "$ref": "#/components/schemas/EffectState_random_flash"
-                          },
-                          {
-                            "$ref": "#/components/schemas/EffectState_real_strobe"
-                          },
-                          {
-                            "$ref": "#/components/schemas/EffectState_scan"
-                          },
-                          {
-                            "$ref": "#/components/schemas/EffectState_scan_and_flare"
-                          },
-                          {
-                            "$ref": "#/components/schemas/EffectState_scan_multi"
-                          },
-                          {
-                            "$ref": "#/components/schemas/EffectState_scroll"
-                          },
-                          {
-                            "$ref": "#/components/schemas/EffectState_scroll_plus"
-                          },
-                          {
-                            "$ref": "#/components/schemas/EffectState_single_color"
-                          },
-                          {
-                            "$ref": "#/components/schemas/EffectState_smoke2d"
-                          },
-                          {
-                            "$ref": "#/components/schemas/EffectState_soap2d"
-                          },
-                          {
-                            "$ref": "#/components/schemas/EffectState_spectrum"
-                          },
-                          {
-                            "$ref": "#/components/schemas/EffectState_spotlight"
-                          },
-                          {
-                            "$ref": "#/components/schemas/EffectState_strobe"
-                          },
-                          {
-                            "$ref": "#/components/schemas/EffectState_texter2d"
-                          },
-                          {
-                            "$ref": "#/components/schemas/EffectState_twinklefox"
-                          },
-                          {
-                            "$ref": "#/components/schemas/EffectState_vumeter"
-                          },
-                          {
-                            "$ref": "#/components/schemas/EffectState_water"
-                          },
-                          {
-                            "$ref": "#/components/schemas/EffectState_waterfall2d"
-                          },
-                          {
-                            "$ref": "#/components/schemas/EffectState_wavelength"
-                          }
-                        ]
-                      },
-                      {
-                        "$ref": "#/components/schemas/SavedEffectState"
-                      },
-                      {
-                        "$ref": "#/components/schemas/UnknownPlugin"
-                      }
-                    ]
-                  },
-                  "type": "array"
-                }
-              }
-            },
-            "description": "OK"
-          },
-          "403": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Forbidden"
-          },
-          "404": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Not Found"
-          },
-          "422": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Unprocessable Entity"
-          },
-          "500": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Internal Server Error"
-          }
-        },
-        "summary": "List the settings the virtual last used for each effect type.",
-        "tags": [
-          "virtuals"
-        ]
-      }
-    },
-    "/api/v2/virtuals/{virtual_id}/effects/{effect_type}": {
-      "delete": {
-        "description": "404 for a type the virtual has neither stored nor running.",
-        "operationId": "delete_effect_history",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "virtual_id",
-            "required": true,
-            "schema": {
-              "pattern": "^vrt_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
-              "type": "string",
-              "x-ledfx-enum-source": "virtuals"
-            }
-          },
-          {
-            "in": "path",
-            "name": "effect_type",
-            "required": true,
-            "schema": {
-              "maxLength": 128,
-              "minLength": 1,
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "No Content"
-          },
-          "403": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Forbidden"
-          },
-          "404": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Not Found"
-          },
-          "409": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Conflict"
-          },
-          "415": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Unsupported Media Type"
-          },
-          "422": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Unprocessable Entity"
-          },
-          "500": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Internal Server Error"
-          }
-        },
-        "summary": "Forget an effect type's settings, stopping it if it is running.",
-        "tags": [
-          "virtuals"
-        ]
-      }
-    },
-    "/api/v2/virtuals/{virtual_id}/fallback": {
-      "post": {
-        "description": "So do the virtuals that it paused to get their pixels, unless somebody\nchanged them meanwhile. 204 also when no temporary effect runs.",
-        "operationId": "fire_fallback",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "virtual_id",
-            "required": true,
-            "schema": {
-              "pattern": "^vrt_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
-              "type": "string",
-              "x-ledfx-enum-source": "virtuals"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "No Content"
-          },
-          "403": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Forbidden"
-          },
-          "404": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Not Found"
-          },
-          "409": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Conflict"
-          },
-          "415": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Unsupported Media Type"
-          },
-          "422": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Unprocessable Entity"
-          },
-          "500": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Internal Server Error"
-          }
-        },
-        "summary": "End a temporary (fallback_s) effect now: the previous one comes back.",
-        "tags": [
-          "virtuals"
-        ]
-      }
-    },
     "/api/v2/virtuals/{virtual_id}/force-color": {
       "post": {
         "operationId": "force_virtual_color",
@@ -59872,7 +59785,7 @@
     },
     "/api/v2/virtuals/{virtual_id}/highlight": {
       "delete": {
-        "operationId": "clear_highlight",
+        "operationId": "delete_highlight",
         "parameters": [
           {
             "in": "path",
@@ -59956,7 +59869,7 @@
         ]
       },
       "put": {
-        "operationId": "set_highlight",
+        "operationId": "replace_highlight",
         "parameters": [
           {
             "in": "path",
@@ -60216,6 +60129,93 @@
           }
         },
         "summary": "Get what deleting the virtual would take with it, and what it would change.",
+        "tags": [
+          "virtuals"
+        ]
+      }
+    },
+    "/api/v2/virtuals/{virtual_id}/restore-effect": {
+      "post": {
+        "description": "So do the virtuals that it paused to get their pixels, unless somebody\nchanged them meanwhile. 204 also when no temporary effect runs.",
+        "operationId": "restore_effect",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "virtual_id",
+            "required": true,
+            "schema": {
+              "pattern": "^vrt_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+              "type": "string",
+              "x-ledfx-enum-source": "virtuals"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "End a temporary (fallback_s) effect now: the previous one comes back.",
         "tags": [
           "virtuals"
         ]

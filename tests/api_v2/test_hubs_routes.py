@@ -135,7 +135,7 @@ def addresses(core: MagicMock) -> dict[str, object]:
 
 # ---- what is behind one ----
 async def behind(client: Client, hub: str) -> list[Json]:
-    response = await client.get(f"{hub}/behind")
+    response = await client.get(f"{hub}/available-devices")
     assert response.status == 200, await response.text()
     listed: list[Json] = await response.json()
     return listed
@@ -374,7 +374,7 @@ async def test_a_bridge_that_does_not_know_ledfx_lists_nothing(
     v2_client: Client, network: Network
 ) -> None:
     network.bridges[OLD].knows_login = False
-    response = await v2_client.get(f"{BRIDGE}/behind")
+    response = await v2_client.get(f"{BRIDGE}/available-devices")
     problem = await expect_problem(response, 409, "needs-pairing")
     assert "no longer accepts LedFx" in str(problem["detail"])
 
@@ -389,7 +389,7 @@ async def test_who_is_silent_lists_nothing(
     FakeOpenRGB("127.0.0.1", 1).install(monkeypatch, openrgb_discovery)
     network.bridges.clear()
     for hub, said in ((BRIDGE, "No answer from"), (SERVER, "No OpenRGB server")):
-        response = await v2_client.get(f"{hub}/behind")
+        response = await v2_client.get(f"{hub}/available-devices")
         problem = await expect_problem(response, 503, "unavailable")
         assert said in str(problem["detail"])
     assert '"Upstairs": No answer from' in caplog.text  # the log names the hub
@@ -402,12 +402,16 @@ async def test_a_hub_that_changes_while_it_is_asked_lists_nothing(
     core.virtuals.remove_device(KITCHEN)
     monkeypatch.setattr(behind_hubs, "areas_of", AsyncMock(return_value=[]))
     network.meanwhile[OLD] = lambda: give_only_device_another_bridge(core)
-    await expect_problem(await v2_client.get(f"{BRIDGE}/behind"), 409, "conflict")
+    await expect_problem(
+        await v2_client.get(f"{BRIDGE}/available-devices"), 409, "conflict"
+    )
     network.meanwhile[ELSEWHERE] = lambda: core.hubs.remove(
         "hub_br1dge0000", with_devices=True
     )
     network.bridges[ELSEWHERE] = network.bridges[OLD]
-    await expect_problem(await v2_client.get(f"{BRIDGE}/behind"), 404, "not-found")
+    await expect_problem(
+        await v2_client.get(f"{BRIDGE}/available-devices"), 404, "not-found"
+    )
 
 
 # ---- reading ----
@@ -592,7 +596,7 @@ async def test_a_hub_that_could_not_be_asked_is_offline_at_once(
     await core_of(v2_client).hubs.check_all()
     assert (await answer_of(v2_client))["online"] is True
     del network.bridges[OLD]
-    response = await v2_client.get(f"{BRIDGE}/behind")
+    response = await v2_client.get(f"{BRIDGE}/available-devices")
     problem = await expect_problem(response, 503, "unavailable")
     hub = await answer_of(v2_client)
     assert hub["online"] is False
@@ -606,7 +610,7 @@ async def test_a_hub_that_answers_again_is_online_at_once(
 
     async def after_a_failure() -> None:
         server.at = ("127.0.0.1", 1)
-        response = await v2_client.get(f"{SERVER}/behind")
+        response = await v2_client.get(f"{SERVER}/available-devices")
         await expect_problem(response, 503, "unavailable")
         assert (await answer_of(v2_client, SERVER))["online"] is False
         server.at = ("127.0.0.1", server_port)
@@ -629,7 +633,7 @@ async def test_the_found_list_tells_when_a_hub_comes_or_goes(
 
     def hear(event: Event) -> None:
         assert isinstance(event, ResourceChangedEvent)
-        if event.resource is Resource.FOUND:
+        if event.resource is Resource.FOUND_DEVICE:
             told.append(len(core.found.items()))
 
     core.events.add_listener(hear, Event.RESOURCE_CHANGED)
