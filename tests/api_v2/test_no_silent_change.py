@@ -319,7 +319,7 @@ CALLS: Mapping[str, Call] = {
         "/snapcast-servers/kitchen", {"client_name": "Lights"}
     ),
     "DELETE /snapcast-servers/{server_id}": Call("/snapcast-servers/kitchen"),
-    "PATCH /system": Call("/system", {"paused": True}),
+    "PATCH /system": Call("/system", {"lights_off": True}),
     "POST /venues": Call(
         "/venues", {"name": "New", "virtual_ids": [IDS.bird], "move": True}
     ),

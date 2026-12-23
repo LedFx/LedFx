@@ -127,7 +127,7 @@ export class LedFx {
 
 	/** Every light stands still, whether it is on or not. */
 	get paused(): boolean {
-		return this.system?.paused ?? false;
+		return this.system?.sending_paused ?? false;
 	}
 
 	connect(): () => void {

@@ -237,7 +237,7 @@
         "payload": {
           "$ref": "#/components/schemas/SubscribeDevicePreview"
         },
-        "summary": "Watch what a device is sent."
+        "summary": "Watch what a device is sent, or would be if the lights weren't off."
       },
       "SubscribeDmx": {
         "description": "What it heard last comes at once, and then all its universes again whenever\na value changes, at most as often as its setting update_fps says.",
@@ -272,7 +272,7 @@
         "summary": "Hear about once a second how fast a virtual is drawn."
       },
       "SubscribeVirtualPreview": {
-        "description": "The colours are those its lights get. The first frame comes at once: what\nthe virtual shows now, unless it has shown nothing since LedFx started. A\nlight that is not being drawn, as while LedFx is paused, sends no more.\nOnly the newest frame waits for a slow client. When the virtual is deleted\nthe frames stop; they go on if one with its id is made.",
+        "description": "The colours are those its lights get, or would get if the lights weren't off\n(lights_off of GET /system). The first frame comes at once: what the virtual\nshows now, unless it has shown nothing since LedFx started. A light that is\nnot being drawn, as while sending_paused is on, sends no more.\nOnly the newest frame waits for a slow client. When the virtual is deleted\nthe frames stop; they go on if one with its id is made.",
         "name": "subscribe_virtual_preview",
         "payload": {
           "$ref": "#/components/schemas/SubscribeVirtualPreview"
@@ -974,7 +974,7 @@
       },
       "SubscribeDevicePreview": {
         "additionalProperties": false,
-        "description": "Watch what a device is sent.\n\nAs for a virtual, with the frames of whichever virtuals stream to it, in\nthe rows of the device's own virtual. A device that no virtual uses has no\nfirst frame.",
+        "description": "Watch what a device is sent, or would be if the lights weren't off.\n\nAs for a virtual, with the frames of whichever virtuals stream to it, in\nthe rows of the device's own virtual. A device that no virtual uses has no\nfirst frame.",
         "properties": {
           "device_id": {
             "pattern": "^dev_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
@@ -1145,7 +1145,7 @@
       },
       "SubscribeVirtualPreview": {
         "additionalProperties": false,
-        "description": "Watch what a virtual shows.\n\nThe colours are those its lights get. The first frame comes at once: what\nthe virtual shows now, unless it has shown nothing since LedFx started. A\nlight that is not being drawn, as while LedFx is paused, sends no more.\nOnly the newest frame waits for a slow client. When the virtual is deleted\nthe frames stop; they go on if one with its id is made.",
+        "description": "Watch what a virtual shows.\n\nThe colours are those its lights get, or would get if the lights weren't off\n(lights_off of GET /system). The first frame comes at once: what the virtual\nshows now, unless it has shown nothing since LedFx started. A light that is\nnot being drawn, as while sending_paused is on, sends no more.\nOnly the newest frame waits for a slow client. When the virtual is deleted\nthe frames stop; they go on if one with its id is made.",
         "properties": {
           "fps": {
             "default": 30,
@@ -1271,7 +1271,7 @@
             "type": "number"
           },
           "sends_frames": {
-            "description": "False while it is drawn for its preview only: LedFx is paused, or preview_only is on",
+            "description": "False while it is drawn for its preview only: sending_paused of GET /system or preview_only is on",
             "title": "Sends Frames",
             "type": "boolean"
           },
@@ -1478,7 +1478,7 @@
           }
         ]
       },
-      "summary": "Watch what a device is sent.",
+      "summary": "Watch what a device is sent, or would be if the lights weren't off.",
       "tags": [
         {
           "name": "previews"

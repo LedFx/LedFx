@@ -279,8 +279,8 @@ LedFx itself:
 
 | Method and path | What it does |
 |---|---|
-| `GET /system` | The version and build, the Python version, the platform and whether LedFx runs as an app or in a container (for a report), the address, what this LedFx can do, why it is in safe mode, whether it is paused, what the silence scene is doing, and whether the silence let go of the lights (`lights_let_go`) |
-| `PATCH /system` | Pause every virtual, or let them go on: `{"paused": true}`. LedFx does not save it |
+| `GET /system` | The version and build, the Python version, the platform and whether LedFx runs as an app or in a container (for a report), the address, what this LedFx can do, why it is in safe mode, whether the lights are off (`lights_off`) or the sending to them is paused (`sending_paused`), what the silence scene is doing, and whether the silence let go of the lights (`lights_let_go`) |
+| `PATCH /system` | Turn the lights off or on: `{"lights_off": true}`. Pause the sending to them, or go on: `{"sending_paused": true}`. LedFx saves neither |
 | `GET /system/updates` | Whether there is a newer release. `status` is `turned_off` when the setting `check_for_updates` is off |
 | `GET /system/crash-report-example` | A crash report as LedFx would send it, for an error that did not happen, to show before you ask |
 | `POST /system/shutdown`, `/system/restart` | Stop or restart, at once or after `{"delay_s": 5}` |
@@ -709,7 +709,7 @@ Behaviour worth knowing:
   60 unless you say so), so it ends when the client is gone. Send it again to keep
   it on: the highlight stays. In v1 it lasts until it is turned off.
 - `PUT /devices/{device_id}/test-pattern` shows `parts` in place of what runs on
-  the device, also while LedFx is paused. `start` and `end` are inclusive and
+  the device, also while the lights are off or the sending is paused. `start` and `end` are inclusive and
   numbered as in a virtual's segments, a later part covers an earlier one, and
   the rest is black: an empty list is all black. A part past the last pixel is a
   422 at `body.parts.<n>.start` or `…end`. The global brightness applies, so at 0
@@ -920,7 +920,8 @@ frames. A page that shows a large light small asks for `max_pixels` near the siz
 of the picture: at 120 frames a second, every pixel of a 512x512 light is 94 MB a
 second for the network and the browser. A slow client gets only the newest frame.
 The first frame comes at once: what the light shows now. A light that is not
-being drawn, as while LedFx is paused, sends no more.
+being drawn, as while the sending is paused, sends no more. While the lights are
+off, the previews show what the effects are at.
 
 **Diagnostics** (`subscribe_virtual_diagnostics`) come about once a second while
 the virtual is drawn, for every effect. LedFx measures only while someone
@@ -972,7 +973,7 @@ The messages and their fields are in an AsyncAPI 3.1 document, at
 | `close` | - | End what the message with this id opened. | - |
 | `subscribe_audio_level` | - | Hear ten times a second how loud the sound is. | `audio_level` |
 | `subscribe_changes` | `resources` | Hear which resources change. | `changes` |
-| `subscribe_device_preview` | `max_pixels`, `fps`, `device_id` | Watch what a device is sent. | `PreviewFrame` |
+| `subscribe_device_preview` | `max_pixels`, `fps`, `device_id` | Watch what a device is sent, or would be if the lights weren't off. | `PreviewFrame` |
 | `subscribe_dmx` | `integration_id` | Follow the DMX that a DMX input hears. | `dmx` |
 | `subscribe_log` | - | Hear what LedFx logs, from the level info up. | `log` |
 | `subscribe_spectrum` | `fps` | Hear how loud each band of the sound is. | `spectrum_bands`, `SpectrumFrame` |

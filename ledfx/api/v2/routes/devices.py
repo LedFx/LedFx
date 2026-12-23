@@ -175,7 +175,8 @@ async def show_test_pattern(
     """Light pixels of a device, in place of what runs on it.
 
     To find out where they are. They are numbered as in a virtual's segments,
-    and the global brightness applies. It also shows while LedFx is paused.
+    and the global brightness applies. It also shows while the lights are off, or
+    the sending to them is paused.
 
     It ends by itself after duration_s seconds, and what runs on the device
     shows again. Send the request again before then to go on, with the same

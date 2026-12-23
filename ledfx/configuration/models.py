@@ -1316,7 +1316,7 @@ class LedFxConfig(HoldsSecrets):
         InForms(
             title="Dark when a light stops",
             help="The LEDs of a light that stops go black, also on a device that other "
-            "lights still use. Pausing LedFx turns all lights black, too.",
+            "lights still use. Pausing the sending turns all lights black, too.",
             advanced=True,
         ),
     ] = False

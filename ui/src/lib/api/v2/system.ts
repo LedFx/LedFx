@@ -1,4 +1,4 @@
-// LedFx itself: what it is, whether it is paused, and what became of an update.
+// LedFx itself: what it is, whether it sends to the lights, and what became of an update.
 import type { components } from '../generated/v2';
 import { answer, v2 } from '../http';
 
@@ -14,9 +14,9 @@ export const getCrashReportExample = (): Promise<components['schemas']['CrashRep
 
 export const getSystem = (): Promise<System> => answer(v2.GET('/api/v2/system'));
 
-/** Every light stands still, or all go on. */
-export async function setPaused(paused: boolean): Promise<void> {
-	await answer(v2.PATCH('/api/v2/system', { body: { paused } }));
+/** LedFx sends nothing to the lights, or goes on. */
+export async function setPaused(sending_paused: boolean): Promise<void> {
+	await answer(v2.PATCH('/api/v2/system', { body: { sending_paused } }));
 }
 
 export async function restart(): Promise<void> {

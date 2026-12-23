@@ -177,8 +177,8 @@ class VirtualDiagnostics(ServerMessage):
         " its devices"
     )
     sends_frames: bool = Field(
-        description="False while it is drawn for its preview only: LedFx is paused,"
-        " or preview_only is on"
+        description="False while it is drawn for its preview only: sending_paused"
+        " of GET /system or preview_only is on"
     )
     render_ms_average: float = Field(
         description="What its effect took for a frame, with its blur and mirror"

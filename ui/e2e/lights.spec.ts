@@ -80,14 +80,14 @@ test('a preview that is opened while LedFx is paused has the picture that the li
 	page,
 	request
 }) => {
-	await request.patch('/api/v2/system', { data: { paused: true } });
+	await request.patch('/api/v2/system', { data: { sending_paused: true } });
 	try {
 		await page.goto(`/#/lights/${SHELF}`);
 		const picture = page.getByTestId('preview');
 		await expect(picture).toBeVisible();
 		await expect.poll(() => isLit(picture)).toBe(true);
 	} finally {
-		await request.patch('/api/v2/system', { data: { paused: false } });
+		await request.patch('/api/v2/system', { data: { sending_paused: false } });
 	}
 	await expect.poll(() => isLit(page.getByLabel('Live preview of Shelf strip'))).toBe(true);
 	await expect(page.getByTestId('preview').locator('..').locator('..')).not.toContainText('paused');
@@ -260,17 +260,17 @@ test('says when silence has changed the lights', async ({ page, request }) => {
 
 	// A change of anything about LedFx makes the page read it again, as silence does.
 	letGo = true;
-	await request.patch('/api/v2/system', { data: { paused: true } });
+	await request.patch('/api/v2/system', { data: { sending_paused: true } });
 	await expect(line).toBeVisible();
 	letGo = false;
-	await request.patch('/api/v2/system', { data: { paused: false } });
+	await request.patch('/api/v2/system', { data: { sending_paused: false } });
 	await expect(line).toBeHidden();
 
 	state = 'silence_active';
-	await request.patch('/api/v2/system', { data: { paused: true } });
+	await request.patch('/api/v2/system', { data: { sending_paused: true } });
 	await expect(page.getByText('The music has stopped. When it is back')).toBeVisible();
 	state = 'normal';
-	await request.patch('/api/v2/system', { data: { paused: false } });
+	await request.patch('/api/v2/system', { data: { sending_paused: false } });
 	await expect(page.getByText('The music has stopped')).toBeHidden();
 	await page.unrouteAll({ behavior: 'wait' });
 });

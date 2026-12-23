@@ -46,7 +46,7 @@ test('a button that goes grey for a while keeps the focus', async ({ page, reque
 	await expect.poll(() => asked).toBe(2);
 	answer();
 	await expect(pause).toBeFocused();
-	expect((await read(request, '/api/v2/system')).paused).toBe(false);
+	expect((await read(request, '/api/v2/system')).sending_paused).toBe(false);
 });
 
 test('one press leads from an effect to its settings', async ({ page }) => {

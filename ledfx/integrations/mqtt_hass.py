@@ -73,6 +73,13 @@ ANSWER_DELAY_MAX_SECONDS = 10
 # that tries to reach the broker.
 CLEAN_UP_WAIT = PUBLISH_CONNECT_TIMEOUT
 
+# The names of the switches, by the id that Home Assistant knows. Each takes ON or
+# OFF. The second is LedFx's pause, "Play / Pause" before 3.0.0.
+SWITCHES: Mapping[str, str] = {
+    "ledfxlights": "Lights",
+    "ledfxplay": "Send to the lights",
+}
+
 # The first choice while a light offers the presets of an effect.
 _BACK = "back"
 
@@ -527,6 +534,8 @@ class MQTT_HASS(Integration):
                 self._keep_light_up_to_date(client, event.id)
             elif event.resource == Resource.EFFECT_DEFINITION:
                 self._offer_effects_again(client)
+            elif event.resource == Resource.SYSTEM:
+                self._publish_lights_switch(client)
 
         self._listeners.append(
             self._ledfx.events.add_listener(resource_changed, Event.RESOURCE_CHANGED)
@@ -685,18 +694,33 @@ class MQTT_HASS(Integration):
             ),
         )
 
-        # SWITCH
+        # SWITCHES
+        self._subscribe(client, f"{self.config.topic}/switch/ledfxlights/set")
+        client.publish(
+            f"{self.config.topic}/switch/ledfxlights/config",
+            json.dumps(
+                {
+                    "~": f"{self.config.topic}/switch/ledfxlights",
+                    "name": SWITCHES["ledfxlights"],
+                    "unique_id": "ledfxlights",
+                    "cmd_t": "~/set",
+                    "stat_t": "~/state",
+                    "icon": "mdi:lightbulb-group",
+                    "device": hass_device,
+                }
+            ),
+        )
         self._subscribe(client, f"{self.config.topic}/switch/ledfxplay/set")
         client.publish(
             f"{self.config.topic}/switch/ledfxplay/config",
             json.dumps(
                 {
                     "~": f"{self.config.topic}/switch/ledfxplay",
-                    "name": "Play / Pause",
+                    "name": SWITCHES["ledfxplay"],
                     "unique_id": "ledfxplay",
                     "cmd_t": "~/set",
                     "stat_t": "~/state",
-                    "icon": "mdi:play-pause",
+                    "icon": "mdi:broadcast",
                     "device": hass_device,
                 }
             ),
@@ -838,6 +862,7 @@ class MQTT_HASS(Integration):
             "switch/ledfxplay/state",
             "OFF" if self._ledfx.virtuals.paused else "ON",
         )
+        self._publish_lights_switch(client)
         # HA's MQTT select reads "None" as no option, for no device set or
         # one that is not an input now.
         device_name = AudioInputSource.input_devices().get(
@@ -860,6 +885,13 @@ class MQTT_HASS(Integration):
         for virtual in self._ledfx.virtuals.values():
             self.publish_virtual_config(virtual.id, client)
             self.publish_light_state(virtual.id, client)
+
+    def _publish_lights_switch(self, client: mqtt.Client) -> None:
+        self._publish_state(
+            client,
+            "switch/ledfxlights/state",
+            "OFF" if self._ledfx.devices.lights_off else "ON",
+        )
 
     @contextmanager
     def _refusals(self, what: str) -> Iterator[None]:
@@ -915,13 +947,22 @@ class MQTT_HASS(Integration):
             return
         virtualid = VirtualIdStr(segs[2])
 
+        if virtualid in SWITCHES and payload not in ("ON", "OFF"):
+            _LOGGER.warning(
+                'The switch "%s" takes ON or OFF, not %.200s',
+                SWITCHES[virtualid],
+                payload,
+            )
+            return
+
+        if virtualid == "ledfxlights":
+            self._ledfx.devices.set_lights_off(payload == "OFF")
+            # Also when nothing changed: Home Assistant waits for the state.
+            self._publish_lights_switch(client)
+            return
+
         # React to Global-PlayPause
         if virtualid == "ledfxplay":
-            if payload not in ("ON", "OFF"):
-                _LOGGER.warning(
-                    "The Play / Pause switch takes ON or OFF, not %.200s", payload
-                )
-                return
             pause = payload == "OFF"
             if self._ledfx.virtuals.paused != pause:
                 self._ledfx.virtuals.set_paused(pause)
@@ -1115,6 +1156,7 @@ class MQTT_HASS(Integration):
             "select/ledfxtransitiontype",
             "number/ledfxtransitiontime",
             "sensor/ledfxpixelsensor",
+            "switch/ledfxlights",
             "switch/ledfxplay",
         ):
             removals.append(Message(f"{self.config.topic}/{entity}/config", "{}"))

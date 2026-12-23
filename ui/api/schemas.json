@@ -16263,7 +16263,7 @@
         },
         "flush_on_deactivate": {
           "title": "Dark when a light stops",
-          "description": "The LEDs of a light that stops go black, also on a device that other lights still use. Pausing LedFx turns all lights black, too.",
+          "description": "The LEDs of a light that stops go black, also on a device that other lights still use. Pausing the sending turns all lights black, too.",
           "type": "boolean",
           "default": false
         },
