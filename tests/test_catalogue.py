@@ -7,6 +7,7 @@ in the environment that has every plugin.
 import copy
 import json
 import re
+from collections import Counter
 from collections.abc import Callable, Iterator, Mapping
 from pathlib import Path
 
@@ -139,10 +140,14 @@ def test_a_language_fits_the_english(language: str) -> None:
 @pytest.mark.parametrize("language", TRANSLATIONS.languages)
 def test_no_key_is_there_twice(language: str) -> None:
     """As after a merge by lines. JSON would take the last one."""
+
+    def checked(pairs: list[tuple[str, object]]) -> dict[str, object]:
+        once = dict(pairs)
+        assert len(once) == len(pairs), Counter(key for key, _ in pairs).most_common(1)
+        return once
+
     text = (FOLDER / f"{language}.json").read_text("utf-8")
-    keys = re.findall(r'^\t"([^"]+)":', text, re.MULTILINE)
-    assert len(keys) > 1
-    assert len(keys) == len(set(keys))
+    assert json.loads(text, object_pairs_hook=checked)
 
 
 def test_translators_find_the_same_languages() -> None:

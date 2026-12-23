@@ -60,5 +60,8 @@ forms that the language has:
 ```
 
 When an English text changes, the tool takes its translations out, and they show in English
-until somebody translates them again. `tests/test_catalogue.py` holds that each language has
-only keys that LedFx has, the same values as the English, and plural forms that exist in it.
+until somebody translates them again. It can't know that of a translation which was made
+from the old text on another branch and is merged later: look at those by hand.
+
+`tests/test_catalogue.py` holds that each language has only keys that LedFx has, the same
+values as the English, and plural forms that exist in it.
