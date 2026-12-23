@@ -12,11 +12,14 @@ class _Frames:
         self.keeper = PaceKeeper(pace)
         self.now = 100.0
 
-    def draw(self, seconds: float, *taken: float) -> Pace:
-        """Frames for so many seconds, that take these times in turn."""
+    def draw(self, seconds: float, *taken: float, worked: float | None = None) -> Pace:
+        """Frames for so many seconds, that take these times in turn. All of it is
+        their own work, unless worked says how much is."""
         for index in range(round(seconds * 60)):
             self.now += 1 / 60
-            self.keeper.drew(taken[index % len(taken)], BUDGET, self.now)
+            took = taken[index % len(taken)]
+            own = took if worked is None else worked
+            self.keeper.drew(took, own, BUDGET, self.now)
         return self.keeper.pace
 
 
@@ -45,6 +48,18 @@ def test_at_half_the_rate_a_frame_may_take_twice_as_long() -> None:
     assert not frames.keeper.too_slow
 
 
+def test_on_a_busy_computer_it_is_slowed_but_not_too_slow() -> None:
+    """Too slow ends the work on a draft's light, and the draft can't help it."""
+    frames = _Frames()
+    assert frames.draw(30, 9 * BUDGET, worked=0.5 * BUDGET) is Pace.HALF_RATE
+    assert not frames.keeper.too_slow
+    # At half the rate, there is the time of two frames for each.
+    frames.draw(1, 9 * BUDGET, worked=1.9 * BUDGET)
+    assert not frames.keeper.too_slow
+    frames.draw(1, 9 * BUDGET, worked=2.1 * BUDGET)
+    assert frames.keeper.too_slow
+
+
 def test_a_stall_now_and_then_does_not_count() -> None:
     assert _Frames().draw(60, *[0.5 * BUDGET] * 9, 100 * BUDGET) is Pace.FULL
 
@@ -54,7 +69,7 @@ def test_a_few_very_slow_frames_are_enough() -> None:
     keeper = PaceKeeper()
     for index in range(3):
         assert keeper.pace is Pace.FULL
-        keeper.drew(0.6, BUDGET, index * 0.6)
+        keeper.drew(0.6, 0.6, BUDGET, index * 0.6)
     assert keeper.pace is Pace.HALF_SIZE
 
 

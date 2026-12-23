@@ -5,6 +5,7 @@ that fails gives way to the one before in the same frame.
 """
 
 import logging
+import time
 import timeit
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, replace
@@ -271,12 +272,12 @@ class BuiltEffect(AudioReactiveEffect):
             self._skipped_last = True
             return
         self._skipped_last = False
-        began = timeit.default_timer()
+        began, worked_before = timeit.default_timer(), time.thread_time()
         self._put(self._next_frame(grid_of(virtual)), _quarter_turns(virtual))
         self._ask_for_pictures()
         self._undrawn_s = 0.0
-        ended = timeit.default_timer()
-        self._pace.drew(ended - began, budget_of(virtual), ended)
+        ended, worked = timeit.default_timer(), time.thread_time() - worked_before
+        self._pace.drew(ended - began, worked, budget_of(virtual), ended)
 
     def _next_frame(self, grid: Grid) -> Floats:
         """The frame of the first way to go on that works, or a dark one."""

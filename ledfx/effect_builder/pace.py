@@ -37,6 +37,7 @@ class PaceKeeper:
         # Not even the slowest pace is enough.
         self.too_slow = False
         self._taken: list[float] = []
+        self._worked = 0.0
         self._stretch_began: float | None = None
         # Since when there was time enough, and room for the better pace.
         self._fits_since: float | None = None
@@ -44,28 +45,34 @@ class PaceKeeper:
         self._tried_at: float | None = None
         self._failed_tries = 0
 
-    def drew(self, taken: float, budget: float, now: float) -> None:
-        """A frame took so many seconds, of the budget that it has."""
+    def drew(self, taken: float, worked: float, budget: float, now: float) -> None:
+        """A frame took so many seconds, of the budget that it has. worked is how
+        long its own thread worked: on a busy computer taken is longer."""
         if self._stretch_began is None:
             self._stretch_began = now
         self._taken.append(taken)
+        self._worked += worked
         if now - self._stretch_began < _STRETCH_S or len(self._taken) < _FEWEST_FRAMES:
             return
-        usual = median(self._taken)
+        usual, usually_worked = median(self._taken), self._worked / len(self._taken)
         self._taken = []
+        self._worked = 0.0
         self._stretch_began = now
         if self._tried_at is not None and now - self._tried_at >= _HOLDS_AFTER_S:
             self._tried_at = None
             self._failed_tries = 0
         # At half the rate, there is the time of two frames for each.
-        self._judge(usual, budget * 2 if self.pace is Pace.HALF_RATE else budget)
+        time_for_each = budget * 2 if self.pace is Pace.HALF_RATE else budget
+        self._judge(usual, usually_worked, time_for_each)
         if self.pace is not Pace.FULL and self._is_time_for_a_try(usual, budget, now):
             self._go_to(Pace(self.pace - 1))
             self._tried_at = now
 
-    def _judge(self, usual: float, budget: float) -> None:
+    def _judge(self, usual: float, usually_worked: float, budget: float) -> None:
         within = usual <= budget
-        self.too_slow = not within and self.pace is Pace.HALF_RATE
+        # A draft loses its light then, which it mustn't for what others do.
+        is_to_blame = usually_worked > budget
+        self.too_slow = not within and is_to_blame and self.pace is Pace.HALF_RATE
         if not within and self.pace is not Pace.HALF_RATE:
             self._go_to(Pace(self.pace + 1))
             if self._tried_at is not None:
