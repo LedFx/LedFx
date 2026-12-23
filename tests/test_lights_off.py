@@ -11,7 +11,7 @@ import pytest
 from numpy.typing import NDArray
 
 from ledfx import keep_sending
-from ledfx.configuration.fields import DeviceIdStr
+from ledfx.configuration.fields import DeviceId
 from ledfx.configuration.models import (
     PatternPart,
     SilenceSceneConfig,
@@ -48,7 +48,7 @@ from tests.test_utilities.virtuals_core import add_venue, add_virtual, cfg
 
 __all__ = ["lamps", "ledfx", "quick"]  # the fixtures
 
-LAMP = DeviceIdStr("lamp")
+LAMP = DeviceId("lamp")
 
 
 def draw(ledfx: MagicMock, virtual_id: str = STRIP, value: float = 200.0) -> None:
@@ -218,7 +218,7 @@ async def test_a_test_pattern_shows_and_the_light_is_black_after_it(
     ledfx.devices.set_lights_off(True)
     parts = [PatternPart(0, 1, "#ffffff")]
     for device_id in ("lamp", "unused"):
-        await ledfx.devices.show_pattern(DeviceIdStr(device_id), parts, 60)
+        await ledfx.devices.show_pattern(DeviceId(device_id), parts, 60)
     for shown in (lamp, unused):
         shown.device.repeat_frame()
         assert shown.frames[-1][0].all()

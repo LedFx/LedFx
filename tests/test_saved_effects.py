@@ -12,7 +12,7 @@ from aiohttp.test_utils import TestClient, TestServer
 from ledfx import saved_effects
 from ledfx.api.config import ConfigEndpoint
 from ledfx.api.virtual_effects import EffectsEndpoint
-from ledfx.configuration.fields import VirtualIdStr
+from ledfx.configuration.fields import VirtualId
 from ledfx.configuration.models import (
     EffectDefinition,
     EffectEntry,
@@ -38,8 +38,8 @@ from tests.test_utilities.virtuals_core import (
 from tests.v1_golden.harness import build_app
 
 Json = dict[str, object]
-STRIP = VirtualIdStr("dj bird")
-MATRIX = VirtualIdStr("matrix")
+STRIP = VirtualId("dj bird")
+MATRIX = VirtualId("matrix")
 
 
 @pytest.fixture
@@ -174,7 +174,7 @@ def test_a_change_shows_on_every_light_at_once(core: MagicMock) -> None:
     effect_id = _save(core)
     lights = [core.virtuals.get_or_raise(virtual_id) for virtual_id in (STRIP, MATRIX)]
     for light in lights:
-        core.virtuals.set_effect(VirtualIdStr(light.id), effect_id, cfg({}))
+        core.virtuals.set_effect(VirtualId(light.id), effect_id, cfg({}))
     effects = [_effect(light) for light in lights]
     core.saved_effects.update(effect_id, description=_solid("#00ff00"))
     assert [_color(light) for light in lights] == [[0, 255, 0]] * 2

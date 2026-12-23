@@ -13,7 +13,7 @@ import numpy as np
 import pytest
 from numpy.typing import NDArray
 
-from ledfx.configuration.fields import VirtualIdStr
+from ledfx.configuration.fields import VirtualId
 from ledfx.effects import Effect, EffectRegistry
 from ledfx.effects.audio import AudioReactiveEffect
 from ledfx.effects.flame2d import Flame2d
@@ -96,7 +96,7 @@ def music() -> list[NDArray[np.float32]]:
 
 def started(ledfx: MagicMock, effect_type: str, **settings: object) -> Effect:
     """The effect on a matrix of 8 by 8."""
-    matrix = VirtualIdStr("matrix")
+    matrix = VirtualId("matrix")
     virtual = ledfx.virtuals.get_or_raise(matrix)
     virtual.replace_config(virtual.config.model_copy(update={"rows": 8}))
     ledfx.virtuals.set_effect(matrix, effect_type, cfg(settings))

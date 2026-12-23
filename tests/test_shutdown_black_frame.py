@@ -15,7 +15,7 @@ import numpy as np
 import pytest
 from numpy.typing import NDArray
 
-from ledfx.configuration.fields import DeviceIdStr, VirtualIdStr
+from ledfx.configuration.fields import DeviceId, VirtualId
 from ledfx.configuration.models import PatternPart
 from ledfx.devices import Device, DeviceManager
 from ledfx.effect_builder.effect import BuiltEffect
@@ -331,7 +331,7 @@ async def test_the_last_frame_is_black_during_a_test_pattern(
     if a_light_runs_there:
         red_strip(core).flush(np.full((10, 3), 255.0))
     white = PatternPart(0, 9, "#ffffff")
-    await core.devices.show_pattern(DeviceIdStr("strip"), [white], 60)
+    await core.devices.show_pattern(DeviceId("strip"), [white], 60)
     await asyncio.sleep(0.05)
     assert frames and frames[-1].all()
     frames.clear()
@@ -387,7 +387,7 @@ async def test_shutdown_ends_a_temporary_effect_then_sends_black(
     virtual = red_strip(core)
     assert virtual.entry is not None
     stored = virtual.entry.model_dump()
-    core.virtuals.set_effect(VirtualIdStr("strip"), "rainbow", cfg({}), fallback=30.0)
+    core.virtuals.set_effect(VirtualId("strip"), "rainbow", cfg({}), fallback=30.0)
     core.loop = asyncio.get_running_loop()
 
     core.events.fire_event(LedFxShutdownEvent())
@@ -434,7 +434,7 @@ async def test_a_temporary_effect_that_hangs_does_not_hold_up_the_stop(
         )
         lights[name] = virtual, sent
     for name in ("other", "strip"):
-        core.virtuals.set_effect(VirtualIdStr(name), "rainbow", cfg({}), fallback=30.0)
+        core.virtuals.set_effect(VirtualId(name), "rainbow", cfg({}), fallback=30.0)
     assert await asyncio.to_thread(began.wait, 5)
 
     asked_at = time.perf_counter()
@@ -465,8 +465,8 @@ async def test_nothing_is_drawn_again_once_ledfx_stops(
     add_virtual(core, "red", "red", [["strip", 0, 9, False]], effect=red)
     add_virtual(core, "other", "other", [["strip", 0, 9, False]])
     for name in ("other", "red"):
-        core.virtuals.set_effect(VirtualIdStr(name), "rainbow", cfg({}), fallback=30.0)
-    core.virtuals.set_active(VirtualIdStr("other"), True)
+        core.virtuals.set_effect(VirtualId(name), "rainbow", cfg({}), fallback=30.0)
+    core.virtuals.set_active(VirtualId("other"), True)
     draw_from_now_on = MagicMock()
     monkeypatch.setattr(core.drawing, "add", draw_from_now_on)
 
@@ -490,7 +490,7 @@ async def test_no_effect_starts_once_the_stop_has_begun(
         add_virtual(core, "late", "late", [["strip", 0, 9, False]])
         for name in ("strip", "late"):
             try:
-                core.virtuals.set_effect(VirtualIdStr(name), "rainbow", cfg({}))
+                core.virtuals.set_effect(VirtualId(name), "rainbow", cfg({}))
             except EffectRejected:
                 refused.append(name)
 

@@ -12,7 +12,7 @@ import numpy as np
 import pytest
 from typing_extensions import override
 
-from ledfx.configuration.fields import VirtualIdStr
+from ledfx.configuration.fields import VirtualId
 from ledfx.configuration.models import OneshotParams
 from ledfx.devices import Device
 from ledfx.effects.oneshots import oneshot
@@ -93,7 +93,7 @@ async def renew(client: Client, flash_id: str, hold_ms: float) -> FlashJson:
 
 def shown(client: Client, virtual_id: str = IDS.bird) -> list[float]:
     """The colour that a light sends for a black frame of its effect."""
-    virtual = core_of(client).virtuals.get_or_raise(VirtualIdStr(virtual_id))
+    virtual = core_of(client).virtuals.get_or_raise(VirtualId(virtual_id))
     sent: list[SegmentPixels] = []
 
     def send(_device: Device, data: list[SegmentPixels]) -> None:
@@ -264,7 +264,7 @@ async def test_ending_all_flashes(client: Client) -> None:
     held = await flash(client, color="red", hold_ms=5000)
     # One of v1 too.
     white = OneshotParams(hold_ms=5000)
-    core_of(client).virtuals.oneshot(VirtualIdStr(IDS.matrix), white)
+    core_of(client).virtuals.oneshot(VirtualId(IDS.matrix), white)
     await flash(client, color="blue", hold_ms=5000, virtual_ids=[IDS.matrix])
     for _twice in range(2):
         assert (await client.delete(PATH)).status == 204
@@ -275,7 +275,7 @@ async def test_ending_all_flashes(client: Client) -> None:
 
 async def test_v1_ends_a_flash_on_one_light_only(client: Client, clock: Clock) -> None:
     held = await flash(client, color="red", hold_ms=60_000)
-    core_of(client).virtuals.clear_oneshots(VirtualIdStr(IDS.bird))
+    core_of(client).virtuals.clear_oneshots(VirtualId(IDS.bird))
     # Another flash meanwhile doesn't make LedFx forget this one.
     await flash(client, hold_ms=0, virtual_ids=[IDS.bird])
     before = datetime.now(UTC)
@@ -380,7 +380,7 @@ async def test_a_light_that_stops_under_a_flash_goes_black(
     """It sends nothing after that frame, so it would stay in the colour."""
     held = await flash(client, color="red", hold_ms=5000)
     assert shown(client) == RED
-    bird = core_of(client).virtuals.get_or_raise(VirtualIdStr(IDS.bird))
+    bird = core_of(client).virtuals.get_or_raise(VirtualId(IDS.bird))
     sent: list[list[float]] = []
 
     def send(_device: Device, data: list[SegmentPixels]) -> None:
@@ -413,7 +413,7 @@ async def test_a_forced_colour_goes_below_a_flash(client: Client) -> None:
 async def test_ending_all_flashes_misses_none_that_a_frame_drops_meanwhile(
     client: Client,
 ) -> None:
-    bird = core_of(client).virtuals.get_or_raise(VirtualIdStr(IDS.bird))
+    bird = core_of(client).virtuals.get_or_raise(VirtualId(IDS.bird))
 
     class DroppedAtOnce(oneshot.Flash):
         """As when the drawing thread sees at once that it has ended."""
@@ -473,7 +473,7 @@ async def test_flashes_that_ended_are_forgotten(client: Client, clock: Clock) ->
     await flash(client, hold_ms=100)
     core = core_of(client)
     assert len(core.flashes._running) == 1
-    virtual: Virtual = core.virtuals.get_or_raise(VirtualIdStr(IDS.bird))
+    virtual: Virtual = core.virtuals.get_or_raise(VirtualId(IDS.bird))
     assert len(virtual.oneshots) == 1
 
 

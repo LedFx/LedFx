@@ -9,7 +9,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from ledfx.configuration.fields import VirtualIdStr
+from ledfx.configuration.fields import VirtualId
 from ledfx.configuration.migrations import CURRENT_SCHEMA_VERSION
 from ledfx.configuration.models import Scene, SceneVirtual
 from ledfx.configuration.store import QUARANTINE_FILE_NAME, ConfigStore
@@ -25,7 +25,7 @@ from tests.test_utilities.virtuals_core import running_core
 
 EMPTY = "linear-gradient(90deg,)"
 RED_TO_BLUE = "linear-gradient(90deg, #ff0000 0%, #0000ff 100%)"
-STRIP = VirtualIdStr("dj bird")
+STRIP = VirtualId("dj bird")
 
 
 @pytest.fixture

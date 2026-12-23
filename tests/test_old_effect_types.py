@@ -19,7 +19,7 @@ from ledfx.api.scenes import ScenesEndpoint
 from ledfx.api.virtual_effects import EffectsEndpoint as VirtualEffectsEndpoint
 from ledfx.api.virtual_effects_delete import EffectsEndpoint as EffectDeleteEndpoint
 from ledfx.api.virtual_presets import VirtualPresetsEndpoint
-from ledfx.configuration.fields import VirtualIdStr
+from ledfx.configuration.fields import VirtualId
 from ledfx.configuration.models import Preset, Scene
 from ledfx.effects import Effect
 from ledfx.events import EffectSetEvent, Event
@@ -34,7 +34,7 @@ from tests.test_utilities.virtuals_core import running_core
 from tests.test_websocket_subscribe import make_connection
 from tests.v1_golden.harness import build_app
 
-BIRD = VirtualIdStr("dj bird")
+BIRD = VirtualId("dj bird")
 EFFECTS = "/api/virtuals/dj%20bird/effects"
 PRESETS = "/api/effects/singleColor/presets"
 

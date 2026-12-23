@@ -23,7 +23,7 @@ from ledfx.api.v2.core.live import (
 )
 from ledfx.api.v2.core.registry import build_standalone_asyncapi
 from ledfx.api.v2.models.live import ClientMessage, Ok
-from ledfx.configuration.fields import VirtualIdStr
+from ledfx.configuration.fields import VirtualId
 from ledfx.configuration.jsonshape import as_dict, as_list
 from ledfx.configuration.models import IntegrationEntry
 from ledfx.devices.wled import WLEDDevice
@@ -73,7 +73,7 @@ class Case:
 
 
 def a_virtual_changes(core: MagicMock) -> None:
-    core.events.fire_event(ResourceChangedEvent(Resource.VIRTUAL, VirtualIdStr("a")))
+    core.events.fire_event(ResourceChangedEvent(Resource.VIRTUAL, VirtualId("a")))
 
 
 def a_virtual_is_drawn(core: MagicMock) -> None:

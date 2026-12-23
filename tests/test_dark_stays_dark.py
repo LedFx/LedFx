@@ -12,7 +12,7 @@ import pytest
 from numpy.typing import NDArray
 
 from ledfx import keep_sending
-from ledfx.configuration.fields import VirtualIdStr
+from ledfx.configuration.fields import VirtualId
 from ledfx.configuration.models import SilenceSceneConfig
 from ledfx.derived_changes import DerivedChanges
 from ledfx.devices import Device
@@ -238,7 +238,7 @@ async def test_a_light_that_was_off_is_left_alone(
     controller.stop_monitoring()
 
 
-def effect_on(ledfx: MagicMock, virtual_id: VirtualIdStr) -> str | None:
+def effect_on(ledfx: MagicMock, virtual_id: VirtualId) -> str | None:
     effect = ledfx.virtuals.get_or_raise(virtual_id).active_effect
     return effect.type if isinstance(effect, Effect) else None
 

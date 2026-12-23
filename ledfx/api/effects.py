@@ -10,7 +10,7 @@ from ledfx.api import RestEndpoint
 from ledfx.api.v1_compat import v1_color
 from ledfx.api.virtual_effects import process_fallback
 from ledfx.color import resolve_gradient
-from ledfx.configuration.fields import VirtualIdStr
+from ledfx.configuration.fields import VirtualId
 from ledfx.configuration.models import ApplyConfigResult, GlobalEffectUpdate
 from ledfx.errors import Invalid, ensure_writable
 from ledfx.old_effect_types import current_effect_type
@@ -164,7 +164,7 @@ class EffectsEndpoint(RestEndpoint):
                 )
             # v1-compat: v1 ignores ids it does not know; the manager raises NotFound.
             virtuals_filter = [
-                VirtualIdStr(str(v))
+                VirtualId(str(v))
                 for v in vlist
                 if self._ledfx.virtuals.get(str(v)) is not None
             ]
@@ -247,9 +247,7 @@ class EffectsEndpoint(RestEndpoint):
             ensure_writable(self._ledfx)
             # v1-compat: unknown ids are skipped and counted, not refused.
             ids = (
-                list(virtuals)
-                if vlist is None
-                else [VirtualIdStr(str(v)) for v in vlist]
+                list(virtuals) if vlist is None else [VirtualId(str(v)) for v in vlist]
             )
             known = [v for v in ids if virtuals.get(v) is not None]
             skipped = len(ids) - len(known)

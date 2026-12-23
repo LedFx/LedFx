@@ -14,7 +14,7 @@ import pytest
 from PIL import Image
 
 from ledfx import drafts
-from ledfx.configuration.fields import VirtualIdStr
+from ledfx.configuration.fields import VirtualId
 from ledfx.configuration.models import replace_model
 from ledfx.drafts import MAX_DRAFTS, Draft, DraftChanges, DraftSound, LightLost
 from ledfx.effect_builder.description import Description, read_description
@@ -43,9 +43,9 @@ from tests.test_utilities.virtuals_core import (
     running_core,
 )
 
-BIRD = VirtualIdStr("dj bird")
-EMPTY = VirtualIdStr("empty")
-MATRIX = VirtualIdStr("matrix")
+BIRD = VirtualId("dj bird")
+EMPTY = VirtualId("empty")
+MATRIX = VirtualId("matrix")
 RED = [255.0, 0.0, 0.0]
 BLACK = [0.0, 0.0, 0.0]
 GREEN = [0.0, 255.0, 0.0]
@@ -87,7 +87,7 @@ def _solid(color: str) -> Description:
 async def _start(
     core: MagicMock,
     color: str = "#ff0000",
-    virtual_id: VirtualIdStr | None = BIRD,
+    virtual_id: VirtualId | None = BIRD,
     effect_id: str | None = None,
 ) -> Draft:
     return await core.drafts.create(
@@ -95,7 +95,7 @@ async def _start(
     )
 
 
-def _light(core: MagicMock, virtual_id: VirtualIdStr = BIRD) -> Virtual:
+def _light(core: MagicMock, virtual_id: VirtualId = BIRD) -> Virtual:
     return core.virtuals.get_or_raise(virtual_id)
 
 
@@ -790,12 +790,12 @@ async def test_a_definition_and_a_light_in_one_request(
 
 @pytest.mark.parametrize(
     ("virtual_id", "error"),
-    [(MATRIX, Invalid), (EMPTY, Conflict), (VirtualIdStr("nowhere"), NotFound)],
+    [(MATRIX, Invalid), (EMPTY, Conflict), (VirtualId("nowhere"), NotFound)],
 )
 async def test_nothing_of_a_refused_request_is_taken(
     core: MagicMock,
     monkeypatch: pytest.MonkeyPatch,
-    virtual_id: VirtualIdStr,
+    virtual_id: VirtualId,
     error: type[Exception],
 ) -> None:
     """The definition is fine where the draft is, but not where it is to go."""
@@ -1334,7 +1334,7 @@ async def test_a_draft_can_lose_its_name(core: MagicMock) -> None:
 async def test_a_light_of_gaps_only_can_not_show_a_draft(core: MagicMock) -> None:
     add_virtual(core, "gaps", "Gaps", [["gap", 0, 9, False]])
     with pytest.raises(Conflict, match="no lamps to light"):
-        await _start(core, virtual_id=VirtualIdStr("gaps"))
+        await _start(core, virtual_id=VirtualId("gaps"))
 
 
 async def test_a_light_whose_device_is_missing_leaves_it_where_it_is(
@@ -1343,21 +1343,21 @@ async def test_a_light_whose_device_is_missing_leaves_it_where_it_is(
     draft = await _start(core)
     add_virtual(core, "lost", "Lost", [["no such device", 0, 9, False]])
     with pytest.raises(Conflict, match="doesn't have the devices"):
-        await core.drafts.change(draft.id, virtual_id=VirtualIdStr("lost"))
+        await core.drafts.change(draft.id, virtual_id=VirtualId("lost"))
     assert draft.virtual_id == BIRD
     assert _next_color(_light(core)) == RED
 
 
 @pytest.mark.parametrize("later", [None, BIRD, MATRIX])
 async def test_the_later_of_two_moves_counts(
-    core: MagicMock, checking_takes_long: threading.Event, later: VirtualIdStr | None
+    core: MagicMock, checking_takes_long: threading.Event, later: VirtualId | None
 ) -> None:
     draft = await _start(core, virtual_id=None)
     core.virtuals.show_draft(BIRD, draft.effect, MagicMock())
     draft.virtual_id = BIRD
     add_virtual(core, "other", "Other", [["strip", 10, 49, False]])
     earlier = asyncio.create_task(
-        core.drafts.change(draft.id, virtual_id=VirtualIdStr("other"))
+        core.drafts.change(draft.id, virtual_id=VirtualId("other"))
     )
     await asyncio.sleep(0)
     move = asyncio.create_task(core.drafts.change(draft.id, virtual_id=later))
@@ -1460,7 +1460,7 @@ async def test_a_color_that_is_deleted(core: MagicMock) -> None:
 async def test_a_color_that_is_deleted_while_a_picture_is_read(
     core: MagicMock,
     monkeypatch: pytest.MonkeyPatch,
-    shown_on: VirtualIdStr | None,
+    shown_on: VirtualId | None,
     is_new: bool,
 ) -> None:
     """The draft keeps it, as one that is there already does. Also in a node that

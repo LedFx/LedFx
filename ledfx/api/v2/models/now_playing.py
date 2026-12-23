@@ -10,7 +10,7 @@ from ledfx.configuration.fields import (
     X_ENUM_SOURCE,
     InForms,
     JsonExtra,
-    VirtualIdStr,
+    VirtualId,
 )
 from ledfx.configuration.models import (
     NowPlayingAlbumArt,
@@ -44,7 +44,7 @@ class NowPlayingGradientSettings(BaseModel):
 
     enabled: bool
     variant: GradientVariant
-    virtual_ids: list[VirtualIdStr] | None = Field(
+    virtual_ids: list[VirtualId] | None = Field(
         description="The virtuals to colour; null for every virtual"
     )
 
@@ -56,7 +56,7 @@ class NowPlayingTrackTextSettings(BaseModel):
 
     enabled: bool
     duration_s: int = Field(description="0 leaves the text on")
-    virtual_ids: list[VirtualIdStr] = Field(
+    virtual_ids: list[VirtualId] = Field(
         description="The virtuals to show it on; an empty list means none"
     )
     preset_id: str | None = Field(
@@ -72,7 +72,7 @@ class NowPlayingAlbumArtSettings(BaseModel):
 
     enabled: bool
     duration_s: int = Field(description="0 leaves the cover on")
-    virtual_ids: list[VirtualIdStr] = Field(
+    virtual_ids: list[VirtualId] = Field(
         description="The virtuals to show it on; an empty list means none"
     )
 

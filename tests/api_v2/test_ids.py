@@ -21,12 +21,12 @@ from ledfx.api.v2.models.ids import (
 )
 from ledfx.configuration.fields import (
     X_ENUM_SOURCE,
-    DeviceId,
-    PlaylistId,
+    DeviceIdSetting,
+    PlaylistIdSetting,
     SceneId,
-    SceneIdStr,
+    SceneIdSetting,
     VirtualId,
-    VirtualIdStr,
+    VirtualIdSetting,
 )
 from ledfx.ids import IdKind, new_id
 
@@ -75,7 +75,9 @@ def test_v2_ids_keep_the_enum_source_marker(param: TypeForm[str], source: str) -
     assert "pattern" in schema
 
 
-@pytest.mark.parametrize("alias", [VirtualId, DeviceId, SceneId, PlaylistId])
+@pytest.mark.parametrize(
+    "alias", [VirtualIdSetting, DeviceIdSetting, SceneIdSetting, PlaylistIdSetting]
+)
 def test_shared_aliases_stay_unconstrained(alias: TypeForm[str]) -> None:
     adapter = TypeAdapter[str](alias)
     assert adapter.validate_python("") == ""  # stored configs keep "" defaults
@@ -98,19 +100,19 @@ def test_job_id_is_a_uuid_string() -> None:
             adapter.validate_python(bad)
 
 
-def _virtual_only(virtual_id: VirtualIdStr) -> str:
+def _virtual_only(virtual_id: VirtualId) -> str:
     return virtual_id
 
 
 def test_newtype_ids_are_plain_strings_at_runtime() -> None:
-    virtual_id = VirtualIdStr("a")
+    virtual_id = VirtualId("a")
     assert virtual_id == "a"
     assert type(virtual_id) is str
-    # Type-checked by pyrefly: a VirtualIdStr is accepted where one is required.
+    # Type-checked by pyrefly: a VirtualId is accepted where one is required.
     assert _virtual_only(virtual_id) == "a"
 
 
 def test_newtype_ids_are_distinct_to_the_type_checker() -> None:
     # pyrefly fails on an unused ignore, so this ignore proves that a scene id
     # is rejected where a virtual id is required.
-    assert _virtual_only(SceneIdStr("a")) == "a"  # pyrefly: ignore[bad-argument-type]
+    assert _virtual_only(SceneId("a")) == "a"  # pyrefly: ignore[bad-argument-type]

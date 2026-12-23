@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 from numpy.typing import NDArray
 
-from ledfx.configuration.fields import DeviceIdStr, VirtualIdStr
+from ledfx.configuration.fields import DeviceId, VirtualId
 from ledfx.configuration.models import Segment, VirtualConfig
 from ledfx.devices import DeviceManager
 from ledfx.effects.oneshots.oneshot import Flash
@@ -28,7 +28,7 @@ from tests.test_utilities.virtuals_core import (
     stop_virtuals,
 )
 
-SIGN = VirtualIdStr("sign")
+SIGN = VirtualId("sign")
 DEVICE_PIXELS = 4096
 
 
@@ -40,7 +40,7 @@ def ledfx(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
     core.devices = DeviceManager(core, context_of_core(core))
     for device_id in ("left", "right"):
         core.devices.create(
-            id=DeviceIdStr(device_id),
+            id=DeviceId(device_id),
             type="dummy",
             config={"name": device_id, "pixel_count": DEVICE_PIXELS},
             context=context_of_core(core),

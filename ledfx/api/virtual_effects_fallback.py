@@ -1,7 +1,7 @@
 from aiohttp import web
 
 from ledfx.api import RestEndpoint
-from ledfx.configuration.fields import VirtualIdStr
+from ledfx.configuration.fields import VirtualId
 
 
 class EffectsEndpoint(RestEndpoint):
@@ -20,6 +20,6 @@ class EffectsEndpoint(RestEndpoint):
         if self._ledfx.virtuals.get(virtual_id) is None:
             return await self.invalid_request(f"Virtual with ID {virtual_id} not found")
 
-        self._ledfx.virtuals.fire_fallback(VirtualIdStr(virtual_id))
+        self._ledfx.virtuals.fire_fallback(VirtualId(virtual_id))
         response = {"status": "success"}
         return await self.bare_request_success(response)

@@ -8,7 +8,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from ledfx.configuration.fields import VirtualIdStr
+from ledfx.configuration.fields import VirtualId
 from tests.api_v2.virtuals_client import (
     BIRD,
     IDS,
@@ -145,7 +145,7 @@ async def test_a_draft_from_its_first_definition_to_its_end(
 async def test_the_light_names_the_draft_and_is_else_as_before(
     v2_client: Client,
 ) -> None:
-    core_of(v2_client).virtuals.set_effect(VirtualIdStr(IDS.bird), "rainbow", cfg({}))
+    core_of(v2_client).virtuals.set_effect(VirtualId(IDS.bird), "rainbow", cfg({}))
     before = await (await v2_client.get(BIRD)).json()
     assert before["draft"] is None
     draft = await _start(v2_client, name="Mine")

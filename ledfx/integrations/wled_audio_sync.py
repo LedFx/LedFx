@@ -24,7 +24,7 @@ from ledfx.configuration.fields import (
     HIDDEN,
     X_REQUIRED,
     CoercedInt,
-    DeviceIdStr,
+    DeviceId,
     FromSource,
     InForms,
 )
@@ -385,14 +385,14 @@ class WledAudioSync(Integration):
         device_ids: Annotated[
             list[
                 Annotated[
-                    DeviceIdStr,
+                    DeviceId,
                     Field(min_length=1, max_length=128),
                     FromSource("devices", types=("wled",)),
                 ]
             ],
             InForms(title="WLEDs", help="Only if you choose the WLEDs yourself."),
         ] = Field(
-            list[DeviceIdStr](),
+            list[DeviceId](),
             description="The WLEDs to send to, by the ids of their devices",
             max_length=100,
         )
@@ -425,11 +425,11 @@ class WledAudioSync(Integration):
         self._shown_unreachable: set[_Destination] = set()
 
         # Each with the address that its device had: see _finding.
-        self._findings: dict[DeviceIdStr, tuple[Host | None, _Finding]] = {}
-        self._missed: set[DeviceIdStr] = set()  # did not answer when last asked
-        self._being_set_up: set[DeviceIdStr] = set()
+        self._findings: dict[DeviceId, tuple[Host | None, _Finding]] = {}
+        self._missed: set[DeviceId] = set()  # did not answer when last asked
+        self._being_set_up: set[DeviceId] = set()
         # When, for those that then ignored that they should restart.
-        self._saved_without_restart: dict[DeviceIdStr, float] = {}
+        self._saved_without_restart: dict[DeviceId, float] = {}
         self._look_now = asyncio.Event()
         self._ask_now = asyncio.Event()
 
@@ -529,20 +529,20 @@ class WledAudioSync(Integration):
             self._say_if_unreachable_changed(sender)
             await _wait_for(self._look_now, LOOK_AGAIN_SECONDS)
 
-    def _chosen(self) -> list[DeviceIdStr]:
+    def _chosen(self) -> list[DeviceId]:
         return list(dict.fromkeys(self.config.device_ids))
 
-    def _host_of(self, device_id: DeviceIdStr) -> Host | None:
+    def _host_of(self, device_id: DeviceId) -> Host | None:
         """The address that the device has now. None for one that LedFx could not
         load."""
         device = self._ledfx.devices.get(device_id)
         return device.config.ip_address if isinstance(device, WLEDDevice) else None
 
-    def _name_of(self, device_id: DeviceIdStr) -> str:
+    def _name_of(self, device_id: DeviceId) -> str:
         device = self._ledfx.devices.get(device_id)
         return device_id if device is None else f'"{device.name}"'
 
-    def _address_of(self, device_id: DeviceIdStr) -> IPv4Address | None:
+    def _address_of(self, device_id: DeviceId) -> IPv4Address | None:
         """Where to send for it. None while that isn't known, or another WLED is
         there."""
         host = self._host_of(device_id)
@@ -656,7 +656,7 @@ class WledAudioSync(Integration):
         lights = self.lights_on()
         return [self._shown(id, lights.get(id)) for id in self._chosen()]
 
-    def lights_on(self) -> dict[DeviceIdStr, str]:
+    def lights_on(self) -> dict[DeviceId, str]:
         """The name of a light with which LedFx lights a chosen WLED, by the id of the
         WLED. That one doesn't show its own effects."""
         if self.config.send_to == "all":
@@ -669,7 +669,7 @@ class WledAudioSync(Integration):
             if virtual.runs and not virtual.config.preview_only
         }
 
-    def _finding(self, device_id: DeviceIdStr) -> _Finding | None:
+    def _finding(self, device_id: DeviceId) -> _Finding | None:
         """The last one, if its device still has the address that LedFx asked."""
         if device_id not in self._findings:
             return None
@@ -684,7 +684,7 @@ class WledAudioSync(Integration):
             self._look_now.set()
             self._say_changed()
 
-    def _shown(self, device_id: DeviceIdStr, light: str | None) -> ChosenWled:
+    def _shown(self, device_id: DeviceId, light: str | None) -> ChosenWled:
         if self.is_setting_up(device_id):
             finding = _RESTARTING
         elif self._active:
@@ -703,7 +703,7 @@ class WledAudioSync(Integration):
             changes=finding.changes,
         )
 
-    def _cannot_send_to(self, device_id: DeviceIdStr) -> bool:
+    def _cannot_send_to(self, device_id: DeviceId) -> bool:
         address = self._address_of(device_id)
         return (
             self._sender is not None
@@ -727,7 +727,7 @@ class WledAudioSync(Integration):
                     self._look_now.set()  # another WLED may be at an address
             await _wait_for(self._ask_now, ASK_AGAIN_SECONDS)
 
-    async def _ask(self, device_id: DeviceIdStr) -> None:
+    async def _ask(self, device_id: DeviceId) -> None:
         if device_id in self._being_set_up:
             return
         host = self._host_of(device_id)
@@ -747,17 +747,17 @@ class WledAudioSync(Integration):
         if device_id in self._chosen() and device_id not in self._being_set_up:
             self._findings[device_id] = (host, finding)
 
-    async def _wled(self, device_id: DeviceIdStr) -> WLED:
+    async def _wled(self, device_id: DeviceId) -> WLED:
         host = self._host_of(device_id)
         if host is None:
             raise OutputNotReady("LedFx could not load it")
         return WLED(address_text(await look_up(host)))
 
-    def _mac_of(self, device_id: DeviceIdStr) -> str | None:
+    def _mac_of(self, device_id: DeviceId) -> str | None:
         device = self._ledfx.devices.get(device_id)
         return None if device is None else device.hardware_id
 
-    async def _found_at(self, wled: WLED, device_id: DeviceIdStr) -> _Finding:
+    async def _found_at(self, wled: WLED, device_id: DeviceId) -> _Finding:
         reading = await read(wled)
         if reading.is_another_than(self._mac_of(device_id)):
             return _ANOTHER_ANSWERS
@@ -787,7 +787,7 @@ class WledAudioSync(Integration):
             )
         return _READY
 
-    def _still_needs_restart(self, device_id: DeviceIdStr, reading: Reading) -> bool:
+    def _still_needs_restart(self, device_id: DeviceId, reading: Reading) -> bool:
         saved_at = self._saved_without_restart.get(device_id)
         if saved_at is None:
             return False
@@ -796,7 +796,7 @@ class WledAudioSync(Integration):
         del self._saved_without_restart[device_id]
         return False
 
-    def _should_hear(self, device_id: DeviceIdStr, reading: Reading) -> bool:
+    def _should_hear(self, device_id: DeviceId, reading: Reading) -> bool:
         address = self._address_of(device_id)
         if self._sender is None or address is None:
             return False
@@ -807,7 +807,7 @@ class WledAudioSync(Integration):
             and reading.uptime > STARTED_WITHIN_SECONDS
         )
 
-    async def set_up_wled(self, device_id: DeviceIdStr) -> WledSetUp:
+    async def set_up_wled(self, device_id: DeviceId) -> WledSetUp:
         """Change what chosen_wleds says that this WLED needs, and restart it. Only for
         a person who asked for it. Raises as ledfx.wled_audio_reactive.set_up does."""
         # What the person saw. The device can be deleted meanwhile.
@@ -841,7 +841,7 @@ class WledAudioSync(Integration):
             self._being_set_up.discard(device_id)
             self._say_set_up_changed(device_id)
 
-    async def wled_effects(self, device_id: DeviceIdStr) -> WledEffects:
+    async def wled_effects(self, device_id: DeviceId) -> WledEffects:
         """The effects that a chosen WLED draws itself, also while the integration is
         off. Raises NotFound for one that is not chosen, and as
         ledfx.wled_effects.read_effects does."""
@@ -850,7 +850,7 @@ class WledAudioSync(Integration):
         return await read_effects(await self._wled_for_a_person(device_id), mac)
 
     async def choose_wled_effect(
-        self, device_id: DeviceIdStr, *, segment_id: int, wled_effect_id: int
+        self, device_id: DeviceId, *, segment_id: int, wled_effect_id: int
     ) -> WledEffects:
         """Only for a person who asked for it. Raises as wled_effects, and Invalid for
         what the WLED doesn't have."""
@@ -861,7 +861,7 @@ class WledAudioSync(Integration):
             wled, mac, segment_id=segment_id, wled_effect_id=wled_effect_id
         )
 
-    async def _wled_for_a_person(self, device_id: DeviceIdStr) -> WLED:
+    async def _wled_for_a_person(self, device_id: DeviceId) -> WLED:
         try:
             return await self._wled(device_id)
         except OutputNotReady as error:
@@ -869,14 +869,14 @@ class WledAudioSync(Integration):
                 Message("wled_not_found", "LedFx can't find this WLED.")
             ) from error
 
-    def _check_chosen(self, device_id: DeviceIdStr) -> None:
+    def _check_chosen(self, device_id: DeviceId) -> None:
         if self.config.send_to == "all" or device_id not in self._chosen():
             raise NotFound("Device", device_id)
 
-    def is_setting_up(self, device_id: DeviceIdStr) -> bool:
+    def is_setting_up(self, device_id: DeviceId) -> bool:
         return device_id in self._being_set_up
 
-    def check_can_set_up(self, device_id: DeviceIdStr) -> None:
+    def check_can_set_up(self, device_id: DeviceId) -> None:
         """Raise NotFound for a WLED that is not chosen, and Conflict while LedFx has
         not told what it would change."""
         self._check_chosen(device_id)
@@ -901,11 +901,11 @@ class WledAudioSync(Integration):
             return False
         kept = [id for id in self.config.device_ids if id != device_id]
         self._config = self.config.model_copy(update={"device_ids": kept})
-        self._findings.pop(DeviceIdStr(device_id), None)
+        self._findings.pop(DeviceId(device_id), None)
         self._look_now.set()
         return True
 
-    def _say_set_up_changed(self, device_id: DeviceIdStr) -> None:
+    def _say_set_up_changed(self, device_id: DeviceId) -> None:
         """Each integration that sends to the WLED shows the job that sets it up, and
         looks at the WLED again."""
         for integration in self._ledfx.integrations.values():

@@ -38,19 +38,19 @@ from ledfx.configuration.fields import (
     CoercedInt,
     ColorValue,
     DeviceId,
-    DeviceIdStr,
+    DeviceIdSetting,
     GradientValue,
     InForms,
     IPv4,
     JsonExtra,
     OneOf,
     PlaylistId,
-    PlaylistIdStr,
+    PlaylistIdSetting,
     SceneId,
-    SceneIdStr,
+    SceneIdSetting,
     Secret,
     VirtualId,
-    VirtualIdStr,
+    VirtualIdSetting,
     coerce,
 )
 from ledfx.configuration.lenient import MALFORMED_ENTRY
@@ -429,7 +429,7 @@ class SilenceSceneConfig(LedFxModel):
             leads=True,
         ),
     ] = Field(False, description="Enable automatic silence scene handling")
-    scene_id: SceneId | None = Field(
+    scene_id: SceneIdSetting | None = Field(
         None, description="Scene to activate after the configured silence timeout"
     )
     timeout_seconds: Annotated[
@@ -820,7 +820,7 @@ class HubEntry(HoldsSecrets):
 
 
 class DeviceEntry(HoldsSecrets):
-    id: DeviceIdStr
+    id: DeviceId
     type: str
     # The hub that has the device's address and login. None: they are in config.
     hub_id: str | None = Field(None, json_schema_extra={X_OMIT_DEFAULT: True})
@@ -864,7 +864,7 @@ class DevicePart(LedFxModel):
     """Which device a part virtual belongs to (a WLED segment, a LIFX
     Mirror ring, a Launchpad pad group), and which of its parts it is."""
 
-    device_id: DeviceId
+    device_id: DeviceIdSetting
     # The device's own key for the part: "segment-0", "front", "topbar".
     # None when LedFx can't tell which part it is (a link given to a
     # virtual an older config stored).
@@ -895,10 +895,10 @@ def _well_formed_segment(segment: object) -> object:
 
 
 class VirtualEntry(LedFxModel):
-    id: VirtualIdStr
+    id: VirtualId
     config: VirtualConfig
     segments: list[Annotated[list[object], BeforeValidator(_well_formed_segment)]] = []
-    is_device: DeviceId | Literal[False] = False
+    is_device: DeviceIdSetting | Literal[False] = False
     auto_generated: bool = False
     # Set on a device part's virtual (VirtualManager.add_sub_virtuals).
     part_of: DevicePart | None = Field(None, json_schema_extra=_UNSET)
@@ -1041,11 +1041,11 @@ class Scene(LedFxModel):
     scene_puturl: str | None = Field(None, json_schema_extra=_UNSET)
     scene_payload: str | None = Field(None, json_schema_extra=_UNSET)
     scene_midiactivate: str | None = Field(None, json_schema_extra=_UNSET)
-    virtuals: dict[VirtualId, SceneVirtual] = {}
+    virtuals: dict[VirtualIdSetting, SceneVirtual] = {}
 
 
 class PlaylistItem(LedFxModel):
-    scene_id: SceneId
+    scene_id: SceneIdSetting
     duration_ms: int | None = Field(None, ge=500, json_schema_extra=_UNSET)
 
 
@@ -1084,7 +1084,7 @@ PlaylistMode = Literal["sequence", "shuffle"]
 class Playlist(LedFxModel):
     model_config = ConfigDict(extra="allow")
 
-    id: PlaylistIdStr
+    id: PlaylistId
     name: str
     items: list[PlaylistItem]
     default_duration_ms: int = Field(500, ge=500)
@@ -1122,7 +1122,7 @@ class SnapcastServerConfig(LedFxModel):
 class NowPlayingGradient(LedFxModel):
     enabled: bool = False
     variant: Literal["led_safe", "led_punchy", "led_max"] = "led_punchy"
-    virtual_ids: list[VirtualId] = []
+    virtual_ids: list[VirtualIdSetting] = []
 
 
 class NowPlayingTrackText(LedFxModel):
@@ -1130,14 +1130,14 @@ class NowPlayingTrackText(LedFxModel):
     # should not immediately start pushing to virtuals.
     enabled: bool = False
     duration: CoercedInt = Field(60, ge=0, le=60)
-    virtual_ids: list[VirtualId] = []
+    virtual_ids: list[VirtualIdSetting] = []
     preset: str = ""
 
 
 class NowPlayingAlbumArt(LedFxModel):
     enabled: bool = False
     duration: CoercedInt = Field(10, ge=0, le=60)
-    virtual_ids: list[VirtualId] = []
+    virtual_ids: list[VirtualIdSetting] = []
 
 
 class NowPlayingConfig(LedFxModel):
@@ -1194,7 +1194,7 @@ class VenueColorPads(LedFxModel):
 
 class Venue(LedFxModel):
     name: str
-    virtual_ids: list[VirtualId] = []
+    virtual_ids: list[VirtualIdSetting] = []
     paused: bool = False  # mutes DMX Input takeover for this venue
     color_pads: VenueColorPads = VenueColorPads()
 
@@ -1418,15 +1418,15 @@ class LedFxConfig(HoldsSecrets):
     ] = Field(1.0, ge=0, le=1.0)
     ui_brightness_boost: CoercedFloat = Field(0.0, ge=0, le=1.0)
     startup_scene_id: Annotated[
-        SceneId,
+        SceneIdSetting,
         InForms(title="Scene at the start", help="The scene that LedFx starts with."),
-    ] = SceneIdStr("")
+    ] = SceneId("")
     startup_playlist_id: Annotated[
-        PlaylistId,
+        PlaylistIdSetting,
         InForms(
             title="Playlist at the start", help="The playlist that LedFx starts with."
         ),
-    ] = PlaylistIdStr("")
+    ] = PlaylistId("")
     lifx_broadcast_address: Annotated[
         IPv4,
         InForms(

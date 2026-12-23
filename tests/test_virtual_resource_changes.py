@@ -5,7 +5,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from ledfx.configuration.fields import DeviceIdStr, VirtualIdStr
+from ledfx.configuration.fields import DeviceId, VirtualId
 from ledfx.configuration.models import Segment, replace_model
 from ledfx.errors import NotFound, SafeMode
 from ledfx.virtuals import VirtualChanges
@@ -16,10 +16,10 @@ from tests.test_utilities.virtuals_core import (
     running_core,
 )
 
-BIRD = VirtualIdStr("dj bird")
-EMPTY = VirtualIdStr("empty")
-MATRIX = VirtualIdStr("matrix")  # the matrix device's own
-OVER_MATRIX = VirtualIdStr("over")
+BIRD = VirtualId("dj bird")
+EMPTY = VirtualId("empty")
+MATRIX = VirtualId("matrix")  # the matrix device's own
+OVER_MATRIX = VirtualId("over")
 SINGLE_COLOR: Mapping[str, Mapping[str, object]] = {
     "single_color": {"type": "single_color", "config": {}}
 }
@@ -89,7 +89,7 @@ def test_the_same_segments_change_nothing(ledfx: MagicMock) -> None:
 
 def test_a_device_that_shrank_changes_the_virtuals_it_clamps(ledfx: MagicMock) -> None:
     ledfx.devices.get("strip").pixel_count = 20
-    ledfx.virtuals.fit_to_device(DeviceIdStr("strip"))
+    ledfx.virtuals.fit_to_device(DeviceId("strip"))
     assert resource_changes(ledfx) == [("virtual", "dj bird", "changed")]
 
 
@@ -110,7 +110,7 @@ def test_a_shared_transition_changes_the_virtuals_that_take_it(
 def test_a_virtual_that_has_the_shared_transition_already_did_not_change(
     ledfx: MagicMock,
 ) -> None:
-    ledfx.virtuals.get_or_raise(VirtualIdStr("mirror")).take_transition("Add", 3.0)
+    ledfx.virtuals.get_or_raise(VirtualId("mirror")).take_transition("Add", 3.0)
     ledfx.events.fire_event.reset_mock()
     ledfx.config.global_transitions = True
     bird = ledfx.virtuals.get_or_raise(BIRD)
@@ -126,7 +126,7 @@ def test_a_virtual_that_has_the_shared_transition_already_did_not_change(
 def test_a_forgotten_effect_changes_the_virtual(ledfx: MagicMock) -> None:
     add_virtual(ledfx, "old", "Old", [], effects=SINGLE_COLOR)
     ledfx.events.fire_event.reset_mock()
-    ledfx.virtuals.delete_effect_history(VirtualIdStr("old"), "single_color")
+    ledfx.virtuals.delete_effect_history(VirtualId("old"), "single_color")
     assert resource_changes(ledfx) == [("virtual", "old", "changed")]
 
 
@@ -150,7 +150,7 @@ def test_a_deleted_virtual_changes_those_whose_stored_effects_named_it(
         effects={"blender": {"type": "blender", "config": {"mask": "mirror"}}},
     )
     ledfx.events.fire_event.reset_mock()
-    ledfx.virtuals.remove(VirtualIdStr("mirror"))
+    ledfx.virtuals.remove(VirtualId("mirror"))
     assert resource_changes(ledfx) == [("virtual", "blend", "changed")]
 
 
@@ -163,5 +163,5 @@ def test_a_deleted_device_changes_the_part_of_it_that_stays(ledfx: MagicMock) ->
         part_of={"device_id": "matrix", "part": "a"},
     )
     ledfx.events.fire_event.reset_mock()
-    ledfx.virtuals.remove_device(DeviceIdStr("matrix"))
+    ledfx.virtuals.remove_device(DeviceId("matrix"))
     assert ("virtual", "part", "changed") in resource_changes(ledfx)

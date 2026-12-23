@@ -11,7 +11,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 import ledfx.integrations.mqtt_hass as hass_module
-from ledfx.configuration.fields import VirtualIdStr
+from ledfx.configuration.fields import VirtualId
 from ledfx.configuration.models import Segment, VirtualConfig, replace_model
 from ledfx.configuration.plugin import PluginConfig
 from ledfx.devices import SubVirtual
@@ -29,6 +29,8 @@ from tests.test_utilities.virtuals_core import (
     no_render,
     stop_virtuals,
 )
+
+FIRST = VirtualId("first")
 
 
 @pytest.fixture(autouse=True)
@@ -157,9 +159,8 @@ def light_states(client: MagicMock) -> list[dict[str, object]]:
 
 async def test_a_light_comes_back_with_its_colour() -> None:
     core, integration, client = connected("homeassistant")
-    first = VirtualIdStr("first")
-    core.virtuals.set_effect(first, "single_color", cfg({"color": "#0000ff"}))
-    core.virtuals.set_active(first, False)
+    core.virtuals.set_effect(FIRST, "single_color", cfg({"color": "#0000ff"}))
+    core.virtuals.set_active(FIRST, False)
     await asyncio.sleep(0)  # the states these send, before the answer's
     client.reset_mock()
     await answer_online(integration, client)
@@ -169,12 +170,11 @@ async def test_a_light_comes_back_with_its_colour() -> None:
 
 async def test_a_light_has_a_colour_only_while_single_color_runs() -> None:
     core, _integration, client = connected("homeassistant")
-    first = VirtualIdStr("first")
     client.reset_mock()
-    core.virtuals.set_effect(first, "single_color", cfg({"color": "#0000ff"}))
+    core.virtuals.set_effect(FIRST, "single_color", cfg({"color": "#0000ff"}))
     await asyncio.sleep(0)
     in_blue = light_states(client)[-1]
-    core.virtuals.set_effect(first, "rainbow", cfg({}))
+    core.virtuals.set_effect(FIRST, "rainbow", cfg({}))
     await asyncio.sleep(0)
     in_rainbow = light_states(client)[-1]
     stop_virtuals(core)
@@ -184,11 +184,10 @@ async def test_a_light_has_a_colour_only_while_single_color_runs() -> None:
 
 async def test_a_cleared_effect_takes_the_colour_along() -> None:
     core, _integration, client = connected("homeassistant")
-    first = VirtualIdStr("first")
-    core.virtuals.set_effect(first, "single_color", cfg({"color": "#0000ff"}))
+    core.virtuals.set_effect(FIRST, "single_color", cfg({"color": "#0000ff"}))
     await asyncio.sleep(0)
     client.reset_mock()
-    core.virtuals.clear_effect(first)
+    core.virtuals.clear_effect(FIRST)
     await asyncio.sleep(0)
     states = light_states(client)
     stop_virtuals(core)
@@ -216,7 +215,7 @@ async def test_home_assistant_can_read_a_state_without_a_colour() -> None:
 async def test_a_deleted_virtual_takes_its_light_along() -> None:
     core, _integration, client = connected("homeassistant")
     client.reset_mock()
-    core.virtuals.remove(VirtualIdStr("first"))
+    core.virtuals.remove(FIRST)
     await asyncio.sleep(0)
     published = [
         (call.args[0], call.args[1], call.kwargs.get("retain", False))
@@ -276,7 +275,7 @@ async def test_a_renamed_virtual_renames_its_light() -> None:
     """The unique id stays, so Home Assistant keeps the entity."""
     core, _integration, client = connected("homeassistant")
     client.reset_mock()
-    core.virtuals.rename(VirtualIdStr("first"), "Shelf")
+    core.virtuals.rename(FIRST, "Shelf")
     await asyncio.sleep(0)
     [announcement] = published(client, "homeassistant/light/first/config")
     light = json.loads(announcement)
@@ -288,7 +287,7 @@ async def test_a_new_icon_goes_to_the_light() -> None:
     core, _integration, client = connected("homeassistant")
     client.reset_mock()
     config = replace_model(core.virtuals.get("first").config, icon_name="mdi:lamp")
-    core.virtuals.set_config(VirtualIdStr("first"), config)
+    core.virtuals.set_config(FIRST, config)
     await asyncio.sleep(0)
     [announcement] = published(client, "homeassistant/light/first/config")
     assert json.loads(announcement)["icon"] == "mdi:lamp"
@@ -327,8 +326,8 @@ async def test_other_settings_announce_no_light_again() -> None:
     core, _integration, client = connected("homeassistant")
     client.reset_mock()
     config = replace_model(core.virtuals.get("first").config, max_brightness=0.5)
-    core.virtuals.set_config(VirtualIdStr("first"), config)
-    core.virtuals.set_segments(VirtualIdStr("first"), [Segment("strip", 0, 4, False)])
+    core.virtuals.set_config(FIRST, config)
+    core.virtuals.set_segments(FIRST, [Segment("strip", 0, 4, False)])
     await asyncio.sleep(0)
     assert published(client, "homeassistant/light/first/meta") != []
     assert light_names(client, "first") == []
@@ -342,7 +341,7 @@ async def test_a_renamed_light_keeps_the_presets_it_offers() -> None:
     offered = json.loads(published(client, "homeassistant/light/first/config")[-1])
     assert offered["effect_list"][0] == "back"
     client.reset_mock()
-    core.virtuals.rename(VirtualIdStr("first"), "Shelf")
+    core.virtuals.rename(FIRST, "Shelf")
     await asyncio.sleep(0)
     stop_virtuals(core)
     [announcement] = published(client, "homeassistant/light/first/config")
@@ -352,11 +351,11 @@ async def test_a_renamed_light_keeps_the_presets_it_offers() -> None:
 async def test_a_name_that_has_no_light_takes_it_away_until_the_next_name() -> None:
     core, _integration, client = connected("homeassistant")
     client.reset_mock()
-    core.virtuals.rename(VirtualIdStr("first"), "First-mask")
+    core.virtuals.rename(FIRST, "First-mask")
     await asyncio.sleep(0)
     assert published(client, "homeassistant/light/first/config") == [""]
     client.reset_mock()
-    core.virtuals.rename(VirtualIdStr("first"), "First")
+    core.virtuals.rename(FIRST, "First")
     await asyncio.sleep(0)
     assert light_names(client, "first") == ["⮑ First"]
 
@@ -377,7 +376,7 @@ async def test_a_virtual_deleted_while_the_broker_is_away_takes_its_light_along(
     """At the next connection, or when Home Assistant starts after it."""
     core, integration, client = connected("homeassistant")
     client.is_connected.return_value = False
-    core.virtuals.remove(VirtualIdStr("first"))
+    core.virtuals.remove(FIRST)
     await asyncio.sleep(0)
 
     client.reset_mock()
@@ -398,7 +397,7 @@ async def test_a_virtual_deleted_while_the_broker_is_away_takes_its_light_along(
 async def test_a_name_without_a_light_while_the_broker_is_away() -> None:
     core, integration, client = connected("homeassistant")
     client.is_connected.return_value = False
-    core.virtuals.rename(VirtualIdStr("first"), "First-mask")
+    core.virtuals.rename(FIRST, "First-mask")
     await asyncio.sleep(0)
 
     client.reset_mock()

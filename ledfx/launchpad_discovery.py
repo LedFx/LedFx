@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING, Literal
 
 from typing_extensions import TypedDict
 
-from ledfx.configuration.fields import DeviceIdStr
+from ledfx.configuration.fields import DeviceId
 from ledfx.devices.launchpad import (
     LaunchpadDevice,
     LaunchpadModel,
@@ -48,7 +48,7 @@ class FoundLaunchpad:
     name: str
     config: LaunchpadConfigToAdd
     # The device LedFx had for it when it was found.
-    device_id: DeviceIdStr | None
+    device_id: DeviceId | None
 
 
 async def find_launchpad(ledfx: "LedFxCore", found: list[FoundLaunchpad]) -> None:

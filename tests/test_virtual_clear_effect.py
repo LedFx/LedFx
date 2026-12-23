@@ -3,7 +3,7 @@
 import threading
 from unittest.mock import MagicMock, patch
 
-from ledfx.configuration.fields import VirtualIdStr
+from ledfx.configuration.fields import VirtualId
 from ledfx.configuration.models import VirtualConfig
 from ledfx.utils import RegistryLoader
 from ledfx.virtuals import Virtual
@@ -13,7 +13,7 @@ def _virtual(registered: dict[str, object]) -> Virtual:
     effects = object.__new__(RegistryLoader)
     effects._objects = registered
     virtual = object.__new__(Virtual)
-    virtual._id = VirtualIdStr("v")
+    virtual._id = VirtualId("v")
     virtual._ledfx = effects._ledfx = MagicMock(loop=None)
     virtual._ledfx.effects = effects
     return virtual

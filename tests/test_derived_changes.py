@@ -5,7 +5,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from ledfx.configuration.fields import DeviceIdStr, VirtualIdStr
+from ledfx.configuration.fields import DeviceId, VirtualId
 from ledfx.configuration.models import (
     IntegrationEntry,
     Scene,
@@ -39,7 +39,7 @@ from tests.test_utilities.fake_loop import FakeLoop
 from tests.test_utilities.virtuals_core import add_venue, cfg, running_core
 
 DERIVED = (Resource.SCENE, Resource.PRESET, Resource.DEVICE)
-BIRD = VirtualIdStr("dj bird")
+BIRD = VirtualId("dj bird")
 
 
 class Lights:
@@ -184,7 +184,7 @@ def test_a_watch_that_fails_leaves_nothing_behind(
 
 def test_a_virtual_joins_a_device_and_stops_there(lights: Lights) -> None:
     lights.changes.watch([Resource.DEVICE])
-    empty = VirtualIdStr("empty")
+    empty = VirtualId("empty")
     lights.core.virtuals.set_segments(empty, [Segment("matrix", 0, 9, False)])
     assert lights.said(after=LOOK_EVERY_S) == [("device", "matrix")]
     lights.core.virtuals.set_active(BIRD, False)
@@ -235,7 +235,7 @@ def test_what_is_new_is_said_by_whoever_made_it(lights: Lights) -> None:
 @pytest.mark.parametrize(
     "cause",
     [
-        DeviceGeometryChangedEvent(DeviceIdStr("strip")),
+        DeviceGeometryChangedEvent(DeviceId("strip")),
         EffectClearedEvent(BIRD),
         EffectSetEvent("Rainbow", "rainbow", BIRD, "rainbow", True, False),
         EffectUpdatedEvent("rainbow", BIRD),
@@ -260,7 +260,7 @@ def test_what_can_move_one_of_them_is_looked_into(lights: Lights, cause: Event) 
 
 def test_two_lights_that_swap_a_preset(lights: Lights) -> None:
     """Each of them has a list of presets that changes."""
-    matrix = VirtualIdStr("matrix")
+    matrix = VirtualId("matrix")
     lights.core.presets.create("rainbow", "Fast", {"speed": 9.0})
     lights.core.virtuals.set_effect(matrix, "rainbow", cfg({"speed": 9.0}))
     lights.changes.watch([Resource.PRESET])
@@ -299,9 +299,7 @@ def test_a_look_compares_first_what_differed_the_last_time(
     lights.core.config.scenes["both"] = Scene.model_validate(
         {"name": "Both", "virtuals": {"matrix": entry, BIRD: entry}}
     )
-    lights.core.virtuals.set_effect(
-        VirtualIdStr("matrix"), "rainbow", cfg({"speed": 1.0})
-    )
+    lights.core.virtuals.set_effect(VirtualId("matrix"), "rainbow", cfg({"speed": 1.0}))
     lights.changes.watch([Resource.SCENE])
     lights.speed(3.0)
     assert lights.said(after=LOOK_EVERY_S) == [("scene", "both")]

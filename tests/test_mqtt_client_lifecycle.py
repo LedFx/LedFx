@@ -28,7 +28,7 @@ from typing_extensions import override
 
 import ledfx.integrations.mqtt as mqtt_module
 import ledfx.integrations.mqtt_hass as hass_module
-from ledfx.configuration.fields import VirtualIdStr
+from ledfx.configuration.fields import VirtualId
 from ledfx.errors import NotFound
 from ledfx.events import Event
 from ledfx.ids import IdKind, new_id
@@ -600,7 +600,7 @@ async def test_deleting_the_integration_clears_a_virtual_deleted_meanwhile() -> 
     await _paho_reports_a_connection(integration, client)
     await managed.manager.set_active(managed.id, False)
     await _wait_until_stopped(client)
-    managed.core.virtuals.remove(VirtualIdStr("shelf"))
+    managed.core.virtuals.remove(VirtualId("shelf"))
     assert "homeassistant/light/shelf/state" in kept_by_the_broker
 
     removing = asyncio.create_task(managed.remove())

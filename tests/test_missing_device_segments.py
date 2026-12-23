@@ -12,7 +12,7 @@ from aiohttp.test_utils import TestClient, TestServer
 
 from ledfx.api.devices import DevicesEndpoint
 from ledfx.api.virtual import VirtualEndpoint
-from ledfx.configuration.fields import DeviceIdStr
+from ledfx.configuration.fields import DeviceId
 from ledfx.configuration.models import (
     DeviceEntry,
     Highlight,
@@ -80,7 +80,7 @@ def test_the_other_segments_keep_their_place(
 
 
 def test_a_device_that_did_not_load_is_missing_too(ledfx: MagicMock) -> None:
-    stored = DeviceEntry(id=DeviceIdStr("lamp"), type="no-such-type", config={})
+    stored = DeviceEntry(id=DeviceId("lamp"), type="no-such-type", config={})
     ledfx.config.devices.append(stored)
     ledfx.devices.create_from_config([stored])
     assert ledfx.devices.get("lamp") is None
@@ -109,7 +109,7 @@ def test_its_range_is_never_changed(ledfx: MagicMock) -> None:
     )
     strip = ledfx.devices.get("strip")
     strip.update_config({"pixel_count": 30})
-    ledfx.virtuals.fit_to_device(DeviceIdStr("strip"))
+    ledfx.virtuals.fit_to_device(DeviceId("strip"))
     assert room.entry is not None
     assert room.entry.segments == [["strip", 0, 29, False], lamp]
     assert room.active is True
@@ -241,14 +241,14 @@ def test_a_patch_that_fails_gives_it_back(
 def test_removing_its_last_device_keeps_it(ledfx: MagicMock) -> None:
     """The virtual then lights nothing, like one with only gaps."""
     room = load_room(ledfx, [["lamp", 0, 9, False], ["desk", 0, 9, False]])
-    ledfx.virtuals.remove_device(DeviceIdStr("desk"))
+    ledfx.virtuals.remove_device(DeviceId("desk"))
     assert room.segments == [["lamp", 0, 9, False]]
     room.flush(room.assemble_frame())
 
 
 def test_another_device_can_still_be_removed(ledfx: MagicMock) -> None:
     room = load_room(ledfx, [*ROOM_SEGMENTS, ["desk", 0, 9, False]])
-    ledfx.virtuals.remove_device(DeviceIdStr("desk"))
+    ledfx.virtuals.remove_device(DeviceId("desk"))
     assert room.segments == ROOM_SEGMENTS
     assert room.active is True
 

@@ -12,7 +12,7 @@ from typing_extensions import TypedDict
 from zeroconf import IPVersion
 from zeroconf.asyncio import AsyncServiceInfo
 
-from ledfx.configuration.fields import DeviceIdStr
+from ledfx.configuration.fields import DeviceId
 from ledfx.devices.addresses import Host, address_text, look_up, normalise_host
 from ledfx.devices.output_supervisor import OutputNotReady
 from ledfx.errors import Unavailable
@@ -73,7 +73,7 @@ class FoundWLED:
     address: Host
     config: WLEDConfigToAdd
     # The device LedFx had at that address when the WLED was found.
-    device_id: DeviceIdStr | None
+    device_id: DeviceId | None
 
 
 def mac_or_none(mac: object) -> str | None:

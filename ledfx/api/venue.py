@@ -5,7 +5,7 @@ from aiohttp import web
 from pydantic import ValidationError
 
 from ledfx.api import RestEndpoint
-from ledfx.configuration.fields import VirtualIdStr
+from ledfx.configuration.fields import VirtualId
 from ledfx.configuration.models import Venue, VenueColorPads, replace_model
 from ledfx.errors import InUse, NotFound, ensure_writable
 from ledfx.integrations.dmx_input import compute_dmx_mapped
@@ -91,10 +91,10 @@ class VenueEndpoint(RestEndpoint):
 
         try:
             if action == "add_virtual":
-                venue = mgr.add_virtual(venue_id, VirtualIdStr(virtual_id))
+                venue = mgr.add_virtual(venue_id, VirtualId(virtual_id))
                 message = f"Added virtual '{virtual_id}' to venue '{venue_id}'"
             elif action == "remove_virtual":
-                venue = mgr.remove_virtual(venue_id, VirtualIdStr(virtual_id))
+                venue = mgr.remove_virtual(venue_id, VirtualId(virtual_id))
                 message = f"Removed virtual '{virtual_id}' from venue '{venue_id}'"
             else:
                 venue = mgr.update(

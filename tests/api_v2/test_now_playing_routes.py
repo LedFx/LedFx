@@ -12,7 +12,7 @@ from pydantic import BaseModel
 
 from ledfx.api.v2.models.now_playing import NowPlayingSettings, NowPlayingSettingsUpdate
 from ledfx.assets import list_assets
-from ledfx.configuration.fields import VirtualIdStr
+from ledfx.configuration.fields import VirtualId
 from ledfx.configuration.models import NowPlayingConfig
 from ledfx.core import LedFxCore
 from ledfx.events import Event, Resource
@@ -406,7 +406,7 @@ async def test_deleting_a_virtual_tells_that_the_settings_changed(
     await v2_client.patch(
         NOW_PLAYING, json={"config": {"album_art": {"virtual_ids": [IDS.mirror]}}}
     )
-    core_of(v2_client).virtuals.remove(VirtualIdStr(IDS.mirror))
+    core_of(v2_client).virtuals.remove(VirtualId(IDS.mirror))
     assert (await config_of(v2_client))["album_art"]["virtual_ids"] == []
     assert settings_told(v2_client) == 2
 

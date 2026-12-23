@@ -11,7 +11,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 import requests
 
-from ledfx.configuration.fields import DeviceIdStr
+from ledfx.configuration.fields import DeviceId
 from ledfx.configuration.models import VirtualConfig, replace_model
 from ledfx.devices import Device, DeviceManager, SubVirtual
 from ledfx.devices.wled import WLEDDevice
@@ -349,7 +349,7 @@ async def test_an_own_virtual_may_take_its_devices_name_back(core: MagicMock) ->
 async def test_a_part_is_numbered_past_a_devices_name(core: MagicMock) -> None:
     await core.devices.add_new_device("dummy", {"name": "Desk-Front", "pixel_count": 5})
     core.virtuals.rename(virtual_called(core, "Desk-Front").id, "Front strip")
-    desk_id = DeviceIdStr(desk(core).id)
+    desk_id = DeviceId(desk(core).id)
     core.virtuals.add_sub_virtuals(
         desk_id, [SubVirtual("front", "Front", None, [(0, 9)], rows=1)]
     )

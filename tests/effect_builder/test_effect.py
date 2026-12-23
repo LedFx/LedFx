@@ -11,7 +11,7 @@ import numpy as np
 import pytest
 from PIL import Image as PilImage
 
-from ledfx.configuration.fields import VirtualIdStr
+from ledfx.configuration.fields import VirtualId
 from ledfx.effect_builder.description import read_description
 from ledfx.effect_builder.drawing import DRAWERS, Drawer, WavesDrawer
 from ledfx.effect_builder.effect import BuiltEffect, budget_of
@@ -58,13 +58,13 @@ def core(monkeypatch: pytest.MonkeyPatch, clock: _Clock) -> Iterator[MagicMock]:
 @pytest.fixture
 def strip(core: MagicMock) -> Virtual:
     """50 pixels."""
-    return core.virtuals.get_or_raise(VirtualIdStr("dj bird"))
+    return core.virtuals.get_or_raise(VirtualId("dj bird"))
 
 
 @pytest.fixture
 def matrix(core: MagicMock) -> Virtual:
     """4 rows of 16."""
-    virtual = core.virtuals.get_or_raise(VirtualIdStr("matrix"))
+    virtual = core.virtuals.get_or_raise(VirtualId("matrix"))
     _configure(virtual, rows=4)
     return virtual
 

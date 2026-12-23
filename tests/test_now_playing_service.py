@@ -16,7 +16,7 @@ from PIL import Image
 from pydantic import ValidationError
 
 from ledfx.assets import Assets
-from ledfx.configuration.fields import VirtualIdStr
+from ledfx.configuration.fields import VirtualId
 from ledfx.configuration.models import GlobalEffectUpdate, Preset
 from ledfx.configuration.plugin import PluginConfig
 from ledfx.core import LedFxCore
@@ -833,9 +833,9 @@ class TestNowPlayingServiceEvents:
 
 
 GRADIENT = "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(0, 0, 255) 100%)"
-BIRD = VirtualIdStr("dj bird")
-MATRIX = VirtualIdStr("matrix")
-EMPTY = VirtualIdStr("empty")  # no segments: refuses every effect
+BIRD = VirtualId("dj bird")
+MATRIX = VirtualId("matrix")
+EMPTY = VirtualId("empty")  # no segments: refuses every effect
 
 
 @pytest.fixture

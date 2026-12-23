@@ -9,7 +9,7 @@ from ledfx.api.v2.core import encode
 from ledfx.api.v2.core.turns import in_turns
 from ledfx.api.v2.models import scenes as models
 from ledfx.api.v2.routes import scenes as routes
-from ledfx.configuration.fields import VirtualIdStr
+from ledfx.configuration.fields import VirtualId
 from ledfx.configuration.models import Scene, SceneVirtual, Segment
 from ledfx.effect_builder.description import Description, read_description
 from ledfx.scenes import SceneManager
@@ -17,10 +17,10 @@ from tests.api_v2.virtuals_client import IDS, Client
 from tests.test_utilities.virtuals_core import cfg, running_core
 
 PARTY = "scn_party00000"
-BIRD = VirtualIdStr(IDS.bird)
-MATRIX = VirtualIdStr(IDS.matrix)
-MIRROR = VirtualIdStr(IDS.mirror)
-EMPTY = VirtualIdStr(IDS.empty)
+BIRD = VirtualId(IDS.bird)
+MATRIX = VirtualId(IDS.matrix)
+MIRROR = VirtualId(IDS.mirror)
+EMPTY = VirtualId(IDS.empty)
 
 
 def _built(color: str, dial: str = "color") -> Description:
@@ -62,10 +62,10 @@ class Party:
         core.scenes = SceneManager(core)
 
     @property
-    def entries(self) -> dict[VirtualIdStr, SceneVirtual]:
+    def entries(self) -> dict[VirtualId, SceneVirtual]:
         return self.core.config.scenes[PARTY].virtuals
 
-    def settings_of(self, virtual_id: VirtualIdStr) -> dict[str, object]:
+    def settings_of(self, virtual_id: VirtualId) -> dict[str, object]:
         config = self.entries[virtual_id].config
         assert config is not None
         return config

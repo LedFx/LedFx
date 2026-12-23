@@ -12,7 +12,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from ledfx.configuration.fields import VirtualIdStr
+from ledfx.configuration.fields import VirtualId
 from ledfx.configuration.models import LedFxConfig, Segment, VirtualConfig
 from ledfx.configuration.store import ConfigStore
 from ledfx.devices import Device, DeviceManager, MatrixShape, SubVirtual
@@ -183,9 +183,7 @@ async def test_nobody_can_use_a_device_before_it_is_added(
     assert core.devices.ids() == []
     strip_id = id_from_number(IdKind.DEVICE, 1)
     with pytest.raises(Invalid):
-        core.virtuals.set_segments(
-            VirtualIdStr("shelf"), [Segment(strip_id, 0, 4, False)]
-        )
+        core.virtuals.set_segments(VirtualId("shelf"), [Segment(strip_id, 0, 4, False)])
 
     slow_read.released.set()
     await adding

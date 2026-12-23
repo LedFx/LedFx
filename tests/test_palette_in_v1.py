@@ -11,7 +11,7 @@ from ledfx.api.presets import PresetsEndpoint
 from ledfx.api.scenes import ScenesEndpoint
 from ledfx.api.scenes_id import SceneEndpoint
 from ledfx.api.virtual_presets import VirtualPresetsEndpoint
-from ledfx.configuration.fields import VirtualIdStr
+from ledfx.configuration.fields import VirtualId
 from ledfx.configuration.models import Scene
 from ledfx.scenes import SceneManager
 from tests.test_utilities.palette import gradient_id, saved_gradients
@@ -22,7 +22,7 @@ ENDPOINTS = (PresetsEndpoint, ScenesEndpoint, SceneEndpoint, VirtualPresetsEndpo
 
 DAWN = "linear-gradient(90deg, #ff0000 0%, #ffff00 100%)"
 DUSK = "linear-gradient(90deg, #0000ff 0%, #800080 100%)"
-BIRD = VirtualIdStr("dj bird")
+BIRD = VirtualId("dj bird")
 DAWN_ID = gradient_id(0)
 
 

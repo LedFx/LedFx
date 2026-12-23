@@ -17,7 +17,7 @@ from ledfx.api.v2.models.live import ResourceNotice
 from ledfx.api.v2.resource_notices import event_types_about, notices_of
 from ledfx.assets import Assets
 from ledfx.audio_inputs import input_id
-from ledfx.configuration.fields import VirtualIdStr
+from ledfx.configuration.fields import VirtualId
 from ledfx.configuration.migration_report import write_report
 from ledfx.configuration.migrations.report import MigrationReport
 from ledfx.configuration.models import OneshotParams
@@ -610,7 +610,7 @@ async def v2_ledfx(
         core.venues = VenueManager(core)
         core.integrations = IntegrationManager(core)
         core.integrations.create_from_config(core.config.integrations)
-        bird = VirtualIdStr(IDS.bird)
+        bird = VirtualId(IDS.bird)
         add_venue(core, "ven_stage00000", "Stage", 1, 2)
         core.venues.add_virtual("ven_stage00000", bird)
         core.venues.activate_override("ven_stage00000", 0)
@@ -623,7 +623,7 @@ async def v2_ledfx(
             await core.drafts.create(
                 read_description(NOTHING),
                 duration_s=60,
-                virtual_id=VirtualIdStr(IDS.matrix),
+                virtual_id=VirtualId(IDS.matrix),
             )
         with ids_from(ListedIdSource([1])):
             core.flashes.start(OneshotParams(hold_ms=60_000), [bird])

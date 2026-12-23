@@ -7,7 +7,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from ledfx.configuration.fields import VirtualIdStr
+from ledfx.configuration.fields import VirtualId
 from ledfx.effects import DummyEffect
 from tests.api_v2.virtuals_client import (
     BIRD,
@@ -31,9 +31,7 @@ def v2_ledfx(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
 
 
 def _running(client: Client, virtual_id: str) -> str:
-    effect = (
-        core_of(client).virtuals.get_or_raise(VirtualIdStr(virtual_id)).active_effect
-    )
+    effect = core_of(client).virtuals.get_or_raise(VirtualId(virtual_id)).active_effect
     return "" if effect is None or isinstance(effect, DummyEffect) else effect.type
 
 
@@ -94,7 +92,7 @@ async def test_apply_config_counts_a_refusing_effect_as_failed(
     await _start(v2_client, IDS.bird)
     await _start(v2_client, IDS.matrix, "single_color")
     effect = (
-        core_of(v2_client).virtuals.get_or_raise(VirtualIdStr(IDS.matrix)).active_effect
+        core_of(v2_client).virtuals.get_or_raise(VirtualId(IDS.matrix)).active_effect
     )
     assert effect is not None
 
@@ -111,7 +109,7 @@ async def test_apply_config_answers_500_for_a_real_error(
     v2_client: Client, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     await _start(v2_client, IDS.bird)
-    effect = core_of(v2_client).virtuals.get_or_raise(VirtualIdStr(IDS.bird))
+    effect = core_of(v2_client).virtuals.get_or_raise(VirtualId(IDS.bird))
     effect = effect.active_effect
     assert effect is not None
 
@@ -216,17 +214,17 @@ async def test_force_color(v2_client: Client) -> None:
         await v2_client.post(f"{BIRD}/force-color", json={"color": "red"})
     ).status == 204
     frame = (
-        core_of(v2_client).virtuals.get_or_raise(VirtualIdStr(IDS.bird)).assembled_frame
+        core_of(v2_client).virtuals.get_or_raise(VirtualId(IDS.bird)).assembled_frame
     )
     assert frame[0].tolist() == [255.0, 0.0, 0.0]
     assert (
         await v2_client.post(f"{V}/force-color", json={"color": "blue"})
     ).status == 204
     virtuals = core_of(v2_client).virtuals
-    matrix = virtuals.get_or_raise(VirtualIdStr(IDS.matrix)).assembled_frame
+    matrix = virtuals.get_or_raise(VirtualId(IDS.matrix)).assembled_frame
     assert matrix[0].tolist() == [0.0, 0.0, 255.0]
     # Only a device's own virtual is filled; dj bird keeps its red.
-    bird = virtuals.get_or_raise(VirtualIdStr(IDS.bird)).assembled_frame
+    bird = virtuals.get_or_raise(VirtualId(IDS.bird)).assembled_frame
     assert bird[0].tolist() == [255.0, 0.0, 0.0]
     resp = await v2_client.post(f"{BIRD}/force-color", json={"color": "notacolor"})
     body = await expect_problem(resp, 422, "validation")
@@ -238,7 +236,7 @@ CALIBRATION = {"duration_s": 60}
 
 
 async def test_calibration_and_highlight(v2_client: Client) -> None:
-    bird = core_of(v2_client).virtuals.get_or_raise(VirtualIdStr(IDS.bird))
+    bird = core_of(v2_client).virtuals.get_or_raise(VirtualId(IDS.bird))
     resp = await v2_client.put(f"{BIRD}/highlight", json=HIGHLIGHT)
     body = await expect_problem(resp, 409, "conflict")
     assert "not in calibration mode" in body["detail"]
@@ -296,7 +294,7 @@ async def test_calibration_and_highlight(v2_client: Client) -> None:
 async def test_calibration_ends_by_itself(v2_client: Client) -> None:
     core = core_of(v2_client)
     core.loop = asyncio.get_running_loop()
-    bird = core.virtuals.get_or_raise(VirtualIdStr(IDS.bird))
+    bird = core.virtuals.get_or_raise(VirtualId(IDS.bird))
     resp = await v2_client.put(f"{BIRD}/calibration", json={"duration_s": 1})
     assert resp.status == 200, await resp.text()
     assert await resp.json() == {"duration_s": 1}
@@ -319,7 +317,7 @@ async def test_how_long_calibration_runs(
 ) -> None:
     core = core_of(v2_client)
     core.loop = asyncio.get_running_loop()
-    bird = core.virtuals.get_or_raise(VirtualIdStr(IDS.bird))
+    bird = core.virtuals.get_or_raise(VirtualId(IDS.bird))
     timers = MagicMock(wraps=core.loop.call_later)
     monkeypatch.setattr(core.loop, "call_later", timers)
 

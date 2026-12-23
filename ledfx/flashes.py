@@ -10,7 +10,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from ledfx.configuration.fields import VirtualIdStr
+from ledfx.configuration.fields import VirtualId
 from ledfx.configuration.models import OneshotParams
 from ledfx.effects.oneshots.oneshot import Flash, FlashTimes
 from ledfx.errors import Conflict, NotFound
@@ -31,7 +31,7 @@ class RunningFlash:
     params: OneshotParams
     times: FlashTimes
     # A light's own, as v1 can end the flashes of one light.
-    on_lights: Mapping[VirtualIdStr, Flash]
+    on_lights: Mapping[VirtualId, Flash]
 
     def is_over(self) -> bool:
         return self.times.weight() is None or not self._shows_anywhere()
@@ -52,7 +52,7 @@ class Flashes:
         self._running: dict[str, RunningFlash] = {}
 
     def start(
-        self, params: OneshotParams, virtual_ids: Sequence[VirtualIdStr] | None
+        self, params: OneshotParams, virtual_ids: Sequence[VirtualId] | None
     ) -> RunningFlash:
         """Flash these lights (None: all). Those that are off, or run too many
         flashes already, are passed over: Conflict if that is all of them."""
@@ -65,7 +65,7 @@ class Flashes:
             for virtual in virtuals.values()
             if virtual_ids is None or virtual.id in virtual_ids
         ]
-        on_lights: dict[VirtualIdStr, Flash] = {}
+        on_lights: dict[VirtualId, Flash] = {}
         first = new_flash(params)
         for virtual in chosen:
             flash = first.for_another_light()

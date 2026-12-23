@@ -7,12 +7,12 @@ from unittest.mock import MagicMock
 import numpy as np
 import pytest
 
-from ledfx.configuration.fields import VirtualIdStr
+from ledfx.configuration.fields import VirtualId
 from ledfx.configuration.plugin import PluginConfig
 from ledfx.effects.scan import ScanAudioEffect
 from tests.test_utilities.virtuals_core import running_core
 
-BIRD = VirtualIdStr("dj bird")  # 50 pixels
+BIRD = VirtualId("dj bird")  # 50 pixels
 
 
 @pytest.fixture

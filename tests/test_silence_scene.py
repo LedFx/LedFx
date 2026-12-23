@@ -15,7 +15,7 @@ from unittest.mock import MagicMock
 import pytest
 import pytest_asyncio
 
-from ledfx.configuration.fields import SceneIdStr, VirtualIdStr
+from ledfx.configuration.fields import SceneId, VirtualId
 from ledfx.configuration.models import (
     GlobalEffectUpdate,
     LedFxConfig,
@@ -59,6 +59,10 @@ from tests.test_scenes_api_integration import V1_DELETE_ROUTES, delete_scene_thr
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.palette import gradient_id, saved_gradients
 from tests.test_utilities.virtuals_core import cfg, deliver_events, running_core
+
+MATRIX = VirtualId("matrix")
+MIRROR = VirtualId("mirror")
+BIRD = VirtualId("dj bird")
 
 
 class _Events:
@@ -273,7 +277,7 @@ def core_with_real_virtuals(
         ledfx.config_dir = str(tmp_path)
         ledfx.audio_service = _AudioService()
         ledfx.config.silence_scene = SilenceSceneConfig(
-            enabled=True, scene_id=SceneIdStr("quiet"), timeout_seconds=60
+            enabled=True, scene_id=SceneId("quiet"), timeout_seconds=60
         )
         ledfx.config.scenes["quiet"] = Scene.model_validate(
             {
@@ -294,7 +298,7 @@ async def test_deleting_the_paused_playlists_only_scene_keeps_the_recovery(
     from before the silence still come back, without the playlist: when the
     sound does, or at once when it was the silence scene."""
     ledfx = core_with_real_virtuals
-    matrix = ledfx.virtuals.get_or_raise(VirtualIdStr("matrix"))
+    matrix = ledfx.virtuals.get_or_raise(MATRIX)
     deliver_events(ledfx)
     ledfx.playlists = PlaylistManager(ledfx)
     ledfx.scenes = SceneManager(ledfx)
@@ -393,7 +397,7 @@ async def test_a_skip_in_silence_stays_when_the_sound_returns(
     controller.report_volume(ledfx.config.audio.min_volume + 0.01)
     await _settle()
 
-    matrix = ledfx.virtuals.get_or_raise(VirtualIdStr("matrix"))
+    matrix = ledfx.virtuals.get_or_raise(MATRIX)
     assert matrix.active_effect.type == "gradient"
     playing = await ledfx.playlists.get_state()
     assert playing["scene_id"] == "dance"
@@ -415,8 +419,8 @@ async def test_a_light_the_new_item_leaves_alone_comes_back_after_a_skip(
     quiet = ledfx.config.scenes["quiet"].model_dump()
     quiet["virtuals"]["dj bird"] = {"type": "single_color", "config": {}}
     ledfx.config.scenes["quiet"] = Scene.model_validate(quiet)
-    matrix = ledfx.virtuals.get_or_raise(VirtualIdStr("matrix"))
-    strip = ledfx.virtuals.get_or_raise(VirtualIdStr("dj bird"))
+    matrix = ledfx.virtuals.get_or_raise(MATRIX)
+    strip = ledfx.virtuals.get_or_raise(BIRD)
     ledfx.virtuals.set_effect(strip.id, "rainbow", cfg({}))
     await _settle()
     controller = SilenceSceneController(ledfx)
@@ -441,7 +445,7 @@ async def test_a_skip_to_a_scene_that_is_gone_brings_back_the_lights(
 ) -> None:
     ledfx = core_with_real_virtuals
     await _plays_party_then_dance(ledfx)
-    matrix = ledfx.virtuals.get_or_raise(VirtualIdStr("matrix"))
+    matrix = ledfx.virtuals.get_or_raise(MATRIX)
     controller = SilenceSceneController(ledfx)
     controller.start_monitoring()
     controller.report_volume(ledfx.config.audio.min_volume)
@@ -480,7 +484,7 @@ async def test_the_new_item_keeps_the_pixels_it_shares_after_a_skip(
                 "virtuals": {virtual_id: {"type": effect_type, "config": {}}},
             }
         )
-    ledfx.virtuals.set_effect(VirtualIdStr(before), "rainbow", cfg({}))
+    ledfx.virtuals.set_effect(VirtualId(before), "rainbow", cfg({}))
     await _settle()
     controller = SilenceSceneController(ledfx)
     controller.start_monitoring()
@@ -491,9 +495,9 @@ async def test_the_new_item_keeps_the_pixels_it_shares_after_a_skip(
     await ledfx.playlists.next()
     await _settle()
 
-    shown = ledfx.virtuals.get_or_raise(VirtualIdStr(in_dance))
+    shown = ledfx.virtuals.get_or_raise(VirtualId(in_dance))
     assert (shown.active_effect.type, shown.active) == ("gradient", True)
-    waiting = ledfx.virtuals.get_or_raise(VirtualIdStr(before))
+    waiting = ledfx.virtuals.get_or_raise(VirtualId(before))
     assert (waiting.active_effect.type, waiting.active) == ("rainbow", False)
     controller.stop_monitoring()
     await ledfx.playlists.stop()
@@ -510,8 +514,8 @@ async def test_of_two_that_share_pixels_the_same_one_runs_after_the_silence(
     deliver_events(ledfx)
     ledfx.playlists = PlaylistManager(ledfx)
     ledfx.scenes = SceneManager(ledfx)
-    ledfx.virtuals.set_effect(VirtualIdStr(waiting), "gradient", cfg({}))
-    ledfx.virtuals.set_effect(VirtualIdStr(running), "rainbow", cfg({}))
+    ledfx.virtuals.set_effect(VirtualId(waiting), "gradient", cfg({}))
+    ledfx.virtuals.set_effect(VirtualId(running), "rainbow", cfg({}))
     await _settle()
     controller = SilenceSceneController(ledfx)
     controller.start_monitoring()
@@ -522,9 +526,9 @@ async def test_of_two_that_share_pixels_the_same_one_runs_after_the_silence(
     await _settle()
 
     assert controller.state == "normal"
-    ran = ledfx.virtuals.get_or_raise(VirtualIdStr(running))
+    ran = ledfx.virtuals.get_or_raise(VirtualId(running))
     assert (ran.active_effect.type, ran.active) == ("rainbow", True)
-    waited = ledfx.virtuals.get_or_raise(VirtualIdStr(waiting))
+    waited = ledfx.virtuals.get_or_raise(VirtualId(waiting))
     assert (waited.active_effect.type, waited.active) == ("gradient", False)
     assert waited.off_because == OffBecause(waiting, running, "same_leds")
     controller.stop_monitoring()
@@ -632,7 +636,7 @@ async def test_sound_during_the_write_calls_the_silence_scene_off(
     playlist's light stays."""
     ledfx = core_with_real_virtuals
     await _plays_party_then_dance(ledfx)
-    matrix = ledfx.virtuals.get_or_raise(VirtualIdStr("matrix"))
+    matrix = ledfx.virtuals.get_or_raise(MATRIX)
     ledfx.virtuals.set_effect(matrix.id, "gradient", cfg({}))
     await _settle()
     effect = matrix.active_effect
@@ -665,7 +669,7 @@ async def test_a_new_silence_during_the_write_waits_for_its_own_timeout(
 ) -> None:
     ledfx = core_with_real_virtuals
     await _plays_party_then_dance(ledfx)
-    matrix = ledfx.virtuals.get_or_raise(VirtualIdStr("matrix"))
+    matrix = ledfx.virtuals.get_or_raise(MATRIX)
     controller = await _silence_is_due(ledfx)
     for volume in (0.01, 0.0):  # the sound returns, and goes again
         controller.report_volume(ledfx.config.audio.min_volume + volume)
@@ -693,7 +697,7 @@ async def test_a_full_disk_changes_nothing_at_a_silence(
     monkeypatch.setattr("ledfx.silence_scene.write_atomically", disk_is_full)
     ledfx = core_with_real_virtuals
     await _plays_party_then_dance(ledfx)
-    matrix = ledfx.virtuals.get_or_raise(VirtualIdStr("matrix"))
+    matrix = ledfx.virtuals.get_or_raise(MATRIX)
     ledfx.virtuals.set_effect(matrix.id, "gradient", cfg({}))
     await _settle()
     effect = matrix.active_effect
@@ -714,7 +718,7 @@ async def test_a_skip_during_the_write_is_what_comes_back(
 ) -> None:
     ledfx = core_with_real_virtuals
     await _plays_party_then_dance(ledfx)
-    matrix = ledfx.virtuals.get_or_raise(VirtualIdStr("matrix"))
+    matrix = ledfx.virtuals.get_or_raise(MATRIX)
     controller = await _silence_is_due(ledfx)
     await ledfx.playlists.next()
     await _settle()
@@ -737,7 +741,7 @@ async def test_an_effect_set_during_the_write_leaves_the_playlist_playing(
 ) -> None:
     ledfx = core_with_real_virtuals
     await _plays_party_then_dance(ledfx)
-    matrix = ledfx.virtuals.get_or_raise(VirtualIdStr("matrix"))
+    matrix = ledfx.virtuals.get_or_raise(MATRIX)
     controller = await _silence_is_due(ledfx)
     ledfx.virtuals.set_effect(matrix.id, "gradient", cfg({}))
     await _settle()
@@ -758,7 +762,7 @@ async def test_no_silence_scene_comes_once_ledfx_stops(
 ) -> None:
     ledfx = core_with_real_virtuals
     await _plays_party_then_dance(ledfx)
-    matrix = ledfx.virtuals.get_or_raise(VirtualIdStr("matrix"))
+    matrix = ledfx.virtuals.get_or_raise(MATRIX)
     controller = await _silence_is_due(ledfx)
     controller.stop_monitoring()
 
@@ -839,10 +843,10 @@ async def test_a_scene_chosen_during_the_write_is_the_one_that_comes(
     """Also when the disk is so slow that the new timeout passes meanwhile."""
     ledfx = core_with_real_virtuals
     await _plays_party_then_dance(ledfx)
-    matrix = ledfx.virtuals.get_or_raise(VirtualIdStr("matrix"))
+    matrix = ledfx.virtuals.get_or_raise(MATRIX)
     controller = await _silence_is_due(ledfx)
     ledfx.config.silence_scene = SilenceSceneConfig(
-        enabled=True, scene_id=SceneIdStr("dance"), timeout_seconds=60
+        enabled=True, scene_id=SceneId("dance"), timeout_seconds=60
     )
     controller._on_config_update(BaseConfigUpdateEvent({"silence_scene": {}}))
     controller._cancel_timer()
@@ -866,7 +870,7 @@ async def test_a_scene_chosen_in_the_silence_waits_for_its_timeout(
     await _finish_operation(controller)
     assert controller.state == "silence_active"
     ledfx.config.silence_scene = SilenceSceneConfig(
-        enabled=True, scene_id=SceneIdStr("dance"), timeout_seconds=60
+        enabled=True, scene_id=SceneId("dance"), timeout_seconds=60
     )
     controller._on_config_update(BaseConfigUpdateEvent({"silence_scene": {}}))
     await _finish_operation(controller)
@@ -890,7 +894,7 @@ async def test_a_silence_called_off_during_the_delete_stays_off(
         controller.report_volume(ledfx.config.audio.min_volume + volume)
         await _settle()
     assert controller.state == "silence_pending"
-    ledfx.virtuals.set_effect(VirtualIdStr("matrix"), "gradient", cfg({}))
+    ledfx.virtuals.set_effect(MATRIX, "gradient", cfg({}))
     await _settle()
 
     busy_disk.go_on()
@@ -950,7 +954,7 @@ async def test_what_the_user_does_during_the_delete_stays(
     A skip and a pause then are like any other time."""
     ledfx = core_with_real_virtuals
     await _plays_party_then_dance(ledfx)
-    matrix = ledfx.virtuals.get_or_raise(VirtualIdStr("matrix"))
+    matrix = ledfx.virtuals.get_or_raise(MATRIX)
     busy_disk.write_goes_on.set()
     controller = await _silence_is_due(ledfx)
     await _finish_operation(controller)
@@ -1382,11 +1386,10 @@ async def test_a_gradient_after_the_silence_is_stored_as_before_it(
     deliver_events(ledfx)
     ledfx.playlists = _Playlists()
     ledfx.scenes = SceneManager(ledfx)
-    matrix = VirtualIdStr("matrix")
-    entry = ledfx.virtuals.set_effect(matrix, "gradient", cfg({})).entry
+    entry = ledfx.virtuals.set_effect(MATRIX, "gradient", cfg({})).entry
     before = entry.effect.config["gradient"]
     if not stored:
-        ledfx.virtuals.set_effect(matrix, "gradient", cfg({}), store=False)
+        ledfx.virtuals.set_effect(MATRIX, "gradient", cfg({}), store=False)
     await asyncio.sleep(0)  # the events of all this are delivered
     controller = SilenceSceneController(ledfx)
     controller.start_monitoring()
@@ -1437,14 +1440,14 @@ async def test_a_paused_virtual_takes_no_pixels_when_the_sound_is_back(
     """Bug fix: "mirror", paused on the first pixels of "dj bird", got its effect
     back by running, which paused dj bird."""
     ledfx = core_with_real_virtuals
-    ledfx.virtuals.set_effect(VirtualIdStr("mirror"), "rainbow", cfg({}))
-    ledfx.virtuals.set_effect(VirtualIdStr("dj bird"), "single_color", cfg({}))
+    ledfx.virtuals.set_effect(MIRROR, "rainbow", cfg({}))
+    ledfx.virtuals.set_effect(BIRD, "single_color", cfg({}))
     assert _running(ledfx) == {"dj bird"}
 
     await _silence_and_sound(ledfx)
 
     assert _running(ledfx) == {"dj bird"}
-    mirror = ledfx.virtuals.get_or_raise(VirtualIdStr("mirror"))
+    mirror = ledfx.virtuals.get_or_raise(MIRROR)
     assert mirror.active_effect.type == "rainbow"
 
 
@@ -1455,14 +1458,14 @@ async def test_a_temporary_effect_is_over_when_the_sound_is_back(
     """Bug fix: it came back as an effect that stays, and the virtual it had
     paused stayed off."""
     ledfx = core_with_real_virtuals
-    ledfx.virtuals.set_effect(VirtualIdStr("dj bird"), "single_color", cfg({}))
-    ledfx.virtuals.set_effect(VirtualIdStr("mirror"), "rainbow", cfg({}), fallback=60.0)
+    ledfx.virtuals.set_effect(BIRD, "single_color", cfg({}))
+    ledfx.virtuals.set_effect(MIRROR, "rainbow", cfg({}), fallback=60.0)
     assert _running(ledfx) == {"mirror"}
 
     await _silence_and_sound(ledfx)
 
     assert _running(ledfx) == {"dj bird"}
-    assert ledfx.virtuals.get_or_raise(VirtualIdStr("mirror")).active_effect is None
+    assert ledfx.virtuals.get_or_raise(MIRROR).active_effect is None
 
 
 @pytest.mark.asyncio
@@ -1480,7 +1483,7 @@ async def test_a_changed_gradient_does_not_end_the_silence_scene_that_shows_it(
     ledfx.config.scenes["quiet"] = Scene.model_validate(
         {"name": "Quiet", "virtuals": {"matrix": linked}}
     )
-    matrix = ledfx.virtuals.set_effect(VirtualIdStr("matrix"), "rainbow", cfg({}))
+    matrix = ledfx.virtuals.set_effect(MATRIX, "rainbow", cfg({}))
     await asyncio.sleep(0)  # the events of all this are delivered
     controller = SilenceSceneController(ledfx)
     controller.start_monitoring()
@@ -1519,7 +1522,7 @@ async def test_a_light_whose_stored_effect_uses_a_gradient_is_counted_during_the
         {"name": "Quiet", "virtuals": {"matrix": {"type": "rainbow", "config": {}}}}
     )
     linked = cfg({"gradient": gradient_id(0)})
-    matrix = ledfx.virtuals.set_effect(VirtualIdStr("matrix"), "gradient", linked)
+    matrix = ledfx.virtuals.set_effect(MATRIX, "gradient", linked)
     await asyncio.sleep(0)
     controller = SilenceSceneController(ledfx)
     controller.start_monitoring()
@@ -1542,8 +1545,7 @@ async def test_a_virtual_left_without_segments_does_not_block_the_silence_scene(
     deliver_events(ledfx)
     ledfx.playlists = _Playlists()
     ledfx.scenes = SceneManager(ledfx)
-    matrix = VirtualIdStr("matrix")
-    ledfx.virtuals.set_effect(matrix, "rainbow", cfg({}))
+    ledfx.virtuals.set_effect(MATRIX, "rainbow", cfg({}))
     await asyncio.sleep(0)  # the events of all this are delivered
     controller = SilenceSceneController(ledfx)
     controller.start_monitoring()
@@ -1552,7 +1554,7 @@ async def test_a_virtual_left_without_segments_does_not_block_the_silence_scene(
     await _elapse_timeout(controller)
     assert controller.state == "silence_active"
 
-    ledfx.virtuals.set_segments(matrix, [])
+    ledfx.virtuals.set_segments(MATRIX, [])
     controller.report_volume(ledfx.config.audio.min_volume + 0.01)
     await asyncio.sleep(0)
     assert controller._operation is not None
@@ -1583,7 +1585,7 @@ async def test_a_refused_effect_is_tried_again_while_the_virtual_has_segments(
     }
     journal_path = tmp_path / "silence_scene_recovery.json"
     journal_path.write_text(json.dumps(snapshot), encoding="utf-8")
-    matrix = ledfx.virtuals.get_or_raise(VirtualIdStr("matrix"))
+    matrix = ledfx.virtuals.get_or_raise(MATRIX)
     monkeypatch.setattr(matrix, "set_effect", MagicMock(side_effect=RuntimeError))
 
     outcome = await SilenceSceneController(ledfx).recover_startup()
@@ -1598,7 +1600,7 @@ async def test_recovery_from_an_older_journal_stores_later_changes(
 ) -> None:
     ledfx = core_with_real_virtuals
     ledfx.stopping = False
-    matrix = ledfx.virtuals.set_effect(VirtualIdStr("matrix"), "gradient", cfg({}))
+    matrix = ledfx.virtuals.set_effect(MATRIX, "gradient", cfg({}))
     snapshot: SilenceRecoverySnapshot = {
         "version": 1,
         "phase": "active",
@@ -1643,12 +1645,12 @@ async def test_recovery_resets_settings_naming_a_deleted_virtual(
     (tmp_path / "silence_scene_recovery.json").write_text(
         json.dumps(snapshot), encoding="utf-8"
     )
-    ledfx.virtuals.remove(VirtualIdStr("mirror"))
+    ledfx.virtuals.remove(MIRROR)
     controller = SilenceSceneController(ledfx)
 
     assert await controller.recover_startup() is StartupRecoveryOutcome.RECOVERED
 
-    matrix = ledfx.virtuals.get_or_raise(VirtualIdStr("matrix"))
+    matrix = ledfx.virtuals.get_or_raise(MATRIX)
     settings = matrix.active_effect.config.as_dict()
     assert matrix.active_effect.type == "blender"
     assert (settings["mask"], settings["foreground"]) == ("", "dj bird")
@@ -1672,7 +1674,7 @@ async def test_a_refused_effect_leaves_no_journal_behind(
     ledfx.stopping = False
     ledfx.playlists = PlaylistManager(ledfx)
     ledfx.scenes = SceneManager(ledfx)
-    matrix = ledfx.virtuals.get_or_raise(VirtualIdStr("matrix"))
+    matrix = ledfx.virtuals.get_or_raise(MATRIX)
     ledfx.virtuals.set_effect(matrix.id, "energy", cfg({}))
     snapshot: SilenceRecoverySnapshot = {
         "version": 1,
@@ -2010,7 +2012,7 @@ async def test_playlist_checkpoint_precedes_pause_and_scene_activation(
 @pytest.mark.asyncio
 @pytest.mark.parametrize("scene_id", ["quiet", None])
 async def test_manual_action_cancels_activation_and_invalidates_journal(
-    controller_core: tuple[SimpleNamespace, Path], scene_id: SceneIdStr | None
+    controller_core: tuple[SimpleNamespace, Path], scene_id: SceneId | None
 ):
     core, journal_path = controller_core
     core.config.silence_scene.scene_id = scene_id
@@ -2052,7 +2054,7 @@ async def test_manual_action_cancels_activation_and_invalidates_journal(
 @pytest.mark.asyncio
 @pytest.mark.parametrize("scene_id", ["quiet", None])
 async def test_manual_effect_during_playlist_restoration_is_not_overwritten(
-    controller_core: tuple[SimpleNamespace, Path], scene_id: SceneIdStr | None
+    controller_core: tuple[SimpleNamespace, Path], scene_id: SceneId | None
 ):
     core, journal_path = controller_core
     restoring_playlist = asyncio.Event()

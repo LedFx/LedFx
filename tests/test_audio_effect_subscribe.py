@@ -9,11 +9,11 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from ledfx.configuration.fields import VirtualIdStr
+from ledfx.configuration.fields import VirtualId
 from ledfx.configuration.plugin import PluginConfig
 from tests.test_utilities.virtuals_core import running_core
 
-BIRD = VirtualIdStr("dj bird")  # all of the strip (seed_standard)
+BIRD = VirtualId("dj bird")  # all of the strip (seed_standard)
 
 
 def a_frame_arrives(callback: Callable[[], None]) -> None:

@@ -38,7 +38,7 @@ from typing_extensions import override
 from ledfx.configuration.fields import (
     RUNTIME_CONTEXT,
     X_REQUIRED,
-    DeviceIdStr,
+    DeviceId,
     EnumSource,
     Fps,
     FromSource,
@@ -1181,8 +1181,8 @@ class Device(BaseRegistry, Generic[OutputT]):
 
     @property
     @override
-    def id(self) -> DeviceIdStr:
-        return DeviceIdStr(super().id)
+    def id(self) -> DeviceId:
+        return DeviceId(super().id)
 
     @property
     def name(self):
@@ -1954,13 +1954,13 @@ class DeviceManager(RegistryLoader[Device]):
         self._patterns = DevicePatterns(ledfx)
         self._lights_let_go = False
         # The devices that get black frames until end_dark.
-        self._kept_dark: list[DeviceIdStr] = []
+        self._kept_dark: list[DeviceId] = []
         self._lights_off = False
         # The devices that get black frames while the lights are off: those that
         # LedFx lit then, or has come to light since.
-        self._turned_off: set[DeviceIdStr] = set()
+        self._turned_off: set[DeviceId] = set()
         # The devices that nothing uses, while each gets one black frame.
-        self._getting_black: set[DeviceIdStr] = set()
+        self._getting_black: set[DeviceId] = set()
         self._black_frames = Repeater(ledfx.loop, self._send_black_frames)
         # The VirtualManager deactivates the devices on shutdown, after the
         # virtuals' black frame: a listener here would run first and drop it.
@@ -2044,7 +2044,7 @@ class DeviceManager(RegistryLoader[Device]):
             device.show_black(off)
         if off:
             self._turned_off = {
-                DeviceIdStr(device.id)
+                DeviceId(device.id)
                 for device in self.values()
                 if device.is_active() and device.id in self._kept_dark
             }
@@ -2063,7 +2063,7 @@ class DeviceManager(RegistryLoader[Device]):
 
     def _turn_last_pictures_black(self) -> None:
         for device in self.values():
-            device_id = DeviceIdStr(device.id)
+            device_id = DeviceId(device.id)
             if (
                 device.may_show_the_last_frame
                 and not device.shows_pattern
@@ -2082,7 +2082,7 @@ class DeviceManager(RegistryLoader[Device]):
             await device.wait_until_output_settles(CONNECT_TIMEOUT_S)
             device.repeat_frame()
         finally:
-            self._getting_black.discard(DeviceIdStr(device.id))
+            self._getting_black.discard(DeviceId(device.id))
             self._ledfx.virtuals.check_and_deactivate_devices()
 
     def keep_dark(self) -> None:
@@ -2092,7 +2092,7 @@ class DeviceManager(RegistryLoader[Device]):
         no effect meanwhile. Loop only."""
         assert_loop_thread(self._ledfx.loop)
         self._kept_dark = [
-            DeviceIdStr(device.id)
+            DeviceId(device.id)
             for device in self.values()
             if device.is_active() and not device.stays_black
         ]
@@ -2135,7 +2135,7 @@ class DeviceManager(RegistryLoader[Device]):
     def _keep_lights_off(self) -> None:
         for device in self.values():
             if device.is_lit_by_a_virtual:
-                self._turned_off.add(DeviceIdStr(device.id))
+                self._turned_off.add(DeviceId(device.id))
             if device.id in self._turned_off:
                 device.keep_showing_black()
 
@@ -2153,7 +2153,7 @@ class DeviceManager(RegistryLoader[Device]):
         work (a probe retrying with backoff)."""
         assert_loop_thread(self._ledfx.loop)
         device = self.get(id)
-        self._patterns.end(DeviceIdStr(id))
+        self._patterns.end(DeviceId(id))
         self._ledfx.preview_sampler.forget(PreviewKind.DEVICE, id)
         super().destroy(id)
         if isinstance(device, Device):
@@ -2161,14 +2161,14 @@ class DeviceManager(RegistryLoader[Device]):
             start_on_loop(self._ledfx.loop, shut_down(device))
 
     async def show_pattern(
-        self, device_id: DeviceIdStr, parts: Sequence[PatternPart], duration_s: float
+        self, device_id: DeviceId, parts: Sequence[PatternPart], duration_s: float
     ) -> None:
         """Show a test pattern on a device for duration_s seconds, in place of
         what runs there. Raises NotFound, NotReady when the device is offline,
         and Invalid for a part past its last pixel."""
         await self._patterns.show(device_id, parts, duration_s)
 
-    def end_pattern(self, device_id: DeviceIdStr) -> None:
+    def end_pattern(self, device_id: DeviceId) -> None:
         """End a device's test pattern, if it shows one. Raises NotFound."""
         assert_loop_thread(self._ledfx.loop)
         self.get_or_raise(device_id)
@@ -2194,7 +2194,7 @@ class DeviceManager(RegistryLoader[Device]):
                 return device
         return None
 
-    def get_or_raise(self, device_id: DeviceIdStr) -> Device:
+    def get_or_raise(self, device_id: DeviceId) -> Device:
         """The device; NotFound when there is none, and Conflict when it is
         stored but could not be loaded (not_loaded)."""
         device = self.get(device_id)
@@ -2831,7 +2831,7 @@ class DeviceManager(RegistryLoader[Device]):
         return EnumSource(
             options=self.ids,
             validate=LiveIds("device", self.ids),
-            type_of=lambda device_id: self.get_or_raise(DeviceIdStr(device_id)).type,
+            type_of=lambda device_id: self.get_or_raise(DeviceId(device_id)).type,
         )
 
     def _refuse_added_multicast_universes(

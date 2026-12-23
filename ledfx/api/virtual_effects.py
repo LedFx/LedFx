@@ -5,7 +5,7 @@ from aiohttp import web
 from pydantic import ValidationError
 
 from ledfx.api import RestEndpoint
-from ledfx.configuration.fields import VirtualIdStr
+from ledfx.configuration.fields import VirtualId
 from ledfx.configuration.plugin import PluginConfig
 from ledfx.configuration.randomize import randomize_effect_config
 from ledfx.errors import Conflict, Invalid, ensure_writable
@@ -140,7 +140,7 @@ class EffectsEndpoint(RestEndpoint):
 
         # The same type updates the running effect; another type replaces it.
         virtuals = self._ledfx.virtuals
-        vid = VirtualIdStr(virtual_id)
+        vid = VirtualId(virtual_id)
         try:
             # v1-compat: safe mode answers before a bad config does.
             ensure_writable(self._ledfx)
@@ -239,7 +239,7 @@ class EffectsEndpoint(RestEndpoint):
             ensure_writable(self._ledfx)
             # v1-compat: without a config the type's stored one applies; check
             # it here (a stale one answers 400) and hand the manager typed values.
-            vid = VirtualIdStr(virtual_id)
+            vid = VirtualId(virtual_id)
             virtual = self._ledfx.virtuals.set_effect(
                 vid,
                 effect_type,
@@ -283,6 +283,6 @@ class EffectsEndpoint(RestEndpoint):
         if self._ledfx.virtuals.get(virtual_id) is None:
             return await self.invalid_request(f"Virtual with ID {virtual_id} not found")
 
-        self._ledfx.virtuals.clear_effect(VirtualIdStr(virtual_id))
+        self._ledfx.virtuals.clear_effect(VirtualId(virtual_id))
         response: dict[str, object] = {"status": "success", "effect": {}}
         return await self.bare_request_success(response)

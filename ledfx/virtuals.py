@@ -32,10 +32,10 @@ from ledfx.color import (
     validate_gradient,
 )
 from ledfx.configuration.fields import (
-    DeviceIdStr,
+    DeviceId,
     EnumSource,
     LiveIds,
-    VirtualIdStr,
+    VirtualId,
     register_enum_source,
 )
 from ledfx.configuration.models import (
@@ -272,10 +272,10 @@ class VirtualChanges:
     dmx_paused: bool | None = None
 
 
-def stored_pixel_counts(devices: Sequence[DeviceEntry]) -> dict[DeviceIdStr, int]:
+def stored_pixel_counts(devices: Sequence[DeviceEntry]) -> dict[DeviceId, int]:
     """How many pixels config.json gives each device, by id: 1 for one that LedFx
     has never reached (a Hue zone, a WLED), as such a device has."""
-    counts: dict[DeviceIdStr, int] = {}
+    counts: dict[DeviceId, int] = {}
     for entry in devices:
         count = entry.config.get("pixel_count")
         counts[entry.id] = count if isinstance(count, int) else 1
@@ -421,8 +421,8 @@ class OffBecause:
 
 class Virtual:
     # Set by VirtualManager.create.
-    _id: VirtualIdStr
-    is_device: DeviceIdStr | Literal[False] = False
+    _id: VirtualId
+    is_device: DeviceId | Literal[False] = False
     auto_generated: bool = False
     # The device part this virtual was made for, if any.
     part_of: DevicePart | None = None
@@ -958,7 +958,7 @@ class Virtual:
             shown = (self._active_effect, self._transition_effect)
         return [effect for effect in shown if isinstance(effect, Effect)]
 
-    def reset_effect_settings_naming(self, deleted_id: VirtualIdStr) -> None:
+    def reset_effect_settings_naming(self, deleted_id: VirtualId) -> None:
         """Give each setting that names a deleted virtual its default, in
         the running effect and in the one fading out. Stores nothing."""
         assert_loop_thread(self._ledfx.loop)
@@ -2012,7 +2012,7 @@ class Virtual:
             self.off_because = None
 
     @property
-    def id(self) -> VirtualIdStr:
+    def id(self) -> VirtualId:
         """Returns the id for the virtual"""
         return self._id
 
@@ -2345,8 +2345,8 @@ class Removal:
     """What removing a device or a virtual takes with it, worked out before
     anything changes (see VirtualManager.remove_device and remove)."""
 
-    def __init__(self, *device_ids: DeviceIdStr) -> None:
-        self.device_ids: list[DeviceIdStr] = list(device_ids)
+    def __init__(self, *device_ids: DeviceId) -> None:
+        self.device_ids: list[DeviceId] = list(device_ids)
         self.virtuals_to_remove: list[Virtual] = []
         self.virtuals_to_shrink: list[_ShrinkingVirtual] = []
 
@@ -2366,7 +2366,7 @@ class Removal:
             return True
         return self.uses_a_removed_device(virtual) and self.kept_segments(virtual) == []
 
-    def own_virtuals(self, device_id: DeviceIdStr) -> list[Virtual]:
+    def own_virtuals(self, device_id: DeviceId) -> list[Virtual]:
         """The virtuals to remove that are the device's own."""
         return [
             virtual
@@ -2422,7 +2422,7 @@ class VirtualManager:
         # The virtuals switched off for others, for each noting_switched_off.
         self._noting: list[list[Virtual]] = []
         # Whom to tell when the draft on a light has to leave it.
-        self._on_draft_lost: dict[VirtualIdStr, Callable[[LightLost], None]] = {}
+        self._on_draft_lost: dict[VirtualId, Callable[[LightLost], None]] = {}
         self._ledfx.events.add_listener(self._on_shutdown, Event.LEDFX_SHUTDOWN)
         self._ledfx.events.add_listener(
             self._on_device_geometry_changed, Event.DEVICE_GEOMETRY_CHANGED
@@ -2523,7 +2523,7 @@ class VirtualManager:
             virtual.deactivate(frame_hangs=frame_hangs)
 
     def keep_own_virtuals_whole(
-        self, pixel_counts_before: Mapping[DeviceIdStr, int]
+        self, pixel_counts_before: Mapping[DeviceId, int]
     ) -> None:
         """A device may find out at the start that it has more pixels than
         config.json says. The stored own virtual that spanned all of them then
@@ -2647,11 +2647,11 @@ class VirtualManager:
 
     def create(
         self,
-        id: VirtualIdStr,
+        id: VirtualId,
         *,
         ledfx: "LedFxCore",
         config: VirtualConfig | Mapping[str, object],
-        is_device: DeviceIdStr | Literal[False] = False,
+        is_device: DeviceId | Literal[False] = False,
         auto_generated: bool = False,
         part_of: DevicePart | None = None,
     ) -> Virtual:
@@ -2811,13 +2811,13 @@ class VirtualManager:
             if sent_frame is not None:
                 self._device_frames.publish(device.id, sent_frame)
 
-    def ensure_known(self, ids: Sequence[VirtualIdStr] | None) -> None:
+    def ensure_known(self, ids: Sequence[VirtualId] | None) -> None:
         """Raise one NotFound naming every unknown id once, before any change."""
         missing = list(dict.fromkeys(v for v in ids or () if v not in self._virtuals))
         if missing:
             raise NotFound("Virtual", *missing)
 
-    def get_or_raise(self, virtual_id: VirtualIdStr) -> Virtual:
+    def get_or_raise(self, virtual_id: VirtualId) -> Virtual:
         virtual = self._virtuals.get(virtual_id)
         if virtual is None:
             raise NotFound("Virtual", virtual_id)
@@ -2860,7 +2860,7 @@ class VirtualManager:
         )
         return virtual
 
-    def duplicate(self, virtual_id: VirtualIdStr, name: str) -> Virtual:
+    def duplicate(self, virtual_id: VirtualId, name: str) -> Virtual:
         """Make a copy of a virtual, called name, and store it: with its
         settings, its segments (also those on a device that is missing), its
         stored effect, and the settings it remembers for other effects.
@@ -3003,7 +3003,7 @@ class VirtualManager:
         )
 
     def add_sub_virtuals(
-        self, device_id: DeviceIdStr, sub_virtuals: Sequence[SubVirtual]
+        self, device_id: DeviceId, sub_virtuals: Sequence[SubVirtual]
     ) -> None:
         """Create and store a virtual for each part of a new device (see
         Device.find_sub_virtuals) that has none yet. The config store saves
@@ -3056,9 +3056,7 @@ class VirtualManager:
             )
         )
 
-    def set_segments(
-        self, virtual_id: VirtualIdStr, segments: list[Segment]
-    ) -> Virtual:
+    def set_segments(self, virtual_id: VirtualId, segments: list[Segment]) -> Virtual:
         """Replace the segments.
 
         Raises Invalid (loc body.segments.<i>.<field>) for a segment that
@@ -3075,7 +3073,7 @@ class VirtualManager:
         self._ledfx.config_store.request_save()
         return virtual
 
-    def set_config(self, virtual_id: VirtualIdStr, config: VirtualConfig) -> Virtual:
+    def set_config(self, virtual_id: VirtualId, config: VirtualConfig) -> Virtual:
         """Replace the config.
 
         Raises Invalid (loc body.config.<field>) when the change sets
@@ -3093,14 +3091,14 @@ class VirtualManager:
         self._ledfx.config_store.request_save()
         return virtual
 
-    def rename(self, virtual_id: VirtualIdStr, name: str) -> Virtual:
+    def rename(self, virtual_id: VirtualId, name: str) -> Virtual:
         """Give a virtual a new name, and save. Raises Conflict like
         set_config."""
         assert_loop_thread(self._ledfx.loop)
         virtual = self.get_or_raise(virtual_id)
         return self.set_config(virtual_id, replace_model(virtual.config, name=name))
 
-    def set_active(self, virtual_id: VirtualIdStr, active: bool) -> Virtual:
+    def set_active(self, virtual_id: VirtualId, active: bool) -> Virtual:
         """Activate or deactivate. Raises Conflict when activating is refused
         (no segments, no effect to restore, a stale stored config); the refused
         change is undone."""
@@ -3112,7 +3110,7 @@ class VirtualManager:
 
     def set_runtime_active(
         self,
-        virtual_id: VirtualIdStr,
+        virtual_id: VirtualId,
         active: bool,
         *,
         off_because: OffBecause | None = None,
@@ -3131,7 +3129,7 @@ class VirtualManager:
             virtual.active = active
         return virtual
 
-    def patch(self, virtual_id: VirtualIdStr, changes: VirtualChanges) -> Virtual:
+    def patch(self, virtual_id: VirtualId, changes: VirtualChanges) -> Virtual:
         """Apply the parts of changes that are set: segments, config, active,
         dmx_paused.
 
@@ -3224,7 +3222,7 @@ class VirtualManager:
                     "Could not undo the transition of virtual %s", virtual.log_name
                 )
 
-    def remove(self, virtual_id: VirtualIdStr) -> None:
+    def remove(self, virtual_id: VirtualId) -> None:
         """Delete a virtual and every stored reference to it
         (_forget_references), save once, then fire VirtualRemovedEvent. A
         device's own virtual goes with its device (see remove_device). When a
@@ -3241,7 +3239,7 @@ class VirtualManager:
             self._delete_virtual(virtual)
         self._ledfx.events.fire_event(VirtualRemovedEvent(virtual.id))
 
-    def remove_device(self, device_id: DeviceIdStr) -> None:
+    def remove_device(self, device_id: DeviceId) -> None:
         """Delete a device and what only it held up.
 
         Its segments leave every virtual that has them, through
@@ -3302,7 +3300,7 @@ class VirtualManager:
                 )
                 self._ledfx.events.fire_event(VirtualRemovedEvent(virtual.id))
 
-    def _delete_device(self, device_id: DeviceIdStr) -> None:
+    def _delete_device(self, device_id: DeviceId) -> None:
         """Remove a device that has no virtuals any more, and its entry. A
         part of it that stays (shrunk, or moved off it by the user) becomes
         an ordinary virtual."""
@@ -3324,7 +3322,7 @@ class VirtualManager:
             ResourceChangedEvent(Resource.DEVICE, device_id, "removed")
         )
 
-    def fit_to_device(self, device_id: DeviceIdStr) -> None:
+    def fit_to_device(self, device_id: DeviceId) -> None:
         """Fit the virtuals on a device to its config, as a reload would. The
         DeviceGeometryChangedEvent listener calls this after the device is
         added or its config changes.
@@ -3420,7 +3418,7 @@ class VirtualManager:
         )
         return bool(device.overlapping_virtuals(virtual.id, fitted_pixel_ranges))
 
-    def set_device_rows(self, device_id: DeviceIdStr, rows: int) -> None:
+    def set_device_rows(self, device_id: DeviceId, rows: int) -> None:
         """A matrix device measured its rows (LIFX, Twinkly): its own
         virtual takes them, and the change is saved, as set_config saves it.
 
@@ -3476,7 +3474,7 @@ class VirtualManager:
             err,
         )
 
-    def _owner_device_id(self, virtual: Virtual) -> DeviceIdStr | None:
+    def _owner_device_id(self, virtual: Virtual) -> DeviceId | None:
         """The device whose own virtual this is, if that device exists."""
         if virtual.is_device is False:
             return None
@@ -3484,7 +3482,7 @@ class VirtualManager:
             return None
         return virtual.is_device
 
-    def plan_removal(self, virtual_id: VirtualIdStr) -> Removal:
+    def plan_removal(self, virtual_id: VirtualId) -> Removal:
         """What goes with a virtual: a device's own takes its device with it.
         Changes nothing. NotFound for an unknown virtual."""
         virtual = self.get_or_raise(virtual_id)
@@ -3518,9 +3516,7 @@ class VirtualManager:
             integration_ids=self._ledfx.integrations.using_devices(removal.device_ids),
         )
 
-    def _effects_name(
-        self, virtual: Virtual, virtual_ids: Sequence[VirtualIdStr]
-    ) -> bool:
+    def _effects_name(self, virtual: Virtual, virtual_ids: Sequence[VirtualId]) -> bool:
         """Whether a setting of an effect in use on virtual names one of
         virtual_ids."""
         return any(
@@ -3531,7 +3527,7 @@ class VirtualManager:
             for virtual_id in virtual_ids
         )
 
-    def plan_device_removal(self, device_id: DeviceIdStr) -> Removal:
+    def plan_device_removal(self, device_id: DeviceId) -> Removal:
         """Which devices and virtuals go with a device, and which virtuals
         shrink. Changes nothing. NotFound for an unknown device; one that could
         not be loaded can be removed too."""
@@ -3542,7 +3538,7 @@ class VirtualManager:
             raise NotFound("Device", device_id)
         return self.plan_removal_of_devices([device_id])
 
-    def plan_removal_of_devices(self, device_ids: Iterable[DeviceIdStr]) -> Removal:
+    def plan_removal_of_devices(self, device_ids: Iterable[DeviceId]) -> Removal:
         """plan_device_removal for devices that are removed one after the other."""
         removal = Removal(*device_ids)
         # A removed virtual can take another device with it, which can leave
@@ -3571,7 +3567,7 @@ class VirtualManager:
         return removal
 
     def _shrink_virtuals(
-        self, device_id: DeviceIdStr, virtuals_to_shrink: list[_ShrinkingVirtual]
+        self, device_id: DeviceId, virtuals_to_shrink: list[_ShrinkingVirtual]
     ) -> None:
         """Shrink each virtual to its kept segments, all or nothing: when one
         refuses, those shrunk before it get their segments back. Then the
@@ -3799,7 +3795,7 @@ class VirtualManager:
                     ResourceChangedEvent(Resource.VIRTUAL, virtual.id)
                 )
 
-    def _forget_references(self, virtual_id: VirtualIdStr) -> None:
+    def _forget_references(self, virtual_id: VirtualId) -> None:
         """Drop a deleted virtual from all that names it: the scenes, its
         venue, the now-playing settings, and the effects of the other virtuals. An
         effect setting that names it takes its default, in the running
@@ -3815,7 +3811,7 @@ class VirtualManager:
                 self._reset_stored_settings_naming(virtual_id, virtual.entry)
 
     def _reset_stored_settings_naming(
-        self, deleted_id: VirtualIdStr, entry: VirtualEntry
+        self, deleted_id: VirtualId, entry: VirtualEntry
     ) -> None:
         stored = list(entry.effects.items())
         if entry.effect is not None:
@@ -4071,7 +4067,7 @@ class VirtualManager:
         if entry is not None:
             entry.active = virtual.active
 
-    def set_dmx_paused(self, virtual_id: VirtualIdStr, paused: bool) -> Virtual:
+    def set_dmx_paused(self, virtual_id: VirtualId, paused: bool) -> Virtual:
         """Mute DMX Input on a virtual, or unmute it, and store that. Raises
         NotFound."""
         assert_loop_thread(self._ledfx.loop)
@@ -4093,7 +4089,7 @@ class VirtualManager:
 
     def set_effect(
         self,
-        virtual_id: VirtualIdStr,
+        virtual_id: VirtualId,
         type_id: str,
         config: PluginConfig | None,
         *,
@@ -4132,7 +4128,7 @@ class VirtualManager:
         return virtual
 
     def bring_back_effect(
-        self, virtual_id: VirtualIdStr, previous: PreviousEffect, *, run: bool
+        self, virtual_id: VirtualId, previous: PreviousEffect, *, run: bool
     ) -> None:
         """Give a virtual the effect it had before something else took over for
         a while (a silence scene), and run it or leave it paused. Nothing is
@@ -4173,7 +4169,7 @@ class VirtualManager:
 
     def patch_effect(
         self,
-        virtual_id: VirtualIdStr,
+        virtual_id: VirtualId,
         patch: PluginConfig,
         *,
         type_id: str | None = None,
@@ -4216,7 +4212,7 @@ class VirtualManager:
         self._ledfx.config_store.request_save()
         return virtual
 
-    def randomize_effect(self, virtual_id: VirtualIdStr) -> Virtual:
+    def randomize_effect(self, virtual_id: VirtualId) -> Virtual:
         """Random values for the running effect's settings (not brightness)."""
         assert_loop_thread(self._ledfx.loop)
         ensure_writable(self._ledfx)
@@ -4227,7 +4223,7 @@ class VirtualManager:
             PluginConfig.model_validate(randomize_effect_config(model, ["brightness"])),
         )
 
-    def reset_effect(self, virtual_id: VirtualIdStr) -> Virtual:
+    def reset_effect(self, virtual_id: VirtualId) -> Virtual:
         """Restart the running effect with its default settings (a restart:
         see _start_effect)."""
         assert_loop_thread(self._ledfx.loop)
@@ -4274,7 +4270,7 @@ class VirtualManager:
         except ValidationError as err:
             raise RefusedSetting(err.errors()[0]) from err
 
-    def clear_effect(self, virtual_id: VirtualIdStr, *, store: bool = True) -> Virtual:
+    def clear_effect(self, virtual_id: VirtualId, *, store: bool = True) -> Virtual:
         """Stop the running effect (it stays in the history)."""
         assert_loop_thread(self._ledfx.loop)
         ensure_writable(self._ledfx)
@@ -4289,9 +4285,7 @@ class VirtualManager:
         self._draft_makes_way(virtual)
         return virtual
 
-    def effect_history(
-        self, virtual_id: VirtualIdStr
-    ) -> list[tuple[str, PluginConfig]]:
+    def effect_history(self, virtual_id: VirtualId) -> list[tuple[str, PluginConfig]]:
         """The stored config of every effect type this virtual has run.
 
         A type may be unregistered (its plugin is gone), so each config is the
@@ -4304,7 +4298,7 @@ class VirtualManager:
             for type_id, stored in entry.effects.items()
         ]
 
-    def delete_effect_history(self, virtual_id: VirtualIdStr, type_id: str) -> None:
+    def delete_effect_history(self, virtual_id: VirtualId, type_id: str) -> None:
         """Forget an effect type's stored config, stopping it if it runs.
 
         NotFound for a type the virtual has neither stored nor running. A
@@ -4335,7 +4329,7 @@ class VirtualManager:
             ResourceChangedEvent(Resource.VIRTUAL, virtual.id)
         )
 
-    def fire_fallback(self, virtual_id: VirtualIdStr) -> None:
+    def fire_fallback(self, virtual_id: VirtualId) -> None:
         """End a temporary effect now (runtime only, allowed in safe mode)."""
         assert_loop_thread(self._ledfx.loop)
         _LOGGER.info("Fire fallback for virtual %s", self.log_name(virtual_id))
@@ -4523,13 +4517,13 @@ class VirtualManager:
         if effects.get(effect.id) is effect and virtual.active_effect is not effect:
             effects.destroy(effect.id)
 
-    def running_effect(self, virtual_id: VirtualIdStr) -> tuple[str, PluginConfig]:
+    def running_effect(self, virtual_id: VirtualId) -> tuple[str, PluginConfig]:
         """The running effect's type and settings; Conflict when none runs."""
         effect = self._running_effect(self.get_or_raise(virtual_id))
         return effect.type, effect.config
 
     def running_effect_as_stored(
-        self, virtual_id: VirtualIdStr, *, of_type: str | None = None
+        self, virtual_id: VirtualId, *, of_type: str | None = None
     ) -> tuple[str, PluginConfig]:
         """As running_effect, with the settings as they are stored
         (Effect.stored_config). With of_type, also Conflict when an effect of
@@ -4537,7 +4531,7 @@ class VirtualManager:
         effect = self._running_effect(self.get_or_raise(virtual_id), of_type=of_type)
         return effect.type, effect.stored_config
 
-    def lasting_effect(self, virtual_id: VirtualIdStr) -> PreviousEffect | None:
+    def lasting_effect(self, virtual_id: VirtualId) -> PreviousEffect | None:
         """The effect a virtual runs, also while it is paused, with its settings
         as they are stored. While a temporary effect runs, the one that its end
         brings back. None when there is none."""
@@ -4547,12 +4541,12 @@ class VirtualManager:
             return temporary.previous
         return effect_to_bring_back(virtual)
 
-    def will_run(self, virtual_id: VirtualIdStr) -> bool:
+    def will_run(self, virtual_id: VirtualId) -> bool:
         """Whether a virtual runs now or, while temporary effects run, once
         they are over."""
         return self._temporary_effects.will_run(self.get_or_raise(virtual_id))
 
-    def lasting_off_because(self, virtual_id: VirtualIdStr) -> OffBecause | None:
+    def lasting_off_because(self, virtual_id: VirtualId) -> OffBecause | None:
         """For which other virtual this one is off, also once the temporary
         effects are over. None when it runs then, or is off for another reason."""
         assert_loop_thread(self._ledfx.loop)
@@ -4596,7 +4590,7 @@ class VirtualManager:
 
     def show_draft(
         self,
-        virtual_id: VirtualIdStr,
+        virtual_id: VirtualId,
         draft: "BuiltEffect",
         on_lost: Callable[[LightLost], None],
     ) -> None:
@@ -4630,7 +4624,7 @@ class VirtualManager:
             ResourceChangedEvent(Resource.VIRTUAL, virtual_id)
         )
 
-    def can_show_draft(self, virtual_id: VirtualIdStr) -> Virtual:
+    def can_show_draft(self, virtual_id: VirtualId) -> Virtual:
         """The light, if it can show a draft now. Raises as show_draft does."""
         assert_loop_thread(self._ledfx.loop)
         virtual = self.get_or_raise(virtual_id)
@@ -4662,7 +4656,7 @@ class VirtualManager:
             )
         return virtual
 
-    def is_switched_off(self, virtual_id: VirtualIdStr) -> bool:
+    def is_switched_off(self, virtual_id: VirtualId) -> bool:
         """Whether somebody paused the light, or another one took its pixels for
         good: it has an effect that doesn't run. A light that has none isn't."""
         assert_loop_thread(self._ledfx.loop)
@@ -4673,7 +4667,7 @@ class VirtualManager:
             and not self._temporary_effects.is_displaced(virtual)
         )
 
-    def end_draft(self, virtual_id: VirtualIdStr, draft: "BuiltEffect") -> None:
+    def end_draft(self, virtual_id: VirtualId, draft: "BuiltEffect") -> None:
         """Take draft off a light, which shows its own effect again. Does nothing
         when the light doesn't show it."""
         assert_loop_thread(self._ledfx.loop)
@@ -4691,7 +4685,7 @@ class VirtualManager:
 
     def _take_draft_from(self, virtual: Virtual, reason: LightLost) -> None:
         """Take the draft that virtual shows off, if any, and tell its owner."""
-        on_lost = self._on_draft_lost.pop(VirtualIdStr(virtual.id), None)
+        on_lost = self._on_draft_lost.pop(VirtualId(virtual.id), None)
         self._take_draft_off(virtual)
         if on_lost is not None:
             on_lost(reason)
@@ -4766,7 +4760,7 @@ class VirtualManager:
             and _has_pixels(virtual)
         )
 
-    def why_pad_is_not_shown(self, virtual_id: VirtualIdStr) -> PadNotShown | None:
+    def why_pad_is_not_shown(self, virtual_id: VirtualId) -> PadNotShown | None:
         """Why a light doesn't show the pad that is on in its venue. None when it
         does."""
         assert_loop_thread(self._ledfx.loop)
@@ -4799,9 +4793,7 @@ class VirtualManager:
         """Return whether safe mode prevents virtual configuration changes."""
         return self._ledfx.config_store.read_only
 
-    def clear_all_effects(
-        self, virtual_ids: Sequence[VirtualIdStr] | None = None
-    ) -> None:
+    def clear_all_effects(self, virtual_ids: Sequence[VirtualId] | None = None) -> None:
         """Blank the output of every virtual, or of those listed (runtime only:
         the stored effects come back on restart). Raises NotFound for an
         unknown id, before anything is cleared."""
@@ -4820,7 +4812,7 @@ class VirtualManager:
     def apply_global_config(
         self,
         update: GlobalEffectUpdate,
-        virtual_ids: Sequence[VirtualIdStr] | None = None,
+        virtual_ids: Sequence[VirtualId] | None = None,
         *,
         automatic: bool = False,
     ) -> ApplyConfigResult:
@@ -4882,7 +4874,7 @@ class VirtualManager:
         self,
         type_id: str,
         config: PluginConfig | None,
-        virtual_ids: Sequence[VirtualIdStr] | None = None,
+        virtual_ids: Sequence[VirtualId] | None = None,
         *,
         fallback: float | None = None,
     ) -> SetEffectAllResult:
@@ -4929,7 +4921,7 @@ class VirtualManager:
             self._ledfx.config_store.request_save()
         return SetEffectAllResult(applied, blocked, failed)
 
-    def oneshot(self, virtual_id: VirtualIdStr | None, params: OneshotParams) -> None:
+    def oneshot(self, virtual_id: VirtualId | None, params: OneshotParams) -> None:
         """Flash one virtual (Conflict if it is not active, or already runs
         MAX_ONESHOTS_PER_VIRTUAL flashes), or every active one that has room."""
         assert_loop_thread(self._ledfx.loop)
@@ -4966,7 +4958,7 @@ class VirtualManager:
         if self._ledfx.silence_scene is not None:
             self._ledfx.silence_scene.someone_asks_for_light()
 
-    def clear_oneshots(self, virtual_id: VirtualIdStr | None) -> bool:
+    def clear_oneshots(self, virtual_id: VirtualId | None) -> bool:
         """End the flashes on one virtual or all; False if none were running."""
         assert_loop_thread(self._ledfx.loop)
         virtuals = (
@@ -4981,7 +4973,7 @@ class VirtualManager:
                     found = True
         return found
 
-    def force_color(self, virtual_id: VirtualIdStr | None, color: str) -> None:
+    def force_color(self, virtual_id: VirtualId | None, color: str) -> None:
         """Fill one virtual, or every device's own virtual, with a colour."""
         assert_loop_thread(self._ledfx.loop)
         target = None if virtual_id is None else self.get_or_raise(virtual_id)
@@ -5000,7 +4992,7 @@ class VirtualManager:
 
     def set_calibration(
         self,
-        virtual_id: VirtualIdStr,
+        virtual_id: VirtualId,
         enabled: bool,
         *,
         duration_s: float | None = None,
@@ -5010,7 +5002,7 @@ class VirtualManager:
         assert_loop_thread(self._ledfx.loop)
         self.get_or_raise(virtual_id).set_calibration(enabled, duration_s=duration_s)
 
-    def set_highlight(self, virtual_id: VirtualIdStr, h: Highlight | None) -> None:
+    def set_highlight(self, virtual_id: VirtualId, h: Highlight | None) -> None:
         """Light a device's pixel range on a calibrating virtual (None: off).
 
         Raises Conflict when the virtual is not calibrating, Invalid for an
@@ -5024,7 +5016,7 @@ class VirtualManager:
             virtual.set_highlight(h)
 
     def copy_effect(
-        self, virtual_id: VirtualIdStr, targets: Sequence[VirtualIdStr]
+        self, virtual_id: VirtualId, targets: Sequence[VirtualId]
     ) -> dict[str, Told]:
         """Start the source's effect, with its settings, on each target.
         Answers why, by id, for each target that refused it; the others run it.
@@ -5058,10 +5050,10 @@ class VirtualManager:
             self._ledfx.config_store.request_save()
         return not_set
 
-    def _new_id(self) -> VirtualIdStr:
-        return VirtualIdStr(new_id(IdKind.VIRTUAL, self._virtuals))
+    def _new_id(self) -> VirtualId:
+        return VirtualId(new_id(IdKind.VIRTUAL, self._virtuals))
 
-    def ids(self) -> list[VirtualIdStr]:
+    def ids(self) -> list[VirtualId]:
         """The ids of the virtuals, in the order they were added."""
         return list(self._virtuals)
 

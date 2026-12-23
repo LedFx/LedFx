@@ -11,7 +11,7 @@ from unittest.mock import MagicMock
 import pytest
 
 import ledfx.scenes as scenes_module
-from ledfx.configuration.fields import VirtualIdStr
+from ledfx.configuration.fields import VirtualId
 from ledfx.configuration.models import Playlist, Scene, SceneVirtual, replace_model
 from ledfx.effects import DummyEffect
 from ledfx.errors import Conflict, NotFound, SafeMode
@@ -30,8 +30,8 @@ from tests.test_utilities.virtuals_core import (
 )
 
 RED = {"color": "#ff0000"}
-BIRD = VirtualIdStr("dj bird")
-MIRROR = VirtualIdStr("mirror")
+BIRD = VirtualId("dj bird")
+MIRROR = VirtualId("mirror")
 
 
 @pytest.fixture
@@ -65,7 +65,7 @@ def scenes(ledfx: MagicMock) -> SceneManager:
 
 
 def running(ledfx: MagicMock, virtual_id: str) -> str | None:
-    effect = ledfx.virtuals.get_or_raise(VirtualIdStr(virtual_id)).active_effect
+    effect = ledfx.virtuals.get_or_raise(VirtualId(virtual_id)).active_effect
     return effect.type if effect else None
 
 
@@ -229,7 +229,7 @@ def test_a_snapshot_holds_what_each_virtual_runs(
     scenes.activate("plain")
     # A copy or span transition puts a placeholder in as the active effect:
     # it has no type or config to keep.
-    matrix = ledfx.virtuals.get_or_raise(VirtualIdStr("matrix"))
+    matrix = ledfx.virtuals.get_or_raise(VirtualId("matrix"))
     matrix._active_effect = DummyEffect(matrix.pixel_count)
 
     snapshot = scenes.snapshot_virtuals()
@@ -348,7 +348,7 @@ def test_a_scene_is_active_when_its_last_virtual_takes_over_from_two_others(
     for virtual_id, first, last in (("head", 0, 9), ("all", 0, 49), ("tail", 40, 49)):
         add_virtual(ledfx, virtual_id, virtual_id, [["strip", first, last, False]])
     rainbow = SceneVirtual(type="rainbow", config={})
-    three = [VirtualIdStr(virtual_id) for virtual_id in ("head", "all", "tail")]
+    three = [VirtualId(virtual_id) for virtual_id in ("head", "all", "tail")]
     ledfx.config.scenes["three"] = Scene(
         name="Three", virtuals=dict.fromkeys(three, rainbow)
     )
@@ -375,7 +375,7 @@ def test_a_scene_is_not_active_with_a_virtual_on_that_it_leaves_off(
         add_virtual(ledfx, virtual_id, virtual_id, [["strip", first, last, False]])
     rainbow = SceneVirtual(type="rainbow", config={})
     middle, all_pixels, tail = (
-        VirtualIdStr(virtual_id) for virtual_id in ("middle", "all", "tail")
+        VirtualId(virtual_id) for virtual_id in ("middle", "all", "tail")
     )
     ledfx.config.scenes["three"] = Scene(
         name="Three",
@@ -394,7 +394,7 @@ def test_a_scene_leaves_a_devices_own_virtual_off_for_another_on_it(
 ) -> None:
     """A device shows its own virtual or others, never both, also where they
     share no pixels."""
-    own, other = VirtualIdStr("own"), VirtualIdStr("other")
+    own, other = VirtualId("own"), VirtualId("other")
     add_virtual(ledfx, own, "Own", [["strip", 0, 9, False]], is_device="strip")
     add_virtual(ledfx, other, "Other", [["strip", 40, 49, False]])
     rainbow = SceneVirtual(type="rainbow", config={})
@@ -410,7 +410,7 @@ def test_a_scene_leaves_a_devices_own_virtual_off_for_another_on_it(
 def test_a_scene_leaves_a_virtual_off_that_shares_one_pixel_with_the_next(
     ledfx: MagicMock, scenes: SceneManager
 ) -> None:
-    left, right = VirtualIdStr("left"), VirtualIdStr("right")
+    left, right = VirtualId("left"), VirtualId("right")
     add_virtual(ledfx, left, "Left", [["strip", 0, 20, False]])
     add_virtual(ledfx, right, "Right", [["strip", 20, 40, False]])
     rainbow = SceneVirtual(type="rainbow", config={})

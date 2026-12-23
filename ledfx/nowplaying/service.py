@@ -28,7 +28,7 @@ from ledfx.assets import (
     stage_asset,
     withdraw_asset,
 )
-from ledfx.configuration.fields import VirtualIdStr
+from ledfx.configuration.fields import VirtualId
 from ledfx.configuration.models import GlobalEffectUpdate, NowPlayingConfig
 from ledfx.configuration.presets import resolve_preset
 from ledfx.errors import Conflict, Invalid, LedFxError, NotFound, SafeMode
@@ -176,7 +176,7 @@ class NowPlayingService:
         # Apply gradient settings from config
         grad_cfg = self._config["gradient"]
         self._gradient_enabled = grad_cfg["enabled"]
-        self._gradient_virtual_ids: list[VirtualIdStr] = list(grad_cfg["virtual_ids"])
+        self._gradient_virtual_ids: list[VirtualId] = list(grad_cfg["virtual_ids"])
         self._state.selected_gradient_variant = grad_cfg["variant"]
 
         # Album-art resolver (async, non-blocking)
@@ -563,12 +563,12 @@ class NowPlayingService:
         self._gradient_enabled = value
 
     @property
-    def gradient_virtual_ids(self) -> list[VirtualIdStr]:
+    def gradient_virtual_ids(self) -> list[VirtualId]:
         """Virtual IDs to target. Empty list means all virtuals."""
         return list(self._gradient_virtual_ids)
 
     @gradient_virtual_ids.setter
-    def gradient_virtual_ids(self, value: list[VirtualIdStr]) -> None:
+    def gradient_virtual_ids(self, value: list[VirtualId]) -> None:
         assert_loop_thread(self._ledfx.loop)
         self._gradient_virtual_ids = list(value)
 
@@ -806,7 +806,7 @@ class NowPlayingService:
 
     def _set_effect_on_virtuals(
         self,
-        virtual_ids: list[VirtualIdStr],
+        virtual_ids: list[VirtualId],
         type_id: str,
         effect_config: dict[str, object],
         duration: float,

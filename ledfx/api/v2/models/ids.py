@@ -5,8 +5,8 @@ v1 never see them.
 
 VirtualIdParam and the like say which item a request acts on. Whether there is
 one is for its manager to answer (a 404, say), so unlike a stored setting's
-VirtualId, DeviceId or SceneId they take an id that names nothing. Their JSON
-Schema still names the source of the choices.
+VirtualIdSetting, DeviceIdSetting or SceneIdSetting they take an id that names
+nothing. Their JSON Schema still names the source of the choices.
 """
 
 from typing import Annotated
@@ -15,30 +15,28 @@ from pydantic import StringConstraints
 
 from ledfx.configuration.fields import (
     X_ENUM_SOURCE,
-    DeviceIdStr,
+    DeviceId,
     JobId,
     JsonExtra,
-    PlaylistIdStr,
-    SceneIdStr,
-    VirtualIdStr,
+    PlaylistId,
+    SceneId,
+    VirtualId,
 )
 from ledfx.ids import IdKind, id_pattern
 
 _ID = StringConstraints(min_length=1, max_length=128)
 
 VirtualIdParam = Annotated[
-    VirtualIdStr,
+    VirtualId,
     JsonExtra({X_ENUM_SOURCE: "virtuals"}),
     StringConstraints(pattern=id_pattern(IdKind.VIRTUAL)),
 ]
 # One of a stored list of virtuals. A client may send the list back as it read
 # it, and v1 can store any id there. Whoever owns the list refuses an unknown
 # virtual that was not in it.
-ListedVirtualIdParam = Annotated[
-    VirtualIdStr, JsonExtra({X_ENUM_SOURCE: "virtuals"}), _ID
-]
+ListedVirtualIdParam = Annotated[VirtualId, JsonExtra({X_ENUM_SOURCE: "virtuals"}), _ID]
 DeviceIdParam = Annotated[
-    DeviceIdStr,
+    DeviceId,
     JsonExtra({X_ENUM_SOURCE: "devices"}),
     StringConstraints(pattern=id_pattern(IdKind.DEVICE)),
 ]
@@ -46,16 +44,14 @@ HubIdParam = Annotated[str, StringConstraints(pattern=id_pattern(IdKind.HUB))]
 # Where a virtual's segment takes its pixels from: a device, or "gap". It may
 # also be the old id of a device that was gone before the ids changed, on a
 # segment that stays as it is. The VirtualManager refuses any other.
-SegmentDeviceIdParam = Annotated[
-    DeviceIdStr, JsonExtra({X_ENUM_SOURCE: "devices"}), _ID
-]
+SegmentDeviceIdParam = Annotated[DeviceId, JsonExtra({X_ENUM_SOURCE: "devices"}), _ID]
 SceneIdParam = Annotated[
-    SceneIdStr,
+    SceneId,
     JsonExtra({X_ENUM_SOURCE: "scenes"}),
     StringConstraints(pattern=id_pattern(IdKind.SCENE)),
 ]
 PlaylistIdParam = Annotated[
-    PlaylistIdStr,
+    PlaylistId,
     JsonExtra({X_ENUM_SOURCE: "playlists"}),
     StringConstraints(pattern=id_pattern(IdKind.PLAYLIST)),
 ]

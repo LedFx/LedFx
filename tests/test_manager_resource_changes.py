@@ -8,7 +8,7 @@ from unittest.mock import MagicMock
 import pytest
 from pydantic import ValidationError
 
-from ledfx.configuration.fields import DeviceIdStr
+from ledfx.configuration.fields import DeviceId
 from ledfx.configuration.models import MigrationReportFile
 from ledfx.errors import Conflict
 from ledfx.nowplaying.service import NowPlayingService
@@ -178,6 +178,6 @@ def running_ledfx(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
 
 
 def test_a_deleted_device_is_removed(running_ledfx: MagicMock) -> None:
-    running_ledfx.virtuals.remove_device(DeviceIdStr("matrix"))
+    running_ledfx.virtuals.remove_device(DeviceId("matrix"))
     assert ("device", "matrix", "removed") in resource_changes(running_ledfx)
     assert running_ledfx.devices.get("matrix") is None

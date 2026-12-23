@@ -17,7 +17,7 @@ from ledfx.api.virtual_effects import EffectsEndpoint as VirtualEffectsEndpoint
 from ledfx.api.virtual_effects_delete import EffectsEndpoint as EffectDeleteEndpoint
 from ledfx.api.virtuals import VirtualsEndpoint
 from ledfx.api.virtuals_tools import VirtualsToolsEndpoint
-from ledfx.configuration.fields import VirtualIdStr
+from ledfx.configuration.fields import VirtualId
 from ledfx.configuration.models import Highlight
 from ledfx.errors import NotFound
 from ledfx.scenes import SceneManager
@@ -33,8 +33,8 @@ from tests.test_utilities.virtuals_core import (
 )
 from tests.v1_golden.harness import build_app
 
-BIRD = VirtualIdStr("dj bird")
-MIRROR = VirtualIdStr("mirror")
+BIRD = VirtualId("dj bird")
+MIRROR = VirtualId("mirror")
 
 
 @pytest.fixture

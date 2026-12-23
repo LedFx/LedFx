@@ -6,7 +6,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from ledfx.configuration.fields import VirtualIdStr
+from ledfx.configuration.fields import VirtualId
 from ledfx.configuration.models import Playlist, Scene, Segment
 from ledfx.events import Resource, ResourceChangedEvent
 from ledfx.playlists import PlaylistManager
@@ -43,7 +43,7 @@ def v2_ledfx(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
     """dj bird and Mirror share LEDs, and dj bird is on."""
     for core in running_core(monkeypatch, IDS):
         core.virtuals.set_segments(
-            VirtualIdStr(IDS.matrix), [Segment(IDS.matrix_device, 0, 31, False)]
+            VirtualId(IDS.matrix), [Segment(IDS.matrix_device, 0, 31, False)]
         )
         add_virtual(core, HALF, "Half", [[IDS.matrix_device, 32, 63, False]])
         on = {"action": "activate", **RED}
@@ -66,7 +66,7 @@ def v2_ledfx(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
         }
         core.scenes = SceneManager(core)
         core.playlists = PlaylistManager(core)
-        core.virtuals.set_effect(VirtualIdStr(IDS.bird), "rainbow", None)
+        core.virtuals.set_effect(VirtualId(IDS.bird), "rainbow", None)
         yield core
 
 
@@ -342,7 +342,7 @@ async def test_a_reason_that_went_during_a_temporary_effect_stays_away(
 async def test_a_refused_start_switches_nothing_off(
     v2_client: Client, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    mirror = core_of(v2_client).virtuals.get_or_raise(VirtualIdStr(IDS.mirror))
+    mirror = core_of(v2_client).virtuals.get_or_raise(VirtualId(IDS.mirror))
     monkeypatch.setattr(
         mirror, "activate", MagicMock(side_effect=RuntimeError("refused"))
     )
@@ -369,7 +369,7 @@ async def test_each_light_is_noted_once_also_by_steps_inside_others(
     v2_ledfx: MagicMock,
 ) -> None:
     virtuals = v2_ledfx.virtuals
-    bird, mirror = VirtualIdStr(IDS.bird), VirtualIdStr(IDS.mirror)
+    bird, mirror = VirtualId(IDS.bird), VirtualId(IDS.mirror)
     bird_went_off = [OffBecause(IDS.bird, IDS.mirror, "same_leds")]
     with virtuals.noting_switched_off() as all_steps:
         virtuals.set_effect(mirror, "rainbow", None)
@@ -384,7 +384,7 @@ async def test_the_reason_that_lasts_beyond_temporary_effects(
 ) -> None:
     """What a silence scene puts back with the light."""
     virtuals = v2_ledfx.virtuals
-    bird, mirror = VirtualIdStr(IDS.bird), VirtualIdStr(IDS.mirror)
+    bird, mirror = VirtualId(IDS.bird), VirtualId(IDS.mirror)
     bird_for_mirror = OffBecause(IDS.bird, IDS.mirror, "same_leds")
 
     virtuals.set_effect(mirror, "rainbow", None, fallback=60)
@@ -405,8 +405,8 @@ async def test_a_light_names_the_one_that_has_its_leds_for_good(
 ) -> None:
     """Mirror took some of dj bird's LEDs for a while, and Lamp others for good."""
     virtuals = v2_ledfx.virtuals
-    bird, mirror = VirtualIdStr(IDS.bird), VirtualIdStr(IDS.mirror)
-    lamp = VirtualIdStr("vrt_1amp000000")
+    bird, mirror = VirtualId(IDS.bird), VirtualId(IDS.mirror)
+    lamp = VirtualId("vrt_1amp000000")
     add_virtual(v2_ledfx, lamp, "Lamp", [[IDS.strip, 20, 29, False]])
     bird_for_lamp = OffBecause(IDS.bird, lamp, "same_leds")
 
@@ -430,8 +430,8 @@ async def test_a_light_whose_effect_was_stopped_names_none(
 ) -> None:
     """Its effect still fades out as the others take its LEDs."""
     virtuals = v2_ledfx.virtuals
-    bird, mirror = VirtualIdStr(IDS.bird), VirtualIdStr(IDS.mirror)
-    lamp = VirtualIdStr("vrt_1amp000000")
+    bird, mirror = VirtualId(IDS.bird), VirtualId(IDS.mirror)
+    lamp = VirtualId("vrt_1amp000000")
     add_virtual(v2_ledfx, lamp, "Lamp", [[IDS.strip, 20, 29, False]])
 
     virtuals.clear_effect(bird)
@@ -464,8 +464,8 @@ async def test_a_light_names_the_next_one_that_has_its_leds_for_a_while(
     v2_ledfx: MagicMock,
 ) -> None:
     virtuals = v2_ledfx.virtuals
-    bird, mirror = VirtualIdStr(IDS.bird), VirtualIdStr(IDS.mirror)
-    lamp = VirtualIdStr("vrt_1amp000000")
+    bird, mirror = VirtualId(IDS.bird), VirtualId(IDS.mirror)
+    lamp = VirtualId("vrt_1amp000000")
     add_virtual(v2_ledfx, lamp, "Lamp", [[IDS.strip, 20, 29, False]])
     virtuals.set_effect(mirror, "rainbow", None, fallback=60)
     virtuals.set_effect(lamp, "rainbow", None, fallback=60)
@@ -485,8 +485,8 @@ async def test_a_light_names_the_lasting_one_of_two_that_have_its_leds(
 ) -> None:
     """Mirror has some for a while and comes first, Lamp has others for good."""
     virtuals = v2_ledfx.virtuals
-    bird, mirror = VirtualIdStr(IDS.bird), VirtualIdStr(IDS.mirror)
-    lamp, shelf = VirtualIdStr("vrt_1amp000000"), VirtualIdStr("vrt_she1f00000")
+    bird, mirror = VirtualId(IDS.bird), VirtualId(IDS.mirror)
+    lamp, shelf = VirtualId("vrt_1amp000000"), VirtualId("vrt_she1f00000")
     add_virtual(v2_ledfx, lamp, "Lamp", [[IDS.strip, 20, 29, False]])
     add_virtual(v2_ledfx, shelf, "Shelf", [[IDS.strip, 30, 39, False]])
     virtuals.set_effect(shelf, "rainbow", None, fallback=60)

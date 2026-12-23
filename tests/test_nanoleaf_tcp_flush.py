@@ -12,7 +12,7 @@ import aiohttp
 import numpy as np
 import pytest
 
-from ledfx.configuration.fields import VirtualIdStr
+from ledfx.configuration.fields import VirtualId
 from ledfx.devices import DeviceManager
 from ledfx.devices.nanoleaf import NanoleafDevice, NanoleafTcpOutput
 from ledfx.devices.output_supervisor import OpenAttempt
@@ -323,7 +323,7 @@ async def test_the_black_frame_sent_when_the_last_virtual_stops_reaches_the_pane
     strip.flush(np.full((1, 3), 200.0))
     await panel.wait_for_frames(1)
 
-    core.virtuals.set_active(VirtualIdStr("strip"), False)
+    core.virtuals.set_active(VirtualId("strip"), False)
 
     assert not device.is_active()
     await panel.wait_for_frames(2)

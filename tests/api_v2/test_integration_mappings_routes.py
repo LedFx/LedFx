@@ -22,7 +22,7 @@ from ledfx.api.v2.models.dmx_input import (
     TriggerMappingBody,
     TriggerMappingView,
 )
-from ledfx.configuration.fields import VirtualIdStr
+from ledfx.configuration.fields import VirtualId
 from ledfx.configuration.jsonshape import as_dict, as_list
 from ledfx.configuration.models import IntegrationEntry
 from ledfx.integrations import IntegrationManager
@@ -77,7 +77,7 @@ def v2_ledfx(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
     for core in running_core(monkeypatch, IDS):
         core.venues = VenueManager(core)
         add_venue(core, "ven_stage00000", "Stage", 1, 2)
-        core.venues.add_virtual("ven_stage00000", VirtualIdStr(IDS.bird))
+        core.venues.add_virtual("ven_stage00000", VirtualId(IDS.bird))
         core.config.integrations += [
             IntegrationEntry(
                 id="int_desk000000", type="dmx_input", data={"mappings": [WASH, BROKEN]}

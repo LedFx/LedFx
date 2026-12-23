@@ -18,7 +18,7 @@ from lifx.protocol import packets
 from typing_extensions import TypedDict
 from zeroconf.asyncio import AsyncServiceInfo
 
-from ledfx.configuration.fields import DeviceIdStr
+from ledfx.configuration.fields import DeviceId
 from ledfx.devices.addresses import Host
 from ledfx.errors import Unavailable
 from ledfx.finding import (
@@ -297,7 +297,7 @@ class FoundLIFX:
     address: Host
     config: LIFXConfigToAdd
     # The device LedFx had for it when it was found, also at another address.
-    device_id: DeviceIdStr | None
+    device_id: DeviceId | None
 
 
 def _has_lifx(ledfx: "LedFxCore", seen: Seen) -> bool:

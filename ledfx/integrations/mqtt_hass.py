@@ -27,7 +27,7 @@ from ledfx.configuration.fields import (
     CoercedInt,
     InForms,
     Secret,
-    VirtualIdStr,
+    VirtualId,
 )
 from ledfx.configuration.models import replace_model
 from ledfx.configuration.plugin import PluginConfig, TypedConfig
@@ -954,7 +954,7 @@ class MQTT_HASS(Integration):
         # React to SET commands
         if segs[3] != "set":
             return
-        virtualid = VirtualIdStr(segs[2])
+        virtualid = VirtualId(segs[2])
 
         if virtualid in SWITCHES and payload not in ("ON", "OFF"):
             _LOGGER.warning(

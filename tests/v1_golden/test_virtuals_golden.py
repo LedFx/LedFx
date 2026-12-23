@@ -24,7 +24,7 @@ from ledfx.api.virtual_effects_fallback import EffectsEndpoint as FallbackEndpoi
 from ledfx.api.virtual_tools import VirtualToolsEndpoint
 from ledfx.api.virtuals import VirtualsEndpoint
 from ledfx.api.virtuals_tools import VirtualsToolsEndpoint
-from ledfx.configuration.fields import VirtualIdStr
+from ledfx.configuration.fields import VirtualId
 from ledfx.configuration.models import EffectEntry
 from ledfx.configuration.plugin import PluginConfig
 from tests.test_utilities.virtuals_core import (
@@ -873,12 +873,12 @@ async def test_v1_virtuals_family_is_unchanged(
 ) -> None:
     if name == "safe_mode_running":
         ledfx.virtuals.set_effect(
-            VirtualIdStr("dj bird"), "single_color", PluginConfig.model_validate({})
+            VirtualId("dj bird"), "single_color", PluginConfig.model_validate({})
         )
     if name.startswith("safe_mode"):
         enter_safe_mode(ledfx)
     if name == "activation":
-        entry = ledfx.virtuals.get_or_raise(VirtualIdStr("dj bird")).entry
+        entry = ledfx.virtuals.get_or_raise(VirtualId("dj bird")).entry
         assert entry is not None
         entry.last_effect = "rainbow"
         entry.effects["rainbow"] = EffectEntry(type="rainbow", config={"speed": "x"})
@@ -889,7 +889,7 @@ async def test_v1_virtuals_family_is_unchanged(
         monkeypatch.setattr("ledfx.virtuals.MAX_ONESHOTS_PER_VIRTUAL", 2)
     if name == "effect_typing":
         # A stored config that no longer validates.
-        entry = ledfx.virtuals.get_or_raise(VirtualIdStr("dj bird")).entry
+        entry = ledfx.virtuals.get_or_raise(VirtualId("dj bird")).entry
         assert entry is not None
         entry.effects["rainbow"] = EffectEntry(type="rainbow", config={"speed": "x"})
     random.seed(0)  # RANDOMIZE

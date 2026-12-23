@@ -5,7 +5,7 @@ to drop it from the settings, through the NowPlayingService that owns them."""
 from collections.abc import Collection
 from typing import TYPE_CHECKING, Literal
 
-from ledfx.configuration.fields import VirtualIdStr
+from ledfx.configuration.fields import VirtualId
 from ledfx.configuration.models import NowPlayingConfig
 from ledfx.errors import Invalid, UnknownId
 from ledfx.messages import Message
@@ -71,11 +71,11 @@ def forget_preset(ledfx: "LedFxCore", effect_type: str, preset_id: str) -> None:
 
 
 def parts_showing_on(
-    ledfx: "LedFxCore", virtual_ids: Collection[VirtualIdStr]
+    ledfx: "LedFxCore", virtual_ids: Collection[VirtualId]
 ) -> list[NowPlayingPart]:
     """The parts that list one of these virtuals: what forget_virtual changes."""
     now_playing = ledfx.config.now_playing
-    listed: dict[NowPlayingPart, list[VirtualIdStr]] = {
+    listed: dict[NowPlayingPart, list[VirtualId]] = {
         "gradient": now_playing.gradient.virtual_ids,
         "track_text": now_playing.track_text.virtual_ids,
         "album_art": now_playing.album_art.virtual_ids,
@@ -87,7 +87,7 @@ def parts_showing_on(
     ]
 
 
-def forget_virtual(ledfx: "LedFxCore", virtual_id: VirtualIdStr) -> None:
+def forget_virtual(ledfx: "LedFxCore", virtual_id: VirtualId) -> None:
     """Drop a virtual that was just deleted from what the gradient, track
     text and album art show on. The gradient is switched off when that was
     its only virtual: with none listed, it would go to every virtual."""
@@ -107,7 +107,5 @@ def forget_virtual(ledfx: "LedFxCore", virtual_id: VirtualIdStr) -> None:
         ledfx.now_playing.update_config(changes)
 
 
-def _without(
-    virtual_id: VirtualIdStr, virtual_ids: list[VirtualIdStr]
-) -> list[VirtualIdStr]:
+def _without(virtual_id: VirtualId, virtual_ids: list[VirtualId]) -> list[VirtualId]:
     return [other_id for other_id in virtual_ids if other_id != virtual_id]

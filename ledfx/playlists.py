@@ -19,7 +19,7 @@ from typing import TYPE_CHECKING, TypedDict
 
 from pydantic import JsonValue, ValidationError
 
-from ledfx.configuration.fields import EnumSource, LiveIds, PlaylistIdStr, SceneIdStr
+from ledfx.configuration.fields import EnumSource, LiveIds, PlaylistId, SceneId
 from ledfx.configuration.models import (
     Playlist,
     PlaylistItem,
@@ -426,7 +426,7 @@ class PlaylistManager:
         config = self._core.config
         config.playlists.pop(playlist_id, None)
         if config.startup_playlist_id == playlist_id:
-            config.startup_playlist_id = PlaylistIdStr("")
+            config.startup_playlist_id = PlaylistId("")
             self._core.events.fire_event(ResourceChangedEvent(Resource.CONFIG, None))
         self._say_changed(playlist_id, "removed")
 
@@ -448,7 +448,7 @@ class PlaylistManager:
         """The items of a playlist that has none: the scenes there are now, each
         for the playlist's default duration."""
         return [
-            PlaylistItem(scene_id=SceneIdStr(scene_id))
+            PlaylistItem(scene_id=SceneId(scene_id))
             for scene_id in self._core.config.scenes
         ]
 

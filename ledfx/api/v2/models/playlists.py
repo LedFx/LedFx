@@ -16,7 +16,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from ledfx.api.v2.core.partial import Patch
 from ledfx.api.v2.models.names import Name
 from ledfx.api.v2.models.plugins import MAX_TEXT
-from ledfx.configuration.fields import X_ENUM_SOURCE, JsonExtra, SceneIdStr
+from ledfx.configuration.fields import X_ENUM_SOURCE, JsonExtra, SceneId
 from ledfx.configuration.models import JITTER_MIN_ABOVE_MAX, replace_model
 from ledfx.configuration.models import Playlist as StoredPlaylist
 from ledfx.configuration.models import PlaylistItem as StoredItem
@@ -38,7 +38,7 @@ Factor = Annotated[float, Field(ge=0, le=MAX_FACTOR)]
 # Not SceneIdParam: a stored item can name a scene that is gone, whose id is too
 # long for a path.
 ItemSceneId = Annotated[
-    SceneIdStr, JsonExtra({X_ENUM_SOURCE: "scenes"}), Field(max_length=MAX_TEXT)
+    SceneId, JsonExtra({X_ENUM_SOURCE: "scenes"}), Field(max_length=MAX_TEXT)
 ]
 
 

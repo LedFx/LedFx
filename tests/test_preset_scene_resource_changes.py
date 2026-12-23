@@ -6,7 +6,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from ledfx.configuration.fields import VirtualIdStr
+from ledfx.configuration.fields import VirtualId
 from ledfx.configuration.models import Preset, Scene
 from ledfx.errors import Conflict, NotFound, SafeMode
 from ledfx.scenes import SceneManager
@@ -127,7 +127,7 @@ def test_a_refused_scene_change_names_nothing(core: MagicMock) -> None:
 
 def test_deleting_a_virtual_names_the_scenes_that_had_it(core: MagicMock) -> None:
     """In an entry of its own, or in the settings of another entry's effect."""
-    core.virtuals.remove(VirtualIdStr("dj bird"))
+    core.virtuals.remove(VirtualId("dj bird"))
 
     assert "dj bird" not in core.config.scenes["bird"].virtuals
     assert core.config.scenes["masked"].virtuals["matrix"].config["mask"] != "dj bird"

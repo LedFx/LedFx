@@ -13,7 +13,7 @@ import pytest
 from numpy.typing import NDArray
 from typing_extensions import override
 
-from ledfx.configuration.fields import VirtualIdStr
+from ledfx.configuration.fields import VirtualId
 from ledfx.drawing import Drawing
 from ledfx.effects import EffectRegistry
 from ledfx.effects.temporal import TemporalEffect
@@ -73,7 +73,7 @@ def test_every_effect_draws_frames(
     core.devices = FakeDeviceManager(device)
     virtual = add_virtual(core, "matrix", "matrix", [["matrix", 0, 63, False]])
     virtual.replace_config(virtual.config.model_copy(update={"rows": 8}))
-    core.virtuals.set_effect(VirtualIdStr("matrix"), effect_type, cfg({}))
+    core.virtuals.set_effect(VirtualId("matrix"), effect_type, cfg({}))
     effect = virtual.active_effect
     assert effect is not None
     assert effect.type == effect_type

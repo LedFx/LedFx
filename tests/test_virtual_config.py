@@ -6,13 +6,13 @@ from unittest.mock import MagicMock
 import pytest
 from pydantic import ValidationError
 
-from ledfx.configuration.fields import VirtualIdStr
+from ledfx.configuration.fields import VirtualId
 from ledfx.configuration.models import VirtualConfig, replace_model
 from ledfx.effects.melbank import FrequencyRange
 from ledfx.virtuals import Virtual, repaired_config
 from tests.test_utilities.virtuals_core import running_core
 
-BIRD = VirtualIdStr("dj bird")
+BIRD = VirtualId("dj bird")
 
 
 @pytest.fixture

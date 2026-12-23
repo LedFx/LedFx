@@ -15,7 +15,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from ledfx.configuration.fields import DeviceIdStr, VirtualIdStr
+from ledfx.configuration.fields import DeviceId, VirtualId
 from ledfx.devices.dummy import DummyDevice
 from ledfx.devices.lifx import LifxDevice
 from ledfx.devices.wled import WLEDDevice
@@ -36,8 +36,8 @@ from tests.test_utilities.virtuals_core import (
     stop_virtuals,
 )
 
-LAMP = DeviceIdStr("lamp")
-KITCHEN = DeviceIdStr("kitchen")
+LAMP = DeviceId("lamp")
+KITCHEN = DeviceId("kitchen")
 
 
 @pytest.fixture
@@ -71,7 +71,7 @@ def lamp(core: MagicMock) -> DummyDevice:
 
 
 def segments_of(core: MagicMock, virtual_id: str) -> list[list[object]]:
-    return core.virtuals.get_or_raise(VirtualIdStr(virtual_id)).segments
+    return core.virtuals.get_or_raise(VirtualId(virtual_id)).segments
 
 
 def lay_out(core: MagicMock, segments: list[list[object]]) -> None:
@@ -180,7 +180,7 @@ async def test_a_shrunk_device_clamps_another_virtuals_segments(
 async def test_a_virtual_follows_the_refresh_rate_of_its_device(
     ledfx: MagicMock,
 ) -> None:
-    half = ledfx.virtuals.get_or_raise(VirtualIdStr("half"))
+    half = ledfx.virtuals.get_or_raise(VirtualId("half"))
     assert half.refresh_rate != 10
     lamp(ledfx).update_config({"refresh_rate": 10})
     await let_listeners_run()
@@ -207,7 +207,7 @@ async def test_a_device_removed_before_the_event_is_heard(ledfx: MagicMock) -> N
 
 
 async def test_the_own_virtual_reads_a_new_refresh_rate(ledfx: MagicMock) -> None:
-    own = ledfx.virtuals.get_or_raise(VirtualIdStr("lamp"))
+    own = ledfx.virtuals.get_or_raise(VirtualId("lamp"))
     assert own.refresh_rate == lamp(ledfx).max_refresh_rate
     lamp(ledfx).update_config({"refresh_rate": 30})
     await let_listeners_run()
@@ -215,7 +215,7 @@ async def test_the_own_virtual_reads_a_new_refresh_rate(ledfx: MagicMock) -> Non
 
 
 def own_virtual(core: MagicMock) -> Virtual:
-    return core.virtuals.get_or_raise(VirtualIdStr("lamp"))
+    return core.virtuals.get_or_raise(VirtualId("lamp"))
 
 
 async def test_a_lifx_matrix_height_becomes_its_virtuals_saved_rows(
@@ -250,7 +250,7 @@ async def test_rows_only_reach_the_devices_own_virtual(ledfx: MagicMock) -> None
     ledfx.events.fire_event(DeviceGeometryChangedEvent(LAMP, rows=5))
     await let_listeners_run()
     assert own_virtual(ledfx).config.rows == 5
-    assert ledfx.virtuals.get_or_raise(VirtualIdStr("half")).config.rows == 1
+    assert ledfx.virtuals.get_or_raise(VirtualId("half")).config.rows == 1
 
 
 async def test_one_row_zeroes_a_rotate_rather_than_refusing(
@@ -280,7 +280,7 @@ async def test_safe_mode_fits_at_runtime(ledfx: MagicMock) -> None:
 
 
 def start(core: MagicMock, virtual_id: str) -> None:
-    core.virtuals.set_effect(VirtualIdStr(virtual_id), "rainbow", cfg({}))
+    core.virtuals.set_effect(VirtualId(virtual_id), "rainbow", cfg({}))
 
 
 def running(core: MagicMock) -> set[str]:
@@ -339,14 +339,14 @@ async def test_an_own_virtual_moved_to_another_device_stays_there(
     ledfx: MagicMock,
 ) -> None:
     ledfx.devices.create(
-        id=DeviceIdStr("porch"),
+        id=DeviceId("porch"),
         type="dummy",
         config={"name": "porch", "pixel_count": 30},
         context=context_of_core(ledfx),
     )
     moved: list[list[object]] = [["lamp", 0, 9, False]]
     add_virtual(ledfx, "porch-own", "porch", moved, is_device="porch")
-    ledfx.devices.get(DeviceIdStr("porch")).update_config({"pixel_count": 40})
+    ledfx.devices.get(DeviceId("porch")).update_config({"pixel_count": 40})
     await let_listeners_run()
     assert segments_of(ledfx, "porch-own") == moved
 

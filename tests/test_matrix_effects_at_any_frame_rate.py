@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 from PIL import Image
 
-from ledfx.configuration.fields import VirtualIdStr
+from ledfx.configuration.fields import VirtualId
 from ledfx.effects import USUAL_FRAME_RATE, Effect
 from ledfx.effects.equalizer2d import Equalizer2d
 from ledfx.effects.game_of_life import GameOfLifeVisualiser
@@ -19,7 +19,7 @@ from ledfx.effects.soap2d import MOST_SMEAR_SECONDS, Soap2D
 from ledfx.effects.texter2d import Texter2d
 from tests.test_utilities.virtuals_core import cfg, running_core
 
-MATRIX = VirtualIdStr("matrix")
+MATRIX = VirtualId("matrix")
 SLOW, USUAL, FAST = 31, 62, 124
 
 

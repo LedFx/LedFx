@@ -17,7 +17,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING
 
-from ledfx.configuration.fields import VirtualIdStr
+from ledfx.configuration.fields import VirtualId
 from ledfx.configuration.plugin import PluginConfig
 from ledfx.effects import Effect, settings_without_virtual
 from ledfx.events import EffectCycleCompleteEvent, Event
@@ -83,10 +83,10 @@ class TemporaryEffects:
         self._virtuals = virtuals
         self._loop = loop
         self._events = events
-        self._running: dict[VirtualIdStr, TemporaryEffect] = {}
+        self._running: dict[VirtualId, TemporaryEffect] = {}
         # By the virtual that has their pixels for a while, those it paused to
         # get them: they run again when its temporary effect or its draft ends.
-        self._displaced: dict[VirtualIdStr, dict[VirtualIdStr, Virtual]] = {}
+        self._displaced: dict[VirtualId, dict[VirtualId, Virtual]] = {}
         events.add_listener(self._on_effect_cycle_complete, Event.EFFECT_CYCLE_COMPLETE)
 
     # ---- reads ---------------------------------------------------------
@@ -222,7 +222,7 @@ class TemporaryEffects:
         running = self._running_on(virtual)
         return None if running is None else running.previous
 
-    def forget_virtual(self, virtual_id: VirtualIdStr) -> None:
+    def forget_virtual(self, virtual_id: VirtualId) -> None:
         """virtual_id was deleted: the effects to bring back no longer name
         it in their settings, which take their defaults. Loop only."""
         assert_loop_thread(self._loop)

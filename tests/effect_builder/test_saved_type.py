@@ -12,7 +12,7 @@ from pydantic import ValidationError
 from ledfx.configuration.fields import (
     PLAIN_COLORS_ONLY,
     RUNTIME_CONTEXT,
-    VirtualIdStr,
+    VirtualId,
     palette_settings,
 )
 from ledfx.effect_builder.description import read_description
@@ -32,7 +32,7 @@ def core(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
 
 @pytest.fixture
 def strip(core: MagicMock) -> Virtual:
-    return core.virtuals.get_or_raise(VirtualIdStr("dj bird"))
+    return core.virtuals.get_or_raise(VirtualId("dj bird"))
 
 
 def _document(node_type: str, params: Json, *dials: Json) -> Json:

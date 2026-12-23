@@ -4,7 +4,7 @@ show one of the user's gradients refer to it."""
 import copy
 
 from ledfx.color import LEDFX_GRADIENT_IDS
-from ledfx.configuration.fields import VirtualIdStr, palette_settings
+from ledfx.configuration.fields import VirtualId, palette_settings
 from ledfx.configuration.lenient import lenient_validate
 from ledfx.configuration.migrations import run_migrations
 from ledfx.configuration.migrations.palette import give_the_palette_ids
@@ -94,7 +94,7 @@ def test_every_place_that_stores_a_gradient_refers_to_the_users_own() -> None:
     assert virtual.effect is not None
     assert virtual.effect.config["gradient"] == dawn
     assert virtual.effects["gradient"].config["gradient"] == dawn
-    in_the_scene = config.scenes["s"].virtuals[VirtualIdStr("v")].config
+    in_the_scene = config.scenes["s"].virtuals[VirtualId("v")].config
     assert in_the_scene is not None
     assert in_the_scene["gradient"] == dawn
     assert config.user_presets["gradient"]["p"].config["gradient"] == dawn

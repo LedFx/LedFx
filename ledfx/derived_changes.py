@@ -12,7 +12,7 @@ from __future__ import annotations
 from collections.abc import Callable, Collection, Mapping
 from typing import TYPE_CHECKING
 
-from ledfx.configuration.fields import VirtualIdStr
+from ledfx.configuration.fields import VirtualId
 from ledfx.configuration.presets import filter_config_for_comparison
 from ledfx.errors import Conflict
 from ledfx.events import Event, Resource, ResourceChangedEvent
@@ -176,7 +176,7 @@ class DerivedChanges:
         for virtual in self._ledfx.virtuals.values():
             try:
                 effect_type, config = self._ledfx.virtuals.running_effect(
-                    VirtualIdStr(virtual.id)
+                    VirtualId(virtual.id)
                 )
             except Conflict:  # it runs none
                 continue
