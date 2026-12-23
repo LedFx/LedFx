@@ -18,7 +18,7 @@ from numpy.typing import NDArray
 from ledfx.configuration.fields import VirtualId
 from ledfx.configuration.models import GlobalEffectUpdate
 from ledfx.devices import Device, DeviceManager
-from ledfx.drawing import Drawn
+from ledfx.drawing import HANG_AFTER_S, Drawn
 from ledfx.effect_builder.effect import BuiltEffect
 from ledfx.effects import Effect, EffectRegistry
 from ledfx.effects.rainbow import RainbowEffect
@@ -584,6 +584,73 @@ async def test_a_change_waits_for_a_frame_that_has_just_begun(
     assert light.active_effect is effect
 
 
+async def test_a_slow_frame_does_not_start_an_effect_anew(
+    core: MagicMock, hang: Hang, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """One that takes longer than the drawing thread waits for it, but is within the
+    limit of a light."""
+    monkeypatch.setattr("ledfx.virtuals.FRAME_STOP_SECONDS", 5.0)
+    light, _ = strip_of(core, monkeypatch)
+    start(core, "#ff0000")
+    await hangs(hang, for_long=False)
+    await asyncio.sleep(HANG_AFTER_S * 2)
+    effect = light.active_effect
+    assert isinstance(effect, Effect)
+    ends_once_it_is_waited_for(hang, light, monkeypatch)
+    patch(core, brightness=0.5)
+    assert light.active_effect is effect
+    assert effect.config.brightness == 0.5
+
+
+async def test_an_effect_whose_frame_hangs_in_the_send_is_changed_as_it_runs(
+    core: MagicMock, hang: Hang, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The device has the frame: the effect is free."""
+    light, sent = strip_of(core, monkeypatch)
+    device = core.devices.get("strip")
+    send = device.flush
+
+    def hangs_as_it_sends(data: NDArray[np.float64]) -> None:
+        hang.wait()
+        send(data)
+
+    monkeypatch.setattr(device, "flush", hangs_as_it_sends)
+    start(core, "#00ff00")
+    await hangs(hang)
+    effect = light.active_effect
+    assert isinstance(effect, Effect)
+
+    asked_at = time.perf_counter()
+    patch(core, brightness=0.5)
+    assert time.perf_counter() - asked_at < AT_ONCE_S
+
+    assert light.active_effect is effect
+    assert effect.config.brightness == 0.5
+    assert not hang.let_go.is_set()
+    hang.let_go.set()
+    await until(lambda: shows(sent, [0.0, 127.5, 0.0]))
+
+
+async def test_an_effect_that_hangs_keeps_its_saved_color(
+    core: MagicMock, hang: Hang, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The new one follows it too when it gets another value."""
+    light, sent = strip_of(core, monkeypatch)
+    saved = core.palette.colors.create("Signal", "#ff0000").id
+    start(core, saved)
+    await hangs(hang)
+    hung = light.active_effect
+    patch(core, brightness=0.5)
+    effect = light.active_effect
+    assert isinstance(effect, Effect) and effect is not hung
+    assert effect.uses_palette_entry(saved)
+    assert light.entry is not None and light.entry.effect is not None
+    assert light.entry.effect.config["color"] == saved
+
+    core.palette.colors.update(saved, value="#00ff00")
+    await until(lambda: shows(sent, [0.0, 127.5, 0.0]))
+
+
 async def test_a_setting_that_is_refused_leaves_the_effect_that_hangs(
     core: MagicMock, hang: Hang, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -665,8 +732,8 @@ async def test_other_settings_for_an_effect_that_hangs_under_a_draft(
 async def test_a_change_for_all_lights_does_not_wait_for_one_that_hangs(
     core: MagicMock, hang: Hang, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    _, sent = strip_of(core, monkeypatch)
-    _, others = strip_of(core, monkeypatch, "other")
+    light, sent = strip_of(core, monkeypatch)
+    other, others = strip_of(core, monkeypatch, "other")
     start(core, "#ff0000")
     core.virtuals.set_effect(
         VirtualId("other"), "single_color", cfg({"color": "#00ff00"})
@@ -678,6 +745,9 @@ async def test_a_change_for_all_lights_does_not_wait_for_one_that_hangs(
     assert time.perf_counter() - asked_at < AT_ONCE_S
 
     assert result == (2, 0, 0)
+    for changed in (light, other):
+        assert changed.entry is not None and changed.entry.effect is not None
+        assert changed.entry.effect.config["brightness"] == 0.5
     await until(lambda: shows(sent, HALF_RED))
     await until(lambda: shows(others, [0.0, 127.5, 0.0]))
     assert not hang.let_go.is_set()
