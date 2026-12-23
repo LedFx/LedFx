@@ -216,6 +216,21 @@ export async function startNanoleaf(host: string) {
 /** What WLED's AudioReactive calls these in its settings. */
 export const SYNC = { OFF: 0, SEND: 1, RECEIVE: 2 } as const;
 
+/**
+ * Some effects of WLED 0.15.0 with what it says of them (wled00/FX.cpp), as the documentation above
+ * explains it: 2 needs a matrix, v follows the volume, f the frequencies. RSVD and - are numbers without one.
+ */
+const WLED_EFFECTS = [
+	['Solid', ''],
+	['RSVD', ''],
+	['-', ''],
+	['Aurora', '!,!;;!;1;sx=24,pal=50'],
+	['Rainbow', '!,Size;;!'],
+	['Gravimeter', 'Rate of fall,Sensitivity;!,!;!;1v;ix=128,m12=2,si=0'],
+	['Freqwave', 'Speed,Sound effect,Low bin,High bin,Pre-amp;;;01f;m12=2,si=0'],
+	['GEQ', 'Fade speed,Ripple decay,# of bands,,,Color bars;!,,Peaks;!;2f;c1=255,c2=255,pal=11,si=0']
+] as const;
+
 /** Fills in the page of usermods: a WLED where nobody has chosen any pins. */
 const PINS_SCRIPT = ['SDA', 'SCL', 'MOSI', 'MISO', 'SCLK']
 	.map((pin) => `d.Sf.${pin}.value=-1;`)
@@ -263,6 +278,8 @@ export async function startWled(host: string, name: string) {
 	let isAway = false;
 	let isLocked = false;
 	let gammaAfter: number | undefined;
+	let matrix: { w: number; h: number } | undefined;
+	let losesAnswer = false;
 	const info = () => ({
 		ver: '0.15.0',
 		vid: 2_412_100,
@@ -274,7 +291,8 @@ export async function startWled(host: string, name: string) {
 			maxseg: 32,
 			rgbw: false,
 			wv: false,
-			cct: false
+			cct: false,
+			...(matrix && { matrix })
 		},
 		name,
 		udpport: 21_324,
@@ -287,11 +305,32 @@ export async function startWled(host: string, name: string) {
 		mac: mac.join(''),
 		ip: host
 	});
-	const state = { on: true, bri: 128, transition: 7, ps: -1, pl: -1, lor: 0, mainseg: 0, seg: [] };
+	const segment = (id: number, n?: string) => ({
+		id,
+		start: id * 15,
+		stop: (id + 1) * 15,
+		on: true,
+		fx: 0,
+		...(n && { n })
+	});
+	const state = {
+		on: true,
+		bri: 128,
+		transition: 7,
+		ps: -1,
+		pl: -1,
+		lor: 0,
+		mainseg: 0,
+		seg: [segment(0, 'Left edge'), segment(1)]
+	};
+	const names = () => WLED_EFFECTS.map(([name]) => name);
 	const answers: Record<string, () => unknown> = {
-		'/json': () => ({ state, info: info(), effects: ['Solid'], palettes: ['Default'] }),
+		'/json': () => ({ state, info: info(), effects: names(), palettes: ['Default'] }),
 		'/json/info': info,
 		'/json/state': () => state,
+		'/json/eff': names,
+		'/json/effects': names,
+		'/json/fxdata': () => WLED_EFFECTS.map(([, data]) => data),
 		'/json/cfg': () => settings
 	};
 	const restart = () => {
@@ -327,12 +366,32 @@ export async function startWled(host: string, name: string) {
 			if (form.has('RBT')) restart();
 			return;
 		}
-		reply(200, { success: true });
-		if (JSON.parse(sent).rb === true) restart();
+		if (losesAnswer) incoming.socket.destroy();
+		else reply(200, { success: true });
+		losesAnswer = false;
+		const { rb, seg = [] } = JSON.parse(sent);
+		for (const change of [seg].flat()) {
+			const changed = state.seg.find(({ id }) => id === change.id);
+			if (!changed || change.fx === undefined) continue;
+			changed.fx = change.fx;
+			state.pl = -1; // a playlist ends once somebody chooses
+		}
+		if (rb === true) restart();
 	});
 	await new Promise<void>((done) => server.listen(80, host, done));
 	return {
 		sync: () => settings.um.AudioReactive.sync,
+		/** What each segment shows. */
+		effects: () => state.seg.map(({ fx }) => names()[fx]),
+		runPlaylist: () => (state.pl = 1),
+		/** Its first segment is a matrix of 5 x 3, and the other a strip beside it. */
+		addMatrix() {
+			matrix = { w: 5, h: 3 };
+			Object.assign(state.seg[0]!, { start: 0, stop: 5, startY: 0, stopY: 3 });
+			Object.assign(state.seg[1]!, { startY: 0, stopY: 1 });
+		},
+		/** It does the next thing that it is asked for, and its answer doesn't arrive. */
+		loseAnswer: () => (losesAnswer = true),
 		/** With a PIN, as nobody has entered it. */
 		lock: (locked: boolean) => (isLocked = locked),
 		/** It has this for the gamma of its colours when it starts again. */

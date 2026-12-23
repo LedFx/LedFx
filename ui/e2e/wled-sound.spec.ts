@@ -149,3 +149,64 @@ test('a WLED that was found is added there, and gets the sound', async ({ page, 
 	await expect(page.getByRole('checkbox', { name: 'Stairs' })).toBeChecked();
 	await expect.poll(async () => (await settings(request)).device_ids).toHaveLength(1);
 });
+
+test('chooses one of WLED’s own effects, for one of its segments', async ({ page, request }) => {
+	// A WLED that needs nothing more: its own page has set it to receive.
+	await fetch(`http://${STAIRS.ip_address}/settings/um`, {
+		method: 'POST',
+		body: new URLSearchParams([
+			['AudioReactive:enabled', 'false'],
+			['AudioReactive:enabled', 'true'],
+			['AudioReactive:sync:port', 'number'],
+			['AudioReactive:sync:port', '11988'],
+			['AudioReactive:sync:mode', 'number'],
+			['AudioReactive:sync:mode', '2']
+		])
+	});
+	stairs.runPlaylist();
+	stairs.addMatrix();
+	await page.goto(`/#/integrations/${await send(request, [await add(request, STAIRS)])}`);
+	await page.getByRole('button', { name: 'Choose its effect Stairs' }).click();
+	const dialog = page.getByRole('dialog', { name: 'Effect of Stairs' });
+	await expect(dialog.getByText('Now: Solid')).toBeVisible();
+	await expect(dialog.getByText('A playlist runs')).toBeVisible();
+	const effects = dialog.getByRole('list', { name: 'Effects of WLED' }).getByRole('button');
+	const following = ['Gravimeter Volume', 'Freqwave Frequencies'];
+	await expect(effects).toHaveText([...following, 'GEQ Frequencies']);
+
+	await effects.first().click();
+	await expect(dialog.getByText('Now: Gravimeter')).toBeVisible();
+	await expect(effects.first()).toHaveAttribute('aria-pressed', 'true');
+	await expect(dialog.getByText('A playlist runs')).toBeHidden();
+	expect(stairs.effects()).toEqual(['Gravimeter', 'Solid']);
+
+	await dialog.getByRole('combobox', { name: 'Segment' }).click();
+	await page.getByRole('option', { name: 'Segment 1' }).click();
+	await expect(dialog.getByText('Now: Solid')).toBeVisible();
+	await dialog.getByRole('button', { name: 'All', exact: true }).click();
+	// This one is no matrix, which GEQ needs. Numbers without an effect are never there.
+	await expect(effects).toHaveText(['Solid', 'Aurora', 'Rainbow', ...following]);
+	await dialog.getByLabel('Search effects').fill('auro');
+	await expect(effects).toHaveCount(1);
+	await effects.click();
+	await expect(dialog.getByText('Now: Aurora')).toBeVisible();
+	expect(stairs.effects()).toEqual(['Gravimeter', 'Aurora']);
+
+	// On a low screen the whole dialog scrolls.
+	await page.setViewportSize({ width: 700, height: 360 });
+	await effects.scrollIntoViewIfNeeded();
+	await expect(effects).toBeInViewport({ ratio: 1 });
+
+	// Only the answer is lost: the WLED shows it.
+	stairs.loseAnswer();
+	await dialog.getByLabel('Search effects').fill('rain');
+	await effects.click();
+	await expect(dialog.getByRole('alert')).toBeVisible({ timeout: 15_000 });
+	await expect(dialog.getByText('Now: Rainbow')).toBeVisible();
+
+	stairs.stop();
+	await dialog.getByLabel('Search effects').fill('solid');
+	await effects.click();
+	await expect(dialog.getByRole('alert')).toContainText('answer', { timeout: 15_000 });
+	await expect(dialog.getByText('Now: Rainbow')).toBeVisible();
+});

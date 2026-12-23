@@ -19,6 +19,8 @@ export interface WledWithSound {
 	reason: string;
 	/** What setting it up would change in it. */
 	changes: ShownWled['changes'];
+	/** LedFx lights it, whatever its state, so its own effects don't show. */
+	isLit: boolean;
 	/** The last time it was set up: a job that still runs, or how it ended. */
 	setUpJob?: string;
 }
@@ -58,11 +60,12 @@ export function readIntegration(integration: Shown | NotLoaded): Integration {
 		config: { ...shown?.config },
 		secrets: shown?.secrets_set ?? [],
 		isDeskPaused: shown?.dmx_paused ?? undefined,
-		wleds: shown?.devices?.map(({ device_id, state, reason, changes, set_up_job_id }) => ({
+		wleds: shown?.devices?.map(({ device_id, state, reason, changes, lit_by_ledfx, set_up_job_id }) => ({
 			id: device_id as DeviceId,
 			state,
 			reason,
 			changes,
+			isLit: lit_by_ledfx,
 			setUpJob: set_up_job_id ?? undefined
 		}))
 	};

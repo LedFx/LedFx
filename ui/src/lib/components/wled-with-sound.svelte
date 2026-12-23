@@ -5,6 +5,7 @@
 	import type { Device, IntegrationId } from '$lib/api/types';
 	import { Button } from '$lib/components/ui/button';
 	import { Checkbox } from '$lib/components/ui/checkbox';
+	import * as Dialog from '$lib/components/ui/dialog';
 	import { Label } from '$lib/components/ui/label';
 	import { keepFocus } from '$lib/focus';
 	import { m } from '$lib/paraglide/messages.js';
@@ -14,6 +15,7 @@
 	import { listed } from '$lib/text';
 	import ErrorText from './error-text.svelte';
 	import StatusText from './status-text.svelte';
+	import WledEffects from './wled-effects.svelte';
 
 	interface Props {
 		device: Device;
@@ -44,6 +46,8 @@
 	const hasToDo = $derived(isChosen && (changes.length > 0 || wantsRestart));
 	const isRestarting = $derived(sound?.state === 'restarting');
 	const tone = $derived((sound && TONES[sound.state]) ?? 'bad');
+
+	let choosing = $state(false);
 
 	const submission = new Submission();
 	const setUp = () => submission.run(() => ledfx.api.setUpWled(from, device.id));
@@ -123,6 +127,17 @@
 					{wantsRestart ? m.wled_with_sound_restart() : m.wled_with_sound_set_up()}
 				</Button>
 			{/if}
+			{#if tone !== 'bad' && !isRestarting}
+				<Button
+					variant="outline"
+					class="justify-self-start"
+					id="{uid}-effect"
+					aria-labelledby="{uid}-effect {uid}-name"
+					onclick={() => (choosing = true)}
+				>
+					{m.wled_with_sound_effect()}
+				</Button>
+			{/if}
 			{#if ended.alsoChanged?.length}
 				<p role="alert">{m.wled_with_sound_also({ settings: listed(ended.alsoChanged) })}</p>
 			{/if}
@@ -130,3 +145,13 @@
 		</div>
 	{/if}
 </li>
+
+<Dialog.Root bind:open={choosing}>
+	<Dialog.Content class="flex max-h-[85dvh] flex-col overflow-y-auto">
+		<Dialog.Header>
+			<Dialog.Title>{m.wled_effects_title({ name: device.name })}</Dialog.Title>
+			<Dialog.Description>{m.wled_effects_about()}</Dialog.Description>
+		</Dialog.Header>
+		<WledEffects device={device.id} {from} isLit={sound?.isLit ?? false} />
+	</Dialog.Content>
+</Dialog.Root>

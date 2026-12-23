@@ -28,6 +28,7 @@ import {
 	setIntegrationActive,
 	updateIntegration
 } from './v2/integrations';
+import { chooseWledEffect, getWledEffects } from './v2/wled-effects';
 import { addVirtual, addVirtuals, removeVirtual } from './v2/virtuals';
 import {
 	addSavedEffect,
@@ -246,6 +247,8 @@ export const api = {
 	removeDmxLink,
 	setUpWled,
 	endOfSetUp,
+	wledEffects: getWledEffects,
+	chooseWledEffect,
 	setDeskPaused,
 	setVenueDeskPaused,
 	/** It goes on with its effect, whatever the desk does. */
