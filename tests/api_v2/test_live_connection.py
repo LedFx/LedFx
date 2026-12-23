@@ -154,6 +154,7 @@ async def test_a_handler_without_an_answer_says_nothing() -> None:
         pytest.param("[" * 100_000, None, 413, id="nested too deep and too large"),
     ],
 )
+@pytest.mark.usefixtures("collects_no_garbage")
 async def test_a_message_ledfx_refuses_leaves_the_connection_open(
     text: str, id: int | None, status: int
 ) -> None:
