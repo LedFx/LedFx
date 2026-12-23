@@ -289,6 +289,40 @@ def test_the_first_hit_after_a_silence_counts(
     assert _frame(strip, clock)[0, 0] > 200
 
 
+@pytest.mark.parametrize(
+    ("refresh_rate", "undrawn_s", "seen"),
+    [
+        (60, 0.1, True),
+        (60, 0.3, False),
+        (60, 60, False),
+        (2, 0.6, True),  # its frames are that far apart
+        (2, 60, False),
+    ],
+)
+def test_a_hit_from_before_a_pause_does_not_flash_after_it(
+    core: MagicMock,
+    strip: Virtual,
+    clock: _Clock,
+    refresh_rate: int,
+    undrawn_s: float,
+    seen: bool,
+) -> None:
+    """An effect goes on hearing while its light isn't drawn."""
+    strip.refresh_rate = refresh_rate
+    follow = {"follow": "kick", "from": 0, "to": 1}
+    effect = _run(core, strip, _light(core, follow))
+    audio = _audio(0)
+    _frame(strip, clock)
+    audio.kick_now.return_value = False
+    _hear(effect, audio)
+    _frame(strip, clock)
+    audio.kick_now.return_value = True
+    _hear(effect, audio)
+    assert bool(_frame(strip, clock, undrawn_s)[0, 0] > 200) is seen
+    _hear(effect, audio)
+    assert _frame(strip, clock)[0, 0] > 200
+
+
 # ---- another version -------------------------------------------------------
 
 
@@ -610,6 +644,29 @@ def test_an_effect_that_is_too_slow_gets_coarser_then_rarer(
     assert effect.too_slow
 
 
+def test_slow_frames_on_one_light_do_not_count_on_the_next(
+    core: MagicMock,
+    strip: Virtual,
+    matrix: Virtual,
+    clock: _Clock,
+    slow_shapes: list[float],
+) -> None:
+    """It moves when the slow light has nearly had it drawn more coarsely."""
+    effect = _run(core, strip, _version(core, _node("a", "shape")))
+    slow_shapes[0] = 1.5 * budget_of(strip)
+    for _ in range(15):
+        _frame(strip, clock)
+    assert effect.pace is Pace.FULL, "judged already"
+    effect.deactivate()
+    effect.activate(matrix)
+    slow_shapes[0] = 0.0
+    with matrix.lock:
+        for _ in range(60):
+            clock.now += 1 / 60
+            effect.render()
+            assert effect.pace is Pace.FULL
+
+
 def test_at_half_the_size_each_pixel_is_drawn_twice(
     core: MagicMock, matrix: Virtual, clock: _Clock
 ) -> None:
@@ -734,6 +791,25 @@ def test_one_that_goes_on_from_another_leaves_that_as_it_is(
     assert covered._memory == before
 
 
+def test_one_that_goes_on_from_another_does_not_flash_for_an_old_hit(
+    core: MagicMock, strip: Virtual, clock: _Clock
+) -> None:
+    follow = {"follow": "kick", "from": 0, "to": 1}
+    before = _run(core, strip, _light(core, follow))
+    audio = _audio(0)
+    audio.kick_now.return_value = False
+    _frame(strip, clock)
+    _hear(before, audio)
+    _frame(strip, clock)
+    audio.kick_now.return_value = True
+    _hear(before, audio)
+    clock.now += 60
+    after = BuiltEffect(core, {}, _light(core, follow))
+    after.go_on_from(before)
+    strip.set_effect(after, transition=False)
+    assert _frame(strip, clock)[0, 0] == 0
+
+
 def test_a_trial_does_not_count_what_other_threads_do(
     core: MagicMock,
     strip: Virtual,
@@ -850,3 +926,28 @@ def test_an_effect_that_is_on_no_light_can_not_try_one_out(core: MagicMock) -> N
     effect = BuiltEffect(core, {}, _light(core, 1))
     with pytest.raises(RuntimeError, match="not on a light"):
         effect.try_out(_light(core, 1))
+
+
+@pytest.mark.parametrize("way", ["takes over", "new size"])
+def test_at_half_the_rate_the_first_frame_is_drawn_too(
+    core: MagicMock, strip: Virtual, way: str
+) -> None:
+    """Its pixels are new then, and black."""
+    before = _run(core, strip, _light(core, 1))
+    before.show(before.running, Pace.HALF_RATE)
+    effect = before
+    if way == "takes over":
+        effect = BuiltEffect(core, {}, _light(core, 1))
+        effect.go_on_from(before)
+        strip.set_effect(effect, transition=False)
+    else:
+        effect.render()
+        effect.render()
+        _configure(strip, grouping=2)
+    drawn: list[bool] = []
+    for _ in range(3):
+        assert effect.pixels is not None
+        effect.pixels[:] = 0
+        effect.render()
+        drawn.append(bool(effect.pixels.any()))
+    assert drawn == [True, False, True]

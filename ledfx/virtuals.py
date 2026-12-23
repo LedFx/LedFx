@@ -3472,8 +3472,9 @@ class VirtualManager:
         it, and then the virtual itself: last, so that a delete that failed
         can be repeated. Does not save, and does not fire
         VirtualRemovedEvent: the caller fires it once the change is saved."""
-        self._take_draft_from(virtual, LightLost.GONE)
         self._stop_effect(virtual)
+        # After that, as the virtuals which the draft displaced get their pixels back.
+        self._take_draft_from(virtual, LightLost.GONE)
         # Finish the clear now: a deferred clear_frame would run after destroy
         # and flush through devices whose segments still name this virtual.
         # Calibration would flush its pattern instead of the black frame.

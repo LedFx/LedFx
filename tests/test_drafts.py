@@ -603,6 +603,22 @@ async def test_what_changes_while_a_failed_draft_is_checked_counts(
     assert draft.effect.status.revision == draft.revision
 
 
+async def test_a_failed_draft_moves_with_the_present_colors(
+    core: MagicMock, checking_takes_long: threading.Event
+) -> None:
+    """A colour changed while it was checked for the new light, and it failed again."""
+    color = core.palette.colors.create("Mine", "#ff0000")
+    draft = await core.drafts.create(_solid(color.id), duration_s=60)
+    move = asyncio.create_task(core.drafts.move(draft.id, BIRD))
+    await asyncio.sleep(0)
+    core.palette.colors.update(color.id, value="#0000ff")
+    draft.effect._dark = True
+    draft.effect._status = draft.effect._present_status()
+    checking_takes_long.set()
+    await move
+    assert _next_color(_light(core)) == BLUE
+
+
 async def test_a_change_that_fails_while_the_draft_moves_is_not_saved(
     core: MagicMock, checking_takes_long: threading.Event
 ) -> None:
@@ -704,6 +720,48 @@ async def test_one_that_failed_draws_at_once_on_another_light(core: MagicMock) -
     assert (draft.virtual_id, draft.light_lost) == (MATRIX, None)
     assert draft.effect.status.failure is None
     assert draft.effect._memory.seconds >= 12.0
+
+
+async def test_one_that_took_too_long_is_judged_anew_on_another_light(
+    core: MagicMock,
+) -> None:
+    draft = await _start(core)
+    draft.effect._pace.too_slow = True
+    _next_color(_light(core))
+    await _looked_at()
+    assert draft.light_lost is LightLost.TOO_SLOW
+    await core.drafts.move(draft.id, MATRIX)
+    assert not draft.effect.status.too_slow, "before its first frame there"
+    _next_color(_light(core, MATRIX))
+    await _looked_at()
+    assert not draft.effect.status.too_slow
+    assert draft.virtual_id == MATRIX
+
+
+async def test_so_is_the_version_before_that_it_goes_back_to(core: MagicMock) -> None:
+    draft = await _start(core)
+    _next_color(_light(core))
+    draft.effect._pace.too_slow = True
+    await core.drafts.change(draft.id, description=_solid("#0000ff"))
+    _break(draft.effect.running)
+    await core.drafts.move(draft.id, MATRIX)
+    assert _next_color(_light(core, MATRIX)) == RED
+    await _looked_at()
+    assert not draft.effect.status.too_slow
+    assert draft.virtual_id == MATRIX
+
+
+async def test_a_change_that_failed_is_drawn_on_another_light(core: MagicMock) -> None:
+    """The version before it was drawn meanwhile."""
+    draft = await _start(core)
+    _next_color(_light(core))
+    await core.drafts.change(draft.id, description=_solid("#0000ff"))
+    _break(draft.effect.running)
+    assert _next_color(_light(core)) == RED
+    await core.drafts.move(draft.id, MATRIX)
+    assert _next_color(_light(core, MATRIX)) == BLUE
+    assert draft.effect.status.failure is None
+    core.drafts.save(draft.id, name="Blue")
 
 
 async def test_nobody_sees_half_of_what_a_frame_changes(core: MagicMock) -> None:

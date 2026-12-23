@@ -22,6 +22,8 @@ class Signals:
     hits: Mapping[SourceName, int]
     # How loud each tone is, from low to high, about 0 to 1.
     spectrum: Floats
+    # The hits that came last so long ago that they are not to be shown now.
+    late: AbstractSet[SourceName] = frozenset()
 
 
 @dataclass(frozen=True)
