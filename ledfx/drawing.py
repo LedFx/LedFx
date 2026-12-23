@@ -250,24 +250,24 @@ class Drawing:
                 elif entry.drawing_on is not threading.current_thread():
                     running.append(entry)
                 # Else drawn takes itself off while it draws: it ends with this draw.
-            longest_wait = max(
-                (timeout - self._has_run_for(entry) for entry in running), default=0.0
-            )
-            self._changed.wait_for(
-                lambda: all(entry.drawing_since is None for entry in running),
-                max(longest_wait, 0.0),
-            )
-            return [e.drawn for e in running if e.drawing_since is not None]
+            # Worked out again whenever a draw ends: one that hangs doesn't keep the
+            # caller waiting for as long as another one, which had just begun, could.
+            while running:
+                running = [e for e in running if e.drawing_since is not None]
+                wait = max((timeout - self._has_run_for(e) for e in running), default=0)
+                if wait <= 0:
+                    break
+                self._changed.wait(wait)
+            return [entry.drawn for entry in running]
 
     def has_run_for(self, drawn: Drawn) -> float:
         """How long the draw of drawn that runs now has taken, in seconds; 0 while
-        none runs."""
-        with self._changed:
-            entry = self._entries.get(drawn)
-            return 0.0 if entry is None else self._has_run_for(entry)
+        none runs. Doesn't take the lock: a change for all lights asks for each of
+        them, and would wait for the drawing threads each time."""
+        entry = self._entries.get(drawn)
+        return 0.0 if entry is None else self._has_run_for(entry)
 
     def _has_run_for(self, entry: _Entry) -> float:
-        """The same for a caller that holds the lock."""
         since = entry.drawing_since
         return 0.0 if since is None else self._clock() - since
 
