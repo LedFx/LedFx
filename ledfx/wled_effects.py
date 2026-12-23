@@ -8,7 +8,7 @@ next change, the effect as well. Nothing is saved: after a restart the WLED show
 is set to show then.
 """
 
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Literal, NotRequired
@@ -149,7 +149,7 @@ def _segment_of(shown: WledEffects, segment_id: int) -> WledSegment:
 
 
 @contextmanager
-def _said_for_people() -> Iterator[None]:
+def _said_for_people() -> Generator[None, None, None]:
     try:
         yield
     except WLEDNoAnswer as error:

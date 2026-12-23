@@ -3,7 +3,7 @@ running loop, and on a network of a few loopback addresses."""
 
 import json
 import socket
-from collections.abc import AsyncIterator, Iterator
+from collections.abc import AsyncGenerator, Generator
 from contextlib import asynccontextmanager, contextmanager
 from ipaddress import IPv4Address
 from unittest.mock import MagicMock
@@ -50,7 +50,7 @@ def add_device(core: MagicMock, device_id: str, config: dict[str, object]) -> De
 @contextmanager
 def core_without_a_loop(
     monkeypatch: pytest.MonkeyPatch, settings: dict[str, object] | None = None
-) -> Iterator[MagicMock]:
+) -> Generator[MagicMock, None, None]:
     """Devices can be put in it with add_device; its virtuals render nothing."""
     monkeypatch.setattr(Virtual, "draw_frame", no_render)
     core = install_virtuals(fake_ledfx(settings))
@@ -71,7 +71,9 @@ ROOM_SEGMENTS: list[list[object]] = [
 
 
 @contextmanager
-def core_with_strip_and_desk(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
+def core_with_strip_and_desk(
+    monkeypatch: pytest.MonkeyPatch,
+) -> Generator[MagicMock, None, None]:
     """The devices "strip" (50 px) and "desk" (20 px), without a loop."""
     with core_without_a_loop(monkeypatch) as core:
         add_device(core, "strip", {"pixel_count": 50})
@@ -101,7 +103,7 @@ def find_stand_ins_here(monkeypatch: pytest.MonkeyPatch) -> None:
 @asynccontextmanager
 async def core_with_devices(
     monkeypatch: pytest.MonkeyPatch, settings: dict[str, object] | None = None
-) -> AsyncIterator[MagicMock]:
+) -> AsyncGenerator[MagicMock, None]:
     """A core on the running loop. Devices can be added to it; its virtuals
     render nothing. Leaving the block shuts the devices down."""
     monkeypatch.setattr(Virtual, "draw_frame", no_render)
@@ -180,7 +182,7 @@ async def fake_ping(address: str, **options: object) -> Host:
 @asynccontextmanager
 async def core_on_a_fake_network(
     monkeypatch: pytest.MonkeyPatch, config: dict[str, object]
-) -> AsyncIterator[MagicMock]:
+) -> AsyncGenerator[MagicMock, None]:
     """core_with_devices, loaded from config. The outputs of the devices in use
     are open. No test that uses it may reach a device: it knows the hosts of
     ADDRESS_OF_HOST alone."""

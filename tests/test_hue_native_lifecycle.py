@@ -6,7 +6,7 @@ import asyncio
 import logging
 import threading
 import time
-from collections.abc import AsyncIterator, Iterator, Mapping
+from collections.abc import AsyncIterator, Generator, Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
 from functools import partial
@@ -240,7 +240,7 @@ class FakeBridge:
         return self._read(path, key)
 
     @contextmanager
-    def connected_only_to(self, certificate: str) -> Iterator[MagicMock]:
+    def connected_only_to(self, certificate: str) -> Generator[MagicMock, None, None]:
         """In place of the function of this name in ledfx.hue_bridge."""
         session = MagicMock(spec=requests.Session)
         session.request.side_effect = partial(self.request, certificate=certificate)

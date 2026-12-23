@@ -3,7 +3,7 @@ happens to its clients."""
 
 import asyncio
 import struct
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncGenerator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from socket import SO_RCVBUF, SO_SNDBUF, SOL_SOCKET, create_server
 from types import SimpleNamespace
@@ -65,7 +65,7 @@ class Served:
 @asynccontextmanager
 async def serve(
     handler: Handler, core: SimpleNamespace | None = None
-) -> AsyncIterator[Served]:
+) -> AsyncGenerator[Served, None]:
     """Serve ``handler`` at /, to requests that depend on core. Like LedFx, and
     unlike aiohttp's TestServer, the server does not cancel a handler when its
     client goes."""

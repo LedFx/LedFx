@@ -28,7 +28,7 @@ import posixpath
 import re
 import tempfile
 import threading
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator, Iterator
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -1173,7 +1173,7 @@ def asset_gradients(config_dir: str, src: str) -> PictureGradients:
 
 
 @contextlib.contextmanager
-def _metadata_cache_unless_busy() -> Iterator[bool]:
+def _metadata_cache_unless_busy() -> Generator[bool, None, None]:
     """Hold _metadata_cache_lock, or give False after a second: v1's list holds
     it for as long as it works out the colours of new pictures."""
     held = _metadata_cache_lock.acquire(timeout=1)

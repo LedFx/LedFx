@@ -2,7 +2,7 @@
 
 import asyncio
 import sys
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from types import FrameType
 
@@ -61,7 +61,7 @@ def _audit(event: str, args: tuple[object, ...]) -> None:
 
 
 @contextmanager
-def blocking_calls_on_the_loop() -> Iterator[list[str]]:
+def blocking_calls_on_the_loop() -> Generator[list[str], None, None]:
     """Collect each blocking call LedFx makes on a running loop's thread, as
     "<event> in <module>.<function>". It sees no CPU work, such as decoding
     an image: only the file it was read from."""

@@ -4,7 +4,7 @@ not: a sentence the user can act on, never the panel's token."""
 import asyncio
 import logging
 import traceback
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
 import numpy as np
@@ -20,7 +20,7 @@ CUT_OFF = b'HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\n{"auth_token": "s3cret
 
 
 @asynccontextmanager
-async def panel_that_answers(answer: bytes) -> AsyncIterator[int]:
+async def panel_that_answers(answer: bytes) -> AsyncGenerator[int, None]:
     """Serve on loopback, with this answer to every request; the port."""
 
     async def serve(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:

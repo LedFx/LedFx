@@ -5,7 +5,13 @@ import asyncio
 import ipaddress
 import logging
 import unicodedata
-from collections.abc import AsyncIterator, Awaitable, Callable, Iterator, Sequence
+from collections.abc import (
+    AsyncGenerator,
+    Awaitable,
+    Callable,
+    Generator,
+    Sequence,
+)
 from contextlib import asynccontextmanager, contextmanager
 from dataclasses import dataclass, field
 
@@ -160,7 +166,7 @@ class _Connection:
 
 
 @contextmanager
-def _without_zeroconfs_errors() -> Iterator[None]:
+def _without_zeroconfs_errors() -> Generator[None, None, None]:
     """zeroconf logs an error of its own when it can't open its sockets, and raises
     it too. Who listens tells of it: once, however often it tries again."""
     logger = logging.getLogger("zeroconf")
@@ -202,7 +208,7 @@ class Mdns:
         self._closing: set[asyncio.Task[None]] = set()
 
     @asynccontextmanager
-    async def listening(self) -> AsyncIterator[_Connection]:
+    async def listening(self) -> AsyncGenerator[_Connection, None]:
         """Listen, at least while the block runs. Raises Unavailable when the
         network can't be searched."""
         connection = self._connection
@@ -247,7 +253,7 @@ class Mdns:
         service_type: str,
         on_heard: Callable[[str], object],
         on_gone: Callable[[str], object] | None = None,
-    ) -> AsyncIterator[Hearer]:
+    ) -> AsyncGenerator[Hearer, None]:
         """While the block runs, call on_heard with the name of each service of
         this type that answers, once until it goes: it says so, or its
         announcement ran out. Then on_gone gets its name. ask() makes those

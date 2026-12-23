@@ -2,7 +2,7 @@
 public lookup, VirtualManager.get, which is safe from a render thread."""
 
 import logging
-from collections.abc import Iterator
+from collections.abc import Generator, Iterator
 from contextlib import contextmanager
 from unittest.mock import MagicMock
 
@@ -30,7 +30,7 @@ def show(virtual: Virtual, color: tuple[int, int, int]) -> None:
 
 
 @contextmanager
-def only_the_public_lookup(ledfx: MagicMock) -> Iterator[None]:
+def only_the_public_lookup(ledfx: MagicMock) -> Generator[None, None, None]:
     """Replace the manager with a stand-in that has only the VirtualManager class's
     surface: the registry, _virtuals, is set per instance, so reading it
     fails. Lookups through get still reach the real virtuals."""

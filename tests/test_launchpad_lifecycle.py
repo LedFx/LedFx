@@ -3,7 +3,7 @@ the event loop when its output opens, each frame is sent to it, and it is
 blanked and closed when it stops or a frame fails."""
 
 import threading
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from typing import ClassVar
 from unittest.mock import patch
@@ -86,7 +86,7 @@ class FakePad(launchpad.LaunchpadBase):
 
 
 @contextmanager
-def a_launchpad() -> Iterator[None]:
+def a_launchpad() -> Generator[None, None, None]:
     """One FakePad, found by its MIDI port name."""
     PAD.clear()
     models = [LaunchpadModel("Fake Pad", "fake", 0, FakePad())]

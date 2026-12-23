@@ -7,7 +7,7 @@ animation frames (TCP mode)."""
 
 import asyncio
 import socket
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from ipaddress import IPv4Address
@@ -174,7 +174,7 @@ class FakeNanoleaf:
 @asynccontextmanager
 async def running_nanoleaf(
     info: dict[str, object] | None = None,
-) -> AsyncIterator[FakeNanoleaf]:
+) -> AsyncGenerator[FakeNanoleaf, None]:
     """Serve a fake panel on 127.0.0.1 until the block ends; its port is
     FakeNanoleaf.port. Where 127.0.0.2 is a local address it answers
     there on the same port too, so a test can move the device to a new

@@ -3,7 +3,7 @@ powered on when its output opens, sent each frame, and powered off and
 closed when it stops."""
 
 import asyncio
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from ipaddress import IPv4Address
 from typing import Self
@@ -126,7 +126,7 @@ async def find_bulb(ip: str, port: int) -> FakeBulb:
 
 
 @contextmanager
-def a_bulb_on_the_network() -> Iterator[None]:
+def a_bulb_on_the_network() -> Generator[None, None, None]:
     """find_by_ip finds a FakeBulb, which the device then connects to as
     its own class."""
     BULBS.clear()
@@ -398,7 +398,7 @@ async def find_matrix(ip: str, port: int) -> RecordedMatrix:
 
 
 @contextmanager
-def a_recorded_matrix(led_order: AsyncMock) -> Iterator[None]:
+def a_recorded_matrix(led_order: AsyncMock) -> Generator[None, None, None]:
     """find_by_ip finds a RecordedMatrix, whose LedOrder led_order reads."""
     BULBS.clear()
     with (

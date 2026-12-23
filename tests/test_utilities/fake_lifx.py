@@ -1,7 +1,7 @@
 """LIFX devices that answer detection and connection without a network,
 for tests of LifxDevice. Each records what it was asked."""
 
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from typing import Self
 from unittest.mock import patch
@@ -78,7 +78,7 @@ async def find_mirror(ip: str, port: int) -> FakeMirror:
 
 
 @contextmanager
-def a_mirror_on_the_network() -> Iterator[None]:
+def a_mirror_on_the_network() -> Generator[None, None, None]:
     """find_by_ip finds a FakeMirror, which a LifxDevice then connects to
     as its own class."""
     MIRRORS.clear()
@@ -151,7 +151,7 @@ class MatrixFinder:
 
 
 @contextmanager
-def a_matrix_on_the_network(tiles: list[TileInfo]) -> Iterator[None]:
+def a_matrix_on_the_network(tiles: list[TileInfo]) -> Generator[None, None, None]:
     """find_by_ip finds a FakeMatrix with tiles."""
     finder = MatrixFinder(tiles)
     with patch("ledfx.devices.lifx.find_by_ip", new=finder.find_by_ip):

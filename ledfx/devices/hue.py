@@ -5,7 +5,7 @@ import logging
 import math
 import threading
 import time
-from collections.abc import Callable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Generator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 from ipaddress import IPv4Address
@@ -245,7 +245,9 @@ class HueOutput:
 
 
 @contextmanager
-def _requests_to(certificate: str | None) -> Iterator[Callable[..., requests.Response]]:
+def _requests_to(
+    certificate: str | None,
+) -> Generator[Callable[..., requests.Response], None, None]:
     """What sends requests: to the one with this certificate alone, or without one
     to whoever is there."""
     if certificate is None:
@@ -455,7 +457,9 @@ class HueDevice(NetworkedDevice[HueOutput]):
 
     @contextmanager
     @override
-    def _config_update_context(self, changed: frozenset[str]) -> Iterator[None]:
+    def _config_update_context(
+        self, changed: frozenset[str]
+    ) -> Generator[None, None, None]:
         """A new bridge, username or zone name discovers the zone again
         before the next stream, and a new bridge or username drops the
         stored DTLS identity, which belongs to the old one."""

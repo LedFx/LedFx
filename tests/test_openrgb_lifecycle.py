@@ -3,7 +3,7 @@ streams to its device in direct mode, and disconnects when it stops."""
 
 import threading
 import time
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from unittest.mock import patch
@@ -138,7 +138,7 @@ class FakeOpenRGBServer:
 
 
 @contextmanager
-def openrgb_server(server: FakeOpenRGBServer) -> Iterator[None]:
+def openrgb_server(server: FakeOpenRGBServer) -> Generator[None, None, None]:
     with patch("ledfx.devices.openrgb.EndingOpenRGBClient", side_effect=server.connect):
         yield
 

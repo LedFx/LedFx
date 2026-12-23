@@ -3,7 +3,7 @@
 import asyncio
 import gc
 import weakref
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncGenerator, Callable
 from contextlib import asynccontextmanager
 from types import MappingProxyType, SimpleNamespace
 from typing import cast
@@ -51,7 +51,7 @@ def make_connection() -> tuple[SimpleNamespace, WebsocketConnection]:
 @asynccontextmanager
 async def wire_client(
     connection: WebsocketConnection,
-) -> AsyncIterator[tuple[ClientWebSocketResponse, asyncio.Event]]:
+) -> AsyncGenerator[tuple[ClientWebSocketResponse, asyncio.Event], None]:
     finished = asyncio.Event()
 
     async def handle(request: web.Request) -> web.StreamResponse:

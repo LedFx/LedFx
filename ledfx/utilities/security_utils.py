@@ -18,7 +18,7 @@ import ssl
 import urllib.error
 import urllib.parse
 import urllib.request
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from functools import cache, partial
 from time import monotonic
@@ -894,7 +894,7 @@ def safe_urlopen_within(
     request: urllib.request.Request | str,
     allow_private: bool = False,
     max_bytes: int = MAX_IMAGE_SIZE_BYTES,
-) -> Iterator[http.client.HTTPResponse]:
+) -> Generator[http.client.HTTPResponse, None, None]:
     """safe_urlopen for a response that must be read within seconds in all,
     however slowly the server sends. TimeoutError when it is not.
     DownloadTooLarge when the server sends more than max_bytes and

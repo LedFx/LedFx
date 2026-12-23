@@ -3,7 +3,7 @@ closes. The stream is one for the whole process: AudioInputSource holds it."""
 
 import asyncio
 import threading
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
@@ -112,7 +112,7 @@ class SlowOpens(FakeOpens):
 @contextmanager
 def opened_by(
     fake: FakeOpens, method: str, monkeypatch: pytest.MonkeyPatch
-) -> Iterator[None]:
+) -> Generator[None, None, None]:
     """No stream is open, the devices are DEVICES, and fake stands in for this
     method of AudioInputSource."""
     no_stream_is_open(monkeypatch)

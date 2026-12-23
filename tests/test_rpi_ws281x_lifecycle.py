@@ -6,7 +6,7 @@ import asyncio
 import atexit
 import logging
 import threading
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from functools import partial
 from unittest.mock import patch
@@ -107,7 +107,7 @@ FAKE_RGBW_STRIP = 2
 
 
 @contextmanager
-def a_raspberry_pi() -> Iterator[None]:
+def a_raspberry_pi() -> Generator[None, None, None]:
     """The rpi-ws281x library's names, faked: they are missing where it is
     not installed (Windows, macOS)."""
     STRIPS.clear()
@@ -257,7 +257,7 @@ async def test_a_strip_that_fails_to_show_is_freed_and_begun_again(
 
 
 @contextmanager
-def recorded_exit_calls() -> Iterator[ExitCalls]:
+def recorded_exit_calls() -> Generator[ExitCalls, None, None]:
     exit_calls = ExitCalls()
     with (
         patch(f"{__name__}.atexit", exit_calls),

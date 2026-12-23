@@ -3,7 +3,14 @@ import json
 import logging
 import threading
 import time
-from collections.abc import Awaitable, Callable, Iterable, Iterator, Mapping, Sequence
+from collections.abc import (
+    Awaitable,
+    Callable,
+    Generator,
+    Iterable,
+    Mapping,
+    Sequence,
+)
 from contextlib import AbstractContextManager, contextmanager, nullcontext
 from dataclasses import dataclass
 from functools import cached_property
@@ -137,7 +144,7 @@ SERIAL_WRITE_TIMEOUT_S = 1.0
 
 
 @contextmanager
-def try_lock(lock: threading.RLock) -> Iterator[bool]:
+def try_lock(lock: threading.RLock) -> Generator[bool, None, None]:
     """Hold lock if it is free now, without waiting. Yields whether it was;
     releases it on exit if so."""
     acquired = lock.acquire(blocking=False)
@@ -493,7 +500,9 @@ class Device(BaseRegistry, Generic[OutputT]):
             self._pixels = np.zeros((self.pixel_count, 3))
 
     @contextmanager
-    def _config_update_context(self, changed: frozenset[str]) -> Iterator[None]:
+    def _config_update_context(
+        self, changed: frozenset[str]
+    ) -> Generator[None, None, None]:
         """Output ownership/rollback boundary, excluding virtual callbacks:
         the config changes under device_lock, so no output opens or sends
         from a half-applied config. changed holds the keys the update
@@ -980,7 +989,7 @@ class Device(BaseRegistry, Generic[OutputT]):
         return await self._supervisor.wait_until_idle(timeout)
 
     @contextmanager
-    def _locked_for_sending(self) -> Iterator[bool]:
+    def _locked_for_sending(self) -> Generator[bool, None, None]:
         """Hold device_lock for one send; yields whether it is held. A
         device that would rather drop a frame than wait yields False while
         another thread holds it."""
@@ -1438,7 +1447,9 @@ class AddressLookupDevice(Device[OutputT]):
 
     @contextmanager
     @override
-    def _config_update_context(self, changed: frozenset[str]) -> Iterator[None]:
+    def _config_update_context(
+        self, changed: frozenset[str]
+    ) -> Generator[None, None, None]:
         with super()._config_update_context(changed):
             old_address = self._address()
             old_destination = self._destination

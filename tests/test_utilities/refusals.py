@@ -7,7 +7,7 @@ fails the test that was running.
 import json
 import os
 import traceback
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -47,7 +47,7 @@ class Refusals:
         return [json.loads(line) for line in lines]
 
     @contextmanager
-    def expected(self, what: str) -> Iterator[None]:
+    def expected(self, what: str) -> Generator[None, None, None]:
         """For a test of the guard: the block must have what refused, and
         nothing else."""
         assert self.take() == []

@@ -5,6 +5,7 @@ import time
 from collections.abc import (
     Callable,
     Collection,
+    Generator,
     Iterable,
     Iterator,
     Mapping,
@@ -5079,7 +5080,7 @@ class VirtualManager:
     @contextmanager
     def _making_way_for(
         self, virtual: Virtual, segments: Sequence[Segment]
-    ) -> Iterator[Sequence[Virtual]]:
+    ) -> Generator[Sequence[Virtual], None, None]:
         """Around a step that runs virtual on segments (starts it, or gives
         a running virtual new ones; pass no segments for a step that takes
         no pixels).
@@ -5150,7 +5151,7 @@ class VirtualManager:
         )
 
     @contextmanager
-    def noting_switched_off(self) -> Iterator[list[OffBecause]]:
+    def noting_switched_off(self) -> Generator[list[OffBecause], None, None]:
         """Around steps that switch virtuals on: afterwards the list has those
         that went off for them and still are, each once. The steps must not
         await, or it has those of others too."""
@@ -5334,7 +5335,7 @@ class VirtualManager:
         return {other.id for other in self.values() if other.is_device == device_id}
 
     @contextmanager
-    def turning_devices_off_afterwards(self) -> Iterator[None]:
+    def turning_devices_off_afterwards(self) -> Generator[None, None, None]:
         """Around steps that pause a virtual and run another on its pixels:
         the devices that no running virtual uses turn off after the last step,
         so one that changes hands stays on, and keeps its connection."""

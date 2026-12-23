@@ -1,6 +1,6 @@
 """Web audio is analysed in blocks of 1/60 s, whatever the browser's are."""
 
-from collections.abc import Iterator
+from collections.abc import Generator, Iterator
 from contextlib import contextmanager
 from unittest.mock import MagicMock, patch
 
@@ -28,7 +28,7 @@ class Blocks:
 
 
 @contextmanager
-def web_audio() -> Iterator[Blocks]:
+def web_audio() -> Generator[Blocks, None, None]:
     """What LedFx's audio callback gets from CLIENT's open stream."""
     blocks = Blocks()
     stream = WebAudioStream(CLIENT, blocks, blocks_per_second=60)

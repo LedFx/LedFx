@@ -7,7 +7,7 @@ import math
 import socket
 import time
 import traceback
-from collections.abc import AsyncIterator, Iterator, Sequence
+from collections.abc import AsyncGenerator, Iterator, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import replace
 from ipaddress import IPv4Address
@@ -85,7 +85,7 @@ def lamp(context: DeviceContext | None = None, **config: object) -> TwinklyDevic
 
 
 @asynccontextmanager
-async def running(device: TwinklyDevice) -> AsyncIterator[TwinklyDevice]:
+async def running(device: TwinklyDevice) -> AsyncGenerator[TwinklyDevice, None]:
     device.activate()
     await settle(device)
     try:

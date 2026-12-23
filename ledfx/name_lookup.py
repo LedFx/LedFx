@@ -11,7 +11,7 @@ import functools
 import socket
 import sys
 import threading
-from collections.abc import Iterator
+from collections.abc import Generator
 from concurrent.futures import CancelledError, Future
 from contextlib import contextmanager
 from typing import NamedTuple
@@ -134,7 +134,7 @@ def _not_looked_up(host: str) -> OSError:
 
 
 @contextmanager
-def lookups_given_up() -> Iterator[None]:
+def lookups_given_up() -> Generator[None, None, None]:
     """While LedFx stops, no look_up_blocking waits: those that do are let go,
     and later ones fail at once."""
     global _stopping
