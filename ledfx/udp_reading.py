@@ -14,8 +14,14 @@ MAX_ERRORS_IN_A_ROW = 100
 
 
 async def read_packet(sock: socket.socket) -> tuple[bytes, str]:
-    """The next packet, and the IP address of who sent it. sock doesn't block.
-    Raises OSError once it gives errors only.
+    """As read_packet_and_port, for who doesn't need the port."""
+    data, address, _port = await read_packet_and_port(sock)
+    return data, address
+
+
+async def read_packet_and_port(sock: socket.socket) -> tuple[bytes, str, int]:
+    """The next packet, and the IP address and the port of who sent it. sock
+    doesn't block. Raises OSError once it gives errors only.
 
     Not with an asyncio.DatagramProtocol: with Windows' event loop, one of those
     reads nothing more after an error. There a packet sent to a program that is
@@ -36,4 +42,4 @@ async def read_packet(sock: socket.socket) -> tuple[bytes, str]:
                 raise
             _LOGGER.debug("Could not read from a UDP port: %s", error)
         else:
-            return data, str(address[0])
+            return data, str(address[0]), int(address[1])
