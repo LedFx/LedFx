@@ -8,7 +8,7 @@ import math
 import re
 import time
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from ipaddress import IPv4Address
 from typing import Annotated, Literal
 
@@ -32,6 +32,7 @@ from ledfx.devices.output_supervisor import (
 from ledfx.devices.session_watch import SessionAnswer, SessionWatch
 from ledfx.devices.twinkly_client import (
     FULL_BRIGHTNESS,
+    Brightness,
     LedPosition,
     LightInfo,
     LightState,
@@ -306,6 +307,9 @@ class TwinklyDevice(NetworkedDevice[ConnectionlessOutput[TwinklyOutput]]):
         # What the light at an address did before LedFx took it over, until
         # it is put back; loop only.
         self._before: tuple[IPv4Address, LightState] | None = None
+        # The brightness that the light at an address refused to take back,
+        # though it does by itself what it did; loop only.
+        self._brightness_owed: tuple[IPv4Address, Brightness] | None = None
         # Watches the light of the output, while there is one; loop only.
         self._watch: SessionWatch | None = None
 
@@ -570,6 +574,10 @@ class TwinklyDevice(NetworkedDevice[ConnectionlessOutput[TwinklyOutput]]):
             # Left by an app that ended without a word. With no frames, the
             # light would go back to this by itself.
             state = LightState("movie", None, state.brightness)
+        if self._brightness_owed is not None:
+            address_then, brightness = self._brightness_owed
+            if address_then == address and state.brightness == FULL_BRIGHTNESS:
+                state = replace(state, brightness=brightness)
         self._before = (address, state)
 
     async def _shine_at_full_brightness(self, client: TwinklyClient) -> None:
@@ -625,10 +633,10 @@ class TwinklyDevice(NetworkedDevice[ConnectionlessOutput[TwinklyOutput]]):
     async def _put_back(self, stream: TwinklyOutput) -> None:
         """Have the light do again what it did before, unless somebody else has
         it now. What it does not take is kept for the next output."""
+        self._brightness_owed = None
         if self._before is None:
             return
-        before = self._before[1]
-        brightness_is_back = True
+        address, before = self._before
         answer = await stream.ask_for_real_time()
         if answer is SessionAnswer.NO_ANSWER:
             raise NoAnswer("the light does not answer")
@@ -641,10 +649,9 @@ class TwinklyDevice(NetworkedDevice[ConnectionlessOutput[TwinklyOutput]]):
                 try:
                     await stream.client.set_brightness(before.brightness)
                 except RequestRefused as refusal:
-                    brightness_is_back = False
+                    self._brightness_owed = (address, before.brightness)
                     _LOGGER.warning(
                         "Device %s keeps its brightness: %s", self.name, refusal
                     )
             await stream.client.set_mode(before.mode, before.effect_id)
-        if brightness_is_back:
-            self._before = None
+        self._before = None

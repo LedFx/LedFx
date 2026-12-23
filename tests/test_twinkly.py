@@ -550,8 +550,9 @@ async def test_a_brightness_it_refuses_does_not_keep_it_from_going_back(
     assert light.mode == "playlist"
 
 
+@pytest.mark.parametrize("chosen_since", ["playlist", "movie"])
 async def test_a_brightness_it_refused_is_put_back_next_time(
-    light: FakeTwinkly, frames: Frames
+    light: FakeTwinkly, frames: Frames, chosen_since: str
 ) -> None:
     light.mode = "playlist"
     light.brightness = {"mode": "enabled", "value": 30}
@@ -562,9 +563,11 @@ async def test_a_brightness_it_refused_is_put_back_next_time(
         assert light.mode == "playlist"
         assert light.brightness == {"mode": "enabled", "value": 100}
         light.refuses_with = {}
+        light.mode = chosen_since
         device.activate()
         await settle(device)
-    assert light.mode == "playlist"
+        assert light.brightness == {"mode": "enabled", "value": 100}
+    assert light.mode == chosen_since
     assert light.brightness == {"mode": "enabled", "value": 30}
 
 
