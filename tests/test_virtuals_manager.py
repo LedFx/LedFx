@@ -47,6 +47,10 @@ from tests.test_utilities.virtuals_core import (
     temporary_effects_of,
 )
 
+MATRIX = VirtualId("matrix")
+EMPTY = VirtualId("empty")
+GHOST = VirtualId("ghost")
+
 BIRD = VirtualId("dj bird")
 
 
@@ -300,7 +304,7 @@ def test_a_stored_config_is_still_repaired_on_load(ledfx: MagicMock) -> None:
 
 def test_set_active_without_segments_is_a_conflict(ledfx: MagicMock) -> None:
     with pytest.raises(Conflict, match="no configured device segments"):
-        ledfx.virtuals.set_active(VirtualId("empty"), True)
+        ledfx.virtuals.set_active(EMPTY, True)
     ledfx.config_store.request_save.assert_not_called()
 
 
@@ -316,7 +320,7 @@ def test_remove_drops_the_entry_then_announces_the_removal(
 
 
 def test_remove_device_virtual_removes_its_device(ledfx: MagicMock) -> None:
-    ledfx.virtuals.remove(VirtualId("matrix"))
+    ledfx.virtuals.remove(MATRIX)
     assert ledfx.devices.get("matrix") is None
     assert "matrix" not in entry_ids(ledfx)
 
@@ -464,7 +468,7 @@ def test_set_effect_refusals(ledfx: MagicMock) -> None:
     with pytest.raises(
         EffectRejected, match="no configured device segments"
     ) as rejected:
-        ledfx.virtuals.set_effect(VirtualId("empty"), "rainbow", cfg({}))
+        ledfx.virtuals.set_effect(EMPTY, "rainbow", cfg({}))
     assert rejected.value.effect.type == "rainbow"
     assert rejected.value.status == 409
     assert set(ledfx.effects) == before
@@ -478,10 +482,9 @@ def test_set_effect_with_fallback_on_a_streamed_virtual_conflicts(
         BIRD, [Segment("strip", 0, 49, False), Segment("matrix", 0, 63, False)]
     )
     ledfx.virtuals.set_effect(BIRD, "rainbow", cfg({}))
-    matrix = VirtualId("matrix")
-    assert ledfx.virtuals.get_or_raise(matrix).streaming
+    assert ledfx.virtuals.get_or_raise(MATRIX).streaming
     with pytest.raises(Conflict, match="Virtual matrix is being streamed to"):
-        ledfx.virtuals.set_effect(matrix, "single_color", cfg({}), fallback=5.0)
+        ledfx.virtuals.set_effect(MATRIX, "single_color", cfg({}), fallback=5.0)
 
 
 def test_set_effect_checks_the_stream_before_it_creates_anything(
@@ -494,9 +497,7 @@ def test_set_effect_checks_the_stream_before_it_creates_anything(
     create = MagicMock(wraps=ledfx.effects.create)
     monkeypatch.setattr(ledfx.effects, "create", create)
     with pytest.raises(Conflict, match="being streamed to"):
-        ledfx.virtuals.set_effect(
-            VirtualId("matrix"), "single_color", None, fallback=5.0
-        )
+        ledfx.virtuals.set_effect(MATRIX, "single_color", None, fallback=5.0)
     create.assert_not_called()
 
 
@@ -686,9 +687,9 @@ def test_refused_effects_are_not_left_in_the_registry(ledfx: MagicMock) -> None:
     ledfx.virtuals.set_effect(BIRD, "single_color", cfg({}))
     before = set(ledfx.effects)
     with pytest.raises(Conflict):  # streamed to
-        ledfx.virtuals.set_effect(VirtualId("matrix"), "rainbow", cfg({}), fallback=5.0)
+        ledfx.virtuals.set_effect(MATRIX, "rainbow", cfg({}), fallback=5.0)
     with pytest.raises(EffectRejected):  # no segments
-        ledfx.virtuals.set_effect(VirtualId("empty"), "rainbow", cfg({}))
+        ledfx.virtuals.set_effect(EMPTY, "rainbow", cfg({}))
     assert set(ledfx.effects) == before
 
 
@@ -760,8 +761,8 @@ MIRROR = VirtualId("mirror")
 
 def test_clear_all_effects_can_be_limited(ledfx: MagicMock) -> None:
     ledfx.virtuals.set_effect(BIRD, "rainbow", cfg({}))
-    ledfx.virtuals.set_effect(VirtualId("matrix"), "rainbow", cfg({}))
-    ledfx.virtuals.clear_all_effects([VirtualId("matrix")])
+    ledfx.virtuals.set_effect(MATRIX, "rainbow", cfg({}))
+    ledfx.virtuals.clear_all_effects([MATRIX])
     assert _running(ledfx) == "rainbow"
     assert _running(ledfx, "matrix") == ""
 
@@ -780,12 +781,12 @@ def test_apply_global_config_updates_running_effects(ledfx: MagicMock) -> None:
 
 def test_apply_global_config_gradient_and_filter(ledfx: MagicMock) -> None:
     ledfx.virtuals.set_effect(BIRD, "gradient", cfg({}))
-    ledfx.virtuals.set_effect(VirtualId("matrix"), "gradient", cfg({}))
+    ledfx.virtuals.set_effect(MATRIX, "gradient", cfg({}))
     assert ledfx.virtuals.apply_global_config(
-        GlobalEffectUpdate(gradient="Dancefloor"), [VirtualId("matrix")]
+        GlobalEffectUpdate(gradient="Dancefloor"), [MATRIX]
     ) == ApplyConfigResult(updated=1, skipped=0, failed=0)
     bird = ledfx.virtuals.get_or_raise(BIRD).active_effect
-    matrix = ledfx.virtuals.get_or_raise(VirtualId("matrix")).active_effect
+    matrix = ledfx.virtuals.get_or_raise(MATRIX).active_effect
     assert matrix.config.gradient != bird.config.gradient
     with pytest.raises(Invalid) as caught:
         ledfx.virtuals.apply_global_config(GlobalEffectUpdate(gradient="nope("))
@@ -811,7 +812,7 @@ def test_apply_global_config_counts_refusals_apart_from_skips(
     ledfx: MagicMock, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     ledfx.virtuals.set_effect(BIRD, "gradient", cfg({}))
-    ledfx.virtuals.set_effect(VirtualId("matrix"), "rainbow", cfg({}))
+    ledfx.virtuals.set_effect(MATRIX, "rainbow", cfg({}))
     bird = ledfx.virtuals.get_or_raise(BIRD).active_effect
     assert bird is not None
 
@@ -883,7 +884,7 @@ def test_set_effect_all_refuses_an_unknown_id_before_starting_anything(
 ) -> None:
     before = set(ledfx.effects)
     with pytest.raises(NotFound, match="Virtual 'ghost' not found"):
-        ledfx.virtuals.set_effect_all("rainbow", None, [BIRD, VirtualId("ghost")])
+        ledfx.virtuals.set_effect_all("rainbow", None, [BIRD, GHOST])
     assert _running(ledfx) == ""
     assert set(ledfx.effects) == before
     ledfx.config_store.request_save.assert_not_called()
@@ -978,9 +979,11 @@ def test_force_color(ledfx: MagicMock) -> None:
         0.0,
     ]
     ledfx.virtuals.force_color(None, "blue")  # device virtuals only
-    assert ledfx.virtuals.get_or_raise(VirtualId("matrix")).assembled_frame[
-        0
-    ].tolist() == [0.0, 0.0, 255.0]
+    assert ledfx.virtuals.get_or_raise(MATRIX).assembled_frame[0].tolist() == [
+        0.0,
+        0.0,
+        255.0,
+    ]
     assert ledfx.virtuals.get_or_raise(BIRD).assembled_frame[0].tolist() == [
         255.0,
         0.0,
@@ -1062,10 +1065,10 @@ def test_copy_effect(ledfx: MagicMock) -> None:
         ledfx.virtuals.copy_effect(BIRD, [MIRROR])
     ledfx.virtuals.set_effect(BIRD, "rainbow", cfg({"speed": 3.0}))
     with pytest.raises(NotFound) as unknown:  # checked before anything starts
-        ledfx.virtuals.copy_effect(BIRD, [MIRROR, VirtualId("ghost")])
+        ledfx.virtuals.copy_effect(BIRD, [MIRROR, GHOST])
     assert unknown.value.ids == ("ghost",)
     with pytest.raises(NotFound) as twice:  # each unknown id is named once
-        ledfx.virtuals.copy_effect(BIRD, [VirtualId("ghost")] * 2)
+        ledfx.virtuals.copy_effect(BIRD, [GHOST] * 2)
     assert twice.value.ids == ("ghost",)
     assert ledfx.virtuals.get_or_raise(MIRROR).active_effect is None
     assert ledfx.virtuals.copy_effect(BIRD, [MIRROR]) == {}
@@ -1095,8 +1098,7 @@ def test_copy_effect_reaches_each_target(ledfx: MagicMock) -> None:
     ledfx.virtuals.set_effect(BIRD, "rainbow", cfg({"speed": 3.0}))
     ledfx.virtuals.set_effect(MIRROR, "single_color", cfg({}))
     stale = _effect(ledfx, "mirror")
-    empty = VirtualId("empty")
-    not_set = ledfx.virtuals.copy_effect(BIRD, [MIRROR, empty, empty])
+    not_set = ledfx.virtuals.copy_effect(BIRD, [MIRROR, EMPTY, EMPTY])
     assert list(not_set) == ["empty"] and "no part on a device" in str(not_set["empty"])
     copied = _effect(ledfx, "mirror")
     assert copied is not stale
@@ -1110,7 +1112,7 @@ def test_copy_effect_answers_an_unknown_target_before_an_idle_source(
     """Existence before state."""
     before = set(ledfx.effects)
     with pytest.raises(NotFound) as caught:
-        ledfx.virtuals.copy_effect(BIRD, [VirtualId("ghost")])
+        ledfx.virtuals.copy_effect(BIRD, [GHOST])
     assert caught.value.ids == ("ghost",)
     with pytest.raises(Conflict, match="no active effect"):
         ledfx.virtuals.copy_effect(BIRD, [MIRROR])
@@ -1125,7 +1127,7 @@ def test_set_effect_all_answers_an_unknown_id_before_an_unknown_type(
     """Existence before input."""
     before = set(ledfx.effects)
     with pytest.raises(NotFound):
-        ledfx.virtuals.set_effect_all("nope", None, [VirtualId("ghost")])
+        ledfx.virtuals.set_effect_all("nope", None, [GHOST])
     with pytest.raises(Invalid):
         ledfx.virtuals.set_effect_all("nope", None, [BIRD])
     assert set(ledfx.effects) == before
@@ -1138,7 +1140,7 @@ def test_force_color_answers_an_unknown_virtual_before_a_bad_colour(
     """Existence before input."""
     before = set(ledfx.effects)
     with pytest.raises(NotFound):
-        ledfx.virtuals.force_color(VirtualId("ghost"), "notacolor")
+        ledfx.virtuals.force_color(GHOST, "notacolor")
     assert set(ledfx.effects) == before
     assert ledfx.virtuals.get_or_raise(BIRD).active_effect is None
 
@@ -1149,12 +1151,11 @@ def test_set_effect_checks_the_config_before_the_stream(ledfx: MagicMock) -> Non
         BIRD, [Segment("strip", 0, 49, False), Segment("matrix", 0, 63, False)]
     )
     ledfx.virtuals.set_effect(BIRD, "rainbow", cfg({}))
-    matrix = VirtualId("matrix")
-    assert ledfx.virtuals.get_or_raise(matrix).streaming
+    assert ledfx.virtuals.get_or_raise(MATRIX).streaming
     before = set(ledfx.effects)
     with pytest.raises(Invalid) as caught:
         ledfx.virtuals.set_effect(
-            matrix, "rainbow", cfg({"speed": "fast"}), fallback=5.0
+            MATRIX, "rainbow", cfg({"speed": "fast"}), fallback=5.0
         )
     assert caught.value.loc == ("body", "config", "speed")
     assert set(ledfx.effects) == before
@@ -1260,7 +1261,7 @@ def test_bulk_refusals_leave_nothing_in_the_registry(ledfx: MagicMock) -> None:
     before = set(ledfx.effects)
     ledfx.virtuals.set_effect_all("rainbow", cfg({}), ["empty"])  # no segments
     ledfx.config_store.request_save.reset_mock()
-    assert list(ledfx.virtuals.copy_effect(BIRD, [VirtualId("empty")])) == ["empty"]
+    assert list(ledfx.virtuals.copy_effect(BIRD, [EMPTY])) == ["empty"]
     assert set(ledfx.effects) == before
     ledfx.config_store.request_save.assert_not_called()  # nothing changed
 
@@ -1269,7 +1270,7 @@ def test_set_effect_all_mixed_outcomes_leave_only_the_running_effects(
     ledfx: MagicMock,
 ) -> None:
     before = set(ledfx.effects)
-    ids = [BIRD, MIRROR, VirtualId("empty")]
+    ids = [BIRD, MIRROR, EMPTY]
     result = ledfx.virtuals.set_effect_all("rainbow", cfg({}), ids)
     assert result == SetEffectAllResult(applied=2, blocked=0, failed=1)
     assert len(set(ledfx.effects) - before) == 2
@@ -1280,13 +1281,13 @@ def test_copy_effect_warns_per_refusing_target(
 ) -> None:
     ledfx.virtuals.set_effect(BIRD, "rainbow", cfg({}))
     with caplog.at_level("WARNING", logger="ledfx.virtuals"):
-        ledfx.virtuals.copy_effect(BIRD, [MIRROR, VirtualId("empty")])
+        ledfx.virtuals.copy_effect(BIRD, [MIRROR, EMPTY])
     refusals = [r for r in caplog.records if "Unable to copy effect" in r.message]
     assert len(refusals) == 1 and "empty" in refusals[0].message
 
 
 def test_set_effect_all_names_every_unknown_id(ledfx: MagicMock) -> None:
-    ids = [BIRD, VirtualId("ghost"), MIRROR, VirtualId("spook")]
+    ids = [BIRD, GHOST, MIRROR, VirtualId("spook")]
     with pytest.raises(NotFound) as caught:
         ledfx.virtuals.set_effect_all("rainbow", None, ids)
     assert caught.value.detail == "Lights not found: 'ghost', 'spook'"
@@ -1547,7 +1548,7 @@ def test_a_failed_bulk_clear_still_turns_off_the_devices_it_cleared(
     error reaches the caller, and strip, which nothing runs on now, still
     turns off."""
     strip = ledfx.devices.get("strip")
-    matrix_virtual = ledfx.virtuals.get_or_raise(VirtualId("matrix"))
+    matrix_virtual = ledfx.virtuals.get_or_raise(MATRIX)
     ledfx.virtuals.set_effect(BIRD, "rainbow", cfg({}))
     ledfx.virtuals.set_effect(matrix_virtual.id, "rainbow", cfg({}))
 

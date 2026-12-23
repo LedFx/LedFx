@@ -21,6 +21,8 @@ from tests.test_utilities.virtuals_core import (
     add_virtual,
 )
 
+STRIP = VirtualId("strip")
+
 SOLID: Mapping[str, object] = {"type": "single_color", "config": {}}
 
 
@@ -60,7 +62,7 @@ def test_pausing_the_last_virtual_sends_black(
     strip.flush(lit(4))
     assert len(frames) == 1 and frames[0].any()
 
-    ledfx.virtuals.set_active(VirtualId("strip"), False)
+    ledfx.virtuals.set_active(STRIP, False)
 
     assert not ledfx.devices.get("lamp").is_active()
     assert len(frames) == 2 and is_black(frames[1])
@@ -74,7 +76,7 @@ def test_pausing_keeps_the_last_frame_when_deactivate_to_black_is_off(
     strip = add_virtual(ledfx, "strip", "strip", [["lamp", 0, 3, False]], effect=SOLID)
     strip.flush(lit(4))
 
-    ledfx.virtuals.set_active(VirtualId("strip"), False)
+    ledfx.virtuals.set_active(STRIP, False)
 
     assert not ledfx.devices.get("lamp").is_active()
     assert len(frames) == 1
@@ -88,7 +90,7 @@ def test_clearing_the_effect_sends_black_once(
     strip = add_virtual(ledfx, "strip", "strip", [["lamp", 0, 3, False]], effect=SOLID)
     strip.flush(lit(4))
 
-    ledfx.virtuals.clear_all_effects([VirtualId("strip")])
+    ledfx.virtuals.clear_all_effects([STRIP])
 
     assert not ledfx.devices.get("lamp").is_active()
     assert len(frames) == 2 and is_black(frames[1])
@@ -297,9 +299,9 @@ async def test_what_follows_when_the_frame_has_ended(
 
     # Before the loop has looked again.
     if meanwhile == "a colour":
-        ledfx.virtuals.force_color(VirtualId("strip"), "#ff0000")
+        ledfx.virtuals.force_color(STRIP, "#ff0000")
     elif meanwhile == "switched off":
-        ledfx.virtuals.set_active(VirtualId("strip"), False)
+        ledfx.virtuals.set_active(STRIP, False)
     sent = len(frames)
     previews = MagicMock()
     monkeypatch.setattr(strip, "_fire_update_event", previews)
@@ -431,7 +433,7 @@ def test_a_device_says_what_it_shows(
     pattern = device.shown_frame()
     device.end_pattern()
     after = device.shown_frame()
-    ledfx.virtuals.set_active(VirtualId("strip"), False)
+    ledfx.virtuals.set_active(STRIP, False)
 
     assert pattern is not None and pattern.tolist() == [[50.0] * 3] * 4
     assert after is not None and after.tolist() == lit(4).tolist()

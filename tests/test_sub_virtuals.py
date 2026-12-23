@@ -30,6 +30,9 @@ from tests.test_utilities.virtuals_core import (
     virtual_called,
 )
 
+STRIP = DeviceId("strip")
+MATRIX = DeviceId("matrix")
+
 
 @pytest.fixture
 def ledfx(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
@@ -39,7 +42,7 @@ def ledfx(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
 def test_each_part_gets_a_stored_and_saved_virtual(ledfx: MagicMock) -> None:
     ledfx.config_store.request_save.reset_mock()
     ledfx.virtuals.add_sub_virtuals(
-        DeviceId("strip"),
+        STRIP,
         [
             SubVirtual("front", "Front", "mdi:mirror", [(0, 9)], rows=1),
             SubVirtual("back", "Back", None, [(10, 29), (40, 49)], rows=2),
@@ -72,11 +75,11 @@ def test_a_part_that_has_a_virtual_gets_no_second_one(ledfx: MagicMock) -> None:
     """The device's part is found by its link, so asking again makes no
     "-1" twin, and saves nothing."""
     front = [SubVirtual("front", "Front", None, [(0, 9)], rows=1)]
-    ledfx.virtuals.add_sub_virtuals(DeviceId("strip"), front)
+    ledfx.virtuals.add_sub_virtuals(STRIP, front)
     before = entry_ids(ledfx)
     ledfx.config_store.request_save.reset_mock()
 
-    ledfx.virtuals.add_sub_virtuals(DeviceId("strip"), front)
+    ledfx.virtuals.add_sub_virtuals(STRIP, front)
 
     assert entry_ids(ledfx) == before
     ledfx.config_store.request_save.assert_not_called()
@@ -90,11 +93,11 @@ def test_a_virtual_named_like_a_part_does_not_stand_in_for_it(
     add_virtual(ledfx, "strip-front", "strip-Front", [["strip", 0, 9, False]])
 
     ledfx.virtuals.add_sub_virtuals(
-        DeviceId("strip"), [SubVirtual("front", "Front", None, [(0, 9)], rows=1)]
+        STRIP, [SubVirtual("front", "Front", None, [(0, 9)], rows=1)]
     )
 
     user_virtual = ledfx.virtuals.get_or_raise(VirtualId("strip-front"))
-    part = ledfx.virtuals.part_virtual(DeviceId("strip"), "front")
+    part = ledfx.virtuals.part_virtual(STRIP, "front")
     assert user_virtual.part_of is None
     assert part is not None and part is not user_virtual
     assert part.part_of == DevicePart(device_id="strip", part="front")
@@ -107,16 +110,16 @@ def test_a_part_that_outlives_its_device_stops_being_its_part(
     its device goes, as an ordinary virtual: a device added again later
     gets a new virtual for that part."""
     ledfx.virtuals.add_sub_virtuals(
-        DeviceId("matrix"), [SubVirtual("top", "Top", None, [(0, 7)], rows=1)]
+        MATRIX, [SubVirtual("top", "Top", None, [(0, 7)], rows=1)]
     )
-    top = ledfx.virtuals.part_virtual(DeviceId("matrix"), "top")
+    top = ledfx.virtuals.part_virtual(MATRIX, "top")
     assert top is not None
     ledfx.virtuals.set_segments(
         VirtualId(top.id),
         [Segment("matrix", 0, 7, False), Segment("strip", 0, 9, False)],
     )
 
-    ledfx.virtuals.remove_device(DeviceId("matrix"))
+    ledfx.virtuals.remove_device(MATRIX)
 
     survivor = ledfx.virtuals.get_or_raise(VirtualId(top.id))
     assert survivor.part_of is None
@@ -131,30 +134,30 @@ def test_a_part_moved_off_its_device_stops_being_its_part(
     touched when its device goes, but it stops being that device's part,
     so the device added again gets a new virtual for the part."""
     ledfx.virtuals.add_sub_virtuals(
-        DeviceId("matrix"), [SubVirtual("top", "Top", None, [(0, 7)], rows=1)]
+        MATRIX, [SubVirtual("top", "Top", None, [(0, 7)], rows=1)]
     )
-    top = ledfx.virtuals.part_virtual(DeviceId("matrix"), "top")
+    top = ledfx.virtuals.part_virtual(MATRIX, "top")
     assert top is not None
     ledfx.virtuals.set_segments(VirtualId(top.id), [Segment("strip", 0, 9, False)])
 
-    ledfx.virtuals.remove_device(DeviceId("matrix"))
+    ledfx.virtuals.remove_device(MATRIX)
 
     moved = ledfx.virtuals.get_or_raise(VirtualId(top.id))
     assert moved.part_of is None
     stored = moved.entry
     assert stored is not None and stored.part_of is None
     # add_sub_virtuals skips a part that already has a virtual: none does.
-    assert ledfx.virtuals.part_virtual(DeviceId("matrix"), "top") is None
+    assert ledfx.virtuals.part_virtual(MATRIX, "top") is None
 
 
 def test_a_part_left_with_no_pixels_goes_with_its_device(ledfx: MagicMock) -> None:
     ledfx.virtuals.add_sub_virtuals(
-        DeviceId("matrix"), [SubVirtual("top", "Top", None, [(0, 7)], rows=1)]
+        MATRIX, [SubVirtual("top", "Top", None, [(0, 7)], rows=1)]
     )
 
-    ledfx.virtuals.remove_device(DeviceId("matrix"))
+    ledfx.virtuals.remove_device(MATRIX)
 
-    assert ledfx.virtuals.part_virtual(DeviceId("matrix"), "top") is None
+    assert ledfx.virtuals.part_virtual(MATRIX, "top") is None
     assert "matrix-top" not in entry_ids(ledfx)
 
 
@@ -167,13 +170,13 @@ def test_a_stored_part_link_is_loaded(ledfx: MagicMock) -> None:
         part_of={"device_id": "strip", "part": "segment-0"},
     )
     assert virtual.part_of == DevicePart(device_id="strip", part="segment-0")
-    assert ledfx.virtuals.part_virtual(DeviceId("strip"), "segment-0") is virtual
+    assert ledfx.virtuals.part_virtual(STRIP, "segment-0") is virtual
 
 
 def test_no_parts_create_and_save_nothing(ledfx: MagicMock) -> None:
     before = entry_ids(ledfx)
     ledfx.config_store.request_save.reset_mock()
-    ledfx.virtuals.add_sub_virtuals(DeviceId("strip"), [])
+    ledfx.virtuals.add_sub_virtuals(STRIP, [])
     assert entry_ids(ledfx) == before
     ledfx.config_store.request_save.assert_not_called()
 
