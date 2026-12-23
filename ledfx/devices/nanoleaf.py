@@ -188,6 +188,30 @@ async def put_udp_command(
             return StreamingCommandReply(response.status, reply["streamControlPort"])
 
 
+async def new_token(address: str, port: int) -> str | None:
+    """The token that the panel makes for LedFx, or None until somebody has let it
+    pair. Raises an aiohttp.ClientError or TimeoutError when nobody answers, and
+    OddReply for what isn't a panel's answer."""
+    with errors_without_the_url():
+        async with (
+            aiohttp.ClientSession() as session,
+            session.post(
+                f"http://{address}:{port}/api/v1/new",
+                timeout=aiohttp.ClientTimeout(total=REQUEST_TIMEOUT_S),
+                allow_redirects=False,  # as in _get_reply
+            ) as response,
+        ):
+            if response.status in (401, 403):
+                return None
+            body = await response.read()
+    if response.status == 200:
+        try:
+            return TOKEN_REPLY.validate_json(body)["auth_token"]
+        except ValueError:  # its text can hold the token
+            pass
+    raise OddReply("Something answers, but not like a Nanoleaf")
+
+
 async def ask_for_external_control(
     session: aiohttp.ClientSession, url: str
 ) -> SessionAnswer:

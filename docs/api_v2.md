@@ -85,6 +85,8 @@ Hubs, the bridges and servers that devices are behind:
 | `GET /hubs`, `GET /hubs/{hub_id}` | List them, or read one: a Philips Hue bridge or an OpenRGB server, its address, whether it is online and why not, and its devices |
 | `POST /hubs` | Add an OpenRGB server (`{"type": "openrgb", "address": "192.0.2.20"}`), also one that doesn't answer |
 | `PATCH /hubs/{hub_id}` | Change its name, address or port, for all of its devices |
+| `POST /pairing` | Pair with a Hue bridge (`{"type": "hue", "address": "192.0.2.4"}`) or a Nanoleaf; answers 202 with a job |
+| `POST /hubs/{hub_id}/pairing` | Pair with the bridge at a hub's address again; the same kind of job |
 | `DELETE /hubs/{hub_id}` | Remove it, and its login. With `with_devices=true` its devices go too; without, a hub with devices is a 409 |
 
 - LedFx asks each hub once a minute whether it is there. `online` false with
@@ -93,6 +95,10 @@ Hubs, the bridges and servers that devices are behind:
   doesn't know LedFx, or no longer.
 - A Hue bridge moves to a new address only when LedFx finds the same bridge there.
   Another one is a 409 (`urn:ledfx:problem:needs-pairing`), and gets no login.
+- While a pairing waits for somebody to press the button, the job's `progress` says
+  what to do (`what_to_do`), for a minute at most. Then its `result` has the
+  `hub_id` of the bridge, or the `device_id` of the Nanoleaf, which the job adds.
+  One that LedFx had keeps its id, and all of its devices get the new login.
 - A hub stays when its last device is deleted here. In v1, which shows no hubs, it
   goes with that device.
 - Tried with [diyHue](https://github.com/diyhue/diyHue), not yet with a real Hue
@@ -481,7 +487,7 @@ Settings schemas, for making forms:
 - A `hub` is a type of bridge or server that devices are behind, and a device type
   has its type in `hub_type`. `word` is what to call one in a sentence, and
   `nothing_behind` what to say when it has no devices to offer. `can_add` is false
-  for a Hue bridge, which LedFx has to be paired with. `changeable` names what
+  for a Hue bridge, which LedFx has to be paired with (`POST /pairing`). `changeable` names what
   `PATCH` takes.
 - An `audio_server` is a type of server that LedFx can take its audio from:
   `sendspin` or `snapcast`. Its `schema` is what `POST /sendspin-servers` or
@@ -515,7 +521,8 @@ Behaviour worth knowing:
   isn't asked at `127.0.0.1`.
 - An entry's `next_step` says what a client does with it. `add`: create a device
   with its `type`, and `add` as the `config`. `pair`: a hub whose button has to
-  be pressed, a Hue bridge, at the address and port in `add`. `choose`: a hub
+  be pressed, a Hue bridge: send its `type`, and the address and port in `add`, to
+  `POST /pairing`. `choose`: a hub
   that needs nothing, an OpenRGB server; let the user pick from its devices.
   `change_address`: LedFx has this light, but at an address where it doesn't answer.
   Offer to give the device in `device_id` the entry's `address` as its `ip_address`.

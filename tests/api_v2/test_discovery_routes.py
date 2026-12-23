@@ -92,6 +92,7 @@ async def test_it_lists_the_wleds_it_finds_and_adds_none(
             }
         ],
         "problem": None,
+        "progress": None,
     }
     assert core_of(v2_client).config.devices == []
 

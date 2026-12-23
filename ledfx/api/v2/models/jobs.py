@@ -12,6 +12,7 @@ from ledfx.launchpad_discovery import FoundLaunchpad
 from ledfx.lifx_discovery import FoundLIFX
 from ledfx.mqtt_discovery import FoundBroker, FoundHomeAssistant
 from ledfx.openrgb_discovery import FoundOpenRGB
+from ledfx.pairing import Paired, WaitingFor
 from ledfx.sendspin.discovery import FoundSendspinServer
 from ledfx.wled_discovery import FoundWLED
 
@@ -23,6 +24,7 @@ JobKind = Literal[
     "discover-sendspin",
     "discover-mqtt",
     "refresh-audio-devices",
+    "pair",
 ]
 JobStatus = Literal["running", "succeeded", "failed", "cancelled"]
 
@@ -51,13 +53,15 @@ def discoverable_types() -> frozenset[str]:
 @dataclass
 class Job:
     """Work that goes on after the request that started it. result holds what
-    a search has found so far; it is null for a job that finds nothing by
-    design. can_cancel says whether POST /jobs/{job_id}/cancel can end it before
+    a search has found so far, or what a pairing that has succeeded paired with:
+    hub_id for a Hue bridge, device_id for a device. progress says what somebody has
+    to do before the job goes on, or is null. can_cancel says whether POST /jobs/{job_id}/cancel can end it before
     its time. problem says why a failed job failed."""
 
     id: JobId
     kind: JobKind
     status: JobStatus
     can_cancel: bool
-    result: Found | None
+    result: Found | Paired | None
     problem: Problem | None
+    progress: WaitingFor | None = None

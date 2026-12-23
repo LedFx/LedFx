@@ -6,7 +6,7 @@ import { answer, v2 } from '../http';
 
 type Job = components['schemas']['Job'];
 /** What any search finds. */
-export type Found = NonNullable<Job['result']>[number];
+export type Found = Extract<Job['result'], unknown[]>[number];
 
 /** A job is read this often without a notice, which the connection could be too broken to bring. */
 export const FALLBACK_MS = 5000;
@@ -42,7 +42,7 @@ export async function runJob<Item extends Found>(
 		let job = await start(signal);
 		const params = { path: { job_id: job.id } };
 		while (!signal.aborted) {
-			const found: Found[] = job.result ?? [];
+			const found: Found[] = Array.isArray(job.result) ? job.result : [];
 			tell(found.filter(is));
 			if (job.problem) throw new ApiError(job.problem.status, job.problem.detail);
 			if (job.status === 'cancelled') throw new Error(m.jobs_stopped());

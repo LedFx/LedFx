@@ -14,7 +14,10 @@ from ledfx.configuration.hubs import all_settings
 from ledfx.configuration.migrations.hubs import give_devices_hubs
 from ledfx.configuration.migrations.report import MigrationReport
 from ledfx.configuration.models import DeviceEntry, HubEntry, LedFxConfig
+from ledfx.devices import Device
 from ledfx.devices.hue import HueDevice
+from ledfx.hubs import _Answer
+from ledfx.trouble import trouble_after_failure
 from tests.test_hue_native_lifecycle import ZONE, FakeBridge, FakeSenders
 from tests.test_utilities.device_core import core_on_a_fake_network
 from tests.test_utilities.fake_ledfx import fake_ledfx, give_real_store
@@ -120,6 +123,60 @@ async def test_a_login_from_a_new_pairing_at_the_start_is_stored(
     assert stored_settings(core, "Lounge")["username"] == "paired"
     assert stored_settings(core, "Hall")["username"] == "paired"
     assert logins_in(core) == ["paired"]
+
+
+async def test_a_bridge_makes_one_login_for_all_of_its_devices(
+    core: MagicMock, bridge: FakeBridge
+) -> None:
+    """One asks for it at the start, and the others have it then. The hub stays the
+    one that people named."""
+    core.config.hubs[0].name = "Upstairs"
+    before = core.config.hubs[0].id
+    trouble = trouble_after_failure(None, "Pair it again")
+    core.hubs._answers[before] = _Answer(core.config.hubs[0], trouble)
+    bridge.revoked_usernames = {"user"}
+    bridge.next_usernames = ["first", "second"]
+    not_loaded = core.config.devices[0].model_copy(update={"id": "odd"}, deep=True)
+    not_loaded.config["hue_application_id"] = "old"
+    core.config.devices.append(not_loaded)
+    await core.devices.async_initialize_devices()
+
+    (hub,) = core.config.hubs
+    assert (hub.id, hub.name) == (before, "Upstairs")
+    assert core.hubs.trouble_of(hub.id) is None
+    assert hub.login.username == "first"
+    assert bridge.next_usernames == ["second"]
+    for device_id in ("Lounge", "Hall"):
+        assert device_of(core, device_id).config.username == hub.login.username
+        assert stored_settings(core, device_id)["username"] == hub.login.username
+    assert "hue_application_id" not in not_loaded.config
+
+
+async def test_the_first_device_behind_a_bridge_fails_and_the_others_go_on(
+    core: MagicMock, bridge: FakeBridge, caplog: pytest.LogCaptureFixture
+) -> None:
+    bridge.zone_names = ["Hall"]
+    await core.devices.async_initialize_devices()
+    assert "Device Lounge: setting it up failed" in caplog.text
+    assert "Device Hall" not in caplog.text
+    assert stored_settings(core, "Hall")["entertainment_id"]
+
+
+async def test_only_devices_behind_a_hue_bridge_wait_for_the_first(
+    core: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A server makes no login."""
+    core.config.hubs[0] = core.config.hubs[0].model_copy(update={"type": "openrgb"})
+    together: list[list[str]] = []
+    set_up = core.devices._set_up_together
+
+    async def noted(devices: list[Device]) -> list[tuple[Device, BaseException | None]]:
+        together.append([device.id for device in devices])
+        return await set_up(devices)
+
+    monkeypatch.setattr(core.devices, "_set_up_together", noted)
+    await core.devices.async_initialize_devices()
+    assert sorted(together) == [["Hall"], ["Lounge"]]
 
 
 async def test_a_login_from_a_new_pairing_is_stored_when_the_area_is_not_found(

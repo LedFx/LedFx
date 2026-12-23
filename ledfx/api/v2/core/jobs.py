@@ -15,6 +15,7 @@ from ledfx.api.v2.models.jobs import Found, Job, JobKind
 from ledfx.configuration.fields import JobId
 from ledfx.errors import Conflict, NotFound
 from ledfx.events import Events, Resource, ResourceChange, ResourceChangedEvent
+from ledfx.pairing import Paired, WaitingFor
 
 T = TypeVar("T")
 
@@ -34,6 +35,20 @@ class GrowingList(list[T]):
             self.on_growth()
 
 
+class Progress:
+    """What somebody has to do before a job goes on. It says when that changes."""
+
+    def __init__(self) -> None:
+        self._now: WaitingFor | None = None
+        self.on_change: Callable[[WaitingFor], None] | None = None
+
+    def tell(self, step: WaitingFor) -> None:
+        if step != self._now:
+            self._now = step
+            if self.on_change is not None:
+                self.on_change(step)
+
+
 class Jobs:
     """Runs jobs and remembers them, in memory only. Loop only. Tells events
     when one starts, finds something, ends or is forgotten.
@@ -44,20 +59,23 @@ class Jobs:
     def __init__(self, events: Events | None = None) -> None:
         self._events = events
         self._jobs: dict[JobId, Job] = {}  # the finished ones in finishing order
-        self._tasks: dict[JobId, asyncio.Task[None]] = {}  # of the running ones
+        # Of the running ones.
+        self._tasks: dict[JobId, asyncio.Task[Paired | None]] = {}
         self._targets: dict[JobId, str | None] = {}  # of the running ones
         self._cancelled: set[JobId] = set()  # of the running ones: they clean up
 
     def start(
         self,
         kind: JobKind,
-        work: Coroutine[object, object, None],
+        work: Coroutine[object, object, Paired | None],
         result: Found | None = None,
         target: str | None = None,
         can_cancel: bool = False,
+        progress: Progress | None = None,
     ) -> Job:
         """Run work as a job. result is the list that work appends to, and a
-        GrowingList for a notice each time. target says what it works on, for a
+        GrowingList for a notice each time; what work returns is the result of one
+        without a list. progress is what work tells its steps. target says what it works on, for a
         kind that can run on several at once. can_cancel: work, once cancelled,
         soon ends, and leaves nothing open or half done."""
         job = Job(
@@ -69,6 +87,8 @@ class Jobs:
         task.add_done_callback(partial(self._finish, job))
         if isinstance(result, GrowingList):
             result.on_growth = partial(self._tell, job.id)
+        if progress is not None:
+            progress.on_change = partial(self._show_progress, job)
         self._tell(job.id)
         return job
 
@@ -117,7 +137,12 @@ class Jobs:
             self._cancelled.add(job_id)
             self._tasks[job_id].cancel()
 
-    def _finish(self, job: Job, task: asyncio.Task[None]) -> None:
+    def _show_progress(self, job: Job, step: WaitingFor) -> None:
+        job.progress = step
+        self._tell(job.id)
+
+    def _finish(self, job: Job, task: asyncio.Task[Paired | None]) -> None:
+        job.progress = None
         if task.cancelled():
             job.status = "cancelled"
         elif (error := task.exception()) is not None:
@@ -125,6 +150,8 @@ class Jobs:
             job.problem = logged_problem(error, f"job {job.kind}")
         else:
             job.status = "succeeded"
+            if (paired := task.result()) is not None:
+                job.result = paired
         del self._tasks[job.id], self._targets[job.id]
         self._cancelled.discard(job.id)
         self._jobs[job.id] = self._jobs.pop(job.id)  # now the latest to finish

@@ -19,6 +19,7 @@ from ledfx.devices.nanoleaf import NanoleafDevice
 from ledfx.devices.twinkly_squares import TwinklySquaresDevice
 from ledfx.devices.zengee import ZenggeOutput
 from ledfx.events import DeviceGeometryChangedEvent
+from ledfx.hue_bridge import BridgeAccess
 from tests.test_utilities.device_context import (
     RecordingEvents,
     context_of_core,
@@ -42,12 +43,14 @@ def govee_output(sock: MagicMock) -> GoveeOutput:
 
 def hue_output(sender: HueSender) -> HueOutput:
     settings = HueSettings(
-        destination=IPv4Address("127.0.0.1"),
-        certificate=None,
-        bridge="127.0.0.1",
-        username="user",
-        psk_identity=b"opaque",
-        client_key=b"key",
+        access=BridgeAccess(
+            host="127.0.0.1",
+            address=IPv4Address("127.0.0.1"),
+            certificate=None,
+            username="user",
+            clientkey="00",
+            application_id="opaque",
+        ),
         entertainment_id="00000000-0000-0000-0000-000000000000",
         channel_ids=(7,),
     )
