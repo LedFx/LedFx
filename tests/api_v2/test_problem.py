@@ -74,7 +74,7 @@ def _validation_error() -> ValidationError:
             SafeMode("config.json is invalid"),
             409,
             "safe-mode",
-            "Config changes are disabled in safe mode: config.json is invalid",
+            "LedFx is in safe mode, so it saves no changes",
         ),
     ],
 )

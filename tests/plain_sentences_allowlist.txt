@@ -1,6 +1,3 @@
 # Sentences for people without a key, by file. See test_messages.py.
-ledfx/client_log.py:refusal:1
-ledfx/configuration/store.py:reason:8
 ledfx/errors.py:reason:4
-ledfx/errors.py:refusal:3
-ledfx/settings.py:refusal:11
+ledfx/errors.py:refusal:1

@@ -35,11 +35,14 @@ from ledfx.configuration.models import DeviceEntry, LedFxConfig, VirtualEntry
 from ledfx.consts import LEGACY_CONFIGURATION_VERSION, SILENCE_RECOVERY_FILE_NAME
 from ledfx.fsutil import HALF_AN_EMOJI_AS_JSON, fsync_directory, write_atomically
 from ledfx.loop_thread import assert_loop_thread, call_on_loop, on_loop_thread
-from ledfx.messages import Told
+from ledfx.messages import Message
 
 _LOGGER = logging.getLogger(__name__)
 
 CONFIG_FILE_NAME = "config.json"
+_NOT_OF_LEDFX = Message(
+    "settings_file_not_of_ledfx", "config.json is not a config of LedFx."
+)
 QUARANTINE_FILE_NAME = "config.quarantine.jsonl"
 SAVE_DELAY_SECONDS = 1.0
 
@@ -192,7 +195,10 @@ class ConfigStore:
     def __init__(self, config_dir: str, data: LedFxConfig) -> None:
         self.config_dir = config_dir
         self.data = data
-        self.error: Told | None = None
+        # Why nothing is saved, or None: as the log and v1 say it, and as v2
+        # tells people.
+        self.error: str | None = None
+        self.told: Message | None = None
         # config.json exists but could not be read at load (OSERROR safe mode).
         self.unreadable = False
         # data is the default config, as config.json did not load.
@@ -232,17 +238,41 @@ class ConfigStore:
         try:
             with open(store.path, encoding="utf-8") as file:
                 raw = json.load(file)
-        except (json.JSONDecodeError, UnicodeDecodeError, ValueError) as err:
-            store._enter_safe_mode("DECODE", f"config.json is not valid JSON: {err}")
+        except json.JSONDecodeError as err:
+            if err.doc.strip():
+                told = Message(
+                    "settings_file_has_mistake",
+                    "config.json has a mistake in line {line}.",
+                    line=err.lineno,
+                )
+            else:
+                told = Message("settings_file_empty", "config.json is empty.")
+            store._enter_safe_mode(
+                "DECODE", f"config.json is not valid JSON: {err}", told
+            )
+            return store
+        except ValueError as err:
+            store._enter_safe_mode(
+                "DECODE",
+                f"config.json is not valid JSON: {err}",
+                Message("settings_file_damaged", "config.json is damaged."),
+            )
             return store
         except OSError as err:
             store.unreadable = True
-            store._enter_safe_mode("OSERROR", f"config.json could not be read: {err}")
+            store._enter_safe_mode(
+                "OSERROR",
+                f"config.json could not be read: {err}",
+                Message(
+                    "settings_file_not_opened", "LedFx could not open config.json."
+                ),
+            )
             return store
         if not isinstance(raw, dict):
             store._enter_safe_mode(
                 "DECODE",
                 "config.json is not valid JSON: top level is not a JSON object",
+                _NOT_OF_LEDFX,
             )
             return store
 
@@ -260,21 +290,32 @@ class ConfigStore:
                 raw = run_migrations(raw, version, report)
             except Exception as err:  # noqa: BLE001 - nothing may reach disk after a failed migration
                 store._enter_safe_mode(
-                    None, f"config.json could not be migrated: {where_it_failed(err)}"
+                    None,
+                    f"config.json could not be migrated: {where_it_failed(err)}",
+                    Message(
+                        "settings_file_not_upgraded",
+                        "LedFx could not bring config.json to this version.",
+                    ),
                 )
                 return store
             migrated = True
         if backup_failed:
             # Keep the data in memory, but never overwrite the only copy.
-            store.error = (
+            store._save_nothing(
                 "config.json could not be backed up before upgrading; "
-                "changes will not be saved"
+                "changes will not be saved",
+                Message(
+                    "settings_file_not_backed_up",
+                    "LedFx could not back up config.json before the upgrade, so it "
+                    "saves no changes.",
+                ),
             )
-            _LOGGER.error(store.error)
         strip_envelope(raw)
         config = lenient_validate(LedFxConfig, raw, "", store.quarantine)
         if config is None:
-            store._enter_safe_mode(None, "config.json is not a LedFx config")
+            store._enter_safe_mode(
+                None, "config.json is not a LedFx config", _NOT_OF_LEDFX
+            )
             return store
         store.data = config
         if migrated and not backup_failed:
@@ -289,21 +330,30 @@ class ConfigStore:
             and version == CURRENT_SCHEMA_VERSION
             and store.backup("QUARANTINE") is None
         ):
-            store.error = (
+            store._save_nothing(
                 "config.json could not be backed up before removing invalid "
-                "entries; changes will not be saved"
+                "entries; changes will not be saved",
+                Message(
+                    "settings_file_not_backed_up_for_repair",
+                    "LedFx could not back up config.json before it removes entries "
+                    "that are not valid, so it saves no changes.",
+                ),
             )
-            _LOGGER.error(store.error)
         if migrated or dropped:
             store.save_now()  # persist the defaulted values, not the bad ones
         return store
 
-    def _enter_safe_mode(self, reason: str | None, message: Told) -> None:
+    def _save_nothing(self, error: str, told: Message) -> None:
+        """From now on, changes are kept in memory only."""
+        self.error, self.told = error, told
+        _LOGGER.error(error)
+
+    def _enter_safe_mode(self, reason: str | None, message: str, told: Message) -> None:
         if reason is not None:
             self.backup(reason)
         self.data = LedFxConfig()
         self.on_defaults = True
-        self.error = message
+        self.error, self.told = message, told
         _LOGGER.error(
             "%s LedFx is running on default settings and will not save until "
             "a config is imported or the config is reset.",
@@ -324,11 +374,15 @@ class ConfigStore:
                 )
             self._migrate_silence_recovery(report)
         except (OSError, ValueError) as err:
-            self.error = (
+            self._save_nothing(
                 f"The files of the config upgrade could not be written ({err}); "
-                "changes will not be saved"
+                "changes will not be saved",
+                Message(
+                    "upgrade_files_not_written",
+                    "LedFx could not write the files of the upgrade, so it saves no "
+                    "changes.",
+                ),
             )
-            _LOGGER.error(self.error)
 
     def _migrate_silence_recovery(self, report: MigrationReport) -> None:
         """A file that can't be read stays, for SilenceSceneController to
@@ -552,16 +606,18 @@ class ConfigStore:
         so memory never holds a config that is not on disk. Returns success.
         """
         async with self._lock:
-            previous = (self.data, self.error, self._blocked_logged, self.replaced)
+            before = (self.data, self.error, self.told)
+            flags_before = (self._blocked_logged, self.replaced)
             # First: a device's thread can ask in between.
             self.replaced = True
             self.data = data
-            self.error = None
+            self.error = self.told = None
             self._blocked_logged = False
             if await self.flush():
                 self.on_defaults = False
                 return True
-            self.data, self.error, self._blocked_logged, self.replaced = previous
+            self.data, self.error, self.told = before
+            self._blocked_logged, self.replaced = flags_before
             return False
 
     @contextlib.contextmanager

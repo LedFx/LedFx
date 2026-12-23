@@ -5,6 +5,7 @@ import os
 import tempfile
 import threading
 from pathlib import Path
+from unittest.mock import AsyncMock
 
 import pytest
 
@@ -15,6 +16,7 @@ from ledfx.configuration.migrations.report import MigrationReport
 from ledfx.configuration.models import (
     DeviceEntry,
     EffectEntry,
+    LedFxConfig,
     Scene,
     VirtualConfig,
     VirtualEntry,
@@ -73,6 +75,51 @@ def test_corrupt_json_enters_safe_mode_and_never_overwrites(
     assert path.read_text() == "{not json"
     blocked = [r for r in caplog.records if "not saved" in r.getMessage()]
     assert len(blocked) == 1 and blocked[0].levelname == "ERROR"
+
+
+@pytest.mark.parametrize(
+    ("contents", "key", "values", "english"),
+    [
+        (
+            b'{\n"port": 1\n"secret": "hunter2"}',
+            "settings_file_has_mistake",
+            {"line": 3},
+            "config.json has a mistake in line 3.",
+        ),
+        (b"\n", "settings_file_empty", {}, "config.json is empty."),
+        (b'{"a": "\xff"}', "settings_file_damaged", {}, "config.json is damaged."),
+        (
+            b"[1, 2]",
+            "settings_file_not_of_ledfx",
+            {},
+            "config.json is not a config of LedFx.",
+        ),
+    ],
+)
+def test_people_read_what_is_wrong_and_not_the_error_itself(
+    tmp_path: Path, contents: bytes, key: str, values: dict[str, int], english: str
+) -> None:
+    (tmp_path / "config.json").write_bytes(contents)
+    store = ConfigStore.load(str(tmp_path))
+    assert store.told is not None
+    assert (store.told.key, store.told.values, str(store.told)) == (
+        key,
+        values,
+        english,
+    )
+    assert str(store.error).startswith("config.json is not valid JSON: ")
+
+
+@pytest.mark.parametrize("is_written", [True, False])
+async def test_safe_mode_ends_only_with_a_config_on_the_disk(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, is_written: bool
+) -> None:
+    _write(tmp_path, "{not json")
+    store = ConfigStore.load(str(tmp_path))
+    error, told = store.error, store.told
+    monkeypatch.setattr(store, "flush", AsyncMock(return_value=is_written))
+    assert await store.replace(LedFxConfig()) is is_written
+    assert (store.error, store.told) == ((None, None) if is_written else (error, told))
 
 
 def test_top_level_non_object_is_corrupt(tmp_path: Path) -> None:

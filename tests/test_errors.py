@@ -61,12 +61,6 @@ PING_NOT_ALLOWED = Message("ping_not_allowed", "LedFx may not ping.")
             "unavailable",
             "mDNS is not available: Network is unreachable",
         ),
-        (
-            SafeMode("config.json is not valid JSON"),
-            409,
-            "safe-mode",
-            "Config changes are disabled in safe mode: config.json is not valid JSON",
-        ),
     ],
 )
 def test_error_status_problem_and_detail(
@@ -96,6 +90,23 @@ async def test_people_read_names_and_v1_keeps_its_text_with_the_ids() -> None:
     assert body == {
         "status": "failed",
         "payload": {"type": "error", "reason": "Virtual vrt_1 is not active"},
+    }
+
+
+async def test_people_read_that_nothing_is_saved_and_v1_the_error_too() -> None:
+    error = SafeMode("config.json is not valid JSON: line 3")
+    assert (error.status, error.problem) == (409, "safe-mode")
+    assert error.told == Message(
+        "safe_mode_saves_nothing", "LedFx is in safe mode, so it saves no changes"
+    )
+    _status, body = await _v1_call(error)
+    assert body == {
+        "status": "failed",
+        "payload": {
+            "type": "error",
+            "reason": "Config changes are disabled in safe mode:"
+            " config.json is not valid JSON: line 3",
+        },
     }
 
 

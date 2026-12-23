@@ -404,8 +404,16 @@ class SafeMode(LedFxError):
     problem: ClassVar[str] = "safe-mode"
     title: ClassVar[str] = "Safe mode"
 
-    def __init__(self, reason: Told) -> None:
-        super().__init__(f"Config changes are disabled in safe mode: {reason}")
+    def __init__(self, reason: str) -> None:
+        """reason: why LedFx is in safe mode, for v1 and the log. Clients of v2
+        have it from GET /system."""
+        super().__init__(
+            Message(
+                "safe_mode_saves_nothing",
+                "LedFx is in safe mode, so it saves no changes",
+            ),
+            with_ids=f"Config changes are disabled in safe mode: {reason}",
+        )
         self.reason = reason
 
     def __reduce__(self):
