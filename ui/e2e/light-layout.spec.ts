@@ -13,7 +13,7 @@ async function makePicture(page: Page, name: string, devices: string[]) {
 	const dialog = page.getByRole('dialog', { name: 'New light' });
 	await dialog.getByRole('textbox', { name: 'Name' }).fill(name);
 	for (const device of devices) await dialog.getByRole('checkbox', { name: device }).check();
-	await dialog.getByRole('button', { name: 'As a picture' }).click();
+	await dialog.getByRole('button', { name: 'As one picture' }).click();
 	await dialog.getByRole('button', { name: 'Save' }).click();
 	await expect(page.getByRole('heading', { name: 'Where the LEDs are', level: 1 })).toBeVisible();
 }
@@ -54,7 +54,7 @@ test('place a panel and a strip, find the wiring on the LEDs, and cut a corner o
 			return isIt && response.status() === 204;
 		});
 	const first = lit(0, 0);
-	await form.getByRole('button', { name: 'Find the wiring on the LEDs' }).click();
+	await form.getByRole('button', { name: 'Find the order of the LEDs' }).click();
 	await first;
 	const line = lit(0, 15);
 	await form.getByRole('button', { name: 'At the bottom left' }).click();
@@ -172,7 +172,7 @@ test('each device on its own shows the whole effect', async ({ page, request }) 
 	await dialog.getByRole('textbox', { name: 'Name' }).fill('Twins');
 	await dialog.getByRole('checkbox', { name: 'Shelf strip' }).check();
 	await dialog.getByRole('checkbox', { name: 'Desk' }).check();
-	await dialog.getByRole('button', { name: 'Each on its own' }).click();
+	await dialog.getByRole('button', { name: 'The same on each' }).click();
 	await dialog.getByRole('button', { name: 'Save' }).click();
 	await expect(page.getByRole('heading', { name: 'Twins', level: 1 })).toBeVisible();
 	const { config, id } = await lightNamed(request, 'Twins');
@@ -189,7 +189,7 @@ test('the arrow keys only look, and leaving the wiring gives the LEDs back', asy
 	const save = form.getByRole('button', { name: 'Save' });
 	const shelf = form.getByRole('button', { name: /^Shelf strip: 120 across/ });
 	const desk = form.getByRole('button', { name: /^Desk: 48 across/ });
-	await form.getByRole('button', { name: 'Keep dark' }).click();
+	await form.getByRole('button', { name: 'Leave an LED dark' }).click();
 	await shelf.press('ArrowRight');
 	await expect(form.getByRole('status').first()).toContainText('LED 2 of Shelf strip');
 	await desk.press('ArrowRight');
@@ -202,7 +202,7 @@ test('the arrow keys only look, and leaving the wiring gives the LEDs back', asy
 	const pattern = (method: string) =>
 		page.waitForRequest((each) => each.url().endsWith('/test-pattern') && each.method() === method);
 	const shows = pattern('PUT');
-	await form.getByRole('button', { name: 'Find the wiring on the LEDs' }).click();
+	await form.getByRole('button', { name: 'Find the order of the LEDs' }).click();
 	await shows;
 	const ends = pattern('DELETE');
 	await shelf.click();

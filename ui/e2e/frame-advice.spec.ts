@@ -41,7 +41,7 @@ test('says why a light is slow, once the numbers have said so for a while', asyn
 		socket.onClose(() => clearInterval(timer));
 	});
 	await page.goto(`/#/lights/${SHELF}`);
-	const rate = page.getByLabel('Frame rate', { exact: true });
+	const rate = page.getByLabel('Frames per second', { exact: true });
 	const advice = page.getByRole('status').filter({ hasText: 'Wi-Fi signal' });
 	await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 	await expect(advice).toBeHidden();
