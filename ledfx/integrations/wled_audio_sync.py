@@ -417,7 +417,8 @@ class WledAudioSync(Integration):
         self._saying_silence: asyncio.Task[None] | None = None
         self._shown_unreachable: set[_Destination] = set()
 
-        self._findings: dict[DeviceIdStr, _Finding] = {}
+        # Each with the address that its device had: see _finding.
+        self._findings: dict[DeviceIdStr, tuple[Host | None, _Finding]] = {}
         self._missed: set[DeviceIdStr] = set()  # did not answer when last asked
         self._being_set_up: set[DeviceIdStr] = set()
         # When, for those that then ignored that they should restart.
@@ -494,6 +495,8 @@ class WledAudioSync(Integration):
                 self._others.join(networks)
             if self.config.send_to == "chosen":
                 await self._look_up_addresses()
+                if any(map(self._is_out_of_date, self._chosen())):
+                    self._ask_now.set()
                 # Two devices can be one WLED.
                 destinations = [
                     _Destination(ip)
@@ -536,7 +539,7 @@ class WledAudioSync(Integration):
         """Where to send for it. None while that isn't known, or another WLED is
         there."""
         host = self._host_of(device_id)
-        if host is None or self._findings.get(device_id) is _ANOTHER_ANSWERS:
+        if host is None or self._finding(device_id) is _ANOTHER_ANSWERS:
             return None
         return self._found.get(host)
 
@@ -659,11 +662,21 @@ class WledAudioSync(Integration):
             if virtual.runs and not virtual.config.preview_only
         }
 
+    def _finding(self, device_id: DeviceIdStr) -> _Finding | None:
+        """The last one, if its device still has the address that LedFx asked."""
+        if device_id not in self._findings:
+            return None
+        host, finding = self._findings[device_id]
+        return finding if host == self._host_of(device_id) else None
+
+    def _is_out_of_date(self, device_id: DeviceIdStr) -> bool:
+        return device_id in self._findings and self._finding(device_id) is None
+
     def _shown(self, device_id: DeviceIdStr, light: str | None) -> ChosenWled:
         if self.is_setting_up(device_id):
             finding = _RESTARTING
         elif self._active:
-            finding = self._findings.get(device_id, _NOT_CHECKED)
+            finding = self._finding(device_id) or _NOT_CHECKED
         else:
             finding = _NOT_LOOKING
         if finding is _READY and self._cannot_send_to(device_id):
@@ -705,13 +718,14 @@ class WledAudioSync(Integration):
     async def _ask(self, device_id: DeviceIdStr) -> None:
         if device_id in self._being_set_up:
             return
+        host = self._host_of(device_id)
         try:
             finding = await self._found_at(await self._wled(device_id), device_id)
         except (OutputNotReady, WLEDNoAnswer):
             # One answer can get lost.
-            is_known = device_id in self._findings and device_id not in self._missed
+            known = None if device_id in self._missed else self._finding(device_id)
             self._missed.add(device_id)
-            finding = self._findings[device_id] if is_known else _NO_ANSWER
+            finding = known or _NO_ANSWER
         except UnknownSettings as error:
             self._missed.discard(device_id)
             finding = _Finding("unknown_settings", error.told(self.config.port))
@@ -719,7 +733,7 @@ class WledAudioSync(Integration):
             self._missed.discard(device_id)
         # It can have left the list, or be restarting for its set-up, since.
         if device_id in self._chosen() and device_id not in self._being_set_up:
-            self._findings[device_id] = finding
+            self._findings[device_id] = (host, finding)
 
     async def _wled(self, device_id: DeviceIdStr) -> WLED:
         host = self._host_of(device_id)
@@ -808,10 +822,10 @@ class WledAudioSync(Integration):
             raise
         except NotSeenAgain:
             # What LedFx found before says no more what the WLED needs.
-            self._findings[device_id] = _NO_ANSWER
+            self._findings[device_id] = (self._host_of(device_id), _NO_ANSWER)
             raise
         else:
-            self._findings[device_id] = _READY
+            self._findings[device_id] = (self._host_of(device_id), _READY)
             return done
         finally:
             self._being_set_up.discard(device_id)
@@ -833,7 +847,7 @@ class WledAudioSync(Integration):
                     "WLED.",
                 )
             )
-        if device_id not in self._findings and not self.is_setting_up(device_id):
+        if self._finding(device_id) is None and not self.is_setting_up(device_id):
             raise Conflict(_NOT_CHECKED.told)
 
     @override

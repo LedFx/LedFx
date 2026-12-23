@@ -799,7 +799,9 @@ async def test_it_does_not_look_at_a_wled_while_it_sets_it_up(
     running(core)._being_set_up.add(shelf_id)
     goes_on.set()
     await look
-    assert running(core)._findings[shelf_id].state == "off"
+    finding = running(core)._finding(shelf_id)
+    assert finding is not None
+    assert finding.state == "off"
 
     asked.reset_mock()
     await running(core)._ask(shelf_id)
@@ -832,6 +834,46 @@ async def test_another_wled_at_its_address_is_left_alone(
         assert hears_music(receiver)
     finally:
         receiver.close()
+
+
+async def test_what_the_old_address_answers_is_not_told_of_the_new_one(
+    core: MagicMock, port: int, shelf: StandInWled, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The router gave the old address to another WLED."""
+    monkeypatch.setattr(wled_audio_sync, "ASK_AGAIN_SECONDS", 60)
+    device = core.devices.get("shelf")
+    device.hardware_id = "112233445566"
+    await switch_on(core, send_to="chosen", device_ids=["shelf"])
+    assert "Another WLED" in (await until_state(core, "no_answer")).reason
+
+    shelf.address = "127.0.0.9"
+    shelf.mac = device.hardware_id
+    device._set_config_values(ip_address=shelf.address)
+    assert told_of(core).state == "not_checked"
+    # Without waiting for the next time that it asks.
+    await until_state(core, "off")
+    assert running(core)._address_of(DeviceIdStr("shelf")) == IPv4Address("127.0.0.9")
+
+
+async def test_an_answer_that_comes_after_the_address_has_changed_is_dropped(
+    core: MagicMock, shelf: StandInWled, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await switch_on(core, send_to="chosen", device_ids=["shelf"])
+    await until_state(core, "off")
+    device = core.devices.get("shelf")
+
+    async def read_slowly(wled: WLED) -> Reading:
+        reading = await wled_audio_reactive.read(wled)
+        device.hardware_id = "112233445566"
+        device._set_config_values(ip_address="127.0.0.9")
+        return reading
+
+    monkeypatch.setattr(wled_audio_sync, "ASK_AGAIN_SECONDS", 60)
+    monkeypatch.setattr(wled_audio_sync, "LOOK_AGAIN_SECONDS", 60)
+    await asyncio.sleep(0.2)
+    monkeypatch.setattr(wled_audio_sync, "read", read_slowly)
+    await running(core)._ask(DeviceIdStr("shelf"))
+    assert told_of(core).state == "not_checked"
 
 
 async def test_the_wled_to_set_up_is_the_one_that_was_there_when_asked(
