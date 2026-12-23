@@ -15,7 +15,11 @@ from ledfx.images import (
     MAX_THUMBNAIL_SIZE,
     MIN_THUMBNAIL_SIZE,
 )
-from ledfx.utilities.security_utils import error_for_log, url_for_log
+from ledfx.utilities.security_utils import (
+    TooManyScans,
+    error_for_log,
+    url_for_log,
+)
 from ledfx.utils import get_image_cache
 
 _LOGGER = logging.getLogger(__name__)
@@ -270,6 +274,8 @@ class AssetsThumbnailEndpoint(RestEndpoint):
             return await self.internal_error(
                 message=f"Failed to generate thumbnail: {reason}"
             )
+        except TooManyScans as e:
+            return await self.invalid_request(message=str(e), type="error")
         except images.AnimationTooLarge:
             return await self.invalid_request(
                 message="Animation exceeds frame or size limits",

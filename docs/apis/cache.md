@@ -234,7 +234,7 @@ returned in JPEG format for efficient data transmission.
 - ✅ File type validation (triple-layer: extension + MIME + PIL format)
   - Remote URLs may omit extensions (e.g., `https://cdn.example.com/image/abc123`)
   - Local files must have valid image extensions
-- ✅ Size limits (10MB max file size, 4096×4096 pixels max)
+- ✅ Size limits (10MB max file size, 4096×4096 pixels max, 30 scans max in a JPEG)
 - ✅ Path traversal protection (local files restricted to config dir and assets dir)
 - ✅ SSRF protection (blocks private networks, loopback, link-local, cloud metadata endpoints)
 - ✅ URL scheme validation (only http/https for remote, no schemes for local files)
@@ -373,7 +373,7 @@ A successful response with two extracted frames:
 1. User requests image via `POST /api/get_gif_frames` with JSON body `{"path_url": "https://example.com/image.gif"}`
 2. Image not in cache → download from URL
 3. Validate file type (extension optional for remote URLs, MIME, PIL format)
-4. Validate size (max 10MB, max 4096×4096 pixels)
+4. Validate size (max 10MB, max 4096×4096 pixels, max 30 scans in a JPEG)
 5. Store in cache with metadata
 6. Return image to user
 

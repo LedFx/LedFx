@@ -29,7 +29,9 @@ from ledfx.utilities.gradient_extraction import (
     extract_gradient_metadata,
 )
 from ledfx.utilities.security_utils import (
+    TooManyScans,
     error_for_log,
+    refuse_too_many_scans,
     url_for_log,
     validate_pil_image,
 )
@@ -199,6 +201,8 @@ def _saying_what_is_wrong(src: str) -> Iterator[None]:
                 "The picture has too many frames, or too large ones",
             )
         ) from None
+    except TooManyScans as e:
+        raise Invalid(e.told) from None
     except _BROKEN_PICTURE as e:
         shown = url_for_log(src)
         _LOGGER.warning("Can't read %s: %s", shown, error_for_log(e))
@@ -254,8 +258,9 @@ async def gradients(ledfx: "LedFxCore", src: str) -> PictureGradients:
             found = await ledfx.asset_work.decode(
                 _gradients, ledfx.config_dir, src, path
             )
-    if found["metadata"]["pattern"] == "fallback":  # it can't be decoded
-        raise Invalid(_NOT_DECODED(picture=url_for_log(src)))
+            if found["metadata"]["pattern"] == "fallback":  # it can't be decoded
+                await ledfx.asset_work.decode(_refuse_slow_picture, path)
+                raise Invalid(_NOT_DECODED(picture=url_for_log(src)))
     return found
 
 
@@ -349,6 +354,7 @@ def _stored_picture(path: str) -> PictureFile:
 
 def _small_frames(path: str, size_px: int, max_frames: int) -> Frames:
     with Image.open(assets.read_picture(path)) as image:
+        refuse_too_many_scans(image)
         if not validate_pil_image(image):
             raise AnimationTooLarge
         jpegs = itertools.islice(jpeg_frames(image, size_px), max_frames)
@@ -365,6 +371,12 @@ def _gradients(config_dir: str, src: str, path: str) -> PictureGradients:
     if cached is not None and cached["gradients"]:
         return cached["gradients"]
     return extract_gradient_metadata(assets.read_picture(path))
+
+
+def _refuse_slow_picture(path: str) -> None:
+    """Raise TooManyScans if that is why the picture has no colours."""
+    with Image.open(assets.read_picture(path)) as image:
+        refuse_too_many_scans(image)
 
 
 def _download(url: str) -> CachedImage:
@@ -453,8 +465,10 @@ def _file_version(path: str) -> tuple[int, int, int] | None:
 
 def _make_thumbnail(picture: io.BytesIO, options: ThumbnailOptions) -> PictureFile:
     """An animated WebP of an animated picture, unless animated is False, and
-    a PNG of the (first) frame otherwise. Raises AnimationTooLarge."""
+    a PNG of the (first) frame otherwise. Raises AnimationTooLarge or
+    TooManyScans."""
     with Image.open(picture) as img:
+        refuse_too_many_scans(img)
         n_frames = getattr(img, "n_frames", 1)
         if getattr(img, "is_animated", False) and n_frames > 1:
             if options.animated:

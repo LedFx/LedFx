@@ -37,6 +37,7 @@ from ledfx.libraries.cache import ImageCache
 from ledfx.utils import init_image_cache
 from tests.test_utilities.blocking_calls import blocking_calls_on_the_loop
 from tests.test_utilities.fake_web import FakeWeb, fake_web
+from tests.test_utilities.jpegs import jpeg_with_scans
 
 Client = TestClient[web.Request, web.Application]
 ENDPOINTS: list[type[RestEndpoint]] = [
@@ -122,6 +123,19 @@ async def test_the_asset_routes_leave_the_loop_free(client: Client) -> None:
     ]
     assert await downloaded.read() == png()
     assert (await deleted.json())["status"] == "success"
+
+
+async def test_a_jpeg_that_takes_too_long_gets_no_thumbnail(
+    client: Client, pictures: Path
+) -> None:
+    (pictures / "photo.jpg").write_bytes(jpeg_with_scans(31))
+    answer = await client.get("/api/assets/thumbnail?path=photo.jpg")
+    problem = (await answer.json())["payload"]
+    assert problem == {
+        "type": "error",
+        "reason": "This JPEG takes very long to open, because of how it was saved."
+        " Save it again as a PNG or JPEG.",
+    }
 
 
 async def test_the_thumbnail_route_leaves_the_loop_free(client: Client) -> None:

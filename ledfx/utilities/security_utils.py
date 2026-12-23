@@ -24,8 +24,10 @@ from functools import cache, partial
 from time import monotonic
 
 from PIL import Image
+from PIL.JpegImagePlugin import JpegImageFile
 from typing_extensions import Buffer, override
 
+from ledfx.messages import BadValue, Message
 from ledfx.name_lookup import look_up_blocking
 
 _LOGGER = logging.getLogger(__name__)
@@ -290,6 +292,10 @@ MAX_IMAGE_PIXELS = 4096 * 4096  # Prevent decompression bombs
 # Bundled animations peak at 281 frames and ~22M total pixels.
 MAX_IMAGE_FRAMES = 1000
 MAX_ANIMATION_PIXELS = 16 * MAX_IMAGE_PIXELS  # ~268M: 1000 x 512x512, 128 x 1080p
+# A progressive JPEG is stored as passes over the whole picture, its scans, and each
+# one takes time to decode, however few bytes it has. Programs write 10 as a rule, and
+# 18 for a CMYK picture.
+MAX_JPEG_SCANS = 30
 DOWNLOAD_TIMEOUT = 30  # seconds
 # What a download may read besides the file: headers, the framing of its chunks
 # and the bodies of redirects.
@@ -954,10 +960,59 @@ def validate_image_mime_type(file_path: str) -> bool:
         return False
 
 
+class TooManyScans(BadValue):
+    """A JPEG that would take very long to decode (MAX_JPEG_SCANS)."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            Message(
+                "picture_too_slow_to_open",
+                "This JPEG takes very long to open, because of how it was saved. Save it"
+                " again as a PNG or JPEG.",
+            )
+        )
+
+
+def refuse_too_many_scans(image: Image.Image) -> None:
+    """Raise TooManyScans for a JPEG with more than MAX_JPEG_SCANS. To call before
+    the picture is decoded: this only looks through the file."""
+    if not isinstance(image, JpegImageFile) or image.fp is None:
+        return
+    place = image.fp.tell()
+    image.fp.seek(0)
+    data = image.fp.read()
+    image.fp.seek(place)
+    if _has_more_scans_than(MAX_JPEG_SCANS, data):
+        raise TooManyScans
+
+
+# The markers that end a scan or begin a part of the file. Not those within a scan, nor
+# FF 00, which stands for an FF in its data.
+_JPEG_MARKER = re.compile(rb"\xff([\xc0-\xcf\xd9-\xfe])")
+_END_OF_JPEG = b"\xd9"
+_START_OF_SCAN = b"\xda"
+
+
+def _has_more_scans_than(most: int, jpeg: bytes) -> bool:
+    """Goes from part to part as a decoder does: the notes of a camera can hold a JPEG
+    of their own, whose scans don't count."""
+    scans = 0
+    marker = _JPEG_MARKER.search(jpeg)
+    while marker is not None and marker[1] != _END_OF_JPEG:
+        if marker[1] == _START_OF_SCAN:
+            scans += 1
+            if scans > most:
+                return True
+        length = int.from_bytes(jpeg[marker.end() : marker.end() + 2], "big")
+        marker = _JPEG_MARKER.search(jpeg, marker.end() + length)
+    return False
+
+
 def validate_pil_image(image: Image.Image) -> bool:
     """
-    Validate PIL image format, dimensions and, for animations, frame count
-    (MAX_IMAGE_FRAMES) and total pixels across frames (MAX_ANIMATION_PIXELS).
+    Validate PIL image format, dimensions, the scans of a JPEG (MAX_JPEG_SCANS) and,
+    for animations, frame count (MAX_IMAGE_FRAMES) and total pixels across frames
+    (MAX_ANIMATION_PIXELS).
 
     Args:
         image: PIL Image object
@@ -978,6 +1033,12 @@ def validate_pil_image(image: Image.Image) -> bool:
             image.height,
             MAX_IMAGE_PIXELS,
         )
+        return False
+
+    try:
+        refuse_too_many_scans(image)
+    except TooManyScans:
+        _LOGGER.warning("Too many scans in a JPEG (max %s)", MAX_JPEG_SCANS)
         return False
 
     # Counting frames only walks frame headers; n_frames restores the position.

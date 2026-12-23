@@ -16,6 +16,8 @@ from typing import TypedDict
 import numpy as np
 from PIL import Image
 
+from ledfx.utilities.security_utils import TooManyScans, refuse_too_many_scans
+
 _LOGGER = logging.getLogger(__name__)
 
 
@@ -814,7 +816,11 @@ def extract_gradient_metadata(
         # A file provided - open and manage the image
         try:
             with Image.open(image_source) as pil_image:
+                refuse_too_many_scans(pil_image)
                 return _extract_gradient_metadata_from_image(pil_image, start_time)
+        except TooManyScans:
+            _LOGGER.warning("No colours of a JPEG with too many scans")
+            return _gradient_fallback_metadata(None, start_time)
         except Exception:
             _LOGGER.warning("Failed to open image", exc_info=True)
             return _gradient_fallback_metadata(None, start_time)

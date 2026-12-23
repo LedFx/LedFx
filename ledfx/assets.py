@@ -43,7 +43,7 @@ from ledfx.errors import Invalid, LedFxError, NotFound
 from ledfx.events import Resource, ResourceChange, ResourceChangedEvent
 from ledfx.fsutil import fsync_directory
 from ledfx.loop_thread import assert_loop_thread
-from ledfx.messages import Message, Sentence
+from ledfx.messages import Message, Sentence, Told
 from ledfx.utilities.gradient_extraction import (
     PictureGradients,
     extract_gradient_metadata,
@@ -54,6 +54,8 @@ from ledfx.utilities.security_utils import (
     ALLOWED_MIME_TYPES,
     ALLOWED_PIL_FORMATS,
     MAX_IMAGE_PIXELS,
+    TooManyScans,
+    refuse_too_many_scans,
     resolve_safe_path_in_directory,
     validate_pil_image,
 )
@@ -453,13 +455,16 @@ def validate_asset_content(
         return False, f"Not a valid image file: {e}", None
 
 
-def _why_it_is_no_picture(data: bytes, file_path: str) -> Message:
+def _why_it_is_no_picture(data: bytes, file_path: str) -> Told:
     """What validate_asset_content() refused, and what helps, for people."""
     try:
         with Image.open(io.BytesIO(data)) as image:
             format_ = image.format or ""
             pixels = image.width * image.height
             frames = getattr(image, "n_frames", 1)
+            refuse_too_many_scans(image)
+    except TooManyScans as e:
+        return e.told
     except Image.DecompressionBombError:
         format_, pixels, frames = "", MAX_IMAGE_PIXELS + 1, 1
     except Exception:  # noqa: BLE001 - whatever Pillow makes of a broken file
