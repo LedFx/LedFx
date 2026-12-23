@@ -4191,7 +4191,7 @@
     "kind": "effect",
     "type": "frontend",
     "name": "Frontend",
-    "summary": "Shows what the visualizer in the browser draws, and follows the music only as that does.",
+    "summary": "Shows what a visualizer in another client draws to the music; LedFx's own page has none.",
     "search_words": [
       "screen",
       "video",
