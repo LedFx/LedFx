@@ -433,8 +433,10 @@ async def test_a_login_is_not_shown_when_the_look_up_of_qlc_fails(
     reason: str,
     found_at_first: bool,
     monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     """At the first attempt, and at one after it."""
+    caplog.set_level(logging.DEBUG)
     monkeypatch.setattr("ledfx.integrations.qlc.RETRY_AFTER", 0.01)
     integration = _integration("qlc", host=address)
     localhost = [(socket.AF_INET, socket.SOCK_DGRAM, 0, "", ("127.0.0.1", 0))]
@@ -453,6 +455,7 @@ async def test_a_login_is_not_shown_when_the_look_up_of_qlc_fails(
         await integration.deactivate_and_wait()
     assert trouble is not None and trouble.reason == reason
     assert "ter2" not in repr(trouble)
+    assert "ter2" not in caplog.text
 
 
 async def test_a_login_is_not_logged_when_qlc_is_not_found(

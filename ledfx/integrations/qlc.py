@@ -795,10 +795,12 @@ class QLCWebsocketClient:
                 TimeoutError,
             ) as e:
                 self._connect_failed(e)
+                # The text of a failed look-up names the address as it was entered.
+                why = e.__cause__ if isinstance(e, OutputNotReady) else e
                 _LOGGER.info(
                     "Connection to %s failed (%r). Retrying in %ss...",
                     self.domain,
-                    e,
+                    why,
                     RETRY_AFTER,
                 )
                 await asyncio.sleep(RETRY_AFTER)
