@@ -23,3 +23,13 @@ test('the devices that a light uses now get it, each on its own light', () => {
 	]);
 	expect(warmLights([])).toEqual([]);
 });
+
+test('a light laid over other devices too is left out, one with gaps is not', () => {
+	const wide = light('wide', 'one', false, ['one', 'two']);
+	const matrix = light('matrix', 'two', false, ['two', 'gap', 'two']);
+	const other = light('other', 'three', false);
+	expect(warmLights([wide, matrix, other])).toEqual(['matrix', 'other']);
+	// Nor do lights that are off get it in its place.
+	const room = light('room', null, true, ['one']);
+	expect(warmLights([wide, matrix, other, room])).toEqual([]);
+});

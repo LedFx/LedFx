@@ -1,6 +1,7 @@
 <!-- Offers a soft warm light for when the sound stops, until a scene is chosen for that. -->
 <script lang="ts">
 	import { toast } from 'svelte-sonner';
+	import type { SceneId } from '$lib/api/types';
 	import { Button } from '$lib/components/ui/button';
 	import { m } from '$lib/paraglide/messages.js';
 	import { attempt } from '$lib/state/attempt';
@@ -9,23 +10,28 @@
 	import { WARM_LIGHT, warmLights } from '$lib/warm-light';
 
 	const ledfx = useLedFx();
-	const now = $derived(
-		ledfx.config.silence_scene as { enabled?: boolean; action?: { type: string } } | undefined
+	const silence = $derived(
+		ledfx.config.silence_scene as { action?: { type: string; scene_id?: string } } | undefined
 	);
-	const hasScene = $derived(!!now?.enabled && now.action?.type === 'scene');
+	// Also while it is switched off: one press doesn't replace what somebody chose.
+	const hasScene = $derived(silence?.action?.type === 'scene' && !!silence.action.scene_id);
 	const lights = $derived(warmLights(ledfx.virtuals));
 
 	let busy = $state(false);
+	/** Made by a press that couldn't set it for silence: the next press takes it. */
+	let made: { scene_id: SceneId; name: string } | undefined;
 	async function make() {
 		busy = true;
-		const name = freeName(
-			m.warm_silence_name(),
-			ledfx.scenes.map(({ name }) => name)
-		);
 		await attempt(m.warm_silence_failed(), async () => {
-			const scene_id = await ledfx.api.addSceneOf(name, lights, WARM_LIGHT);
+			if (!made || !ledfx.scenes.some(({ id }) => id === made?.scene_id)) {
+				const names = ledfx.scenes.map(({ name }) => name);
+				const name = freeName(m.warm_silence_name(), names);
+				made = { scene_id: await ledfx.api.addSceneOf(name, lights, WARM_LIGHT), name };
+			}
+			const { scene_id, name } = made;
 			const action = { type: 'scene', scene_id };
 			await ledfx.api.updateConfig({ silence_scene: { enabled: true, action } });
+			made = undefined;
 			toast.success(m.warm_silence_done(), { description: m.warm_silence_done_about({ name }) });
 		});
 		busy = false;
