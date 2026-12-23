@@ -24,8 +24,7 @@ An AST walk over ledfx/** counts, per file:
 - entry-write: a store (``del`` and augmented stores too) or a mutating call
   (``MUTATORS`` of boundary_scan) through a virtual's ``.entry``:
   ``virtual.entry.effect = ...``, ``virtual.entry.effects.pop(...)``, or the
-  same through a name bound in the same function by ``x = virtual.entry``
-  (the alias walk of boundary_scan.writes_through). The manager saves what
+  same through an alias (``x = virtual.entry``). The manager saves what
   it stores; a write behind it is lost, or saved half done;
 - private-write: ``<virtual>._name = ...`` (a private store of a Virtual, such
   as ``_segments``, ``_active_effect`` or ``_config``) for a virtual receiver;
@@ -34,16 +33,18 @@ An AST walk over ledfx/** counts, per file:
 - virtual-setattr: ``setattr(<virtual>, ...)`` or
   ``object.__setattr__(<virtual>, ...)``: any of the writes above, by name.
 
-A name bound in the same function to a virtual the manager handed out
+A name bound to a virtual the manager handed out
 (``v = virtuals.get(i)``, ``virtuals.get_or_raise(i)``, ``for v in
 virtuals.values()``, or a copy of such a name) counts as a virtual receiver.
+Virtual and entry aliases count from module level down, including in
+closures unless the nested scope binds the name itself.
 A store through ``<x>.active_effect`` counts as effect-config, and a mutating
 call (``MUTATORS``) on a virtual's private attribute as private-write.
 
 Known limits (not detected): a Virtual under a name without "virtual" that
-the manager did not hand out in the same function (a parameter ``v``, or a
+the manager did not hand out (a parameter ``v``, or a
 ``for vid, v in virtuals.items()``), ``getattr``, an alias of a bound method
-(``f = virtual.set_effect``), and an entry alias across functions, bound by
+(``f = virtual.set_effect``), and an entry alias bound by
 ``:=``, ``with`` or a tuple assignment, or by a ``for`` over a
 call or a literal (``for e in virtual.entry.effects.values()``; a ``for`` over
 the chain itself is followed). The effect-call rule needs no name: anything
@@ -73,7 +74,7 @@ from tests.test_utilities.boundary_scan import (
     SCOPES,
     SRC_DIR,
     V2_PREFIX,
-    bound_aliases,
+    Through,
     count_violations,
     is_private,
     is_virtual,
@@ -81,10 +82,10 @@ from tests.test_utilities.boundary_scan import (
     load_allowlist,
     new_violations,
     own_nodes,
-    parameters,
     python_files,
+    scope_aliases,
     stale_entries,
-    writes_through,
+    writes_in_scope,
 )
 
 ALLOWLIST = Path(__file__).with_name("effect_boundary_allowlist.txt")
@@ -104,11 +105,13 @@ VIRTUAL_CALLS = frozenset(
 )
 
 
-def _through_entry(node: ast.expr, aliases: frozenset[str] = frozenset()) -> bool:
+def _through_entry(
+    node: ast.expr, aliases: frozenset[str], virtuals: frozenset[str]
+) -> bool:
     """Is node a virtual's ``.entry``, an alias of it, or a chain below either?"""
     while True:
         if isinstance(node, ast.Attribute):
-            if node.attr == "entry" and is_virtual(node.value):
+            if node.attr == "entry" and _is_virtual_or_alias(node.value, virtuals):
                 return True
             node = node.value
         elif isinstance(node, ast.Subscript):
@@ -132,7 +135,7 @@ def _from_manager(node: ast.expr, names: frozenset[str]) -> bool:
 
 
 def _is_virtual_or_alias(node: ast.expr, aliases: frozenset[str]) -> bool:
-    """The receiver rule, plus names bound to a virtual in the same function."""
+    """The receiver rule, plus visible names bound to a virtual."""
     return is_virtual(node) or (isinstance(node, ast.Name) and node.id in aliases)
 
 
@@ -214,60 +217,66 @@ def _rule(node: ast.AST, aliases: frozenset[str]) -> str | None:
     return None
 
 
-def _bound_name(node: ast.AST) -> str | None:
-    """The name node binds in its scope, if it binds one."""
-    if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store):
-        return node.id
-    if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
-        return node.name
-    if isinstance(node, ast.alias):
-        return node.asname or node.name.split(".")[0]
-    if isinstance(node, (ast.ExceptHandler, ast.MatchAs, ast.MatchStar)):
-        return node.name
-    if isinstance(node, ast.MatchMapping):
-        return node.rest
-    return None
-
-
-def _names_bound_in(scope: ast.AST) -> frozenset[str]:
-    """The names scope binds itself: its parameters, stores, definitions,
-    imports, exception and pattern captures."""
-    names: set[str] = set()
-    for node in own_nodes(scope):
-        name = _bound_name(node)
-        if name is not None:
-            names.add(name)
-    if isinstance(scope, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
-        names.update(p.arg for p in parameters(scope.args))
-    return frozenset(names)
-
-
 def _count_rules(
-    scope: ast.AST, inherited: frozenset[str], found: Counter[str]
+    scope: ast.AST,
+    inherited_virtuals: frozenset[str],
+    inherited_entries: frozenset[str],
+    found: Counter[str],
+    module_virtuals: frozenset[str] = frozenset(),
+    module_entries: frozenset[str] = frozenset(),
+    outer_virtuals: frozenset[str] = frozenset(),
+    outer_entries: tuple[Through, frozenset[str]] | None = None,
 ) -> None:
     """Count the rules scope's own nodes break, then each nested scope's.
 
-    A scope sees the virtual aliases of the scopes around it (a closure reads
-    them), less the names it binds itself, plus its own. A class body's
-    names are not seen by its methods."""
-    visible = inherited - _names_bound_in(scope)
-    aliases = bound_aliases(scope, _from_manager, own_nodes, visible)
-    nested_inherit = inherited if isinstance(scope, ast.ClassDef) else aliases
+    Only entry aliases count on their own. Virtual aliases count as
+    receivers of ``.entry``. A class supplies the outer names for a
+    comprehension's first iterable but passes its inherited names on to
+    nested scopes."""
+    virtuals = scope_aliases(
+        scope,
+        _from_manager,
+        inherited_virtuals,
+        module_virtuals,
+        (_from_manager, outer_virtuals),
+    )
+
+    def through(node: ast.expr, aliases: frozenset[str]) -> bool:
+        return _through_entry(node, aliases, virtuals)
+
+    entries = scope_aliases(
+        scope, through, inherited_entries, module_entries, outer_entries
+    )
+    if isinstance(scope, ast.Module):
+        module_virtuals, module_entries = virtuals, entries
+    if writes := writes_in_scope(scope, through, entries):
+        found["entry-write"] += writes
+
+    nested = (
+        (inherited_virtuals, inherited_entries)
+        if isinstance(scope, ast.ClassDef)
+        else (virtuals, entries)
+    )
     for node in own_nodes(scope):
-        rule = _rule(node, aliases)
+        rule = _rule(node, virtuals)
         if rule is not None:
             found[rule] += 1
         if isinstance(node, SCOPES):
-            _count_rules(node, nested_inherit, found)
+            _count_rules(
+                node,
+                *nested,
+                found,
+                module_virtuals,
+                module_entries,
+                virtuals,
+                (through, entries),
+            )
 
 
 def violations(source: str) -> Counter[str]:
     """Rule name -> number of violations in source."""
     found = Counter[str]()
-    tree = ast.parse(source)
-    if entry_writes := writes_through(tree, _through_entry):
-        found["entry-write"] = entry_writes
-    _count_rules(tree, frozenset(), found)
+    _count_rules(ast.parse(source), frozenset(), frozenset(), found)
     return found
 
 
@@ -346,6 +355,89 @@ def scan() -> dict[str, int]:
         ("def f():\n x: Entry = virtual.entry\n x.effect = e", {"entry-write": 1}),
         (
             "def f():\n e = self._virtual.entry\n x = e.effects\n x.clear()",
+            {"entry-write": 1},
+        ),
+        # the virtual and its entry have separate aliases
+        ("v = virtuals.get(i)\nv.entry.effect = e", {"entry-write": 1}),
+        (
+            "v = self._ledfx.virtuals.get_or_raise(i)\nv.entry.effects.clear()",
+            {"entry-write": 1},
+        ),
+        ("v = virtuals.get(i)\ne = v.entry\ne.effect = x", {"entry-write": 1}),
+        ("for v in virtuals.values(): v.entry.effect = e", {"entry-write": 1}),
+        ("[v.entry.effects.clear() for v in virtuals.values()]", {"entry-write": 1}),
+        ("v = virtuals.get(i)\nv.rows = 2", {}),
+        (
+            (
+                "def f():\n v = virtuals.get(i)\n def g():\n"
+                "  v = devices.get(j)\n  v.entry.effect = e"
+            ),
+            {},
+        ),
+        ("def f():\n v = virtuals.get(i)\n def g(v): v.entry.effect = e", {}),
+        (
+            "def f():\n v = virtuals.get(i)\n def g(): v.entry.effect = e",
+            {"entry-write": 1},
+        ),
+        (
+            "def f():\n v = virtuals.get(i)\n def g():\n  nonlocal v\n  v = v\n  v.entry.effect = e",
+            {"entry-write": 1},
+        ),
+        (
+            (
+                "def f():\n v = virtuals.get(i)\n def g():\n  nonlocal v\n"
+                "  v = devices.get(j)\n  v.entry.effect = e"
+            ),
+            {},
+        ),
+        (
+            (
+                "v = virtuals.get(i)\ndef f():\n v = devices.get(j)\n def g():\n"
+                "  nonlocal v\n  v = v\n  v.entry.effect = e"
+            ),
+            {},
+        ),
+        (
+            (
+                "v = virtuals.get(i)\ndef f():\n v = devices.get(j)\n def g():\n"
+                "  global v\n  v.entry.effect = e"
+            ),
+            {"entry-write": 1},
+        ),
+        (
+            (
+                "x = virtual.entry\ndef f():\n x = other\n def g():\n"
+                "  global x\n  x = x.effects\n  x.clear()"
+            ),
+            {"entry-write": 1},
+        ),
+        # an entry alias reaches a closure unless the closure binds the name
+        ("def f():\n entry = virtual.entry\n def g(): entry.x = 1", {"entry-write": 1}),
+        ("def f():\n entry = virtual.entry\n def g(entry): entry.x = 1", {}),
+        (
+            (
+                "def f():\n entry = virtual.entry\n def g():\n"
+                "  entry = other.entry\n  entry.x = 1"
+            ),
+            {},
+        ),
+        (
+            (
+                "def f():\n entry: Entry = virtual.entry\n def g():\n"
+                "  entry: Other = other.entry\n  entry.x = 1"
+            ),
+            {},
+        ),
+        ("def f():\n e = virtual.entry\n def g():\n  e: Other\n  e.x = 1", {}),
+        ("e = virtual.entry\n[e.clear() for e in other]", {}),
+        ("e = virtual.entry\n[e.clear() for e in e.effects]", {"entry-write": 1}),
+        (
+            "v = virtuals.get(i)\n[v.clear() for v in v.entry.effects]",
+            {"entry-write": 1},
+        ),
+        ("class C:\n e = virtual.entry\n def m(self): e.x = 1", {}),
+        (
+            "e = virtual.entry\nclass C:\n e = other\n def m(self): e.x = 1",
             {"entry-write": 1},
         ),
         # ... but not reads, a copy, another object's entry, or a rebound alias

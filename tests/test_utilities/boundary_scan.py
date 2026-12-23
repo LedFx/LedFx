@@ -13,7 +13,13 @@ lives here:
 - recognising the core: is_core, reached_from_core, getattr_const, and
   writes through its config (through_core_config, config_writes);
 - recognising a virtual: is_virtual, last_name;
-- writes through any chain (writes_through, MUTATORS), and is_private.
+- writes through any chain (writes_in_scope, writes_through, MUTATORS),
+  and is_private.
+
+Aliases count from module level down. A nested scope sees the aliases of
+the scopes around it except for names it binds itself. A class body's
+bindings do not reach its methods. Within a scope the order of bindings
+does not matter.
 
 Adding a ratchet takes a test module with:
 
@@ -282,6 +288,52 @@ def own_nodes(scope: ast.AST) -> Iterator[ast.AST]:
             pending.extend(ast.iter_child_nodes(node))
 
 
+def _bound_name(node: ast.AST) -> str | None:
+    """The name node binds in its scope, if it binds one."""
+    if isinstance(node, ast.Name) and isinstance(node.ctx, (ast.Store, ast.Del)):
+        return node.id
+    if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+        return node.name
+    if isinstance(node, ast.alias):
+        return node.asname or node.name.split(".")[0]
+    if isinstance(node, (ast.ExceptHandler, ast.MatchAs, ast.MatchStar)):
+        return node.name
+    if isinstance(node, ast.MatchMapping):
+        return node.rest
+    return None
+
+
+def _walrus_names(scope: Comprehension) -> Iterator[str]:
+    """Assignment expressions bind outside all enclosing comprehensions."""
+    for node in own_nodes(scope):
+        if isinstance(node, ast.NamedExpr) and isinstance(node.target, ast.Name):
+            yield node.target.id
+        elif isinstance(node, Comprehension):
+            yield from _walrus_names(node)
+
+
+def names_bound_in(scope: ast.AST) -> frozenset[str]:
+    """The names scope binds itself: its parameters, stores, definitions,
+    imports, exception and pattern captures."""
+    if isinstance(scope, Comprehension):
+        return frozenset(
+            target.id
+            for generator in scope.generators
+            for target in _flatten(generator.target)
+            if isinstance(target, ast.Name)
+        )
+    names: set[str] = set()
+    for node in own_nodes(scope):
+        if isinstance(node, Comprehension) and not isinstance(scope, ast.ClassDef):
+            names.update(_walrus_names(node))
+        name = _bound_name(node)
+        if name is not None:
+            names.add(name)
+    if isinstance(scope, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
+        names.update(p.arg for p in parameters(scope.args))
+    return frozenset(names)
+
+
 def binding_sources(node: ast.AST) -> list[tuple[ast.expr, ast.expr]]:
     """(target, source) for each target node binds from one expression:
     x = source, x: T = source, for x in source."""
@@ -294,58 +346,123 @@ def binding_sources(node: ast.AST) -> list[tuple[ast.expr, ast.expr]]:
     return []
 
 
+Through = Callable[[ast.expr, frozenset[str]], bool]
+
+
 def bound_aliases(
     scope: ast.AST,
-    through: Callable[[ast.expr, frozenset[str]], bool],
+    through: Through,
     walk: Callable[[ast.AST], Iterable[ast.AST]] = ast.walk,
     known: frozenset[str] = frozenset(),
+    outer: tuple[Through, frozenset[str]] | None = None,
+    excluded: frozenset[str] = frozenset(),
 ) -> frozenset[str]:
     """Names bound inside scope to a chain ``through`` accepts, with the
     known aliases it starts from. walk picks the nodes: every node below
-    scope (ast.walk), or own_nodes."""
+    scope (ast.walk), or own_nodes. A comprehension's first iterable uses
+    the recogniser and aliases of the enclosing scope (outer), even when
+    the target binds the same name."""
+    first = scope.generators[0] if isinstance(scope, Comprehension) else None
     found: set[str] = set(known)
+    bindings: list[tuple[str, ast.expr]] = []
+    for node in walk(scope):
+        for target, source in binding_sources(node):
+            if not isinstance(target, ast.Name) or target.id in excluded:
+                continue
+            if node is first and outer is not None:
+                check, aliases = outer
+                if check(source, aliases):
+                    found.add(target.id)
+            else:
+                bindings.append((target.id, source))
+
     while True:
         before = len(found)
         names = frozenset(found)
-        for n in walk(scope):
-            for target, source in binding_sources(n):
-                if isinstance(target, ast.Name) and through(source, names):
-                    found.add(target.id)
+        for name, source in bindings:
+            if through(source, names):
+                found.add(name)
         if len(found) == before:
             return frozenset(found)
 
 
-def writes_through(
-    tree: ast.AST, through: Callable[[ast.expr, frozenset[str]], bool]
-) -> int:
-    """Number of distinct stores (assignment, augmented assignment, ``del``)
-    and mutating calls (MUTATORS) on a chain ``through`` accepts, or on a
-    chain below a name bound to one in the same function (bound_aliases). A
-    store to the bare name only rebinds it, so it does not count. The
-    config and plugin-host ratchets count writes through the core's config
-    with it (config_writes), the effect ratchet a virtual's entry."""
-    writes: set[int] = set()
+def scope_aliases(
+    scope: ast.AST,
+    through: Through,
+    inherited: frozenset[str],
+    module_aliases: frozenset[str],
+    outer: tuple[Through, frozenset[str]] | None,
+) -> frozenset[str]:
+    """Resolve declarations before following aliases created in this scope."""
+    bound = names_bound_in(scope)
+    globals_: set[str] = set()
+    nonlocals: set[str] = set()
+    for node in own_nodes(scope):
+        if isinstance(node, ast.Global):
+            globals_.update(node.names)
+        elif isinstance(node, ast.Nonlocal):
+            nonlocals.update(node.names)
 
-    def collect(scope: ast.AST, aliases: frozenset[str]) -> None:
-        for node in ast.walk(scope):
-            for target in _write_targets(node):
-                if not isinstance(target, ast.Name) and through(target, aliases):
-                    writes.add(id(target))
-            if (
-                isinstance(node, ast.Call)
-                and isinstance(node.func, ast.Attribute)
-                and node.func.attr in MUTATORS
-                and through(node.func.value, aliases)
-            ):
-                writes.add(id(node))
+    candidates = (inherited - globals_) | (module_aliases & globals_)
+    kept = candidates - bound
+    rebound = candidates & (globals_ | nonlocals) & bound
+    if rebound:
+        # A declared name can read its previous value on the right-hand side.
+        # Require every source to preserve the alias, even during propagation.
+        sources: dict[str, list[ast.expr]] = {name: [] for name in rebound}
+        for node in own_nodes(scope):
+            for target, source in binding_sources(node):
+                if isinstance(target, ast.Name) and target.id in rebound:
+                    sources[target.id].append(source)
+        kept |= frozenset(
+            name
+            for name, values in sources.items()
+            if values and all(through(value, candidates) for value in values)
+        )
+    return bound_aliases(scope, through, own_nodes, kept, outer, rebound - kept)
 
-    collect(tree, frozenset())
-    for fn in ast.walk(tree):
-        if isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)) and (
-            aliases := bound_aliases(fn, through)
+
+def writes_in_scope(scope: ast.AST, through: Through, aliases: frozenset[str]) -> int:
+    """Stores (assignment, augmented assignment, ``del``) and mutating calls
+    on a chain ``through`` accepts in scope's own nodes. A store to a bare
+    name only rebinds it."""
+    writes = 0
+    for node in own_nodes(scope):
+        for target in _write_targets(node):
+            if not isinstance(target, ast.Name) and through(target, aliases):
+                writes += 1
+        if (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Attribute)
+            and node.func.attr in MUTATORS
+            and through(node.func.value, aliases)
         ):
-            collect(fn, aliases)
-    return len(writes)
+            writes += 1
+    return writes
+
+
+def writes_through(tree: ast.AST, through: Through) -> int:
+    """Number of writes through a chain or an alias of it in all scopes."""
+
+    def count(
+        scope: ast.AST,
+        inherited: frozenset[str],
+        outer: frozenset[str],
+        module_aliases: frozenset[str],
+    ) -> int:
+        aliases = scope_aliases(
+            scope, through, inherited, module_aliases, (through, outer)
+        )
+        if isinstance(scope, ast.Module):
+            module_aliases = aliases
+        writes = writes_in_scope(scope, through, aliases)
+        nested_inherit = inherited if isinstance(scope, ast.ClassDef) else aliases
+        for node in own_nodes(scope):
+            if isinstance(node, SCOPES):
+                writes += count(node, nested_inherit, aliases, module_aliases)
+        return writes
+
+    return count(tree, frozenset(), frozenset(), frozenset())
 
 
 def config_writes(tree: ast.AST) -> int:
