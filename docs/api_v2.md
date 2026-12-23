@@ -551,15 +551,19 @@ Behaviour worth knowing:
   by its device id, so also at a new address. A node may not tell its MAC address, or
   have the same one as another: LedFx knows those only where they are. When LedFx has two
   devices for one light, neither is listed, as it can't tell which one moved.
-- LedFx gives a WLED or a LIFX device its new address by itself, once a further search
-  finds the light at that one address only, and the old one doesn't answer as that light.
+- LedFx gives a WLED, a LIFX device, a MagicHome light, a Govee or Twinkly Squares the
+  new address by itself, once a further search finds the light at that one address only,
+  and the old one doesn't answer as that light.
   Whether the device is `online` doesn't count: LedFx doesn't notice of every kind that
   it is gone. The device then changes as with a `PATCH`, notice included. So
-  `change_address` stays only where LedFx doesn't: for the other kinds, when the device's
-  `ip_address` is a name, when two lights answer as one, in safe mode, and with
+  `change_address` stays only where LedFx doesn't: for a Nanoleaf, as LedFx would send
+  its login there, for an Art-Net node, as two can have the same MAC address, when the
+  device's `ip_address` is a name, when two lights answer as one, in safe mode, and with
   `find_devices` off.
 - A WLED with another MAC address at a device's address isn't that device, if LedFx has a
   device for it, or finds the device's own WLED elsewhere. The device is then offline.
+  So is a MagicHome light, a Govee or Twinkly Squares, once a search found the light of
+  another device at its address.
 - What says goodbye leaves the list at once, and what is silent for three searches
   in a row leaves it then. Something that is ignored stays, with `address` and
   `add` null while LedFx doesn't hear it.

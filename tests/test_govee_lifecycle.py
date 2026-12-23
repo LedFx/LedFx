@@ -12,10 +12,11 @@ import numpy as np
 import pytest
 from typing_extensions import override
 
+from ledfx.devices.context import KnownLights
 from ledfx.devices.govee import Govee, GoveeOutput
 from ledfx.devices.session_watch import SessionAnswer
 from ledfx.devices.utils.shared_udp_socket import SharedUdpSocket
-from tests.test_utilities.device_context import device_context
+from tests.test_utilities.device_context import ToldLights, device_context
 from tests.test_utilities.device_output import reason_offline, settle
 
 STREAMING_ON = "uwABsQEK"
@@ -100,11 +101,11 @@ def govee_sockets(sockets: FakeSockets) -> Iterator[None]:
         yield
 
 
-def govee(**settings: object) -> Govee:
+def govee(lights: KnownLights | None = None, **settings: object) -> Govee:
     config = Govee.Config.model_validate(
         {"name": "lamp", "ip_address": "127.0.0.1", "pixel_count": 1, **settings}
     )
-    return Govee(device_context(), config)
+    return Govee(device_context(lights=lights), config)
 
 
 async def test_govee_streams_once_it_answers_and_stops_streaming_on_close() -> None:
@@ -130,6 +131,23 @@ async def test_govee_streams_once_it_answers_and_stops_streaming_on_close() -> N
     assert shared.releases == 1
     await device.async_shutdown()
     assert shared.releases == 1, "a second close must not release it again"
+
+
+async def test_a_govee_that_has_left_its_address_does_not_stop_the_light_there() -> (
+    None
+):
+    """That is another device's by now, which may stream to it."""
+    sockets, lights = FakeSockets(FakeGoveeSocket()), ToldLights()
+    device = govee(lights)
+    with govee_sockets(sockets):
+        device.activate()
+        await settle(device)
+        lights.device_has_left = True
+        device.deactivate()
+        await settle(device)
+    assert sockets.shared.commands()[-1] == STREAMING_ON
+    assert sockets.shared.releases == 1
+    await device.async_shutdown()
 
 
 @pytest.mark.parametrize("reply_from", [None, "127.0.0.9"])

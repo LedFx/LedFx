@@ -111,7 +111,7 @@ def test_zengge_converts_only_first_pixel() -> None:
     frame.astype.side_effect = AssertionError("whole-frame conversion")
     frame.__getitem__.return_value = np.array([257.9, -1.9, 17.2])
     bulb = MagicMock()
-    ZenggeOutput(bulb).send(frame)
+    ZenggeOutput(bulb, "127.0.0.1").send(frame)
     frame.__getitem__.assert_called_once_with(0)
     bulb.setRgb.assert_called_once_with(1, 255, 17, persist=False, retry=0)
 

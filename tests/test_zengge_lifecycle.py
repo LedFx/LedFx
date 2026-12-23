@@ -16,10 +16,12 @@ import flux_led
 import numpy as np
 import pytest
 
+from ledfx.devices.context import KnownLights
 from ledfx.devices.zengee import ZenggeDevice
-from tests.test_utilities.device_context import device_context
+from tests.test_utilities.device_context import ToldLights, device_context
 from tests.test_utilities.device_output import (
     flush_and_wait,
+    reason_offline,
     settle,
     use_fast_retries,
     wait_until,
@@ -96,11 +98,11 @@ def zengge_bulbs(bulbs: FakeBulbs) -> Iterator[None]:
         yield
 
 
-def zengge_device() -> ZenggeDevice:
+def zengge_device(lights: KnownLights | None = None) -> ZenggeDevice:
     config = ZenggeDevice.Config.model_validate(
         {"name": "bulb", "ip_address": "127.0.0.1"}
     )
-    return ZenggeDevice(device_context(), config)
+    return ZenggeDevice(device_context(lights=lights), config)
 
 
 async def test_zengge_connects_when_activated_off_the_loop() -> None:
@@ -247,6 +249,49 @@ async def test_zengge_a_new_address_turns_the_old_bulb_off_then_connects() -> No
     assert [bulb.address for bulb in bulbs.bulbs] == ["127.0.0.1", "127.0.0.2"]
     assert bulbs.bulbs[0].calls == ["on", "off", "close"]
     assert bulbs.bulbs[1].calls == ["on"]
+    await device.async_shutdown()
+
+
+async def test_zengge_leaves_the_bulb_at_an_address_on_that_it_has_left() -> None:
+    """The bulb there is another device's by now, which may have lit it."""
+    bulbs, lights = FakeBulbs(), ToldLights()
+    with zengge_bulbs(bulbs):
+        device = zengge_device(lights)
+        device.activate()
+        await settle(device)
+        lights.device_has_left = True
+        device.update_config({"ip_address": "127.0.0.2"})
+        await settle(device)
+    assert bulbs.bulbs[0].calls == ["on", "close"]
+    assert bulbs.bulbs[1].calls == ["on"]
+    await device.async_shutdown()
+
+
+async def test_zengge_does_not_send_to_the_bulb_of_another_device(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    use_fast_retries(monkeypatch)
+    bulbs, lights = FakeBulbs(), ToldLights()
+    with zengge_bulbs(bulbs):
+        device = zengge_device(lights)
+        device.activate()
+        await settle(device)
+        device.leave_anothers_light()
+        assert device.online  # it is its own
+        lights.is_the_light_of_another = lights.device_has_left = True
+        device.leave_anothers_light()
+        assert device.online  # LedFx doesn't know which one its own is
+        device.hardware_id = "dc4f22e6462e"
+        device.leave_anothers_light()
+        await wait_until(lambda: bulbs.bulbs[0].calls == ["on", "close"])
+        assert reason_offline(device) == (
+            "The light of another device answers at this address"
+        )
+        await asyncio.sleep(0.2)
+        assert len(bulbs.bulbs) == 1
+        lights.is_the_light_of_another = False
+        await wait_until(lambda: len(bulbs.bulbs) == 2)
+        await settle(device)
     await device.async_shutdown()
 
 

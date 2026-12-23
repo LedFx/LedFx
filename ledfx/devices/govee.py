@@ -257,7 +257,11 @@ class GoveeOutput:
                 "Govee %s: could not switch streaming off: %s", self.destination, error
             )
         finally:
-            self.udp.release()
+            self.let_go()
+
+    def let_go(self) -> None:
+        """Let go of the socket, and leave the device as it is."""
+        self.udp.release()
 
 
 class Govee(NetworkedDevice[GoveeOutput]):
@@ -408,4 +412,7 @@ class Govee(NetworkedDevice[GoveeOutput]):
         if self._watch is not None:
             await self._watch.stop()
             self._watch = None
-        await super()._disconnect(output)
+        if self._has_left(output.destination):
+            output.let_go()
+        else:
+            output.close()

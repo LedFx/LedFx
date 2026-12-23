@@ -167,8 +167,12 @@ class TwinklyOutput:
         try:
             leave_real_time(self.ctrl)
         finally:
-            if self.frames_started:
-                self.ctrl.udpclient.close()
+            self.let_go()
+
+    def let_go(self) -> None:
+        """Close the frames' UDP socket, and leave the device as it is."""
+        if self.frames_started:
+            self.ctrl.udpclient.close()
 
 
 def read_led_coordinates(destination: str) -> NDArray[np.float32]:
@@ -418,6 +422,9 @@ class TwinklySquaresDevice(NetworkedDevice[ConnectionlessOutput[TwinklyOutput]])
         if self._watch is not None:
             await self._watch.stop()
             self._watch = None
+        if self._has_left(output.sender.ctrl.host):
+            output.sender.let_go()
+            return
         try:
             await self._run_blocking(output.close)
         except (OSError, ValueError) as error:

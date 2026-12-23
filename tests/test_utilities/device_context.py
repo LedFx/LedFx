@@ -14,7 +14,7 @@ from unittest.mock import MagicMock
 from typing_extensions import override
 
 from ledfx.configuration.models import DeviceEntry
-from ledfx.devices.context import CoreSettings, DeviceContext
+from ledfx.devices.context import CoreSettings, DeviceContext, KnownLights
 from ledfx.events import Event, Events
 from ledfx.found import FoundList
 from ledfx.virtuals import Virtual
@@ -111,6 +111,18 @@ class _LightsOf:
         found: FoundList = self._core.found
         return found.ids_beside(device_id)
 
+    def is_anothers(
+        self, type_id: str, device_id: str, hardware_id: str | None, address: str
+    ) -> bool:
+        found: FoundList = self._core.found
+        return found.is_anothers(type_id, device_id, hardware_id, address)
+
+    def has_left(
+        self, type_id: str, device_id: str, hardware_id: str | None, address: str
+    ) -> bool:
+        found: FoundList = self._core.found
+        return found.has_left(type_id, device_id, hardware_id, address)
+
 
 class NoOtherLights:
     """KnownLights that knows none: what answers is the device's light."""
@@ -122,6 +134,36 @@ class NoOtherLights:
 
     def ids_beside(self, device_id: str) -> frozenset[str]:
         return frozenset()
+
+    def is_anothers(
+        self, type_id: str, device_id: str, hardware_id: str | None, address: str
+    ) -> bool:
+        return False
+
+    def has_left(
+        self, type_id: str, device_id: str, hardware_id: str | None, address: str
+    ) -> bool:
+        return False
+
+
+class ToldLights(NoOtherLights):
+    """What a test says of the light at a device's address."""
+
+    def __init__(self) -> None:
+        self.is_the_light_of_another = False
+        self.device_has_left = False
+
+    @override
+    def is_anothers(
+        self, type_id: str, device_id: str, hardware_id: str | None, address: str
+    ) -> bool:
+        return self.is_the_light_of_another
+
+    @override
+    def has_left(
+        self, type_id: str, device_id: str, hardware_id: str | None, address: str
+    ) -> bool:
+        return self.device_has_left
 
 
 def context_of_core(core: MagicMock) -> DeviceContext:
@@ -143,6 +185,7 @@ def device_context_parts(
     settings: TestSettings | None = None,
     executor: Executor | None = None,
     loop: asyncio.AbstractEventLoop | None = None,
+    lights: KnownLights | None = None,
 ) -> TestDeviceContext:
     """A DeviceContext on loop (the test's running loop unless given) and
     executor (the loop's default one unless given), with the parts a test
@@ -160,7 +203,7 @@ def device_context_parts(
         settings=chosen_settings,
         virtuals=virtuals,
         entries=entries,
-        lights=NoOtherLights(),
+        lights=NoOtherLights() if lights is None else lights,
     )
     return TestDeviceContext(context, events, chosen_settings, virtuals, entries)
 
@@ -169,9 +212,10 @@ def device_context(
     settings: TestSettings | None = None,
     executor: Executor | None = None,
     loop: asyncio.AbstractEventLoop | None = None,
+    lights: KnownLights | None = None,
 ) -> DeviceContext:
     """A DeviceContext for a device under test: loop (the test's running
     loop unless given), its executor (the loop's default one unless
     given), default settings unless given, and no virtuals. Without a loop,
     call it from an async test."""
-    return device_context_parts(settings, executor, loop).context
+    return device_context_parts(settings, executor, loop, lights).context

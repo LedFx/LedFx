@@ -55,7 +55,8 @@ async def test_a_zengge_bulb_connected_too_late_is_turned_off() -> None:
     device = ZenggeDevice(device_context(), ZenggeDevice.Config.model_validate(config))
     connect, bulb = HeldConnect(), MagicMock()
     with patch(
-        "ledfx.devices.zengee.connect_to_bulb", connect.returning(ZenggeOutput(bulb))
+        "ledfx.devices.zengee.connect_to_bulb",
+        connect.returning(ZenggeOutput(bulb, "127.0.0.1")),
     ):
         await cancel_while_opening(device, connect)
     bulb.turnOff.assert_called_once_with()

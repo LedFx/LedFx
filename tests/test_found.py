@@ -35,6 +35,8 @@ from ledfx.devices.wled import WLEDDevice
 from ledfx.errors import NotFound, Unavailable
 from ledfx.events import (
     BaseConfigUpdateEvent,
+    DeviceCreatedEvent,
+    DevicesUpdatedEvent,
     Event,
     LedFxShutdownEvent,
     Resource,
@@ -768,11 +770,15 @@ async def test_a_twin_of_a_light_that_ledfx_followed_is_not_offered(
         ("zengee", "dc4f22e6462e", b"127.0.0.7,DC4F22E6462E,AK001-ZJ200"),
         ("govee", "1f80c5323236724e", GOVEE_ANSWER),
         ("twinkly_squares", "98f4ab000001", TWINKLY_ANSWER),
-        ("artnet", "baa687c13d6f", ARTNET_ANSWER),
     ],
-    ids=["zengee", "govee", "twinkly_squares", "artnet"],
+    ids=["zengee", "govee", "twinkly_squares"],
 )
-async def test_it_only_offers_the_new_address_of_a_light_that_it_asks_for(
+@pytest.mark.parametrize(
+    ("answers_at", "expected"),
+    [(["127.0.0.7"], "127.0.0.7"), (["127.0.0.99", "127.0.0.7"], "127.0.0.99")],
+    ids=["moved", "still there"],
+)
+async def test_it_follows_a_light_that_it_has_to_ask_for(
     core: MagicMock,
     network: Network,
     lost: Callable[..., Device],
@@ -780,20 +786,234 @@ async def test_it_only_offers_the_new_address_of_a_light_that_it_asks_for(
     type: str,
     id: str,
     answer: bytes,
+    answers_at: list[str],
+    expected: str,
 ) -> None:
     device = lost(type)
     device.store_hardware_id(id)
     monkeypatch.setattr(device.__class__, "online", True)  # LedFx only sends to it
-    network.udp.answers.append((answer, "127.0.0.7"))
+    network.udp.answers += [(answer, address) for address in answers_at]
     describe = AsyncMock(return_value=SQUARES)
     monkeypatch.setattr(twinkly_discovery, "describe", describe)
     core.found.start()
     await until(lambda: core.found._looked_for)
     await followed(core)
-    assert (address_of(device), device.hardware_id) == ("127.0.0.99", id)
+    assert (address_of(device), device.hardware_id) == (expected, id)
+
+
+async def test_it_only_offers_the_new_address_of_an_artnet_node(
+    core: MagicMock,
+    network: Network,
+    lost: Callable[..., Device],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Another board with the same MAC address looks like the one that LedFx has."""
+    device = lost("artnet")
+    device.store_hardware_id("baa687c13d6f")
+    monkeypatch.setattr(device.__class__, "online", True)  # LedFx only sends to it
+    network.udp.answers.append((ARTNET_ANSWER, "127.0.0.7"))
+    core.found.start()
+    await until(lambda: core.found._looked_for)
+    await followed(core)
+    assert address_of(device) == "127.0.0.99"
     [item] = core.found.items()
     assert (item.next_step, item.device_id) == ("change_address", device.id)
     assert item.address == "127.0.0.7"
+
+
+RED, BLUE = "dc4f22000001", "dc4f22000002"
+
+
+def bulb(mac: str, address: str) -> tuple[bytes, str]:
+    return f"{address},{mac.upper()},AK001-ZJ200".encode(), address
+
+
+@pytest.fixture
+def red_and_blue(core: MagicMock) -> tuple[Device, Device]:
+    """Two bulbs, at 127.0.0.11 and 127.0.0.12."""
+
+    def add(name: str, address: str, mac: str) -> Device:
+        config = {"name": name, "ip_address": address}
+        core.config.devices.append(DeviceEntry(id=name, type="zengee", config=config))
+        device: Device = core.devices.create(
+            id=name, type="zengee", config=config, context=context_of_core(core)
+        )
+        device.store_hardware_id(mac)
+        return device
+
+    return add("red", "127.0.0.11", RED), add("blue", "127.0.0.12", BLUE)
+
+
+def whose(core: MagicMock, device: Device, address: str) -> tuple[bool, bool]:
+    """Whether the light there is another device's, and whether this one left."""
+    asked = (device.type, device.id, device.hardware_id, address)
+    return core.found.is_anothers(*asked), core.found.has_left(*asked)
+
+
+async def test_two_lights_that_swap_their_addresses_are_both_followed(
+    core: MagicMock, network: Network, red_and_blue: tuple[Device, Device]
+) -> None:
+    red, blue = red_and_blue
+    network.udp.answers += [bulb(RED, "127.0.0.12"), bulb(BLUE, "127.0.0.11")]
+    core.found.start()
+    await until(lambda: address_of(red) == "127.0.0.12")
+    await until(lambda: address_of(blue) == "127.0.0.11")
+    await followed(core)
+    assert (red.hardware_id, blue.hardware_id) == (RED, BLUE)
+    assert whose(core, red, "127.0.0.12") == (False, False)
+    assert whose(core, blue, "127.0.0.12") == (True, True)
+
+
+async def test_whose_light_is_at_an_address(
+    core: MagicMock, network: Network, red_and_blue: tuple[Device, Device]
+) -> None:
+    red, blue = red_and_blue
+    network.udp.answers += [bulb(RED, "127.0.0.11"), bulb(BLUE, "127.0.0.12")]
+    await searched(core)
+    for device, address in ((red, "127.0.0.11"), (blue, "127.0.0.12")):
+        assert whose(core, device, address) == (False, False)
+    # Blue's is off, and red's gets the address.
+    network.udp.answers[:] = [bulb(RED, "127.0.0.12")]
+    await searched(core)
+    assert whose(core, blue, "127.0.0.12") == (True, True)
+    assert whose(core, red, "127.0.0.12") == (False, False)
+    assert whose(core, red, "127.0.0.11") == (False, True)
+    # One that LedFx doesn't have is there. It may be a replacement.
+    network.udp.answers[:] = [bulb("dc4f22000003", "127.0.0.12")]
+    await searched(core)
+    assert whose(core, blue, "127.0.0.12") == (False, False)
+
+
+async def test_nobody_knows_which_of_two_that_answer_at_one_address_is_there(
+    core: MagicMock, network: Network, red_and_blue: tuple[Device, Device]
+) -> None:
+    _red, blue = red_and_blue
+    network.udp.answers += [bulb(RED, "127.0.0.12"), bulb(BLUE, "127.0.0.12")]
+    await searched(core)
+    assert whose(core, blue, "127.0.0.12") == (False, False)
+
+
+async def test_a_device_that_somebody_gives_another_ones_address_leaves_that_alone(
+    core: MagicMock,
+    red_and_blue: tuple[Device, Device],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Without a search: two addresses that are swapped by hand."""
+    red, blue = red_and_blue
+    assert whose(core, blue, "127.0.0.12") == (False, False)
+    core.devices.update_device_config(red, {"ip_address": "127.0.0.12"})
+    assert whose(core, blue, "127.0.0.12") == (False, False)  # red isn't used
+    monkeypatch.setattr(red, "is_active", lambda: True)
+    assert whose(core, blue, "127.0.0.12") == (False, True)
+
+
+async def test_a_device_that_is_kept_off_a_light_does_not_use_it(
+    core: MagicMock,
+    network: Network,
+    red_and_blue: tuple[Device, Device],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Red's light took the address of blue's: red still says goodbye to it."""
+    red, blue = red_and_blue
+    network.udp.answers.append(bulb(RED, "127.0.0.12"))
+    await searched(core)
+    core.devices.follow_to(red, "127.0.0.12")
+    monkeypatch.setattr(blue, "is_active", lambda: True)
+    assert whose(core, blue, "127.0.0.12") == (True, True)
+    assert whose(core, red, "127.0.0.12") == (False, False)
+    blue.hardware_id = None  # then blue may be a second device for it
+    assert whose(core, red, "127.0.0.12") == (False, True)
+
+
+async def test_a_light_that_was_added_twice_is_not_another_ones(
+    core: MagicMock, network: Network, red_and_blue: tuple[Device, Device]
+) -> None:
+    red, second = red_and_blue
+    second.store_hardware_id(RED)
+    network.udp.answers.append(bulb(RED, "127.0.0.11"))
+    await searched(core)
+    assert whose(core, red, "127.0.0.11") == (False, False)
+
+
+async def test_a_search_stops_what_sends_to_the_light_of_another_device(
+    core: MagicMock,
+    network: Network,
+    red_and_blue: tuple[Device, Device],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    looks: list[str] = []
+    for device in red_and_blue:
+
+        def look(device: Device = device) -> None:
+            looks.append(device.id)
+
+        monkeypatch.setattr(device, "leave_anothers_light", look)
+    await searched(core)
+    assert looks == ["red", "blue"]
+
+
+async def test_a_device_that_is_added_from_the_list_is_known_at_once(
+    core: MagicMock, network: Network
+) -> None:
+    """Its light may move before the next search."""
+    network.udp.answers.append(bulb(RED, "127.0.0.11"))
+    await searched(core)
+    config = {"name": "red", "ip_address": "127.0.0.11"}
+    core.config.devices.append(DeviceEntry(id="red", type="zengee", config=config))
+    device = core.devices.create(
+        id="red", type="zengee", config=config, context=context_of_core(core)
+    )
+    core.events.fire_event(DeviceCreatedEvent(device.name))
+    await until(lambda: device.hardware_id is not None)
+    assert (device.hardware_id, core.config.devices[-1].hardware_id) == (RED, RED)
+
+
+@pytest.mark.parametrize("why", ["it is silent now", "it tells LedFx itself"])
+async def test_a_device_that_is_added_gets_no_id_from_the_list(
+    core: MagicMock, network: Network, why: str
+) -> None:
+    """Something else may be there by now. And a WLED says who it is."""
+    network.udp.answers.append(bulb(RED, "127.0.0.2"))
+    network.mdns.appear(KITCHEN)
+    await searched(core)
+    network.udp.answers.clear()
+    await searched(core)
+    type = "zengee" if why == "it is silent now" else "wled"
+    add_device(core, type, {"ip_address": "127.0.0.2"})
+    device = core.devices.get(f"dev-{type}")
+    core.found._on_device_created(DeviceCreatedEvent(device.name))
+    assert device.hardware_id is None
+
+
+async def test_lights_that_were_swapped_by_hand_stay_so(
+    core: MagicMock, network: Network, red_and_blue: tuple[Device, Device]
+) -> None:
+    """The list has them where they were before: no id is taken from it."""
+    red, blue = red_and_blue
+    network.udp.answers += [bulb(RED, "127.0.0.11"), bulb(BLUE, "127.0.0.12")]
+    await searched(core)
+    core.devices.update_device_config(red, {"ip_address": "127.0.0.12"})
+    core.devices.update_device_config(blue, {"ip_address": "127.0.0.11"})
+    core.events.fire_event(DevicesUpdatedEvent(red.id))
+    add_device(core, "zengee", {"ip_address": "127.0.0.12"})
+    core.events.fire_event(DeviceCreatedEvent("My zengee"))
+    await asyncio.sleep(0.01)
+    assert (red.hardware_id, blue.hardware_id) == (None, None)
+    network.udp.answers[:] = [bulb(RED, "127.0.0.12"), bulb(BLUE, "127.0.0.11")]
+    await searched(core)
+    assert (red.hardware_id, blue.hardware_id) == (RED, BLUE)
+    assert (address_of(red), address_of(blue)) == ("127.0.0.12", "127.0.0.11")
+
+
+async def test_a_wled_is_asked_itself_whose_light_it_is(
+    core: MagicMock, network: Network, lost: Callable[..., Device]
+) -> None:
+    """What it announced can be old."""
+    device = lost("wled")
+    network.mdns.appear(KITCHEN)
+    await searched(core)
+    assert not core.found.is_anothers("wled", "another", "0011223344aa", "127.0.0.2")
+    assert device.hardware_id == "aabbccddeeff"
 
 
 @pytest.mark.parametrize("type", ["wled", "lifx"])

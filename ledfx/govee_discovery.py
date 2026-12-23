@@ -78,6 +78,7 @@ GOVEE_FINDER = Finder(
     next_step="add",
     is_in_use=lambda ledfx, seen: has_device(ledfx, TYPE_ID, seen),
     search=_search,
+    is_followed=True,
     has_to_be_on="Turn on LAN Control for the light in the Govee app",
     # Its number of segments, which it doesn't tell.
     ask_for=("pixel_count",),

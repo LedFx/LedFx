@@ -26,8 +26,9 @@ class ZenggeOutput:
     """A connected bulb, turned on: each frame sets it to the colour of
     the frame's first pixel. Closing it turns the bulb off."""
 
-    def __init__(self, bulb: flux_led.WifiLedBulb) -> None:
+    def __init__(self, bulb: flux_led.WifiLedBulb, address: str) -> None:
         self.bulb = bulb
+        self.address = address
 
     def send(self, frame: NDArray[np.generic]) -> None:
         """Set the bulb to the frame's first pixel. Raises OutputLost if
@@ -51,7 +52,11 @@ class ZenggeOutput:
         try:
             self.bulb.turnOff()
         finally:
-            self.bulb.close()
+            self.let_go()
+
+    def let_go(self) -> None:
+        """Disconnect, and leave the bulb as it is."""
+        self.bulb.close()
 
 
 def connect_to_bulb(destination: str) -> ZenggeOutput:
@@ -77,7 +82,7 @@ def connect_to_bulb(destination: str) -> ZenggeOutput:
     except BaseException:
         bulb.close()
         raise
-    return ZenggeOutput(bulb)
+    return ZenggeOutput(bulb, destination)
 
 
 class ZenggeDevice(NetworkedDevice[ZenggeOutput]):
@@ -127,7 +132,8 @@ class ZenggeDevice(NetworkedDevice[ZenggeOutput]):
 
     @override
     async def _disconnect(self, output: ZenggeOutput) -> None:
+        has_left = self._has_left(output.address)
         try:
-            await self._run_blocking(output.close)
+            await self._run_blocking(output.let_go if has_left else output.close)
         except OSError as error:
             _LOGGER.warning("%s was not turned off: %s", self.name, error)

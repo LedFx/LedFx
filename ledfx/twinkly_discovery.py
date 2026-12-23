@@ -136,4 +136,5 @@ TWINKLY_SQUARES_FINDER = Finder(
     next_step="add",
     is_in_use=lambda ledfx, seen: has_device(ledfx, TYPE_ID, seen),
     search=_search,
+    is_followed=True,
 )

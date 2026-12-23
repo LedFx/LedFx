@@ -16,7 +16,7 @@ from zeroconf.asyncio import AsyncServiceInfo
 
 from ledfx.configuration.models import IgnoredFind
 from ledfx.errors import LedFxError, NotFound, Unavailable, ensure_writable
-from ledfx.events import Event, Resource, ResourceChangedEvent
+from ledfx.events import DeviceCreatedEvent, Event, Resource, ResourceChangedEvent
 from ledfx.finding import (
     Announcement,
     Finder,
@@ -26,6 +26,7 @@ from ledfx.finding import (
     can_be_a_device,
     devices_for,
     is_at,
+    learn_hardware_id,
     moved_device,
 )
 from ledfx.loop_thread import assert_loop_thread, log_failure_of
@@ -155,8 +156,8 @@ class FoundList:
         self._failed: dict[str, str] = {}
         # The reasons that the log has: a search repeats, and so do they.
         self._logged: set[str] = set()
+        ledfx.events.add_listener(self._on_device_created, Event.DEVICE_CREATED)
         for event_type in (
-            Event.DEVICE_CREATED,
             Event.DEVICES_UPDATED,
             Event.DEVICE_GEOMETRY_CHANGED,
             Event.VIRTUAL_REMOVED,  # a device goes with its own virtual
@@ -447,6 +448,7 @@ class FoundList:
         finally:
             self._searching = False
             self._tell()
+        self._leave_anothers_lights()
         self._follow_lights()
 
     async def _who_answers(self, type_id: str, finder: Finder) -> dict[str, set[str]]:
@@ -670,6 +672,75 @@ class FoundList:
         entry = self._entries.get(key)
         return key in answered and entry is not None and not is_at(device, entry.seen)
 
+    def is_anothers(
+        self, type_id: str, device_id: str, hardware_id: str | None, address: str
+    ) -> bool:
+        """See KnownLights. False when two answered there equally lately."""
+        assert_loop_thread(self._ledfx.loop)
+        finder = self._finders().get(type_id)
+        if finder is None or not finder.only_a_search_tells:
+            return False
+        there = [
+            entry
+            for entry in self._entries.values()
+            if entry.type == type_id and entry.seen.address == address
+        ]
+        latest = min((entry.missed for entry in there), default=0)
+        match [entry.seen.id for entry in there if entry.missed == latest]:
+            case [light] if light != hardware_id:
+                return any(
+                    device.id != device_id
+                    for device in devices_for(self._ledfx, type_id, light)
+                )
+        return False
+
+    def has_left(
+        self, type_id: str, device_id: str, hardware_id: str | None, address: str
+    ) -> bool:
+        """See KnownLights."""
+        if self.is_anothers(type_id, device_id, hardware_id, address):
+            return True
+        if any(
+            device.id != device_id
+            and device.is_active()
+            and not self._is_kept_off(device, address)
+            for device in self._ledfx.devices.devices_at(address, IPv4Address(address))
+        ):
+            return True
+        if hardware_id is None:
+            return False
+        own = self._entries.get(_key_of(type_id, hardware_id))
+        return own is not None and own.seen.address != address
+
+    def _is_kept_off(self, device: "Device", address: str) -> bool:
+        """Whether a device has this address, but the light of another one is there:
+        then it doesn't send to it."""
+        return device.hardware_id is not None and self.is_anothers(
+            device.type, device.id, device.hardware_id, address
+        )
+
+    def _leave_anothers_lights(self) -> None:
+        """Have no device send to the light of another one."""
+        for device in tuple(self._ledfx.devices.values()):
+            device.leave_anothers_light()
+
+    def _learn_id_of(self, device: "Device") -> None:
+        """Of one that was just added. Not of one that got another address: that can
+        be newer than the list, and then the list has another light there."""
+        for entry in self._entries.values():
+            address = entry.seen.address
+            if (
+                entry.type == device.type
+                and entry.missed == 0
+                and address is not None
+                and self._finders()[entry.type].only_a_search_tells
+                and self._ledfx.devices.registered_device_at(
+                    address, IPv4Address(address)
+                )
+                is device
+            ):
+                learn_hardware_id(self._ledfx, entry.type, entry.seen)
+
     def _move(self, device: "Device", address: str) -> bool:
         """Whether LedFx uses the new address now."""
         before = _stored_address(device)
@@ -697,6 +768,12 @@ class FoundList:
             for type_id, finder in self._finders().items()
             if finder.announcement is not None
         }
+
+    def _on_device_created(self, event: DeviceCreatedEvent) -> None:
+        for device in tuple(self._ledfx.devices.values()):
+            if device.name == event.device_name:
+                self._learn_id_of(device)
+        self._on_devices_changed(event)
 
     def _on_devices_changed(self, event: Event) -> None:
         self._tell()

@@ -26,7 +26,11 @@ from ledfx.devices.twinkly_squares import (
     start_real_time,
 )
 from ledfx.events import DeviceGeometryChangedEvent
-from tests.test_utilities.device_context import device_context, device_context_parts
+from tests.test_utilities.device_context import (
+    ToldLights,
+    device_context,
+    device_context_parts,
+)
 from tests.test_utilities.device_output import reason_offline, settle
 from tests.test_utilities.fake_twinkly import FakeTwinkly, FakeUDPClients
 
@@ -118,6 +122,38 @@ async def test_a_twinkly_whose_frames_cannot_be_sent_shows_offline(
     device.flush(np.zeros((4, 3), dtype=np.uint8))
     assert not device.online
     await device.async_shutdown()
+
+
+@pytest.mark.parametrize(("has_left", "modes"), [(False, ["movie"]), (True, [])])
+async def test_a_twinkly_that_has_left_its_address_does_not_stop_the_light_there(
+    monkeypatch: pytest.MonkeyPatch,
+    udp_clients: FakeUDPClients,
+    has_left: bool,
+    modes: list[str],
+) -> None:
+    """That is another device's by now: a new login would end that one's."""
+    module = "ledfx.devices.twinkly_squares"
+    asked: list[str] = []
+
+    def set_mode(ctrl: xled.HighControlInterface, mode: str) -> None:
+        asked.append(mode)
+
+    monkeypatch.setattr(f"{module}.read_led_coordinates", two_by_two_layout)
+    monkeypatch.setattr(f"{module}.start_real_time", real_time_without_http)
+    monkeypatch.setattr(f"{module}.set_mode", set_mode)
+    config = TwinklySquaresDevice.Config.model_validate(
+        {"name": "squares", "ip_address": "127.0.0.1", "panel_count": 1}
+    )
+    lights = ToldLights()
+    device = TwinklySquaresDevice(device_context(lights=lights), config)
+    device.activate()
+    await settle(device)
+    device.flush(np.zeros((4, 3), dtype=np.uint8))
+    lights.device_has_left = has_left
+    await device.async_shutdown()
+    assert asked == modes
+    (client,) = udp_clients.made
+    assert client.closed
 
 
 @pytest.fixture

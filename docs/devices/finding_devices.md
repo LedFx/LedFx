@@ -71,10 +71,11 @@ off. MagicHome lights that use only Bluetooth can't be found.
 
 ## When a light gets another address
 
-Your router can give a WLED or a LIFX device another IP address. LedFx finds that out
-when it searches, which is every ten minutes, or when the light announces itself. It
-looks a second time, and asks the old address too. If the light answers only at the new
-one, LedFx takes that into the device's settings and connects again. The log says so.
+Your router can give a light another IP address. LedFx finds that out for WLED, LIFX,
+Govee, Twinkly Squares and Zengge / MagicHome when it searches, which is every ten
+minutes, or when the light announces itself. It looks a second time, and asks the old
+address too. If the light answers only at the new one, LedFx takes that into the
+device's settings and connects again. The log says so.
 
 When another WLED got the old address, LedFx doesn't send it what was meant for the
 first. The device is offline until its own WLED is found. If that is nowhere on the
@@ -82,12 +83,18 @@ network, LedFx takes the other one for its replacement: a WLED with a new board,
 So when a WLED is switched off, and one that LedFx doesn't have gets its address, LedFx
 uses that one, and lists the first as new once it is back: change the device by hand.
 
+Which Govee, Twinkly Squares or Zengge / MagicHome light has an address, LedFx learns
+only when it searches. Until then, a light that got the address of another one gets the
+colors meant for that. Then LedFx stops sending them, and the other device is offline
+until its own light is found.
+
 LedFx leaves the address alone, and only lists the new one, when:
 
 - somebody typed a name in place of the address,
 - two devices on the network answer as the same one,
-- the light announces the old address too, by cable and by Wi-Fi, say, or
-- it is another kind of light, such as a Nanoleaf: change its address by hand.
+- the light announces the old address too, by cable and by Wi-Fi, say,
+- a Nanoleaf moved: LedFx would send its login to whatever is at the new address, or
+- an Art-Net node moved: two nodes can have the same MAC address.
 
 LedFx follows a Hue bridge too, with all its devices, when it is sure that it is the
 same one, and somebody typed no name in place of its address. If it isn't sure, the
