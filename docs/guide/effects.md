@@ -32,11 +32,14 @@ A gradient can also come from a picture: **Take the colours of a picture…**
 
 1. Press **Make your own**, on any light.
 2. Choose one of the **Ready made** effects. You get your own copy.
-3. Press **Run on a light**, and change its colours and speed there.
+3. Choose a light and press **Run it**. Change its colours and speed there.
+
+**Run on a light**, beside the effect on the same page, does that later.
 
 Your effects are in the list of every light, under **My effects**. What you change on a
 light stays with that light. To use it elsewhere too, save it as a preset, or press **Keep
-these settings in it**: every light that runs the effect gets them then.
+these settings in it**: every light that runs the effect gets them then, except where you
+have set one otherwise on that light.
 
 ### Change its layers
 
@@ -50,6 +53,8 @@ saving.
   hide one to see what it does.
 - **Follow**, beside a setting, lets it move with the music. Choose what it follows, such as
   the kick, how far it goes and how quickly.
+- **Test beat** plays a beat that only this effect hears, to see what follows the sound
+  while no music plays.
 - **Undo** takes back one thing at a time.
 - **Save** changes the effect for every light that runs it. **Save as new…** leaves the old
   one as it is.
