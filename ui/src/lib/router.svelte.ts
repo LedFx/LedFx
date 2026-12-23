@@ -9,6 +9,7 @@ export type Route =
 	| { name: 'light'; id: VirtualId }
 	| { name: 'light-settings'; id: VirtualId }
 	| { name: 'light-layout'; id: VirtualId }
+	| { name: 'own-effects'; id?: VirtualId }
 	| { name: 'scenes' }
 	| { name: 'playlist'; id: PlaylistId }
 	| { name: 'venues' }
@@ -39,6 +40,8 @@ const ROUTES: { name: Address['name']; section: string; param?: 'id' | 'type' }[
 	{ name: 'light', section: 'lights', param: 'id' },
 	{ name: 'light-settings', section: 'light-settings', param: 'id' },
 	{ name: 'light-layout', section: 'light-layout', param: 'id' },
+	{ name: 'own-effects', section: 'own-effects' },
+	{ name: 'own-effects', section: 'own-effects', param: 'id' },
 	{ name: 'scenes', section: 'scenes' },
 	{ name: 'playlist', section: 'playlists', param: 'id' },
 	{ name: 'venues', section: 'pads' },

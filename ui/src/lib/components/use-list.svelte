@@ -23,7 +23,10 @@
 		{@render entry(ledfx.playlist(id)?.name ?? '', m.use_list_playlist())}
 	{/each}
 	{#each use.effects as type (type)}
-		{@render entry(ledfx.effectName(type), m.use_list_saved_effect())}
+		<li>
+			<a href={href({ name: 'own-effects' })} class="text-link">{ledfx.effectName(type)}</a>
+			<span class="text-muted-foreground">{m.use_list_saved_effect()}</span>
+		</li>
 	{/each}
 	{#each use.presets as { effect, name } (effect + name)}
 		{@render entry(name, m.use_list_preset({ effect: ledfx.effectName(effect) }))}

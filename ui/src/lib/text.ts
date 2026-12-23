@@ -17,6 +17,15 @@ export const byName = (a: { name: string }, b: { name: string }) => a.name.local
 export const isSameName = (a: string, b: string) =>
 	a.trim().toLowerCase() === b.trim().toLowerCase();
 
+/** The name, or the first of "name 2", "name 3" and so on that isn't taken. */
+export function freeName(name: string, taken: readonly string[]): string {
+	let free = name;
+	for (let number = 2; taken.some((each) => isSameName(each, free)); number++) {
+		free = m.shared_numbered_name({ name, number });
+	}
+	return free;
+}
+
 /** Whether a search finds something with these texts. */
 export const isFound = (search: string, ...texts: string[]) =>
 	texts.join(' ').toLowerCase().includes(search.trim().toLowerCase());

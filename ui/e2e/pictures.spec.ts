@@ -155,6 +155,7 @@ test('with many pictures, a search doesn’t hide what was added, nor stay unsee
 	await request.put(effect, { data: { type: 'imagespin' } });
 	let count = 25;
 	let answerUse = () => {};
+	const held = new Promise<void>((done) => (answerUse = done));
 	await page.route('**/api/v2/assets', async (route) => {
 		if (route.request().method() !== 'GET') return route.fallback();
 		const answer = await route.fetch();
@@ -172,7 +173,7 @@ test('with many pictures, a search doesn’t hide what was added, nor stay unsee
 	await page.route('**/api/v2/assets/usage?*', async (route) => {
 		const answer = await route.fetch();
 		if (new URL(route.request().url()).searchParams.get('path') === 'sun.gif') {
-			await new Promise<void>((done) => (answerUse = done));
+			await held;
 			return route.fulfill({ response: answer });
 		}
 		const presets = [{ effect_type: 'imagespin', preset_id: 'p', name: 'Moonlight' }];

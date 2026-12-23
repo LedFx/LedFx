@@ -14,6 +14,7 @@
 		description: string;
 		/** What the button says. */
 		action?: string;
+		/** What the way out says, where "Cancel" would sound like taking something back. */
 		cancel?: string;
 		/** Red, unless it can be undone. */
 		variant?: 'destructive' | 'default';

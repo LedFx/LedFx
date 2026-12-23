@@ -11,6 +11,7 @@ const ledfx = (virtuals: object[] = [light]) =>
 		palette: { colors: [], gradients: [] },
 		scenes: [],
 		playlists: [],
+		savedEffects: [],
 		venues: [],
 		config: {},
 		audio: { inputs: [] },
