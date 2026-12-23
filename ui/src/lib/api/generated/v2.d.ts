@@ -20695,7 +20695,7 @@ export interface components {
             is_release: boolean;
             /**
              * Lights Off
-             * @description Whether the lights are off. LedFx sends them black, and what runs on them goes on, as the previews show. These are the lights that LedFx lights, or comes to light meanwhile. One that it doesn't use stays as it is
+             * @description Whether the lights are off. LedFx sends them black, and what runs on them goes on, as the previews show. These are the lights that LedFx lights, or comes to light meanwhile. One that it doesn't use stays as it is, or goes black if it may still show the last picture that LedFx sent
              */
             lights_off: boolean;
             /** Name */
@@ -20739,7 +20739,7 @@ export interface components {
         SystemUpdate: {
             /**
              * Lights Off
-             * @description Whether the lights are off. LedFx sends them black, and what runs on them goes on, as the previews show. These are the lights that LedFx lights, or comes to light meanwhile. One that it doesn't use stays as it is
+             * @description Whether the lights are off. LedFx sends them black, and what runs on them goes on, as the previews show. These are the lights that LedFx lights, or comes to light meanwhile. One that it doesn't use stays as it is, or goes black if it may still show the last picture that LedFx sent
              */
             lights_off: boolean;
             /**
@@ -20755,7 +20755,7 @@ export interface components {
         SystemUpdatePartial: {
             /**
              * Lights Off
-             * @description Whether the lights are off. LedFx sends them black, and what runs on them goes on, as the previews show. These are the lights that LedFx lights, or comes to light meanwhile. One that it doesn't use stays as it is
+             * @description Whether the lights are off. LedFx sends them black, and what runs on them goes on, as the previews show. These are the lights that LedFx lights, or comes to light meanwhile. One that it doesn't use stays as it is, or goes black if it may still show the last picture that LedFx sent
              */
             lights_off?: boolean;
             /**

@@ -18,6 +18,8 @@ from ledfx.configuration.models import (
     replace_model,
 )
 from ledfx.devices import Device
+from ledfx.devices.dummy import DummyDevice
+from ledfx.devices.output_supervisor import OpenAttempt
 from ledfx.events import Event, Resource, ResourceChangedEvent
 from ledfx.virtuals import Virtual
 from tests.test_dark_stays_dark import (
@@ -38,6 +40,7 @@ from tests.test_silence_lets_go import (
     sound,
     the_music_stops,
 )
+from tests.test_utilities.device_context import context_of_core
 from tests.test_utilities.device_output import settle as output_settles
 from tests.test_utilities.device_output import wait_for_sends
 from tests.test_utilities.virtuals_core import add_virtual, cfg
@@ -205,6 +208,121 @@ async def test_a_test_pattern_shows_and_the_light_is_black_after_it(
     assert await unused.is_quiet()
 
 
+class RecordedOutput:
+    """The output of a dummy light that notes what goes through it."""
+
+    def __init__(self, happened: list[str]) -> None:
+        self._happened = happened
+        self._happened.append("opened")
+
+    def send(self, frame: NDArray[np.generic]) -> None:
+        self._happened.append("lit" if frame.any() else "black")
+
+    def close(self) -> None:
+        self._happened.append("closed")
+
+
+@pytest.fixture
+def happened(ledfx: MagicMock, monkeypatch: pytest.MonkeyPatch) -> dict[str, list[str]]:
+    """What happens on the outputs of the lights "lamp" and "other", by id. Each has
+    a virtual: "strip" runs, "other" doesn't."""
+    happened: dict[str, list[str]] = {"lamp": [], "other": []}
+
+    async def connect(self: DummyDevice, _attempt: OpenAttempt) -> RecordedOutput:
+        return RecordedOutput(happened[self.id])
+
+    monkeypatch.setattr(DummyDevice, "_connect", connect)
+    ledfx.devices.create(
+        id="other",
+        type="dummy",
+        config={"name": "other", "pixel_count": 4},
+        context=context_of_core(ledfx),
+    )
+    add_virtual(ledfx, "other", "Other", [["other", 0, 3, False]])
+    return happened
+
+
+async def light_and_leave_lit(ledfx: MagicMock, happened: dict[str, list[str]]) -> None:
+    """Light "other", and stop using it: it keeps the last picture."""
+    ledfx.virtuals.set_effect(OTHER, "single_color", cfg({}))
+    device = ledfx.devices.get_or_raise("other")
+    await output_settles(device)
+    draw(ledfx, OTHER)
+    ledfx.virtuals.set_active(OTHER, False)
+    await output_settles(device)
+    assert happened["other"][-2:] == ["lit", "closed"]
+    happened["other"].clear()
+
+
+async def until_nothing_gets_black(ledfx: MagicMock) -> None:
+    async with asyncio.timeout(5):
+        while ledfx.devices.is_kept_dark(ledfx.devices.get_or_raise("other")):
+            await asyncio.sleep(0.001)
+    await output_settles(ledfx.devices.get_or_raise("other"))
+
+
+async def test_a_light_left_with_the_last_picture_gets_black_once(
+    ledfx: MagicMock, happened: dict[str, list[str]]
+) -> None:
+    await light_and_leave_lit(ledfx, happened)
+
+    ledfx.devices.set_lights_off(True)
+    ledfx.virtuals.check_and_deactivate_devices()  # as when another light is done
+    await until_nothing_gets_black(ledfx)
+    assert happened["other"] == ["opened", "black", "closed"]
+    assert not ledfx.devices.get_or_raise("other").is_active()
+
+    ledfx.devices.set_lights_off(False)
+    await asyncio.sleep(0.05)
+    assert happened["other"] == ["opened", "black", "closed"]
+
+
+async def test_a_light_that_ledfx_never_fed_is_not_opened(
+    ledfx: MagicMock, happened: dict[str, list[str]]
+) -> None:
+    ledfx.devices.set_lights_off(True)
+    await asyncio.sleep(0.05)
+    assert happened["other"] == []
+
+
+async def test_a_light_that_went_back_to_its_own_is_not_taken_again(
+    ledfx: MagicMock, happened: dict[str, list[str]], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A Hue lamp that is the room's again, or a WLED with its own effect."""
+    await light_and_leave_lit(ledfx, happened)
+    monkeypatch.setattr(DummyDevice, "keeps_last_frame", False)
+    ledfx.devices.set_lights_off(True)
+    await asyncio.sleep(0.05)
+    assert happened["other"] == []
+
+
+async def test_a_light_that_shows_the_last_picture_goes_black_also_when_let_go(
+    ledfx: MagicMock, happened: dict[str, list[str]]
+) -> None:
+    await light_and_leave_lit(ledfx, happened)
+    ledfx.devices.let_go()
+    ledfx.devices.set_lights_off(True)
+    await until_nothing_gets_black(ledfx)
+    assert happened["other"][:2] == ["opened", "black"]
+    assert "lit" not in happened["other"]
+    assert happened["other"][-1] == "closed"
+
+
+async def test_an_effect_that_starts_while_a_light_gets_its_black_goes_on(
+    ledfx: MagicMock, happened: dict[str, list[str]]
+) -> None:
+    await light_and_leave_lit(ledfx, happened)
+    ledfx.devices.set_lights_off(True)
+    ledfx.virtuals.set_effect(OTHER, "single_color", cfg({}))
+    draw(ledfx, OTHER)
+    await asyncio.sleep(0.05)
+    assert ledfx.devices.get_or_raise("other").is_active()
+    assert "lit" not in happened["other"] and "closed" not in happened["other"]
+
+    ledfx.devices.set_lights_off(False)
+    assert happened["other"][-1] == "lit"
+
+
 # ---- with the pause
 
 
@@ -271,6 +389,22 @@ async def test_sound_that_comes_back_lights_nothing(
     assert controller.shown.state == "normal"
     draw(ledfx)
     assert await lamp.is_black()
+    controller.stop_monitoring()
+
+
+async def test_a_light_that_a_dark_silence_kept_stays_black_after_it(
+    ledfx: MagicMock, lamps: Callable[..., Lamp]
+) -> None:
+    lamp = lamps()
+    controller = await the_lights_go_dark(ledfx)
+    ledfx.devices.set_lights_off(True)
+    ledfx.virtuals.clear_effect(STRIP)  # so nothing comes back to it
+    await sound(controller)
+    assert controller.shown.state == "normal"
+    assert await lamp.is_black()
+
+    ledfx.devices.set_lights_off(False)
+    assert not lamp.device.is_active()
     controller.stop_monitoring()
 
 
@@ -349,8 +483,43 @@ async def test_nothing_is_sent_once_ledfx_stops(
     assert await lamp.is_quiet()
     assert not lamp.device.is_active()
 
+    # Nor does anything of it stay for a light that opens afterwards.
+    ledfx.virtuals.set_active(STRIP, False)
+    lamp.device.activate()
+    assert await lamp.is_quiet()
+    ledfx.virtuals.check_and_deactivate_devices()
+    assert not lamp.device.is_active()
+
 
 # ---- a light's output
+
+
+async def test_black_follows_a_test_pattern_not_what_is_drawn() -> None:
+    device = await open_strip(PacketStrip)
+    device._pixels = frame(3)
+    device.show_black(True)
+    device.show_pattern(frame(7))
+    await device.send_pattern()
+    device.end_pattern()
+    assert device.outputs[0].sent() == ["sent 7", "sent 0"]
+    await device.async_shutdown()
+
+
+async def test_a_light_that_was_let_go_stays_open_for_black_after_a_pattern() -> None:
+    device = await open_strip(PacketStrip)
+    device.let_go()
+    await output_settles(device)
+    device.show_black(True)
+    device.keep_showing_black()
+    await output_settles(device)
+    device.show_pattern(frame(7))
+    await device.send_pattern()
+
+    device.end_pattern()
+    await output_settles(device)
+    assert device.outputs[-1].sent()[-2:] == ["sent 7", "sent 0"]
+    assert "closed" not in device.outputs[-1].happened
+    await device.async_shutdown()
 
 
 @pytest.mark.parametrize("kind", [SerialStrip, PacketStrip])

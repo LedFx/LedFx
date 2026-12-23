@@ -50,7 +50,7 @@ from ledfx.configuration.hubs import (
 )
 from ledfx.configuration.models import DeviceEntry, HubEntry, PatternPart
 from ledfx.configuration.plugin import PluginConfig, TypedConfig
-from ledfx.device_patterns import DevicePatterns
+from ledfx.device_patterns import CONNECT_TIMEOUT_S, DevicePatterns
 from ledfx.devices.addresses import Host, address_text, normalise_host
 from ledfx.devices.context import DeviceContext
 from ledfx.devices.frame_sender import FrameSender, WaitingFrame
@@ -331,6 +331,8 @@ class Device(BaseRegistry, Generic[OutputT]):
         self._used_while_let_go = False
         # Whether black is sent in place of what is drawn (show_black).
         self._shows_black = False
+        # Whether a frame has gone out to it since LedFx started.
+        self._was_sent_a_frame = False
         # The next try of a take_back that a send held up. Loop only.
         self._taking_back: asyncio.TimerHandle | None = None
         self._silence_start = None
@@ -625,6 +627,12 @@ class Device(BaseRegistry, Generic[OutputT]):
             virtual.runs and not virtual.config.preview_only
             for virtual in self._virtuals_objs
         )
+
+    @property
+    def may_show_the_last_frame(self) -> bool:
+        """Whether the light may still show what LedFx sent it last, also when
+        nothing uses it now."""
+        return self._was_sent_a_frame and self.keeps_last_frame
 
     @final
     def show_black(self, shows_black: bool) -> None:
@@ -937,6 +945,7 @@ class Device(BaseRegistry, Generic[OutputT]):
         lost: the supervisor reopens it."""
         try:
             output.send(data)
+            self._was_sent_a_frame = True
         except FrameDropped:
             return False
         except OutputLost as error:
@@ -1843,6 +1852,8 @@ class DeviceManager(RegistryLoader[Device]):
         # The devices that get black frames while the lights are off: those that
         # LedFx lit then, or has come to light since.
         self._turned_off: set[DeviceIdStr] = set()
+        # The devices that nothing uses, while each gets one black frame.
+        self._getting_black: set[DeviceIdStr] = set()
         self._black_frames = Repeater(ledfx.loop, self._send_black_frames)
         # The VirtualManager deactivates the devices on shutdown, after the
         # virtuals' black frame: a listener here would run first and drop it.
@@ -1915,7 +1926,9 @@ class DeviceManager(RegistryLoader[Device]):
         safe mode. Loop only.
 
         A light that LedFx doesn't use stays as it is: it may be somebody's
-        lamp. Only a test pattern shows while the lights are off."""
+        lamp. But one that may still show LedFx's last picture gets black, once,
+        and nothing when the lights are on again. Only a test pattern shows while
+        the lights are off."""
         assert_loop_thread(self._ledfx.loop)
         if off == self._lights_off:
             return
@@ -1930,6 +1943,7 @@ class DeviceManager(RegistryLoader[Device]):
             }
             self._send_black_frames()
             self._black_frames.start()
+            self._turn_last_pictures_black()
         else:
             were_off, self._turned_off = self._turned_off, set()
             self._stop_unneeded_black_frames()
@@ -1939,6 +1953,30 @@ class DeviceManager(RegistryLoader[Device]):
                 if device.id in were_off:
                     device.repeat_frame()
         self._ledfx.events.fire_event(ResourceChangedEvent(Resource.SYSTEM, None))
+
+    def _turn_last_pictures_black(self) -> None:
+        for device in self.values():
+            device_id = DeviceIdStr(device.id)
+            if (
+                device.may_show_the_last_frame
+                and not device.shows_pattern
+                and not self.is_kept_dark(device)
+            ):
+                self._getting_black.add(device_id)
+                if not device.is_active():
+                    device.activate()
+                device.keep_showing_black()
+                start_on_loop(self._ledfx.loop, self._send_one_black_frame(device))
+
+    async def _send_one_black_frame(self, device: Device) -> None:
+        """Send it once the output is open, and turn the device off again, unless
+        something has come to use it. One that is offline gets none."""
+        try:
+            await device.wait_until_output_settles(CONNECT_TIMEOUT_S)
+            device.repeat_frame()
+        finally:
+            self._getting_black.discard(DeviceIdStr(device.id))
+            self._ledfx.virtuals.check_and_deactivate_devices()
 
     def keep_dark(self) -> None:
         """Keep the lights that are in use now black until end_dark, whenever
@@ -1964,7 +2002,11 @@ class DeviceManager(RegistryLoader[Device]):
 
     def is_kept_dark(self, device: Device) -> bool:
         """Whether it stays on for black frames, although nothing uses it."""
-        return device.id in self._kept_dark or device.id in self._turned_off
+        return (
+            device.id in self._kept_dark
+            or device.id in self._turned_off
+            or device.id in self._getting_black
+        )
 
     def _forget_dark(self) -> None:
         self._kept_dark = []
@@ -2030,6 +2072,7 @@ class DeviceManager(RegistryLoader[Device]):
         assert_loop_thread(self._ledfx.loop)
         self._kept_dark = []
         self._turned_off.clear()
+        self._getting_black.clear()
         self._black_frames.stop()
         for device in self.values():
             device.deactivate()

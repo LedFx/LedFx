@@ -145,7 +145,8 @@ wins over it:
 - Every light that LedFx lights is sent black in place of its frames
   (`Device.show_black`), and black again every quarter of a second in case nothing is
   drawn. So is one that it comes to light meanwhile. A light that LedFx doesn't use
-  stays as it is: it may be somebody's lamp.
+  stays as it is: it may be somebody's lamp. One that may still show the last picture
+  that LedFx sent (`Device.may_show_the_last_frame`) is opened for one black frame.
 - Effects, playlists, triggers and the previews go on. Nothing that starts turns the
   lights on; only a test pattern shows.
 - Lights that the silence let go of go black too, and are let go again afterwards if
