@@ -5,7 +5,14 @@ Everything stays on loopback: the network that LedFx finds is 127.0.0.1's."""
 import asyncio
 import copy
 import errno
-from collections.abc import AsyncIterator, Awaitable, Callable, Coroutine, Iterator
+from collections.abc import (
+    AsyncGenerator,
+    AsyncIterator,
+    Awaitable,
+    Callable,
+    Coroutine,
+    Iterator,
+)
 from contextlib import asynccontextmanager
 from ipaddress import IPv4Address, IPv4Interface
 from itertools import groupby
@@ -227,7 +234,7 @@ async def silence(core: MagicMock, seconds: float) -> None:
 
 
 @asynccontextmanager
-async def meanwhile(sound: Coroutine[None, None, None]) -> AsyncIterator[None]:
+async def meanwhile(sound: Coroutine[None, None, None]) -> AsyncGenerator[None, None]:
     """It must last longer than the test needs on a slow machine, and ends with it."""
     playing = asyncio.create_task(sound)
     try:

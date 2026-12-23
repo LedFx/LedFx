@@ -7,7 +7,7 @@ import threading
 import time
 import timeit
 from collections import deque
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Generator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from functools import cache, cached_property, lru_cache, partial
@@ -128,7 +128,7 @@ _LOGGER = logging.getLogger(__name__)
 
 
 @contextmanager
-def _logged_at_debug(*levels: int) -> Iterator[None]:
+def _logged_at_debug(*levels: int) -> Generator[None, None, None]:
     """Lower what this thread logs here at these levels to debug, for work that
     says the same each time."""
     thread = threading.get_ident()
@@ -366,7 +366,8 @@ class AudioInputSource:
     _last_active = None
     # Track device by name, not index (indices can change)
     _last_device_name = None
-    _last_input: AudioInput | None = None  # the same one, as it was listed
+    # the same one, as it was listed
+    _last_input: ClassVar[AudioInput | None] = None
     # Why the source hears nothing, for people, or None.
     _problem: Told | None = None
     # Why LedFx can't read what the open stream gets, for people, or None.
