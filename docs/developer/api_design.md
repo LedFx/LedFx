@@ -1,7 +1,8 @@
 # How API v2 is designed
 
 The rules for paths, methods and answers under `/api/v2`. They hold for every new or changed
-route. A path can't change once LedFx 3.0.0 is out, so read this before you name one.
+route. A path can't change once LedFx 3.0.0 is out, so read this before you name one. Some of
+today's routes don't follow the rules yet, those of drafts among them; they change before 3.0.0.
 What the routes do is in [the API v2 reference](../api_v2.md).
 
 ## In short
@@ -66,14 +67,15 @@ LedFx is a player, so it has more actions than a shop has. Bending each into a n
 ## Work that takes long
 
 A request that waits for the network or for a person answers `202` with a job. The client reads
-`GET /jobs/{job_id}`, hears its changes on the websocket, and can cancel it. Such a request may be
-named after its activity: `POST /discovery/wled`, `POST /pairing`.
+`GET /jobs/{job_id}` and hears its changes on the websocket. It can cancel the job if
+`can_cancel` is true. Such a request may be named after its activity: `POST /discovery/wled`,
+`POST /pairing`.
 
 ## Before something is deleted
 
 | Path | Answers | When |
 |---|---|---|
-| `GET …/usage` | What uses the item | Others share it. While it is used `DELETE` is a 409. Only a picture can be deleted all the same |
+| `GET …/usage` | What uses the item | Others share it. While something uses it `DELETE` is a 409. Two exceptions: a picture goes all the same, and a saved effect's own presets go with it |
 | `GET …/removal` | What goes with the item, and what changes | `DELETE` takes those along |
 
 A kind of thing has one of the two.
