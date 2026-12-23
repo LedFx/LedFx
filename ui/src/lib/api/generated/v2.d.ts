@@ -398,9 +398,6 @@ export interface paths {
          *     that is a 409 of the type needs-pairing, whose detail says what to do before
          *     trying again.
          *
-         *     A Govee doesn't tell how many segments it has, nor an Art-Net node how many
-         *     pixels, so without its pixel_count the answer is a 422, not a device with one.
-         *
          *     A device behind a bridge or a server needs its hub_id, and has no address of
          *     its own: add in GET /hubs/{hub_id}/behind is the body to send. A Hue bridge
          *     has to be paired with LedFx first, see POST /pairing.
@@ -3006,7 +3003,7 @@ export interface components {
              *     ]
              */
             extensions: string[];
-            /** Max Size Bytes */
+            /** Max size bytes */
             max_size_bytes: number;
         };
         /**
@@ -3044,9 +3041,9 @@ export interface components {
          *     "toggle".
          */
         ApplyConfig: {
-            /** Background Brightness */
+            /** Background brightness */
             background_brightness?: number | null;
-            /** Background Color */
+            /** Background color */
             background_color?: string | null;
             /** Brightness */
             brightness?: number | null;
@@ -3056,7 +3053,7 @@ export interface components {
             gradient?: string | null;
             /** Mirror */
             mirror?: boolean | null;
-            /** Virtual Ids */
+            /** Lights */
             virtual_ids?: string[] | null;
         };
         /**
@@ -3077,7 +3074,7 @@ export interface components {
          * @description The cover of the track.
          */
         Artwork: {
-            /** Content Type */
+            /** Content type */
             content_type: string | null;
             gradients: components["schemas"]["ArtworkGradients"] | null;
             /**
@@ -3102,17 +3099,17 @@ export interface components {
          */
         ArtworkGradients: {
             /**
-             * Led Max
+             * LED max
              * @default null
              */
             led_max?: string | null;
             /**
-             * Led Punchy
+             * LED punchy
              * @default null
              */
             led_punchy?: string | null;
             /**
-             * Led Safe
+             * LED safe
              * @default null
              */
             led_safe?: string | null;
@@ -3130,12 +3127,12 @@ export interface components {
              * @description Such as `PNG` or `GIF`.
              */
             format: string | null;
-            /** Frame Count */
+            /** Frame count */
             frame_count: number;
             /** Height */
             height: number | null;
             /**
-             * Modified At
+             * Modified at
              * Format: date-time
              */
             modified_at: string;
@@ -3146,7 +3143,7 @@ export interface components {
             name: string;
             /** Path */
             path: string;
-            /** Size Bytes */
+            /** Size bytes */
             size_bytes: number;
             /**
              * Source
@@ -3192,9 +3189,9 @@ export interface components {
         AudioDevice: {
             /** Available */
             available: boolean;
-            /** Host Api */
+            /** Host API */
             host_api: string | null;
-            /** Id */
+            /** ID */
             id: string;
             /**
              * Kind
@@ -3209,9 +3206,9 @@ export interface components {
          * @description The audio inputs, and what LedFx hears.
          */
         AudioDevices: {
-            /** Active Id */
+            /** Active */
             active_id: string | null;
-            /** Chosen Id */
+            /** Chosen */
             chosen_id: string | null;
             /** Inputs */
             inputs: components["schemas"]["AudioDevice"][];
@@ -3250,7 +3247,7 @@ export interface components {
             /** @description The settings, as JSON Schema (draft 2020-12). */
             schema: components["schemas"]["ObjectSchema"];
             /**
-             * Secret Parts
+             * Secret parts
              * @description Settings with an address that may have a secret in it. v2 answers leave out a login, a query and a fragment, and name in secrets_set the settings that have one. Sent back as shown, they keep it.
              */
             secret_parts: string[];
@@ -3274,7 +3271,7 @@ export interface components {
              */
             audio_device_id?: string | null;
             /**
-             * Audio Device Name
+             * Audio device name
              * @default
              */
             readonly audio_device_name?: string;
@@ -3304,7 +3301,7 @@ export interface components {
              */
             readonly fft_size?: number;
             /**
-             * Mic Rate
+             * Mic rate
              * @default 44100
              */
             readonly mic_rate?: number;
@@ -3322,7 +3319,7 @@ export interface components {
              */
             onset_low_latency?: "auto" | "on" | "off";
             /**
-             * Onset Method
+             * Onset method
              * @description Method used to detect onsets. superflux reports onsets sooner than hfc but misses more of them in full mixes; for faster onsets on most music, use hfc (with onset_low_latency on or auto).
              * @default hfc
              * @enum {string}
@@ -3336,7 +3333,7 @@ export interface components {
              */
             pitch_method?: "yinfft" | "yin" | "yinfast" | "pyinfft";
             /**
-             * Pitch Tolerance
+             * Pitch tolerance
              * @description Pitch detection tolerance. Has no effect with pyinfft.
              * @default 0.8
              */
@@ -3362,7 +3359,7 @@ export interface components {
              */
             tempo_method?: string;
             /**
-             * Tempo Range
+             * Tempo range
              * @description So that the beat is found at the right speed, not at double or half of it.
              * @default auto
              * @enum {string}
@@ -3372,7 +3369,7 @@ export interface components {
         /** AudioSettingsUpdate */
         AudioSettingsUpdate: {
             /**
-             * Audio Device Id
+             * Audio device
              * @description Where LedFx hears the music. Without one, it takes the computer's default input.
              */
             audio_device_id: string | null;
@@ -3409,7 +3406,7 @@ export interface components {
              */
             onset_low_latency?: "auto" | "on" | "off";
             /**
-             * Onset Method
+             * Onset method
              * @description Method used to detect onsets. superflux reports onsets sooner than hfc but misses more of them in full mixes; for faster onsets on most music, use hfc (with onset_low_latency on or auto).
              * @default hfc
              * @enum {string}
@@ -3423,7 +3420,7 @@ export interface components {
              */
             pitch_method?: "yinfft" | "yin" | "yinfast" | "pyinfft";
             /**
-             * Pitch Tolerance
+             * Pitch tolerance
              * @description Pitch detection tolerance. Has no effect with pyinfft.
              * @default 0.8
              */
@@ -3443,7 +3440,7 @@ export interface components {
              */
             tempo_method?: string;
             /**
-             * Tempo Range
+             * Tempo range
              * @description So that the beat is found at the right speed, not at double or half of it.
              * @default auto
              * @enum {string}
@@ -3453,7 +3450,7 @@ export interface components {
         /** AudioSettingsUpdate */
         AudioSettingsUpdatePartial: {
             /**
-             * Audio Device Id
+             * Audio device
              * @description Where LedFx hears the music. Without one, it takes the computer's default input.
              */
             audio_device_id?: string | null;
@@ -3485,7 +3482,7 @@ export interface components {
              */
             onset_low_latency?: "auto" | "on" | "off";
             /**
-             * Onset Method
+             * Onset method
              * @description Method used to detect onsets. superflux reports onsets sooner than hfc but misses more of them in full mixes; for faster onsets on most music, use hfc (with onset_low_latency on or auto).
              * @enum {string}
              */
@@ -3497,7 +3494,7 @@ export interface components {
              */
             pitch_method?: "yinfft" | "yin" | "yinfast" | "pyinfft";
             /**
-             * Pitch Tolerance
+             * Pitch tolerance
              * @description Pitch detection tolerance. Has no effect with pyinfft.
              */
             pitch_tolerance?: number;
@@ -3514,7 +3511,7 @@ export interface components {
              */
             tempo_method?: string;
             /**
-             * Tempo Range
+             * Tempo range
              * @description So that the beat is found at the right speed, not at double or half of it.
              * @enum {string}
              */
@@ -3528,12 +3525,12 @@ export interface components {
             /** @description What to send to POST /devices to have a device for it. Null while it can't be added */
             add: components["schemas"]["DeviceToAdd"] | null;
             /**
-             * Cannot Add
+             * Cannot add
              * @description Why it can't be added, for people to read. Null when it can
              */
             cannot_add: string | null;
             /**
-             * Device Id
+             * Device
              * @description The device that LedFx has for it, or null
              */
             device_id: string | null;
@@ -3543,19 +3540,19 @@ export interface components {
              */
             key: string;
             /**
-             * Led Count
+             * LED count
              * @description The LEDs that LedFx can give a colour of their own: a gradient light in an entertainment area has several
              */
             led_count: number;
             /**
-             * Light Count
+             * Light count
              * @description The lights in an entertainment area. Null for a device of an OpenRGB server
              */
             light_count: number | null;
             /** Name */
             name: string;
             /**
-             * Used By Another App
+             * Used by another app
              * @description Whether another app streams to it now, which keeps LedFx out. Null when that can't be told: for an OpenRGB server
              */
             used_by_another_app: boolean | null;
@@ -3581,28 +3578,28 @@ export interface components {
             /** Animated */
             animated: boolean;
             /**
-             * Cached At
+             * Cached at
              * Format: date-time
              */
             cached_at: string;
-            /** Content Type */
+            /** Content type */
             content_type: string;
             /** Format */
             format: string | null;
-            /** Frame Count */
+            /** Frame count */
             frame_count: number;
             /** Height */
             height: number | null;
             /**
-             * Last Used At
+             * Last used at
              * Format: date-time
              */
             last_used_at: string;
-            /** Size Bytes */
+            /** Size bytes */
             size_bytes: number;
-            /** Url */
+            /** URL */
             url: string;
-            /** Use Count */
+            /** Use count */
             use_count: number;
             /** Width */
             width: number | null;
@@ -3613,7 +3610,7 @@ export interface components {
          *     duration_s seconds, or off.
          */
         Calibration: {
-            /** Duration S */
+            /** Duration (seconds) */
             duration_s?: number;
             /** Enabled */
             enabled: boolean;
@@ -3640,12 +3637,12 @@ export interface components {
              */
             definition: components["schemas"]["EffectDescription-Output"];
             /**
-             * Id
+             * ID
              * @description Its effect type, for lights, scenes and presets
              */
             id: string;
             /**
-             * Missing Pictures
+             * Missing pictures
              * @description The pictures in the definition that LedFx doesn't have now, such as one that was deleted. Lights show nothing in their place. One that is uploaded shows when the effect is set, or the draft sent, again
              */
             missing_pictures: string[];
@@ -3674,7 +3671,7 @@ export interface components {
                 [key: string]: string;
             };
             /**
-             * User Presets
+             * User presets
              * @description By effect type.
              */
             user_presets: {
@@ -3696,7 +3693,7 @@ export interface components {
          * @description POST /virtuals/clear-effects: blank these virtuals (default: all).
          */
         ClearEffects: {
-            /** Virtual Ids */
+            /** Lights */
             virtual_ids?: string[] | null;
         };
         /**
@@ -3710,7 +3707,7 @@ export interface components {
              */
             builtin: boolean;
             /**
-             * Id
+             * ID
              * @description What the settings of an effect refer to.
              */
             id: string;
@@ -3761,7 +3758,7 @@ export interface components {
             /** Active */
             active: boolean;
             channels: components["schemas"]["ColorChannels"];
-            /** Id */
+            /** ID */
             id: string;
             /** Name */
             name: string | null;
@@ -3772,9 +3769,9 @@ export interface components {
             type: "color";
             /** Universe */
             universe: number;
-            /** Venue Id */
+            /** Pads */
             venue_id: string | null;
-            /** Virtual Id */
+            /** Light */
             virtual_id: string | null;
         };
         /**
@@ -3795,9 +3792,9 @@ export interface components {
             type: "color";
             /** Universe */
             universe?: number;
-            /** Venue Id */
+            /** Pads */
             venue_id?: string | null;
-            /** Virtual Id */
+            /** Light */
             virtual_id?: string | null;
         };
         /**
@@ -3823,28 +3820,28 @@ export interface components {
         /** Config */
         Config: {
             /**
-             * Allow Null Origin
+             * Allow null origin
              * @description Accept browser requests whose Origin is "null"
              */
             allow_null_origin?: boolean;
             /**
-             * Allowed Hosts
+             * Allowed hosts
              * @description Extra host names (e.g. "ledfx.example.com") that browsers may use to reach LedFx. "*" allows every name
              */
             allowed_hosts?: string[];
             /**
-             * Allowed Origins
+             * Allowed origins
              * @description Extra web origins (e.g. "https://ledfx.example.com") allowed to use the API from a browser. "*" allows every origin
              */
             allowed_origins?: string[];
             audio?: components["schemas"]["AudioSettings"];
             /**
-             * Check For Updates
+             * Check for updates
              * @description Ask GitHub for the newest release of LedFx when it starts and when a client looks for updates
              */
             check_for_updates?: boolean;
             /**
-             * Crash Reports
+             * Crash reports
              * @description Send a report to LedFx's developers, at sentry.io, when something goes wrong in LedFx. A report holds the version of LedFx and Python, the kind of system, the kind of error, where in the code it happened, and which steps in the code came before it. Messages are left out, as they can hold names of devices, addresses, files and settings. Until you choose, LedFx sends nothing
              */
             crash_reports?: boolean | null;
@@ -3891,7 +3888,7 @@ export interface components {
              * @description How long LedFx waits for LIFX lights to answer.
              */
             lifx_discovery_timeout?: number;
-            /** Melbank Collection */
+            /** Melbank collection */
             melbank_collection?: components["schemas"]["MelbankEntry"][];
             melbanks?: components["schemas"]["MelbanksSettings"];
             /**
@@ -3905,7 +3902,7 @@ export interface components {
              */
             port?: number;
             /**
-             * HTTPS Port
+             * HTTPS port
              * @description LedFx is reached here over HTTPS as well, if it has a certificate.
              */
             port_s?: number;
@@ -3955,12 +3952,12 @@ export interface components {
          */
         ConfigImported: {
             /**
-             * Secrets To Enter
+             * Secrets to enter
              * @description Secrets the file left out and LedFx no longer has
              */
             secrets_to_enter: components["schemas"]["LeftOutSecrets"][];
             /**
-             * Settings Kept
+             * Settings kept
              * @description The settings that decide who may reach LedFx, where the file differs from what LedFx has: it kept its own
              */
             settings_kept: ("host" | "allowed_origins" | "allowed_hosts" | "allow_null_origin")[];
@@ -4006,30 +4003,30 @@ export interface components {
          */
         ConfigUpdate: {
             /**
-             * Allow Null Origin
+             * Allow null origin
              * @description Accept browser requests whose Origin is "null"
              * @default false
              */
             allow_null_origin?: boolean;
             /**
-             * Allowed Hosts
+             * Allowed hosts
              * @description Extra host names (e.g. "ledfx.example.com") that browsers may use to reach LedFx. "*" allows every name
              */
             allowed_hosts: string[];
             /**
-             * Allowed Origins
+             * Allowed origins
              * @description Extra web origins (e.g. "https://ledfx.example.com") allowed to use the API from a browser. "*" allows every origin
              */
             allowed_origins: string[];
             audio: components["schemas"]["AudioSettingsUpdate"];
             /**
-             * Check For Updates
+             * Check for updates
              * @description Ask GitHub for the newest release of LedFx when it starts and when a client looks for updates
              * @default true
              */
             check_for_updates?: boolean;
             /**
-             * Crash Reports
+             * Crash reports
              * @description Send a report to LedFx's developers, at sentry.io, when something goes wrong in LedFx. A report holds the version of LedFx and Python, the kind of system, the kind of error, where in the code it happened, and which steps in the code came before it. Messages are left out, as they can hold names of devices, addresses, files and settings. Until you choose, LedFx sends nothing
              * @default null
              */
@@ -4088,7 +4085,7 @@ export interface components {
              * @default 30
              */
             lifx_discovery_timeout?: number;
-            /** Melbank Collection */
+            /** Melbank collection */
             melbank_collection: components["schemas"]["MelbankEntryUpdate"][];
             melbanks: components["schemas"]["MelbanksSettingsUpdate"];
             /**
@@ -4104,7 +4101,7 @@ export interface components {
              */
             port?: number;
             /**
-             * HTTPS Port
+             * HTTPS port
              * @description LedFx is reached here over HTTPS as well, if it has a certificate.
              * @default 8443
              */
@@ -4153,28 +4150,28 @@ export interface components {
          */
         ConfigUpdatePartial: {
             /**
-             * Allow Null Origin
+             * Allow null origin
              * @description Accept browser requests whose Origin is "null"
              */
             allow_null_origin?: boolean;
             /**
-             * Allowed Hosts
+             * Allowed hosts
              * @description Extra host names (e.g. "ledfx.example.com") that browsers may use to reach LedFx. "*" allows every name
              */
             allowed_hosts?: string[];
             /**
-             * Allowed Origins
+             * Allowed origins
              * @description Extra web origins (e.g. "https://ledfx.example.com") allowed to use the API from a browser. "*" allows every origin
              */
             allowed_origins?: string[];
             audio?: components["schemas"]["AudioSettingsUpdatePartial"];
             /**
-             * Check For Updates
+             * Check for updates
              * @description Ask GitHub for the newest release of LedFx when it starts and when a client looks for updates
              */
             check_for_updates?: boolean;
             /**
-             * Crash Reports
+             * Crash reports
              * @description Send a report to LedFx's developers, at sentry.io, when something goes wrong in LedFx. A report holds the version of LedFx and Python, the kind of system, the kind of error, where in the code it happened, and which steps in the code came before it. Messages are left out, as they can hold names of devices, addresses, files and settings. Until you choose, LedFx sends nothing
              */
             crash_reports?: boolean | null;
@@ -4221,7 +4218,7 @@ export interface components {
              * @description How long LedFx waits for LIFX lights to answer.
              */
             lifx_discovery_timeout?: number;
-            /** Melbank Collection */
+            /** Melbank collection */
             melbank_collection?: components["schemas"]["MelbankEntryUpdate"][];
             melbanks?: components["schemas"]["MelbanksSettingsUpdatePartial"];
             /**
@@ -4235,7 +4232,7 @@ export interface components {
              */
             port?: number;
             /**
-             * HTTPS Port
+             * HTTPS port
              * @description LedFx is reached here over HTTPS as well, if it has a certificate.
              */
             port_s?: number;
@@ -4278,7 +4275,7 @@ export interface components {
         ConfigUpdated: {
             config: components["schemas"]["Config"];
             /**
-             * Restart Required
+             * Restart required
              * @description Whether a setting, changed now or before, waits for a restart of LedFx to take effect
              */
             restart_required: boolean;
@@ -4288,13 +4285,13 @@ export interface components {
          * @description A client with an open websocket. It names itself, so its name can be null.
          */
         ConnectedClient: {
-            /** Connected At */
+            /** Connected at */
             connected_at: string | null;
-            /** Device Id */
+            /** Device */
             device_id: string | null;
-            /** Id */
+            /** ID */
             id: string;
-            /** Ip */
+            /** IP */
             ip: string | null;
             /** Name */
             name: string | null;
@@ -4318,9 +4315,9 @@ export interface components {
          * @description What copying an effect did not manage; the other targets run it.
          */
         CopyEffectResult: {
-            /** Not Set */
+            /** Not set */
             not_set: components["schemas"]["VirtualNotSet"][];
-            /** Switched Off */
+            /** Switched off */
             switched_off: components["schemas"]["SwitchedOff"][];
         };
         /**
@@ -4369,7 +4366,7 @@ export interface components {
          */
         DeviceBase: {
             /**
-             * Active Virtual Ids
+             * Active lights
              * @description The active virtuals on the device
              */
             active_virtual_ids: string[];
@@ -4390,11 +4387,11 @@ export interface components {
              */
             columns: number | null;
             /**
-             * Hub Id
+             * Hub
              * @description The bridge or server that it is behind, which has its address. Null for one that LedFx reaches by itself
              */
             hub_id: string | null;
-            /** Id */
+            /** ID */
             id: string;
             /** Name */
             name: string;
@@ -4404,12 +4401,12 @@ export interface components {
              */
             online: boolean;
             /**
-             * Own Virtual Id
+             * Own light
              * @description The id of the virtual that LedFx made for the whole device
              */
             own_virtual_id: string | null;
             /**
-             * Pixel Count
+             * Pixel count
              * @description Null while LedFx has yet to read it from the device
              */
             pixel_count: number | null;
@@ -4419,14 +4416,14 @@ export interface components {
              */
             rows: number | null;
             /**
-             * Secrets Set
+             * Secrets set
              * @description The names of the secret settings that have a value. config never has a secret: to change one, send it; to clear it, send null.
              */
             secrets_set: string[];
             /** @description Why the device is offline, and since when. Null exactly when online is true. With the code hub, trouble in GET /hubs/{hub_id} says why. It may be old: a device keeps its last trouble while nothing uses it, and since shows how old it is. */
             trouble: components["schemas"]["Trouble"] | null;
             /**
-             * Virtual Ids
+             * Lights
              * @description The virtuals with pixels on the device
              */
             virtual_ids: string[];
@@ -4434,7 +4431,7 @@ export interface components {
         /** DeviceConfigView_adalight */
         DeviceConfigView_adalight: {
             /**
-             * Baudrate
+             * Baud rate
              * @description baudrate
              * @default 500000
              */
@@ -4446,20 +4443,20 @@ export interface components {
              */
             center_offset?: number;
             /**
-             * Color Order
+             * Color order
              * @description Color order
              * @default RGB
              * @enum {string}
              */
             color_order?: "RGB" | "RBG" | "GRB" | "BRG" | "GBR" | "BGR";
             /**
-             * Com Port
+             * COM port
              * @description COM port for Adalight compatible device
              * @default
              */
             com_port?: string;
             /**
-             * Icon Name
+             * Icon name
              * @description https://material-ui.com/components/material-icons/
              * @default mdi:led-strip
              */
@@ -4537,25 +4534,25 @@ export interface components {
              */
             center_offset?: number;
             /**
-             * Dmx Start Address
+             * DMX start address
              * @description The start address within the universe
              * @default 1
              */
             dmx_start_address?: number;
             /**
-             * Even Packet Size
+             * Even packet size
              * @description Whether to use even packet size
              * @default true
              */
             even_packet_size?: boolean;
             /**
-             * Icon Name
+             * Icon name
              * @description https://material-ui.com/components/material-icons/
              * @default mdi:led-strip
              */
             icon_name?: string;
             /**
-             * Ip Address
+             * IP address
              * @description Hostname or IP address of the device
              */
             ip_address: string;
@@ -4565,7 +4562,7 @@ export interface components {
              */
             name: string;
             /**
-             * Packet Size
+             * Packet size
              * @description Size of each DMX universe
              * @default 510
              */
@@ -4577,7 +4574,7 @@ export interface components {
              */
             pixel_count?: number;
             /**
-             * Pixels Per Device
+             * Pixels per device
              * @description If several Art-Net devices share these pixels: how many each one takes. The pre and post amble are sent for each. 0: one device takes them all.
              * @default 0
              */
@@ -4589,13 +4586,13 @@ export interface components {
              */
             port?: number;
             /**
-             * Post Amble
+             * Post amble
              * @description Channel bytes to insert after the RGB data
              * @default
              */
             post_amble?: string;
             /**
-             * Pre Amble
+             * Pre amble
              * @description Channel bytes to insert before the RGB data
              * @default
              */
@@ -4653,7 +4650,7 @@ export interface components {
              */
             refresh_rate?: number;
             /**
-             * Rgb Order
+             * RGB order
              * @description RGB data order mode, supported for physical hardware that just doesn't play by the rules
              * @default RGB
              * @enum {string}
@@ -4666,7 +4663,7 @@ export interface components {
              */
             universe?: number;
             /**
-             * White Mode
+             * White mode
              * @description White channel handling mode, if RGB leave as None. Commonly written as RGBW or RGBA
              * @default None
              * @enum {string}
@@ -4682,19 +4679,19 @@ export interface components {
              */
             center_offset?: number;
             /**
-             * Destination Id
+             * Destination
              * @description DDP destination ID (1=default, 2-249=custom, 250=config, 251=status, 254=DMX, 255=all)
              * @default 1
              */
             destination_id?: number;
             /**
-             * Icon Name
+             * Icon name
              * @description https://material-ui.com/components/material-icons/
              * @default mdi:led-strip
              */
             icon_name?: string;
             /**
-             * Ip Address
+             * IP address
              * @description Hostname or IP address of the device
              */
             ip_address: string;
@@ -4777,7 +4774,7 @@ export interface components {
              */
             center_offset?: number;
             /**
-             * Icon Name
+             * Icon name
              * @description https://material-ui.com/components/material-icons/
              * @default mdi:led-strip
              */
@@ -4855,19 +4852,19 @@ export interface components {
              */
             center_offset?: number;
             /**
-             * Channel Offset
+             * Channel offset
              * @description Channel offset within the DMX universe
              * @default 0
              */
             channel_offset?: number;
             /**
-             * Icon Name
+             * Icon name
              * @description https://material-ui.com/components/material-icons/
              * @default mdi:led-strip
              */
             icon_name?: string;
             /**
-             * Ip Address
+             * IP address
              * @description Hostname or IP address of the device (unicast only)
              * @default null
              */
@@ -4878,7 +4875,7 @@ export interface components {
              */
             name: string;
             /**
-             * Packet Priority
+             * Packet priority
              * @description Priority given to the sACN packets for this device
              * @default 100
              */
@@ -4955,7 +4952,7 @@ export interface components {
              */
             universe?: number;
             /**
-             * Universe Size
+             * Universe size
              * @description Size of each DMX universe
              * @default 510
              */
@@ -4970,19 +4967,19 @@ export interface components {
              */
             center_offset?: number;
             /**
-             * Icon Name
+             * Icon name
              * @description https://material-ui.com/components/material-icons/
              * @default mdi:led-strip
              */
             icon_name?: string;
             /**
-             * Ignore Status
+             * Ignore status
              * @description Bypass check for device status check response on port 4003
              * @default false
              */
             ignore_status?: boolean;
             /**
-             * Ip Address
+             * IP address
              * @description Hostname or IP address of the device
              */
             ip_address: string;
@@ -5050,7 +5047,7 @@ export interface components {
              */
             refresh_rate?: number;
             /**
-             * Stretch To Fit
+             * Stretch to fit
              * @description Some archane setting to make the pixel pattern stretch to fit the device
              * @default false
              */
@@ -5065,12 +5062,12 @@ export interface components {
              */
             center_offset?: number;
             /**
-             * Group Name
+             * Group name
              * @description Entertainment zone group name
              */
             group_name: string;
             /**
-             * Icon Name
+             * Icon name
              * @description https://material-ui.com/components/material-icons/
              * @default mdi:led-strip
              */
@@ -5081,7 +5078,7 @@ export interface components {
              */
             name: string;
             /**
-             * Pixel Order
+             * Pixel order
              * @description Order of the zone's lights as pixels. 'position' sorts them left to right by the positions set in the Hue app (ties are broken by depth, then height). 'channel' follows the order the lights were added to the Entertainment area
              * @default position
              * @enum {string}
@@ -5140,7 +5137,7 @@ export interface components {
              */
             refresh_rate?: number;
             /**
-             * Udp Port
+             * UDP port
              * @description port
              * @default 2100
              */
@@ -5149,7 +5146,7 @@ export interface components {
         /** DeviceConfigView_launchpad */
         DeviceConfigView_launchpad: {
             /**
-             * Alpha Options
+             * Alpha options
              * @description Dark and dangerous features of the damned
              * @default false
              */
@@ -5173,7 +5170,7 @@ export interface components {
              */
             diag?: boolean;
             /**
-             * Icon Name
+             * Icon name
              * @description Icon for the device*
              * @default launchpad
              */
@@ -5257,33 +5254,33 @@ export interface components {
              */
             center_offset?: number;
             /**
-             * Icon Name
+             * Icon name
              * @description https://material-ui.com/components/material-icons/
              * @default mdi:led-strip
              */
             icon_name?: string;
             /**
-             * Ip Address
+             * IP address
              * @description Hostname or IP address of the device
              */
             ip_address: string;
             /**
-             * Lifx Class
+             * LIFX class
              * @description lifx-async device class (detected)
              */
             readonly lifx_class?: string | null;
             /**
-             * Lifx Type
+             * LIFX type
              * @description Light, strip, matrix or mirror (detected)
              */
             readonly lifx_type?: string | null;
             /**
-             * Matrix Height
+             * Matrix height
              * @description Matrix height (detected)
              */
             readonly matrix_height?: number | null;
             /**
-             * Matrix Width
+             * Matrix width
              * @description Matrix width (detected)
              */
             readonly matrix_width?: number | null;
@@ -5365,13 +5362,13 @@ export interface components {
              */
             center_offset?: number;
             /**
-             * Icon Name
+             * Icon name
              * @description https://material-ui.com/components/material-icons/
              * @default mdi:led-strip
              */
             icon_name?: string;
             /**
-             * Ip Address
+             * IP address
              * @description Hostname or IP address of the device
              */
             ip_address: string;
@@ -5446,7 +5443,7 @@ export interface components {
              */
             sync_mode?: "TCP" | "UDP";
             /**
-             * Udp Port
+             * UDP port
              * @description port
              * @default 60222
              */
@@ -5467,13 +5464,13 @@ export interface components {
              */
             channel?: number;
             /**
-             * Icon Name
+             * Icon name
              * @description https://material-ui.com/components/material-icons/
              * @default mdi:led-strip
              */
             icon_name?: string;
             /**
-             * Ip Address
+             * IP address
              * @description Hostname or IP address of the device
              */
             ip_address: string;
@@ -5556,7 +5553,7 @@ export interface components {
              */
             create_segments?: boolean;
             /**
-             * Icon Name
+             * Icon name
              * @description https://material-ui.com/components/material-icons/
              * @default mdi:led-strip
              */
@@ -5640,13 +5637,13 @@ export interface components {
              */
             center_offset?: number;
             /**
-             * Icon Name
+             * Icon name
              * @description https://material-ui.com/components/material-icons/
              * @default mdi:led-strip
              */
             icon_name?: string;
             /**
-             * Ip Address
+             * IP address
              * @description Hostname or IP address of the device
              */
             ip_address: string;
@@ -5726,14 +5723,14 @@ export interface components {
              */
             refresh_rate?: number;
             /**
-             * Send Type
+             * Send type
              * @description One_Argument -> <addr> [R, G, B]; Three_Arguments -> <addr> R G B; Three_Addresses -> <addr> R, <addr+1> G, <addr+2> B; All_To_One -> <addr> [[R, G, B], [R, G, B], [R, G, B]]
              * @default One_Argument
              * @enum {string}
              */
             send_type?: "One_Argument" | "Three_Arguments" | "Three_Addresses" | "All_To_One";
             /**
-             * Starting Addr
+             * Starting address
              * @description Starting address/id of the OSC device
              * @default 0
              */
@@ -5748,21 +5745,21 @@ export interface components {
              */
             center_offset?: number;
             /**
-             * Color Order
+             * Color order
              * @description RGB data order mode, supported for physical hardware that just doesn't play by the rules
              * @default RGB
              * @enum {string}
              */
             color_order?: "RGB" | "RBG" | "GRB" | "GBR" | "BRG" | "BGR";
             /**
-             * Gpio Pin
+             * GPIO pin
              * @description Raspberry Pi GPIO pin your LEDs are connected to
              * @default 10
              * @enum {integer}
              */
             gpio_pin?: 10 | 12 | 13 | 18 | 21;
             /**
-             * Icon Name
+             * Icon name
              * @description https://material-ui.com/components/material-icons/
              * @default mdi:led-strip
              */
@@ -5831,7 +5828,7 @@ export interface components {
              */
             refresh_rate?: number;
             /**
-             * White Mode
+             * White mode
              * @description White channel handling mode, if RGB leave as None. Commonly written as RGBW or RGBA
              * @default None
              * @enum {string}
@@ -5847,14 +5844,14 @@ export interface components {
              */
             center_offset?: number;
             /**
-             * Color Order
+             * Color order
              * @description Order the strip takes its colors in, GRB for most strips. White always comes last
              * @default GRB
              * @enum {string}
              */
             color_order?: "RGB" | "RBG" | "GRB" | "GBR" | "BRG" | "BGR";
             /**
-             * Icon Name
+             * Icon name
              * @description https://material-ui.com/components/material-icons/
              * @default mdi:led-strip
              */
@@ -5923,14 +5920,14 @@ export interface components {
              */
             refresh_rate?: number;
             /**
-             * Spi Bus
+             * SPI bus
              * @description SPI bus the LEDs are connected to: bus 0 is GPIO 10 (pin 19), bus 1 is GPIO 20 (pin 38) and needs extra setup
              * @default 0
              * @enum {integer}
              */
             spi_bus?: 0 | 1;
             /**
-             * White Mode
+             * White mode
              * @description None for an RGB strip (WS2812B). For an RGBW strip (SK6812), how its white LED is used: Zero leaves it off, Brighter adds it to the colors, Accurate replaces the white in them
              * @default None
              * @enum {string}
@@ -5946,13 +5943,13 @@ export interface components {
              */
             center_offset?: number;
             /**
-             * Icon Name
+             * Icon name
              * @description https://material-ui.com/components/material-icons/
              * @default mdi:led-strip
              */
             icon_name?: string;
             /**
-             * Ip Address
+             * IP address
              * @description Hostname or IP address of the device
              */
             ip_address: string;
@@ -5962,7 +5959,7 @@ export interface components {
              */
             name: string;
             /**
-             * Panel Count
+             * Panel count
              * @description Number of 8x8 Twinkly Squares panels
              * @default 1
              */
@@ -6029,18 +6026,18 @@ export interface components {
              */
             center_offset?: number;
             /**
-             * Icon Name
+             * Icon name
              * @description https://material-ui.com/components/material-icons/
              * @default mdi:led-strip
              */
             icon_name?: string;
             /**
-             * Ip Address
+             * IP address
              * @description Hostname or IP address of the device
              */
             ip_address: string;
             /**
-             * Minimise Traffic
+             * Minimise traffic
              * @description Won't send updates if nothing has changed on the LED device
              * @default true
              */
@@ -6121,7 +6118,7 @@ export interface components {
              */
             timeout?: number;
             /**
-             * Udp Packet Type
+             * UDP packet type
              * @description RGB packet encoding
              * @default DRGB
              * @enum {string}
@@ -6143,13 +6140,13 @@ export interface components {
              */
             create_segments?: boolean;
             /**
-             * Icon Name
+             * Icon name
              * @description Icon for the device*
              * @default wled
              */
             icon_name?: string;
             /**
-             * Ip Address
+             * IP address
              * @description Hostname or IP address of the device
              */
             ip_address: string;
@@ -6233,13 +6230,13 @@ export interface components {
              */
             center_offset?: number;
             /**
-             * Icon Name
+             * Icon name
              * @description https://material-ui.com/components/material-icons/
              * @default mdi:led-strip
              */
             icon_name?: string;
             /**
-             * Ip Address
+             * IP address
              * @description Hostname or IP address of the device
              */
             ip_address: string;
@@ -6310,7 +6307,7 @@ export interface components {
         /** DeviceConfig_adalight_Partial */
         DeviceConfig_adalight_Partial: {
             /**
-             * Baudrate
+             * Baud rate
              * @description baudrate
              */
             baudrate?: number;
@@ -6320,18 +6317,18 @@ export interface components {
              */
             center_offset?: number;
             /**
-             * Color Order
+             * Color order
              * @description Color order
              * @enum {string}
              */
             color_order?: "RGB" | "RBG" | "GRB" | "BRG" | "GBR" | "BGR";
             /**
-             * Com Port
+             * COM port
              * @description COM port for Adalight compatible device
              */
             com_port?: string;
             /**
-             * Icon Name
+             * Icon name
              * @description https://material-ui.com/components/material-icons/
              */
             icon_name?: string;
@@ -6405,22 +6402,22 @@ export interface components {
              */
             center_offset?: number;
             /**
-             * Dmx Start Address
+             * DMX start address
              * @description The start address within the universe
              */
             dmx_start_address?: number;
             /**
-             * Even Packet Size
+             * Even packet size
              * @description Whether to use even packet size
              */
             even_packet_size?: boolean;
             /**
-             * Icon Name
+             * Icon name
              * @description https://material-ui.com/components/material-icons/
              */
             icon_name?: string;
             /**
-             * Ip Address
+             * IP address
              * @description Hostname or IP address of the device
              */
             ip_address?: string;
@@ -6430,7 +6427,7 @@ export interface components {
              */
             name?: string;
             /**
-             * Packet Size
+             * Packet size
              * @description Size of each DMX universe
              */
             packet_size?: number;
@@ -6440,7 +6437,7 @@ export interface components {
              */
             pixel_count?: number;
             /**
-             * Pixels Per Device
+             * Pixels per device
              * @description If several Art-Net devices share these pixels: how many each one takes. The pre and post amble are sent for each. 0: one device takes them all.
              */
             pixels_per_device?: number;
@@ -6450,12 +6447,12 @@ export interface components {
              */
             port?: number;
             /**
-             * Post Amble
+             * Post amble
              * @description Channel bytes to insert after the RGB data
              */
             post_amble?: string;
             /**
-             * Pre Amble
+             * Pre amble
              * @description Channel bytes to insert before the RGB data
              */
             pre_amble?: string;
@@ -6511,7 +6508,7 @@ export interface components {
              */
             refresh_rate?: number;
             /**
-             * Rgb Order
+             * RGB order
              * @description RGB data order mode, supported for physical hardware that just doesn't play by the rules
              * @enum {string}
              */
@@ -6522,7 +6519,7 @@ export interface components {
              */
             universe?: number;
             /**
-             * White Mode
+             * White mode
              * @description White channel handling mode, if RGB leave as None. Commonly written as RGBW or RGBA
              * @enum {string}
              */
@@ -6536,17 +6533,17 @@ export interface components {
              */
             center_offset?: number;
             /**
-             * Destination Id
+             * Destination
              * @description DDP destination ID (1=default, 2-249=custom, 250=config, 251=status, 254=DMX, 255=all)
              */
             destination_id?: number;
             /**
-             * Icon Name
+             * Icon name
              * @description https://material-ui.com/components/material-icons/
              */
             icon_name?: string;
             /**
-             * Ip Address
+             * IP address
              * @description Hostname or IP address of the device
              */
             ip_address?: string;
@@ -6625,7 +6622,7 @@ export interface components {
              */
             center_offset?: number;
             /**
-             * Icon Name
+             * Icon name
              * @description https://material-ui.com/components/material-icons/
              */
             icon_name?: string;
@@ -6699,17 +6696,17 @@ export interface components {
              */
             center_offset?: number;
             /**
-             * Channel Offset
+             * Channel offset
              * @description Channel offset within the DMX universe
              */
             channel_offset?: number;
             /**
-             * Icon Name
+             * Icon name
              * @description https://material-ui.com/components/material-icons/
              */
             icon_name?: string;
             /**
-             * Ip Address
+             * IP address
              * @description Hostname or IP address of the device (unicast only)
              */
             ip_address?: string | null;
@@ -6719,7 +6716,7 @@ export interface components {
              */
             name?: string;
             /**
-             * Packet Priority
+             * Packet priority
              * @description Priority given to the sACN packets for this device
              */
             packet_priority?: number;
@@ -6791,7 +6788,7 @@ export interface components {
              */
             universe?: number;
             /**
-             * Universe Size
+             * Universe size
              * @description Size of each DMX universe
              */
             universe_size?: number;
@@ -6804,17 +6801,17 @@ export interface components {
              */
             center_offset?: number;
             /**
-             * Icon Name
+             * Icon name
              * @description https://material-ui.com/components/material-icons/
              */
             icon_name?: string;
             /**
-             * Ignore Status
+             * Ignore status
              * @description Bypass check for device status check response on port 4003
              */
             ignore_status?: boolean;
             /**
-             * Ip Address
+             * IP address
              * @description Hostname or IP address of the device
              */
             ip_address?: string;
@@ -6880,7 +6877,7 @@ export interface components {
              */
             refresh_rate?: number;
             /**
-             * Stretch To Fit
+             * Stretch to fit
              * @description Some archane setting to make the pixel pattern stretch to fit the device
              */
             stretch_to_fit?: boolean;
@@ -6893,12 +6890,12 @@ export interface components {
              */
             center_offset?: number;
             /**
-             * Group Name
+             * Group name
              * @description Entertainment zone group name
              */
             group_name?: string;
             /**
-             * Icon Name
+             * Icon name
              * @description https://material-ui.com/components/material-icons/
              */
             icon_name?: string;
@@ -6908,7 +6905,7 @@ export interface components {
              */
             name?: string;
             /**
-             * Pixel Order
+             * Pixel order
              * @description Order of the zone's lights as pixels. 'position' sorts them left to right by the positions set in the Hue app (ties are broken by depth, then height). 'channel' follows the order the lights were added to the Entertainment area
              * @enum {string}
              */
@@ -6965,7 +6962,7 @@ export interface components {
              */
             refresh_rate?: number;
             /**
-             * Udp Port
+             * UDP port
              * @description port
              */
             udp_port?: number;
@@ -6973,7 +6970,7 @@ export interface components {
         /** DeviceConfig_launchpad_Partial */
         DeviceConfig_launchpad_Partial: {
             /**
-             * Alpha Options
+             * Alpha options
              * @description Dark and dangerous features of the damned
              */
             alpha_options?: boolean;
@@ -6993,7 +6990,7 @@ export interface components {
              */
             diag?: boolean;
             /**
-             * Icon Name
+             * Icon name
              * @description Icon for the device*
              */
             icon_name?: string;
@@ -7072,32 +7069,32 @@ export interface components {
              */
             center_offset?: number;
             /**
-             * Icon Name
+             * Icon name
              * @description https://material-ui.com/components/material-icons/
              */
             icon_name?: string;
             /**
-             * Ip Address
+             * IP address
              * @description Hostname or IP address of the device
              */
             ip_address?: string;
             /**
-             * Lifx Class
+             * LIFX class
              * @description lifx-async device class (detected)
              */
             readonly lifx_class?: string | null;
             /**
-             * Lifx Type
+             * LIFX type
              * @description Light, strip, matrix or mirror (detected)
              */
             readonly lifx_type?: string | null;
             /**
-             * Matrix Height
+             * Matrix height
              * @description Matrix height (detected)
              */
             readonly matrix_height?: number | null;
             /**
-             * Matrix Width
+             * Matrix width
              * @description Matrix width (detected)
              */
             readonly matrix_width?: number | null;
@@ -7171,7 +7168,7 @@ export interface components {
         /** DeviceConfig_nanoleaf_Partial */
         DeviceConfig_nanoleaf_Partial: {
             /**
-             * Auth Token
+             * Auth token
              * @description Auth token
              */
             auth_token?: string | null;
@@ -7181,12 +7178,12 @@ export interface components {
              */
             center_offset?: number;
             /**
-             * Icon Name
+             * Icon name
              * @description https://material-ui.com/components/material-icons/
              */
             icon_name?: string;
             /**
-             * Ip Address
+             * IP address
              * @description Hostname or IP address of the device
              */
             ip_address?: string;
@@ -7258,7 +7255,7 @@ export interface components {
              */
             sync_mode?: "TCP" | "UDP";
             /**
-             * Udp Port
+             * UDP port
              * @description port
              */
             udp_port?: number;
@@ -7276,12 +7273,12 @@ export interface components {
              */
             channel?: number;
             /**
-             * Icon Name
+             * Icon name
              * @description https://material-ui.com/components/material-icons/
              */
             icon_name?: string;
             /**
-             * Ip Address
+             * IP address
              * @description Hostname or IP address of the device
              */
             ip_address?: string;
@@ -7360,7 +7357,7 @@ export interface components {
              */
             create_segments?: boolean;
             /**
-             * Icon Name
+             * Icon name
              * @description https://material-ui.com/components/material-icons/
              */
             icon_name?: string;
@@ -7439,12 +7436,12 @@ export interface components {
              */
             center_offset?: number;
             /**
-             * Icon Name
+             * Icon name
              * @description https://material-ui.com/components/material-icons/
              */
             icon_name?: string;
             /**
-             * Ip Address
+             * IP address
              * @description Hostname or IP address of the device
              */
             ip_address?: string;
@@ -7520,13 +7517,13 @@ export interface components {
              */
             refresh_rate?: number;
             /**
-             * Send Type
+             * Send type
              * @description One_Argument -> <addr> [R, G, B]; Three_Arguments -> <addr> R G B; Three_Addresses -> <addr> R, <addr+1> G, <addr+2> B; All_To_One -> <addr> [[R, G, B], [R, G, B], [R, G, B]]
              * @enum {string}
              */
             send_type?: "One_Argument" | "Three_Arguments" | "Three_Addresses" | "All_To_One";
             /**
-             * Starting Addr
+             * Starting address
              * @description Starting address/id of the OSC device
              */
             starting_addr?: number;
@@ -7539,19 +7536,19 @@ export interface components {
              */
             center_offset?: number;
             /**
-             * Color Order
+             * Color order
              * @description RGB data order mode, supported for physical hardware that just doesn't play by the rules
              * @enum {string}
              */
             color_order?: "RGB" | "RBG" | "GRB" | "GBR" | "BRG" | "BGR";
             /**
-             * Gpio Pin
+             * GPIO pin
              * @description Raspberry Pi GPIO pin your LEDs are connected to
              * @enum {integer}
              */
             gpio_pin?: 10 | 12 | 13 | 18 | 21;
             /**
-             * Icon Name
+             * Icon name
              * @description https://material-ui.com/components/material-icons/
              */
             icon_name?: string;
@@ -7617,7 +7614,7 @@ export interface components {
              */
             refresh_rate?: number;
             /**
-             * White Mode
+             * White mode
              * @description White channel handling mode, if RGB leave as None. Commonly written as RGBW or RGBA
              * @enum {string}
              */
@@ -7631,13 +7628,13 @@ export interface components {
              */
             center_offset?: number;
             /**
-             * Color Order
+             * Color order
              * @description Order the strip takes its colors in, GRB for most strips. White always comes last
              * @enum {string}
              */
             color_order?: "RGB" | "RBG" | "GRB" | "GBR" | "BRG" | "BGR";
             /**
-             * Icon Name
+             * Icon name
              * @description https://material-ui.com/components/material-icons/
              */
             icon_name?: string;
@@ -7703,13 +7700,13 @@ export interface components {
              */
             refresh_rate?: number;
             /**
-             * Spi Bus
+             * SPI bus
              * @description SPI bus the LEDs are connected to: bus 0 is GPIO 10 (pin 19), bus 1 is GPIO 20 (pin 38) and needs extra setup
              * @enum {integer}
              */
             spi_bus?: 0 | 1;
             /**
-             * White Mode
+             * White mode
              * @description None for an RGB strip (WS2812B). For an RGBW strip (SK6812), how its white LED is used: Zero leaves it off, Brighter adds it to the colors, Accurate replaces the white in them
              * @enum {string}
              */
@@ -7723,12 +7720,12 @@ export interface components {
              */
             center_offset?: number;
             /**
-             * Icon Name
+             * Icon name
              * @description https://material-ui.com/components/material-icons/
              */
             icon_name?: string;
             /**
-             * Ip Address
+             * IP address
              * @description Hostname or IP address of the device
              */
             ip_address?: string;
@@ -7738,7 +7735,7 @@ export interface components {
              */
             name?: string;
             /**
-             * Panel Count
+             * Panel count
              * @description Number of 8x8 Twinkly Squares panels
              */
             panel_count?: number;
@@ -7802,17 +7799,17 @@ export interface components {
              */
             center_offset?: number;
             /**
-             * Icon Name
+             * Icon name
              * @description https://material-ui.com/components/material-icons/
              */
             icon_name?: string;
             /**
-             * Ip Address
+             * IP address
              * @description Hostname or IP address of the device
              */
             ip_address?: string;
             /**
-             * Minimise Traffic
+             * Minimise traffic
              * @description Won't send updates if nothing has changed on the LED device
              */
             minimise_traffic?: boolean;
@@ -7888,7 +7885,7 @@ export interface components {
              */
             timeout?: number;
             /**
-             * Udp Packet Type
+             * UDP packet type
              * @description RGB packet encoding
              * @enum {string}
              */
@@ -7907,12 +7904,12 @@ export interface components {
              */
             create_segments?: boolean;
             /**
-             * Icon Name
+             * Icon name
              * @description Icon for the device*
              */
             icon_name?: string;
             /**
-             * Ip Address
+             * IP address
              * @description Hostname or IP address of the device
              */
             ip_address?: string;
@@ -7992,12 +7989,12 @@ export interface components {
              */
             center_offset?: number;
             /**
-             * Icon Name
+             * Icon name
              * @description https://material-ui.com/components/material-icons/
              */
             icon_name?: string;
             /**
-             * Ip Address
+             * IP address
              * @description Hostname or IP address of the device
              */
             ip_address?: string;
@@ -8071,7 +8068,7 @@ export interface components {
             /** Config */
             config: components["schemas"]["DeviceConfig_adalight_Partial"] | components["schemas"]["DeviceConfig_artnet_Partial"] | components["schemas"]["DeviceConfig_ddp_Partial"] | components["schemas"]["DeviceConfig_dummy_Partial"] | components["schemas"]["DeviceConfig_e131_Partial"] | components["schemas"]["DeviceConfig_govee_Partial"] | components["schemas"]["DeviceConfig_hue_Partial"] | components["schemas"]["DeviceConfig_launchpad_Partial"] | components["schemas"]["DeviceConfig_lifx_Partial"] | components["schemas"]["DeviceConfig_nanoleaf_Partial"] | components["schemas"]["DeviceConfig_open_pixel_control_Partial"] | components["schemas"]["DeviceConfig_openrgb_Partial"] | components["schemas"]["DeviceConfig_osc_Partial"] | components["schemas"]["DeviceConfig_rpi_ws281x_Partial"] | components["schemas"]["DeviceConfig_spi_ws281x_Partial"] | components["schemas"]["DeviceConfig_twinkly_squares_Partial"] | components["schemas"]["DeviceConfig_udp_Partial"] | components["schemas"]["DeviceConfig_wled_Partial"] | components["schemas"]["DeviceConfig_zengee_Partial"];
             /**
-             * Hub Id
+             * Hub
              * @description The bridge or server that the device is behind, for a type with a hub_type in its schema. Null for any other
              */
             hub_id?: string | null;
@@ -8092,11 +8089,11 @@ export interface components {
              */
             available: false;
             /**
-             * Hub Id
+             * Hub
              * @description The bridge or server that it is behind, which can be gone, or null
              */
             hub_id: string | null;
-            /** Id */
+            /** ID */
             id: string;
             /** @description Which sentence reason is, for a client in another language. Null when there is none, or when it has no key yet: show the English */
             message: components["schemas"]["MessageKey"] | null;
@@ -8115,7 +8112,7 @@ export interface components {
          * @description A part of a device (a WLED segment, a LIFX Mirror ring).
          */
         DevicePart: {
-            /** Device Id */
+            /** Device */
             device_id: string;
             /**
              * Part
@@ -8130,7 +8127,7 @@ export interface components {
          *     black.
          */
         DevicePattern: {
-            /** Duration S */
+            /** Duration (seconds) */
             duration_s?: number;
             /** Parts */
             parts: components["schemas"]["DevicePatternPart"][];
@@ -8155,8 +8152,8 @@ export interface components {
              */
             advanced: string[];
             /**
-             * Ask When Adding
-             * @description Settings to ask for when adding a device: they only count then, or the device doesn't tell them. The config of a device that a search found leaves them out. One that is in the schema's required has to be filled in: POST /devices refuses a device without it.
+             * Ask when adding
+             * @description Settings to ask for when adding a device: they only count then. The config of a device that a search found leaves them out.
              */
             ask_when_adding: string[];
             /**
@@ -8165,12 +8162,12 @@ export interface components {
              */
             discoverable: boolean;
             /**
-             * Found By Itself
+             * Found by itself
              * @description Whether LedFx looks for these devices by itself, or for the hub they are behind. GET /found lists them
              */
             found_by_itself: boolean;
             /**
-             * Has To Be On
+             * Has to be on
              * @description What people have to turn on before LedFx can find it, for them to read. Null when there is nothing
              */
             has_to_be_on: string | null;
@@ -8180,7 +8177,7 @@ export interface components {
              */
             hidden: string[];
             /**
-             * Hub Type
+             * Hub type
              * @description The type of the bridge or server that these devices are behind, which POST /devices then needs as hub_id. GET /hubs/{hub_id}/behind lists what can be added. Null for a device that LedFx reaches by itself.
              */
             hub_type: ("hue" | "openrgb") | null;
@@ -8218,7 +8215,7 @@ export interface components {
             config: {
                 [key: string]: string | number;
             };
-            /** Hub Id */
+            /** Hub */
             hub_id: string;
             /**
              * Type
@@ -8524,7 +8521,7 @@ export interface components {
          * @description A setting of one node that the saved effect shows as its own setting.
          */
         Dial: {
-            /** Id */
+            /** ID */
             id: string;
             /** Label */
             label?: string | null;
@@ -8549,7 +8546,7 @@ export interface components {
          * @description The draft that a virtual shows in place of its effect.
          */
         DraftOnLight: {
-            /** Id */
+            /** ID */
             id: string;
             /** Name */
             name: string | null;
@@ -8574,12 +8571,6 @@ export interface components {
              */
             node: string | null;
         };
-        /**
-         * DraftSound
-         * @description What a draft hears.
-         * @enum {string}
-         */
-        DraftSound: "live" | "test";
         /** EffectConfig_bands */
         EffectConfig_bands: {
             /** Advanced */
@@ -8591,12 +8582,12 @@ export interface components {
              */
             align?: "left" | "right" | "invert" | "center";
             /**
-             * Background Brightness
+             * Background brightness
              * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
-             * Background Color
+             * Background color
              * Format: color
              * @description Apply a background color
              */
@@ -8659,12 +8650,12 @@ export interface components {
             /** Advanced */
             advanced?: boolean | null;
             /**
-             * Background Brightness
+             * Background brightness
              * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
-             * Background Color
+             * Background color
              * Format: color
              * @description Apply a background color
              */
@@ -8695,12 +8686,12 @@ export interface components {
              */
             flip?: boolean;
             /**
-             * Flip Gradient
+             * Flip gradient
              * @description Flip Gradient
              */
             flip_gradient?: boolean;
             /**
-             * Flip Horizontal
+             * Flip horizontal
              * @description Flip horizontally
              */
             flip_horizontal?: boolean;
@@ -8737,23 +8728,23 @@ export interface components {
             /** Advanced */
             advanced?: boolean | null;
             /**
-             * Background Brightness
+             * Background brightness
              * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
-             * Background Color
+             * Background color
              * Format: color
              * @description Apply a background color
              */
             background_color?: string;
             /**
-             * Beat Offset
+             * Beat offset
              * @description Offset the beat
              */
             beat_offset?: number;
             /**
-             * Beat Skip
+             * Beat skip
              * @description Skips odd or even beats
              * @enum {string}
              */
@@ -8769,7 +8760,7 @@ export interface components {
              */
             brightness?: number;
             /**
-             * Color Step
+             * Color step
              * @description Amount of color change per beat
              */
             color_step?: number;
@@ -8779,7 +8770,7 @@ export interface components {
              */
             diag?: boolean;
             /**
-             * Ease Method
+             * Ease method
              * @description Acceleration profile of bar
              * @enum {string}
              */
@@ -8828,7 +8819,7 @@ export interface components {
              */
             mode?: "bounce" | "wipe" | "in-out";
             /**
-             * Skip Every
+             * Skip every
              * @description If skipping beats, skip every
              * @enum {integer}
              */
@@ -8839,12 +8830,12 @@ export interface components {
             /** Advanced */
             advanced?: boolean | null;
             /**
-             * Background Brightness
+             * Background brightness
              * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
-             * Background Color
+             * Background color
              * Format: color
              * @description Color of Background
              */
@@ -8880,7 +8871,7 @@ export interface components {
              */
             flip?: boolean;
             /**
-             * Frequency Range
+             * Frequency range
              * @description Frequency range for the beat detection
              * @enum {string}
              */
@@ -8923,18 +8914,18 @@ export interface components {
             /** Advanced */
             advanced?: boolean | null;
             /**
-             * Background Brightness
+             * Background brightness
              * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
-             * Background Color
+             * Background color
              * Format: color
              * @description Apply a background color
              */
             background_color?: string;
             /**
-             * Background Mode
+             * Background mode
              * @enum {string}
              */
             background_mode?: "additive" | "overwrite";
@@ -8970,23 +8961,23 @@ export interface components {
              */
             flip?: boolean;
             /**
-             * Flip Horizontal
+             * Flip horizontal
              * @description flip the image horizontally
              */
             flip_horizontal?: boolean;
             /**
-             * Flip Vertical
+             * Flip vertical
              * @description flip the image vertically
              */
             flip_vertical?: boolean;
             /**
-             * Frequency Range
+             * Frequency range
              * @description Frequency range for the beat detection
              * @enum {string}
              */
             frequency_range?: "Beat" | "Bass" | "Lows (beat+bass)" | "Mids" | "High";
             /**
-             * Grad Power
+             * Gradient power
              * @description Use gradient in power dimension instead of time
              */
             grad_power?: boolean;
@@ -9018,7 +9009,7 @@ export interface components {
              */
             mirror?: boolean;
             /**
-             * Mirror Effect
+             * Mirror effect
              * @description mirror effect
              */
             mirror_effect?: boolean;
@@ -9033,7 +9024,7 @@ export interface components {
              */
             rotate?: number;
             /**
-             * Scroll Time
+             * Scroll time
              * @description Time to scroll the bleep
              */
             scroll_time?: number;
@@ -9058,18 +9049,18 @@ export interface components {
              */
             background?: string;
             /**
-             * Background Brightness
+             * Background brightness
              * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
-             * Background Color
+             * Background color
              * Format: color
              * @description Apply a background color
              */
             background_color?: string;
             /**
-             * Background Stretch
+             * Background stretch
              * @description How to stretch the background source pixles to the effect pixels
              * @enum {string}
              */
@@ -9100,13 +9091,13 @@ export interface components {
              */
             foreground?: string;
             /**
-             * Foreground Stretch
+             * Foreground stretch
              * @description How to stretch the foreground source pixles to the effect pixels
              * @enum {string}
              */
             foreground_stretch?: "2d full" | "2d tile";
             /**
-             * Invert Mask
+             * Invert mask
              * @description Switch Foreground and Background
              */
             invert_mask?: boolean;
@@ -9116,12 +9107,12 @@ export interface components {
              */
             mask?: string;
             /**
-             * Mask Cutoff
+             * Mask cutoff
              * @description 1 default = luminance as alpha, anything below 1 is mask cutoff
              */
             mask_cutoff?: number;
             /**
-             * Mask Stretch
+             * Mask stretch
              * @description How to stretch the mask source pixles to the effect pixels
              * @enum {string}
              */
@@ -9137,12 +9128,12 @@ export interface components {
             /** Advanced */
             advanced?: boolean | null;
             /**
-             * Background Brightness
+             * Background brightness
              * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
-             * Background Color
+             * Background color
              * Format: color
              * @description Apply a background color
              */
@@ -9215,12 +9206,12 @@ export interface components {
             /** Advanced */
             advanced?: boolean | null;
             /**
-             * Background Brightness
+             * Background brightness
              * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
-             * Background Color
+             * Background color
              * Format: color
              * @description Apply a background color
              */
@@ -9288,18 +9279,18 @@ export interface components {
             /** Advanced */
             advanced?: boolean | null;
             /**
-             * Background Brightness
+             * Background brightness
              * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
-             * Background Color
+             * Background color
              * Format: color
              * @description Apply a background color
              */
             background_color?: string;
             /**
-             * Background Mode
+             * Background mode
              * @enum {string}
              */
             background_mode?: "additive" | "overwrite";
@@ -9334,12 +9325,12 @@ export interface components {
              */
             flip?: boolean;
             /**
-             * Flip Horizontal
+             * Flip horizontal
              * @description flip the image horizontally
              */
             flip_horizontal?: boolean;
             /**
-             * Flip Vertical
+             * Flip vertical
              * @description flip the image vertically
              */
             flip_vertical?: boolean;
@@ -9379,12 +9370,12 @@ export interface components {
             /** Advanced */
             advanced?: boolean | null;
             /**
-             * Background Brightness
+             * Background brightness
              * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
-             * Background Color
+             * Background color
              * Format: color
              * @description Apply a background color
              */
@@ -9420,7 +9411,7 @@ export interface components {
              */
             gap?: boolean;
             /**
-             * Level Decay S
+             * Level decay (seconds)
              * @description Seconds for the levels the notes are measured against to fall by half
              */
             level_decay_s?: number;
@@ -9440,18 +9431,18 @@ export interface components {
             /** Advanced */
             advanced?: boolean | null;
             /**
-             * Background Brightness
+             * Background brightness
              * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
-             * Background Color
+             * Background color
              * Format: color
              * @description Apply a background color
              */
             background_color?: string;
             /**
-             * Background Mode
+             * Background mode
              * @enum {string}
              */
             background_mode?: "additive" | "overwrite";
@@ -9466,7 +9457,7 @@ export interface components {
              */
             brightness?: number;
             /**
-             * Center Smoothing
+             * Center smoothing
              * @description Soften the center point
              */
             center_smoothing?: number;
@@ -9486,17 +9477,17 @@ export interface components {
              */
             flip?: boolean;
             /**
-             * Flip Horizontal
+             * Flip horizontal
              * @description flip the image horizontally
              */
             flip_horizontal?: boolean;
             /**
-             * Flip Vertical
+             * Flip vertical
              * @description flip the image vertically
              */
             flip_vertical?: boolean;
             /**
-             * Frequency Range
+             * Frequency range
              * @description Frequency range for beat detection
              * @enum {string}
              */
@@ -9518,7 +9509,7 @@ export interface components {
              */
             gradient_roll_bass?: number;
             /**
-             * Gradient Scale
+             * Gradient scale
              * @description Scales the gradient
              */
             gradient_scale?: number;
@@ -9529,7 +9520,7 @@ export interface components {
              */
             gradient_source?: "auto" | "manual" | "album";
             /**
-             * Idle Speed
+             * Idle speed
              * @description Idle motion speed
              */
             idle_speed?: number;
@@ -9544,7 +9535,7 @@ export interface components {
              */
             mirror?: boolean;
             /**
-             * Power Multiplier
+             * Power multiplier
              * @description Frequency range's power multiplier
              */
             power_multiplier?: number;
@@ -9554,7 +9545,7 @@ export interface components {
              */
             rotate?: number;
             /**
-             * Stretch Height
+             * Stretch height
              * @description Stretches the gradient vertically
              */
             stretch_height?: number;
@@ -9569,12 +9560,12 @@ export interface components {
             /** Advanced */
             advanced?: boolean | null;
             /**
-             * Background Brightness
+             * Background brightness
              * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
-             * Background Color
+             * Background color
              * Format: color
              * @description Apply a background color
              */
@@ -9660,25 +9651,25 @@ export interface components {
         /** EffectConfig_digitalrain2d */
         EffectConfig_digitalrain2d: {
             /**
-             * Add Speed
+             * Add speed
              * @description Number of code lines to add per second
              */
             add_speed?: number;
             /** Advanced */
             advanced?: boolean | null;
             /**
-             * Background Brightness
+             * Background brightness
              * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
-             * Background Color
+             * Background color
              * Format: color
              * @description Apply a background color
              */
             background_color?: string;
             /**
-             * Background Mode
+             * Background mode
              * @enum {string}
              */
             background_mode?: "additive" | "overwrite";
@@ -9713,12 +9704,12 @@ export interface components {
              */
             flip?: boolean;
             /**
-             * Flip Horizontal
+             * Flip horizontal
              * @description flip the image horizontally
              */
             flip_horizontal?: boolean;
             /**
-             * Flip Vertical
+             * Flip vertical
              * @description flip the image vertically
              */
             flip_vertical?: boolean;
@@ -9745,7 +9736,7 @@ export interface components {
              */
             gradient_source?: "auto" | "manual" | "album";
             /**
-             * Impulse Decay
+             * Impulse decay
              * @description Decay filter applied to the impulse for development
              */
             impulse_decay?: number;
@@ -9765,7 +9756,7 @@ export interface components {
              */
             rotate?: number;
             /**
-             * Run Seconds
+             * Run seconds
              * @description Minimum number of seconds for a code line to run from top to bottom
              */
             run_seconds?: number;
@@ -9775,7 +9766,7 @@ export interface components {
              */
             tail?: number;
             /**
-             * Tail Segments
+             * Tail segments
              * @description Number of tail segments
              */
             tail_segments?: number;
@@ -9795,12 +9786,12 @@ export interface components {
             /** Advanced */
             advanced?: boolean | null;
             /**
-             * Background Brightness
+             * Background brightness
              * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
-             * Background Color
+             * Background color
              * Format: color
              * @description Apply a background color
              */
@@ -9851,12 +9842,12 @@ export interface components {
             /** Advanced */
             advanced?: boolean | null;
             /**
-             * Background Brightness
+             * Background brightness
              * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
-             * Background Color
+             * Background color
              * Format: color
              * @description Apply a background color
              */
@@ -9872,24 +9863,24 @@ export interface components {
              */
             brightness?: number;
             /**
-             * Color Cycler
+             * Color cycler
              * @description Change colors in time with the beat
              */
             color_cycler?: boolean;
             /**
-             * Color High
+             * Color high
              * Format: color
              * @description Color of high sounds
              */
             color_high?: string;
             /**
-             * Color Lows
+             * Color lows
              * Format: color
              * @description Color of low, bassy sounds
              */
             color_lows?: string;
             /**
-             * Color Mids
+             * Color mids
              * Format: color
              * @description Color of midrange sounds
              */
@@ -9910,7 +9901,7 @@ export interface components {
              */
             mirror?: boolean;
             /**
-             * Mixing Mode
+             * Mixing mode
              * @description Mode of combining each frequencies' colors
              * @enum {string}
              */
@@ -9926,12 +9917,12 @@ export interface components {
             /** Advanced */
             advanced?: boolean | null;
             /**
-             * Background Brightness
+             * Background brightness
              * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
-             * Background Color
+             * Background color
              * Format: color
              * @description Apply a background color
              */
@@ -10010,12 +10001,12 @@ export interface components {
              */
             align?: "left" | "right" | "invert" | "center";
             /**
-             * Background Brightness
+             * Background brightness
              * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
-             * Background Color
+             * Background color
              * Format: color
              * @description Apply a background color
              */
@@ -10047,7 +10038,7 @@ export interface components {
              */
             gradient?: string;
             /**
-             * Gradient Repeat
+             * Gradient repeat
              * @description Repeat the gradient into segments
              */
             gradient_repeat?: number;
@@ -10078,18 +10069,18 @@ export interface components {
             /** Advanced */
             advanced?: boolean | null;
             /**
-             * Background Brightness
+             * Background brightness
              * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
-             * Background Color
+             * Background color
              * Format: color
              * @description Apply a background color
              */
             background_color?: string;
             /**
-             * Background Mode
+             * Background mode
              * @enum {string}
              */
             background_mode?: "additive" | "overwrite";
@@ -10134,17 +10125,17 @@ export interface components {
              */
             flip?: boolean;
             /**
-             * Flip Horizontal
+             * Flip horizontal
              * @description flip the image horizontally
              */
             flip_horizontal?: boolean;
             /**
-             * Flip Vertical
+             * Flip vertical
              * @description flip the image vertically
              */
             flip_vertical?: boolean;
             /**
-             * Frequency Range
+             * Frequency range
              * @description Frequency range for spin impulse
              * @enum {string}
              */
@@ -10172,7 +10163,7 @@ export interface components {
              */
             gradient_source?: "auto" | "manual" | "album";
             /**
-             * Max Vs Mean
+             * Max vs mean
              * @description Use max or mean value for bar size
              */
             max_vs_mean?: boolean;
@@ -10182,28 +10173,28 @@ export interface components {
              */
             mirror?: boolean;
             /**
-             * Peak Color
+             * Peak color
              * Format: color
              * @description Peak mark color
              */
             peak_color?: string;
             /**
-             * Peak Decay
+             * Peak decay
              * @description Decay filter applied to the peak value
              */
             peak_decay?: number;
             /**
-             * Peak Marks
+             * Peak marks
              * @description Turn on white peak markers that follow a freq value filtered with decay
              */
             peak_marks?: boolean;
             /**
-             * Peak Percent
+             * Peak percent
              * @description Size of the tracer bar that follows a filtered value
              */
             peak_percent?: number;
             /**
-             * Power Gradient
+             * Power gradient
              * @description Color bars by power level: various algorithms
              * @enum {string}
              */
@@ -10224,12 +10215,12 @@ export interface components {
              */
             spin?: boolean;
             /**
-             * Spin Decay
+             * Spin decay
              * @description Decay filter applied to the spin impulse
              */
             spin_decay?: number;
             /**
-             * Spin Multiplier
+             * Spin multiplier
              * @description Spin impulse multiplier
              */
             spin_multiplier?: number;
@@ -10244,12 +10235,12 @@ export interface components {
             /** Advanced */
             advanced?: boolean | null;
             /**
-             * Background Brightness
+             * Background brightness
              * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
-             * Background Color
+             * Background color
              * Format: color
              * @description Apply a background color
              */
@@ -10312,12 +10303,12 @@ export interface components {
             /** Advanced */
             advanced?: boolean | null;
             /**
-             * Background Brightness
+             * Background brightness
              * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
-             * Background Color
+             * Background color
              * Format: color
              * @description Apply a background color
              */
@@ -10354,7 +10345,7 @@ export interface components {
              */
             flip?: boolean;
             /**
-             * Frequency Range
+             * Frequency range
              * @description Frequency range for derived brightness
              * @enum {string}
              */
@@ -10387,12 +10378,12 @@ export interface components {
              */
             mirror?: boolean;
             /**
-             * Roll Speed
+             * Roll speed
              * @description 0= no gradient roll, range 60 secs to 1 sec
              */
             roll_speed?: number;
             /**
-             * Use Gradient
+             * Use gradient
              * @description Use gradient instead of color
              */
             use_gradient?: boolean;
@@ -10402,12 +10393,12 @@ export interface components {
             /** Advanced */
             advanced?: boolean | null;
             /**
-             * Background Brightness
+             * Background brightness
              * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
-             * Background Color
+             * Background color
              * Format: color
              * @description Apply a background color
              */
@@ -10422,14 +10413,14 @@ export interface components {
              * @description Brightness of strip
              */
             brightness?: number;
-            /** Color Shift */
+            /** Color shift */
             color_shift?: number;
             /**
              * Show the frame rate
              * @description And how long LedFx takes to draw. It writes them to its log, too.
              */
             diag?: boolean;
-            /** Fade Chance */
+            /** Fade chance */
             fade_chance?: number;
             /**
              * Less of the middle colors
@@ -10478,18 +10469,18 @@ export interface components {
             /** Advanced */
             advanced?: boolean | null;
             /**
-             * Background Brightness
+             * Background brightness
              * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
-             * Background Color
+             * Background color
              * Format: color
              * @description Apply a background color
              */
             background_color?: string;
             /**
-             * Background Mode
+             * Background mode
              * @enum {string}
              */
             background_mode?: "additive" | "overwrite";
@@ -10499,7 +10490,7 @@ export interface components {
              */
             blur?: number;
             /**
-             * Blur Amount
+             * Blur amount
              * @description Blur radius in pixels
              */
             blur_amount?: number;
@@ -10524,17 +10515,17 @@ export interface components {
              */
             flip?: boolean;
             /**
-             * Flip Horizontal
+             * Flip horizontal
              * @description flip the image horizontally
              */
             flip_horizontal?: boolean;
             /**
-             * Flip Vertical
+             * Flip vertical
              * @description flip the image vertically
              */
             flip_vertical?: boolean;
             /**
-             * High Band
+             * High band
              * Format: color
              * @description high band flame
              */
@@ -10545,13 +10536,13 @@ export interface components {
              */
             intensity?: number;
             /**
-             * Low Band
+             * Low band
              * Format: color
              * @description low band flame
              */
             low_band?: string;
             /**
-             * Mid Band
+             * Mid band
              * Format: color
              * @description mid band flame
              */
@@ -10567,7 +10558,7 @@ export interface components {
              */
             rotate?: number;
             /**
-             * Spawn Rate
+             * Spawn rate
              * @description Particles spawn rate
              */
             spawn_rate?: number;
@@ -10587,18 +10578,18 @@ export interface components {
             /** Advanced */
             advanced?: boolean | null;
             /**
-             * Background Brightness
+             * Background brightness
              * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
-             * Background Color
+             * Background color
              * Format: color
              * @description Apply a background color
              */
             background_color?: string;
             /**
-             * Background Mode
+             * Background mode
              * @enum {string}
              */
             background_mode?: "additive" | "overwrite";
@@ -10628,12 +10619,12 @@ export interface components {
              */
             flip?: boolean;
             /**
-             * Flip Horizontal
+             * Flip horizontal
              * @description flip the image horizontally
              */
             flip_horizontal?: boolean;
             /**
-             * Flip Vertical
+             * Flip vertical
              * @description flip the image vertically
              */
             flip_vertical?: boolean;
@@ -10658,28 +10649,28 @@ export interface components {
             /** Advanced */
             advanced?: boolean | null;
             /**
-             * Background Brightness
+             * Background brightness
              * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
-             * Background Color
+             * Background color
              * Format: color
              * @description Apply a background color
              */
             background_color?: string;
             /**
-             * Background Mode
+             * Background mode
              * @enum {string}
              */
             background_mode?: "additive" | "overwrite";
             /**
-             * Base Game Speed
+             * Base game speed
              * @description Base number of steps per second to run
              */
             base_game_speed?: number;
             /**
-             * Beat Inject
+             * Beat inject
              * @description Generate entities on beat
              */
             beat_inject?: boolean;
@@ -10709,34 +10700,34 @@ export interface components {
              */
             flip?: boolean;
             /**
-             * Flip Horizontal
+             * Flip horizontal
              * @description flip the image horizontally
              */
             flip_horizontal?: boolean;
             /**
-             * Flip Vertical
+             * Flip vertical
              * @description flip the image vertically
              */
             flip_vertical?: boolean;
             /**
-             * Frequency Range
+             * Frequency range
              * @description Frequency range for life generation impulse
              * @enum {string}
              */
             frequency_range?: "Beat" | "Bass" | "Lows (beat+bass)" | "Mids" | "High";
             /**
-             * Health Check Interval
+             * Health check interval
              * @description Number of seconds between health checks
              */
             health_check_interval?: number;
             /**
-             * Health Checks
+             * Health checks
              * @description Check for and correct common unhealthy states
              * @enum {string}
              */
             health_checks?: "All" | "Dead" | "Oscillating" | "None";
             /**
-             * Impulse Decay
+             * Impulse decay
              * @description Decay filter applied to the life generation impulse
              */
             impulse_decay?: number;
@@ -10761,18 +10752,18 @@ export interface components {
             /** Advanced */
             advanced?: boolean | null;
             /**
-             * Background Brightness
+             * Background brightness
              * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
-             * Background Color
+             * Background color
              * Format: color
              * @description Apply a background color
              */
             background_color?: string;
             /**
-             * Background Mode
+             * Background mode
              * @enum {string}
              */
             background_mode?: "additive" | "overwrite";
@@ -10807,17 +10798,17 @@ export interface components {
              */
             flip?: boolean;
             /**
-             * Flip Horizontal
+             * Flip horizontal
              * @description flip the image horizontally
              */
             flip_horizontal?: boolean;
             /**
-             * Flip Vertical
+             * Flip vertical
              * @description flip the image vertically
              */
             flip_vertical?: boolean;
             /**
-             * Gif Fps
+             * GIF FPS
              * @description How fast to play the gif
              */
             gif_fps?: number;
@@ -10832,7 +10823,7 @@ export interface components {
              */
             mirror?: boolean;
             /**
-             * Resize Method
+             * Resize method
              * @description What strategy to use when resizing GIF
              * @enum {string}
              */
@@ -10853,12 +10844,12 @@ export interface components {
             /** Advanced */
             advanced?: boolean | null;
             /**
-             * Background Brightness
+             * Background brightness
              * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
-             * Background Color
+             * Background color
              * Format: color
              * @description Apply a background color
              */
@@ -10921,7 +10912,7 @@ export interface components {
              */
             reactivity?: number;
             /**
-             * Saturation Threshold
+             * Saturation threshold
              * @description Ensure the saturation is above this value
              */
             saturation_threshold?: number;
@@ -10936,12 +10927,12 @@ export interface components {
             /** Advanced */
             advanced?: boolean | null;
             /**
-             * Background Brightness
+             * Background brightness
              * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
-             * Background Color
+             * Background color
              * Format: color
              * @description Apply a background color
              */
@@ -10999,13 +10990,13 @@ export interface components {
              */
             modulate?: boolean;
             /**
-             * Modulation Effect
+             * Modulation effect
              * @description Choose an animation
              * @enum {string}
              */
             modulation_effect?: "sine" | "breath";
             /**
-             * Modulation Speed
+             * Modulation speed
              * @description Animation speed
              */
             modulation_speed?: number;
@@ -11020,12 +11011,12 @@ export interface components {
             /** Advanced */
             advanced?: boolean | null;
             /**
-             * Background Brightness
+             * Background brightness
              * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
-             * Background Color
+             * Background color
              * Format: color
              * @description Apply a background color
              */
@@ -11041,24 +11032,24 @@ export interface components {
              */
             brightness?: number;
             /**
-             * Brightness Boost
+             * Brightness boost
              * @description Boost the brightness of the effect on a parabolic curve
              */
             brightness_boost?: number;
             /**
-             * Color High
+             * Color high
              * Format: color
              * @description Color of high sounds
              */
             color_high?: string;
             /**
-             * Color Lows
+             * Color lows
              * Format: color
              * @description Color of low, bassy sounds
              */
             color_lows?: string;
             /**
-             * Color Mids
+             * Color mids
              * Format: color
              * @description Color of midrange sounds
              */
@@ -11079,17 +11070,17 @@ export interface components {
              */
             mirror?: boolean;
             /**
-             * Switch Time
+             * Switch time
              * @description Time Lows/Mids have to be below threshold before switch
              */
             switch_time?: number;
             /**
-             * Threshold Lows
+             * Threshold lows
              * @description If Lows are below this value, Mids are used.
              */
             threshold_lows?: number;
             /**
-             * Threshold Mids
+             * Threshold mids
              * @description If Mids are below this value, Highs are used
              */
             threshold_mids?: number;
@@ -11099,23 +11090,23 @@ export interface components {
             /** Advanced */
             advanced?: boolean | null;
             /**
-             * Album Art
+             * Album art
              * @description Configuration for Album art display
              */
             album_art?: boolean;
             /**
-             * Background Brightness
+             * Background brightness
              * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
-             * Background Color
+             * Background color
              * Format: color
              * @description Apply a background color
              */
             background_color?: string;
             /**
-             * Background Mode
+             * Background mode
              * @enum {string}
              */
             background_mode?: "additive" | "overwrite";
@@ -11155,17 +11146,17 @@ export interface components {
              */
             flip?: boolean;
             /**
-             * Flip Horizontal
+             * Flip horizontal
              * @description flip the image horizontally
              */
             flip_horizontal?: boolean;
             /**
-             * Flip Vertical
+             * Flip vertical
              * @description flip the image vertically
              */
             flip_vertical?: boolean;
             /**
-             * Frequency Range
+             * Frequency range
              * @description Frequency range for the beat detection
              * @enum {string}
              */
@@ -11176,7 +11167,7 @@ export interface components {
              */
             image_source?: string;
             /**
-             * Min Size
+             * Min size
              * @description The minimum size multiplier for the image
              */
             min_size?: number;
@@ -11216,23 +11207,23 @@ export interface components {
             /** Advanced */
             advanced?: boolean | null;
             /**
-             * Background Brightness
+             * Background brightness
              * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
-             * Background Color
+             * Background color
              * Format: color
              * @description Apply a background color
              */
             background_color?: string;
             /**
-             * Background Mode
+             * Background mode
              * @enum {string}
              */
             background_mode?: "additive" | "overwrite";
             /**
-             * Beat Frames
+             * Beat frames
              * @description Frame index to interpolate beats between
              */
             beat_frames?: string;
@@ -11247,17 +11238,17 @@ export interface components {
              */
             brightness?: number;
             /**
-             * Center Horizontal
+             * Center horizontal
              * @description Center offset in horizontal direction percent of matrix width
              */
             center_horizontal?: number;
             /**
-             * Center Vertical
+             * Center vertical
              * @description Center offset in vertical direction percent of matrix height
              */
             center_vertical?: number;
             /**
-             * Deep Diag
+             * Deep diag
              * @description Diagnostic overlayed on matrix
              */
             deep_diag?: boolean;
@@ -11272,7 +11263,7 @@ export interface components {
              */
             dump?: boolean;
             /**
-             * Fake Beat
+             * Fake beat
              * @description Trigger test code with 0.05 beat per frame
              */
             fake_beat?: boolean;
@@ -11282,27 +11273,27 @@ export interface components {
              */
             flip?: boolean;
             /**
-             * Flip Horizontal
+             * Flip horizontal
              * @description flip the image horizontally
              */
             flip_horizontal?: boolean;
             /**
-             * Flip Vertical
+             * Flip vertical
              * @description flip the image vertically
              */
             flip_vertical?: boolean;
             /**
-             * Force Fit
+             * Force fit
              * @description Force fit to matrix
              */
             force_fit?: boolean;
             /**
-             * Half Beat
+             * Half beat
              * @description half the beat input impulse, slow things down
              */
             half_beat?: boolean;
             /**
-             * Image Brightness
+             * Image brightness
              * @description Image brightness
              */
             image_brightness?: number;
@@ -11312,7 +11303,7 @@ export interface components {
              */
             image_location?: string;
             /**
-             * Keep Aspect Ratio
+             * Keep aspect ratio
              * @description Preserve aspect ratio if force fit
              */
             keep_aspect_ratio?: boolean;
@@ -11322,17 +11313,17 @@ export interface components {
              */
             mirror?: boolean;
             /**
-             * Ping Pong
+             * Ping pong
              * @description Play gif forward and reverse, not just loop
              */
             ping_pong?: boolean;
             /**
-             * Ping Pong Skip
+             * Ping pong skip
              * @description When ping pong, skip the first beat key frame on both ends, use when key beat frames are very close to start and ends only
              */
             ping_pong_skip?: boolean;
             /**
-             * Resize Method
+             * Resize method
              * @description What strategy to use when resizing GIF
              * @enum {string}
              */
@@ -11343,17 +11334,17 @@ export interface components {
              */
             rotate?: number;
             /**
-             * Skip Frames
+             * Skip frames
              * @description Frames to remove from gif animation
              */
             skip_frames?: string;
             /**
-             * Stretch Horizontal
+             * Stretch horizontal
              * @description Percentage of original to matrix width
              */
             stretch_horizontal?: number;
             /**
-             * Stretch Vertical
+             * Stretch vertical
              * @description Percentage of original to matrix height
              */
             stretch_vertical?: number;
@@ -11368,12 +11359,12 @@ export interface components {
             /** Advanced */
             advanced?: boolean | null;
             /**
-             * Background Brightness
+             * Background brightness
              * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
-             * Background Color
+             * Background color
              * Format: color
              * @description Apply a background color
              */
@@ -11451,12 +11442,12 @@ export interface components {
             /** Advanced */
             advanced?: boolean | null;
             /**
-             * Background Brightness
+             * Background brightness
              * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
-             * Background Color
+             * Background color
              * Format: color
              * @description Apply a background color
              */
@@ -11482,7 +11473,7 @@ export interface components {
              */
             flip?: boolean;
             /**
-             * Frequency Range
+             * Frequency range
              * @description Frequency range for the beat detection
              * @enum {string}
              */
@@ -11520,12 +11511,12 @@ export interface components {
             /** Advanced */
             advanced?: boolean | null;
             /**
-             * Background Brightness
+             * Background brightness
              * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
-             * Background Color
+             * Background color
              * Format: color
              * @description Apply a background color
              */
@@ -11598,12 +11589,12 @@ export interface components {
             /** Advanced */
             advanced?: boolean | null;
             /**
-             * Background Brightness
+             * Background brightness
              * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
-             * Background Color
+             * Background color
              * Format: color
              * @description Apply a background color
              */
@@ -11676,18 +11667,18 @@ export interface components {
             /** Advanced */
             advanced?: boolean | null;
             /**
-             * Background Brightness
+             * Background brightness
              * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
-             * Background Color
+             * Background color
              * Format: color
              * @description Apply a background color
              */
             background_color?: string;
             /**
-             * Bg Bright
+             * Background bright
              * @description Brightness of the melt effect
              */
             bg_bright?: number;
@@ -11739,7 +11730,7 @@ export interface components {
              */
             gradient_source?: "auto" | "manual" | "album";
             /**
-             * Lava Width
+             * Lava width
              * @description Size of the melting lava sections
              */
             lava_width?: number;
@@ -11759,27 +11750,27 @@ export interface components {
              */
             speed?: number;
             /**
-             * Strobe Blur
+             * Strobe blur
              * @description How much to blur the strobes
              */
             strobe_blur?: number;
             /**
-             * Strobe Decay Rate
+             * Strobe decay rate
              * @description Percussive strobe decay rate. Higher -> decays faster.
              */
             strobe_decay_rate?: number;
             /**
-             * Strobe Rate
+             * Strobe rate
              * @description Higher numbers -> more strobes
              */
             strobe_rate?: number;
             /**
-             * Strobe Threshold
+             * Strobe threshold
              * @description Cutoff for quiet sounds. Higher -> only loud sounds are detected
              */
             strobe_threshold?: number;
             /**
-             * Strobe Width
+             * Strobe width
              * @description Percussive strobe width, from one pixel to the full length
              */
             strobe_width?: number;
@@ -11789,12 +11780,12 @@ export interface components {
             /** Advanced */
             advanced?: boolean | null;
             /**
-             * Background Brightness
+             * Background brightness
              * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
-             * Background Color
+             * Background color
              * Format: color
              * @description Background color
              */
@@ -11815,7 +11806,7 @@ export interface components {
              */
             capture?: boolean;
             /**
-             * Cpu Secs
+             * CPU (seconds)
              * @description Window over which to measure CPU usage
              */
             cpu_secs?: number;
@@ -11825,7 +11816,7 @@ export interface components {
              */
             diag?: boolean;
             /**
-             * Flash Color
+             * Flash color
              * Format: color
              * @description Flash color
              */
@@ -11841,12 +11832,12 @@ export interface components {
              */
             mirror?: boolean;
             /**
-             * Pulse Period
+             * Pulse period
              * @description Time between flash in seconds
              */
             pulse_period?: number;
             /**
-             * Pulse Ratio
+             * Pulse ratio
              * @description Flash to blank ratio
              */
             pulse_ratio?: number;
@@ -11861,12 +11852,12 @@ export interface components {
             /** Advanced */
             advanced?: boolean | null;
             /**
-             * Background Brightness
+             * Background brightness
              * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
-             * Background Color
+             * Background color
              * Format: color
              * @description Apply a background color
              */
@@ -11882,7 +11873,7 @@ export interface components {
              */
             brightness?: number;
             /**
-             * Color Step
+             * Color step
              * @description Amount of color change per beat
              */
             color_step?: number;
@@ -11892,7 +11883,7 @@ export interface components {
              */
             diag?: boolean;
             /**
-             * Ease Method
+             * Ease method
              * @description Acceleration profile of bar
              * @enum {string}
              */
@@ -11941,18 +11932,18 @@ export interface components {
             /** Advanced */
             advanced?: boolean | null;
             /**
-             * Background Brightness
+             * Background brightness
              * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
-             * Background Color
+             * Background color
              * Format: color
              * @description Apply a background color
              */
             background_color?: string;
             /**
-             * Background Mode
+             * Background mode
              * @enum {string}
              */
             background_mode?: "additive" | "overwrite";
@@ -11982,12 +11973,12 @@ export interface components {
              */
             flip?: boolean;
             /**
-             * Flip Horizontal
+             * Flip horizontal
              * @description flip the image horizontally
              */
             flip_horizontal?: boolean;
             /**
-             * Flip Vertical
+             * Flip vertical
              * @description flip the image vertically
              */
             flip_vertical?: boolean;
@@ -12014,7 +12005,7 @@ export interface components {
              */
             gradient_source?: "auto" | "manual" | "album";
             /**
-             * Impulse Decay
+             * Impulse decay
              * @description Decay filter applied to the impulse for development
              */
             impulse_decay?: number;
@@ -12069,18 +12060,18 @@ export interface components {
              */
             alpha?: boolean;
             /**
-             * Background Brightness
+             * Background brightness
              * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
-             * Background Color
+             * Background color
              * Format: color
              * @description Apply a background color
              */
             background_color?: string;
             /**
-             * Background Mode
+             * Background mode
              * @enum {string}
              */
             background_mode?: "additive" | "overwrite";
@@ -12095,12 +12086,12 @@ export interface components {
              */
             brightness?: number;
             /**
-             * Decimal Digits
+             * Decimal digits
              * @description Number of digits to display after decimal point (for stable text size)
              */
             decimal_digits?: number;
             /**
-             * Deep Diag
+             * Deep diag
              * @description Diagnostic overlayed on matrix
              */
             deep_diag?: boolean;
@@ -12120,12 +12111,12 @@ export interface components {
              */
             flip?: boolean;
             /**
-             * Flip Horizontal
+             * Flip horizontal
              * @description flip the image horizontally
              */
             flip_horizontal?: boolean;
             /**
-             * Flip Vertical
+             * Flip vertical
              * @description flip the image vertically
              */
             flip_vertical?: boolean;
@@ -12158,12 +12149,12 @@ export interface components {
              */
             gradient_source?: "auto" | "manual" | "album";
             /**
-             * Height Percent
+             * Height percent
              * @description Font size as a percentage of the display height, fonts are unpredictable!
              */
             height_percent?: number;
             /**
-             * Impulse Decay
+             * Impulse decay
              * @description Decay filter applied to the impulse for development
              */
             impulse_decay?: number;
@@ -12193,7 +12184,7 @@ export interface components {
              */
             option_2?: boolean;
             /**
-             * Resize Method
+             * Resize method
              * @description What aliasing strategy to use when manipulating text elements
              * @enum {string}
              */
@@ -12204,13 +12195,13 @@ export interface components {
              */
             rotate?: number;
             /**
-             * Scroll Direction
+             * Scroll direction
              * @description Which way Side Scroll moves the text
              * @enum {string}
              */
             scroll_direction?: "Right to Left" | "Left to Right";
             /**
-             * Speed Option 1
+             * Speed option 1
              * @description general speed slider for text effects
              */
             speed_option_1?: number;
@@ -12225,35 +12216,35 @@ export interface components {
              */
             text?: string;
             /**
-             * Text Color
+             * Text color
              * Format: color
              * @description Color of text
              */
             text_color?: string;
             /**
-             * Text Effect
+             * Text effect
              * @description Text effect to apply to configuration
              * @enum {string}
              */
             text_effect?: "Side Scroll" | "Spokes" | "Carousel" | "Wave" | "Pulse" | "Fade";
             /**
-             * Use Gradient
+             * Use gradient
              * @description Use gradient for word colors
              */
             use_gradient?: boolean;
             /**
-             * Value Option 1
+             * Value option 1
              * @description general value slider for text effects
              */
             value_option_1?: number;
             /**
-             * Value Source
+             * Value source
              * @description Source of the value to display
              * @enum {string}
              */
             value_source?: "BPM" | "BPM Confidence" | "Time (HH:MM)" | "Time (HH:MM:SS)";
             /**
-             * Whole Digits
+             * Whole digits
              * @description Number of digits to reserve before decimal point (for stable text size)
              */
             whole_digits?: number;
@@ -12263,12 +12254,12 @@ export interface components {
             /** Advanced */
             advanced?: boolean | null;
             /**
-             * Background Brightness
+             * Background brightness
              * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
-             * Background Color
+             * Background color
              * Format: color
              * @description Apply a background color
              */
@@ -12289,7 +12280,7 @@ export interface components {
              */
             diag?: boolean;
             /**
-             * Fade Rate
+             * Fade rate
              * @description Rate at which notes fade
              */
             fade_rate?: number;
@@ -12336,12 +12327,12 @@ export interface components {
             /** Advanced */
             advanced?: boolean | null;
             /**
-             * Background Brightness
+             * Background brightness
              * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
-             * Background Color
+             * Background color
              * Format: color
              * @description Background color
              */
@@ -12357,12 +12348,12 @@ export interface components {
              */
             brightness?: number;
             /**
-             * Build Up
+             * Build up
              * @description Single or building pixels
              */
             build_up?: boolean;
             /**
-             * Color Blend
+             * Color blend
              * @description Restart effect on color change, for transitions
              */
             color_blend?: boolean;
@@ -12382,7 +12373,7 @@ export interface components {
              */
             mirror?: boolean;
             /**
-             * Pixel Color
+             * Pixel color
              * Format: color
              * @description Pixel color to light up
              */
@@ -12398,7 +12389,7 @@ export interface components {
              */
             speed?: number;
             /**
-             * Step Period
+             * Step period
              * @description Time between each pixel step to light up
              */
             step_period?: number;
@@ -12408,18 +12399,18 @@ export interface components {
             /** Advanced */
             advanced?: boolean | null;
             /**
-             * Background Brightness
+             * Background brightness
              * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
-             * Background Color
+             * Background color
              * Format: color
              * @description Apply a background color
              */
             background_color?: string;
             /**
-             * Background Mode
+             * Background mode
              * @enum {string}
              */
             background_mode?: "additive" | "overwrite";
@@ -12439,7 +12430,7 @@ export interface components {
              */
             density?: number;
             /**
-             * Density Vertical
+             * Density vertical
              * @description Lets pretend its vertical density
              */
             density_vertical?: number;
@@ -12459,17 +12450,17 @@ export interface components {
              */
             flip?: boolean;
             /**
-             * Flip Horizontal
+             * Flip horizontal
              * @description flip the image horizontally
              */
             flip_horizontal?: boolean;
             /**
-             * Flip Vertical
+             * Flip vertical
              * @description flip the image vertically
              */
             flip_vertical?: boolean;
             /**
-             * Frequency Range
+             * Frequency range
              * @description Frequency range for the beat detection
              * @enum {string}
              */
@@ -12532,18 +12523,18 @@ export interface components {
             /** Advanced */
             advanced?: boolean | null;
             /**
-             * Background Brightness
+             * Background brightness
              * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
-             * Background Color
+             * Background color
              * Format: color
              * @description Apply a background color
              */
             background_color?: string;
             /**
-             * Background Mode
+             * Background mode
              * @enum {string}
              */
             background_mode?: "additive" | "overwrite";
@@ -12573,17 +12564,17 @@ export interface components {
              */
             flip?: boolean;
             /**
-             * Flip Horizontal
+             * Flip horizontal
              * @description flip the image horizontally
              */
             flip_horizontal?: boolean;
             /**
-             * Flip Vertical
+             * Flip vertical
              * @description flip the image vertically
              */
             flip_vertical?: boolean;
             /**
-             * Frequency Range
+             * Frequency range
              * @description Frequency range for the beat detection
              * @enum {string}
              */
@@ -12621,7 +12612,7 @@ export interface components {
              */
             rotate?: number;
             /**
-             * Size Multiplication
+             * Size multiplication
              * @description Sound to size multiplier
              */
             size_multiplication?: number;
@@ -12631,17 +12622,17 @@ export interface components {
              */
             speed?: number;
             /**
-             * Speed Multiplication
+             * Speed multiplication
              * @description Sound to speed multiplier
              */
             speed_multiplication?: number;
             /**
-             * Stretch Horizontal
+             * Stretch horizontal
              * @description Smaller is less block in horizontal dimension
              */
             stretch_horizontal?: number;
             /**
-             * Stretch Vertical
+             * Stretch vertical
              * @description Smaller is less block in vertical dimension
              */
             stretch_vertical?: number;
@@ -12656,18 +12647,18 @@ export interface components {
             /** Advanced */
             advanced?: boolean | null;
             /**
-             * Background Brightness
+             * Background brightness
              * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
-             * Background Color
+             * Background color
              * Format: color
              * @description Apply a background color
              */
             background_color?: string;
             /**
-             * Bass Decay Rate
+             * Bass decay rate
              * @description Bass decay rate. Higher -> decays faster.
              */
             bass_decay_rate?: number;
@@ -12719,13 +12710,13 @@ export interface components {
              */
             mirror?: boolean;
             /**
-             * Sparks Color
+             * Sparks color
              * Format: color
              * @description Flash on percussive hits
              */
             sparks_color?: string;
             /**
-             * Sparks Decay Rate
+             * Sparks decay rate
              * @description Sparks decay rate. Higher -> decays faster.
              */
             sparks_decay_rate?: number;
@@ -12735,18 +12726,18 @@ export interface components {
             /** Advanced */
             advanced?: boolean | null;
             /**
-             * Background Brightness
+             * Background brightness
              * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
-             * Background Color
+             * Background color
              * Format: color
              * @description Apply a background color
              */
             background_color?: string;
             /**
-             * Background Mode
+             * Background mode
              * @enum {string}
              */
             background_mode?: "additive" | "overwrite";
@@ -12781,17 +12772,17 @@ export interface components {
              */
             flip?: boolean;
             /**
-             * Flip Horizontal
+             * Flip horizontal
              * @description flip the image horizontally
              */
             flip_horizontal?: boolean;
             /**
-             * Flip Vertical
+             * Flip vertical
              * @description flip the image vertically
              */
             flip_vertical?: boolean;
             /**
-             * Frequency Range
+             * Frequency range
              * @description Frequency range for the spin impulse
              * @enum {string}
              */
@@ -12842,12 +12833,12 @@ export interface components {
              */
             twist?: number;
             /**
-             * X Offset
+             * X offset
              * @description X offset for center point
              */
             x_offset?: number;
             /**
-             * Y Offset
+             * Y offset
              * @description Y offset for center point
              */
             y_offset?: number;
@@ -12857,12 +12848,12 @@ export interface components {
             /** Advanced */
             advanced?: boolean | null;
             /**
-             * Background Brightness
+             * Background brightness
              * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
-             * Background Color
+             * Background color
              * Format: color
              * @description Apply a background color
              */
@@ -12888,35 +12879,35 @@ export interface components {
              */
             flip?: boolean;
             /**
-             * High Color
+             * High color
              * Format: color
              * @description color for high sounds, ie hi hat
              */
             high_color?: string;
             /**
-             * High Sensitivity
+             * High sensitivity
              * @description Sensitivity to high sounds
              */
             high_sensitivity?: number;
             /**
-             * Lows Color
+             * Lows color
              * Format: color
              * @description color for low sounds, ie beats
              */
             lows_color?: string;
             /**
-             * Lows Sensitivity
+             * Lows sensitivity
              * @description Sensitivity to low sounds
              */
             lows_sensitivity?: number;
             /**
-             * Mids Color
+             * Mids color
              * Format: color
              * @description color for mid sounds, ie vocals
              */
             mids_color?: string;
             /**
-             * Mids Sensitivity
+             * Mids sensitivity
              * @description Sensitivity to mid sounds
              */
             mids_sensitivity?: number;
@@ -12926,13 +12917,13 @@ export interface components {
              */
             mirror?: boolean;
             /**
-             * Pulse Strip
+             * Pulse strip
              * @description Pulse the entire strip to the beat
              * @enum {string}
              */
             pulse_strip?: "Off" | "Lows" | "Mids" | "Highs";
             /**
-             * Raindrop Animation
+             * Raindrop animation
              * @description Droplet animation style
              * @enum {string}
              */
@@ -12943,12 +12934,12 @@ export interface components {
             /** Advanced */
             advanced?: boolean | null;
             /**
-             * Background Brightness
+             * Background brightness
              * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
-             * Background Color
+             * Background color
              * Format: color
              * @description Apply a background color
              */
@@ -12994,12 +12985,12 @@ export interface components {
             /** Advanced */
             advanced?: boolean | null;
             /**
-             * Background Brightness
+             * Background brightness
              * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
-             * Background Color
+             * Background color
              * Format: color
              * @description Apply a background color
              */
@@ -13025,23 +13016,23 @@ export interface components {
              */
             flip?: boolean;
             /**
-             * Hit Color
+             * Hit color
              * Format: color
              * @description Hit color
              */
             hit_color?: string;
             /**
-             * Hit Duration
+             * Hit duration
              * @description Hit duration
              */
             hit_duration?: number;
             /**
-             * Hit Probability Per Sec
+             * Hit probability per second
              * @description Probability of hit per second
              */
             hit_probability_per_sec?: number;
             /**
-             * Hit Relative Size
+             * Hit relative size
              * @description Hit size relative to LED strip
              */
             hit_relative_size?: number;
@@ -13061,23 +13052,23 @@ export interface components {
             /** Advanced */
             advanced?: boolean | null;
             /**
-             * Background Brightness
+             * Background brightness
              * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
-             * Background Color
+             * Background color
              * Format: color
              * @description Apply a background color
              */
             background_color?: string;
             /**
-             * Bass Strobe Decay Rate
+             * Bass strobe decay rate
              * @description Bass strobe decay rate. Higher -> decays faster.
              */
             bass_strobe_decay_rate?: number;
             /**
-             * Bass Strobe Trigger
+             * Bass strobe trigger
              * @description What fires the bass strobe. volume beat: a jump in the loudness of the lowest melbank bands; tempo beat: the beat tracker's beats, steady on the tempo; onset: any new note or hit; kick, snare, hi-hat: that drum's hits (on dense music the bassline also fires kick); kick (filtered): kick hits only, ignoring bass notes (about 33 ms later than kick)
              * @enum {string}
              */
@@ -13093,12 +13084,12 @@ export interface components {
              */
             brightness?: number;
             /**
-             * Color Shift Delay
+             * Color shift delay
              * @description color shift delay for percussive strobes. Lower -> more shifts
              */
             color_shift_delay?: number;
             /**
-             * Color Step
+             * Color step
              * @description Amount of color change per bass strobe
              */
             color_step?: number;
@@ -13140,24 +13131,24 @@ export interface components {
              */
             mirror?: boolean;
             /**
-             * Strobe Color
+             * Strobe color
              * Format: color
              * @description color for percussive strobes
              */
             strobe_color?: string;
             /**
-             * Strobe Decay Rate
+             * Strobe decay rate
              * @description Percussive strobe decay rate. Higher -> decays faster.
              */
             strobe_decay_rate?: number;
             /**
-             * Strobe Trigger
+             * Strobe trigger
              * @description What fires the percussive strobe. volume beat: a jump in the loudness of the lowest melbank bands; tempo beat: the beat tracker's beats, steady on the tempo; onset: any new note or hit; kick, snare, hi-hat: that drum's hits (on dense music the bassline also fires kick); kick (filtered): kick hits only, ignoring bass notes (about 33 ms later than kick)
              * @enum {string}
              */
             strobe_trigger?: "volume beat" | "tempo beat" | "onset" | "kick" | "kick (filtered)" | "snare" | "hi-hat";
             /**
-             * Strobe Width
+             * Strobe width
              * @description Percussive strobe width, in pixels
              */
             strobe_width?: number;
@@ -13167,12 +13158,12 @@ export interface components {
             /** Advanced */
             advanced?: boolean | null;
             /**
-             * Background Brightness
+             * Background brightness
              * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
-             * Background Color
+             * Background color
              * Format: color
              * @description Apply a background color
              */
@@ -13193,12 +13184,12 @@ export interface components {
              */
             brightness?: number;
             /**
-             * Color Intensity
+             * Color intensity
              * @description Adjust color intensity based on audio power
              */
             color_intensity?: boolean;
             /**
-             * Color Scan
+             * Color scan
              * Format: color
              * @description Color of scan
              */
@@ -13219,13 +13210,13 @@ export interface components {
              */
             flip?: boolean;
             /**
-             * Frequency Range
+             * Frequency range
              * @description Frequency range for the beat detection
              * @enum {string}
              */
             frequency_range?: "Beat" | "Bass" | "Lows (beat+bass)" | "Mids" | "High";
             /**
-             * Full Grad
+             * Full gradient
              * @description spread the gradient colors across the scan
              */
             full_grad?: boolean;
@@ -13262,13 +13253,13 @@ export interface components {
              */
             modulate?: boolean;
             /**
-             * Modulation Effect
+             * Modulation effect
              * @description Choose an animation
              * @enum {string}
              */
             modulation_effect?: "sine" | "breath";
             /**
-             * Modulation Speed
+             * Modulation speed
              * @description Animation speed
              */
             modulation_speed?: number;
@@ -13278,7 +13269,7 @@ export interface components {
              */
             multiplier?: number;
             /**
-             * Scan Width
+             * Scan width
              * @description Width of scan eye in %
              */
             scan_width?: number;
@@ -13288,7 +13279,7 @@ export interface components {
              */
             speed?: number;
             /**
-             * Use Grad
+             * Use gradient
              * @description Use colors from gradient selector
              */
             use_grad?: boolean;
@@ -13298,12 +13289,12 @@ export interface components {
             /** Advanced */
             advanced?: boolean | null;
             /**
-             * Background Brightness
+             * Background brightness
              * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
-             * Background Color
+             * Background color
              * Format: color
              * @description Apply a background color
              */
@@ -13324,12 +13315,12 @@ export interface components {
              */
             brightness?: number;
             /**
-             * Color Intensity
+             * Color intensity
              * @description Adjust color intensity based on audio power
              */
             color_intensity?: boolean;
             /**
-             * Color Scan
+             * Color scan
              * Format: color
              * @description Color of scan
              */
@@ -13345,7 +13336,7 @@ export interface components {
              */
             flip?: boolean;
             /**
-             * Frequency Range
+             * Frequency range
              * @description Frequency range for the beat detection
              * @enum {string}
              */
@@ -13383,27 +13374,27 @@ export interface components {
              */
             multiplier?: number;
             /**
-             * Scan Width
+             * Scan width
              * @description Width of scan eye in %
              */
             scan_width?: number;
             /**
-             * Sparkles Max
+             * Sparkles max
              * @description max number of sparkles
              */
             sparkles_max?: number;
             /**
-             * Sparkles Size
+             * Sparkles size
              * @description of scan size
              */
             sparkles_size?: number;
             /**
-             * Sparkles Threshold
+             * Sparkles threshold
              * @description level to trigger
              */
             sparkles_threshold?: number;
             /**
-             * Sparkles Time
+             * Sparkles time
              * @description secs to die off
              */
             sparkles_time?: number;
@@ -13413,7 +13404,7 @@ export interface components {
              */
             speed?: number;
             /**
-             * Use Grad
+             * Use gradient
              * @description Use colors from gradient selector
              */
             use_grad?: boolean;
@@ -13428,12 +13419,12 @@ export interface components {
              */
             attack?: number;
             /**
-             * Background Brightness
+             * Background brightness
              * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
-             * Background Color
+             * Background color
              * Format: color
              * @description Apply a background color
              */
@@ -13454,24 +13445,24 @@ export interface components {
              */
             brightness?: number;
             /**
-             * Color High
+             * Color high
              * Format: color
              * @description Color of high power scan
              */
             color_high?: string;
             /**
-             * Color Intensity
+             * Color intensity
              * @description Adjust color intensity based on audio power
              */
             color_intensity?: boolean;
             /**
-             * Color Low
+             * Color low
              * Format: color
              * @description Color of low power scan
              */
             color_low?: string;
             /**
-             * Color Mid
+             * Color mid
              * Format: color
              * @description Color of mid power scan
              */
@@ -13519,7 +13510,7 @@ export interface components {
              */
             gradient_source?: "auto" | "manual" | "album";
             /**
-             * Input Source
+             * Input source
              * @description Audio processing source for low, mid, high
              * @enum {string}
              */
@@ -13535,7 +13526,7 @@ export interface components {
              */
             multiplier?: number;
             /**
-             * Scan Width
+             * Scan width
              * @description Width of scan eye in %
              */
             scan_width?: number;
@@ -13545,7 +13536,7 @@ export interface components {
              */
             speed?: number;
             /**
-             * Use Grad
+             * Use gradient
              * @description Use colors from gradient selector
              */
             use_grad?: boolean;
@@ -13555,12 +13546,12 @@ export interface components {
             /** Advanced */
             advanced?: boolean | null;
             /**
-             * Background Brightness
+             * Background brightness
              * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
-             * Background Color
+             * Background color
              * Format: color
              * @description Apply a background color
              */
@@ -13576,19 +13567,19 @@ export interface components {
              */
             brightness?: number;
             /**
-             * Color High
+             * Color high
              * Format: color
              * @description Color of high sounds
              */
             color_high?: string;
             /**
-             * Color Lows
+             * Color lows
              * Format: color
              * @description Color of low, bassy sounds
              */
             color_lows?: string;
             /**
-             * Color Mids
+             * Color mids
              * Format: color
              * @description Color of midrange sounds
              */
@@ -13629,12 +13620,12 @@ export interface components {
             /** Advanced */
             advanced?: boolean | null;
             /**
-             * Background Brightness
+             * Background brightness
              * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
-             * Background Color
+             * Background color
              * Format: color
              * @description Apply a background color
              */
@@ -13650,25 +13641,25 @@ export interface components {
              */
             brightness?: number;
             /**
-             * Color High
+             * Color high
              * Format: color
              * @description Color of high sounds
              */
             color_high?: string;
             /**
-             * Color Lows
+             * Color lows
              * Format: color
              * @description Color of low, bassy sounds
              */
             color_lows?: string;
             /**
-             * Color Mids
+             * Color mids
              * Format: color
              * @description Color of midrange sounds
              */
             color_mids?: string;
             /**
-             * Decay Per Sec
+             * Decay per second
              * @description Decay rate of the scroll per second, kind of
              */
             decay_per_sec?: number;
@@ -13688,7 +13679,7 @@ export interface components {
              */
             mirror?: boolean;
             /**
-             * Scroll Per Sec
+             * Scroll per second
              * @description Device width to scroll per second
              */
             scroll_per_sec?: number;
@@ -13703,12 +13694,12 @@ export interface components {
             /** Advanced */
             advanced?: boolean | null;
             /**
-             * Background Brightness
+             * Background brightness
              * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
-             * Background Color
+             * Background color
              * Format: color
              * @description Apply a background color
              */
@@ -13750,13 +13741,13 @@ export interface components {
              */
             modulate?: boolean;
             /**
-             * Modulation Effect
+             * Modulation effect
              * @description Choose an animation
              * @enum {string}
              */
             modulation_effect?: "sine" | "breath";
             /**
-             * Modulation Speed
+             * Modulation speed
              * @description Animation speed
              */
             modulation_speed?: number;
@@ -13771,18 +13762,18 @@ export interface components {
             /** Advanced */
             advanced?: boolean | null;
             /**
-             * Background Brightness
+             * Background brightness
              * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
-             * Background Color
+             * Background color
              * Format: color
              * @description Apply a background color
              */
             background_color?: string;
             /**
-             * Background Mode
+             * Background mode
              * @enum {string}
              */
             background_mode?: "additive" | "overwrite";
@@ -13812,12 +13803,12 @@ export interface components {
              */
             flip?: boolean;
             /**
-             * Flip Horizontal
+             * Flip horizontal
              * @description flip the image horizontally
              */
             flip_horizontal?: boolean;
             /**
-             * Flip Vertical
+             * Flip vertical
              * @description flip the image vertically
              */
             flip_vertical?: boolean;
@@ -13844,7 +13835,7 @@ export interface components {
              */
             gradient_source?: "auto" | "manual" | "album";
             /**
-             * Impulse Decay
+             * Impulse decay
              * @description Decay filter applied to the impulse for development
              */
             impulse_decay?: number;
@@ -13889,18 +13880,18 @@ export interface components {
             /** Advanced */
             advanced?: boolean | null;
             /**
-             * Background Brightness
+             * Background brightness
              * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
-             * Background Color
+             * Background color
              * Format: color
              * @description Apply a background color
              */
             background_color?: string;
             /**
-             * Background Mode
+             * Background mode
              * @enum {string}
              */
             background_mode?: "additive" | "overwrite";
@@ -13935,17 +13926,17 @@ export interface components {
              */
             flip?: boolean;
             /**
-             * Flip Horizontal
+             * Flip horizontal
              * @description flip the image horizontally
              */
             flip_horizontal?: boolean;
             /**
-             * Flip Vertical
+             * Flip vertical
              * @description flip the image vertically
              */
             flip_vertical?: boolean;
             /**
-             * Frequency Range
+             * Frequency range
              * @description Frequency range for the audio impulse
              * @enum {string}
              */
@@ -14003,12 +13994,12 @@ export interface components {
             /** Advanced */
             advanced?: boolean | null;
             /**
-             * Background Brightness
+             * Background brightness
              * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
-             * Background Color
+             * Background color
              * Format: color
              * @description Apply a background color
              */
@@ -14039,7 +14030,7 @@ export interface components {
              */
             mirror?: boolean;
             /**
-             * Rgb Mix
+             * RGB mix
              * @description How the melbank filters are applied to the RGB values
              */
             rgb_mix?: number;
@@ -14049,12 +14040,12 @@ export interface components {
             /** Advanced */
             advanced?: boolean | null;
             /**
-             * Background Brightness
+             * Background brightness
              * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
-             * Background Color
+             * Background color
              * Format: color
              * @description Apply a background color
              */
@@ -14070,7 +14061,7 @@ export interface components {
              */
             brightness?: number;
             /**
-             * Center Color
+             * Center color
              * Format: color
              * @description Color at spotlight center when gradient is disabled
              */
@@ -14081,13 +14072,13 @@ export interface components {
              */
             diag?: boolean;
             /**
-             * Edge Color
+             * Edge color
              * Format: color
              * @description Color at spotlight edge when gradient is disabled
              */
             edge_color?: string;
             /**
-             * Fade Time
+             * Fade time
              * @description How long a spotlight fades out in seconds
              */
             fade_time?: number;
@@ -14119,12 +14110,12 @@ export interface components {
              */
             gradient_source?: "auto" | "manual" | "album";
             /**
-             * Gradient Speed
+             * Gradient speed
              * @description How fast the gradient color advances (cycles per second)
              */
             gradient_speed?: number;
             /**
-             * Max Active Spots
+             * Max active spots
              * @description Maximum simultaneous fading spotlights
              */
             max_active_spots?: number;
@@ -14134,17 +14125,17 @@ export interface components {
              */
             mirror?: boolean;
             /**
-             * Spot Color Span
+             * Spot color span
              * @description Color spread from center to edge when using gradient
              */
             spot_color_span?: number;
             /**
-             * Spot Width
+             * Spot width
              * @description Spotlight width relative to strip length (%)
              */
             spot_width?: number;
             /**
-             * Use Gradient
+             * Use gradient
              * @description Use LedFx gradient instead of fixed spotlight colors
              */
             use_gradient?: boolean;
@@ -14154,18 +14145,18 @@ export interface components {
             /** Advanced */
             advanced?: boolean | null;
             /**
-             * Background Brightness
+             * Background brightness
              * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
-             * Background Color
+             * Background color
              * Format: color
              * @description Apply a background color
              */
             background_color?: string;
             /**
-             * Beat Decay
+             * Beat decay
              * @description How much the strobes fade across the beat. Higher -> less bright strobes towards end of beat
              */
             beat_decay?: number;
@@ -14217,18 +14208,18 @@ export interface components {
              */
             mirror?: boolean;
             /**
-             * Strobe Decay
+             * Strobe decay
              * @description How rapidly a single strobe hit fades. Higher -> faster fade
              */
             strobe_decay?: number;
             /**
-             * Strobe Frequency
+             * Strobe frequency
              * @description How many strobes per beat
              * @enum {string}
              */
             strobe_frequency?: "1/1 (.,. )" | "1/2 (.-. )" | "1/4 (.o. )" | "1/8 (◉◡◉ )" | "1/16 (◉﹏◉ )" | "1/32 (⊙▃⊙ )";
             /**
-             * Strobe Pattern
+             * Strobe pattern
              * @description When to fire (*) or skip (.) the strobe (Note that beat 1 is arbitrary)
              * @enum {string}
              */
@@ -14244,18 +14235,18 @@ export interface components {
              */
             alpha?: boolean;
             /**
-             * Background Brightness
+             * Background brightness
              * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
-             * Background Color
+             * Background color
              * Format: color
              * @description Apply a background color
              */
             background_color?: string;
             /**
-             * Background Mode
+             * Background mode
              * @enum {string}
              */
             background_mode?: "additive" | "overwrite";
@@ -14270,7 +14261,7 @@ export interface components {
              */
             brightness?: number;
             /**
-             * Deep Diag
+             * Deep diag
              * @description Diagnostic overlayed on matrix
              */
             deep_diag?: boolean;
@@ -14290,12 +14281,12 @@ export interface components {
              */
             flip?: boolean;
             /**
-             * Flip Horizontal
+             * Flip horizontal
              * @description flip the image horizontally
              */
             flip_horizontal?: boolean;
             /**
-             * Flip Vertical
+             * Flip vertical
              * @description flip the image vertically
              */
             flip_vertical?: boolean;
@@ -14328,12 +14319,12 @@ export interface components {
              */
             gradient_source?: "auto" | "manual" | "album";
             /**
-             * Height Percent
+             * Height percent
              * @description Font size as a percentage of the display height, fonts are unpredictable!
              */
             height_percent?: number;
             /**
-             * Impulse Decay
+             * Impulse decay
              * @description Decay filter applied to the impulse for development
              */
             impulse_decay?: number;
@@ -14358,7 +14349,7 @@ export interface components {
              */
             option_2?: boolean;
             /**
-             * Resize Method
+             * Resize method
              * @description What aliasing strategy to use when manipulating text elements
              * @enum {string}
              */
@@ -14369,13 +14360,13 @@ export interface components {
              */
             rotate?: number;
             /**
-             * Scroll Direction
+             * Scroll direction
              * @description Which way Side Scroll moves the text
              * @enum {string}
              */
             scroll_direction?: "Right to Left" | "Left to Right";
             /**
-             * Speed Option 1
+             * Speed option 1
              * @description general speed slider for text effects
              */
             speed_option_1?: number;
@@ -14390,24 +14381,24 @@ export interface components {
              */
             text?: string;
             /**
-             * Text Color
+             * Text color
              * Format: color
              * @description Color of text
              */
             text_color?: string;
             /**
-             * Text Effect
+             * Text effect
              * @description Text effect to apply to configuration
              * @enum {string}
              */
             text_effect?: "Side Scroll" | "Spokes" | "Carousel" | "Wave" | "Pulse" | "Fade";
             /**
-             * Use Gradient
+             * Use gradient
              * @description Use gradient for word colors
              */
             use_gradient?: boolean;
             /**
-             * Value Option 1
+             * Value option 1
              * @description general value slider for text effects
              */
             value_option_1?: number;
@@ -14417,12 +14408,12 @@ export interface components {
             /** Advanced */
             advanced?: boolean | null;
             /**
-             * Background Brightness
+             * Background brightness
              * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
-             * Background Color
+             * Background color
              * Format: color
              * @description Apply a background color
              */
@@ -14443,7 +14434,7 @@ export interface components {
              */
             density?: number;
             /**
-             * Density Reactivity
+             * Density reactivity
              * @description How much sound adds to the number of lit pixels
              */
             density_reactivity?: number;
@@ -14463,7 +14454,7 @@ export interface components {
              */
             flip?: boolean;
             /**
-             * Frequency Range
+             * Frequency range
              * @description Frequency range the twinkles react to
              * @enum {string}
              */
@@ -14496,7 +14487,7 @@ export interface components {
              */
             mirror?: boolean;
             /**
-             * Phase Peak
+             * Phase peak
              * @description When in a twinkle the pixel is brightest: 0 flashes on and fades out, 1 fades in and goes out at once
              */
             phase_peak?: number;
@@ -14506,7 +14497,7 @@ export interface components {
              */
             speed?: number;
             /**
-             * Speed Reactivity
+             * Speed reactivity
              * @description How much sound speeds the twinkles up
              */
             speed_reactivity?: number;
@@ -14516,12 +14507,12 @@ export interface components {
             /** Advanced */
             advanced?: boolean | null;
             /**
-             * Background Brightness
+             * Background brightness
              * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
-             * Background Color
+             * Background color
              * Format: color
              * @description Apply a background color
              */
@@ -14537,25 +14528,25 @@ export interface components {
              */
             brightness?: number;
             /**
-             * Color Max
+             * Color max
              * Format: color
              * @description Color of max volume warning
              */
             color_max?: string;
             /**
-             * Color Mid
+             * Color mid
              * Format: color
              * @description Color of heathy volume range
              */
             color_mid?: string;
             /**
-             * Color Min
+             * Color min
              * Format: color
              * @description Color of min volume cutoff
              */
             color_min?: string;
             /**
-             * Color Peak
+             * Color peak
              * Format: color
              * @description Color of peak inidicator
              */
@@ -14571,7 +14562,7 @@ export interface components {
              */
             flip?: boolean;
             /**
-             * Max Volume
+             * Max volume
              * @description Cut off limit for max volume warning
              */
             max_volume?: number;
@@ -14581,12 +14572,12 @@ export interface components {
              */
             mirror?: boolean;
             /**
-             * Peak Decay
+             * Peak decay
              * @description Decay filter applied to raw volume to track peak, 0 is None
              */
             peak_decay?: number;
             /**
-             * Peak Percent
+             * Peak percent
              * @description % size of peak indicator that follows the filtered volume
              */
             peak_percent?: number;
@@ -14596,18 +14587,18 @@ export interface components {
             /** Advanced */
             advanced?: boolean | null;
             /**
-             * Background Brightness
+             * Background brightness
              * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
-             * Background Color
+             * Background color
              * Format: color
              * @description Apply a background color
              */
             background_color?: string;
             /**
-             * Bass Size
+             * Bass size
              * @description Size of bass ripples
              */
             bass_size?: number;
@@ -14659,12 +14650,12 @@ export interface components {
              */
             gradient_source?: "auto" | "manual" | "album";
             /**
-             * High Size
+             * High size
              * @description Size of high ripples
              */
             high_size?: number;
             /**
-             * Mids Size
+             * Mids size
              * @description Size of mids ripples
              */
             mids_size?: number;
@@ -14679,7 +14670,7 @@ export interface components {
              */
             speed?: number;
             /**
-             * Vertical Shift
+             * Vertical shift
              * @description Vertical Shift
              */
             vertical_shift?: number;
@@ -14694,18 +14685,18 @@ export interface components {
             /** Advanced */
             advanced?: boolean | null;
             /**
-             * Background Brightness
+             * Background brightness
              * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
-             * Background Color
+             * Background color
              * Format: color
              * @description Apply a background color
              */
             background_color?: string;
             /**
-             * Background Mode
+             * Background mode
              * @enum {string}
              */
             background_mode?: "additive" | "overwrite";
@@ -14735,7 +14726,7 @@ export interface components {
              */
             diag?: boolean;
             /**
-             * Drop Secs
+             * Drop (seconds)
              * @description Seconds for the waterfall to drop from the top to bottom of the matrix
              */
             drop_secs?: number;
@@ -14745,7 +14736,7 @@ export interface components {
              */
             dump?: boolean;
             /**
-             * Fade Out
+             * Fade out
              * @description Fade out the waterfall effect
              */
             fade_out?: number;
@@ -14755,12 +14746,12 @@ export interface components {
              */
             flip?: boolean;
             /**
-             * Flip Horizontal
+             * Flip horizontal
              * @description flip the image horizontally
              */
             flip_horizontal?: boolean;
             /**
-             * Flip Vertical
+             * Flip vertical
              * @description flip the image vertically
              */
             flip_vertical?: boolean;
@@ -14787,7 +14778,7 @@ export interface components {
              */
             gradient_source?: "auto" | "manual" | "album";
             /**
-             * Max Vs Mean
+             * Max vs mean
              * @description Use max or mean value for bar size
              */
             max_vs_mean?: boolean;
@@ -14812,12 +14803,12 @@ export interface components {
             /** Advanced */
             advanced?: boolean | null;
             /**
-             * Background Brightness
+             * Background brightness
              * @description How bright the background color is. You see no change while that is black.
              */
             background_brightness?: number;
             /**
-             * Background Color
+             * Background color
              * Format: color
              * @description Apply a background color
              */
@@ -14887,12 +14878,12 @@ export interface components {
              */
             definition: components["schemas"]["EffectDescription-Output"];
             /**
-             * Id
+             * ID
              * @description Its effect type, for lights, scenes and presets
              */
             id: string;
             /**
-             * Missing Pictures
+             * Missing pictures
              * @description The pictures in the definition that LedFx doesn't have now, such as one that was deleted. Lights show nothing in their place. One that is uploaded shows when the effect is set, or the draft sent, again
              */
             missing_pictures: string[];
@@ -14962,21 +14953,21 @@ export interface components {
              */
             definition: components["schemas"]["EffectDescription-Output"];
             /**
-             * Duration S
+             * Duration (seconds)
              * @description It ends this many seconds after the last PUT that was accepted
              */
             duration_s: number;
             /**
-             * Effect Id
+             * Effect
              * @description The saved effect that it is to change
              */
             effect_id: string | null;
-            /** Id */
+            /** ID */
             id: string;
             /** @description Why it no longer shows on its light, unless a request took it off */
             light_lost: components["schemas"]["LightLost"] | null;
             /**
-             * Missing Pictures
+             * Missing pictures
              * @description The pictures in the definition that LedFx doesn't have now, such as one that was deleted. Lights show nothing in their place. One that is uploaded shows when the effect is set, or the draft sent, again
              */
             missing_pictures: string[];
@@ -14989,7 +14980,7 @@ export interface components {
              */
             revision: number;
             /**
-             * Running Revision
+             * Running revision
              * @description Lower than revision when the last definition can't be drawn: then the one before is shown again
              */
             running_revision: number;
@@ -14998,10 +14989,8 @@ export interface components {
              * @description How it is drawn to stay within the time that its light has for a frame: at half the width and height, and then only every second frame too
              */
             slowed: ("half_size" | "half_rate") | null;
-            /** @description live: the sound that every effect hears. test: a made-up beat of 120 a minute, which only this draft hears */
-            sound: components["schemas"]["DraftSound"];
             /**
-             * Virtual Id
+             * Light
              * @description The light that shows it
              */
             virtual_id: string | null;
@@ -15013,11 +15002,10 @@ export interface components {
         EffectDraftChange: {
             /** Definition */
             definition?: components["schemas"]["EffectDescription-Input"] | null;
-            /** Duration S */
+            /** Duration (seconds) */
             duration_s?: number | null;
             /** Name */
             name?: string | null;
-            sound?: components["schemas"]["DraftSound"] | null;
         };
         /**
          * EffectDraftCreate
@@ -15026,19 +15014,17 @@ export interface components {
         EffectDraftCreate: {
             /** Definition */
             definition: components["schemas"]["EffectDescription-Input"];
-            /** Duration S */
+            /** Duration (seconds) */
             duration_s?: number;
             /**
-             * Effect Id
+             * Effect
              * @description The saved effect that it is to change. On a light that runs it, the draft goes on from where that is
              */
             effect_id?: string | null;
             /** Name */
             name?: string | null;
-            /** @description test: a made-up beat, for when no music plays */
-            sound?: components["schemas"]["DraftSound"];
             /**
-             * Virtual Id
+             * Light
              * @description The light to show it on
              */
             virtual_id?: string | null;
@@ -15049,7 +15035,7 @@ export interface components {
          */
         EffectDraftOutput: {
             /**
-             * Virtual Id
+             * Light
              * @description Null for no light
              */
             virtual_id: string | null;
@@ -15060,7 +15046,7 @@ export interface components {
          */
         EffectDraftSave: {
             /**
-             * Effect Id
+             * Effect
              * @description The saved effect to change. Null for a new one
              */
             effect_id?: string | null;
@@ -15905,7 +15891,7 @@ export interface components {
          * @description Bars side by side. One that fills is a meter
          */
         "EffectNode_bars-Input": {
-            /** Id */
+            /** ID */
             id: string;
             inputs?: components["schemas"]["NoInputs"];
             /**
@@ -15925,7 +15911,7 @@ export interface components {
          * @description Bars side by side. One that fills is a meter
          */
         "EffectNode_bars-Output": {
-            /** Id */
+            /** ID */
             id: string;
             inputs?: components["schemas"]["NoInputs"];
             /**
@@ -15945,7 +15931,7 @@ export interface components {
          * @description Colours that move along the light
          */
         "EffectNode_gradient-Input": {
-            /** Id */
+            /** ID */
             id: string;
             inputs?: components["schemas"]["NoInputs"];
             /**
@@ -15965,7 +15951,7 @@ export interface components {
          * @description Colours that move along the light
          */
         "EffectNode_gradient-Output": {
-            /** Id */
+            /** ID */
             id: string;
             inputs?: components["schemas"]["NoInputs"];
             /**
@@ -15985,7 +15971,7 @@ export interface components {
          * @description Lays an image over what is below
          */
         "EffectNode_layer-Input": {
-            /** Id */
+            /** ID */
             id: string;
             inputs: components["schemas"]["LayerInputs"];
             /**
@@ -16005,7 +15991,7 @@ export interface components {
          * @description Lays an image over what is below
          */
         "EffectNode_layer-Output": {
-            /** Id */
+            /** ID */
             id: string;
             inputs: components["schemas"]["LayerInputs"];
             /**
@@ -16025,7 +16011,7 @@ export interface components {
          * @description Slow patches, like clouds
          */
         "EffectNode_noise-Input": {
-            /** Id */
+            /** ID */
             id: string;
             inputs?: components["schemas"]["NoInputs"];
             /**
@@ -16045,7 +16031,7 @@ export interface components {
          * @description Slow patches, like clouds
          */
         "EffectNode_noise-Output": {
-            /** Id */
+            /** ID */
             id: string;
             inputs?: components["schemas"]["NoInputs"];
             /**
@@ -16065,7 +16051,7 @@ export interface components {
          * @description A picture, or one that moves. Good as a mask
          */
         "EffectNode_picture-Input": {
-            /** Id */
+            /** ID */
             id: string;
             inputs?: components["schemas"]["NoInputs"];
             /**
@@ -16085,7 +16071,7 @@ export interface components {
          * @description A picture, or one that moves. Good as a mask
          */
         "EffectNode_picture-Output": {
-            /** Id */
+            /** ID */
             id: string;
             inputs?: components["schemas"]["NoInputs"];
             /**
@@ -16105,7 +16091,7 @@ export interface components {
          * @description A circle, square, ring or line. Good as a mask
          */
         "EffectNode_shape-Input": {
-            /** Id */
+            /** ID */
             id: string;
             inputs?: components["schemas"]["NoInputs"];
             /**
@@ -16125,7 +16111,7 @@ export interface components {
          * @description A circle, square, ring or line. Good as a mask
          */
         "EffectNode_shape-Output": {
-            /** Id */
+            /** ID */
             id: string;
             inputs?: components["schemas"]["NoInputs"];
             /**
@@ -16145,7 +16131,7 @@ export interface components {
          * @description One colour
          */
         "EffectNode_solid-Input": {
-            /** Id */
+            /** ID */
             id: string;
             inputs?: components["schemas"]["NoInputs"];
             /**
@@ -16165,7 +16151,7 @@ export interface components {
          * @description One colour
          */
         "EffectNode_solid-Output": {
-            /** Id */
+            /** ID */
             id: string;
             inputs?: components["schemas"]["NoInputs"];
             /**
@@ -16185,7 +16171,7 @@ export interface components {
          * @description Places that light up and fade
          */
         "EffectNode_sparks-Input": {
-            /** Id */
+            /** ID */
             id: string;
             inputs?: components["schemas"]["NoInputs"];
             /**
@@ -16205,7 +16191,7 @@ export interface components {
          * @description Places that light up and fade
          */
         "EffectNode_sparks-Output": {
-            /** Id */
+            /** ID */
             id: string;
             inputs?: components["schemas"]["NoInputs"];
             /**
@@ -16225,7 +16211,7 @@ export interface components {
          * @description Every tone of the sound beside the next
          */
         "EffectNode_spectrum-Input": {
-            /** Id */
+            /** ID */
             id: string;
             inputs?: components["schemas"]["NoInputs"];
             /**
@@ -16245,7 +16231,7 @@ export interface components {
          * @description Every tone of the sound beside the next
          */
         "EffectNode_spectrum-Output": {
-            /** Id */
+            /** ID */
             id: string;
             inputs?: components["schemas"]["NoInputs"];
             /**
@@ -16265,7 +16251,7 @@ export interface components {
          * @description A line of text that stands or runs. Good as a mask
          */
         "EffectNode_text-Input": {
-            /** Id */
+            /** ID */
             id: string;
             inputs?: components["schemas"]["NoInputs"];
             /**
@@ -16285,7 +16271,7 @@ export interface components {
          * @description A line of text that stands or runs. Good as a mask
          */
         "EffectNode_text-Output": {
-            /** Id */
+            /** ID */
             id: string;
             inputs?: components["schemas"]["NoInputs"];
             /**
@@ -16305,7 +16291,7 @@ export interface components {
          * @description Soft waves, clear in between
          */
         "EffectNode_waves-Input": {
-            /** Id */
+            /** ID */
             id: string;
             inputs?: components["schemas"]["NoInputs"];
             /**
@@ -16325,7 +16311,7 @@ export interface components {
          * @description Soft waves, clear in between
          */
         "EffectNode_waves-Output": {
-            /** Id */
+            /** ID */
             id: string;
             inputs?: components["schemas"]["NoInputs"];
             /**
@@ -16365,7 +16351,7 @@ export interface components {
         EffectPut: {
             /** Config */
             config?: components["schemas"]["EffectConfig_bands"] | components["schemas"]["EffectConfig_bands_matrix"] | components["schemas"]["EffectConfig_bar"] | components["schemas"]["EffectConfig_blade_power_plus"] | components["schemas"]["EffectConfig_bleep"] | components["schemas"]["EffectConfig_blender"] | components["schemas"]["EffectConfig_block_reflections"] | components["schemas"]["EffectConfig_blocks"] | components["schemas"]["EffectConfig_clone"] | components["schemas"]["EffectConfig_color_chord"] | components["schemas"]["EffectConfig_concentric"] | components["schemas"]["EffectConfig_crawler"] | components["schemas"]["EffectConfig_digitalrain2d"] | components["schemas"]["EffectConfig_drop_pulse"] | components["schemas"]["EffectConfig_energy"] | components["schemas"]["EffectConfig_energy2"] | components["schemas"]["EffectConfig_equalizer"] | components["schemas"]["EffectConfig_equalizer2d"] | components["schemas"]["EffectConfig_fade"] | components["schemas"]["EffectConfig_filter"] | components["schemas"]["EffectConfig_fire"] | components["schemas"]["EffectConfig_flame2d"] | components["schemas"]["EffectConfig_frontend"] | components["schemas"]["EffectConfig_game_of_life"] | components["schemas"]["EffectConfig_gifplayer"] | components["schemas"]["EffectConfig_glitch"] | components["schemas"]["EffectConfig_gradient"] | components["schemas"]["EffectConfig_hierarchy"] | components["schemas"]["EffectConfig_imagespin"] | components["schemas"]["EffectConfig_keybeat2d"] | components["schemas"]["EffectConfig_lava_lamp"] | components["schemas"]["EffectConfig_magnitude"] | components["schemas"]["EffectConfig_marching"] | components["schemas"]["EffectConfig_melt"] | components["schemas"]["EffectConfig_melt_and_sparkle"] | components["schemas"]["EffectConfig_metro"] | components["schemas"]["EffectConfig_multi_bar"] | components["schemas"]["EffectConfig_noise2d"] | components["schemas"]["EffectConfig_number"] | components["schemas"]["EffectConfig_pitch_spectrum"] | components["schemas"]["EffectConfig_pixels"] | components["schemas"]["EffectConfig_plasma2d"] | components["schemas"]["EffectConfig_plasmawled"] | components["schemas"]["EffectConfig_power"] | components["schemas"]["EffectConfig_radial"] | components["schemas"]["EffectConfig_rain"] | components["schemas"]["EffectConfig_rainbow"] | components["schemas"]["EffectConfig_random_flash"] | components["schemas"]["EffectConfig_real_strobe"] | components["schemas"]["EffectConfig_scan"] | components["schemas"]["EffectConfig_scan_and_flare"] | components["schemas"]["EffectConfig_scan_multi"] | components["schemas"]["EffectConfig_scroll"] | components["schemas"]["EffectConfig_scroll_plus"] | components["schemas"]["EffectConfig_single_color"] | components["schemas"]["EffectConfig_smoke2d"] | components["schemas"]["EffectConfig_soap2d"] | components["schemas"]["EffectConfig_spectrum"] | components["schemas"]["EffectConfig_spotlight"] | components["schemas"]["EffectConfig_strobe"] | components["schemas"]["EffectConfig_texter2d"] | components["schemas"]["EffectConfig_twinklefox"] | components["schemas"]["EffectConfig_vumeter"] | components["schemas"]["EffectConfig_water"] | components["schemas"]["EffectConfig_waterfall2d"] | components["schemas"]["EffectConfig_wavelength"] | components["schemas"]["SavedEffectSettings"] | null;
-            /** Fallback S */
+            /** Fallback (seconds) */
             fallback_s?: number | null;
             /** Type */
             type: string;
@@ -16384,7 +16370,7 @@ export interface components {
              */
             help: string;
             /**
-             * Id
+             * ID
              * @description Stays the same in every version of LedFx
              */
             id: string;
@@ -16417,7 +16403,7 @@ export interface components {
             /** @description The settings, as JSON Schema (draft 2020-12). */
             schema: components["schemas"]["ObjectSchema"];
             /**
-             * Search Words
+             * Search words
              * @description Other words that people may search for, in English. None of them is in the name or the summary, so search those too.
              */
             search_words: string[];
@@ -16429,12 +16415,12 @@ export interface components {
             /** Type */
             type: string;
             /**
-             * Uses Melbank Range
+             * Uses melbank range
              * @description Whether the virtual's frequency_min and frequency_max matter.
              */
             uses_melbank_range: boolean;
             /**
-             * Uses Rows
+             * Uses rows
              * @description Whether the effect draws on the virtual's rows, so is made for a matrix.
              */
             uses_rows: boolean;
@@ -16463,7 +16449,7 @@ export interface components {
         EffectStarted: {
             /** Effect */
             effect: (components["schemas"]["EffectState_bands"] | components["schemas"]["EffectState_bands_matrix"] | components["schemas"]["EffectState_bar"] | components["schemas"]["EffectState_blade_power_plus"] | components["schemas"]["EffectState_bleep"] | components["schemas"]["EffectState_blender"] | components["schemas"]["EffectState_block_reflections"] | components["schemas"]["EffectState_blocks"] | components["schemas"]["EffectState_clone"] | components["schemas"]["EffectState_color_chord"] | components["schemas"]["EffectState_concentric"] | components["schemas"]["EffectState_crawler"] | components["schemas"]["EffectState_digitalrain2d"] | components["schemas"]["EffectState_drop_pulse"] | components["schemas"]["EffectState_energy"] | components["schemas"]["EffectState_energy2"] | components["schemas"]["EffectState_equalizer"] | components["schemas"]["EffectState_equalizer2d"] | components["schemas"]["EffectState_fade"] | components["schemas"]["EffectState_filter"] | components["schemas"]["EffectState_fire"] | components["schemas"]["EffectState_flame2d"] | components["schemas"]["EffectState_frontend"] | components["schemas"]["EffectState_game_of_life"] | components["schemas"]["EffectState_gifplayer"] | components["schemas"]["EffectState_glitch"] | components["schemas"]["EffectState_gradient"] | components["schemas"]["EffectState_hierarchy"] | components["schemas"]["EffectState_imagespin"] | components["schemas"]["EffectState_keybeat2d"] | components["schemas"]["EffectState_lava_lamp"] | components["schemas"]["EffectState_magnitude"] | components["schemas"]["EffectState_marching"] | components["schemas"]["EffectState_melt"] | components["schemas"]["EffectState_melt_and_sparkle"] | components["schemas"]["EffectState_metro"] | components["schemas"]["EffectState_multi_bar"] | components["schemas"]["EffectState_noise2d"] | components["schemas"]["EffectState_number"] | components["schemas"]["EffectState_pitch_spectrum"] | components["schemas"]["EffectState_pixels"] | components["schemas"]["EffectState_plasma2d"] | components["schemas"]["EffectState_plasmawled"] | components["schemas"]["EffectState_power"] | components["schemas"]["EffectState_radial"] | components["schemas"]["EffectState_rain"] | components["schemas"]["EffectState_rainbow"] | components["schemas"]["EffectState_random_flash"] | components["schemas"]["EffectState_real_strobe"] | components["schemas"]["EffectState_scan"] | components["schemas"]["EffectState_scan_and_flare"] | components["schemas"]["EffectState_scan_multi"] | components["schemas"]["EffectState_scroll"] | components["schemas"]["EffectState_scroll_plus"] | components["schemas"]["EffectState_single_color"] | components["schemas"]["EffectState_smoke2d"] | components["schemas"]["EffectState_soap2d"] | components["schemas"]["EffectState_spectrum"] | components["schemas"]["EffectState_spotlight"] | components["schemas"]["EffectState_strobe"] | components["schemas"]["EffectState_texter2d"] | components["schemas"]["EffectState_twinklefox"] | components["schemas"]["EffectState_vumeter"] | components["schemas"]["EffectState_water"] | components["schemas"]["EffectState_waterfall2d"] | components["schemas"]["EffectState_wavelength"]) | components["schemas"]["SavedEffectState"] | components["schemas"]["UnknownPlugin"];
-            /** Switched Off */
+            /** Switched off */
             switched_off: components["schemas"]["SwitchedOff"][];
         };
         /** EffectState_bands */
@@ -17065,7 +17051,7 @@ export interface components {
          * @description The preset an entry follows: an effect type and one of its presets.
          */
         EntryPreset: {
-            /** Preset Id */
+            /** Preset */
             preset_id: string;
             /** Type */
             type: string;
@@ -17076,14 +17062,14 @@ export interface components {
          */
         Features: {
             /**
-             * Local Players
+             * Local players
              * @description Whether it can ask the media players on its computer what they play (Windows and Linux). If not, local_players of /now-playing has no effect, so don't show that switch.
              */
             local_players: boolean;
             /** Sendspin */
             sendspin: boolean;
             /**
-             * Snapcast Flac
+             * Snapcast FLAC
              * @description Whether it can decode a Snapcast stream in flac, snapserver's default codec. If not, the stream must be in pcm.
              */
             snapcast_flac: boolean;
@@ -17137,11 +17123,11 @@ export interface components {
             /** Active */
             active: boolean;
             channels: components["schemas"]["FixtureChannels"];
-            /** Id */
+            /** ID */
             id: string;
             /** Name */
             name: string | null;
-            /** Strobe Probability */
+            /** Strobe probability */
             strobe_probability: number;
             /**
              * @description discriminator enum property added by openapi-typescript
@@ -17150,9 +17136,9 @@ export interface components {
             type: "fixture";
             /** Universe */
             universe: number;
-            /** Venue Id */
+            /** Pads */
             venue_id: string | null;
-            /** Virtual Id */
+            /** Light */
             virtual_id: string | null;
         };
         /**
@@ -17166,7 +17152,7 @@ export interface components {
             channels?: components["schemas"]["FixtureChannelsBody"];
             /** Name */
             name?: string | null;
-            /** Strobe Probability */
+            /** Strobe probability */
             strobe_probability?: number;
             /**
              * @description discriminator enum property added by openapi-typescript
@@ -17175,9 +17161,9 @@ export interface components {
             type: "fixture";
             /** Universe */
             universe?: number;
-            /** Venue Id */
+            /** Pads */
             venue_id?: string | null;
-            /** Virtual Id */
+            /** Light */
             virtual_id?: string | null;
         };
         /**
@@ -17186,7 +17172,7 @@ export interface components {
          */
         FollowsSound: {
             /**
-             * Fall Ms
+             * Fall (ms)
              * @description null: suits the source
              */
             fall_ms?: number | null;
@@ -17201,7 +17187,7 @@ export interface components {
              */
             from: number;
             /**
-             * Rise Ms
+             * Rise (ms)
              * @description null: suits the source
              */
             rise_ms?: number | null;
@@ -17232,9 +17218,9 @@ export interface components {
             } | null;
             /** Address */
             address: string | null;
-            /** Device Count */
+            /** Device count */
             device_count: number | null;
-            /** Device Id */
+            /** Device */
             device_id: string | null;
             /** Ignored */
             ignored: boolean;
@@ -17248,7 +17234,7 @@ export interface components {
             /** Name */
             name: string;
             /**
-             * Next Step
+             * Next step
              * @enum {string}
              */
             next_step: "add" | "pair" | "choose" | "change_address";
@@ -17317,7 +17303,7 @@ export interface components {
             found: "home_assistant";
             /** Name */
             name: string;
-            /** Url */
+            /** URL */
             url: string | null;
         };
         /**
@@ -17329,7 +17315,7 @@ export interface components {
             /** Address */
             address: string;
             config: components["schemas"]["LIFXConfigToAdd"];
-            /** Device Id */
+            /** Device */
             device_id: string | null;
             /** Name */
             name: string;
@@ -17346,7 +17332,7 @@ export interface components {
          */
         FoundLaunchpad: {
             config: components["schemas"]["LaunchpadConfigToAdd"];
-            /** Device Id */
+            /** Device */
             device_id: string | null;
             /** Name */
             name: string;
@@ -17368,9 +17354,9 @@ export interface components {
             name: string;
             /** Port */
             port: number;
-            /** Server Id */
+            /** Server */
             server_id: string | null;
-            /** Server Url */
+            /** Server URL */
             server_url: string;
         };
         /**
@@ -17393,7 +17379,7 @@ export interface components {
             /** Address */
             address: string;
             config: components["schemas"]["WLEDConfigToAdd"];
-            /** Device Id */
+            /** Device */
             device_id: string | null;
             /** Name */
             name: string;
@@ -17426,7 +17412,7 @@ export interface components {
              */
             builtin: boolean;
             /**
-             * Id
+             * ID
              * @description What the settings of an effect refer to.
              */
             id: string;
@@ -17472,7 +17458,7 @@ export interface components {
          * @description Light a device's pixels start..end (inclusive) on a calibrating virtual.
          */
         Highlight: {
-            /** Device Id */
+            /** Device */
             device_id: string;
             /** End */
             end: number;
@@ -17490,16 +17476,16 @@ export interface components {
             /** Address */
             address: string;
             /**
-             * Device Ids
+             * Devices
              * @description The devices behind it, with those that LedFx could not load
              */
             device_ids: string[];
-            /** Id */
+            /** ID */
             id: string;
             /** Name */
             name: string;
             /**
-             * Needs Pairing
+             * Needs pairing
              * @description Whether a new pairing ends its trouble: the bridge does not know LedFx, or no longer
              */
             needs_pairing: boolean;
@@ -17553,7 +17539,7 @@ export interface components {
              */
             advanced: string[];
             /**
-             * Can Add
+             * Can add
              * @description Whether POST /hubs takes one. False for one that LedFx has to be paired with.
              */
             can_add: boolean;
@@ -17573,7 +17559,7 @@ export interface components {
              */
             name: string;
             /**
-             * Nothing Behind
+             * Nothing behind
              * @description What to say when it has no devices to add, for people
              */
             nothing_behind: string;
@@ -17660,9 +17646,9 @@ export interface components {
              * @description Of the pictures and all thumbnails.
              */
             count: number;
-            /** Max Count */
+            /** Max count */
             max_count: number;
-            /** Max Size Bytes */
+            /** Max size bytes */
             max_size_bytes: number;
             /**
              * Pictures
@@ -17670,7 +17656,7 @@ export interface components {
              */
             pictures: components["schemas"]["CachedPicture"][];
             /**
-             * Size Bytes
+             * Size bytes
              * @description Of the pictures and all thumbnails.
              */
             size_bytes: number;
@@ -17680,7 +17666,7 @@ export interface components {
          * @description What has the thing that only one can have.
          */
         InUseBy: {
-            /** Id */
+            /** ID */
             id: string;
             /**
              * Kind
@@ -17705,16 +17691,16 @@ export interface components {
              */
             available: true;
             /**
-             * Dmx Paused
+             * DMX paused
              * @description Whether a DMX input is paused: it goes on listening, and its lights go on with their effects. Null for every other type.
              */
             dmx_paused: boolean | null;
-            /** Id */
+            /** ID */
             id: string;
             /** Name */
             name: string;
             /**
-             * Secrets Set
+             * Secrets set
              * @description The names of the secret settings that have a value. config never has a secret: to change one, send it; to clear it, send null.
              */
             secrets_set: string[];
@@ -18142,11 +18128,11 @@ export interface components {
          */
         IntegrationEntries: {
             /**
-             * Entry Ids
+             * Entries
              * @description The ids of its song triggers (Spotify), listeners (QLC+) or mappings (DMX input)
              */
             entry_ids: string[];
-            /** Integration Id */
+            /** Integration */
             integration_id: string;
         };
         /**
@@ -18161,7 +18147,7 @@ export interface components {
              * @constant
              */
             available: false;
-            /** Id */
+            /** ID */
             id: string;
             /** Name */
             name: string;
@@ -18178,12 +18164,12 @@ export interface components {
             /** Beta */
             beta: boolean;
             /**
-             * Can Add
+             * Can add
              * @description Whether to offer people to add one, also when there is one already. LedFx adds one of any type, but one of a type with false does nothing until a client does its part: for Spotify, a client that follows the player and starts the scenes. The summary then gives the reason.
              */
             can_add: boolean;
             /**
-             * Discoverable With
+             * Discoverable with
              * @description The search that finds what it connects to, such as an MQTT broker: POST /discovery/{discoverable_with}. Null when there is none.
              */
             discoverable_with: "mqtt" | null;
@@ -18228,7 +18214,7 @@ export interface components {
             /** Config */
             config: WithRequired<components["schemas"]["IntegrationConfig_dmx_input"], "name" | "description" | "bind_address" | "port" | "update_fps" | "stale_timeout" | "hold_last_look"> | WithRequired<components["schemas"]["IntegrationConfig_mqtt_Partial"], "name" | "topic" | "ip_address" | "port" | "username" | "password" | "tls" | "ca_certificate"> | WithRequired<components["schemas"]["IntegrationConfig_mqtt_hass"], "name" | "topic" | "ip_address" | "port" | "username" | "password" | "tls" | "ca_certificate" | "description"> | WithRequired<components["schemas"]["IntegrationConfig_qlc"], "name" | "description" | "ip_address" | "port"> | WithRequired<components["schemas"]["IntegrationConfig_spotify"], "name" | "description">;
             /**
-             * Dmx Paused
+             * DMX paused
              * @description Only for a DMX input: whether its lights go on with their effects
              */
             dmx_paused: boolean;
@@ -18244,7 +18230,7 @@ export interface components {
             /** Config */
             config?: components["schemas"]["IntegrationConfig_dmx_input"] | components["schemas"]["IntegrationConfig_mqtt_Partial"] | components["schemas"]["IntegrationConfig_mqtt_hass"] | components["schemas"]["IntegrationConfig_qlc"] | components["schemas"]["IntegrationConfig_spotify"];
             /**
-             * Dmx Paused
+             * DMX paused
              * @description Only for a DMX input: whether its lights go on with their effects
              */
             dmx_paused?: boolean;
@@ -18333,9 +18319,9 @@ export interface components {
          *     its time. problem says why a failed job failed.
          */
         Job: {
-            /** Can Cancel */
+            /** Can cancel */
             can_cancel: boolean;
-            /** Id */
+            /** ID */
             id: string;
             /**
              * Kind
@@ -18397,7 +18383,7 @@ export interface components {
          * @description All that adding a LIFX device takes: LedFx asks it for the rest.
          */
         LIFXConfigToAdd: {
-            /** Ip Address */
+            /** IP address */
             ip_address: string;
             /** Name */
             name: string;
@@ -18409,7 +18395,7 @@ export interface components {
         LaunchpadConfigToAdd: {
             /** Name */
             name: string;
-            /** Pixel Count */
+            /** Pixel count */
             pixel_count: number;
             /** Rows */
             rows: number;
@@ -18438,7 +18424,7 @@ export interface components {
          *     again. A Sendspin server's type is "sendspin".
          */
         LeftOutSecrets: {
-            /** Id */
+            /** ID */
             id: string;
             /**
              * Section
@@ -18480,11 +18466,11 @@ export interface components {
         Listener: {
             /** Active */
             active: boolean;
-            /** Event Type */
+            /** Event type */
             event_type: string;
             /** Filters */
             filters: components["schemas"]["ShownFilter"][];
-            /** Id */
+            /** ID */
             id: string;
             /** Values */
             values: components["schemas"]["ShownWidgetValue"][];
@@ -18497,7 +18483,7 @@ export interface components {
             /** Active */
             active?: boolean;
             /**
-             * Event Type
+             * Event type
              * @enum {string}
              */
             event_type: "effect_set" | "effect_cleared" | "scene_activated";
@@ -18567,7 +18553,7 @@ export interface components {
             /** Active */
             active: boolean;
             /**
-             * Event Type
+             * Event type
              * @enum {string}
              */
             event_type: "effect_set" | "effect_cleared" | "scene_activated";
@@ -18590,7 +18576,7 @@ export interface components {
             /** Active */
             active?: boolean;
             /**
-             * Event Type
+             * Event type
              * @enum {string}
              */
             event_type?: "effect_set" | "effect_cleared" | "scene_activated";
@@ -18696,31 +18682,31 @@ export interface components {
             /** Name */
             name: string | null;
             /**
-             * Off Threshold
+             * Off threshold
              * @description Of a trigger
              */
             off_threshold: number;
             /**
-             * On Threshold
+             * On threshold
              * @description Of a trigger
              */
             on_threshold: number;
             /**
-             * Pad Index
+             * Pad index
              * @description Of a trigger
              */
             pad_index: number | null;
             /**
-             * Strobe Probability
+             * Strobe probability
              * @description Of a fixture
              */
             strobe_probability: number;
             /** Universe */
             universe: number;
-            /** Venue Id */
+            /** Pads */
             venue_id: string | null;
             /**
-             * Virtual Id
+             * Light
              * @description Of a color or a fixture
              */
             virtual_id: string | null;
@@ -18738,31 +18724,31 @@ export interface components {
             /** Name */
             name?: string | null;
             /**
-             * Off Threshold
+             * Off threshold
              * @description Of a trigger
              */
             off_threshold?: number;
             /**
-             * On Threshold
+             * On threshold
              * @description Of a trigger
              */
             on_threshold?: number;
             /**
-             * Pad Index
+             * Pad index
              * @description Of a trigger
              */
             pad_index?: number | null;
             /**
-             * Strobe Probability
+             * Strobe probability
              * @description Of a fixture
              */
             strobe_probability?: number;
             /** Universe */
             universe?: number;
-            /** Venue Id */
+            /** Pads */
             venue_id?: string | null;
             /**
-             * Virtual Id
+             * Light
              * @description Of a color or a fixture
              */
             virtual_id?: string | null;
@@ -18773,7 +18759,7 @@ export interface components {
          */
         MelbankEntry: {
             config: components["schemas"]["MelbankSettings"];
-            /** Id */
+            /** ID */
             id: string;
         };
         /**
@@ -18782,18 +18768,18 @@ export interface components {
          */
         MelbankEntryUpdate: {
             config: components["schemas"]["MelbankSettingsUpdate"];
-            /** Id */
+            /** ID */
             id: string;
         };
         /** MelbankSettings */
         MelbankSettings: {
             /**
-             * Max Frequency
+             * Max frequency
              * @default 15000
              */
             max_frequency?: number;
             /**
-             * Min Frequency
+             * Min frequency
              * @default 20
              */
             min_frequency?: number;
@@ -18802,9 +18788,9 @@ export interface components {
         };
         /** MelbankSettingsUpdate */
         MelbankSettingsUpdate: {
-            /** Max Frequency */
+            /** Max frequency */
             max_frequency?: number;
-            /** Min Frequency */
+            /** Min frequency */
             min_frequency?: number;
             /** Name */
             name?: string | null;
@@ -18847,7 +18833,7 @@ export interface components {
              */
             pcen_time_constant?: number;
             /**
-             * Peak Isolation
+             * Peak isolation
              * @description How far loud bands stand out from the ones beside them.
              * @default 0.4
              */
@@ -18868,7 +18854,7 @@ export interface components {
              * @enum {string}
              */
             coeffs_type?: "matt_mel" | "triangle" | "bark" | "mel" | "htk" | "scott" | "scott_mel";
-            /** Max Frequencies */
+            /** Max frequencies */
             max_frequencies: number[];
             /**
              * Lowest frequency (Hz)
@@ -18889,7 +18875,7 @@ export interface components {
              */
             pcen_time_constant?: number;
             /**
-             * Peak Isolation
+             * Peak isolation
              * @description How far loud bands stand out from the ones beside them.
              * @default 0.4
              */
@@ -18909,7 +18895,7 @@ export interface components {
              * @enum {string}
              */
             coeffs_type?: "matt_mel" | "triangle" | "bark" | "mel" | "htk" | "scott" | "scott_mel";
-            /** Max Frequencies */
+            /** Max frequencies */
             max_frequencies?: number[];
             /** Lowest frequency (Hz) */
             min_frequency?: number;
@@ -18925,7 +18911,7 @@ export interface components {
              */
             pcen_time_constant?: number;
             /**
-             * Peak Isolation
+             * Peak isolation
              * @description How far loud bands stand out from the ones beside them.
              */
             peak_isolation?: number;
@@ -18971,7 +18957,7 @@ export interface components {
              */
             backup: string | null;
             /**
-             * Created At
+             * Created at
              * Format: date-time
              * @description It tells one report from another.
              */
@@ -19041,7 +19027,7 @@ export interface components {
              * @description One line about it
              */
             help: string;
-            /** Id */
+            /** ID */
             id: string;
             /** Name */
             name: string;
@@ -19068,7 +19054,7 @@ export interface components {
              */
             gradient: string | null;
             /**
-             * Local Players
+             * Local players
              * @description Whether LedFx asks the media players on this computer what they play (Windows and Linux). It then sends artist and title to MusicBrainz to find a cover. A Sendspin server sets the track also when this is off
              */
             local_players: boolean;
@@ -19079,7 +19065,7 @@ export interface components {
             source: string | null;
             track: components["schemas"]["Track"] | null;
             /**
-             * Updated At
+             * Updated at
              * @description When the source last sent something
              */
             updated_at: string | null;
@@ -19090,14 +19076,14 @@ export interface components {
          */
         NowPlayingAlbumArtSettings: {
             /**
-             * Duration S
+             * Duration (seconds)
              * @description 0 leaves the cover on
              */
             duration_s: number;
             /** Enabled */
             enabled: boolean;
             /**
-             * Virtual Ids
+             * Lights
              * @description The virtuals to show it on; an empty list means none
              */
             virtual_ids: string[];
@@ -19151,7 +19137,7 @@ export interface components {
              */
             variant: "led_safe" | "led_punchy" | "led_max";
             /**
-             * Virtual Ids
+             * Lights
              * @description The virtuals to colour; null for every virtual
              */
             virtual_ids: string[] | null;
@@ -19206,7 +19192,7 @@ export interface components {
              */
             advanced: string[];
             /**
-             * Effect Type
+             * Effect type
              * @description The effect that LedFx starts to show it, or null when the running effects show it.
              */
             effect_type: string | null;
@@ -19225,7 +19211,7 @@ export interface components {
              */
             type: "gradient" | "track_text" | "album_art";
             /**
-             * Uses Rows
+             * Uses rows
              * @description Whether it draws on the virtual's rows, so is made for a matrix.
              */
             uses_rows: boolean;
@@ -19263,19 +19249,19 @@ export interface components {
          */
         NowPlayingTrackTextSettings: {
             /**
-             * Duration S
+             * Duration (seconds)
              * @description 0 leaves the text on
              */
             duration_s: number;
             /** Enabled */
             enabled: boolean;
             /**
-             * Preset Id
+             * Preset
              * @description The preset of the texter2d effect to show it with; null for the effect's own defaults
              */
             preset_id: string | null;
             /**
-             * Virtual Ids
+             * Lights
              * @description The virtuals to show it on; an empty list means none
              */
             virtual_ids: string[];
@@ -19333,7 +19319,7 @@ export interface components {
         NowPlayingUpdate: {
             config: components["schemas"]["NowPlayingSettingsUpdate"];
             /**
-             * Local Players
+             * Local players
              * @description Whether LedFx asks the media players on this computer what they play (Windows and Linux). It then sends artist and title to MusicBrainz to find a cover. A Sendspin server sets the track also when this is off
              */
             local_players: boolean;
@@ -19345,18 +19331,18 @@ export interface components {
         NowPlayingUpdatePartial: {
             config?: components["schemas"]["NowPlayingSettingsUpdatePartial"];
             /**
-             * Local Players
+             * Local players
              * @description Whether LedFx asks the media players on this computer what they play (Windows and Linux). It then sends artist and title to MusicBrainz to find a cover. A Sendspin server sets the track also when this is off
              */
             local_players?: boolean;
         };
         /** ObjectSchema */
         ObjectSchema: {
-            /** $Defs */
+            /** $defs */
             $defs?: {
                 [key: string]: components["schemas"]["SchemaNode"];
             };
-            /** $Schema */
+            /** $schema */
             $schema: string;
             /** Additionalproperties */
             additionalProperties?: boolean;
@@ -19393,11 +19379,11 @@ export interface components {
             brightness?: number;
             /** Color */
             color?: string;
-            /** Fade Ms */
+            /** Fade (ms) */
             fade_ms?: number;
-            /** Hold Ms */
+            /** Hold (ms) */
             hold_ms?: number;
-            /** Ramp Ms */
+            /** Ramp (ms) */
             ramp_ms?: number;
         };
         /**
@@ -19406,12 +19392,12 @@ export interface components {
          */
         Paired: {
             /**
-             * Device Id
+             * Device
              * @default null
              */
             device_id?: string | null;
             /**
-             * Hub Id
+             * Hub
              * @default null
              */
             hub_id?: string | null;
@@ -19423,22 +19409,22 @@ export interface components {
          */
         PictureColors: {
             /**
-             * Background Color
+             * Background color
              * @description The colour that most of the picture has, as `#rrggbb`.
              */
             background_color: string | null;
             /**
-             * Led Max
+             * LED max
              * @description The strongest and brightest colours.
              */
             led_max: string;
             /**
-             * Led Punchy
+             * LED punchy
              * @description Stronger colours.
              */
             led_punchy: string;
             /**
-             * Led Safe
+             * LED safe
              * @description The colours as they are in the picture.
              */
             led_safe: string;
@@ -19449,7 +19435,7 @@ export interface components {
          */
         PictureFrames: {
             /**
-             * Frame Count
+             * Frame count
              * @description How many the picture has in all.
              */
             frame_count: number;
@@ -19465,15 +19451,15 @@ export interface components {
          *     none.
          */
         Ping: {
-            /** Avg Ms */
+            /** Average (ms) */
             avg_ms: number | null;
-            /** Max Ms */
+            /** Max (ms) */
             max_ms: number | null;
-            /** Min Ms */
+            /** Min (ms) */
             min_ms: number | null;
-            /** Packets Received */
+            /** Packets received */
             packets_received: number;
-            /** Packets Sent */
+            /** Packets sent */
             packets_sent: number;
         };
         /**
@@ -19482,16 +19468,16 @@ export interface components {
          */
         Playlist: {
             /**
-             * Default Duration Ms
+             * Default duration (ms)
              * @description How long a scene plays that has no duration_ms of its own
              */
             default_duration_ms: number;
             /**
-             * Every Scene
+             * Every scene
              * @description Whether it plays every scene there is when it starts. It has no items then
              */
             every_scene: boolean;
-            /** Id */
+            /** ID */
             id: string;
             /**
              * Image
@@ -19501,7 +19487,7 @@ export interface components {
             /** Items */
             items: components["schemas"]["PlaylistItem"][];
             /**
-             * Missing Scene Ids
+             * Missing scenes
              * @description The scenes in items that don't exist
              */
             missing_scene_ids: string[];
@@ -19521,12 +19507,12 @@ export interface components {
          */
         PlaylistCreate: {
             /**
-             * Default Duration Ms
+             * Default duration (ms)
              * @description How long a scene plays that has no duration_ms of its own. Left out: 30000
              */
             default_duration_ms?: number;
             /**
-             * Every Scene
+             * Every scene
              * @description Play every scene there is when it starts. Without it, a playlist without items does so
              */
             every_scene?: boolean | null;
@@ -19553,11 +19539,11 @@ export interface components {
          */
         PlaylistItem: {
             /**
-             * Duration Ms
+             * Duration (ms)
              * @description How long it plays; null: the playlist's default_duration_ms
              */
             duration_ms: number | null;
-            /** Scene Id */
+            /** Scene */
             scene_id: string;
         };
         /**
@@ -19566,11 +19552,11 @@ export interface components {
          */
         PlaylistItemPut: {
             /**
-             * Duration Ms
+             * Duration (ms)
              * @description How long it plays; null: the playlist's default_duration_ms
              */
             duration_ms?: number | null;
-            /** Scene Id */
+            /** Scene */
             scene_id: string;
         };
         /**
@@ -19580,9 +19566,9 @@ export interface components {
         PlaylistJitter: {
             /** Enabled */
             enabled: boolean;
-            /** Factor Max */
+            /** Factor max */
             factor_max: number;
-            /** Factor Min */
+            /** Factor min */
             factor_min: number;
         };
         /**
@@ -19594,9 +19580,9 @@ export interface components {
         PlaylistJitterPut: {
             /** Enabled */
             enabled?: boolean;
-            /** Factor Max */
+            /** Factor max */
             factor_max?: number;
-            /** Factor Min */
+            /** Factor min */
             factor_min?: number;
         };
         /**
@@ -19606,7 +19592,7 @@ export interface components {
          */
         PlaylistPlayer: {
             /**
-             * Duration Ms
+             * Duration (ms)
              * @description How long that scene plays
              */
             duration_ms: number | null;
@@ -19617,7 +19603,7 @@ export interface components {
             mode: ("sequence" | "shuffle") | null;
             /** Paused */
             paused: boolean;
-            /** Playlist Id */
+            /** Playlist */
             playlist_id: string | null;
             /**
              * Position
@@ -19625,22 +19611,22 @@ export interface components {
              */
             position: number | null;
             /**
-             * Remaining Ms
+             * Remaining (ms)
              * @description What is left of duration_ms. It stands still while paused
              */
             remaining_ms: number | null;
             /**
-             * Scene Id
+             * Scene
              * @description The scene that plays
              */
             scene_id: string | null;
             /**
-             * Scene Ids
+             * Scenes
              * @description In the order of this round
              */
             scene_ids: string[];
             /**
-             * Switched Off
+             * Switched off
              * @description The lights that LedFx switched off for that scene, when it began
              */
             switched_off: components["schemas"]["SwitchedOff"][];
@@ -19690,9 +19676,9 @@ export interface components {
          *     these.
          */
         PlaylistUpdate: {
-            /** Default Duration Ms */
+            /** Default duration (ms) */
             default_duration_ms: number;
-            /** Every Scene */
+            /** Every scene */
             every_scene: boolean;
             /** Image */
             image: string | null;
@@ -19713,9 +19699,9 @@ export interface components {
          *     these.
          */
         PlaylistUpdatePartial: {
-            /** Default Duration Ms */
+            /** Default duration (ms) */
             default_duration_ms?: number;
-            /** Every Scene */
+            /** Every scene */
             every_scene?: boolean;
             /** Image */
             image?: string | null;
@@ -19740,7 +19726,7 @@ export interface components {
             builtin: boolean;
             /** Effect */
             effect: (components["schemas"]["EffectState_bands"] | components["schemas"]["EffectState_bands_matrix"] | components["schemas"]["EffectState_bar"] | components["schemas"]["EffectState_blade_power_plus"] | components["schemas"]["EffectState_bleep"] | components["schemas"]["EffectState_blender"] | components["schemas"]["EffectState_block_reflections"] | components["schemas"]["EffectState_blocks"] | components["schemas"]["EffectState_clone"] | components["schemas"]["EffectState_color_chord"] | components["schemas"]["EffectState_concentric"] | components["schemas"]["EffectState_crawler"] | components["schemas"]["EffectState_digitalrain2d"] | components["schemas"]["EffectState_drop_pulse"] | components["schemas"]["EffectState_energy"] | components["schemas"]["EffectState_energy2"] | components["schemas"]["EffectState_equalizer"] | components["schemas"]["EffectState_equalizer2d"] | components["schemas"]["EffectState_fade"] | components["schemas"]["EffectState_filter"] | components["schemas"]["EffectState_fire"] | components["schemas"]["EffectState_flame2d"] | components["schemas"]["EffectState_frontend"] | components["schemas"]["EffectState_game_of_life"] | components["schemas"]["EffectState_gifplayer"] | components["schemas"]["EffectState_glitch"] | components["schemas"]["EffectState_gradient"] | components["schemas"]["EffectState_hierarchy"] | components["schemas"]["EffectState_imagespin"] | components["schemas"]["EffectState_keybeat2d"] | components["schemas"]["EffectState_lava_lamp"] | components["schemas"]["EffectState_magnitude"] | components["schemas"]["EffectState_marching"] | components["schemas"]["EffectState_melt"] | components["schemas"]["EffectState_melt_and_sparkle"] | components["schemas"]["EffectState_metro"] | components["schemas"]["EffectState_multi_bar"] | components["schemas"]["EffectState_noise2d"] | components["schemas"]["EffectState_number"] | components["schemas"]["EffectState_pitch_spectrum"] | components["schemas"]["EffectState_pixels"] | components["schemas"]["EffectState_plasma2d"] | components["schemas"]["EffectState_plasmawled"] | components["schemas"]["EffectState_power"] | components["schemas"]["EffectState_radial"] | components["schemas"]["EffectState_rain"] | components["schemas"]["EffectState_rainbow"] | components["schemas"]["EffectState_random_flash"] | components["schemas"]["EffectState_real_strobe"] | components["schemas"]["EffectState_scan"] | components["schemas"]["EffectState_scan_and_flare"] | components["schemas"]["EffectState_scan_multi"] | components["schemas"]["EffectState_scroll"] | components["schemas"]["EffectState_scroll_plus"] | components["schemas"]["EffectState_single_color"] | components["schemas"]["EffectState_smoke2d"] | components["schemas"]["EffectState_soap2d"] | components["schemas"]["EffectState_spectrum"] | components["schemas"]["EffectState_spotlight"] | components["schemas"]["EffectState_strobe"] | components["schemas"]["EffectState_texter2d"] | components["schemas"]["EffectState_twinklefox"] | components["schemas"]["EffectState_vumeter"] | components["schemas"]["EffectState_water"] | components["schemas"]["EffectState_waterfall2d"] | components["schemas"]["EffectState_wavelength"]) | components["schemas"]["SavedEffectState"];
-            /** Id */
+            /** ID */
             id: string;
             /** Name */
             name: string;
@@ -19762,11 +19748,11 @@ export interface components {
          *     each have a preset with it.
          */
         PresetInUsage: {
-            /** Effect Type */
+            /** Effect type */
             effect_type: string;
             /** Name */
             name: string;
-            /** Preset Id */
+            /** Preset */
             preset_id: string;
         };
         /**
@@ -19775,7 +19761,7 @@ export interface components {
          *     type has a preset "reset".
          */
         PresetRef: {
-            /** Preset Id */
+            /** Preset */
             preset_id: string;
             /** Type */
             type: string;
@@ -19862,14 +19848,14 @@ export interface components {
          * @description POST /image-cache/refresh: the picture to download.
          */
         RefreshPicture: {
-            /** Url */
+            /** URL */
             url: string;
         };
         /** Release */
         Release: {
-            /** Age Days */
+            /** Age days */
             age_days: number;
-            /** Url */
+            /** URL */
             url: string;
             /** Version */
             version: string;
@@ -19881,42 +19867,42 @@ export interface components {
          */
         Removal: {
             /**
-             * Changed Virtual Ids
+             * Changed lights
              * @description The virtuals that stay, whose effect has a setting that names a deleted one: it goes back to its default
              */
             changed_virtual_ids: string[];
             /**
-             * Device Ids
+             * Devices
              * @description The devices that are deleted. A device takes each other device with it whose own virtual would be left without pixels, and a device's own virtual takes the device
              */
             device_ids: string[];
             /**
-             * Dmx Mappings
+             * DMX mappings
              * @description The DMX mappings on a deleted virtual. They stay, and do nothing until they get another one
              */
             dmx_mappings: components["schemas"]["IntegrationEntries"][];
             /**
-             * Now Playing
+             * Now playing
              * @description The parts of now playing that lose a virtual to show on. A gradient left with none is switched off
              */
             now_playing: ("gradient" | "track_text" | "album_art")[];
             /**
-             * Scene Ids
+             * Scenes
              * @description The scenes that change: they set a deleted virtual, or start an effect with a setting that names one
              */
             scene_ids: string[];
             /**
-             * Shortened Virtual Ids
+             * Shortened lights
              * @description The virtuals that stay, without their pixels on those devices
              */
             shortened_virtual_ids: string[];
             /**
-             * Venue Ids
+             * Pads
              * @description The venues that lose a virtual
              */
             venue_ids: string[];
             /**
-             * Virtual Ids
+             * Lights
              * @description The virtuals that are deleted
              */
             virtual_ids: string[];
@@ -19957,7 +19943,7 @@ export interface components {
             /** From */
             from: string;
             /**
-             * Id
+             * ID
              * @description Its new id.
              */
             id: string;
@@ -19975,13 +19961,13 @@ export interface components {
          */
         ReportedThing: {
             /**
-             * Effect Type
+             * Effect type
              * @description A user preset's: its id is unique in this type.
              * @default null
              */
             effect_type?: string | null;
             /**
-             * Id
+             * ID
              * @description Null when it is gone.
              */
             id: string | null;
@@ -20032,7 +20018,7 @@ export interface components {
              * @description Whether its virtuals show what it gives them. Virtuals that are gone don't count, and with none left it is not active
              */
             active: boolean;
-            /** Id */
+            /** ID */
             id: string;
             /**
              * Image
@@ -20054,9 +20040,9 @@ export interface components {
          * @description What activating a scene did not manage; the other virtuals are set.
          */
         SceneActivation: {
-            /** Not Set */
+            /** Not set */
             not_set: components["schemas"]["VirtualNotSet"][];
-            /** Switched Off */
+            /** Switched off */
             switched_off: components["schemas"]["SwitchedOff"][];
         };
         /**
@@ -20071,7 +20057,7 @@ export interface components {
             name: string;
             /** Tags */
             tags?: string | null;
-            /** Virtual Ids */
+            /** Lights */
             virtual_ids?: string[] | null;
             /** Virtuals */
             virtuals?: (components["schemas"]["SceneEffectBody"] | components["schemas"]["SceneSwitch"])[] | null;
@@ -20092,14 +20078,14 @@ export interface components {
              */
             effect: (components["schemas"]["EffectState_bands"] | components["schemas"]["EffectState_bands_matrix"] | components["schemas"]["EffectState_bar"] | components["schemas"]["EffectState_blade_power_plus"] | components["schemas"]["EffectState_bleep"] | components["schemas"]["EffectState_blender"] | components["schemas"]["EffectState_block_reflections"] | components["schemas"]["EffectState_blocks"] | components["schemas"]["EffectState_clone"] | components["schemas"]["EffectState_color_chord"] | components["schemas"]["EffectState_concentric"] | components["schemas"]["EffectState_crawler"] | components["schemas"]["EffectState_digitalrain2d"] | components["schemas"]["EffectState_drop_pulse"] | components["schemas"]["EffectState_energy"] | components["schemas"]["EffectState_energy2"] | components["schemas"]["EffectState_equalizer"] | components["schemas"]["EffectState_equalizer2d"] | components["schemas"]["EffectState_fade"] | components["schemas"]["EffectState_filter"] | components["schemas"]["EffectState_fire"] | components["schemas"]["EffectState_flame2d"] | components["schemas"]["EffectState_frontend"] | components["schemas"]["EffectState_game_of_life"] | components["schemas"]["EffectState_gifplayer"] | components["schemas"]["EffectState_glitch"] | components["schemas"]["EffectState_gradient"] | components["schemas"]["EffectState_hierarchy"] | components["schemas"]["EffectState_imagespin"] | components["schemas"]["EffectState_keybeat2d"] | components["schemas"]["EffectState_lava_lamp"] | components["schemas"]["EffectState_magnitude"] | components["schemas"]["EffectState_marching"] | components["schemas"]["EffectState_melt"] | components["schemas"]["EffectState_melt_and_sparkle"] | components["schemas"]["EffectState_metro"] | components["schemas"]["EffectState_multi_bar"] | components["schemas"]["EffectState_noise2d"] | components["schemas"]["EffectState_number"] | components["schemas"]["EffectState_pitch_spectrum"] | components["schemas"]["EffectState_pixels"] | components["schemas"]["EffectState_plasma2d"] | components["schemas"]["EffectState_plasmawled"] | components["schemas"]["EffectState_power"] | components["schemas"]["EffectState_radial"] | components["schemas"]["EffectState_rain"] | components["schemas"]["EffectState_rainbow"] | components["schemas"]["EffectState_random_flash"] | components["schemas"]["EffectState_real_strobe"] | components["schemas"]["EffectState_scan"] | components["schemas"]["EffectState_scan_and_flare"] | components["schemas"]["EffectState_scan_multi"] | components["schemas"]["EffectState_scroll"] | components["schemas"]["EffectState_scroll_plus"] | components["schemas"]["EffectState_single_color"] | components["schemas"]["EffectState_smoke2d"] | components["schemas"]["EffectState_soap2d"] | components["schemas"]["EffectState_spectrum"] | components["schemas"]["EffectState_spotlight"] | components["schemas"]["EffectState_strobe"] | components["schemas"]["EffectState_texter2d"] | components["schemas"]["EffectState_twinklefox"] | components["schemas"]["EffectState_vumeter"] | components["schemas"]["EffectState_water"] | components["schemas"]["EffectState_waterfall2d"] | components["schemas"]["EffectState_wavelength"]) | components["schemas"]["SavedEffectState"] | components["schemas"]["UnknownPlugin"] | null;
             /**
-             * Matching Preset Id
+             * Matching preset
              * @description The first preset with the settings of effect
              */
             matching_preset_id: string | null;
             /** @description The preset it follows: later changes to it reach the scene */
             preset: components["schemas"]["EntryPreset"] | null;
             /**
-             * Virtual Id
+             * Light
              * @description A virtual's id
              */
             virtual_id: string;
@@ -20118,13 +20104,13 @@ export interface components {
             action: "activate";
             effect?: components["schemas"]["EffectSettings"] | null;
             /**
-             * Matching Preset Id
+             * Matching preset
              * @description Ignored: it does not choose a preset
              */
             matching_preset_id?: string | null;
             preset?: components["schemas"]["EntryPreset"] | null;
             /**
-             * Virtual Id
+             * Light
              * @description A virtual's id
              */
             virtual_id: string;
@@ -20140,27 +20126,27 @@ export interface components {
              */
             integrations: components["schemas"]["IntegrationEntries"][];
             /**
-             * Playlist Ids
+             * Playlists
              * @description The playlists that are deleted: they have no other scene
              */
             playlist_ids: string[];
             /**
-             * Shortened Playlist Ids
+             * Shortened playlists
              * @description The playlists that stay, without the scene
              */
             shortened_playlist_ids: string[];
             /**
-             * Silence Scene
+             * Silence scene
              * @description Whether this is the silence scene, which is then switched off
              */
             silence_scene: boolean;
             /**
-             * Startup Playlist
+             * Startup playlist
              * @description Whether LedFx starts with one of the deleted playlists. It then starts with none
              */
             startup_playlist: boolean;
             /**
-             * Startup Scene
+             * Startup scene
              * @description Whether LedFx starts with this scene. It then starts with none
              */
             startup_scene: boolean;
@@ -20173,7 +20159,7 @@ export interface components {
         SceneSnapshot: {
             /** Name */
             name?: string | null;
-            /** Virtual Ids */
+            /** Lights */
             virtual_ids?: string[] | null;
         };
         /**
@@ -20188,7 +20174,7 @@ export interface components {
              */
             action: "forceblack" | "ignore" | "stop";
             /**
-             * Virtual Id
+             * Light
              * @description A virtual's id
              */
             virtual_id: string;
@@ -20225,7 +20211,7 @@ export interface components {
         };
         /** SchemaNode */
         SchemaNode: {
-            /** $Ref */
+            /** $ref */
             $ref?: string;
             /** Additionalproperties */
             additionalProperties?: boolean | components["schemas"]["SchemaNode"];
@@ -20289,36 +20275,36 @@ export interface components {
              */
             writeOnly?: boolean;
             /**
-             * X-Ledfx-Choice-Help
+             * X-ledfx-choice-help
              * @description A line of help for the values of a choice that need one, by value.
              */
             "x-ledfx-choice-help"?: {
                 [key: string]: string;
             };
             /**
-             * X-Ledfx-Enum-Source
+             * X-ledfx-enum-source
              * @description The value is the id of one of these: audio_devices, com_ports, devices, playlists, presets, scenes or virtuals. presets: those of the effect_type beside the schema.
              */
             "x-ledfx-enum-source"?: string;
             /**
-             * X-Ledfx-Labels
+             * X-ledfx-labels
              * @description What people call the values of a choice, by value.
              */
             "x-ledfx-labels"?: {
                 [key: string]: string;
             };
             /**
-             * X-Ledfx-Leads
+             * X-ledfx-leads
              * @description The other settings only matter while this switch is on.
              */
             "x-ledfx-leads"?: boolean;
             /**
-             * X-Ledfx-Picture
+             * X-ledfx-picture
              * @description The value names a picture, as the src of /images does. Empty: none.
              */
             "x-ledfx-picture"?: boolean;
             /**
-             * X-Ledfx-Varies
+             * X-ledfx-varies
              * @description Only in GET /effect-nodes. never: a plain number. time: it can also follow the sound or be a formula, one number for the whole light. pixel: a formula can also differ from pixel to pixel.
              * @enum {string}
              */
@@ -20329,22 +20315,22 @@ export interface components {
          * @description A Sendspin server that LedFx can take its audio from.
          */
         SendspinServer: {
-            /** Client Name */
+            /** Client name */
             client_name: string;
-            /** Id */
+            /** ID */
             id: string;
             /**
-             * Input Id
+             * Input
              * @description The audio input that the server is, as GET /audio/devices has it and audio_device_id in PATCH /config takes it
              */
             input_id: string;
             /**
-             * Secrets Set
+             * Secrets set
              * @description server_url when the stored one has a login, a query or a fragment
              */
             secrets_set: "server_url"[];
             /**
-             * Server Url
+             * Server URL
              * @description Without a login, a query or a fragment, which can hold a token: secrets_set says whether the stored one has one. Sent back as it is, it keeps the stored one.
              */
             server_url: string;
@@ -20410,7 +20396,7 @@ export interface components {
          * @description A serial port, by the name that com_port in a device's config takes.
          */
         SerialPort: {
-            /** Id */
+            /** ID */
             id: string;
         };
         /**
@@ -20421,11 +20407,11 @@ export interface components {
         SetEffectAll: {
             /** Config */
             config?: components["schemas"]["EffectConfig_bands"] | components["schemas"]["EffectConfig_bands_matrix"] | components["schemas"]["EffectConfig_bar"] | components["schemas"]["EffectConfig_blade_power_plus"] | components["schemas"]["EffectConfig_bleep"] | components["schemas"]["EffectConfig_blender"] | components["schemas"]["EffectConfig_block_reflections"] | components["schemas"]["EffectConfig_blocks"] | components["schemas"]["EffectConfig_clone"] | components["schemas"]["EffectConfig_color_chord"] | components["schemas"]["EffectConfig_concentric"] | components["schemas"]["EffectConfig_crawler"] | components["schemas"]["EffectConfig_digitalrain2d"] | components["schemas"]["EffectConfig_drop_pulse"] | components["schemas"]["EffectConfig_energy"] | components["schemas"]["EffectConfig_energy2"] | components["schemas"]["EffectConfig_equalizer"] | components["schemas"]["EffectConfig_equalizer2d"] | components["schemas"]["EffectConfig_fade"] | components["schemas"]["EffectConfig_filter"] | components["schemas"]["EffectConfig_fire"] | components["schemas"]["EffectConfig_flame2d"] | components["schemas"]["EffectConfig_frontend"] | components["schemas"]["EffectConfig_game_of_life"] | components["schemas"]["EffectConfig_gifplayer"] | components["schemas"]["EffectConfig_glitch"] | components["schemas"]["EffectConfig_gradient"] | components["schemas"]["EffectConfig_hierarchy"] | components["schemas"]["EffectConfig_imagespin"] | components["schemas"]["EffectConfig_keybeat2d"] | components["schemas"]["EffectConfig_lava_lamp"] | components["schemas"]["EffectConfig_magnitude"] | components["schemas"]["EffectConfig_marching"] | components["schemas"]["EffectConfig_melt"] | components["schemas"]["EffectConfig_melt_and_sparkle"] | components["schemas"]["EffectConfig_metro"] | components["schemas"]["EffectConfig_multi_bar"] | components["schemas"]["EffectConfig_noise2d"] | components["schemas"]["EffectConfig_number"] | components["schemas"]["EffectConfig_pitch_spectrum"] | components["schemas"]["EffectConfig_pixels"] | components["schemas"]["EffectConfig_plasma2d"] | components["schemas"]["EffectConfig_plasmawled"] | components["schemas"]["EffectConfig_power"] | components["schemas"]["EffectConfig_radial"] | components["schemas"]["EffectConfig_rain"] | components["schemas"]["EffectConfig_rainbow"] | components["schemas"]["EffectConfig_random_flash"] | components["schemas"]["EffectConfig_real_strobe"] | components["schemas"]["EffectConfig_scan"] | components["schemas"]["EffectConfig_scan_and_flare"] | components["schemas"]["EffectConfig_scan_multi"] | components["schemas"]["EffectConfig_scroll"] | components["schemas"]["EffectConfig_scroll_plus"] | components["schemas"]["EffectConfig_single_color"] | components["schemas"]["EffectConfig_smoke2d"] | components["schemas"]["EffectConfig_soap2d"] | components["schemas"]["EffectConfig_spectrum"] | components["schemas"]["EffectConfig_spotlight"] | components["schemas"]["EffectConfig_strobe"] | components["schemas"]["EffectConfig_texter2d"] | components["schemas"]["EffectConfig_twinklefox"] | components["schemas"]["EffectConfig_vumeter"] | components["schemas"]["EffectConfig_water"] | components["schemas"]["EffectConfig_waterfall2d"] | components["schemas"]["EffectConfig_wavelength"] | components["schemas"]["SavedEffectSettings"] | null;
-            /** Fallback S */
+            /** Fallback (seconds) */
             fallback_s?: number | null;
             /** Type */
             type: string;
-            /** Virtual Ids */
+            /** Lights */
             virtual_ids?: string[] | null;
         };
         /**
@@ -20440,7 +20426,7 @@ export interface components {
             blocked: number;
             /** Failed */
             failed: number;
-            /** Switched Off */
+            /** Switched off */
             switched_off: components["schemas"]["SwitchedOff"][];
         };
         /**
@@ -20448,7 +20434,7 @@ export interface components {
          * @description Something with settings for a saved effect.
          */
         SettingsHolder: {
-            /** Id */
+            /** ID */
             id: string;
             /**
              * Kind
@@ -20483,7 +20469,7 @@ export interface components {
              */
             value: number | null;
             /**
-             * Widget Id
+             * Widget
              * @description The id of a widget (GET …/widgets). One that v1 stored can be any text; QLC+ gets nothing for one that is no number.
              */
             widget_id: string;
@@ -20552,12 +20538,12 @@ export interface components {
          */
         SilenceSceneStatus: {
             /**
-             * Audio Silent
+             * Audio silent
              * @description null until LedFx has listened to the audio
              */
             audio_silent: boolean | null;
             /**
-             * Lights Let Go
+             * Lights let go
              * @description Whether LedFx has stopped sending to the lights until the sound is back (the action let_go in the settings). What runs on them goes on, and so do the previews
              */
             lights_let_go: boolean;
@@ -20567,7 +20553,7 @@ export interface components {
              */
             reason: string | null;
             /**
-             * Recovery Pending
+             * Recovery pending
              * @description Whether LedFx has yet to bring back what played before
              */
             recovery_pending: boolean;
@@ -20582,14 +20568,14 @@ export interface components {
          * @description A Snapcast server that LedFx can take its audio from.
          */
         SnapcastServer: {
-            /** Client Name */
+            /** Client name */
             client_name: string;
             /** Host */
             host: string;
-            /** Id */
+            /** ID */
             id: string;
             /**
-             * Input Id
+             * Input
              * @description The audio input that the server is, as GET /audio/devices has it and audio_device_id in PATCH /config takes it
              */
             input_id: string;
@@ -20673,7 +20659,7 @@ export interface components {
          */
         SoundSource: {
             /**
-             * Fall Ms
+             * Fall (ms)
              * @description What a follow that gives none gets
              */
             fall_ms: number;
@@ -20683,7 +20669,7 @@ export interface components {
              */
             help: string;
             /**
-             * Id
+             * ID
              * @enum {string}
              */
             id: "bass" | "lows" | "mids" | "highs" | "volume" | "pitch" | "beat" | "bar" | "onset" | "kick" | "snare" | "hat";
@@ -20692,7 +20678,7 @@ export interface components {
             /** Name */
             name: string;
             /**
-             * Rise Ms
+             * Rise (ms)
              * @description What a follow that gives none gets
              */
             rise_ms: number;
@@ -20704,7 +20690,7 @@ export interface components {
         SourceKind: "level" | "ramp" | "hit";
         /** StopRequest */
         StopRequest: {
-            /** Delay S */
+            /** Delay (seconds) */
             delay_s?: number;
         };
         /**
@@ -20719,7 +20705,7 @@ export interface components {
          */
         SwitchedOff: {
             /**
-             * By Virtual Id
+             * By light
              * @description The light that took its place
              */
             by_virtual_id: string;
@@ -20729,7 +20715,7 @@ export interface components {
              * @enum {string}
              */
             reason: "same_leds" | "same_device";
-            /** Virtual Id */
+            /** Light */
             virtual_id: string;
         };
         /**
@@ -20737,10 +20723,10 @@ export interface components {
          * @description LedFx itself: what it is, and how it runs.
          */
         SystemInfo: {
-            /** Api Versions */
+            /** API versions */
             api_versions: ("v1" | "v2")[];
             /**
-             * Config Error
+             * Config error
              * @description Why LedFx is in safe mode, or null when it is not
              */
             config_error: string | null;
@@ -20751,7 +20737,7 @@ export interface components {
              * @description Whether LedFx runs in Docker, Podman or Kubernetes
              */
             container: boolean;
-            /** Dev Mode */
+            /** Dev mode */
             dev_mode: boolean;
             features: components["schemas"]["Features"];
             /**
@@ -20760,7 +20746,7 @@ export interface components {
              */
             frozen: boolean;
             /**
-             * Github Sha
+             * GitHub SHA
              * @description The commit of this build, or null if unknown
              */
             github_sha: string | null;
@@ -20769,11 +20755,11 @@ export interface components {
              * @description The IP addresses of LedFx's computer
              */
             hosts: string[];
-            /** Is Release */
+            /** Is release */
             is_release: boolean;
             /**
-             * Lights Off
-             * @description Whether the lights are off. LedFx sends them black, and what runs on them goes on, as the previews show. These are the lights that LedFx lights, or comes to light meanwhile. One that it doesn't use stays as it is, or goes black if it may still show the last picture that LedFx sent
+             * Lights off
+             * @description Whether the lights are off. LedFx sends them black, and what runs on them goes on, as the previews show. These are the lights that LedFx lights, or comes to light meanwhile. One that it doesn't use stays as it is
              */
             lights_off: boolean;
             /** Name */
@@ -20788,22 +20774,22 @@ export interface components {
              * @description The operating system, its version and the processor's kind, such as Windows-11-10.0.26100-SP0
              */
             platform: string;
-            /** Python Version */
+            /** Python version */
             python_version: string;
             /**
-             * Restart Required
+             * Restart required
              * @description Whether a changed setting waits for a restart
              */
             restart_required: boolean;
             /**
-             * Sending Paused
+             * Sending paused
              * @description Whether LedFx has stopped sending to the lights. What they show then is up to them: a WLED goes back to its own effect after a moment, and others keep the last picture. With the setting flush_on_deactivate, LedFx turns them black and keeps them so
              */
             sending_paused: boolean;
             /** @description null while LedFx starts */
             silence_scene: components["schemas"]["SilenceSceneStatus"] | null;
             /**
-             * Url
+             * URL
              * @description Where a browser finds LedFx
              */
             url: string;
@@ -20816,12 +20802,12 @@ export interface components {
          */
         SystemUpdate: {
             /**
-             * Lights Off
-             * @description Whether the lights are off. LedFx sends them black, and what runs on them goes on, as the previews show. These are the lights that LedFx lights, or comes to light meanwhile. One that it doesn't use stays as it is, or goes black if it may still show the last picture that LedFx sent
+             * Lights off
+             * @description Whether the lights are off. LedFx sends them black, and what runs on them goes on, as the previews show. These are the lights that LedFx lights, or comes to light meanwhile. One that it doesn't use stays as it is
              */
             lights_off: boolean;
             /**
-             * Sending Paused
+             * Sending paused
              * @description Whether LedFx has stopped sending to the lights. What they show then is up to them: a WLED goes back to its own effect after a moment, and others keep the last picture. With the setting flush_on_deactivate, LedFx turns them black and keeps them so
              */
             sending_paused: boolean;
@@ -20832,12 +20818,12 @@ export interface components {
          */
         SystemUpdatePartial: {
             /**
-             * Lights Off
-             * @description Whether the lights are off. LedFx sends them black, and what runs on them goes on, as the previews show. These are the lights that LedFx lights, or comes to light meanwhile. One that it doesn't use stays as it is, or goes black if it may still show the last picture that LedFx sent
+             * Lights off
+             * @description Whether the lights are off. LedFx sends them black, and what runs on them goes on, as the previews show. These are the lights that LedFx lights, or comes to light meanwhile. One that it doesn't use stays as it is
              */
             lights_off?: boolean;
             /**
-             * Sending Paused
+             * Sending paused
              * @description Whether LedFx has stopped sending to the lights. What they show then is up to them: a WLED goes back to its own effect after a moment, and others keep the last picture. With the setting flush_on_deactivate, LedFx turns them black and keeps them so
              */
             sending_paused?: boolean;
@@ -20853,7 +20839,7 @@ export interface components {
             artist: string | null;
             /** Title */
             title: string | null;
-            /** Track Id */
+            /** Track */
             track_id: string | null;
         };
         /**
@@ -20863,20 +20849,20 @@ export interface components {
          */
         Trigger: {
             /**
-             * Id
+             * ID
              * @description Made from the song and the moment
              */
             id: string;
             /**
-             * Position Ms
+             * Position (ms)
              * @description How far into the song. Null when v1 stored something that is no number.
              */
             position_ms: number | null;
-            /** Scene Id */
+            /** Scene */
             scene_id: string;
-            /** Song Id */
+            /** Song */
             song_id: string;
-            /** Song Name */
+            /** Song name */
             song_name: string;
         };
         /**
@@ -20901,22 +20887,22 @@ export interface components {
          */
         TriggerCreate: {
             /**
-             * Position Ms
+             * Position (ms)
              * @description How far into the song, in milliseconds
              */
             position_ms: number;
             /**
-             * Scene Id
+             * Scene
              * @description The scene to activate
              */
             scene_id: string;
             /**
-             * Song Id
+             * Song
              * @description Spotify's id of the song
              */
             song_id: string;
             /**
-             * Song Name
+             * Song name
              * @description The song's name, for people to read
              */
             song_name: string;
@@ -20929,15 +20915,15 @@ export interface components {
             /** Active */
             active: boolean;
             channels: components["schemas"]["TriggerChannels"];
-            /** Id */
+            /** ID */
             id: string;
             /** Name */
             name: string | null;
-            /** Off Threshold */
+            /** Off threshold */
             off_threshold: number;
-            /** On Threshold */
+            /** On threshold */
             on_threshold: number;
-            /** Pad Index */
+            /** Pad index */
             pad_index: number | null;
             /**
              * @description discriminator enum property added by openapi-typescript
@@ -20946,7 +20932,7 @@ export interface components {
             type: "trigger";
             /** Universe */
             universe: number;
-            /** Venue Id */
+            /** Pads */
             venue_id: string | null;
         };
         /**
@@ -20960,11 +20946,11 @@ export interface components {
             channels?: components["schemas"]["TriggerChannelsBody"];
             /** Name */
             name?: string | null;
-            /** Off Threshold */
+            /** Off threshold */
             off_threshold?: number;
-            /** On Threshold */
+            /** On threshold */
             on_threshold?: number;
-            /** Pad Index */
+            /** Pad index */
             pad_index?: number | null;
             /**
              * @description discriminator enum property added by openapi-typescript
@@ -20973,7 +20959,7 @@ export interface components {
             type: "trigger";
             /** Universe */
             universe?: number;
-            /** Venue Id */
+            /** Pads */
             venue_id?: string | null;
         };
         /**
@@ -20982,9 +20968,9 @@ export interface components {
          *     The song and the moment stay: another moment is another trigger.
          */
         TriggerUpdate: {
-            /** Scene Id */
+            /** Scene */
             scene_id: string;
-            /** Song Name */
+            /** Song name */
             song_name: string;
         };
         /**
@@ -20993,9 +20979,9 @@ export interface components {
          *     The song and the moment stay: another moment is another trigger.
          */
         TriggerUpdatePartial: {
-            /** Scene Id */
+            /** Scene */
             scene_id?: string;
-            /** Song Name */
+            /** Song name */
             song_name?: string;
         };
         /**
@@ -21058,7 +21044,7 @@ export interface components {
                 [key: string]: unknown;
             };
             /**
-             * Id
+             * ID
              * @description Its effect type, for lights, scenes and presets
              */
             id: string;
@@ -21113,7 +21099,7 @@ export interface components {
              * @description Why LedFx can't use it, as a 422 says it. Each loc begins with stored. At most the first 100.
              */
             errors: components["schemas"]["ProblemDetailError"][];
-            /** Id */
+            /** ID */
             id: string;
             /**
              * Stored
@@ -21133,7 +21119,7 @@ export interface components {
          * @description Whether there is a newer LedFx.
          */
         Updates: {
-            /** Current Version */
+            /** Current version */
             current_version: string;
             /** @description The latest release, or null when LedFx did not get one */
             latest: components["schemas"]["Release"] | null;
@@ -21150,12 +21136,12 @@ export interface components {
          */
         Usage: {
             /**
-             * Definition Ids
+             * Definitions
              * @description The saved effects that draw with a colour, a gradient or a picture, whatever their settings
              */
             definition_ids: string[];
             /**
-             * Playlist Ids
+             * Playlists
              * @description The playlists that have a picture as their image. Nothing else is used by a playlist
              */
             playlist_ids: string[];
@@ -21165,12 +21151,12 @@ export interface components {
              */
             presets: components["schemas"]["PresetInUsage"][];
             /**
-             * Scene Ids
+             * Scenes
              * @description The scenes with an effect that uses it. For a picture also those that have it as their image. A scene that takes an effect's settings from a preset isn't here: the preset is
              */
             scene_ids: string[];
             /**
-             * Virtual Ids
+             * Lights
              * @description The virtuals whose effect uses it. An effect that a temporary one covers counts, and so does that of a virtual that is off
              */
             virtual_ids: string[];
@@ -21181,26 +21167,26 @@ export interface components {
          */
         Venue: {
             /**
-             * Active Pad
+             * Active pad
              * @description The index of the pad that is on: the one pressed last, until the override is cleared. Null when none is.
              */
             active_pad: number | null;
             color_pads: components["schemas"]["VenueColorPads"];
             /**
-             * Dmx Mapped
+             * DMX mapped
              * @description Whether a DMX input controls the venue or one of its virtuals
              */
             dmx_mapped: boolean;
             /**
-             * Dmx Paused
+             * DMX paused
              * @description Whether the DMX input is kept off the venue's virtuals
              */
             dmx_paused: boolean;
-            /** Id */
+            /** ID */
             id: string;
             /** Name */
             name: string;
-            /** Virtual Ids */
+            /** Lights */
             virtual_ids: string[];
         };
         /**
@@ -21255,7 +21241,7 @@ export interface components {
             name: string;
             /** Rows */
             rows?: number;
-            /** Virtual Ids */
+            /** Lights */
             virtual_ids?: string[];
         };
         /**
@@ -21264,7 +21250,7 @@ export interface components {
          */
         VenueOverride: {
             /**
-             * Pad Index
+             * Pad index
              * @description Counted from 0, row by row
              */
             pad_index: number;
@@ -21301,7 +21287,7 @@ export interface components {
          */
         VenueUpdate: {
             color_pads: components["schemas"]["VenueColorPadsPut"];
-            /** Dmx Paused */
+            /** DMX paused */
             dmx_paused: boolean;
             /**
              * Move
@@ -21310,7 +21296,7 @@ export interface components {
             move: boolean;
             /** Name */
             name: string;
-            /** Virtual Ids */
+            /** Lights */
             virtual_ids: string[];
         };
         /**
@@ -21319,7 +21305,7 @@ export interface components {
          */
         VenueUpdatePartial: {
             color_pads?: components["schemas"]["VenueColorPadsPutPartial"];
-            /** Dmx Paused */
+            /** DMX paused */
             dmx_paused?: boolean;
             /**
              * Move
@@ -21328,7 +21314,7 @@ export interface components {
             move?: boolean;
             /** Name */
             name?: string;
-            /** Virtual Ids */
+            /** Lights */
             virtual_ids?: string[];
         };
         /**
@@ -21338,26 +21324,26 @@ export interface components {
         Virtual: {
             /** Active */
             active: boolean;
-            /** Auto Generated */
+            /** Auto generated */
             auto_generated: boolean;
             /**
-             * Color Override
+             * Color override
              * @description The colour or gradient of the venue's pad that recolours this virtual, or null
              */
             color_override: string | null;
             config: components["schemas"]["VirtualConfigView"];
             /**
-             * Device Id
+             * Device
              * @description The device whose own virtual this is. Null for any other, whichever devices its segments are on
              */
             device_id: string | null;
             /**
-             * Dmx Mapped
+             * DMX mapped
              * @description Whether a DMX input controls this virtual, itself or by its venue
              */
             dmx_mapped: boolean;
             /**
-             * Dmx Paused
+             * DMX paused
              * @description Whether the DMX input is kept off this virtual. A pause of its venue or of the DMX input does not show here.
              */
             dmx_paused: boolean;
@@ -21365,28 +21351,28 @@ export interface components {
             draft: components["schemas"]["DraftOnLight"] | null;
             /** Effect */
             effect: (components["schemas"]["EffectState_bands"] | components["schemas"]["EffectState_bands_matrix"] | components["schemas"]["EffectState_bar"] | components["schemas"]["EffectState_blade_power_plus"] | components["schemas"]["EffectState_bleep"] | components["schemas"]["EffectState_blender"] | components["schemas"]["EffectState_block_reflections"] | components["schemas"]["EffectState_blocks"] | components["schemas"]["EffectState_clone"] | components["schemas"]["EffectState_color_chord"] | components["schemas"]["EffectState_concentric"] | components["schemas"]["EffectState_crawler"] | components["schemas"]["EffectState_digitalrain2d"] | components["schemas"]["EffectState_drop_pulse"] | components["schemas"]["EffectState_energy"] | components["schemas"]["EffectState_energy2"] | components["schemas"]["EffectState_equalizer"] | components["schemas"]["EffectState_equalizer2d"] | components["schemas"]["EffectState_fade"] | components["schemas"]["EffectState_filter"] | components["schemas"]["EffectState_fire"] | components["schemas"]["EffectState_flame2d"] | components["schemas"]["EffectState_frontend"] | components["schemas"]["EffectState_game_of_life"] | components["schemas"]["EffectState_gifplayer"] | components["schemas"]["EffectState_glitch"] | components["schemas"]["EffectState_gradient"] | components["schemas"]["EffectState_hierarchy"] | components["schemas"]["EffectState_imagespin"] | components["schemas"]["EffectState_keybeat2d"] | components["schemas"]["EffectState_lava_lamp"] | components["schemas"]["EffectState_magnitude"] | components["schemas"]["EffectState_marching"] | components["schemas"]["EffectState_melt"] | components["schemas"]["EffectState_melt_and_sparkle"] | components["schemas"]["EffectState_metro"] | components["schemas"]["EffectState_multi_bar"] | components["schemas"]["EffectState_noise2d"] | components["schemas"]["EffectState_number"] | components["schemas"]["EffectState_pitch_spectrum"] | components["schemas"]["EffectState_pixels"] | components["schemas"]["EffectState_plasma2d"] | components["schemas"]["EffectState_plasmawled"] | components["schemas"]["EffectState_power"] | components["schemas"]["EffectState_radial"] | components["schemas"]["EffectState_rain"] | components["schemas"]["EffectState_rainbow"] | components["schemas"]["EffectState_random_flash"] | components["schemas"]["EffectState_real_strobe"] | components["schemas"]["EffectState_scan"] | components["schemas"]["EffectState_scan_and_flare"] | components["schemas"]["EffectState_scan_multi"] | components["schemas"]["EffectState_scroll"] | components["schemas"]["EffectState_scroll_plus"] | components["schemas"]["EffectState_single_color"] | components["schemas"]["EffectState_smoke2d"] | components["schemas"]["EffectState_soap2d"] | components["schemas"]["EffectState_spectrum"] | components["schemas"]["EffectState_spotlight"] | components["schemas"]["EffectState_strobe"] | components["schemas"]["EffectState_texter2d"] | components["schemas"]["EffectState_twinklefox"] | components["schemas"]["EffectState_vumeter"] | components["schemas"]["EffectState_water"] | components["schemas"]["EffectState_waterfall2d"] | components["schemas"]["EffectState_wavelength"]) | components["schemas"]["SavedEffectState"] | components["schemas"]["UnknownPlugin"] | null;
-            /** Id */
+            /** ID */
             id: string;
-            /** Last Effect Type */
+            /** Last effect type */
             last_effect_type: string | null;
             /**
-             * Led Count
+             * LED count
              * @description How many device pixels the segments hold, without the gaps; a pixel that two segments share counts once
              */
             led_count: number;
             /**
-             * Matching Preset Id
+             * Matching preset
              * @description The first preset of the effect's type with the settings of effect, or null
              */
             matching_preset_id: string | null;
             /** Name */
             name: string;
-            /** @description Why it is off, if LedFx switched it off for another light. Null while it is on, when somebody switched it off, and once the other light is deleted */
+            /** @description Why it is off, if LedFx switched it off for another light. Null while it is on, and when somebody switched it off */
             off_because: components["schemas"]["SwitchedOff"] | null;
             /** @description The part of a device that this virtual was made for */
             part_of: components["schemas"]["DevicePart"] | null;
             /**
-             * Pixel Count
+             * Pixel count
              * @description How many pixels the effect draws: with the gaps, and with the mapping copy only the longest segment
              */
             pixel_count: number;
@@ -21407,12 +21393,12 @@ export interface components {
              */
             center_offset?: number;
             /**
-             * Frequency Max
+             * Frequency max
              * @description The highest sound that the light reacts to, in Hz.
              */
             frequency_max?: number;
             /**
-             * Frequency Min
+             * Frequency min
              * @description The lowest sound that the light reacts to, in Hz.
              */
             frequency_min?: number;
@@ -21422,12 +21408,12 @@ export interface components {
              */
             grouping?: number;
             /**
-             * Icon Name
+             * Icon name
              * @description The icon of the light.
              */
             icon_name?: string;
             /**
-             * Mapping
+             * Several devices or parts
              * @description Span: Effect spans all segments. Copy: Effect copied on each segment
              * @enum {string}
              */
@@ -21443,7 +21429,7 @@ export interface components {
              */
             name: string;
             /**
-             * Preview Only
+             * Preview only
              * @description Preview the pixels without updating the devices
              */
             preview_only?: boolean;
@@ -21458,13 +21444,13 @@ export interface components {
              */
             rows?: number;
             /**
-             * Transition Mode
+             * Transition mode
              * @description Type of transition between effects
              * @enum {string}
              */
             transition_mode?: "Add" | "Dissolve" | "Push" | "Slide" | "Iris" | "Through White" | "Through Black" | "None";
             /**
-             * Transition Time
+             * Transition time
              * @description Length of transition between effects
              */
             transition_time?: number;
@@ -21481,12 +21467,12 @@ export interface components {
              */
             center_offset?: number;
             /**
-             * Frequency Max
+             * Frequency max
              * @description The highest sound that the light reacts to, in Hz.
              */
             frequency_max?: number;
             /**
-             * Frequency Min
+             * Frequency min
              * @description The lowest sound that the light reacts to, in Hz.
              */
             frequency_min?: number;
@@ -21496,12 +21482,12 @@ export interface components {
              */
             grouping?: number;
             /**
-             * Icon Name
+             * Icon name
              * @description The icon of the light.
              */
             icon_name?: string;
             /**
-             * Mapping
+             * Several devices or parts
              * @description Span: Effect spans all segments. Copy: Effect copied on each segment
              * @enum {string}
              */
@@ -21517,7 +21503,7 @@ export interface components {
              */
             name?: string;
             /**
-             * Preview Only
+             * Preview only
              * @description Preview the pixels without updating the devices
              */
             preview_only?: boolean;
@@ -21532,13 +21518,13 @@ export interface components {
              */
             rows?: number;
             /**
-             * Transition Mode
+             * Transition mode
              * @description Type of transition between effects
              * @enum {string}
              */
             transition_mode?: "Add" | "Dissolve" | "Push" | "Slide" | "Iris" | "Through White" | "Through Black" | "None";
             /**
-             * Transition Time
+             * Transition time
              * @description Length of transition between effects
              */
             transition_time?: number;
@@ -21552,13 +21538,13 @@ export interface components {
              */
             center_offset: number;
             /**
-             * Frequency Max
+             * Frequency max
              * @description The highest sound that the light reacts to, in Hz.
              * @default 15000
              */
             frequency_max: number;
             /**
-             * Frequency Min
+             * Frequency min
              * @description The lowest sound that the light reacts to, in Hz.
              * @default 20
              */
@@ -21570,13 +21556,13 @@ export interface components {
              */
             grouping: number;
             /**
-             * Icon Name
+             * Icon name
              * @description The icon of the light.
              * @default mdi:led-strip-variant
              */
             icon_name: string;
             /**
-             * Mapping
+             * Several devices or parts
              * @description Span: Effect spans all segments. Copy: Effect copied on each segment
              * @default span
              * @enum {string}
@@ -21594,7 +21580,7 @@ export interface components {
              */
             name: string;
             /**
-             * Preview Only
+             * Preview only
              * @description Preview the pixels without updating the devices
              * @default false
              */
@@ -21612,14 +21598,14 @@ export interface components {
              */
             rows: number;
             /**
-             * Transition Mode
+             * Transition mode
              * @description Type of transition between effects
              * @default Add
              * @enum {string}
              */
             transition_mode: "Add" | "Dissolve" | "Push" | "Slide" | "Iris" | "Through White" | "Through Black" | "None";
             /**
-             * Transition Time
+             * Transition time
              * @description Length of transition between effects
              * @default 0.4
              */
@@ -21652,7 +21638,7 @@ export interface components {
             message: components["schemas"]["MessageKey"] | null;
             /** Reason */
             reason: string;
-            /** Virtual Id */
+            /** Light */
             virtual_id: string;
         };
         /**
@@ -21669,7 +21655,7 @@ export interface components {
             builtin: boolean;
             /** Effect */
             effect: (components["schemas"]["EffectState_bands"] | components["schemas"]["EffectState_bands_matrix"] | components["schemas"]["EffectState_bar"] | components["schemas"]["EffectState_blade_power_plus"] | components["schemas"]["EffectState_bleep"] | components["schemas"]["EffectState_blender"] | components["schemas"]["EffectState_block_reflections"] | components["schemas"]["EffectState_blocks"] | components["schemas"]["EffectState_clone"] | components["schemas"]["EffectState_color_chord"] | components["schemas"]["EffectState_concentric"] | components["schemas"]["EffectState_crawler"] | components["schemas"]["EffectState_digitalrain2d"] | components["schemas"]["EffectState_drop_pulse"] | components["schemas"]["EffectState_energy"] | components["schemas"]["EffectState_energy2"] | components["schemas"]["EffectState_equalizer"] | components["schemas"]["EffectState_equalizer2d"] | components["schemas"]["EffectState_fade"] | components["schemas"]["EffectState_filter"] | components["schemas"]["EffectState_fire"] | components["schemas"]["EffectState_flame2d"] | components["schemas"]["EffectState_frontend"] | components["schemas"]["EffectState_game_of_life"] | components["schemas"]["EffectState_gifplayer"] | components["schemas"]["EffectState_glitch"] | components["schemas"]["EffectState_gradient"] | components["schemas"]["EffectState_hierarchy"] | components["schemas"]["EffectState_imagespin"] | components["schemas"]["EffectState_keybeat2d"] | components["schemas"]["EffectState_lava_lamp"] | components["schemas"]["EffectState_magnitude"] | components["schemas"]["EffectState_marching"] | components["schemas"]["EffectState_melt"] | components["schemas"]["EffectState_melt_and_sparkle"] | components["schemas"]["EffectState_metro"] | components["schemas"]["EffectState_multi_bar"] | components["schemas"]["EffectState_noise2d"] | components["schemas"]["EffectState_number"] | components["schemas"]["EffectState_pitch_spectrum"] | components["schemas"]["EffectState_pixels"] | components["schemas"]["EffectState_plasma2d"] | components["schemas"]["EffectState_plasmawled"] | components["schemas"]["EffectState_power"] | components["schemas"]["EffectState_radial"] | components["schemas"]["EffectState_rain"] | components["schemas"]["EffectState_rainbow"] | components["schemas"]["EffectState_random_flash"] | components["schemas"]["EffectState_real_strobe"] | components["schemas"]["EffectState_scan"] | components["schemas"]["EffectState_scan_and_flare"] | components["schemas"]["EffectState_scan_multi"] | components["schemas"]["EffectState_scroll"] | components["schemas"]["EffectState_scroll_plus"] | components["schemas"]["EffectState_single_color"] | components["schemas"]["EffectState_smoke2d"] | components["schemas"]["EffectState_soap2d"] | components["schemas"]["EffectState_spectrum"] | components["schemas"]["EffectState_spotlight"] | components["schemas"]["EffectState_strobe"] | components["schemas"]["EffectState_texter2d"] | components["schemas"]["EffectState_twinklefox"] | components["schemas"]["EffectState_vumeter"] | components["schemas"]["EffectState_water"] | components["schemas"]["EffectState_waterfall2d"] | components["schemas"]["EffectState_wavelength"]) | components["schemas"]["SavedEffectState"];
-            /** Id */
+            /** ID */
             id: string;
             /** Name */
             name: string;
@@ -21681,7 +21667,7 @@ export interface components {
          *     matrix). A virtual's gaps take at most 262144 pixels together.
          */
         VirtualSegment: {
-            /** Device Id */
+            /** Device */
             device_id: string;
             /** End */
             end: number;
@@ -21697,7 +21683,7 @@ export interface components {
          */
         VirtualSegmentView: {
             /**
-             * Device Id
+             * Device
              * @description A device's id, or "gap"
              */
             device_id: string;
@@ -21716,7 +21702,7 @@ export interface components {
             /** Active */
             active: boolean;
             config: WithRequired<components["schemas"]["VirtualConfig"], "name" | "mapping" | "grouping" | "icon_name" | "max_brightness" | "center_offset" | "preview_only" | "transition_time" | "transition_mode" | "frequency_min" | "frequency_max" | "rows" | "rotate">;
-            /** Dmx Paused */
+            /** DMX paused */
             dmx_paused: boolean;
             /** Segments */
             segments: WithRequired<components["schemas"]["VirtualSegment"], "device_id" | "start" | "end" | "invert">[];
@@ -21729,7 +21715,7 @@ export interface components {
             /** Active */
             active?: boolean;
             config?: components["schemas"]["VirtualConfigPartial"];
-            /** Dmx Paused */
+            /** DMX paused */
             dmx_paused?: boolean;
             /** Segments */
             segments?: components["schemas"]["VirtualSegment"][];
@@ -21741,26 +21727,26 @@ export interface components {
         VirtualUpdated: {
             /** Active */
             active: boolean;
-            /** Auto Generated */
+            /** Auto generated */
             auto_generated: boolean;
             /**
-             * Color Override
+             * Color override
              * @description The colour or gradient of the venue's pad that recolours this virtual, or null
              */
             color_override: string | null;
             config: components["schemas"]["VirtualConfigView"];
             /**
-             * Device Id
+             * Device
              * @description The device whose own virtual this is. Null for any other, whichever devices its segments are on
              */
             device_id: string | null;
             /**
-             * Dmx Mapped
+             * DMX mapped
              * @description Whether a DMX input controls this virtual, itself or by its venue
              */
             dmx_mapped: boolean;
             /**
-             * Dmx Paused
+             * DMX paused
              * @description Whether the DMX input is kept off this virtual. A pause of its venue or of the DMX input does not show here.
              */
             dmx_paused: boolean;
@@ -21768,28 +21754,28 @@ export interface components {
             draft: components["schemas"]["DraftOnLight"] | null;
             /** Effect */
             effect: (components["schemas"]["EffectState_bands"] | components["schemas"]["EffectState_bands_matrix"] | components["schemas"]["EffectState_bar"] | components["schemas"]["EffectState_blade_power_plus"] | components["schemas"]["EffectState_bleep"] | components["schemas"]["EffectState_blender"] | components["schemas"]["EffectState_block_reflections"] | components["schemas"]["EffectState_blocks"] | components["schemas"]["EffectState_clone"] | components["schemas"]["EffectState_color_chord"] | components["schemas"]["EffectState_concentric"] | components["schemas"]["EffectState_crawler"] | components["schemas"]["EffectState_digitalrain2d"] | components["schemas"]["EffectState_drop_pulse"] | components["schemas"]["EffectState_energy"] | components["schemas"]["EffectState_energy2"] | components["schemas"]["EffectState_equalizer"] | components["schemas"]["EffectState_equalizer2d"] | components["schemas"]["EffectState_fade"] | components["schemas"]["EffectState_filter"] | components["schemas"]["EffectState_fire"] | components["schemas"]["EffectState_flame2d"] | components["schemas"]["EffectState_frontend"] | components["schemas"]["EffectState_game_of_life"] | components["schemas"]["EffectState_gifplayer"] | components["schemas"]["EffectState_glitch"] | components["schemas"]["EffectState_gradient"] | components["schemas"]["EffectState_hierarchy"] | components["schemas"]["EffectState_imagespin"] | components["schemas"]["EffectState_keybeat2d"] | components["schemas"]["EffectState_lava_lamp"] | components["schemas"]["EffectState_magnitude"] | components["schemas"]["EffectState_marching"] | components["schemas"]["EffectState_melt"] | components["schemas"]["EffectState_melt_and_sparkle"] | components["schemas"]["EffectState_metro"] | components["schemas"]["EffectState_multi_bar"] | components["schemas"]["EffectState_noise2d"] | components["schemas"]["EffectState_number"] | components["schemas"]["EffectState_pitch_spectrum"] | components["schemas"]["EffectState_pixels"] | components["schemas"]["EffectState_plasma2d"] | components["schemas"]["EffectState_plasmawled"] | components["schemas"]["EffectState_power"] | components["schemas"]["EffectState_radial"] | components["schemas"]["EffectState_rain"] | components["schemas"]["EffectState_rainbow"] | components["schemas"]["EffectState_random_flash"] | components["schemas"]["EffectState_real_strobe"] | components["schemas"]["EffectState_scan"] | components["schemas"]["EffectState_scan_and_flare"] | components["schemas"]["EffectState_scan_multi"] | components["schemas"]["EffectState_scroll"] | components["schemas"]["EffectState_scroll_plus"] | components["schemas"]["EffectState_single_color"] | components["schemas"]["EffectState_smoke2d"] | components["schemas"]["EffectState_soap2d"] | components["schemas"]["EffectState_spectrum"] | components["schemas"]["EffectState_spotlight"] | components["schemas"]["EffectState_strobe"] | components["schemas"]["EffectState_texter2d"] | components["schemas"]["EffectState_twinklefox"] | components["schemas"]["EffectState_vumeter"] | components["schemas"]["EffectState_water"] | components["schemas"]["EffectState_waterfall2d"] | components["schemas"]["EffectState_wavelength"]) | components["schemas"]["SavedEffectState"] | components["schemas"]["UnknownPlugin"] | null;
-            /** Id */
+            /** ID */
             id: string;
-            /** Last Effect Type */
+            /** Last effect type */
             last_effect_type: string | null;
             /**
-             * Led Count
+             * LED count
              * @description How many device pixels the segments hold, without the gaps; a pixel that two segments share counts once
              */
             led_count: number;
             /**
-             * Matching Preset Id
+             * Matching preset
              * @description The first preset of the effect's type with the settings of effect, or null
              */
             matching_preset_id: string | null;
             /** Name */
             name: string;
-            /** @description Why it is off, if LedFx switched it off for another light. Null while it is on, when somebody switched it off, and once the other light is deleted */
+            /** @description Why it is off, if LedFx switched it off for another light. Null while it is on, and when somebody switched it off */
             off_because: components["schemas"]["SwitchedOff"] | null;
             /** @description The part of a device that this virtual was made for */
             part_of: components["schemas"]["DevicePart"] | null;
             /**
-             * Pixel Count
+             * Pixel count
              * @description How many pixels the effect draws: with the gaps, and with the mapping copy only the longest segment
              */
             pixel_count: number;
@@ -21797,7 +21783,7 @@ export interface components {
             segments: components["schemas"]["VirtualSegmentView"][];
             /** Streaming */
             streaming: boolean;
-            /** Switched Off */
+            /** Switched off */
             switched_off: components["schemas"]["SwitchedOff"][];
         };
         /**
@@ -21805,7 +21791,7 @@ export interface components {
          * @description All that adding a WLED takes: it fills in the rest itself.
          */
         WLEDConfigToAdd: {
-            /** Ip Address */
+            /** IP address */
             ip_address: string;
         };
         /**
@@ -21814,11 +21800,11 @@ export interface components {
          */
         WaitingFor: {
             /**
-             * Waiting For
+             * Waiting for
              * @constant
              */
             waiting_for: "button";
-            /** What To Do */
+            /** What to do */
             what_to_do: string;
         };
         /**
@@ -21831,7 +21817,7 @@ export interface components {
              * @description What a listener can tell it to do. A slider has none: it takes a value. A button with only press does its work at each press: one that toggles goes on, then off.
              */
             actions: ("press" | "release" | "on" | "off")[];
-            /** Id */
+            /** ID */
             id: string;
             /**
              * Name
@@ -21861,7 +21847,7 @@ export interface components {
              */
             value?: number | null;
             /**
-             * Widget Id
+             * Widget
              * @description The id of a widget (GET …/widgets)
              */
             widget_id: string;

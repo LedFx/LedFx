@@ -29,7 +29,7 @@ from ledfx.configuration.models import (
     VirtualConfig,
     WledPreferences,
 )
-from ledfx.utils import RegistryObject, generate_title
+from ledfx.utils import RegistryObject, generate_title, plain_title
 
 _LOGGER = logging.getLogger(__name__)
 DRAFT = "https://json-schema.org/draft/2020-12/schema"
@@ -130,10 +130,22 @@ def _with_v1_descriptions(node: object) -> object:
     return node
 
 
+def _with_plain_title(name: str, setting: object) -> object:
+    if isinstance(setting, dict) and setting.get("title") == generate_title(name):
+        return {**setting, "title": plain_title(name)}
+    return setting
+
+
 def _with_v2_keywords(node: object) -> object:
-    """node with the keywords under X_V2 in their place, at any depth."""
+    """node with the keywords under X_V2 in their place, and a plain title for each
+    setting that has none of its own, at any depth."""
     if isinstance(node, dict):
         own = {k: _with_v2_keywords(v) for k, v in node.items() if k != X_V2}
+        settings = own.get("properties")
+        if isinstance(settings, dict):
+            own["properties"] = {
+                k: _with_plain_title(k, v) for k, v in settings.items()
+            }
         return {**own, **_obj(node.get(X_V2))}
     if isinstance(node, list):
         return [_with_v2_keywords(v) for v in node]

@@ -296,7 +296,7 @@ class SavedEffects:
             raise _not_usable(
                 Message(
                     "effect_not_usable",
-                    "LedFx can't make this effect. The log has the details",
+                    "LedFx can't make this effect. The log has the details.",
                 )
             ) from error
 

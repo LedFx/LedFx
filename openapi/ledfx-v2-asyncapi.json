@@ -31,9 +31,6 @@
         "Refused": {
           "$ref": "#/components/messages/Refused"
         },
-        "SoundSignals": {
-          "$ref": "#/components/messages/SoundSignals"
-        },
         "SpectrumBands": {
           "$ref": "#/components/messages/SpectrumBands"
         },
@@ -54,9 +51,6 @@
         },
         "SubscribeLog": {
           "$ref": "#/components/messages/SubscribeLog"
-        },
-        "SubscribeSignals": {
-          "$ref": "#/components/messages/SubscribeSignals"
         },
         "SubscribeSpectrum": {
           "$ref": "#/components/messages/SubscribeSpectrum"
@@ -173,14 +167,6 @@
         },
         "summary": "A message was refused, and changed nothing. The connection stays open."
       },
-      "SoundSignals": {
-        "description": "It has the sources that were asked for.",
-        "name": "sound_signals",
-        "payload": {
-          "$ref": "#/components/schemas/SoundSignals"
-        },
-        "summary": "What a setting can follow in the sound now."
-      },
       "SpectrumBands": {
         "name": "spectrum_bands",
         "payload": {
@@ -269,14 +255,6 @@
         },
         "summary": "Hear what LedFx logs, from the level info up."
       },
-      "SubscribeSignals": {
-        "description": "The sources are those of GET /effect-nodes, as they come from the sound: a\nsetting that follows one takes its own time to rise and to fall. They come only\nwhile LedFx listens to sound, which it does while an effect needs it. With a\ndraft_id it is what that draft hears, so also a made-up beat, until the draft\nends. Only the newest message waits for a slow client.",
-        "name": "subscribe_signals",
-        "payload": {
-          "$ref": "#/components/schemas/SubscribeSignals"
-        },
-        "summary": "Hear what a setting can follow in the sound."
-      },
       "SubscribeSpectrum": {
         "description": "The bands and their loudness are what the effects work with. They come only\nwhile LedFx listens to sound, which it does while an effect needs it. Only\nthe newest frame waits for a slow client.",
         "name": "subscribe_spectrum",
@@ -316,7 +294,7 @@
           "id": {
             "maximum": 4294967295,
             "minimum": 0,
-            "title": "Id",
+            "title": "ID",
             "type": "integer"
           },
           "level": {
@@ -359,7 +337,7 @@
           "id": {
             "maximum": 4294967295,
             "minimum": 0,
-            "title": "Id",
+            "title": "ID",
             "type": "integer"
           },
           "type": {
@@ -385,7 +363,7 @@
             "description": "Chosen by the client. It names what this message opens until a close or the end of the connection; used again, it replaces that.",
             "maximum": 4294967295,
             "minimum": 0,
-            "title": "Id",
+            "title": "ID",
             "type": "integer"
           },
           "type": {
@@ -405,7 +383,7 @@
         "description": "A WLED that a virtual sends to. All but its device_id and sent_fps is what\nit says of itself, and null while it has not answered or no longer does:\nnever the last known value.",
         "properties": {
           "device_id": {
-            "title": "Device Id",
+            "title": "Device",
             "type": "string"
           },
           "firmware_version": {
@@ -417,7 +395,7 @@
                 "type": "null"
               }
             ],
-            "title": "Firmware Version"
+            "title": "Firmware version"
           },
           "fps": {
             "anyOf": [
@@ -429,7 +407,7 @@
               }
             ],
             "description": "Frames a second that it shows",
-            "title": "Fps"
+            "title": "FPS"
           },
           "name": {
             "anyOf": [
@@ -451,7 +429,7 @@
                 "type": "null"
               }
             ],
-            "title": "Pixel Count"
+            "title": "Pixel count"
           },
           "rssi_dbm": {
             "anyOf": [
@@ -463,7 +441,7 @@
               }
             ],
             "description": "Strength of its Wi-Fi signal",
-            "title": "Rssi Dbm"
+            "title": "Rssi dbm"
           },
           "sent_fps": {
             "anyOf": [
@@ -475,7 +453,7 @@
               }
             ],
             "description": "Frames a second that LedFx sent to it, from all virtuals. Lower than fps of the virtual for a still picture: the sync mode UDP leaves out a frame that repeats the one before, but for a few that keep the light listening, which don't count here. Null until it is counted for a second, and while the device is offline.",
-            "title": "Sent Fps"
+            "title": "Sent FPS"
           },
           "signal_percent": {
             "anyOf": [
@@ -487,7 +465,7 @@
               }
             ],
             "description": "Quality of its Wi-Fi signal",
-            "title": "Signal Percent"
+            "title": "Signal percent"
           }
         },
         "required": [
@@ -509,7 +487,7 @@
           "id": {
             "maximum": 4294967295,
             "minimum": 0,
-            "title": "Id",
+            "title": "ID",
             "type": "integer"
           },
           "type": {
@@ -539,11 +517,11 @@
         "description": "Always the first message.",
         "properties": {
           "api_version": {
-            "title": "Api Version",
+            "title": "API version",
             "type": "string"
           },
           "client_id": {
-            "title": "Client Id",
+            "title": "Client",
             "type": "string"
           },
           "type": {
@@ -565,7 +543,7 @@
         "description": "What has the thing that only one can have.",
         "properties": {
           "id": {
-            "title": "Id",
+            "title": "ID",
             "type": "string"
           },
           "kind": {
@@ -587,7 +565,7 @@
           "id": {
             "maximum": 4294967295,
             "minimum": 0,
-            "title": "Id",
+            "title": "ID",
             "type": "integer"
           },
           "lines": {
@@ -706,13 +684,13 @@
               }
             ],
             "default": null,
-            "description": "For a preview, the most frames a second it gets: the lowest of what it asked for, the setting preview_max_fps and the light's refresh rate. For the spectrum and the signals, the lower of what it asked for and how often LedFx reads the sound. Else null",
-            "title": "Fps"
+            "description": "For a preview, the most frames a second it gets: the lowest of what it asked for, the setting preview_max_fps and the light's refresh rate. For the spectrum, the lower of what it asked for and how often LedFx reads the sound. Else null",
+            "title": "FPS"
           },
           "id": {
             "maximum": 4294967295,
             "minimum": 0,
-            "title": "Id",
+            "title": "ID",
             "type": "integer"
           },
           "type": {
@@ -874,7 +852,7 @@
               }
             ],
             "description": "Null when the message had no valid id",
-            "title": "Id"
+            "title": "ID"
           },
           "problem": {
             "$ref": "#/components/schemas/Problem"
@@ -947,7 +925,7 @@
               }
             ],
             "description": "Null for a resource that exists once, or for all of them",
-            "title": "Id"
+            "title": "ID"
           },
           "resource": {
             "anyOf": [
@@ -970,79 +948,6 @@
         "title": "ResourceNotice",
         "type": "object"
       },
-      "SoundSignals": {
-        "description": "What a setting can follow in the sound now.\n\nIt has the sources that were asked for.",
-        "properties": {
-          "hits": {
-            "additionalProperties": {
-              "type": "integer"
-            },
-            "description": "For each source of the kind hit, how often it has come: a count that differs from the one before means that it came. It can start again",
-            "propertyNames": {
-              "enum": [
-                "bass",
-                "lows",
-                "mids",
-                "highs",
-                "volume",
-                "pitch",
-                "beat",
-                "bar",
-                "onset",
-                "kick",
-                "snare",
-                "hat"
-              ]
-            },
-            "title": "Hits",
-            "type": "object"
-          },
-          "id": {
-            "maximum": 4294967295,
-            "minimum": 0,
-            "title": "Id",
-            "type": "integer"
-          },
-          "levels": {
-            "additionalProperties": {
-              "type": "number"
-            },
-            "description": "From 0 to 1, for each source of the kinds level and ramp",
-            "propertyNames": {
-              "enum": [
-                "bass",
-                "lows",
-                "mids",
-                "highs",
-                "volume",
-                "pitch",
-                "beat",
-                "bar",
-                "onset",
-                "kick",
-                "snare",
-                "hat"
-              ]
-            },
-            "title": "Levels",
-            "type": "object"
-          },
-          "type": {
-            "const": "sound_signals",
-            "default": "sound_signals",
-            "title": "Type",
-            "type": "string"
-          }
-        },
-        "required": [
-          "type",
-          "id",
-          "levels",
-          "hits"
-        ],
-        "title": "SoundSignals",
-        "type": "object"
-      },
       "SpectrumBands": {
         "description": "The bands of the spectrum, before its first frame and whenever they change.",
         "properties": {
@@ -1051,13 +956,13 @@
             "items": {
               "type": "integer"
             },
-            "title": "Frequencies Hz",
+            "title": "Frequencies hz",
             "type": "array"
           },
           "id": {
             "maximum": 4294967295,
             "minimum": 0,
-            "title": "Id",
+            "title": "ID",
             "type": "integer"
           },
           "type": {
@@ -1083,7 +988,7 @@
             "description": "Chosen by the client. It names what this message opens until a close or the end of the connection; used again, it replaces that.",
             "maximum": 4294967295,
             "minimum": 0,
-            "title": "Id",
+            "title": "ID",
             "type": "integer"
           },
           "type": {
@@ -1107,7 +1012,7 @@
             "description": "Chosen by the client. It names what this message opens until a close or the end of the connection; used again, it replaces that.",
             "maximum": 4294967295,
             "minimum": 0,
-            "title": "Id",
+            "title": "ID",
             "type": "integer"
           },
           "resources": {
@@ -1147,7 +1052,7 @@
         "properties": {
           "device_id": {
             "pattern": "^dev_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
-            "title": "Device Id",
+            "title": "Device",
             "type": "string",
             "x-ledfx-enum-source": "devices"
           },
@@ -1156,14 +1061,14 @@
             "description": "The most frames a second. LedFx's setting preview_max_fps can lower it, and so does a light that is drawn at a lower rate: the ok says what it gets.",
             "maximum": 120,
             "minimum": 1,
-            "title": "Fps",
+            "title": "FPS",
             "type": "integer"
           },
           "id": {
             "description": "Chosen by the client. It names what this message opens until a close or the end of the connection; used again, it replaces that.",
             "maximum": 4294967295,
             "minimum": 0,
-            "title": "Id",
+            "title": "ID",
             "type": "integer"
           },
           "max_pixels": {
@@ -1179,7 +1084,7 @@
             ],
             "default": null,
             "description": "The most pixels in a frame. A larger light is scaled down in its own proportions; a smaller one is never enlarged. Null for as many as the light has.",
-            "title": "Max Pixels"
+            "title": "Max pixels"
           },
           "type": {
             "const": "subscribe_device_preview",
@@ -1203,12 +1108,12 @@
             "description": "Chosen by the client. It names what this message opens until a close or the end of the connection; used again, it replaces that.",
             "maximum": 4294967295,
             "minimum": 0,
-            "title": "Id",
+            "title": "ID",
             "type": "integer"
           },
           "integration_id": {
             "pattern": "^int_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
-            "title": "Integration Id",
+            "title": "Integration",
             "type": "string"
           },
           "type": {
@@ -1233,7 +1138,7 @@
             "description": "Chosen by the client. It names what this message opens until a close or the end of the connection; used again, it replaces that.",
             "maximum": 4294967295,
             "minimum": 0,
-            "title": "Id",
+            "title": "ID",
             "type": "integer"
           },
           "type": {
@@ -1249,83 +1154,6 @@
         "title": "SubscribeLog",
         "type": "object"
       },
-      "SubscribeSignals": {
-        "additionalProperties": false,
-        "description": "Hear what a setting can follow in the sound.\n\nThe sources are those of GET /effect-nodes, as they come from the sound: a\nsetting that follows one takes its own time to rise and to fall. They come only\nwhile LedFx listens to sound, which it does while an effect needs it. With a\ndraft_id it is what that draft hears, so also a made-up beat, until the draft\nends. Only the newest message waits for a slow client.",
-        "properties": {
-          "draft_id": {
-            "anyOf": [
-              {
-                "pattern": "^drf_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Draft Id"
-          },
-          "fps": {
-            "default": 30,
-            "description": "The most messages a second. The ok says what it gets.",
-            "maximum": 120,
-            "minimum": 1,
-            "title": "Fps",
-            "type": "integer"
-          },
-          "id": {
-            "description": "Chosen by the client. It names what this message opens until a close or the end of the connection; used again, it replaces that.",
-            "maximum": 4294967295,
-            "minimum": 0,
-            "title": "Id",
-            "type": "integer"
-          },
-          "sources": {
-            "anyOf": [
-              {
-                "items": {
-                  "enum": [
-                    "bass",
-                    "lows",
-                    "mids",
-                    "highs",
-                    "volume",
-                    "pitch",
-                    "beat",
-                    "bar",
-                    "onset",
-                    "kick",
-                    "snare",
-                    "hat"
-                  ],
-                  "type": "string"
-                },
-                "maxItems": 12,
-                "minItems": 1,
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "description": "Null for all. LedFx works out only these.",
-            "title": "Sources"
-          },
-          "type": {
-            "const": "subscribe_signals",
-            "title": "Type",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "type"
-        ],
-        "title": "SubscribeSignals",
-        "type": "object"
-      },
       "SubscribeSpectrum": {
         "additionalProperties": false,
         "description": "Hear how loud each band of the sound is.\n\nThe bands and their loudness are what the effects work with. They come only\nwhile LedFx listens to sound, which it does while an effect needs it. Only\nthe newest frame waits for a slow client.",
@@ -1335,14 +1163,14 @@
             "description": "The most frames a second. The ok says what it gets.",
             "maximum": 120,
             "minimum": 1,
-            "title": "Fps",
+            "title": "FPS",
             "type": "integer"
           },
           "id": {
             "description": "Chosen by the client. It names what this message opens until a close or the end of the connection; used again, it replaces that.",
             "maximum": 4294967295,
             "minimum": 0,
-            "title": "Id",
+            "title": "ID",
             "type": "integer"
           },
           "type": {
@@ -1366,7 +1194,7 @@
             "description": "Chosen by the client. It names what this message opens until a close or the end of the connection; used again, it replaces that.",
             "maximum": 4294967295,
             "minimum": 0,
-            "title": "Id",
+            "title": "ID",
             "type": "integer"
           },
           "type": {
@@ -1376,7 +1204,7 @@
           },
           "virtual_id": {
             "pattern": "^vrt_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
-            "title": "Virtual Id",
+            "title": "Light",
             "type": "string",
             "x-ledfx-enum-source": "virtuals"
           }
@@ -1398,14 +1226,14 @@
             "description": "The most frames a second. LedFx's setting preview_max_fps can lower it, and so does a light that is drawn at a lower rate: the ok says what it gets.",
             "maximum": 120,
             "minimum": 1,
-            "title": "Fps",
+            "title": "FPS",
             "type": "integer"
           },
           "id": {
             "description": "Chosen by the client. It names what this message opens until a close or the end of the connection; used again, it replaces that.",
             "maximum": 4294967295,
             "minimum": 0,
-            "title": "Id",
+            "title": "ID",
             "type": "integer"
           },
           "max_pixels": {
@@ -1421,7 +1249,7 @@
             ],
             "default": null,
             "description": "The most pixels in a frame. A larger light is scaled down in its own proportions; a smaller one is never enlarged. Null for as many as the light has.",
-            "title": "Max Pixels"
+            "title": "Max pixels"
           },
           "type": {
             "const": "subscribe_virtual_preview",
@@ -1430,7 +1258,7 @@
           },
           "virtual_id": {
             "pattern": "^vrt_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
-            "title": "Virtual Id",
+            "title": "Light",
             "type": "string",
             "x-ledfx-enum-source": "virtuals"
           }
@@ -1480,55 +1308,55 @@
           },
           "fps": {
             "description": "Frames a second that were drawn",
-            "title": "Fps",
+            "title": "FPS",
             "type": "number"
           },
           "id": {
             "maximum": 4294967295,
             "minimum": 0,
-            "title": "Id",
+            "title": "ID",
             "type": "integer"
           },
           "late_ms_average": {
             "description": "How long after it was due a frame was begun: high when LedFx is busy with other lights",
-            "title": "Late Ms Average",
+            "title": "Late (ms) average",
             "type": "number"
           },
           "late_ms_max": {
-            "title": "Late Ms Max",
+            "title": "Late (ms) max",
             "type": "number"
           },
           "longest_gap_ms": {
             "description": "The longest time from the start of a frame to the start of the next",
-            "title": "Longest Gap Ms",
+            "title": "Longest gap (ms)",
             "type": "number"
           },
           "render_ms_average": {
             "description": "What its effect took for a frame, with its blur and mirror",
-            "title": "Render Ms Average",
+            "title": "Render (ms) average",
             "type": "number"
           },
           "render_ms_max": {
-            "title": "Render Ms Max",
+            "title": "Render (ms) max",
             "type": "number"
           },
           "render_ms_min": {
-            "title": "Render Ms Min",
+            "title": "Render (ms) min",
             "type": "number"
           },
           "sends_frames": {
             "description": "False while it is drawn for its preview only: sending_paused of GET /system or preview_only is on",
-            "title": "Sends Frames",
+            "title": "Sends frames",
             "type": "boolean"
           },
           "slow_lane": {
             "description": "True while it takes so long to draw (25 ms or more) that LedFx draws it on a second thread, so that the other lights don't wait for it",
-            "title": "Slow Lane",
+            "title": "Slow lane",
             "type": "boolean"
           },
           "target_fps": {
             "description": "Frames a second that it aims for: the lowest refresh rate of its devices",
-            "title": "Target Fps",
+            "title": "Target FPS",
             "type": "integer"
           },
           "type": {
@@ -1839,53 +1667,6 @@
       "tags": [
         {
           "name": "log"
-        }
-      ]
-    },
-    "subscribe_signals": {
-      "action": "receive",
-      "channel": {
-        "$ref": "#/channels/websocket"
-      },
-      "messages": [
-        {
-          "$ref": "#/channels/websocket/messages/SubscribeSignals"
-        }
-      ],
-      "reply": {
-        "channel": {
-          "$ref": "#/channels/websocket"
-        },
-        "messages": [
-          {
-            "$ref": "#/channels/websocket/messages/Ok"
-          },
-          {
-            "$ref": "#/channels/websocket/messages/Refused"
-          }
-        ]
-      },
-      "summary": "Hear what a setting can follow in the sound.",
-      "tags": [
-        {
-          "name": "signals"
-        }
-      ]
-    },
-    "subscribe_signals.sends": {
-      "action": "send",
-      "channel": {
-        "$ref": "#/channels/websocket"
-      },
-      "messages": [
-        {
-          "$ref": "#/channels/websocket/messages/SoundSignals"
-        }
-      ],
-      "summary": "What subscribe_signals opens.",
-      "tags": [
-        {
-          "name": "signals"
         }
       ]
     },

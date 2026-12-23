@@ -510,6 +510,61 @@ def generate_title(id):
     return re.sub("[^a-zA-Z0-9]", " ", id).title()
 
 
+# How a word of a setting's name is written in its title, where that isn't as it is.
+_WORDS_IN_TITLES = {
+    "addr": "address",
+    "api": "API",
+    "avg": "average",
+    "baudrate": "baud rate",
+    "bg": "background",
+    "clientkey": "client key",
+    "com": "COM",
+    "cpu": "CPU",
+    "dmx": "DMX",
+    "flac": "FLAC",
+    "fps": "FPS",
+    "gif": "GIF",
+    "github": "GitHub",
+    "gpio": "GPIO",
+    "grad": "gradient",
+    "id": "ID",
+    "ids": "IDs",
+    "ip": "IP",
+    "led": "LED",
+    "lifx": "LIFX",
+    "ms": "(ms)",
+    "openrgb": "OpenRGB",
+    "osc": "OSC",
+    "rgb": "RGB",
+    "s": "(seconds)",
+    "sec": "second",
+    "secs": "(seconds)",
+    "sendspin": "Sendspin",
+    "sha": "SHA",
+    "snapcast": "Snapcast",
+    "spi": "SPI",
+    "udp": "UDP",
+    "url": "URL",
+    "venue": "pads",
+    "virtual": "light",
+    "wled": "WLED",
+}
+
+
+def plain_title(name: str) -> str:
+    """The title of a setting that has none of its own, in sentence case: "Flip
+    horizontal" for flip_horizontal. What an id names is enough: "Scene" for scene_id,
+    "Scenes" for scene_ids. generate_title makes v1's."""
+    words = [_WORDS_IN_TITLES.get(word, word) for word in name.lower().split("_")]
+    if len(words) > 1 and words[-1] == "ID":
+        words.pop()
+    elif len(words) > 1 and words[-1] == "IDs":
+        words.pop()
+        words[-1] = re.sub("y$", "ie", words[-1]).removesuffix("s") + "s"
+    title = " ".join(words)
+    return title[:1].upper() + title[1:]
+
+
 # The device id of a segment that is a gap: pixels of the effect that go to
 # no device (see ledfx.virtuals.is_gap).
 GAP = "gap"

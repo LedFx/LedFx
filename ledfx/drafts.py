@@ -624,7 +624,7 @@ def _reason(error: NodeFailed | TooHeavy) -> Message:
         )
     _LOGGER.warning("%s: %s", error, error.__cause__)
     return Message(
-        "node_not_drawn", "LedFx can't draw this node. The log has the details"
+        "node_not_drawn", "LedFx can't draw this node. The log has the details."
     )
 
 
