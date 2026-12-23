@@ -18584,6 +18584,101 @@
         "title": "EffectDescription",
         "type": "object"
       },
+      "EffectDescriptionPartial": {
+        "additionalProperties": false,
+        "description": "What a built effect is made of: nodes that draw images and lay them over\neach other.",
+        "properties": {
+          "dials": {
+            "description": "The settings of nodes that the effect shows as its own",
+            "items": {
+              "$ref": "#/components/schemas/Dial",
+              "unevaluatedProperties": false
+            },
+            "maxItems": 24,
+            "title": "Dials",
+            "type": "array"
+          },
+          "nodes": {
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "bars": "#/components/schemas/EffectNode_bars-Input",
+                  "gradient": "#/components/schemas/EffectNode_gradient-Input",
+                  "layer": "#/components/schemas/EffectNode_layer-Input",
+                  "noise": "#/components/schemas/EffectNode_noise-Input",
+                  "picture": "#/components/schemas/EffectNode_picture-Input",
+                  "shape": "#/components/schemas/EffectNode_shape-Input",
+                  "solid": "#/components/schemas/EffectNode_solid-Input",
+                  "sparks": "#/components/schemas/EffectNode_sparks-Input",
+                  "spectrum": "#/components/schemas/EffectNode_spectrum-Input",
+                  "text": "#/components/schemas/EffectNode_text-Input",
+                  "waves": "#/components/schemas/EffectNode_waves-Input"
+                },
+                "propertyName": "type"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/EffectNode_solid-Input"
+                },
+                {
+                  "$ref": "#/components/schemas/EffectNode_gradient-Input"
+                },
+                {
+                  "$ref": "#/components/schemas/EffectNode_waves-Input"
+                },
+                {
+                  "$ref": "#/components/schemas/EffectNode_bars-Input"
+                },
+                {
+                  "$ref": "#/components/schemas/EffectNode_sparks-Input"
+                },
+                {
+                  "$ref": "#/components/schemas/EffectNode_noise-Input"
+                },
+                {
+                  "$ref": "#/components/schemas/EffectNode_spectrum-Input"
+                },
+                {
+                  "$ref": "#/components/schemas/EffectNode_shape-Input"
+                },
+                {
+                  "$ref": "#/components/schemas/EffectNode_text-Input"
+                },
+                {
+                  "$ref": "#/components/schemas/EffectNode_picture-Input"
+                },
+                {
+                  "$ref": "#/components/schemas/EffectNode_layer-Input"
+                }
+              ]
+            },
+            "maxItems": 64,
+            "title": "Nodes",
+            "type": "array"
+          },
+          "output": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Za-z0-9_-]{1,32}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The node whose image the lights show. null: they stay dark",
+            "title": "Output"
+          },
+          "version": {
+            "maximum": 1,
+            "minimum": 1,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "title": "EffectDescription",
+        "type": "object"
+      },
       "EffectDraft": {
         "description": "An effect that is being made, and how it runs.",
         "properties": {
@@ -18593,7 +18688,7 @@
             "title": "Definition"
           },
           "duration_s": {
-            "description": "It ends this many seconds after the last PUT that was accepted",
+            "description": "It ends this many seconds after the last PATCH that was accepted",
             "title": "Duration (seconds)",
             "type": "number"
           },
@@ -18726,73 +18821,6 @@
         "title": "EffectDraft",
         "type": "object"
       },
-      "EffectDraftChange": {
-        "additionalProperties": false,
-        "description": "PUT /effect-drafts/{draft_id}. Without anything, it renews the draft.",
-        "properties": {
-          "definition": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/EffectDescription-Input"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Definition"
-          },
-          "duration_s": {
-            "anyOf": [
-              {
-                "maximum": 300,
-                "minimum": 5,
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Duration (seconds)"
-          },
-          "name": {
-            "anyOf": [
-              {
-                "maxLength": 128,
-                "minLength": 1,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Name"
-          },
-          "shape": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/EffectDraftShape",
-                "unevaluatedProperties": false
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "What to draw it on while it is on no light, for subscribe_draft_preview. A light has its own. Without one it keeps that of the light it was on last"
-          },
-          "sound": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/DraftSound"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "title": "EffectDraftChange",
-        "type": "object"
-      },
       "EffectDraftCreate": {
         "additionalProperties": false,
         "description": "POST /effect-drafts.",
@@ -18870,31 +18898,6 @@
         "title": "EffectDraftCreate",
         "type": "object"
       },
-      "EffectDraftOutput": {
-        "additionalProperties": false,
-        "description": "PUT /effect-drafts/{draft_id}/output.",
-        "properties": {
-          "virtual_id": {
-            "anyOf": [
-              {
-                "pattern": "^vrt_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
-                "type": "string",
-                "x-ledfx-enum-source": "virtuals"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Null for no light",
-            "title": "Light"
-          }
-        },
-        "required": [
-          "virtual_id"
-        ],
-        "title": "EffectDraftOutput",
-        "type": "object"
-      },
       "EffectDraftSave": {
         "additionalProperties": false,
         "description": "POST /effect-drafts/{draft_id}/save.",
@@ -18953,6 +18956,157 @@
           "rows"
         ],
         "title": "EffectDraftShape",
+        "type": "object"
+      },
+      "EffectDraftShapePartial": {
+        "additionalProperties": false,
+        "description": "What a draft is drawn on.",
+        "properties": {
+          "pixel_count": {
+            "description": "Those after the last full row aren't drawn",
+            "maximum": 1000000,
+            "minimum": 1,
+            "title": "Pixel count",
+            "type": "integer"
+          },
+          "rows": {
+            "description": "1 for a strip",
+            "maximum": 4096,
+            "minimum": 1,
+            "title": "Rows",
+            "type": "integer"
+          }
+        },
+        "title": "EffectDraftShape",
+        "type": "object"
+      },
+      "EffectDraftUpdate": {
+        "additionalProperties": false,
+        "description": "PATCH /effect-drafts/{draft_id} (as Partial[EffectDraftUpdate]): any of these.\nAn empty object only renews the draft.",
+        "properties": {
+          "definition": {
+            "$ref": "#/components/schemas/EffectDescription-Input",
+            "description": "A new one takes the place of the whole one before. So send all of it: what POST /effect-drafts requires in it is required here too, even where this schema has it as optional",
+            "title": "Definition"
+          },
+          "duration_s": {
+            "maximum": 300,
+            "minimum": 5,
+            "title": "Duration (seconds)",
+            "type": "number"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "shape": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EffectDraftShape",
+                "unevaluatedProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What to draw it on while it is on no light, for subscribe_draft_preview. Null: the one that it has, until a light gives it another"
+          },
+          "sound": {
+            "$ref": "#/components/schemas/DraftSound"
+          },
+          "virtual_id": {
+            "anyOf": [
+              {
+                "pattern": "^vrt_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+                "type": "string",
+                "x-ledfx-enum-source": "virtuals"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The light to show it on, also one that it lost. Null for none",
+            "title": "Light"
+          }
+        },
+        "required": [
+          "definition",
+          "name",
+          "duration_s",
+          "sound",
+          "virtual_id",
+          "shape"
+        ],
+        "title": "EffectDraftUpdate",
+        "type": "object"
+      },
+      "EffectDraftUpdatePartial": {
+        "additionalProperties": false,
+        "description": "PATCH /effect-drafts/{draft_id} (as Partial[EffectDraftUpdate]): any of these.\nAn empty object only renews the draft.",
+        "properties": {
+          "definition": {
+            "$ref": "#/components/schemas/EffectDescriptionPartial",
+            "description": "A new one takes the place of the whole one before. So send all of it: what POST /effect-drafts requires in it is required here too, even where this schema has it as optional",
+            "title": "Definition"
+          },
+          "duration_s": {
+            "maximum": 300,
+            "minimum": 5,
+            "title": "Duration (seconds)",
+            "type": "number"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "shape": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EffectDraftShapePartial"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What to draw it on while it is on no light, for subscribe_draft_preview. Null: the one that it has, until a light gives it another"
+          },
+          "sound": {
+            "$ref": "#/components/schemas/DraftSound"
+          },
+          "virtual_id": {
+            "anyOf": [
+              {
+                "pattern": "^vrt_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+                "type": "string",
+                "x-ledfx-enum-source": "virtuals"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The light to show it on, also one that it lost. Null for none",
+            "title": "Light"
+          }
+        },
+        "title": "EffectDraftUpdate",
         "type": "object"
       },
       "EffectNodeParams_bars-Input": {
@@ -44353,7 +44507,7 @@
         ]
       },
       "post": {
-        "description": "The light shows the draft in place of its own effect, which goes on when the\ndraft leaves. For everybody else the light stays as it is, and nothing of a draft\nis ever stored. Without a light, only subscribe_draft_preview shows it, in the\nshape that is given. The draft leaves the light when somebody operates that, or when\nanother light needs its pixels: light_lost says why. A light that is switched off\nstays dark (light_lost is \"off\"); one that has no effect shows the draft. What\nLedFx starts by itself meanwhile, such as the next scene of a playlist, shows\nafter the draft.\n\nA draft ends duration_s seconds after the last PUT that was accepted. There can\nbe 8.\n\n404 for an unknown light or saved effect. 409 for a light that is streamed to or\nhas no pixels. 422 as when saving a\ndefinition, and when the light can't draw it in time.",
+        "description": "The light shows the draft in place of its own effect, which goes on when the\ndraft leaves. For everybody else the light stays as it is, and nothing of a draft\nis ever stored. Without a light, only subscribe_draft_preview shows it, in the\nshape that is given. The draft leaves the light when somebody operates that, or when\nanother light needs its pixels: light_lost says why. A light that is switched off\nstays dark (light_lost is \"off\"); one that has no effect shows the draft. What\nLedFx starts by itself meanwhile, such as the next scene of a playlist, shows\nafter the draft.\n\nA draft ends duration_s seconds after the last PATCH that was accepted. There\ncan be 8.\n\n404 for an unknown light or saved effect. 409 for a light that is streamed to or\nhas no pixels. 422 as when saving a\ndefinition, and when the light can't draw it in time.",
         "operationId": "create_effect_draft",
         "requestBody": {
           "content": {
@@ -44617,9 +44771,9 @@
           "effects"
         ]
       },
-      "put": {
-        "description": "The light shows a new definition from its next frame on, and what moves goes on\nmoving. A definition that can't be drawn, or a shape that takes too long, is refused\n(422), and nothing changes. Of two requests that are sent at once the later one\ncounts, for each field that both have.",
-        "operationId": "change_effect_draft",
+      "patch": {
+        "description": "The light shows a new definition from its next frame on, and what moves goes on\nmoving. With virtual_id the draft goes to that light, also back to one that it\nlost, and with null to none. 422 for a definition that can't be drawn there or a\nshape that takes too long, 409 when the light can't show the draft.\n\nA request that is refused changes nothing, and doesn't renew the draft. Of two\nthat are sent at once the later one counts, for each field that both have.",
+        "operationId": "update_effect_draft",
         "parameters": [
           {
             "in": "path",
@@ -44635,7 +44789,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/EffectDraftChange"
+                "$ref": "#/components/schemas/EffectDraftUpdatePartial"
               }
             }
           },
@@ -44733,130 +44887,7 @@
             "description": "Internal Server Error"
           }
         },
-        "summary": "Change a draft, or only renew it (an empty object).",
-        "tags": [
-          "effects"
-        ]
-      }
-    },
-    "/api/v2/effect-drafts/{draft_id}/output": {
-      "put": {
-        "description": "This renews it too. 409 when the light can't show it, and the draft stays where\nit is. Of two that are sent at once the later one counts.",
-        "operationId": "move_effect_draft",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "draft_id",
-            "required": true,
-            "schema": {
-              "pattern": "^drf_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/EffectDraftOutput"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/EffectDraft"
-                }
-              }
-            },
-            "description": "OK"
-          },
-          "400": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Bad Request"
-          },
-          "403": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Forbidden"
-          },
-          "404": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Not Found"
-          },
-          "409": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Conflict"
-          },
-          "413": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Request Entity Too Large"
-          },
-          "415": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Unsupported Media Type"
-          },
-          "422": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Unprocessable Entity"
-          },
-          "500": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Internal Server Error"
-          }
-        },
-        "summary": "Show a draft on another light, on none, or again on one that it lost.",
+        "summary": "Change a draft, show it on another light, or only renew it (an empty object).",
         "tags": [
           "effects"
         ]

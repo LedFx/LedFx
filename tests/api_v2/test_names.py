@@ -198,7 +198,7 @@ async def test_a_draft_that_is_changed_or_saved_has_the_same_rule(
     )
     path = f"/effect-drafts/{(await resp.json())['id']}"
     for named in (
-        Named("effect", "PUT", path),
+        Named("effect", "PATCH", path),
         Named("effect", "POST", f"{path}/save"),
     ):
         for refused in ("", "  ", "\u200b", "a\tb"):
@@ -206,7 +206,7 @@ async def test_a_draft_that_is_changed_or_saved_has_the_same_rule(
             assert status == 422
         resp = await v2_client.get(f"/api/v2{path}")
         assert (await resp.json())["name"] == "Glow"
-    _, changed = await Named("effect", "PUT", path).send(v2_client, " Shine ")
+    _, changed = await Named("effect", "PATCH", path).send(v2_client, " Shine ")
     assert changed["name"] == "Shine"
     _, saved = await Named("effect", "POST", f"{path}/save").send(v2_client, " Beam ")
     assert saved["name"] == "Beam"

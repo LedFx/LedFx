@@ -691,8 +691,8 @@ export interface paths {
          *     LedFx starts by itself meanwhile, such as the next scene of a playlist, shows
          *     after the draft.
          *
-         *     A draft ends duration_s seconds after the last PUT that was accepted. There can
-         *     be 8.
+         *     A draft ends duration_s seconds after the last PATCH that was accepted. There
+         *     can be 8.
          *
          *     404 for an unknown light or saved effect. 409 for a light that is streamed to or
          *     has no pixels. 422 as when saving a
@@ -714,41 +714,23 @@ export interface paths {
         };
         /** Get a draft, and how it runs. */
         get: operations["get_effect_draft"];
-        /**
-         * Change a draft, or only renew it (an empty object).
-         * @description The light shows a new definition from its next frame on, and what moves goes on
-         *     moving. A definition that can't be drawn, or a shape that takes too long, is refused
-         *     (422), and nothing changes. Of two requests that are sent at once the later one
-         *     counts, for each field that both have.
-         */
-        put: operations["change_effect_draft"];
+        put?: never;
         post?: never;
         /** End a draft. Its light shows its own effect again. */
         delete: operations["delete_effect_draft"];
         options?: never;
         head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v2/effect-drafts/{draft_id}/output": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
         /**
-         * Show a draft on another light, on none, or again on one that it lost.
-         * @description This renews it too. 409 when the light can't show it, and the draft stays where
-         *     it is. Of two that are sent at once the later one counts.
+         * Change a draft, show it on another light, or only renew it (an empty object).
+         * @description The light shows a new definition from its next frame on, and what moves goes on
+         *     moving. With virtual_id the draft goes to that light, also back to one that it
+         *     lost, and with null to none. 422 for a definition that can't be drawn there or a
+         *     shape that takes too long, 409 when the light can't show the draft.
+         *
+         *     A request that is refused changes nothing, and doesn't renew the draft. Of two
+         *     that are sent at once the later one counts, for each field that both have.
          */
-        put: operations["move_effect_draft"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
+        patch: operations["update_effect_draft"];
         trace?: never;
     };
     "/api/v2/effect-drafts/{draft_id}/save": {
@@ -15533,6 +15515,27 @@ export interface components {
             version: number;
         };
         /**
+         * EffectDescription
+         * @description What a built effect is made of: nodes that draw images and lay them over
+         *     each other.
+         */
+        EffectDescriptionPartial: {
+            /**
+             * Dials
+             * @description The settings of nodes that the effect shows as its own
+             */
+            dials?: components["schemas"]["Dial"][];
+            /** Nodes */
+            nodes?: (components["schemas"]["EffectNode_solid-Input"] | components["schemas"]["EffectNode_gradient-Input"] | components["schemas"]["EffectNode_waves-Input"] | components["schemas"]["EffectNode_bars-Input"] | components["schemas"]["EffectNode_sparks-Input"] | components["schemas"]["EffectNode_noise-Input"] | components["schemas"]["EffectNode_spectrum-Input"] | components["schemas"]["EffectNode_shape-Input"] | components["schemas"]["EffectNode_text-Input"] | components["schemas"]["EffectNode_picture-Input"] | components["schemas"]["EffectNode_layer-Input"])[];
+            /**
+             * Output
+             * @description The node whose image the lights show. null: they stay dark
+             */
+            output?: string | null;
+            /** Version */
+            version?: number;
+        };
+        /**
          * EffectDraft
          * @description An effect that is being made, and how it runs.
          */
@@ -15544,7 +15547,7 @@ export interface components {
             definition: components["schemas"]["EffectDescription-Output"];
             /**
              * Duration (seconds)
-             * @description It ends this many seconds after the last PUT that was accepted
+             * @description It ends this many seconds after the last PATCH that was accepted
              */
             duration_s: number;
             /**
@@ -15590,21 +15593,6 @@ export interface components {
             virtual_id: string | null;
         };
         /**
-         * EffectDraftChange
-         * @description PUT /effect-drafts/{draft_id}. Without anything, it renews the draft.
-         */
-        EffectDraftChange: {
-            /** Definition */
-            definition?: components["schemas"]["EffectDescription-Input"] | null;
-            /** Duration (seconds) */
-            duration_s?: number | null;
-            /** Name */
-            name?: string | null;
-            /** @description What to draw it on while it is on no light, for subscribe_draft_preview. A light has its own. Without one it keeps that of the light it was on last */
-            shape?: components["schemas"]["EffectDraftShape"] | null;
-            sound?: components["schemas"]["DraftSound"] | null;
-        };
-        /**
          * EffectDraftCreate
          * @description POST /effect-drafts.
          */
@@ -15629,17 +15617,6 @@ export interface components {
              * @description The light to show it on
              */
             virtual_id?: string | null;
-        };
-        /**
-         * EffectDraftOutput
-         * @description PUT /effect-drafts/{draft_id}/output.
-         */
-        EffectDraftOutput: {
-            /**
-             * Light
-             * @description Null for no light
-             */
-            virtual_id: string | null;
         };
         /**
          * EffectDraftSave
@@ -15672,6 +15649,70 @@ export interface components {
              * @description 1 for a strip
              */
             rows: number;
+        };
+        /**
+         * EffectDraftShape
+         * @description What a draft is drawn on.
+         */
+        EffectDraftShapePartial: {
+            /**
+             * Pixel count
+             * @description Those after the last full row aren't drawn
+             */
+            pixel_count?: number;
+            /**
+             * Rows
+             * @description 1 for a strip
+             */
+            rows?: number;
+        };
+        /**
+         * EffectDraftUpdate
+         * @description PATCH /effect-drafts/{draft_id} (as Partial[EffectDraftUpdate]): any of these.
+         *     An empty object only renews the draft.
+         */
+        EffectDraftUpdate: {
+            /**
+             * Definition
+             * @description A new one takes the place of the whole one before. So send all of it: what POST /effect-drafts requires in it is required here too, even where this schema has it as optional
+             */
+            definition: components["schemas"]["EffectDescription-Input"];
+            /** Duration (seconds) */
+            duration_s: number;
+            /** Name */
+            name: string | null;
+            /** @description What to draw it on while it is on no light, for subscribe_draft_preview. Null: the one that it has, until a light gives it another */
+            shape: components["schemas"]["EffectDraftShape"] | null;
+            sound: components["schemas"]["DraftSound"];
+            /**
+             * Light
+             * @description The light to show it on, also one that it lost. Null for none
+             */
+            virtual_id: string | null;
+        };
+        /**
+         * EffectDraftUpdate
+         * @description PATCH /effect-drafts/{draft_id} (as Partial[EffectDraftUpdate]): any of these.
+         *     An empty object only renews the draft.
+         */
+        EffectDraftUpdatePartial: {
+            /**
+             * Definition
+             * @description A new one takes the place of the whole one before. So send all of it: what POST /effect-drafts requires in it is required here too, even where this schema has it as optional
+             */
+            definition?: components["schemas"]["EffectDescriptionPartial"];
+            /** Duration (seconds) */
+            duration_s?: number;
+            /** Name */
+            name?: string | null;
+            /** @description What to draw it on while it is on no light, for subscribe_draft_preview. Null: the one that it has, until a light gives it another */
+            shape?: components["schemas"]["EffectDraftShapePartial"] | null;
+            sound?: components["schemas"]["DraftSound"];
+            /**
+             * Light
+             * @description The light to show it on, also one that it lost. Null for none
+             */
+            virtual_id?: string | null;
         };
         /** EffectNodeParams_bars */
         "EffectNodeParams_bars-Input": {
@@ -25268,104 +25309,6 @@ export interface operations {
             };
         };
     };
-    change_effect_draft: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                draft_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["EffectDraftChange"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["EffectDraft"];
-                };
-            };
-            /** @description Bad Request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Request Entity Too Large */
-            413: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Unsupported Media Type */
-            415: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Unprocessable Entity */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Internal Server Error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
     delete_effect_draft: {
         parameters: {
             query?: never;
@@ -25440,7 +25383,7 @@ export interface operations {
             };
         };
     };
-    move_effect_draft: {
+    update_effect_draft: {
         parameters: {
             query?: never;
             header?: never;
@@ -25451,7 +25394,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["EffectDraftOutput"];
+                "application/json": components["schemas"]["EffectDraftUpdatePartial"];
             };
         };
         responses: {

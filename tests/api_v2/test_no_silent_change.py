@@ -213,13 +213,10 @@ CALLS: Mapping[str, Call] = {
     "POST /effect-drafts": Call(
         "/effect-drafts", {"definition": NOTHING, "virtual_id": IDS.matrix}
     ),
-    "PUT /effect-drafts/{draft_id}": Call(
+    "PATCH /effect-drafts/{draft_id}": Call(
         f"/effect-drafts/{DRAFT}", {"definition": NOTHING}
     ),
     "DELETE /effect-drafts/{draft_id}": Call(f"/effect-drafts/{DRAFT}"),
-    "PUT /effect-drafts/{draft_id}/output": Call(
-        f"/effect-drafts/{DRAFT}/output", {"virtual_id": None}
-    ),
     "POST /effect-drafts/{draft_id}/save": Call(
         f"/effect-drafts/{DRAFT}/save", {"name": "New"}
     ),

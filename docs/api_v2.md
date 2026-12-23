@@ -256,8 +256,7 @@ Effects, and how people build their own:
 | `GET /effect-node-types` | What a definition can be made of: the types of node with their settings and defaults, and what a setting can follow in the sound |
 | `GET /effect-recipes` | Ready-made definitions to start from. Save a copy to use one |
 | `GET`, `POST /effect-drafts` | List the effects that are being made, or start one, on a light: `{"definition": {…}, "virtual_id": "vrt_7k2m9x4qwe"}`, or without one: `{"definition": {…}, "shape": {"pixel_count": 256, "rows": 16}}` |
-| `GET`, `PUT`, `DELETE /effect-drafts/{draft_id}` | Read a draft and how it runs, change or renew it, or end it |
-| `PUT /effect-drafts/{draft_id}/output` | Show a draft on another light, or on none (`{"virtual_id": null}`) |
+| `GET`, `PATCH`, `DELETE /effect-drafts/{draft_id}` | Read a draft and how it runs, change or renew it, or end it. `virtual_id` shows it on another light, or on none (`null`) |
 | `POST /effect-drafts/{draft_id}/save` | Save a draft as a new effect (`{"name": "My bass wave"}`) or in place of a saved one (`{"effect_id": "eff_8k3q2m9xwz"}`), and end it |
 
 - **A saved effect is an effect type.** Its id (`eff_8k3q2m9xwz`) works wherever a
@@ -279,19 +278,19 @@ Effects, and how people build their own:
 - **A draft shows in place of the light's effect,** which goes on when the draft
   leaves. Everybody else sees the light as before; only `draft` on the virtual says
   that there is one. Nothing of a draft is stored.
-- **A draft ends** `duration_s` seconds after the last `PUT` that was accepted (5 to
-  300, or 60), so none stays when its client is gone. `PUT` with `{}` only renews
-  it. A refused `PUT` changes nothing, and so doesn't renew it either.
+- **A draft ends** `duration_s` seconds after the last `PATCH` that was accepted (5
+  to 300, or 60), so none stays when its client is gone. `PATCH` with `{}` only
+  renews it. A refused `PATCH` changes nothing, and so doesn't renew it either.
 - **Who operates the light gets it:** the draft leaves, and `light_lost` says why.
   A light that is switched off stays dark (`"off"`): switch it on first. Then
-  `PUT …/output` with the same light shows the draft there again.
+  `PATCH` with that light as `virtual_id` shows the draft there again.
 - **A draft needs no light.** `subscribe_draft_preview` shows it on the websocket,
   from its start to its end, wherever it moves. `shape` says what it is drawn on: that
   of its light, as it hangs on the wall, and after that the same, so the preview goes
   on when somebody else gets the light. Send a `shape` for a draft that starts
   without a light, or to see it in another one; it counts while the draft is on no
-  light. A shape is tried out whenever you send it, and refused if it takes too long to
-  draw (422). A definition that only the light can draw in time is taken: after that
+  light. With `null` it keeps the one that it has. A shape is tried out whenever you send
+  it, and refused if it takes too long to draw (422). A definition that only the light can draw in time is taken: after that
   light the draft isn't drawn, and `problem` says why, until a change that fits. On no
   light, a draft is drawn only while somebody watches, at most 60 times a second.
 - **A definition that fails while it is drawn** gives way to the one before:
