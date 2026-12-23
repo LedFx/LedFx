@@ -1361,13 +1361,17 @@ async def test_a_light_that_is_away_for_a_moment_is_asked_again_later(
     assert address_of(device) == "127.0.0.99"
 
 
+@pytest.mark.parametrize("says_goodbye", [True, False])
 async def test_a_light_that_moves_once_more_meanwhile_is_looked_for_again(
     core: MagicMock,
     network: Network,
     lost: Callable[..., Device],
     monkeypatch: pytest.MonkeyPatch,
+    says_goodbye: bool,
 ) -> None:
     device = lost()
+    follow_to = MagicMock(wraps=core.devices.follow_to)
+    monkeypatch.setattr(core.devices, "follow_to", follow_to)
     is_asked, goes_on = asyncio.Event(), asyncio.Event()
 
     async def get_config(wled: WLED) -> dict[str, object]:
@@ -1380,10 +1384,15 @@ async def test_a_light_that_moves_once_more_meanwhile_is_looked_for_again(
     network.mdns.appear(KITCHEN)
     core.found.start()
     await is_asked.wait()
+    if says_goodbye:
+        network.mdns.leave(KITCHEN.name)
     network.mdns.appear(replace(KITCHEN, address=IPv4Address("127.0.0.5")))
-    await core.found._search()  # the last one for ten minutes
+    if not says_goodbye:  # then LedFx reads the new address when it searches
+        await core.found._search()
+    await until(lambda: [i.address for i in core.found.items()] == ["127.0.0.5"])
     goes_on.set()
     await until(lambda: address_of(device) == "127.0.0.5")
+    follow_to.assert_called_once()  # never to the address in between
 
 
 async def test_the_pause_holds_up_neither_another_light_nor_the_stop(

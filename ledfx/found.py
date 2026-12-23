@@ -620,6 +620,7 @@ class FoundList:
             )
         if len(addresses) != 1:
             return None
+        listed = self._entries.get(key)
         if who_is_at is not None:
             for question in range(QUESTIONS_TO_OLD_ADDRESS):
                 if question:
@@ -629,7 +630,18 @@ class FoundList:
                     return None
                 if answers is not None:  # another light has that address now
                     break
-        return addresses.pop()
+        address = addresses.pop()
+        now = self._entries.get(key)
+        # Only what it announced since the search counts: else a light with an old
+        # announcement beside the new one would be looked for without end.
+        if (
+            now is not None
+            and now is not listed
+            and address not in (now.seen.address, *now.seen.addresses)
+        ):
+            self._looked_for.discard(key)  # look again, for the newer address
+            return None
+        return address
 
     def _may_follow(self, type_id: str, device: "Device") -> bool:
         """Not a device that somebody gave a name in place of the address: only the
