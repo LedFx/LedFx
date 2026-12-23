@@ -15,6 +15,7 @@ import pytest
 from ledfx.api import websocket
 from ledfx.configuration.models import AudioConfig
 from ledfx.effects.audio import AudioAnalysisSource, AudioInputSource
+from ledfx.events import Event
 from tests.test_utilities.audio_core import (
     MICROPHONE,
     a_core,
@@ -272,10 +273,10 @@ def test_an_input_that_never_sends_is_tried_ever_more_rarely(
 ) -> None:
     opens = Opens(core, monkeypatch)
 
-    core.loop.advance(1300.0)
+    core.loop.advance(300.0)
 
-    # 5 s, 10 s, 20 s ... and then every 300 s.
-    assert opens.times == [5, 15, 35, 75, 155, 315, 615, 915, 1215]
+    # 5 s, 10 s, 20 s, 40 s, and then every 60 s.
+    assert opens.times == [5, 15, 35, 75, 135, 195, 255]
     warnings = [r for r in caplog.records if r.levelno >= logging.WARNING]
     assert len(warnings) == 1
 
@@ -384,6 +385,162 @@ def test_an_input_that_is_listed_again_after_a_stall_is_opened(
     core.loop.advance(10.0)
 
     assert open_devices(portaudio) == ["mic"]
+
+
+class Outage:
+    """The sound server goes away. Its input is still in PortAudio's list, but
+    doesn't open, or it is no longer listed."""
+
+    def __init__(self, portaudio: FakePortAudio, is_listed: bool) -> None:
+        self.portaudio = portaudio
+        self.is_listed = is_listed
+
+    def begin(self, name: str) -> None:
+        self.portaudio.busy[name] = 1000
+        if not self.is_listed:
+            self.portaudio.plugged_in.remove(name)
+
+    def end(self, *plugged_in: str) -> None:
+        self.portaudio.busy.clear()
+        self.portaudio.plugged_in = list(plugged_in)
+
+
+@pytest.fixture(params=["busy", "missing"])
+def outage(portaudio: FakePortAudio, request: pytest.FixtureRequest) -> Outage:
+    return Outage(portaudio, is_listed=request.param == "busy")
+
+
+@pytest.fixture
+def two_inputs_core(portaudio: FakePortAudio) -> MagicMock:
+    """One that listens to the microphone. The line input is the default one."""
+    portaudio.plugged_in = ["line", "mic"]
+    chosen = AudioConfig(audio_device=1, audio_device_name="ALSA: mic")
+    core = a_core(always_on=False, audio=chosen)
+    assert AudioInputSource.restart_portaudio(core)
+    listen(core)
+    core.loop.run_ready()
+    assert open_devices(portaudio) == ["mic"]
+    return core
+
+
+def opened(portaudio: FakePortAudio) -> set[str]:
+    return {stream.device_name for stream in portaudio.streams}
+
+
+def test_no_other_input_is_opened_after_a_stall(
+    two_inputs_core: MagicMock, portaudio: FakePortAudio, outage: Outage
+) -> None:
+    """Before, LedFx stayed on the default input: a microphone that nobody
+    chose, say."""
+    core = two_inputs_core
+    outage.begin("mic")
+    core.loop.advance(120.0)
+    assert opened(portaudio) == {"mic"}
+    assert open_devices(portaudio) == []
+
+    outage.end("mic", "line")  # it comes back with another index
+    core.loop.advance(60.0)
+
+    assert opened(portaudio) == {"mic"}
+    assert open_devices(portaudio) == ["mic"]
+    assert core.config.audio.audio_device == 0
+
+
+def test_an_unplugged_input_gets_a_stand_in_also_after_a_stall(
+    two_inputs_core: MagicMock, portaudio: FakePortAudio
+) -> None:
+    Outage(portaudio, is_listed=False).begin("mic")
+    two_inputs_core.loop.advance(20.0)
+
+    two_inputs_core.audio_service.handle_device_list_change()
+
+    assert open_devices(portaudio) == ["line"]
+
+
+@pytest.mark.parametrize("chosen_is_listed", [True, False])
+def test_a_stand_in_that_stalls_is_opened_again(
+    portaudio: FakePortAudio,
+    outage: Outage,
+    chosen_is_listed: bool,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The chosen input was busy or away, so LedFx listened to another."""
+    inputs = ["other", "line", *(["mic"] if chosen_is_listed else [])]
+    portaudio.plugged_in = list(inputs)
+    portaudio.busy["mic"] = 1000
+    core = a_core(always_on=False, audio=MICROPHONE)
+    with monkeypatch.context() as at_first:
+        at_first.setitem(portaudio.default.device, "input", 1)
+        assert AudioInputSource.restart_portaudio(core)
+        listen(core)
+    core.loop.run_ready()
+    assert open_devices(portaudio) == ["line"]
+
+    outage.begin("line")
+    core.loop.advance(20.0)
+    assert open_devices(portaudio) == []
+    outage.end(*inputs)
+    portaudio.busy["mic"] = 1000
+    core.loop.advance(60.0)
+
+    assert opened(portaudio) == {"line"}
+    assert open_devices(portaudio) == ["line"]
+
+
+def test_an_hour_of_failed_tries_is_quiet(
+    two_inputs_core: MagicMock,
+    portaudio: FakePortAudio,
+    outage: Outage,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    core = two_inputs_core
+    list_changes: list[Event] = []
+    core.events.add_listener(list_changes.append, Event.AUDIO_DEVICE_LIST_CHANGED)
+    core.config_store.request_save.reset_mock()
+    caplog.set_level(logging.INFO)
+    caplog.clear()
+
+    outage.begin("mic")
+    core.loop.advance(HOUR)
+
+    [warning] = caplog.records
+    assert (warning.name, warning.levelno) == ("ledfx.stall_watch", logging.WARNING)
+    # The input that went is told once.
+    assert len(list_changes) == (0 if outage.is_listed else 1)
+    core.config_store.request_save.assert_not_called()
+
+    # Only the tries are quiet.
+    portaudio.busy["line"] = 1000
+    core.audio_service.handle_device_list_change()
+    core.loop.run_ready()
+    assert "All audio devices failed" in caplog.text
+
+
+@pytest.mark.parametrize("ends", [True, False])
+def test_a_try_that_is_skipped_does_not_make_the_next_wait_longer(
+    core: MagicMock,
+    portaudio: FakePortAudio,
+    monkeypatch: pytest.MonkeyPatch,
+    ends: bool,
+) -> None:
+    """A callback is at work as the first try has its turn. A stream that ends
+    just then is opened again at once."""
+    source = source_of(core)
+    opens = Opens(core, monkeypatch)
+    change_stream = source._change_stream
+
+    def in_an_unlucky_moment(change: Callable[..., None], *args: object) -> None:
+        monkeypatch.setattr(source, "_change_stream", change_stream)
+        portaudio.streams[0].active = not ends
+        source._in_callback = not ends
+        change_stream(change, *args)
+        source._in_callback = False
+
+    monkeypatch.setattr(source, "_change_stream", in_an_unlucky_moment)
+
+    core.loop.advance(20.0)
+
+    assert opens.times == ([5, 15] if ends else [10, 20])
 
 
 def test_another_input_that_is_chosen_ends_the_tries(

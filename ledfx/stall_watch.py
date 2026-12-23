@@ -17,7 +17,7 @@ STALL_CHECK_SECONDS = 2.5
 # So many checks in a row without a new block are a stall.
 STALL_CHECKS = 2
 # Each try without a block after it doubles the wait for the next, up to this.
-STALL_RETRY_MAX_SECONDS = 300.0
+STALL_RETRY_MAX_SECONDS = 60.0
 
 _MOST_CHECKS = int(STALL_RETRY_MAX_SECONDS / STALL_CHECK_SECONDS)
 
@@ -105,9 +105,10 @@ class StallWatch:
             _LOGGER.warning("The audio input stopped sending. LedFx opens it again.")
         self._stalled = True
         self._missed = 0
-        self._patience = min(2 * self._patience, _MOST_CHECKS)
-        _LOGGER.debug(
-            "Opening the audio input again; the next try is after %s checks",
-            self._patience,
-        )
         self._reopen(seen)
+
+    def tried(self) -> None:
+        """A reopening had its turn and was not skipped: the next one waits
+        longer."""
+        self._patience = min(2 * self._patience, _MOST_CHECKS)
+        _LOGGER.debug("The next try is after %s checks", self._patience)
