@@ -40,6 +40,8 @@ from ledfx.messages import BadValue, Message
 from ledfx.names import NAME_IN_BODY, NameInUse
 from tests.test_utilities.fake_ledfx import fake_ledfx
 
+PING_NOT_ALLOWED = Message("ping_not_allowed", "LedFx may not ping.")
+
 
 @pytest.mark.parametrize(
     ("error", "status", "problem", "detail"),
@@ -97,6 +99,19 @@ async def test_people_read_names_and_v1_keeps_its_text_with_the_ids() -> None:
     }
 
 
+async def test_people_read_the_sentence_and_v1_what_is_not_available() -> None:
+    error = Unavailable("Ping", "[Errno 1] secret", told=PING_NOT_ALLOWED)
+    assert (error.told, error.detail) == (PING_NOT_ALLOWED, str(PING_NOT_ALLOWED))
+    _status, body = await _v1_call(error)
+    assert body == {
+        "status": "failed",
+        "payload": {
+            "type": "error",
+            "reason": "Ping is not available: [Errno 1] secret",
+        },
+    }
+
+
 def test_error_keeps_its_location() -> None:
     error = Invalid("must be positive", loc=("config", "pixel_count"))
     assert error.loc == ("config", "pixel_count")
@@ -113,6 +128,7 @@ def _pickled(error: LedFxError) -> LedFxError:
         NotFound("Virtual", "a", "b"),
         Unavailable("Spotify"),
         Unavailable("mDNS", "Network is unreachable"),
+        Unavailable("Ping", "not allowed", told=PING_NOT_ALLOWED),
         SafeMode("bad json"),
         NameInUse("preset", "calm", "Calm", loc=NAME_IN_BODY),
         AddressInUse("Both use 192.0.2.7", "device", "strip"),

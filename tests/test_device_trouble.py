@@ -121,6 +121,19 @@ async def test_the_address_of_an_e131_device(
     await device.async_shutdown()
 
 
+def _is_written_out(told: ast.expr) -> bool:
+    """A plain text, a Message, or one that is written out elsewhere, by its name.
+    tests/test_messages.py checks what stands in a Message or a Sentence."""
+    match told:
+        case ast.Constant() | ast.Call(func=ast.Name(id="Message")):
+            return True
+        case ast.IfExp(body=body, orelse=orelse):
+            return _is_written_out(body) and _is_written_out(orelse)
+        case ast.Name(id=name) | ast.Call(func=ast.Name(id=name)):
+            return name.isupper()
+    return False
+
+
 def test_every_sentence_for_people_is_written_out_in_the_code() -> None:
     """Never put together from a value: that could be a library's error,
     with a token in it."""
@@ -130,8 +143,12 @@ def test_every_sentence_for_people_is_written_out_in_the_code() -> None:
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
             if not isinstance(node, ast.keyword) or node.arg != "told":
                 continue
-            written_out = isinstance(node.value, ast.Constant)
-            passed_on = ast.unparse(node.value) in {"told", "error.told"}
+            written_out = _is_written_out(node.value)
+            passed_on = ast.unparse(node.value) in {
+                "told",
+                "error.told",
+                "self.message",
+            }
             sentences += written_out
             if not written_out and not passed_on:
                 wrong.append(f"{path.name}:{node.value.lineno}")

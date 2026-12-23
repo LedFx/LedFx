@@ -17,6 +17,7 @@ from ledfx.api.v2.core.problem import (
     Problem,
     ProblemDetailError,
     ProblemError,
+    logged_problem,
     new_instance,
     problem_for,
     problem_headers,
@@ -316,3 +317,12 @@ def test_a_patch_validation_problem_lists_at_most_100_errors() -> None:
     assert problem.errors is not None
     assert len(problem.errors) == 100
     assert problem.detail == "250 invalid value(s) (first 100 of 250 errors)"
+
+
+def test_the_log_has_the_reason_that_the_client_does_not_get(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    told = Message("network_not_searched", "LedFx can't search the network now.")
+    error = Unavailable("Searching the network", "[Errno 101]", told=told)
+    assert logged_problem(error, "GET /x").detail == str(told)
+    assert "Searching the network is not available: [Errno 101]" in caplog.text

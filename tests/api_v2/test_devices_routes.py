@@ -1040,7 +1040,7 @@ async def test_a_ping_ends_within_five_seconds(
     [
         (DESK, 409, "conflict", '"Desk" has no IP address'),
         (ATTIC, 503, "unavailable", "gone.invalid did not resolve"),
-        (GARAGE, 503, "unavailable", "Ping is not available"),
+        (GARAGE, 503, "unavailable", "This computer does not let LedFx ping devices."),
     ],
 )
 async def test_a_ping_that_can_not_be_sent(

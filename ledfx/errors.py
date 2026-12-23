@@ -327,18 +327,27 @@ class RefusedSetting(Invalid):
 
 
 class Unavailable(LedFxError):
+    """A part of LedFx, or of this computer, can't be used now. told says so in a
+    whole sentence. feature and reason are for v1 and the log, in English: reason can
+    be an error's own text, which told never has in it."""
+
     status: ClassVar[int] = 503
     problem: ClassVar[str] = "unavailable"
     title: ClassVar[str] = "Unavailable"
 
-    def __init__(self, feature: str, reason: Told | None = None) -> None:
-        detail = f"{feature} is not available"
-        super().__init__(detail if reason is None else f"{detail}: {reason}")
+    def __init__(
+        self, feature: str, reason: str | None = None, *, told: Message | None = None
+    ) -> None:
+        english = f"{feature} is not available"
+        if reason is not None:
+            english = f"{english}: {reason}"
+        super().__init__(english if told is None else told, with_ids=english)
         self.feature = feature
         self.reason = reason
 
     def __reduce__(self):
-        return type(self), (self.feature, self.reason)
+        again = partial(type(self), told=self.message)
+        return again, (self.feature, self.reason)
 
 
 class NotReady(LedFxError):

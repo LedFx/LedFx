@@ -26,7 +26,13 @@ async def _read(ledfx: LedFxCore, report_file: MigrationReportFile) -> Migration
         )
     except (OSError, ValueError) as err:
         _LOGGER.warning("Could not read the migration report: %s", err)
-        raise Unavailable("The migration report") from err
+        raise Unavailable(
+            "The migration report",
+            told=Message(
+                "migration_report_not_readable",
+                "LedFx can't read the migration report. The log has the details.",
+            ),
+        ) from err
 
 
 @router.get("/system/migration-report", errors=(Unavailable,))

@@ -1,7 +1,6 @@
 # Sentences for people without a key, by file. See test_messages.py.
 ledfx/api/v2/routes/pairing.py:refusal:1
 ledfx/audio_service.py:reason:4
-ledfx/audio_service.py:refusal:2
 ledfx/client_log.py:refusal:1
 ledfx/configuration/store.py:reason:8
 ledfx/device_patterns.py:refusal:2
@@ -29,19 +28,13 @@ ledfx/hubs.py:refusal:6
 ledfx/integrations/__init__.py:reason:3
 ledfx/integrations/__init__.py:refusal:1
 ledfx/integrations/dmx_input.py:reason:4
-ledfx/integrations/dmx_input.py:refusal:1
 ledfx/integrations/mqtt.py:reason:11
 ledfx/integrations/mqtt_hass.py:reason:1
 ledfx/integrations/qlc.py:reason:3
 ledfx/integrations/qlc.py:refusal:3
 ledfx/integrations/spotify.py:refusal:1
-ledfx/launchpad_discovery.py:refusal:1
-ledfx/lifx_discovery.py:refusal:2
-ledfx/mdns.py:refusal:2
 ledfx/network_audio_servers.py:refusal:1
-ledfx/openrgb_discovery.py:refusal:1
 ledfx/pairing.py:refusal:3
 ledfx/sendspin/config.py:reason:1
 ledfx/settings.py:refusal:11
 ledfx/snapcast/config.py:reason:3
-ledfx/udp_search.py:refusal:1
