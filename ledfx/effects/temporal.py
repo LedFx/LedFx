@@ -1,8 +1,10 @@
 import logging
 import time
+from collections.abc import Sequence
 
 import numpy as np
 from pydantic import Field
+from typing_extensions import override
 
 from ledfx.configuration.fields import CoercedFloat
 from ledfx.configuration.plugin import TypedConfig
@@ -16,7 +18,7 @@ _LOGGER = logging.getLogger(__name__)
 # other OS at 100Hz with speed slider ot 10
 DEFAULT_RATE = 1.0 / 10.0
 
-# How long deactivate waits for a step that runs at that moment.
+# How long a step may have run when deactivate no longer waits for it.
 STEP_STOP_SECONDS = 1.0
 # Seconds between two log lines about steps that raise.
 STEP_ERROR_LOG_INTERVAL_S = 5.0
@@ -48,6 +50,11 @@ class TemporalEffect(Effect):
         self._last_step: tuple[float, float] | None = None
         self._steps_passed = 1.0
 
+    @property
+    @override
+    def own_draws(self) -> Sequence[Drawn]:
+        return (self._steps,)
+
     def step(self) -> float:
         """Run effect_loop once: Drawn.draw, on the drawing thread. Returns
         the seconds until the next step is due. A step that raises is logged
@@ -60,7 +67,11 @@ class TemporalEffect(Effect):
             # a consistent feel.
             steps = self.effect_loop()
         except Exception:
-            if started - self._step_error_logged_at >= STEP_ERROR_LOG_INTERVAL_S:
+            # Not of one that deactivate gave up on: it lost its pixels.
+            if (
+                not self._step_outlived_stop
+                and started - self._step_error_logged_at >= STEP_ERROR_LOG_INTERVAL_S
+            ):
                 self._step_error_logged_at = started
                 _LOGGER.exception("Effect %s: a step failed", self.name)
             steps = None

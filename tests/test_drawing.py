@@ -678,6 +678,24 @@ def test_remove_waits_for_the_draw_that_runs(real: Drawing) -> None:
     assert not real.is_drawn(light)
 
 
+def test_a_draw_is_waited_for_from_when_it_began(real: Drawing) -> None:
+    hang = Hang(Log(lambda: 0.0), "light")
+    light = Drawn("light", hang.draw)
+    assert real.has_run_for(light) == 0
+    real.add(light)
+    assert hang.hangs.wait(WAIT_S)
+    time.sleep(0.5)
+    assert real.has_run_for(light) >= 0.5
+
+    asked_at = time.perf_counter()
+    assert not real.remove(light, 0.5)
+    assert time.perf_counter() - asked_at < 0.25
+
+    hang.let_go.set()
+    assert real.remove(light, WAIT_S)
+    assert real.has_run_for(light) == 0
+
+
 def test_one_added_again_while_its_draw_hangs_comes_back_after_it(
     real: Drawing,
 ) -> None:

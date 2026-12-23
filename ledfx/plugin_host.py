@@ -128,7 +128,8 @@ class DrawingList(Protocol):
 
     def remove(self, drawn: Drawn, /, timeout: float) -> bool:
         """Draw drawn no more. A draw that runs at that moment is waited for,
-        at most timeout seconds. Returns whether none runs any more."""
+        at most until it has run for timeout seconds. Returns whether none runs
+        any more."""
         ...
 
 

@@ -121,6 +121,9 @@ class Drawn:
     draw: Callable[[], float | None]
     when_it_hangs: WhenItHangs = WhenItHangs.MOVES
     on_dropped: Callable[[], None] | None = None
+    # When the drawing last logged a hang of it. One that takes its place, as its
+    # draw still hangs, is a copy (dataclasses.replace), and goes on from there.
+    hang_logged_at: float = float("-inf")
 
 
 @dataclass(frozen=True)
@@ -164,9 +167,8 @@ class _Entry:
     average: float = 0.0
     # Whether it was added again after a remove, while its draw still runs.
     added_again: bool = False
-    # When it last logged an error, and a hang.
+    # When it last logged an error.
     error_logged_at: float = float("-inf")
-    hang_logged_at: float = float("-inf")
 
 
 @dataclass(eq=False)
@@ -228,8 +230,9 @@ class Drawing:
 
     def remove(self, drawn: Drawn, timeout: float) -> bool:
         """Draw drawn no more. When its draw runs at that moment, wait for it
-        to end, at most timeout seconds. Returns whether no draw of it runs
-        any more: one that hangs ends unseen, and drawn isn't drawn again."""
+        to end, at most until it has run for timeout seconds: one that has hung
+        for longer isn't waited for. Returns whether no draw of it runs any
+        more: one that hangs ends unseen, and drawn isn't drawn again."""
         return not self.remove_all([drawn], timeout)
 
     def remove_all(self, all_drawn: Iterable[Drawn], timeout: float) -> list[Drawn]:
@@ -247,10 +250,26 @@ class Drawing:
                 elif entry.drawing_on is not threading.current_thread():
                     running.append(entry)
                 # Else drawn takes itself off while it draws: it ends with this draw.
+            longest_wait = max(
+                (timeout - self._has_run_for(entry) for entry in running), default=0.0
+            )
             self._changed.wait_for(
-                lambda: all(entry.drawing_since is None for entry in running), timeout
+                lambda: all(entry.drawing_since is None for entry in running),
+                max(longest_wait, 0.0),
             )
             return [e.drawn for e in running if e.drawing_since is not None]
+
+    def has_run_for(self, drawn: Drawn) -> float:
+        """How long the draw of drawn that runs now has taken, in seconds; 0 while
+        none runs."""
+        with self._changed:
+            entry = self._entries.get(drawn)
+            return 0.0 if entry is None else self._has_run_for(entry)
+
+    def _has_run_for(self, entry: _Entry) -> float:
+        """The same for a caller that holds the lock."""
+        since = entry.drawing_since
+        return 0.0 if since is None else self._clock() - since
 
     def is_drawn(self, drawn: Drawn) -> bool:
         """Whether drawn is on the list (or its last draw still runs)."""
@@ -495,8 +514,8 @@ class Drawing:
             entry.wanted = False
             if drawn.on_dropped is not None:
                 drawn.on_dropped()
-        elif self._clock() - entry.hang_logged_at >= HANG_LOG_INTERVAL_S:
-            entry.hang_logged_at = self._clock()
+        elif self._clock() - drawn.hang_logged_at >= HANG_LOG_INTERVAL_S:
+            drawn.hang_logged_at = self._clock()
             _LOGGER.warning(
                 "%s has drawn for %.1f s: the others go on without it. Its stack:\n%s",
                 drawn.name,
