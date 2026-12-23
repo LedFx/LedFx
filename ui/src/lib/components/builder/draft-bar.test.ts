@@ -10,6 +10,7 @@ function show(state: Partial<DraftState>) {
 		light: 'Shelf',
 		isSameEffect: false,
 		isOn: true,
+		isOnScreen: false,
 		wasShown: true,
 		isStale: false,
 		isDark: false,

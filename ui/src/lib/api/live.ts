@@ -1,6 +1,6 @@
 // What LedFx tells by itself. The rest of the app knows only this module, not the messages.
 import { readFrame, type Frame } from '$lib/preview/frame';
-import type { Wanted } from '$lib/preview/previews';
+import type { Pictured, Wanted } from '$lib/preview/previews';
 import { websocketUrl } from './address';
 import { valuesOf, type DmxValues } from '$lib/dmx';
 import { BINARY_LAYOUTS } from './generated/live-messages';
@@ -214,17 +214,22 @@ export class Live {
 		);
 	}
 
-	/** The pictures of a light, in the colours that it gets, until the returned function is called. */
-	onFrame(id: VirtualId, wanted: Wanted, listener: (frame: Frame) => void): () => void {
+	/** Live pictures, until the returned function is called: of a light in the colours that it gets. */
+	onFrame(of: Pictured, wanted: Wanted, listener: (frame: Frame) => void): () => void {
 		const { maxPixels: max_pixels, fps } = wanted;
-		return this.#socket.open(
-			{ type: 'subscribe_virtual_preview', virtual_id: id, max_pixels, fps },
-			{
-				onMessage: (message) => {
-					const frame = readFrame(message);
-					if (frame) listener(frame);
-				}
-			}
-		);
+		const size = { max_pixels, fps };
+		const onMessage = (message: ArrayBuffer) => {
+			const frame = readFrame(message);
+			if (frame) listener(frame);
+		};
+		return 'light' in of
+			? this.#socket.open(
+					{ type: 'subscribe_virtual_preview', virtual_id: of.light, ...size },
+					{ onMessage }
+				)
+			: this.#socket.open(
+					{ type: 'subscribe_draft_preview', draft_id: of.draft, ...size },
+					{ onMessage }
+				);
 	}
 }

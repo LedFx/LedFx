@@ -48,12 +48,13 @@
 		return draft.wasShown ? m.draft_bar_return(light) : m.draft_bar_show(light);
 	});
 	const notes = $derived(
-		draft.isOn
+		draft.isOn || draft.isOnScreen
 			? [
-					draft.isStale && m.draft_bar_stale(light),
+					draft.isOnScreen && m.draft_bar_on_screen(),
+					draft.isStale && (draft.isOn ? m.draft_bar_stale(light) : m.draft_bar_stale_screen()),
 					draft.slowed === 'half_size' && m.draft_bar_coarser(),
 					draft.slowed === 'half_rate' && m.draft_bar_less_often(),
-					draft.isDark && m.draft_bar_dark(light)
+					draft.isDark && (draft.isOn ? m.draft_bar_dark(light) : m.draft_bar_dark_screen())
 				].filter((note) => note !== false)
 			: []
 	);
@@ -68,7 +69,7 @@
 		></span>
 		<span class="min-w-0 wrap-anywhere">{headline}</span>
 	</p>
-	{#if draft.isOn}
+	{#if draft.isOn || draft.isOnScreen}
 		<Button
 			variant="ghost"
 			class="h-10 aria-pressed:bg-accent md:h-8"

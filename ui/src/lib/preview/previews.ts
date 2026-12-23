@@ -10,8 +10,11 @@ export interface Wanted {
 	fps: number;
 }
 
+/** An effect that somebody makes has a picture of its own, for when no light shows it. */
+export type Pictured = { light: VirtualId } | { draft: string };
+
 interface Source {
-	onFrame(id: VirtualId, wanted: Wanted, listener: Watcher): () => void;
+	onFrame(of: Pictured, wanted: Wanted, listener: Watcher): () => void;
 }
 
 interface Stream {
@@ -23,7 +26,7 @@ interface Stream {
 }
 
 /**
- * Live pictures of the lights. Everyone who watches a light at the same size and rate shares them.
+ * Live pictures. Everyone who watches a light at the same size and rate shares them.
  *
  * Frames can come faster than the screen draws. Only the newest is shown, just before the screen
  * draws, and all lights together.
@@ -37,9 +40,9 @@ export class Previews {
 		this.#source = source;
 	}
 
-	watch(id: VirtualId, wanted: Wanted, watcher: Watcher): () => void {
-		const key = JSON.stringify([id, wanted.maxPixels, wanted.fps]);
-		const stream = this.#streams.get(key) ?? this.#start(key, id, wanted);
+	watch(of: Pictured, wanted: Wanted, watcher: Watcher): () => void {
+		const key = JSON.stringify([of, wanted.maxPixels, wanted.fps]);
+		const stream = this.#streams.get(key) ?? this.#start(key, of, wanted);
 		stream.watchers.add(watcher);
 		if (stream.last) watcher(stream.last);
 		return () => {
@@ -50,9 +53,9 @@ export class Previews {
 		};
 	}
 
-	#start(key: string, id: VirtualId, wanted: Wanted): Stream {
+	#start(key: string, of: Pictured, wanted: Wanted): Stream {
 		const stream: Stream = { watchers: new Set() };
-		stream.stop = this.#source.onFrame(id, wanted, (frame) => {
+		stream.stop = this.#source.onFrame(of, wanted, (frame) => {
 			stream.newest = frame;
 			if (this.#isDue) return;
 			this.#isDue = true;

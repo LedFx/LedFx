@@ -29,6 +29,8 @@ export interface DraftState {
 	/** That is the effect that is being changed, as it was saved. */
 	isSameEffect: boolean;
 	isOn: boolean;
+	/** No light shows it, and this page does. */
+	isOnScreen: boolean;
 	/** Whether it was on a light at any time. */
 	wasShown: boolean;
 	/** Why it is off the light, unless somebody took it off here. */

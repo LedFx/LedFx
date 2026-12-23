@@ -1,7 +1,10 @@
 // Where the LEDs of a light are, as somebody sees them from the front: a grid of places, and blocks of
 // LEDs on it. LedFx has one list of segments instead, which goes along the rows from the top left. Only
 // that list is stored: blocks() finds the blocks in it again.
-import { GAP, type DeviceId, type Segment } from '$lib/api/types';
+import { GAP, type DeviceId, type Segment, type Virtual } from '$lib/api/types';
+
+/** 1 for a strip. */
+export const rowsOf = ({ config }: Pick<Virtual, 'config'>) => Number(config.rows ?? 1);
 
 export const CORNERS = ['top-left', 'top-right', 'bottom-left', 'bottom-right'] as const;
 export type Corner = (typeof CORNERS)[number];

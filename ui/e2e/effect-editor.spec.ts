@@ -1,4 +1,4 @@
-import type { APIRequestContext, Page } from '@playwright/test';
+import type { APIRequestContext, Locator, Page } from '@playwright/test';
 import { DESK, expect, lights, read, SHELF, test } from './fixtures/ledfx';
 
 const drafts = (request: APIRequestContext) => read(request, '/api/v2/effect-drafts');
@@ -20,6 +20,14 @@ async function saveElsewhere(request: APIRequestContext, width: number) {
 	const data = { name, definition };
 	expect(await request.put(`/api/v2/effect-definitions/${mine}`, { data })).toBeOK();
 }
+/** How many colours a live preview has now. */
+const colorsIn = (preview: Locator) =>
+	preview.evaluate((canvas: HTMLCanvasElement) => {
+		const { width, height } = canvas;
+		const { data } = canvas.getContext('2d')!.getImageData(0, 0, width, height);
+		return new Set(Array.from({ length: width }, (_, x) => data.slice(x * 4, x * 4 + 3).join()))
+			.size;
+	});
 const undo = (page: Page) => page.getByRole('button', { name: /^Undo/ });
 
 let mine: string;
@@ -166,6 +174,13 @@ test('the light is somebody else’s too: it is taken, given back, and left', as
 	await expect(isTrying).toBeVisible();
 	await page.getByRole('button', { name: 'Put back Rainbow' }).click();
 	await expect(page.getByText('Shelf strip does its own effect again.')).toBeVisible();
+	// The page goes on showing what is made, now by itself.
+	await expect(page.getByText('You see it on this screen only.')).toBeVisible();
+	const own = page.getByLabel('Live preview of what you make');
+	await expect(own).toBeVisible();
+	await expect.poll(() => colorsIn(own)).toBeGreaterThan(5);
+	await page.getByRole('button', { name: 'Test beat' }).click();
+	await expect.poll(() => drafts(request)).toMatchObject([{ sound: 'test', virtual_id: null }]);
 
 	// A light that is off is switched on for it.
 	await page.getByRole('button', { name: 'Put it on Shelf strip again' }).click();
@@ -260,6 +275,12 @@ test('from an address, it opens without touching the light', async ({ page, requ
 	await page.getByRole('button', { name: 'Hide Waves' }).click();
 	await expect.poll(async () => (await drafts(request))[0]?.virtual_id).toBe(null);
 	await expect(page.getByText('Not tried out on Shelf strip yet.')).toBeVisible();
+	await expect(page.getByText('It is dark: no layer shows.')).toBeVisible();
+	await page.getByRole('button', { name: 'Show Waves' }).click();
+	await expect
+		.poll(() => colorsIn(page.getByLabel('Live preview of what you make')))
+		.toBeGreaterThan(5);
+	await page.getByRole('button', { name: 'Hide Waves' }).click();
 	await page.getByRole('button', { name: 'Show it on Shelf strip' }).click();
 	await expect(page.getByText('Shelf strip is dark: no layer shows.')).toBeVisible();
 });
