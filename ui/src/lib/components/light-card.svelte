@@ -40,7 +40,7 @@
 				{:else if other}
 					{m.light_card_taken_over({ name: other.name })}
 				{:else}
-					{effectName}
+					{light.draft ? m.light_card_trying() : effectName}
 				{/if}
 			</p>
 		</div>

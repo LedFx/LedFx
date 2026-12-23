@@ -1,0 +1,49 @@
+// The plain logic of the builder's components, apart from their markup.
+import { LAYER_DEFAULTS, type Follow, type Layer, type Param, type Place } from '$lib/builder/look';
+import type { Signal } from '$lib/builder/signals';
+import { m } from '$lib/paraglide/messages.js';
+import type { NodeType } from './types';
+
+/** A name for each layer: its own or its type's, numbered from the bottom when several share it. */
+export function layerNames(
+	layers: readonly Layer[],
+	types: readonly NodeType[]
+): Map<string, string> {
+	const count = new Map<string, number>();
+	const names = layers.toReversed().map(({ key, type, name: own }) => {
+		const name = own || (types.find(({ id }) => id === type)?.name ?? m.stack_layer());
+		const nth = (count.get(name) ?? 0) + 1;
+		count.set(name, nth);
+		return [key, nth > 1 ? m.stack_layer_numbered({ name, number: nth }) : name] as const;
+	});
+	return new Map(names.reverse());
+}
+
+/** The place for the row that was at `from` and whose middle is now at `y`. */
+export function dropIndex(middles: readonly number[], from: number, y: number): number {
+	return middles.filter((middle, at) => at !== from && y > middle).length;
+}
+
+export const tidy = (value: number) => String(Number(value.toPrecision(3)));
+
+type Named = Pick<Signal, 'id' | 'name'>;
+
+export const signalName = (id: string, signals: readonly Named[]) =>
+	signals.find((signal) => signal.id === id)?.name ?? id;
+
+export const followSentence = ({ follow, from, to }: Follow, signals: readonly Named[]) =>
+	m.stack_follows({ signal: signalName(follow, signals), from: tidy(from), to: tidy(to) });
+
+/** The settings of how a layer mixes, by the names of the layer node's schema. */
+export const mixOf = ({ mode, opacity, invertMask, hidden }: Layer) => ({
+	mode: mode ?? LAYER_DEFAULTS.mode,
+	opacity: opacity ?? LAYER_DEFAULTS.opacity,
+	invert_mask: invertMask ?? LAYER_DEFAULTS.invertMask,
+	hidden: hidden ?? LAYER_DEFAULTS.hidden
+});
+
+/** A setting as the look has it. undefined: left to LedFx. */
+export function valueAt(layer: Layer, part: Place['part'], name: string): Param | undefined {
+	if (part === 'layer') return mixOf(layer)[name as keyof ReturnType<typeof mixOf>];
+	return (part === 'mask' ? layer.mask?.params : layer.params)?.[name];
+}

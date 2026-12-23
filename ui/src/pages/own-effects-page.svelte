@@ -1,14 +1,15 @@
 <!-- The effects a person made their own, and the ready-made ones to start from. -->
 <script lang="ts">
+	import type { ComponentProps } from 'svelte';
 	import { messageOf } from '$lib/api/errors';
-	import type { EffectRecipe, VirtualId } from '$lib/api/types';
+	import type { EffectRecipe, SavedEffect as Saved, VirtualId } from '$lib/api/types';
 	import RecipeGallery from '$lib/components/recipe-gallery.svelte';
 	import ErrorText from '$lib/components/error-text.svelte';
 	import PageHeader from '$lib/components/page-header.svelte';
-	import RunEffect from '$lib/components/run-effect.svelte';
+	import ChooseLight from '$lib/components/choose-light.svelte';
 	import SavedEffect from '$lib/components/saved-effect.svelte';
 	import { m } from '$lib/paraglide/messages.js';
-	import { href } from '$lib/router.svelte';
+	import { goTo, href } from '$lib/router.svelte';
 	import { attempt } from '$lib/state/attempt';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
 	import { byName, freeName } from '$lib/text';
@@ -23,10 +24,31 @@
 	const recipes = ledfx.api.effectRecipes();
 
 	let copying = $state(false);
-	let running = $state.raw<{ effect: string; title: string; description: string }>();
+	let question = $state.raw<Omit<ComponentProps<typeof ChooseLight>, 'open' | 'light'>>();
 	let asking = $state(false);
-	function ask(effect: string, title: string, description: string) {
-		running = { effect, title, description };
+	function askToRun(effect: string, title: string, description: string) {
+		question = {
+			title,
+			description,
+			action: m.own_effects_run_action(),
+			cancel: m.own_effects_not_now(),
+			choose: async (id) => {
+				await ledfx.api.startEffect(id, effect);
+				goTo({ name: 'light', id });
+			}
+		};
+		asking = true;
+	}
+	/** On the light whose page led here, or on one that is asked for. */
+	function change({ id: effect, name }: Saved) {
+		const choose = async (id: VirtualId) => goTo({ name: 'effect-editor', id, effect });
+		if (light) return void choose(light.id);
+		question = {
+			title: m.own_effects_change_title({ name }),
+			description: m.own_effects_change_about(),
+			action: m.action_change(),
+			choose
+		};
 		asking = true;
 	}
 
@@ -36,7 +58,7 @@
 		await attempt(m.own_effects_not_saved({ name }), async () => {
 			const effect = await ledfx.api.addSavedEffect(name, definition);
 			if (ledfx.virtuals.length > 0) {
-				ask(effect, m.own_effects_saved({ name }), m.run_effect_about_saved());
+				askToRun(effect, m.own_effects_saved({ name }), m.own_effects_run_about_saved());
 			}
 		});
 		copying = false;
@@ -62,7 +84,12 @@
 						{effect}
 						{taken}
 						onrun={() =>
-							ask(effect.id, m.own_effects_run_title({ name: effect.name }), m.run_effect_about())}
+							askToRun(
+								effect.id,
+								m.own_effects_run_title({ name: effect.name }),
+								m.own_effects_run_about()
+							)}
+						onchange={() => change(effect)}
 					/>
 				</li>
 			{/each}
@@ -80,6 +107,6 @@
 	{/await}
 </section>
 
-{#if running}
-	<RunEffect bind:open={asking} light={light?.id} {...running} />
+{#if question}
+	<ChooseLight bind:open={asking} light={light?.id} {...question} />
 {/if}

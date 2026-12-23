@@ -1,0 +1,250 @@
+import { expect, test } from 'vitest';
+import { add, follow, move, newLayer, newMask, remove, setMask, setParam, type Look } from './look';
+import { errorsOf, fromDefinition, toDefinition, type Definition } from './wire';
+
+/** The example of the engine's design: nothing of it was made here. */
+const theirs = (): Definition => ({
+	version: 1,
+	nodes: [
+		{ id: 'blue', type: 'solid', params: { color: '#000040' } },
+		{
+			id: 'wave',
+			type: 'waves',
+			name: 'Waves',
+			params: {
+				gradient: 'grd_0000000004',
+				width: 0.3,
+				brightness: { follow: 'bass', from: 0.2, to: 1 }
+			}
+		},
+		{ id: 'edges', type: 'shape', params: { shape: 'circle', softness: 0.5 } },
+		{ id: 'l1', type: 'layer', inputs: { image: 'blue' } },
+		{
+			id: 'l2',
+			type: 'layer',
+			inputs: { below: 'l1', image: 'wave', mask: 'edges' },
+			params: { mode: 'normal', opacity: { formula: '0.5 + 0.5 * wave(t / 4)' } }
+		}
+	],
+	output: 'l2',
+	dials: [{ id: 'width', node: 'wave', param: 'width', label: 'Width' }]
+});
+
+const opened = (document: Definition) => fromDefinition(document, 'Theirs')!;
+const ids = ({ nodes }: Definition) => nodes.map(({ id }) => id);
+
+test('opens a document that somebody else wrote', () => {
+	const look = opened(theirs());
+	expect(look.name).toBe('Theirs');
+	expect(look.layers.map(({ type }) => type)).toEqual(['waves', 'solid']);
+	expect(look.layers[0]).toMatchObject({
+		key: 'wave',
+		node: 'l2',
+		name: 'Waves',
+		mode: 'normal',
+		mask: { key: 'edges', type: 'shape' }
+	});
+	expect(look.layers[0]!.params.brightness).toEqual({ follow: 'bass', from: 0.2, to: 1 });
+	expect(look.layers[1]).not.toHaveProperty('mode');
+	expect(look.dials).toEqual([{ id: 'width', node: 'wave', param: 'width', label: 'Width' }]);
+});
+
+const unchanged: [string, () => Definition][] = [
+	['the example', theirs],
+	['another order', () => ({ ...theirs(), nodes: theirs().nodes.reverse() })],
+	['nothing at all', () => ({ version: 1, nodes: [], output: null })],
+	['no output and no dials', () => ({ version: 1, nodes: [] })],
+	[
+		'empty parts, given or left out',
+		(): Definition => ({
+			version: 1,
+			nodes: [
+				{ id: 'a', type: 'solid', params: {}, inputs: {} },
+				{ id: 'b', type: 'layer', inputs: { image: 'a' }, params: {} }
+			],
+			output: 'b',
+			dials: []
+		})
+	],
+	[
+		'nodes that nothing uses',
+		() => {
+			const document = theirs();
+			document.nodes.splice(
+				1,
+				0,
+				{ id: 'spare', type: 'noise' },
+				{ id: 'other', type: 'layer', inputs: { image: 'spare', below: 'l1' } }
+			);
+			document.dials!.push({ id: 'd', node: 'spare', param: 'scale' });
+			return document;
+		}
+	],
+	[
+		'times, values and a dial of one end',
+		() => {
+			const document = theirs();
+			document.nodes[1]!.params!.brightness = {
+				follow: 'kick',
+				from: 1,
+				to: 0,
+				rise_ms: 0,
+				value: 0.5
+			};
+			document.nodes[4]!.params = {
+				opacity: { formula: 'bass', value: 0.7 },
+				invert_mask: true,
+				hidden: false
+			};
+			document.dials = [{ id: 'w', node: 'wave', param: 'brightness', part: 'from' }];
+			return document;
+		}
+	]
+];
+
+test.each(unchanged)('%s: saved unchanged, it is the same document', (_, make) => {
+	expect(toDefinition(opened(make()))).toStrictEqual(make());
+});
+
+test('an edit keeps the order and the ids of what is there', () => {
+	const look = opened({ ...theirs(), nodes: theirs().nodes.reverse() });
+	const wider = toDefinition(setParam(look, { key: 'wave', part: 'params', name: 'width' }, 0.9));
+	expect(ids(wider)).toEqual(['l2', 'l1', 'edges', 'wave', 'blue']);
+	const moved = toDefinition(move(look, 'blue', -1));
+	expect(ids(moved)).toEqual(ids(wider));
+	expect(moved.output).toBe('l1');
+	expect(moved.nodes[0]!.inputs).toEqual({ image: 'wave', mask: 'edges' });
+	expect(moved.nodes[1]!.inputs).toEqual({ below: 'l2', image: 'blue' });
+});
+
+test('nodes that nothing uses outlive edits, without inputs that name nothing', () => {
+	const document = theirs();
+	document.nodes.push({ id: 'other', type: 'layer', inputs: { image: 'blue', below: 'l1' } });
+	const next = toDefinition(remove(opened(document), 'blue'));
+	expect(ids(next)).toEqual(['wave', 'edges', 'l2', 'other']);
+	expect(next.nodes.at(-1)).toEqual({ id: 'other', type: 'layer', inputs: {} });
+});
+
+const sparks = newLayer('sparks', { amount: { formula: '0.2 + bass' }, colors: [1, 2] });
+const waves = newLayer('waves', { width: 0.3, mirrored: true });
+const night = newLayer('solid');
+const fade = newMask('shape', { size: 1 });
+const dial = { id: 'width_1', node: waves.key, param: 'width', label: 'Width' };
+const made: Look = follow(
+	setMask({ name: 'Made', layers: [sparks, waves, night], dials: [dial] }, waves.key, fade),
+	{ key: waves.key, part: 'layer', name: 'opacity' },
+	'kick',
+	0,
+	1
+);
+
+test('writes a look as the design does', () => {
+	const document = toDefinition(made);
+	expect(document.version).toBe(1);
+	expect(document).not.toHaveProperty('name');
+	expect(document.output).toBe(sparks.node);
+	expect(ids(document)).toEqual([
+		night.key,
+		night.node,
+		waves.key,
+		fade.key,
+		waves.node,
+		sparks.key,
+		sparks.node
+	]);
+	expect(document.nodes[1]).toStrictEqual({
+		id: night.node,
+		type: 'layer',
+		inputs: { image: night.key }
+	});
+	expect(document.nodes[4]).toStrictEqual({
+		id: waves.node,
+		type: 'layer',
+		inputs: { below: night.node, image: waves.key, mask: fade.key },
+		params: { opacity: { follow: 'kick', from: 0, to: 1, value: 1 } }
+	});
+	const back = fromDefinition(document, 'Made')!;
+	expect({ name: back.name, layers: back.layers, dials: back.dials }).toStrictEqual(made);
+});
+
+test('an empty look has no nodes and no output', () => {
+	expect(toDefinition({ name: 'x', layers: [], dials: [] })).toStrictEqual({
+		version: 1,
+		nodes: [],
+		output: null
+	});
+});
+
+test('the nodes of a layer keep their ids from one version to the next', () => {
+	const before = ids(toDefinition(made));
+	expect(ids(toDefinition(add(made, newLayer('bars'))))).toEqual(expect.arrayContaining(before));
+	expect(ids(toDefinition(move(made, night.key, -1))).sort()).toEqual([...before].sort());
+});
+
+test.each<[string, (document: Definition) => unknown]>([
+	['an image used twice', (d) => (d.nodes[3]!.inputs!.image = 'wave')],
+	['a mask that is also an image', (d) => (d.nodes[4]!.inputs!.mask = 'blue')],
+	['inputs on a generator', (d) => (d.nodes[1]!.inputs = { in: 'blue' })],
+	['a layer as an image', (d) => (d.nodes[4]!.inputs!.image = 'l1')],
+	['an output that is no layer', (d) => (d.output = 'wave')],
+	['a layer without an image', (d) => delete d.nodes[3]!.inputs!.image],
+	['two nodes with one id', (d) => d.nodes.push({ ...d.nodes[0]! })],
+	['an input that is not there', (d) => (d.nodes[4]!.inputs!.below = 'x')],
+	['a loop', (d) => (d.nodes[3]!.inputs!.below = 'l2')],
+	['a later version', (d) => Object.assign(d, { version: 2 })],
+	['something we do not know', (d) => Object.assign(d.nodes[0]!, { speed: 1 })],
+	['an unknown input of a layer', (d) => (d.nodes[4]!.inputs!.glow = 'blue')],
+	['an unknown kind of setting', (d) => (d.nodes[0]!.params!.a = { curve: [] } as never)],
+	['half a follow', (d) => (d.nodes[0]!.params!.a = { follow: 'bass' } as never)]
+])('%s: no stack', (_, spoil) => {
+	const document = theirs();
+	spoil(document);
+	expect(fromDefinition(document)).toBeUndefined();
+});
+
+test.each([undefined, null, 3, 'x', [], {}, { version: 1, nodes: [null] }])(
+	'%j is no stack',
+	(document) => expect(fromDefinition(document)).toBeUndefined()
+);
+
+test('says where LedFx refused', () => {
+	const at = (...rest: (string | number)[]) => ({
+		loc: ['body', 'definition', ...rest],
+		msg: 'No'
+	});
+	const reasons = errorsOf(
+		[
+			at('nodes', 1, 'params', 'width'),
+			at('nodes', 2, 'params', 'size'),
+			at('nodes', 4, 'params', 'opacity', 'formula', 6),
+			at('nodes', 4, 'params', 'invert_mask'),
+			at('nodes', 1, 'params', 'brightness', 'rise_ms'),
+			at('nodes', 4, 'inputs', 'below'),
+			at('nodes', 0, 'type'),
+			at('dials', 0, 'label')
+		],
+		theirs()
+	);
+	expect(reasons.map(({ place, dial }) => place ?? dial)).toEqual([
+		{ key: 'wave', part: 'params', name: 'width' },
+		{ key: 'wave', part: 'mask', name: 'size' },
+		{ key: 'wave', part: 'layer', name: 'opacity', field: 'formula', position: 6 },
+		{ key: 'wave', part: 'layer', name: 'invertMask' },
+		{ key: 'wave', part: 'params', name: 'brightness', field: 'riseMs' },
+		{ key: 'wave', part: 'layer' },
+		{ key: 'blue', part: 'params' },
+		'width'
+	]);
+});
+
+test('keeps a reason that belongs to nothing shown', () => {
+	const document = theirs();
+	document.nodes.push({ id: 'spare', type: 'noise' });
+	const errors = [
+		{ loc: ['body', 'definition'], msg: 'Too heavy' },
+		{ loc: ['body', 'definition', 'nodes'], msg: 'Too many' },
+		{ loc: ['body', 'definition', 'nodes', 99, 'params', 'a'], msg: 'Gone' },
+		{ loc: ['body', 'definition', 'nodes', 5, 'params', 'a'], msg: 'Spare' }
+	];
+	expect(errorsOf(errors, document)).toEqual(errors.map(({ msg }) => ({ message: msg })));
+});

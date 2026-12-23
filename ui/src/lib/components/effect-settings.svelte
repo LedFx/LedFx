@@ -10,6 +10,7 @@
 	import { Draft } from '$lib/state/draft.svelte';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
 	import CopyEffect from './copy-effect.svelte';
+	import OwnEffect from './own-effect.svelte';
 	import PresetPicker from './preset-picker.svelte';
 	import SchemaForm from './schema-form/schema-form.svelte';
 
@@ -19,6 +20,7 @@
 	const type = untrack(() => effect.type);
 	let copying = $state(false);
 	const info = $derived(ledfx.effectType(effect.type));
+	const own = $derived(ledfx.savedEffects.find(({ id }) => id === effect.type));
 	const fields = $derived(ledfx.effectFields(effect.type));
 
 	// LedFx refuses a change that is meant for an effect that has ended since.
@@ -55,6 +57,9 @@
 	{/if}
 </div>
 
+{#if own && info}
+	<OwnEffect {light} effect={own} settled={() => draft.settled()} />
+{/if}
 {#if info}
 	{#if info.summary}<p class="mb-3 text-sm text-muted-foreground">{info.summary}</p>{/if}
 	<div class="mb-4 border-b pb-4">

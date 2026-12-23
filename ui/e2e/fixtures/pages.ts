@@ -30,6 +30,7 @@ export async function everyPage(request: APIRequestContext, named = (name: strin
 		`light-settings/${ROOM}`,
 		`light-layout/${ROOM}`,
 		'own-effects',
+		`effect-editor/${SHELF}/${effect.id}`,
 		'scenes',
 		`playlists/${playlist.id}`,
 		'pads',

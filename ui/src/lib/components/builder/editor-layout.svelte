@@ -1,0 +1,460 @@
+<!--
+	The builder's page: the preview and the light on top, then the recipe's dials, or the stack beside
+	the chosen layer's settings. On a phone the settings take the place of the stack.
+-->
+<script lang="ts">
+	import ChevronLeftIcon from '@lucide/svelte/icons/chevron-left';
+	import LayersIcon from '@lucide/svelte/icons/layers';
+	import RedoIcon from '@lucide/svelte/icons/redo-2';
+	import TriangleIcon from '@lucide/svelte/icons/triangle-alert';
+	import UndoIcon from '@lucide/svelte/icons/undo-2';
+	import { tick, type Snippet } from 'svelte';
+	import { MediaQuery } from 'svelte/reactivity';
+	import { toast } from 'svelte-sonner';
+	import type { History } from '$lib/builder/history.svelte';
+	import * as looks from '$lib/builder/look';
+	import type { Layer, Look, Param, Place, Plain } from '$lib/builder/look';
+	import type { Reason } from '$lib/builder/wire';
+	import NameDialog from '$lib/components/name-dialog.svelte';
+	import PageHeader from '$lib/components/page-header.svelte';
+	import { Button } from '$lib/components/ui/button';
+	import { m } from '$lib/paraglide/messages.js';
+	import { parseFields, type Field } from '$lib/schema/fields';
+	import DraftBar from './draft-bar.svelte';
+	import LayerForm, { type Shared } from './layer-form.svelte';
+	import LayerList from './layer-list.svelte';
+	import LayerSettings from './layer-settings.svelte';
+	import { layerNames, valueAt } from './stack';
+	import type { DraftState, NodeType } from './types';
+
+	type Part = Place['part'];
+	interface Props extends Shared {
+		/** What is edited. The caller keeps it, and sends it to LedFx when it changes. */
+		history: History<Look>;
+		types: readonly NodeType[];
+		mixing: NodeType;
+		masks: readonly NodeType[];
+		/** Why LedFx refused the last change. */
+		problems?: readonly Reason[];
+		preview: Snippet;
+		draft: Omit<DraftState, 'isDark'>;
+		onotherlight?: () => void;
+		onputback: () => void;
+		onreturn: () => void;
+		/** Whether there is anything that isn't saved. */
+		isChanged: boolean;
+		canSave: boolean;
+		onsave: () => void;
+		/** As a new effect. */
+		onsaveas: () => void;
+		back: { to: string; label: string };
+	}
+	let {
+		history,
+		types,
+		mixing,
+		masks,
+		problems = [],
+		preview,
+		draft,
+		onotherlight,
+		onputback,
+		onreturn,
+		isChanged,
+		canSave,
+		onsave,
+		onsaveas,
+		back,
+		...shared
+	}: Props = $props();
+
+	const look = $derived(history.value);
+	const names = $derived(layerNames(look.layers, types));
+	const typeOf = (layer: Layer) => types.find(({ id }) => id === layer.type);
+
+	const narrow = new MediaQuery('width < 48rem');
+	let layersWanted = $state(false);
+	let chosen = $state<string>();
+	/** On a phone: the chosen layer's settings are in the list's place. */
+	let opened = $state(false);
+
+	/**
+	 * The settings that the look's dials open, each once: both ends of a follow are one control.
+	 * Without any, the layers show at once.
+	 */
+	const shown = $derived.by(() => {
+		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- gone when this is worked out
+		const seen = new Set<string>();
+		return look.dials.flatMap((dial) => {
+			const id = `${dial.node}.${dial.param}`;
+			const place = looks.placeOfDial(look, dial);
+			const layer = look.layers.find(({ key }) => key === place?.key);
+			if (seen.has(id) || !place || !layer) return [];
+			seen.add(id);
+			const schema = {
+				params: typeOf(layer)?.schema,
+				mask: masks.find(({ id }) => id === layer.mask?.type)?.schema,
+				layer: mixing.schema
+			}[place.part];
+			const field = schema ? parseFields(schema).find(({ key }) => key === dial.param) : undefined;
+			if (!field) return [];
+			const label = dial.label ?? field.label;
+			return [
+				{ id, layer, part: place.part, field: { ...field, label, advanced: false } as Field }
+			];
+		});
+	});
+	const showsLayers = $derived(layersWanted || shown.length === 0);
+	const selected = $derived(look.layers.find(({ key }) => key === chosen) ?? look.layers[0]);
+	const settingsInPlace = $derived(narrow.current && opened && !!selected);
+
+	/** Each reason at its layer, also those that name a dial. */
+	const placed = $derived(
+		problems.map((problem) => {
+			const dial = look.dials.find(({ id }) => id === problem.dial);
+			const place = problem.place ?? (dial && looks.placeOfDial(look, dial));
+			return { ...problem, place };
+		})
+	);
+	const refused = $derived(new Set(placed.flatMap(({ place }) => place?.key ?? [])));
+	const first = $derived(placed.find(({ place }) => place)?.place);
+	const shownDraft = $derived({
+		...draft,
+		isDark: look.layers.every(({ hidden }) => hidden)
+	});
+
+	const isPlain = (value: unknown) => typeof value !== 'object' || value === null;
+
+	/**
+	 * Dragging a slider is one step: changes of one number, or of one end of a follow, join until the
+	 * pointer is let go or the focus moves.
+	 */
+	function groupOf(id: string, was: Param | undefined, next: Param): string | undefined {
+		if (typeof next === 'number') return id;
+		if (was === undefined || !looks.isFollow(was) || !looks.isFollow(next)) return undefined;
+		const changed = (['follow', 'from', 'to', 'riseMs', 'fallMs'] as const).filter(
+			(each) => was[each] !== next[each]
+		);
+		return `${id}.${changed.join()}`;
+	}
+
+	/** The look with one setting of a layer at a new value. */
+	function written(layer: Layer, part: Part, field: Field, value: Param): Look {
+		const place = { key: layer.key, part, name: field.key } as Place;
+		if (isPlain(value)) return looks.setPlain(look, place, value as Plain);
+		const was = valueAt(layer, part, field.key);
+		// What was left out is at the schema's default: that is what to go back to.
+		const from =
+			was === undefined && field.default !== undefined
+				? looks.setParam(look, place, field.default as Param)
+				: look;
+		if (looks.isFormula(value)) return looks.setFormula(from, place, value.formula);
+		if (looks.isFollow(value) && (was === undefined || !looks.isFollow(was))) {
+			return looks.follow(from, place, value.follow, value.from, value.to);
+		}
+		return looks.setParam(from, place, value);
+	}
+
+	function set(layer: Layer, part: Part, field: Field, value: Param) {
+		const id = `${layer.key}.${part}.${field.key}`;
+		history.change(written(layer, part, field, value), {
+			what: m.editor_layout_change_setting({ setting: field.label, layer: names.get(layer.key)! }),
+			group: groupOf(id, valueAt(layer, part, field.key), value)
+		});
+	}
+
+	function stop(layer: Layer, part: Part, field: Field) {
+		const place = { key: layer.key, part, name: field.key } as Place;
+		const was = valueAt(layer, part, field.key);
+		// A formula that came with no value before it goes back to the schema's default.
+		const bare = was !== undefined && looks.isFormula(was) && was.value === undefined;
+		const next = bare
+			? looks.unsetParam(look, place)
+			: looks.unfollow(look, place, field.kind === 'slider' ? field.step : undefined);
+		commit(next, m.editor_layout_change_stop({ name: names.get(layer.key)! }));
+	}
+
+	const commit = (next: Look, what: string) => history.change(next, { what });
+
+	async function focus(selector: string) {
+		await tick();
+		root?.querySelector<HTMLElement>(selector)?.focus();
+	}
+	function select(key: string) {
+		chosen = key;
+		opened = true;
+		if (narrow.current) void focus('[data-layer-title]');
+	}
+	function closeSettings() {
+		opened = false;
+		void focus(`[data-key="${CSS.escape(selected!.key)}"] [data-part="name"]`);
+	}
+	function add(type: string) {
+		const layer = looks.newLayer(type);
+		const name = types.find(({ id }) => id === type)?.name;
+		const what = name ? m.editor_layout_change_add({ name }) : m.editor_layout_change_add_unnamed();
+		commit(looks.add(look, layer), what);
+		select(layer.key);
+	}
+	function remove(key: string, name: string) {
+		const before = look;
+		commit(looks.remove(look, key), m.editor_layout_change_remove({ name }));
+		toast(m.editor_layout_removed({ name }), {
+			action: {
+				label: m.action_undo(),
+				// Also after other changes: the layer goes back where it was, and they stay.
+				onClick: () =>
+					commit(
+						looks.restore(history.value, before, key),
+						m.editor_layout_change_restore({ name })
+					)
+			}
+		});
+	}
+
+	/** The layer that is being given a name. */
+	let renaming = $state<{ key: string; name: string }>();
+	let naming = $state(false);
+	function rename(key: string) {
+		renaming = { key, name: names.get(key) ?? m.stack_layer() };
+		naming = true;
+	}
+	const typeName = (key: string) => {
+		const layer = look.layers.find((each) => each.key === key);
+		return (layer && typeOf(layer)?.name) ?? m.stack_layer();
+	};
+
+	let said = $state('');
+	function undo() {
+		const what = history.undoes;
+		history.undo();
+		if (what) said = m.editor_layout_undone({ what });
+	}
+	function redo() {
+		const what = history.redoes;
+		history.redo();
+		if (what) said = m.editor_layout_done_again({ what });
+	}
+	function keys(event: KeyboardEvent) {
+		if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
+		const key = event.key.toLowerCase();
+		if (key !== 'z' && key !== 'y') return;
+		// A field that is typed in has an undo of its own.
+		const target = event.target as HTMLElement;
+		if (target.matches('textarea, [contenteditable], input:not([type="radio"])')) return;
+		event.preventDefault();
+		if (key === 'y' || event.shiftKey) redo();
+		else undo();
+	}
+
+	const undoes = $derived(history.undoes && m.editor_layout_undo_what({ what: history.undoes }));
+	const redoes = $derived(history.redoes && m.editor_layout_redo_what({ what: history.redoes }));
+
+	let root = $state<HTMLElement>();
+	/** How much the part that stays on top covers, so that nothing with the focus hides under it. */
+	let covered = $state(0);
+	$effect(() => {
+		document.documentElement.style.scrollPaddingTop = `${covered}px`;
+		return () => void (document.documentElement.style.scrollPaddingTop = '');
+	});
+</script>
+
+<svelte:window onkeydown={keys} onpointerup={() => history.settle()} />
+
+<div bind:this={root} onfocusout={() => history.settle()}>
+	<PageHeader
+		{back}
+		title={look.name}
+		summary={isChanged ? m.editor_layout_not_saved() : m.shared_saved()}
+	>
+		<Button
+			variant="ghost"
+			class="size-10 md:h-9 md:w-auto"
+			aria-label={undoes ?? m.action_undo()}
+			title={undoes ?? m.editor_layout_nothing_to_undo()}
+			disabled={!history.canUndo}
+			onclick={undo}
+		>
+			<UndoIcon /><span class="hidden md:inline">{m.action_undo()}</span>
+		</Button>
+		<Button
+			variant="ghost"
+			class="size-10 md:h-9 md:w-auto"
+			aria-label={redoes ?? m.editor_layout_redo()}
+			title={redoes ?? m.editor_layout_nothing_to_redo()}
+			disabled={!history.canRedo}
+			onclick={redo}
+		>
+			<RedoIcon /><span class="hidden md:inline">{m.editor_layout_redo()}</span>
+		</Button>
+		<Button variant="outline" class="h-10 md:h-9" disabled={!canSave} onclick={onsaveas}>
+			{m.editor_layout_save_as()}
+		</Button>
+		<Button class="h-10 md:h-9" disabled={!canSave || !isChanged} onclick={onsave}>
+			{m.action_save()}
+		</Button>
+	</PageHeader>
+	<p role="status" class="sr-only">{said}</p>
+
+	<div
+		bind:clientHeight={covered}
+		data-on-top
+		class="sticky top-0 z-10 -mx-4 grid gap-2 border-b bg-background px-4 pt-1 pb-3 md:mx-0 md:px-0"
+	>
+		{@render preview()}
+		<DraftBar draft={shownDraft} {onotherlight} {onputback} {onreturn} />
+		{#if first}
+			<Button
+				variant="ghost"
+				class="h-10 justify-start text-destructive md:h-8"
+				onclick={() => {
+					layersWanted = true;
+					select(first.key);
+				}}
+			>
+				<TriangleIcon />
+				{m.editor_layout_problems({ count: problems.length })}
+			</Button>
+		{/if}
+	</div>
+	{#each placed.filter(({ place }) => !place) as problem, i (i)}
+		<p role="alert" class="pt-3 text-sm font-medium text-destructive">{problem.message}</p>
+	{/each}
+
+	{#if !showsLayers}
+		<div class="mt-4 grid max-w-xl gap-4">
+			<div class="grid gap-4 panel p-4">
+				{#each shown as { id, layer, part, field } (id)}
+					{const value = $derived(valueAt(layer, part, field.key))}
+					<LayerForm
+						{...shared}
+						fields={[field]}
+						values={value === undefined ? {} : { [field.key]: value }}
+						errors={Object.fromEntries(
+							placed.flatMap(({ message, place }) =>
+								place?.key === layer.key && place.part === part && place.name === field.key
+									? [[field.key, { message }]]
+									: []
+							)
+						)}
+						formulas={false}
+						onchange={(_, next) => set(layer, part, field, next)}
+						onstop={() => stop(layer, part, field)}
+					/>
+				{/each}
+			</div>
+			<Button
+				variant="outline"
+				class="h-10 justify-self-start"
+				onclick={() => (layersWanted = true)}
+			>
+				<LayersIcon />{m.editor_layout_show_layers()}
+			</Button>
+		</div>
+	{:else}
+		<div class="mt-4 grid items-start gap-4 md:grid-cols-[18rem_minmax(0,1fr)]">
+			{#if !settingsInPlace}
+				<div class="grid gap-3">
+					<LayerList
+						layers={look.layers}
+						{types}
+						selected={narrow.current ? undefined : selected?.key}
+						{refused}
+						onselect={select}
+						onadd={add}
+						onhide={(key, hidden) =>
+							commit(
+								looks.setHidden(look, key, hidden),
+								(hidden ? m.editor_layout_change_hide : m.editor_layout_change_show)({
+									name: names.get(key)!
+								})
+							)}
+						onmove={(key, by) =>
+							commit(
+								looks.move(look, key, by),
+								m.editor_layout_change_move({ name: names.get(key)! })
+							)}
+						onduplicate={(key) =>
+							commit(
+								looks.duplicate(look, key),
+								m.editor_layout_change_duplicate({ name: names.get(key)! })
+							)}
+						onremove={remove}
+						onrename={rename}
+					/>
+					{#if shown.length > 0}
+						<Button
+							variant="ghost"
+							class="h-10 justify-self-start text-muted-foreground"
+							onclick={() => (layersWanted = false)}
+						>
+							{m.editor_layout_fewer()}
+						</Button>
+					{/if}
+				</div>
+			{/if}
+			{#if selected && (!narrow.current || settingsInPlace)}
+				<section
+					class="grid gap-4 panel p-4"
+					aria-label={m.editor_layout_settings({ name: names.get(selected.key)! })}
+				>
+					<div class="flex items-center gap-2">
+						{#if narrow.current}
+							<Button variant="ghost" class="-ml-2 h-10" onclick={closeSettings}>
+								<ChevronLeftIcon />{m.editor_layout_layers()}
+							</Button>
+						{/if}
+						<h2 data-layer-title tabindex="-1" class="truncate font-semibold">
+							{names.get(selected.key)}
+						</h2>
+					</div>
+					{#key selected.key}
+						<LayerSettings
+							{...shared}
+							layer={selected}
+							type={typeOf(selected)}
+							{mixing}
+							{masks}
+							problems={placed.filter(({ place }) => place?.key === selected.key)}
+							compact={narrow.current}
+							onset={(part, field, value) => set(selected, part, field, value)}
+							onstop={(part, field) => stop(selected, part, field)}
+							onmask={(type) =>
+								commit(
+									looks.setMask(look, selected.key, type ? looks.newMask(type) : undefined),
+									m.editor_layout_change_mask({ name: names.get(selected.key)! })
+								)}
+							oninvert={(invert) =>
+								commit(
+									looks.setInvertMask(look, selected.key, invert),
+									m.editor_layout_change_invert({ name: names.get(selected.key)! })
+								)}
+						/>
+					{/key}
+				</section>
+			{/if}
+		</div>
+	{/if}
+</div>
+
+{#if renaming}
+	<NameDialog
+		bind:open={naming}
+		title={m.editor_layout_rename_title({ name: renaming.name })}
+		description={m.editor_layout_rename_about({ type: typeName(renaming.key) })}
+		initial={look.layers.find((layer) => layer.key === renaming?.key)?.name ?? ''}
+		optional
+		maxlength={64}
+		action={m.action_rename()}
+		save={async (next) =>
+			commit(
+				looks.renameLayer(look, renaming!.key, next),
+				m.editor_layout_change_rename({ name: renaming!.name })
+			)}
+		onclosed={() => {
+			const { key } = renaming!;
+			renaming = undefined;
+			void focus(`[data-key="${CSS.escape(key)}"] [data-part="menu"]`);
+		}}
+	/>
+{/if}

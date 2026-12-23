@@ -68,7 +68,7 @@ export class Live {
 		});
 		this.#notices = new Notices(this.#socket, {
 			resources: [
-				...new Set<Resource>([...Object.values(TOPIC_OF).flat(), 'job', 'schema', 'asset'])
+				...new Set<Resource>([...Object.values(TOPIC_OF).flat(), 'job', 'schema', 'asset', 'effect_draft'])
 			],
 			onReady: () => {
 				onStatus('ready');
@@ -94,6 +94,13 @@ export class Live {
 				if (id === null) listener(null);
 				else if (kind === 'effect' && type) listener(type);
 			}
+		});
+	}
+
+	/** An effect that is being made: how it is drawn, on which light, or that it has ended. */
+	onDraftChanged(id: string, listener: () => void): () => void {
+		return this.#notices.on(['effect_draft'], (notices) => {
+			if (notices.some((notice) => notice.id === null || notice.id === id)) listener();
 		});
 	}
 

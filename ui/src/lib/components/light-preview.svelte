@@ -11,7 +11,13 @@
 	import { useLedFx } from '$lib/state/ledfx.svelte';
 	import { preferences } from '$lib/state/preferences.svelte';
 
-	let { light, large = false }: { light: Virtual; large?: boolean } = $props();
+	interface Props {
+		light: Virtual;
+		large?: boolean;
+		/** Large, and as low as a strip of buttons: something else needs the height. */
+		low?: boolean;
+	}
+	let { light, low = false, large = low }: Props = $props();
 	const ledfx = useLedFx();
 
 	/** Below this size, separate LEDs would blur into a pattern of their own. */
@@ -29,8 +35,10 @@
 	// Known before the first frame, so that nothing moves when it comes.
 	const isMatrix = $derived((size?.rows ?? light.config.rows ?? 1) > 1);
 	const ledPx = $derived(size ? ledsWidth / size.columns : 0);
+	/** What somebody tries out shows also on a light that has no effect. */
+	const isLit = $derived(light.active || !!light.draft);
 	const note = $derived.by(() => {
-		if (!light.active) return m.shared_off();
+		if (!isLit) return m.shared_off();
 		if (size) return '';
 		if (preferences.previewsPaused) return m.light_preview_paused();
 		// It sends what a light shows also while it is paused, but not of one that hasn't shown anything yet.
@@ -72,7 +80,7 @@
 
 	const id = $derived(light.id);
 	const watching = $derived(
-		light.active && inView && pageVisible === 'visible' && !preferences.previewsPaused
+		isLit && inView && pageVisible === 'visible' && !preferences.previewsPaused
 	);
 	$effect(() => {
 		if (!watching || !maxPixels) return;
@@ -105,16 +113,14 @@
 	class={[
 		'relative grid place-items-center overflow-hidden bg-stage',
 		!large && 'h-28 p-4',
-		large && 'rounded-xl p-5 sm:p-8',
-		large && (isMatrix ? 'h-44 sm:h-64 lg:h-80' : 'h-28 sm:h-36 lg:h-40')
+		large && 'rounded-xl',
+		low && 'h-20 p-3 md:h-32 md:p-5',
+		large && !low && 'p-5 sm:p-8',
+		large && !low && (isMatrix ? 'h-44 sm:h-64 lg:h-80' : 'h-28 sm:h-36 lg:h-40')
 	]}
 >
 	<div
-		class={[
-			'relative',
-			isMatrix ? 'h-full max-w-full' : 'w-full',
-			!(light.active && size) && 'invisible'
-		]}
+		class={['relative', isMatrix ? 'h-full max-w-full' : 'w-full', !(isLit && size) && 'invisible']}
 		style:aspect-ratio={isMatrix && size ? `${size.columns} / ${size.rows}` : undefined}
 		style:height={isMatrix ? undefined : `${Math.min(Math.max(ledPx, 10), large ? 28 : 14)}px`}
 	>

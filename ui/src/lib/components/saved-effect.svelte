@@ -1,6 +1,7 @@
 <!-- One of the effects that the person saved, with what can be done with it. -->
 <script lang="ts">
 	import CopyIcon from '@lucide/svelte/icons/copy';
+	import LayersIcon from '@lucide/svelte/icons/layers';
 	import PencilIcon from '@lucide/svelte/icons/pencil';
 	import PlayIcon from '@lucide/svelte/icons/play';
 	import Trash2Icon from '@lucide/svelte/icons/trash-2';
@@ -21,8 +22,10 @@
 		/** The names that effects have, built-in ones too. */
 		taken: string[];
 		onrun: () => void;
+		/** Opens what it is made of. */
+		onchange: () => void;
 	}
-	let { effect, taken, onrun }: Props = $props();
+	let { effect, taken, onrun, onchange }: Props = $props();
 	const ledfx = useLedFx();
 
 	let dialog = $state<'rename' | 'duplicate' | 'remove'>();
@@ -53,7 +56,7 @@
 			{/each}
 		{/if}
 	</div>
-	<div class="flex items-center gap-1">
+	<div class="flex flex-wrap items-center gap-1">
 		{#if effect.available}
 			<Button
 				variant="outline"
@@ -62,6 +65,14 @@
 				onclick={onrun}
 			>
 				<PlayIcon />{m.own_effects_run()}
+			</Button>
+			<Button
+				variant="outline"
+				class="h-10 md:h-8"
+				aria-label={m.own_effects_change_name({ name: effect.name })}
+				onclick={onchange}
+			>
+				<LayersIcon />{m.action_change()}
 			</Button>
 		{/if}
 		<IconButton
@@ -92,7 +103,7 @@
 	title={m.own_effects_rename_title()}
 	initial={effect.name}
 	taken={taken.filter((name) => name !== effect.name)}
-	save={(name) => ledfx.api.renameSavedEffect(effect, name)}
+	save={(name) => ledfx.api.changeSavedEffect(effect, { name })}
 />
 <NameDialog
 	bind:open={() => dialog === 'duplicate', (open) => show('duplicate', open)}
