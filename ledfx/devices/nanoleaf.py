@@ -710,8 +710,7 @@ class NanoleafDevice(NetworkedDevice[NanoleafOutput]):
             and announced_name
             and announced_name != self.hardware_id
         ):
-            self.hardware_id = announced_name
-            self._context.save_hardware_id(self.id, announced_name)
+            self.store_hardware_id(announced_name)
 
         if "panelLayout" in nanoleaf_config:
             _LOGGER.info("parsing panel layout...")

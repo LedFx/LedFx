@@ -881,6 +881,7 @@ async def test_other_kinds_say_what_a_form_needs(v2_client: Client) -> None:
         "nanoleaf",
         "openrgb",
         "wled",
+        "zengee",
     }
     assert "SDK server" in str(devices["openrgb"]["has_to_be_on"])
     integrations = await _get(v2_client, f"{SCHEMAS}/integration")

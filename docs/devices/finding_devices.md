@@ -17,14 +17,19 @@ minute. It adds nothing by itself: it only lists what it found.
 | OpenRGB | LedFx asks for it | Start the SDK server in OpenRGB, on the computer that runs LedFx | Choose from its devices |
 | Philips Hue | It announces itself |  | Pair with it: its button has to be pressed |
 | WLED | It announces itself |  | Add it |
+| Zengge / MagicHome | LedFx asks for it |  | Add it |
 
-LedFx can't find these by itself, so add them by hand: Adalight, Art-Net, DDP, Dummy, E1.31 (sACN), Govee, Open Pixel Control, OSC, Raspberry Pi (WS281x), Raspberry Pi SPI (WS281x), Twinkly Squares, UDP Realtime, Zengge / MagicHome.
+LedFx can't find these by itself, so add them by hand: Adalight, Art-Net, DDP, Dummy, E1.31 (sACN), Govee, Open Pixel Control, OSC, Raspberry Pi (WS281x), Raspberry Pi SPI (WS281x), Twinkly Squares, UDP Realtime.
 
 <!-- found: end -->
 
-Finding Hue bridges and Nanoleaf controllers is new in LedFx 3.0.0, and nobody has
-tried it with real ones yet, only with programs that announce themselves as those
-do. Please tell us if yours isn't found.
+Finding Hue bridges, Nanoleaf controllers and Zengge / MagicHome lights is new in
+LedFx 3.0.0, and nobody has tried it with real ones yet, only with programs that
+answer as those do. Please tell us if yours isn't found.
+
+Some smart plugs have the same Wi-Fi module as MagicHome lights and give the same
+answer, so LedFx may list one as a light. Don't add it: LedFx would switch it on and
+off. MagicHome lights that use only Bluetooth can't be found.
 
 ## When it isn't found
 

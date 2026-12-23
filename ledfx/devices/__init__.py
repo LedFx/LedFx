@@ -457,6 +457,11 @@ class Device(BaseRegistry, Generic[OutputT]):
         if self.id:
             self._context.save_device_config(self.id, self._config)
 
+    def store_hardware_id(self, hardware_id: str) -> None:
+        """Remember which one it is (DeviceEntry.hardware_id), also over a restart."""
+        self.hardware_id = hardware_id
+        self._context.save_hardware_id(self.id, hardware_id)
+
     def _apply_new_config(self) -> None:
         """Bring the output and the pixel buffer up to the config just
         stored. The caller holds device_lock."""
