@@ -5,7 +5,8 @@ Everything stays on loopback: the network that LedFx finds is 127.0.0.1's."""
 import asyncio
 import copy
 import errno
-from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
+from collections.abc import AsyncIterator, Awaitable, Callable, Coroutine, Iterator
+from contextlib import asynccontextmanager
 from ipaddress import IPv4Address, IPv4Interface
 from itertools import groupby
 from unittest.mock import MagicMock
@@ -155,9 +156,28 @@ def running(core: MagicMock) -> WledAudioSync:
 
 
 async def until(is_so: Callable[[], bool]) -> None:
-    async with asyncio.timeout(5):
+    async with asyncio.timeout(15):
         while not is_so():
             await asyncio.sleep(0.01)
+
+
+async def until_it_rests(
+    monkeypatch: pytest.MonkeyPatch, *events: asyncio.Event
+) -> None:
+    """From now on it looks (_look_now) and asks (_ask_now) again only when something
+    wakes it, and it is in the middle of neither."""
+    waiting: list[asyncio.Event] = []
+    really_wait = wled_audio_sync._wait_for
+
+    async def wait_long(event: asyncio.Event, seconds: float) -> None:
+        waiting.append(event)
+        await really_wait(event, 60)
+        waiting.remove(event)
+
+    monkeypatch.setattr(wled_audio_sync, "_wait_for", wait_long)
+    await until(
+        lambda: all(event in waiting and not event.is_set() for event in events)
+    )
 
 
 def states_told(core: MagicMock) -> list[WledState]:
@@ -206,11 +226,21 @@ async def silence(core: MagicMock, seconds: float) -> None:
     await hear(core, 0.0, seconds)
 
 
+@asynccontextmanager
+async def meanwhile(sound: Coroutine[None, None, None]) -> AsyncIterator[None]:
+    """It must last longer than the test needs on a slow machine, and ends with it."""
+    playing = asyncio.create_task(sound)
+    try:
+        yield
+        assert not playing.done()
+    finally:
+        playing.cancel()
+        await asyncio.wait([playing])
+
+
 async def says_no_more(wled: WledReceiver) -> None:
-    """LedFx tells the WLED of the silence, and sends nothing after that."""
-    await until(lambda: wled.heard != [] and wled.heard[-1].is_silence())
-    await asyncio.sleep(0.2)  # it tells it more than once
-    assert wled.heard[-1].is_silence()
+    """LedFx tells the WLED three times of the silence, and sends nothing after that."""
+    await until(lambda: [heard.is_silence() for heard in wled.heard[-3:]] == [True] * 3)
     wled.forget()
     await asyncio.sleep(0.2)
     assert wled.heard == []
@@ -305,9 +335,8 @@ async def test_a_silence_is_told_and_then_nothing_until_there_is_sound(
     await switch_on(core)
     await music(core)
 
-    silent = asyncio.create_task(silence(core, 1))
-    await says_no_more(wled)
-    await silent
+    async with meanwhile(silence(core, 60)):
+        await says_no_more(wled)
     assert wled.heard == []
 
     await music(core)
@@ -330,9 +359,8 @@ async def test_a_paused_ledfx_tells_the_silence_and_then_nothing(
 
     core.virtuals.paused = True
     core.events.fire_event(GlobalPauseEvent(True))
-    playing = asyncio.create_task(music(core, 1))
-    await says_no_more(wled)
-    await playing
+    async with meanwhile(music(core, 60)):
+        await says_no_more(wled)
     assert wled.heard == []
 
     core.virtuals.paused = False
@@ -347,21 +375,21 @@ async def test_a_pause_in_the_middle_of_a_song_is_silence_at_once(
     await switch_on(core)
     # The end of the sound itself would only be noticed much later.
     monkeypatch.setattr("ledfx.sound_watch.SOUND_HOLDS_SECONDS", 60)
-    playing = asyncio.create_task(music(core, 1))
-    await until(lambda: hears_music(wled))
+    async with meanwhile(music(core, 60)):
+        await until(lambda: hears_music(wled))
 
-    core.virtuals.paused = True
-    core.events.fire_event(GlobalPauseEvent(True))
-    await says_no_more(wled)
-    assert not playing.done()
-    await playing
+        core.virtuals.paused = True
+        core.events.fire_event(GlobalPauseEvent(True))
+        await says_no_more(wled)
 
 
 async def test_the_silence_is_told_three_times(
-    core: MagicMock, wled: WledReceiver
+    core: MagicMock, wled: WledReceiver, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Wi-Fi loses packets, and a WLED would go on with the last sound."""
     await switch_on(core)
+    # The sound does not end by itself before.
+    monkeypatch.setattr("ledfx.sound_watch.SOUND_HOLDS_SECONDS", 60)
     await music(core)
     wled.forget()
     await core.integrations.set_active("sound", False)
@@ -599,12 +627,11 @@ async def test_one_that_gets_no_sound_may_need_a_restart(
     await switch_on(core, send_to="chosen", device_ids=["shelf"])
     await until_state(core, "ready")
 
-    playing = asyncio.create_task(music(core, 1))
-    told = await until_state(core, "not_hearing")
-    assert "restart" in told.reason
-    shelf.gets_sound = True
-    await until_state(core, "ready")
-    await playing
+    async with meanwhile(music(core, 60)):
+        told = await until_state(core, "not_hearing")
+        assert "restart" in told.reason
+        shelf.gets_sound = True
+        await until_state(core, "ready")
 
 
 async def test_it_says_when_ledfx_itself_lights_the_wled(
@@ -639,8 +666,7 @@ async def test_one_answer_can_get_lost(
     shelf.set_audio(enabled=True, mode=2, port=port)
     await switch_on(core, send_to="chosen", device_ids=["shelf"])
     await until_state(core, "ready")
-    monkeypatch.setattr(wled_audio_sync, "ASK_AGAIN_SECONDS", 60)
-    await asyncio.sleep(0.2)
+    await until_it_rests(monkeypatch, running(core)._ask_now)
 
     shelf.is_there = False
     for state in ("ready", "no_answer"):
@@ -672,12 +698,14 @@ async def test_it_says_that_a_wled_restarts_while_it_sets_it_up(
 ) -> None:
     await switch_on(core, send_to="chosen", device_ids=["shelf"])
     await until_state(core, "off")
-    shelf.seconds_away = 0.5
+    shelf.seconds_away = 3600
     states = states_told(core)
     press = asyncio.create_task(running(core).set_up_wled(DeviceIdStr("shelf")))
     told = await until_state(core, "restarting")
     assert "It can take some minutes" in told.reason
     assert told.changes == ()
+    await until(lambda: shelf.restarts == 1)
+    shelf._come_back()
     await press
     assert told_of(core).state == "ready"
     await until(
@@ -688,13 +716,15 @@ async def test_it_says_that_a_wled_restarts_while_it_sets_it_up(
 async def test_a_wled_can_come_back_at_another_address(
     core: MagicMock, shelf: StandInWled, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(wled_audio_reactive, "_SECONDS_TO_COME_BACK", 3)
+    monkeypatch.setattr(wled_audio_reactive, "_SECONDS_TO_COME_BACK", 15)
     await switch_on(core, send_to="chosen", device_ids=["shelf"])
     await until_state(core, "off")
+    shelf.seconds_away = 3600
     press = asyncio.create_task(running(core).set_up_wled(DeviceIdStr("shelf")))
     await until(lambda: shelf.restarts == 1)
     shelf.address = "127.0.0.9"
     core.devices.get("shelf")._set_config_values(ip_address="127.0.0.9")
+    shelf._come_back()
     assert len((await press).changed) == 3
     assert told_of(core).state == "ready"
 
@@ -711,8 +741,7 @@ async def test_each_integration_with_the_wled_is_told_of_its_set_up(
     await core.integrations.set_active(other.id, True)
     await until(lambda: other.chosen_wleds()[0].state == "off")
     await until_state(core, "off")
-    monkeypatch.setattr(wled_audio_sync, "ASK_AGAIN_SECONDS", 60)
-    await asyncio.sleep(0.2)
+    await until_it_rests(monkeypatch, running(core)._ask_now, other._ask_now)
     said: list[str | None] = []
 
     def listen(event: ResourceChangedEvent) -> None:
@@ -720,8 +749,7 @@ async def test_each_integration_with_the_wled_is_told_of_its_set_up(
 
     core.events.add_listener(listen, Event.RESOURCE_CHANGED)
     press = asyncio.create_task(running(core).set_up_wled(DeviceIdStr("shelf")))
-    await until(lambda: said != [])
-    assert set(said) == {"sound", other.id}
+    await until(lambda: set(said) == {"sound", other.id})
     await press
     # Without waiting for its next look.
     await until(lambda: other.chosen_wleds()[0].state == "ready")
@@ -731,7 +759,7 @@ async def test_each_integration_with_the_wled_is_told_of_its_set_up(
 async def test_a_wled_that_comes_back_after_all_is_ready_without_a_second_press(
     core: MagicMock, shelf: StandInWled, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(wled_audio_reactive, "_SECONDS_TO_COME_BACK", 0.3)
+    monkeypatch.setattr(wled_audio_reactive, "_SECONDS_TO_COME_BACK", 1)
     await switch_on(core, send_to="chosen", device_ids=["shelf"])
     await until_state(core, "off")
     shelf.seconds_away = 3600
@@ -739,6 +767,7 @@ async def test_a_wled_that_comes_back_after_all_is_ready_without_a_second_press(
         await running(core).set_up_wled(DeviceIdStr("shelf"))
     # Not what LedFx knew before the restart, with the set-up offered again.
     assert (told_of(core).state, told_of(core).changes) == ("no_answer", ())
+    await until(lambda: not shelf.is_there)
 
     with pytest.raises(NotReady, match="does not answer"):
         await running(core).set_up_wled(DeviceIdStr("shelf"))
@@ -783,8 +812,7 @@ async def test_it_does_not_look_at_a_wled_while_it_sets_it_up(
     """The WLED is gone meanwhile, and that would be told as trouble."""
     await switch_on(core, send_to="chosen", device_ids=["shelf"])
     await until_state(core, "off")
-    monkeypatch.setattr(wled_audio_sync, "ASK_AGAIN_SECONDS", 60)
-    await asyncio.sleep(0.2)
+    await until_it_rests(monkeypatch, running(core)._ask_now)
     shelf_id = DeviceIdStr("shelf")
     goes_on = asyncio.Event()
 
@@ -866,8 +894,6 @@ async def test_what_the_old_address_answers_is_not_told_of_the_new_one(
 async def test_a_new_address_counts_while_the_old_one_is_asked_for_the_first_time(
     core: MagicMock, shelf: StandInWled, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(wled_audio_sync, "ASK_AGAIN_SECONDS", 60)
-    monkeypatch.setattr(wled_audio_sync, "LOOK_AGAIN_SECONDS", 60)
     gives_up = asyncio.Event()
     asked: list[str] = []
 
@@ -881,7 +907,7 @@ async def test_a_new_address_counts_while_the_old_one_is_asked_for_the_first_tim
     await switch_on(core, send_to="chosen", device_ids=["shelf"])
     await until(lambda: asked == ["127.0.0.1"])
     await until(lambda: running(core).status == Status.CONNECTED)
-    await asyncio.sleep(0.05)
+    await until_it_rests(monkeypatch, running(core)._look_now)
     told = states_told(core)
     shelf.address = "127.0.0.9"
     core.devices.get("shelf").update_config({"ip_address": shelf.address})
@@ -903,9 +929,7 @@ async def test_an_answer_that_comes_after_the_address_has_changed_is_dropped(
         device._set_config_values(ip_address="127.0.0.9")
         return reading
 
-    monkeypatch.setattr(wled_audio_sync, "ASK_AGAIN_SECONDS", 60)
-    monkeypatch.setattr(wled_audio_sync, "LOOK_AGAIN_SECONDS", 60)
-    await asyncio.sleep(0.2)
+    await until_it_rests(monkeypatch, running(core)._look_now, running(core)._ask_now)
     monkeypatch.setattr(wled_audio_sync, "read", read_slowly)
     await running(core)._ask(DeviceIdStr("shelf"))
     assert told_of(core).state == "not_checked"
@@ -960,14 +984,11 @@ async def test_one_that_is_no_longer_chosen_is_not_left_in_the_middle_of_a_song(
     try:
         add_wled(core, "desk", "127.0.0.9")
         await switch_on(core, send_to="chosen", device_ids=["shelf", "desk"])
-        monkeypatch.setattr(wled_audio_sync, "LOOK_AGAIN_SECONDS", 60)
-        await asyncio.sleep(0.1)
-        playing = asyncio.create_task(music(core, 1))
-        await until(lambda: hears_music(receiver))
-        core.integrations.forget_device("shelf")
-        await says_no_more(receiver)
-        assert not playing.done()
-        await playing
+        await until_it_rests(monkeypatch, running(core)._look_now)
+        async with meanwhile(music(core, 60)):
+            await until(lambda: hears_music(receiver))
+            core.integrations.forget_device("shelf")
+            await says_no_more(receiver)
     finally:
         receiver.close()
 
@@ -981,9 +1002,7 @@ async def test_it_says_when_one_of_two_wleds_can_no_longer_be_reached(
     add_wled(core, "desk", "127.0.0.9")
     await switch_on(core, send_to="chosen", device_ids=["shelf", "desk"])
     await until_state(core, "ready")
-    monkeypatch.setattr(wled_audio_sync, "LOOK_AGAIN_SECONDS", 60)
-    monkeypatch.setattr(wled_audio_sync, "ASK_AGAIN_SECONDS", 60)
-    await asyncio.sleep(0.2)
+    await until_it_rests(monkeypatch, running(core)._look_now, running(core)._ask_now)
     said: list[str | None] = []
 
     def listen(event: ResourceChangedEvent) -> None:
@@ -1014,20 +1033,26 @@ async def test_each_wled_has_its_time_to_say_that_it_hears(
     core: MagicMock, port: int, shelf: StandInWled, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Not since LedFx told the first of them of the sound."""
-    monkeypatch.setattr(wled_audio_sync, "HEARS_WITHIN_SECONDS", 0.6)
+    monkeypatch.setattr(wled_audio_sync, "HEARS_WITHIN_SECONDS", 1800)
+    monkeypatch.setattr("ledfx.sound_watch.SOUND_HOLDS_SECONDS", 60)
     shelf.set_audio(enabled=True, mode=2, port=port)
     add_wled(core, "desk", "127.0.0.9")
     await switch_on(core, send_to="chosen", device_ids=["desk"])
-    playing = asyncio.create_task(music(core, 2))
-    await asyncio.sleep(0.8)
-    config = running(core).config
-    running(core)._config = config.model_copy(update={"device_ids": ["desk", "shelf"]})
-    await until_state(core, "ready")
-    await asyncio.sleep(0.2)
-    assert told_of(core).state == "ready"
-    await until_state(core, "not_hearing")
-    assert not playing.done()
-    await playing
+    sender = running(core)._sender
+    assert sender is not None
+    told_since = sender.told_sound_since
+    desk = _Destination(IPv4Address("127.0.0.9"))
+    at_the_shelf = _Destination(IPv4Address("127.0.0.1"))
+    async with meanwhile(music(core, 60)):
+        await until(lambda: desk in told_since)
+        told_since[desk] -= 3600  # an hour ago
+        chosen = {"device_ids": ["desk", "shelf"]}
+        running(core)._config = running(core).config.model_copy(update=chosen)
+        await until(lambda: at_the_shelf in told_since)
+        await running(core)._ask(DeviceIdStr("shelf"))
+        assert told_of(core).state == "ready"
+        told_since[at_the_shelf] -= 3600
+        await until_state(core, "not_hearing")
 
 
 async def test_only_a_chosen_wled_of_one_that_is_on_can_be_set_up(
@@ -1085,7 +1110,7 @@ async def test_it_says_when_another_device_sends_on_the_same_port(
     other = _Sender(port)
     other.destinations = [_Destination(WLED_SOUND_GROUP, LOOPBACK.ip)]
     try:
-        async with asyncio.timeout(5):
+        async with asyncio.timeout(15):
             while (told := trouble(core)) is None:
                 other.send_sound(SILENCE)
                 await asyncio.sleep(0.02)
@@ -1104,7 +1129,7 @@ async def test_a_few_packets_of_another_are_not_told(
     core: MagicMock, port: int, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """As from a LedFx that is being switched off."""
-    monkeypatch.setattr(wled_audio_sync, "OTHER_SENDS_AFTER_SECONDS", 2.0)
+    monkeypatch.setattr(wled_audio_sync, "OTHER_SENDS_AFTER_SECONDS", 60)
     await switch_on(core)
     other = _Sender(port)
     other.destinations = [_Destination(WLED_SOUND_GROUP, LOOPBACK.ip)]
@@ -1124,13 +1149,12 @@ async def test_another_one_in_the_same_ledfx_is_told_by_its_name(
     garden = core.integrations.add("wled_audio_sync", config)
     await core.integrations.set_active(garden.id, True)
     await switch_on(core)
-    playing = asyncio.create_task(music(core, 2))
-    await until(lambda: trouble(core) is not None)
-    told = trouble(core)
+    async with meanwhile(music(core, 60)):
+        await until(lambda: trouble(core) is not None)
+        told = trouble(core)
     assert told is not None
     assert told.code == TroubleCode.IN_USE
     assert told.reason.startswith('"Garden" sends sound to WLEDs on port')
-    await playing
 
 
 def test_its_own_packets_come_from_any_address_of_this_computer(port: int) -> None:
