@@ -477,3 +477,44 @@ async def test_a_light_names_the_next_one_that_has_its_leds_for_a_while(
     virtuals.fire_fallback(lamp)
     assert virtuals.get_or_raise(bird).active
     assert virtuals.get_or_raise(bird).off_because is None
+
+
+async def test_a_light_names_the_lasting_one_of_two_that_have_its_leds(
+    v2_ledfx: MagicMock,
+) -> None:
+    """Mirror has some for a while and comes first, Lamp has others for good."""
+    virtuals = v2_ledfx.virtuals
+    bird, mirror = VirtualIdStr(IDS.bird), VirtualIdStr(IDS.mirror)
+    lamp, shelf = VirtualIdStr("vrt_1amp000000"), VirtualIdStr("vrt_she1f00000")
+    add_virtual(v2_ledfx, lamp, "Lamp", [[IDS.strip, 20, 29, False]])
+    add_virtual(v2_ledfx, shelf, "Shelf", [[IDS.strip, 30, 39, False]])
+    virtuals.set_effect(shelf, "rainbow", None, fallback=60)
+    virtuals.set_effect(mirror, "rainbow", None, fallback=60)
+    virtuals.set_effect(lamp, "rainbow", None)
+
+    virtuals.fire_fallback(shelf)
+
+    assert virtuals.get_or_raise(bird).off_because == OffBecause(
+        IDS.bird, lamp, "same_leds"
+    )
+
+
+async def test_a_refused_way_back_keeps_the_reason_from_before(
+    v2_client: Client,
+) -> None:
+    """dj bird was off for Mirror. Lamp has only taken its LEDs since."""
+    core = core_of(v2_client)
+    lamp = "vrt_1amp000000"
+    add_virtual(core, lamp, "Lamp", [[IDS.strip, 20, 29, False]])
+    await ask(v2_client, "PUT", f"{MIRROR}/effect", RED)
+    await ask(v2_client, "PUT", f"{BIRD}/effect", {**RED, "fallback_s": 60})
+    await ask(v2_client, "PUT", f"{V}/{lamp}/effect", RED)
+    bird_for_lamp = {**BIRD_FOR_MIRROR, "by_virtual_id": lamp}
+    assert await off_because(v2_client, BIRD) == bird_for_lamp
+
+    no_leds = {"segments": NOTHING, "active": True}
+    assert (await v2_client.patch(BIRD, json=no_leds)).status == 409
+    assert await off_because(v2_client, BIRD) == bird_for_lamp
+
+    assert (await v2_client.post(f"{BIRD}/fallback")).status == 204
+    assert await off_because(v2_client, BIRD) == BIRD_FOR_MIRROR
