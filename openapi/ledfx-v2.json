@@ -1482,14 +1482,14 @@
             "additionalProperties": {
               "type": "string"
             },
-            "title": "Venues",
+            "title": "Pads",
             "type": "object"
           },
           "virtuals": {
             "additionalProperties": {
               "type": "string"
             },
-            "title": "Virtuals",
+            "title": "Lights",
             "type": "object"
           }
         },
@@ -3019,13 +3019,13 @@
           "post_amble": {
             "default": "",
             "description": "Channel bytes to insert after the RGB data",
-            "title": "Post amble",
+            "title": "Bytes after the LEDs",
             "type": "string"
           },
           "pre_amble": {
             "default": "",
             "description": "Channel bytes to insert before the RGB data",
-            "title": "Pre amble",
+            "title": "Bytes before the LEDs",
             "type": "string"
           },
           "refresh_rate": {
@@ -3136,7 +3136,7 @@
             "description": "DDP destination ID (1=default, 2-249=custom, 250=config, 251=status, 254=DMX, 255=all)",
             "maximum": 255,
             "minimum": 1,
-            "title": "Destination",
+            "title": "DDP destination ID",
             "type": "integer"
           },
           "icon_name": {
@@ -3699,7 +3699,7 @@
           "diag": {
             "default": false,
             "description": "enable timing diagnostics in logger",
-            "title": "Diag",
+            "title": "Log how long drawing takes",
             "type": "boolean"
           },
           "icon_name": {
@@ -5253,13 +5253,13 @@
           "post_amble": {
             "description": "Channel bytes to insert after the RGB data",
             "maxLength": 8192,
-            "title": "Post amble",
+            "title": "Bytes after the LEDs",
             "type": "string"
           },
           "pre_amble": {
             "description": "Channel bytes to insert before the RGB data",
             "maxLength": 8192,
-            "title": "Pre amble",
+            "title": "Bytes before the LEDs",
             "type": "string"
           },
           "refresh_rate": {
@@ -5366,7 +5366,7 @@
             "description": "DDP destination ID (1=default, 2-249=custom, 250=config, 251=status, 254=DMX, 255=all)",
             "maximum": 255,
             "minimum": 1,
-            "title": "Destination",
+            "title": "DDP destination ID",
             "type": "integer"
           },
           "icon_name": {
@@ -5930,7 +5930,7 @@
           },
           "diag": {
             "description": "enable timing diagnostics in logger",
-            "title": "Diag",
+            "title": "Log how long drawing takes",
             "type": "boolean"
           },
           "icon_name": {
@@ -7570,7 +7570,7 @@
             "type": "array"
           },
           "ask_when_adding": {
-            "description": "Settings to ask for when adding a device: they only count then. The config of a device that a search found leaves them out.",
+            "description": "Settings to ask for when adding a device: they only count then, or the device doesn't tell them. The config of a device that a search found leaves them out. One that is in the schema's required has to be filled in: POST /devices refuses a device without it.",
             "items": {
               "type": "string"
             },
@@ -8384,6 +8384,15 @@
         "title": "DraftProblem",
         "type": "object"
       },
+      "DraftSound": {
+        "description": "What a draft hears.",
+        "enum": [
+          "live",
+          "test"
+        ],
+        "title": "DraftSound",
+        "type": "string"
+      },
       "EffectConfig_bands": {
         "properties": {
           "advanced": {
@@ -8950,7 +8959,7 @@
           },
           "dump": {
             "description": "dump image",
-            "title": "Dump",
+            "title": "Show a frame on LedFx's computer",
             "type": "boolean"
           },
           "flip": {
@@ -9060,7 +9069,7 @@
           },
           "test": {
             "description": "ignore audio input",
-            "title": "Test",
+            "title": "Show a test pattern",
             "type": "boolean"
           }
         },
@@ -9406,7 +9415,7 @@
             "description": "pixels across offset of grab",
             "maximum": 1920,
             "minimum": 0,
-            "title": "Across",
+            "title": "Horizontal offset (pixels)",
             "type": "integer"
           },
           "advanced": {
@@ -9464,12 +9473,12 @@
             "description": "pixels down offset of grab",
             "maximum": 1080,
             "minimum": 0,
-            "title": "Down",
+            "title": "Vertical offset (pixels)",
             "type": "integer"
           },
           "dump": {
             "description": "dump image",
-            "title": "Dump",
+            "title": "Show a frame on LedFx's computer",
             "type": "boolean"
           },
           "flip": {
@@ -9515,7 +9524,7 @@
           },
           "test": {
             "description": "ignore audio input",
-            "title": "Test",
+            "title": "Show a test pattern",
             "type": "boolean"
           },
           "width": {
@@ -9676,7 +9685,7 @@
           },
           "dump": {
             "description": "dump image",
-            "title": "Dump",
+            "title": "Show a frame on LedFx's computer",
             "type": "boolean"
           },
           "flip": {
@@ -9788,7 +9797,7 @@
           },
           "test": {
             "description": "ignore audio input",
-            "title": "Test",
+            "title": "Show a test pattern",
             "type": "boolean"
           }
         },
@@ -9839,7 +9848,7 @@
             "description": "Chop modifier",
             "maximum": 100,
             "minimum": 1e-05,
-            "title": "Chop",
+            "title": "Chop speed",
             "type": "number"
           },
           "diag": {
@@ -9998,7 +10007,7 @@
           },
           "dump": {
             "description": "dump image",
-            "title": "Dump",
+            "title": "Show a frame on LedFx's computer",
             "type": "boolean"
           },
           "flip": {
@@ -10081,7 +10090,7 @@
             "description": "Minimum number of seconds for a code line to run from top to bottom",
             "maximum": 10.0,
             "minimum": 1,
-            "title": "Run seconds",
+            "title": "Shortest time to fall (seconds)",
             "type": "number"
           },
           "tail": {
@@ -10100,7 +10109,7 @@
           },
           "test": {
             "description": "ignore audio input",
-            "title": "Test",
+            "title": "Show a test pattern",
             "type": "boolean"
           },
           "width": {
@@ -10584,7 +10593,7 @@
           },
           "dump": {
             "description": "dump image",
-            "title": "Dump",
+            "title": "Show a frame on LedFx's computer",
             "type": "boolean"
           },
           "filtered": {
@@ -10656,7 +10665,7 @@
           },
           "max_vs_mean": {
             "description": "Use max or mean value for bar size",
-            "title": "Max vs mean",
+            "title": "Loudest value, not the average",
             "type": "boolean"
           },
           "mirror": {
@@ -10686,7 +10695,7 @@
             "description": "Size of the tracer bar that follows a filtered value",
             "maximum": 5,
             "minimum": 0,
-            "title": "Peak percent",
+            "title": "Size of the peak marks (%)",
             "type": "integer"
           },
           "power_gradient": {
@@ -10733,7 +10742,7 @@
           },
           "test": {
             "description": "ignore audio input",
-            "title": "Test",
+            "title": "Show a test pattern",
             "type": "boolean"
           }
         },
@@ -11157,7 +11166,7 @@
           },
           "dump": {
             "description": "dump image",
-            "title": "Dump",
+            "title": "Show a frame on LedFx's computer",
             "type": "boolean"
           },
           "flip": {
@@ -11221,7 +11230,7 @@
           },
           "test": {
             "description": "ignore audio input",
-            "title": "Test",
+            "title": "Show a test pattern",
             "type": "boolean"
           },
           "velocity": {
@@ -11290,7 +11299,7 @@
           },
           "dump": {
             "description": "dump image",
-            "title": "Dump",
+            "title": "Show a frame on LedFx's computer",
             "type": "boolean"
           },
           "flip": {
@@ -11322,7 +11331,7 @@
           },
           "test": {
             "description": "ignore audio input",
-            "title": "Test",
+            "title": "Show a test pattern",
             "type": "boolean"
           }
         },
@@ -11396,7 +11405,7 @@
           },
           "dump": {
             "description": "dump image",
-            "title": "Dump",
+            "title": "Show a frame on LedFx's computer",
             "type": "boolean"
           },
           "flip": {
@@ -11465,7 +11474,7 @@
           },
           "test": {
             "description": "ignore audio input",
-            "title": "Test",
+            "title": "Show a test pattern",
             "type": "boolean"
           }
         },
@@ -11532,7 +11541,7 @@
           },
           "dump": {
             "description": "dump image",
-            "title": "Dump",
+            "title": "Show a frame on LedFx's computer",
             "type": "boolean"
           },
           "flip": {
@@ -11554,7 +11563,7 @@
             "description": "How fast to play the gif",
             "maximum": 60,
             "minimum": 1,
-            "title": "GIF FPS",
+            "title": "Frames per second",
             "type": "integer"
           },
           "image_location": {
@@ -11589,7 +11598,7 @@
           },
           "test": {
             "description": "ignore audio input",
-            "title": "Test",
+            "title": "Show a test pattern",
             "type": "boolean"
           }
         },
@@ -12013,7 +12022,7 @@
           },
           "dump": {
             "description": "dump image",
-            "title": "Dump",
+            "title": "Show a frame on LedFx's computer",
             "type": "boolean"
           },
           "flip": {
@@ -12088,7 +12097,7 @@
           },
           "test": {
             "description": "ignore audio input",
-            "title": "Test",
+            "title": "Show a test pattern",
             "type": "boolean"
           }
         },
@@ -12153,19 +12162,19 @@
             "description": "Center offset in horizontal direction percent of matrix width",
             "maximum": 95,
             "minimum": -95,
-            "title": "Center horizontal",
+            "title": "Horizontal shift (%)",
             "type": "integer"
           },
           "center_vertical": {
             "description": "Center offset in vertical direction percent of matrix height",
             "maximum": 95,
             "minimum": -95,
-            "title": "Center vertical",
+            "title": "Vertical shift (%)",
             "type": "integer"
           },
           "deep_diag": {
             "description": "Diagnostic overlayed on matrix",
-            "title": "Deep diag",
+            "title": "Draw diagnostics on the light",
             "type": "boolean"
           },
           "diag": {
@@ -12175,7 +12184,7 @@
           },
           "dump": {
             "description": "dump image",
-            "title": "Dump",
+            "title": "Show a frame on LedFx's computer",
             "type": "boolean"
           },
           "fake_beat": {
@@ -12282,7 +12291,7 @@
           },
           "test": {
             "description": "ignore audio input",
-            "title": "Test",
+            "title": "Show a test pattern",
             "type": "boolean"
           }
         },
@@ -12952,7 +12961,7 @@
             "description": "Window over which to measure CPU usage",
             "maximum": 1.0,
             "minimum": 0.1,
-            "title": "CPU (seconds)",
+            "title": "Measure the CPU over (seconds)",
             "type": "number"
           },
           "diag": {
@@ -13177,7 +13186,7 @@
           },
           "dump": {
             "description": "dump image",
-            "title": "Dump",
+            "title": "Show a frame on LedFx's computer",
             "type": "boolean"
           },
           "flip": {
@@ -13279,7 +13288,7 @@
           },
           "test": {
             "description": "ignore audio input",
-            "title": "Test",
+            "title": "Show a test pattern",
             "type": "boolean"
           },
           "zoom": {
@@ -13355,7 +13364,7 @@
           },
           "deep_diag": {
             "description": "Diagnostic overlayed on matrix",
-            "title": "Deep diag",
+            "title": "Draw diagnostics on the light",
             "type": "boolean"
           },
           "diag": {
@@ -13365,7 +13374,7 @@
           },
           "dump": {
             "description": "dump image",
-            "title": "Dump",
+            "title": "Show a frame on LedFx's computer",
             "type": "boolean"
           },
           "flip": {
@@ -13437,7 +13446,7 @@
             "description": "Font size as a percentage of the display height, fonts are unpredictable!",
             "maximum": 150,
             "minimum": 10,
-            "title": "Height percent",
+            "title": "Height (%)",
             "type": "integer"
           },
           "impulse_decay": {
@@ -13466,7 +13475,7 @@
           },
           "option_1": {
             "description": "Text effect specific option switch",
-            "title": "Option 1",
+            "title": "Extra movement",
             "type": "boolean"
           },
           "option_2": {
@@ -13504,12 +13513,12 @@
             "description": "general speed slider for text effects",
             "maximum": 3,
             "minimum": 0.0,
-            "title": "Speed option 1",
+            "title": "Scroll speed",
             "type": "number"
           },
           "test": {
             "description": "ignore audio input",
-            "title": "Test",
+            "title": "Show a test pattern",
             "type": "boolean"
           },
           "text": {
@@ -13546,7 +13555,7 @@
             "description": "general value slider for text effects",
             "maximum": 1.0,
             "minimum": 0.0,
-            "title": "Value option 1",
+            "title": "Time per word",
             "type": "number"
           },
           "value_source": {
@@ -13844,7 +13853,7 @@
           },
           "dump": {
             "description": "dump image",
-            "title": "Dump",
+            "title": "Show a frame on LedFx's computer",
             "type": "boolean"
           },
           "flip": {
@@ -13937,7 +13946,7 @@
           },
           "test": {
             "description": "ignore audio input",
-            "title": "Test",
+            "title": "Show a test pattern",
             "type": "boolean"
           },
           "twist": {
@@ -14006,7 +14015,7 @@
           },
           "dump": {
             "description": "dump image",
-            "title": "Dump",
+            "title": "Show a frame on LedFx's computer",
             "type": "boolean"
           },
           "flip": {
@@ -14120,7 +14129,7 @@
           },
           "test": {
             "description": "ignore audio input",
-            "title": "Test",
+            "title": "Show a test pattern",
             "type": "boolean"
           }
         },
@@ -14296,7 +14305,7 @@
           },
           "dump": {
             "description": "dump image",
-            "title": "Dump",
+            "title": "Show a frame on LedFx's computer",
             "type": "boolean"
           },
           "edges": {
@@ -14380,7 +14389,7 @@
           },
           "test": {
             "description": "ignore audio input",
-            "title": "Test",
+            "title": "Show a test pattern",
             "type": "boolean"
           },
           "twist": {
@@ -15733,7 +15742,7 @@
           },
           "dump": {
             "description": "dump image",
-            "title": "Dump",
+            "title": "Show a frame on LedFx's computer",
             "type": "boolean"
           },
           "flip": {
@@ -15828,7 +15837,7 @@
           },
           "test": {
             "description": "ignore audio input",
-            "title": "Test",
+            "title": "Show a test pattern",
             "type": "boolean"
           },
           "zoom": {
@@ -15904,7 +15913,7 @@
           },
           "dump": {
             "description": "dump image",
-            "title": "Dump",
+            "title": "Show a frame on LedFx's computer",
             "type": "boolean"
           },
           "flip": {
@@ -15997,7 +16006,7 @@
           },
           "test": {
             "description": "ignore audio input",
-            "title": "Test",
+            "title": "Show a test pattern",
             "type": "boolean"
           }
         },
@@ -16404,7 +16413,7 @@
           },
           "deep_diag": {
             "description": "Diagnostic overlayed on matrix",
-            "title": "Deep diag",
+            "title": "Draw diagnostics on the light",
             "type": "boolean"
           },
           "diag": {
@@ -16414,7 +16423,7 @@
           },
           "dump": {
             "description": "dump image",
-            "title": "Dump",
+            "title": "Show a frame on LedFx's computer",
             "type": "boolean"
           },
           "flip": {
@@ -16486,7 +16495,7 @@
             "description": "Font size as a percentage of the display height, fonts are unpredictable!",
             "maximum": 150,
             "minimum": 10,
-            "title": "Height percent",
+            "title": "Height (%)",
             "type": "integer"
           },
           "impulse_decay": {
@@ -16510,7 +16519,7 @@
           },
           "option_1": {
             "description": "Text effect specific option switch",
-            "title": "Option 1",
+            "title": "Extra movement",
             "type": "boolean"
           },
           "option_2": {
@@ -16548,12 +16557,12 @@
             "description": "general speed slider for text effects",
             "maximum": 3,
             "minimum": 0.0,
-            "title": "Speed option 1",
+            "title": "Scroll speed",
             "type": "number"
           },
           "test": {
             "description": "ignore audio input",
-            "title": "Test",
+            "title": "Show a test pattern",
             "type": "boolean"
           },
           "text": {
@@ -16590,7 +16599,7 @@
             "description": "general value slider for text effects",
             "maximum": 1.0,
             "minimum": 0.0,
-            "title": "Value option 1",
+            "title": "Time per word",
             "type": "number"
           }
         },
@@ -16840,7 +16849,7 @@
             "description": "% size of peak indicator that follows the filtered volume",
             "maximum": 5,
             "minimum": 0,
-            "title": "Peak percent",
+            "title": "Size of the peak marks (%)",
             "type": "integer"
           }
         },
@@ -17057,12 +17066,12 @@
             "description": "Seconds for the waterfall to drop from the top to bottom of the matrix",
             "maximum": 10.0,
             "minimum": 0.1,
-            "title": "Drop (seconds)",
+            "title": "Time to fall (seconds)",
             "type": "number"
           },
           "dump": {
             "description": "dump image",
-            "title": "Dump",
+            "title": "Show a frame on LedFx's computer",
             "type": "boolean"
           },
           "fade_out": {
@@ -17124,7 +17133,7 @@
           },
           "max_vs_mean": {
             "description": "Use max or mean value for bar size",
-            "title": "Max vs mean",
+            "title": "Loudest value, not the average",
             "type": "boolean"
           },
           "mirror": {
@@ -17141,7 +17150,7 @@
           },
           "test": {
             "description": "ignore audio input",
-            "title": "Test",
+            "title": "Show a test pattern",
             "type": "boolean"
           }
         },
@@ -17599,6 +17608,10 @@
             "description": "How it is drawn to stay within the time that its light has for a frame: at half the width and height, and then only every second frame too",
             "title": "Slowed"
           },
+          "sound": {
+            "$ref": "#/components/schemas/DraftSound",
+            "description": "live: the sound that every effect hears. test: a made-up beat of 120 a minute, which only this draft hears"
+          },
           "virtual_id": {
             "anyOf": [
               {
@@ -17624,7 +17637,8 @@
           "slowed",
           "virtual_id",
           "light_lost",
-          "duration_s"
+          "duration_s",
+          "sound"
         ],
         "title": "EffectDraft",
         "type": "object"
@@ -17669,6 +17683,16 @@
               }
             ],
             "title": "Name"
+          },
+          "sound": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DraftSound"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "title": "EffectDraftChange",
@@ -17713,6 +17737,10 @@
               }
             ],
             "title": "Name"
+          },
+          "sound": {
+            "$ref": "#/components/schemas/DraftSound",
+            "description": "test: a made-up beat, for when no music plays"
           },
           "virtual_id": {
             "anyOf": [
@@ -26014,7 +26042,7 @@
             "title": "Server"
           },
           "server_url": {
-            "title": "Server URL",
+            "title": "Address",
             "type": "string"
           }
         },
@@ -26768,7 +26796,7 @@
           "username": {
             "default": "",
             "description": "Leave it empty if the broker asks for none.",
-            "title": "User name",
+            "title": "Username",
             "type": "string"
           }
         },
@@ -26824,7 +26852,7 @@
           "username": {
             "default": "",
             "description": "Leave it empty if the broker asks for none.",
-            "title": "User name",
+            "title": "Username",
             "type": "string"
           }
         },
@@ -26994,7 +27022,7 @@
           "username": {
             "description": "Leave it empty if the broker asks for none.",
             "maxLength": 8192,
-            "title": "User name",
+            "title": "Username",
             "type": "string"
           }
         },
@@ -27065,7 +27093,7 @@
           "username": {
             "description": "Leave it empty if the broker asks for none.",
             "maxLength": 8192,
-            "title": "User name",
+            "title": "Username",
             "type": "string"
           }
         },
@@ -27136,7 +27164,7 @@
           "username": {
             "description": "Leave it empty if the broker asks for none.",
             "maxLength": 8192,
-            "title": "User name",
+            "title": "Username",
             "type": "string"
           }
         },
@@ -34083,7 +34111,7 @@
                 }
               ]
             },
-            "title": "Virtuals",
+            "title": "Lights",
             "type": "array"
           }
         },
@@ -34198,7 +34226,7 @@
                 "type": "null"
               }
             ],
-            "title": "Virtuals"
+            "title": "Lights"
           }
         },
         "required": [
@@ -34783,7 +34811,7 @@
               ]
             },
             "maxItems": 1024,
-            "title": "Virtuals",
+            "title": "Lights",
             "type": "array"
           }
         },
@@ -34845,7 +34873,7 @@
               ]
             },
             "maxItems": 1024,
-            "title": "Virtuals",
+            "title": "Lights",
             "type": "array"
           }
         },
@@ -35089,7 +35117,7 @@
           },
           "server_url": {
             "description": "Without a login, a query or a fragment, which can hold a token: secrets_set says whether the stored one has one. Sent back as it is, it keeps the stored one.",
-            "title": "Server URL",
+            "title": "Address",
             "type": "string"
           }
         },
@@ -35889,7 +35917,7 @@
             "type": "string"
           },
           "host": {
-            "title": "Host",
+            "title": "Address",
             "type": "string"
           },
           "id": {
@@ -36224,7 +36252,7 @@
             "type": "boolean"
           },
           "lights_off": {
-            "description": "Whether the lights are off. LedFx sends them black, and what runs on them goes on, as the previews show. These are the lights that LedFx lights, or comes to light meanwhile. One that it doesn't use stays as it is",
+            "description": "Whether the lights are off. LedFx sends them black, and what runs on them goes on, as the previews show. These are the lights that LedFx lights, or comes to light meanwhile. One that it doesn't use stays as it is, or goes black if it may still show the last picture that LedFx sent",
             "title": "Lights off",
             "type": "boolean"
           },
@@ -36307,7 +36335,7 @@
         "description": "What a client can change about the running LedFx. Nothing of it is saved.",
         "properties": {
           "lights_off": {
-            "description": "Whether the lights are off. LedFx sends them black, and what runs on them goes on, as the previews show. These are the lights that LedFx lights, or comes to light meanwhile. One that it doesn't use stays as it is",
+            "description": "Whether the lights are off. LedFx sends them black, and what runs on them goes on, as the previews show. These are the lights that LedFx lights, or comes to light meanwhile. One that it doesn't use stays as it is, or goes black if it may still show the last picture that LedFx sent",
             "title": "Lights off",
             "type": "boolean"
           },
@@ -36329,7 +36357,7 @@
         "description": "What a client can change about the running LedFx. Nothing of it is saved.",
         "properties": {
           "lights_off": {
-            "description": "Whether the lights are off. LedFx sends them black, and what runs on them goes on, as the previews show. These are the lights that LedFx lights, or comes to light meanwhile. One that it doesn't use stays as it is",
+            "description": "Whether the lights are off. LedFx sends them black, and what runs on them goes on, as the previews show. These are the lights that LedFx lights, or comes to light meanwhile. One that it doesn't use stays as it is, or goes black if it may still show the last picture that LedFx sent",
             "title": "Lights off",
             "type": "boolean"
           },
@@ -37752,7 +37780,7 @@
                 "type": "null"
               }
             ],
-            "description": "Why it is off, if LedFx switched it off for another light. Null while it is on, and when somebody switched it off"
+            "description": "Why it is off, if LedFx switched it off for another light. Null while it is on, when somebody switched it off, and once the other light is deleted"
           },
           "part_of": {
             "anyOf": [
@@ -39089,7 +39117,7 @@
                 "type": "null"
               }
             ],
-            "description": "Why it is off, if LedFx switched it off for another light. Null while it is on, and when somebody switched it off"
+            "description": "Why it is off, if LedFx switched it off for another light. Null while it is on, when somebody switched it off, and once the other light is deleted"
           },
           "part_of": {
             "anyOf": [
@@ -40935,7 +40963,7 @@
         ]
       },
       "post": {
-        "description": "The virtual's id is own_virtual_id. A WLED needs only its ip_address:\nLedFx reads the rest from it, and names it after itself unless config has a\nname. rgbw_led, sync_mode and icon_name are always the ones LedFx finds for\nthe WLED; change them once it is added. Its pixel_count can't be set. An add\ncan take some seconds, as LedFx asks the device about itself.\n\nAn address that another device uses is a 409 that names that device, and\nso is a name in use. A device that does not answer is a 503. A Nanoleaf\nwithout credentials is paired with LedFx first: until its button is pressed\nthat is a 409 of the type needs-pairing, whose detail says what to do before\ntrying again.\n\nA device behind a bridge or a server needs its hub_id, and has no address of\nits own: add in GET /hubs/{hub_id}/behind is the body to send. A Hue bridge\nhas to be paired with LedFx first, see POST /pairing.",
+        "description": "The virtual's id is own_virtual_id. A WLED needs only its ip_address:\nLedFx reads the rest from it, and names it after itself unless config has a\nname. rgbw_led, sync_mode and icon_name are always the ones LedFx finds for\nthe WLED; change them once it is added. Its pixel_count can't be set. An add\ncan take some seconds, as LedFx asks the device about itself.\n\nAn address that another device uses is a 409 that names that device, and\nso is a name in use. A device that does not answer is a 503. A Nanoleaf\nwithout credentials is paired with LedFx first: until its button is pressed\nthat is a 409 of the type needs-pairing, whose detail says what to do before\ntrying again.\n\nA Govee doesn't tell how many segments it has, nor an Art-Net node how many\npixels, so without its pixel_count the answer is a 422, not a device with one.\n\nA device behind a bridge or a server needs its hub_id, and has no address of\nits own: add in GET /hubs/{hub_id}/behind is the body to send. A Hue bridge\nhas to be paired with LedFx first, see POST /pairing.",
         "operationId": "create_device",
         "requestBody": {
           "content": {

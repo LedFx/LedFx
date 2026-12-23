@@ -793,13 +793,13 @@
           "maximum": 3
         },
         "test": {
-          "title": "Test",
+          "title": "Show a test pattern",
           "description": "ignore audio input",
           "type": "boolean",
           "default": false
         },
         "dump": {
-          "title": "Dump",
+          "title": "Show a frame on LedFx's computer",
           "description": "dump image",
           "type": "boolean",
           "default": false
@@ -1447,13 +1447,13 @@
           "maximum": 3
         },
         "test": {
-          "title": "Test",
+          "title": "Show a test pattern",
           "description": "ignore audio input",
           "type": "boolean",
           "default": false
         },
         "dump": {
-          "title": "Dump",
+          "title": "Show a frame on LedFx's computer",
           "description": "dump image",
           "type": "boolean",
           "default": false
@@ -1476,7 +1476,7 @@
           "maximum": 4
         },
         "down": {
-          "title": "Down",
+          "title": "Vertical offset (pixels)",
           "description": "pixels down offset of grab",
           "type": "integer",
           "default": 0,
@@ -1484,7 +1484,7 @@
           "maximum": 1080
         },
         "across": {
-          "title": "Across",
+          "title": "Horizontal offset (pixels)",
           "description": "pixels across offset of grab",
           "type": "integer",
           "default": 0,
@@ -1794,13 +1794,13 @@
           "maximum": 3
         },
         "test": {
-          "title": "Test",
+          "title": "Show a test pattern",
           "description": "ignore audio input",
           "type": "boolean",
           "default": false
         },
         "dump": {
-          "title": "Dump",
+          "title": "Show a frame on LedFx's computer",
           "description": "dump image",
           "type": "boolean",
           "default": false
@@ -2050,7 +2050,7 @@
           "maximum": 50
         },
         "chop": {
-          "title": "Chop",
+          "title": "Chop speed",
           "description": "Chop modifier",
           "type": "number",
           "default": 30,
@@ -2210,13 +2210,13 @@
           "maximum": 3
         },
         "test": {
-          "title": "Test",
+          "title": "Show a test pattern",
           "description": "ignore audio input",
           "type": "boolean",
           "default": false
         },
         "dump": {
-          "title": "Dump",
+          "title": "Show a frame on LedFx's computer",
           "description": "dump image",
           "type": "boolean",
           "default": false
@@ -2262,7 +2262,7 @@
           "maximum": 30
         },
         "run_seconds": {
-          "title": "Run seconds",
+          "title": "Shortest time to fall (seconds)",
           "description": "Minimum number of seconds for a code line to run from top to bottom",
           "type": "number",
           "default": 2.0,
@@ -3022,13 +3022,13 @@
           "maximum": 3
         },
         "test": {
-          "title": "Test",
+          "title": "Show a test pattern",
           "description": "ignore audio input",
           "type": "boolean",
           "default": false
         },
         "dump": {
-          "title": "Dump",
+          "title": "Show a frame on LedFx's computer",
           "description": "dump image",
           "type": "boolean",
           "default": false
@@ -3043,7 +3043,7 @@
           ]
         },
         "peak_percent": {
-          "title": "Peak percent",
+          "title": "Size of the peak marks (%)",
           "description": "Size of the tracer bar that follows a filtered value",
           "type": "integer",
           "default": 1,
@@ -3078,7 +3078,7 @@
           "default": false
         },
         "max_vs_mean": {
-          "title": "Max vs mean",
+          "title": "Loudest value, not the average",
           "description": "Use max or mean value for bar size",
           "type": "boolean",
           "default": false
@@ -3769,13 +3769,13 @@
           "maximum": 3
         },
         "test": {
-          "title": "Test",
+          "title": "Show a test pattern",
           "description": "ignore audio input",
           "type": "boolean",
           "default": false
         },
         "dump": {
-          "title": "Dump",
+          "title": "Show a frame on LedFx's computer",
           "description": "dump image",
           "type": "boolean",
           "default": false
@@ -3967,13 +3967,13 @@
           "maximum": 3
         },
         "test": {
-          "title": "Test",
+          "title": "Show a test pattern",
           "description": "ignore audio input",
           "type": "boolean",
           "default": false
         },
         "dump": {
-          "title": "Dump",
+          "title": "Show a frame on LedFx's computer",
           "description": "dump image",
           "type": "boolean",
           "default": false
@@ -4111,13 +4111,13 @@
           "maximum": 3
         },
         "test": {
-          "title": "Test",
+          "title": "Show a test pattern",
           "description": "ignore audio input",
           "type": "boolean",
           "default": false
         },
         "dump": {
-          "title": "Dump",
+          "title": "Show a frame on LedFx's computer",
           "description": "dump image",
           "type": "boolean",
           "default": false
@@ -4324,13 +4324,13 @@
           "maximum": 3
         },
         "test": {
-          "title": "Test",
+          "title": "Show a test pattern",
           "description": "ignore audio input",
           "type": "boolean",
           "default": false
         },
         "dump": {
-          "title": "Dump",
+          "title": "Show a frame on LedFx's computer",
           "description": "dump image",
           "type": "boolean",
           "default": false
@@ -4358,7 +4358,7 @@
           "default": false
         },
         "gif_fps": {
-          "title": "GIF FPS",
+          "title": "Frames per second",
           "description": "How fast to play the gif",
           "type": "integer",
           "default": 10,
@@ -4967,13 +4967,13 @@
           "maximum": 3
         },
         "test": {
-          "title": "Test",
+          "title": "Show a test pattern",
           "description": "ignore audio input",
           "type": "boolean",
           "default": false
         },
         "dump": {
-          "title": "Dump",
+          "title": "Show a frame on LedFx's computer",
           "description": "dump image",
           "type": "boolean",
           "default": false
@@ -5189,13 +5189,13 @@
           "maximum": 3
         },
         "test": {
-          "title": "Test",
+          "title": "Show a test pattern",
           "description": "ignore audio input",
           "type": "boolean",
           "default": false
         },
         "dump": {
-          "title": "Dump",
+          "title": "Show a frame on LedFx's computer",
           "description": "dump image",
           "type": "boolean",
           "default": false
@@ -5226,7 +5226,7 @@
           "maximum": 200
         },
         "center_horizontal": {
-          "title": "Center horizontal",
+          "title": "Horizontal shift (%)",
           "description": "Center offset in horizontal direction percent of matrix width",
           "type": "integer",
           "default": 0,
@@ -5234,7 +5234,7 @@
           "maximum": 95
         },
         "center_vertical": {
-          "title": "Center vertical",
+          "title": "Vertical shift (%)",
           "description": "Center offset in vertical direction percent of matrix height",
           "type": "integer",
           "default": 0,
@@ -5261,7 +5261,7 @@
           "default": ""
         },
         "deep_diag": {
-          "title": "Deep diag",
+          "title": "Draw diagnostics on the light",
           "description": "Diagnostic overlayed on matrix",
           "type": "boolean",
           "default": false
@@ -6280,7 +6280,7 @@
           "default": false
         },
         "cpu_secs": {
-          "title": "CPU (seconds)",
+          "title": "Measure the CPU over (seconds)",
           "description": "Window over which to measure CPU usage",
           "type": "number",
           "default": 1.0,
@@ -6604,13 +6604,13 @@
           "maximum": 3
         },
         "test": {
-          "title": "Test",
+          "title": "Show a test pattern",
           "description": "ignore audio input",
           "type": "boolean",
           "default": false
         },
         "dump": {
-          "title": "Dump",
+          "title": "Show a frame on LedFx's computer",
           "description": "dump image",
           "type": "boolean",
           "default": false
@@ -6839,13 +6839,13 @@
           "maximum": 3
         },
         "test": {
-          "title": "Test",
+          "title": "Show a test pattern",
           "description": "ignore audio input",
           "type": "boolean",
           "default": false
         },
         "dump": {
-          "title": "Dump",
+          "title": "Show a frame on LedFx's computer",
           "description": "dump image",
           "type": "boolean",
           "default": false
@@ -6866,7 +6866,7 @@
           "default": false
         },
         "option_1": {
-          "title": "Option 1",
+          "title": "Extra movement",
           "description": "Text effect specific option switch",
           "type": "boolean",
           "default": false
@@ -6878,7 +6878,7 @@
           "default": false
         },
         "value_option_1": {
-          "title": "Value option 1",
+          "title": "Time per word",
           "description": "general value slider for text effects",
           "type": "number",
           "default": 0.5,
@@ -6908,7 +6908,7 @@
           "default": "Your text here"
         },
         "height_percent": {
-          "title": "Height percent",
+          "title": "Height (%)",
           "description": "Font size as a percentage of the display height, fonts are unpredictable!",
           "type": "integer",
           "default": 100,
@@ -6948,7 +6948,7 @@
           ]
         },
         "deep_diag": {
-          "title": "Deep diag",
+          "title": "Draw diagnostics on the light",
           "description": "Diagnostic overlayed on matrix",
           "type": "boolean",
           "default": false
@@ -6976,7 +6976,7 @@
           "maximum": 10
         },
         "speed_option_1": {
-          "title": "Speed option 1",
+          "title": "Scroll speed",
           "description": "general speed slider for text effects",
           "type": "number",
           "default": 1,
@@ -7497,13 +7497,13 @@
           "maximum": 3
         },
         "test": {
-          "title": "Test",
+          "title": "Show a test pattern",
           "description": "ignore audio input",
           "type": "boolean",
           "default": false
         },
         "dump": {
-          "title": "Dump",
+          "title": "Show a frame on LedFx's computer",
           "description": "dump image",
           "type": "boolean",
           "default": false
@@ -7736,13 +7736,13 @@
           "maximum": 3
         },
         "test": {
-          "title": "Test",
+          "title": "Show a test pattern",
           "description": "ignore audio input",
           "type": "boolean",
           "default": false
         },
         "dump": {
-          "title": "Dump",
+          "title": "Show a frame on LedFx's computer",
           "description": "dump image",
           "type": "boolean",
           "default": false
@@ -8091,13 +8091,13 @@
           "maximum": 3
         },
         "test": {
-          "title": "Test",
+          "title": "Show a test pattern",
           "description": "ignore audio input",
           "type": "boolean",
           "default": false
         },
         "dump": {
-          "title": "Dump",
+          "title": "Show a frame on LedFx's computer",
           "description": "dump image",
           "type": "boolean",
           "default": false
@@ -10064,13 +10064,13 @@
           "maximum": 3
         },
         "test": {
-          "title": "Test",
+          "title": "Show a test pattern",
           "description": "ignore audio input",
           "type": "boolean",
           "default": false
         },
         "dump": {
-          "title": "Dump",
+          "title": "Show a frame on LedFx's computer",
           "description": "dump image",
           "type": "boolean",
           "default": false
@@ -10292,13 +10292,13 @@
           "maximum": 3
         },
         "test": {
-          "title": "Test",
+          "title": "Show a test pattern",
           "description": "ignore audio input",
           "type": "boolean",
           "default": false
         },
         "dump": {
-          "title": "Dump",
+          "title": "Show a frame on LedFx's computer",
           "description": "dump image",
           "type": "boolean",
           "default": false
@@ -10992,13 +10992,13 @@
           "maximum": 3
         },
         "test": {
-          "title": "Test",
+          "title": "Show a test pattern",
           "description": "ignore audio input",
           "type": "boolean",
           "default": false
         },
         "dump": {
-          "title": "Dump",
+          "title": "Show a frame on LedFx's computer",
           "description": "dump image",
           "type": "boolean",
           "default": false
@@ -11019,7 +11019,7 @@
           "default": false
         },
         "option_1": {
-          "title": "Option 1",
+          "title": "Extra movement",
           "description": "Text effect specific option switch",
           "type": "boolean",
           "default": false
@@ -11031,7 +11031,7 @@
           "default": false
         },
         "value_option_1": {
-          "title": "Value option 1",
+          "title": "Time per word",
           "description": "general value slider for text effects",
           "type": "number",
           "default": 0.5,
@@ -11061,7 +11061,7 @@
           "default": "Your text here"
         },
         "height_percent": {
-          "title": "Height percent",
+          "title": "Height (%)",
           "description": "Font size as a percentage of the display height, fonts are unpredictable!",
           "type": "integer",
           "default": 100,
@@ -11101,7 +11101,7 @@
           ]
         },
         "deep_diag": {
-          "title": "Deep diag",
+          "title": "Draw diagnostics on the light",
           "description": "Diagnostic overlayed on matrix",
           "type": "boolean",
           "default": false
@@ -11129,7 +11129,7 @@
           "maximum": 10
         },
         "speed_option_1": {
-          "title": "Speed option 1",
+          "title": "Scroll speed",
           "description": "general speed slider for text effects",
           "type": "number",
           "default": 1,
@@ -11181,6 +11181,7 @@
       "flip",
       "blur",
       "dump",
+      "option_2",
       "advanced"
     ]
   },
@@ -11479,7 +11480,7 @@
           "default": "#FFFFFF"
         },
         "peak_percent": {
-          "title": "Peak percent",
+          "title": "Size of the peak marks (%)",
           "description": "% size of peak indicator that follows the filtered volume",
           "type": "integer",
           "default": 1,
@@ -11833,13 +11834,13 @@
           "maximum": 3
         },
         "test": {
-          "title": "Test",
+          "title": "Show a test pattern",
           "description": "ignore audio input",
           "type": "boolean",
           "default": false
         },
         "dump": {
-          "title": "Dump",
+          "title": "Show a frame on LedFx's computer",
           "description": "dump image",
           "type": "boolean",
           "default": false
@@ -11860,7 +11861,7 @@
           "default": false
         },
         "max_vs_mean": {
-          "title": "Max vs mean",
+          "title": "Loudest value, not the average",
           "description": "Use max or mean value for bar size",
           "type": "boolean",
           "default": false
@@ -11874,7 +11875,7 @@
           "maximum": 64
         },
         "drop_secs": {
-          "title": "Drop (seconds)",
+          "title": "Time to fall (seconds)",
           "description": "Seconds for the waterfall to drop from the top to bottom of the matrix",
           "type": "number",
           "default": 3.0,
@@ -12297,13 +12298,13 @@
           "maximum": 512
         },
         "pre_amble": {
-          "title": "Pre amble",
+          "title": "Bytes before the LEDs",
           "description": "Channel bytes to insert before the RGB data",
           "type": "string",
           "default": ""
         },
         "post_amble": {
-          "title": "Post amble",
+          "title": "Bytes after the LEDs",
           "description": "Channel bytes to insert after the RGB data",
           "type": "string",
           "default": ""
@@ -12486,7 +12487,7 @@
           "maximum": 65535
         },
         "destination_id": {
-          "title": "Destination",
+          "title": "DDP destination ID",
           "description": "DDP destination ID (1=default, 2-249=custom, 250=config, 251=status, 254=DMX, 255=all)",
           "type": "integer",
           "default": 1,
@@ -13159,7 +13160,7 @@
           "default": false
         },
         "diag": {
-          "title": "Diag",
+          "title": "Log how long drawing takes",
           "description": "enable timing diagnostics in logger",
           "type": "boolean",
           "default": false
@@ -14811,7 +14812,7 @@
           "maximum": 65535
         },
         "username": {
-          "title": "User name",
+          "title": "Username",
           "description": "Leave it empty if the broker asks for none.",
           "type": "string",
           "default": ""
@@ -14890,7 +14891,7 @@
           "maximum": 65535
         },
         "username": {
-          "title": "User name",
+          "title": "Username",
           "description": "Leave it empty if the broker asks for none.",
           "type": "string",
           "default": ""
@@ -15840,7 +15841,7 @@
           "$ref": "#/$defs/WledIntSetting"
         },
         "dmx_address_start": {
-          "title": "DMX address start",
+          "title": "DMX start address",
           "default": {
             "setting": 1,
             "user_enabled": false
@@ -16142,7 +16143,7 @@
           }
         },
         "virtuals": {
-          "title": "Virtuals",
+          "title": "Lights",
           "type": "array",
           "default": [],
           "items": {
@@ -16293,7 +16294,7 @@
           "default": true
         },
         "ignored_found": {
-          "title": "Ignored found",
+          "title": "Found devices to ignore",
           "type": "object",
           "default": {},
           "additionalProperties": {
@@ -16389,7 +16390,7 @@
           "maximum": 120
         },
         "instance_id": {
-          "title": "Instance",
+          "title": "ID of this LedFx",
           "type": "string",
           "default": "",
           "readOnly": true
@@ -16464,7 +16465,7 @@
           "default": true
         },
         "venues": {
-          "title": "Venues",
+          "title": "Pads",
           "type": "object",
           "default": {},
           "additionalProperties": {
@@ -16496,7 +16497,7 @@
           "default": false
         },
         "debug_asyncio": {
-          "title": "Debug asyncio",
+          "title": "Debug mode of asyncio",
           "type": "boolean",
           "default": false,
           "readOnly": true
@@ -16747,7 +16748,7 @@
               "additionalProperties": true
             },
             "hardware_id": {
-              "title": "Hardware",
+              "title": "Hardware ID",
               "default": null,
               "anyOf": [
                 {
@@ -16879,7 +16880,7 @@
               ]
             },
             "bridge_id": {
-              "title": "Bridge",
+              "title": "Bridge ID",
               "default": null,
               "anyOf": [
                 {
@@ -16972,7 +16973,7 @@
           "additionalProperties": true,
           "properties": {
             "max_size_mb": {
-              "title": "Max size mb",
+              "title": "Max size (MB)",
               "type": "integer",
               "default": 500
             },
@@ -17553,7 +17554,7 @@
               ]
             },
             "scene_puturl": {
-              "title": "Scene puturl",
+              "title": "URL to call with the scene",
               "default": null,
               "anyOf": [
                 {
@@ -17565,7 +17566,7 @@
               ]
             },
             "scene_payload": {
-              "title": "Scene payload",
+              "title": "What to send to the URL",
               "default": null,
               "anyOf": [
                 {
@@ -17577,7 +17578,7 @@
               ]
             },
             "scene_midiactivate": {
-              "title": "Scene midiactivate",
+              "title": "MIDI trigger of the scene",
               "default": null,
               "anyOf": [
                 {
@@ -17589,7 +17590,7 @@
               ]
             },
             "virtuals": {
-              "title": "Virtuals",
+              "title": "Lights",
               "type": "object",
               "default": {},
               "propertyNames": {
@@ -17666,7 +17667,7 @@
           "additionalProperties": false,
           "properties": {
             "server_url": {
-              "title": "Server URL",
+              "title": "Address",
               "type": "string",
               "default": "ws://192.0.2.1:8927/sendspin"
             },
@@ -17683,7 +17684,7 @@
           "additionalProperties": false,
           "properties": {
             "host": {
-              "title": "Host",
+              "title": "Address",
               "type": "string"
             },
             "port": {
@@ -17753,7 +17754,7 @@
               "maximum": 16
             },
             "cols": {
-              "title": "Cols",
+              "title": "Columns",
               "type": "integer",
               "default": 4,
               "minimum": 1,
@@ -17941,7 +17942,7 @@
               }
             },
             "is_device": {
-              "title": "Is device",
+              "title": "Light of the device",
               "default": false,
               "anyOf": [
                 {
@@ -17960,7 +17961,7 @@
               "default": false
             },
             "part_of": {
-              "title": "Part of",
+              "title": "Part of the device",
               "default": null,
               "anyOf": [
                 {
@@ -18141,7 +18142,7 @@
               "$ref": "#/$defs/WledIntSetting"
             },
             "dmx_address_start": {
-              "title": "DMX address start",
+              "title": "DMX start address",
               "default": {
                 "setting": 1,
                 "user_enabled": false

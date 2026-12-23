@@ -523,6 +523,7 @@ _WORDS_IN_TITLES = {
     "baudrate": "baud rate",
     "bg": "background",
     "clientkey": "client key",
+    "cols": "columns",
     "com": "COM",
     "cpu": "CPU",
     "dmx": "DMX",
@@ -537,9 +538,11 @@ _WORDS_IN_TITLES = {
     "ip": "IP",
     "led": "LED",
     "lifx": "LIFX",
+    "mb": "(MB)",
     "ms": "(ms)",
     "openrgb": "OpenRGB",
     "osc": "OSC",
+    "percent": "(%)",
     "rgb": "RGB",
     "s": "(seconds)",
     "sec": "second",
@@ -551,8 +554,49 @@ _WORDS_IN_TITLES = {
     "udp": "UDP",
     "url": "URL",
     "venue": "pads",
+    "venues": "pads",
     "virtual": "light",
+    "virtuals": "lights",
     "wled": "WLED",
+}
+
+
+# The title of a setting whose name says too little, or something else, by its name.
+_TITLES = {
+    "across": "Horizontal offset (pixels)",
+    "bridge_id": "Bridge ID",
+    "center_horizontal": "Horizontal shift (%)",
+    "center_vertical": "Vertical shift (%)",
+    "chop": "Chop speed",
+    "cpu_secs": "Measure the CPU over (seconds)",
+    "debug_asyncio": "Debug mode of asyncio",
+    "deep_diag": "Draw diagnostics on the light",
+    "destination_id": "DDP destination ID",
+    "diag": "Log how long drawing takes",
+    "dmx_address_start": "DMX start address",
+    "down": "Vertical offset (pixels)",
+    "drop_secs": "Time to fall (seconds)",
+    "dump": "Show a frame on LedFx's computer",
+    "gif_fps": "Frames per second",
+    "hardware_id": "Hardware ID",
+    "host": "Address",
+    "ignored_found": "Found devices to ignore",
+    "instance_id": "ID of this LedFx",
+    "is_device": "Light of the device",
+    "max_vs_mean": "Loudest value, not the average",
+    "option_1": "Extra movement",
+    "part_of": "Part of the device",
+    "peak_percent": "Size of the peak marks (%)",
+    "post_amble": "Bytes after the LEDs",
+    "pre_amble": "Bytes before the LEDs",
+    "run_seconds": "Shortest time to fall (seconds)",
+    "scene_midiactivate": "MIDI trigger of the scene",
+    "scene_payload": "What to send to the URL",
+    "scene_puturl": "URL to call with the scene",
+    "server_url": "Address",
+    "speed_option_1": "Scroll speed",
+    "test": "Show a test pattern",
+    "value_option_1": "Time per word",
 }
 
 
@@ -560,6 +604,8 @@ def plain_title(name: str) -> str:
     """The title of a setting that has none of its own, in sentence case: "Flip
     horizontal" for flip_horizontal. What an id names is enough: "Scene" for scene_id,
     "Scenes" for scene_ids. generate_title makes v1's."""
+    if name in _TITLES:
+        return _TITLES[name]
     words = [_WORDS_IN_TITLES.get(word, word) for word in name.lower().split("_")]
     if len(words) > 1 and words[-1] == "ID":
         words.pop()

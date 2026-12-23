@@ -13816,7 +13816,7 @@
     "type": "string",
     "x-ledfx-v2": {
      "description": "Leave it empty if the broker asks for none.",
-     "title": "User name"
+     "title": "Username"
     }
    },
    "password": {
@@ -13903,7 +13903,7 @@
     "type": "string",
     "x-ledfx-v2": {
      "description": "Leave it empty if the broker asks for none.",
-     "title": "User name"
+     "title": "Username"
     }
    },
    "password": {

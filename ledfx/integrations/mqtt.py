@@ -673,7 +673,7 @@ class MQTT(Integration):
         username: Annotated[
             str,
             InForms(
-                title="User name", help="Leave it empty if the broker asks for none."
+                title="Username", help="Leave it empty if the broker asks for none."
             ),
         ] = Field("", description="MQTT username")
         password: Annotated[str, Secret()] = Field("", description="MQTT password")

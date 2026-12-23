@@ -10,7 +10,13 @@ from PIL import Image
 from pydantic import Field
 
 from ledfx.color import parse_color
-from ledfx.configuration.fields import CoercedFloat, CoercedInt, Color, OneOf
+from ledfx.configuration.fields import (
+    HIDDEN,
+    CoercedFloat,
+    CoercedInt,
+    Color,
+    OneOf,
+)
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.effects.gradient import GradientEffect
 from ledfx.effects.twod import Twod
@@ -61,7 +67,9 @@ class Texter2d(Twod, GradientEffect):
     class Config(Twod.Config, GradientEffect.Config):
         alpha: bool = Field(False, description="apply alpha effect to text")
         option_1: bool = Field(False, description="Text effect specific option switch")
-        option_2: bool = Field(False, description="Text effect specific option switch")
+        option_2: Annotated[bool, HIDDEN] = Field(  # nothing reads it
+            False, description="Text effect specific option switch"
+        )
         value_option_1: CoercedFloat = Field(
             0.5, description="general value slider for text effects", ge=0.0, le=1.0
         )

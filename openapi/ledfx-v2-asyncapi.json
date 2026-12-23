@@ -31,6 +31,9 @@
         "Refused": {
           "$ref": "#/components/messages/Refused"
         },
+        "SoundSignals": {
+          "$ref": "#/components/messages/SoundSignals"
+        },
         "SpectrumBands": {
           "$ref": "#/components/messages/SpectrumBands"
         },
@@ -51,6 +54,9 @@
         },
         "SubscribeLog": {
           "$ref": "#/components/messages/SubscribeLog"
+        },
+        "SubscribeSignals": {
+          "$ref": "#/components/messages/SubscribeSignals"
         },
         "SubscribeSpectrum": {
           "$ref": "#/components/messages/SubscribeSpectrum"
@@ -167,6 +173,14 @@
         },
         "summary": "A message was refused, and changed nothing. The connection stays open."
       },
+      "SoundSignals": {
+        "description": "It has the sources that were asked for.",
+        "name": "sound_signals",
+        "payload": {
+          "$ref": "#/components/schemas/SoundSignals"
+        },
+        "summary": "What a setting can follow in the sound now."
+      },
       "SpectrumBands": {
         "name": "spectrum_bands",
         "payload": {
@@ -254,6 +268,14 @@
           "$ref": "#/components/schemas/SubscribeLog"
         },
         "summary": "Hear what LedFx logs, from the level info up."
+      },
+      "SubscribeSignals": {
+        "description": "The sources are those of GET /effect-nodes, as they come from the sound: a\nsetting that follows one takes its own time to rise and to fall. They come only\nwhile LedFx listens to sound, which it does while an effect needs it. With a\ndraft_id it is what that draft hears, so also a made-up beat, until the draft\nends. Only the newest message waits for a slow client.",
+        "name": "subscribe_signals",
+        "payload": {
+          "$ref": "#/components/schemas/SubscribeSignals"
+        },
+        "summary": "Hear what a setting can follow in the sound."
       },
       "SubscribeSpectrum": {
         "description": "The bands and their loudness are what the effects work with. They come only\nwhile LedFx listens to sound, which it does while an effect needs it. Only\nthe newest frame waits for a slow client.",
@@ -465,7 +487,7 @@
               }
             ],
             "description": "Quality of its Wi-Fi signal",
-            "title": "Signal percent"
+            "title": "Signal (%)"
           }
         },
         "required": [
@@ -684,7 +706,7 @@
               }
             ],
             "default": null,
-            "description": "For a preview, the most frames a second it gets: the lowest of what it asked for, the setting preview_max_fps and the light's refresh rate. For the spectrum, the lower of what it asked for and how often LedFx reads the sound. Else null",
+            "description": "For a preview, the most frames a second it gets: the lowest of what it asked for, the setting preview_max_fps and the light's refresh rate. For the spectrum and the signals, the lower of what it asked for and how often LedFx reads the sound. Else null",
             "title": "FPS"
           },
           "id": {
@@ -948,6 +970,79 @@
         "title": "ResourceNotice",
         "type": "object"
       },
+      "SoundSignals": {
+        "description": "What a setting can follow in the sound now.\n\nIt has the sources that were asked for.",
+        "properties": {
+          "hits": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "description": "For each source of the kind hit, how often it has come: a count that differs from the one before means that it came. It can start again",
+            "propertyNames": {
+              "enum": [
+                "bass",
+                "lows",
+                "mids",
+                "highs",
+                "volume",
+                "pitch",
+                "beat",
+                "bar",
+                "onset",
+                "kick",
+                "snare",
+                "hat"
+              ]
+            },
+            "title": "Hits",
+            "type": "object"
+          },
+          "id": {
+            "maximum": 4294967295,
+            "minimum": 0,
+            "title": "ID",
+            "type": "integer"
+          },
+          "levels": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "description": "From 0 to 1, for each source of the kinds level and ramp",
+            "propertyNames": {
+              "enum": [
+                "bass",
+                "lows",
+                "mids",
+                "highs",
+                "volume",
+                "pitch",
+                "beat",
+                "bar",
+                "onset",
+                "kick",
+                "snare",
+                "hat"
+              ]
+            },
+            "title": "Levels",
+            "type": "object"
+          },
+          "type": {
+            "const": "sound_signals",
+            "default": "sound_signals",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "id",
+          "levels",
+          "hits"
+        ],
+        "title": "SoundSignals",
+        "type": "object"
+      },
       "SpectrumBands": {
         "description": "The bands of the spectrum, before its first frame and whenever they change.",
         "properties": {
@@ -1152,6 +1247,83 @@
           "type"
         ],
         "title": "SubscribeLog",
+        "type": "object"
+      },
+      "SubscribeSignals": {
+        "additionalProperties": false,
+        "description": "Hear what a setting can follow in the sound.\n\nThe sources are those of GET /effect-nodes, as they come from the sound: a\nsetting that follows one takes its own time to rise and to fall. They come only\nwhile LedFx listens to sound, which it does while an effect needs it. With a\ndraft_id it is what that draft hears, so also a made-up beat, until the draft\nends. Only the newest message waits for a slow client.",
+        "properties": {
+          "draft_id": {
+            "anyOf": [
+              {
+                "pattern": "^drf_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Draft"
+          },
+          "fps": {
+            "default": 30,
+            "description": "The most messages a second. The ok says what it gets.",
+            "maximum": 120,
+            "minimum": 1,
+            "title": "FPS",
+            "type": "integer"
+          },
+          "id": {
+            "description": "Chosen by the client. It names what this message opens until a close or the end of the connection; used again, it replaces that.",
+            "maximum": 4294967295,
+            "minimum": 0,
+            "title": "ID",
+            "type": "integer"
+          },
+          "sources": {
+            "anyOf": [
+              {
+                "items": {
+                  "enum": [
+                    "bass",
+                    "lows",
+                    "mids",
+                    "highs",
+                    "volume",
+                    "pitch",
+                    "beat",
+                    "bar",
+                    "onset",
+                    "kick",
+                    "snare",
+                    "hat"
+                  ],
+                  "type": "string"
+                },
+                "maxItems": 12,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Null for all. LedFx works out only these.",
+            "title": "Sources"
+          },
+          "type": {
+            "const": "subscribe_signals",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "type"
+        ],
+        "title": "SubscribeSignals",
         "type": "object"
       },
       "SubscribeSpectrum": {
@@ -1667,6 +1839,53 @@
       "tags": [
         {
           "name": "log"
+        }
+      ]
+    },
+    "subscribe_signals": {
+      "action": "receive",
+      "channel": {
+        "$ref": "#/channels/websocket"
+      },
+      "messages": [
+        {
+          "$ref": "#/channels/websocket/messages/SubscribeSignals"
+        }
+      ],
+      "reply": {
+        "channel": {
+          "$ref": "#/channels/websocket"
+        },
+        "messages": [
+          {
+            "$ref": "#/channels/websocket/messages/Ok"
+          },
+          {
+            "$ref": "#/channels/websocket/messages/Refused"
+          }
+        ]
+      },
+      "summary": "Hear what a setting can follow in the sound.",
+      "tags": [
+        {
+          "name": "signals"
+        }
+      ]
+    },
+    "subscribe_signals.sends": {
+      "action": "send",
+      "channel": {
+        "$ref": "#/channels/websocket"
+      },
+      "messages": [
+        {
+          "$ref": "#/channels/websocket/messages/SoundSignals"
+        }
+      ],
+      "summary": "What subscribe_signals opens.",
+      "tags": [
+        {
+          "name": "signals"
         }
       ]
     },

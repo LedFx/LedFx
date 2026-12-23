@@ -381,7 +381,15 @@ class EffectSchema(_SettingsSchema):
             uses_melbank_range=effect.USES_MELBANK_RANGE,
             uses_rows=effect.USES_ROWS,
             advanced=[*effect.ADVANCED_KEYS, *_advanced(effect.config_model())],
-            hidden=[*(effect.HIDDEN_KEYS or ()), *_UI_STATE_KEYS],
+            hidden=list(
+                dict.fromkeys(
+                    (
+                        *(effect.HIDDEN_KEYS or ()),
+                        *_hidden(effect.config_model()),
+                        *_UI_STATE_KEYS,
+                    )
+                )
+            ),
             schema=schema,
         )
 

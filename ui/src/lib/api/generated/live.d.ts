@@ -88,7 +88,7 @@ export interface components {
              */
             sent_fps: number | null;
             /**
-             * Signal percent
+             * Signal (%)
              * @description Quality of its Wi-Fi signal
              */
             signal_percent: number | null;
@@ -215,7 +215,7 @@ export interface components {
         Ok: {
             /**
              * FPS
-             * @description For a preview, the most frames a second it gets: the lowest of what it asked for, the setting preview_max_fps and the light's refresh rate. For the spectrum, the lower of what it asked for and how often LedFx reads the sound. Else null
+             * @description For a preview, the most frames a second it gets: the lowest of what it asked for, the setting preview_max_fps and the light's refresh rate. For the spectrum and the signals, the lower of what it asked for and how often LedFx reads the sound. Else null
              * @default null
              */
             fps: number | null;
@@ -325,6 +325,36 @@ export interface components {
              * @description A later version of LedFx can name others: ignore those.
              */
             resource: components["schemas"]["Resource"] | string;
+        };
+        /**
+         * SoundSignals
+         * @description What a setting can follow in the sound now.
+         *
+         *     It has the sources that were asked for.
+         */
+        SoundSignals: {
+            /**
+             * Hits
+             * @description For each source of the kind hit, how often it has come: a count that differs from the one before means that it came. It can start again
+             */
+            hits: {
+                [key: string]: number;
+            };
+            /** ID */
+            id: number;
+            /**
+             * Levels
+             * @description From 0 to 1, for each source of the kinds level and ramp
+             */
+            levels: {
+                [key: string]: number;
+            };
+            /**
+             * Type
+             * @default sound_signals
+             * @constant
+             */
+            type: "sound_signals";
         };
         /**
          * SpectrumBands
@@ -470,6 +500,45 @@ export interface components {
              * @constant
              */
             type: "subscribe_log";
+        };
+        /**
+         * SubscribeSignals
+         * @description Hear what a setting can follow in the sound.
+         *
+         *     The sources are those of GET /effect-nodes, as they come from the sound: a
+         *     setting that follows one takes its own time to rise and to fall. They come only
+         *     while LedFx listens to sound, which it does while an effect needs it. With a
+         *     draft_id it is what that draft hears, so also a made-up beat, until the draft
+         *     ends. Only the newest message waits for a slow client.
+         */
+        SubscribeSignals: {
+            /**
+             * Draft
+             * @default null
+             */
+            draft_id?: string | null;
+            /**
+             * FPS
+             * @description The most messages a second. The ok says what it gets.
+             * @default 30
+             */
+            fps?: number;
+            /**
+             * ID
+             * @description Chosen by the client. It names what this message opens until a close or the end of the connection; used again, it replaces that.
+             */
+            id: number;
+            /**
+             * Sources
+             * @description Null for all. LedFx works out only these.
+             * @default null
+             */
+            sources?: ("bass" | "lows" | "mids" | "highs" | "volume" | "pitch" | "beat" | "bar" | "onset" | "kick" | "snare" | "hat")[] | null;
+            /**
+             * Type
+             * @constant
+             */
+            type: "subscribe_signals";
         };
         /**
          * SubscribeSpectrum

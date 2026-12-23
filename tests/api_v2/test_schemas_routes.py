@@ -76,6 +76,7 @@ from ledfx.devices import Device
 from ledfx.effects import Effect
 from ledfx.effects.audio import AudioReactiveEffect
 from ledfx.effects.scan_multi import ScanMultiAudioEffect
+from ledfx.effects.texter2d import Texter2d
 from ledfx.integrations import Integration
 from ledfx.utils import generate_title, plain_title
 from tests.api_v2.virtuals_client import Client, expect_problem
@@ -689,7 +690,9 @@ async def test_titles_are_in_sentence_case_and_name_no_id(v2_client: Client) -> 
         and names.isdisjoint(title.split())
     }
     assert not capital
-    assert not {title for title in titles if title.endswith((" ID", " Id"))}
+    # An id that people compare with one that they see elsewhere.
+    ids = {"Bridge ID", "DDP destination ID", "Hardware ID"}
+    assert {title for title in titles if title.endswith((" ID", " Id"))} == ids
 
 
 @pytest.mark.parametrize(
@@ -705,10 +708,21 @@ async def test_titles_are_in_sentence_case_and_name_no_id(v2_client: Client) -> 
         ("fade_ms", "Fade (ms)"),
         ("decay_per_sec", "Decay per second"),
         ("grad_power", "Gradient power"),
+        ("max_size_mb", "Max size (MB)"),
+        ("destination_id", "DDP destination ID"),
     ],
 )
 def test_a_setting_without_a_title_gets_a_plain_one(name: str, title: str) -> None:
     assert plain_title(name) == title
+
+
+async def test_a_switch_that_does_nothing_is_hidden_in_v2_alone(
+    v2_client: Client,
+) -> None:
+    texter = await (await v2_client.get("/api/v2/schemas/effect/texter2d")).json()
+    assert "option_2" in texter["hidden"]
+    assert "option_2" in texter["schema"]["properties"]  # a stored one still loads
+    assert "option_2" not in Texter2d.HIDDEN_KEYS  # v1's
 
 
 async def test_the_texts_of_a_form_are_in_a_persons_words(v2_client: Client) -> None:

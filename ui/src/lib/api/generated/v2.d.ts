@@ -398,6 +398,9 @@ export interface paths {
          *     that is a 409 of the type needs-pairing, whose detail says what to do before
          *     trying again.
          *
+         *     A Govee doesn't tell how many segments it has, nor an Art-Net node how many
+         *     pixels, so without its pixel_count the answer is a 422, not a device with one.
+         *
          *     A device behind a bridge or a server needs its hub_id, and has no address of
          *     its own: add in GET /hubs/{hub_id}/behind is the body to send. A Hue bridge
          *     has to be paired with LedFx first, see POST /pairing.
@@ -3679,11 +3682,11 @@ export interface components {
                     [key: string]: string;
                 };
             };
-            /** Venues */
+            /** Pads */
             venues: {
                 [key: string]: string;
             };
-            /** Virtuals */
+            /** Lights */
             virtuals: {
                 [key: string]: string;
             };
@@ -4586,13 +4589,13 @@ export interface components {
              */
             port?: number;
             /**
-             * Post amble
+             * Bytes after the LEDs
              * @description Channel bytes to insert after the RGB data
              * @default
              */
             post_amble?: string;
             /**
-             * Pre amble
+             * Bytes before the LEDs
              * @description Channel bytes to insert before the RGB data
              * @default
              */
@@ -4679,7 +4682,7 @@ export interface components {
              */
             center_offset?: number;
             /**
-             * Destination
+             * DDP destination ID
              * @description DDP destination ID (1=default, 2-249=custom, 250=config, 251=status, 254=DMX, 255=all)
              * @default 1
              */
@@ -5164,7 +5167,7 @@ export interface components {
              */
             create_segments?: boolean;
             /**
-             * Diag
+             * Log how long drawing takes
              * @description enable timing diagnostics in logger
              * @default false
              */
@@ -6447,12 +6450,12 @@ export interface components {
              */
             port?: number;
             /**
-             * Post amble
+             * Bytes after the LEDs
              * @description Channel bytes to insert after the RGB data
              */
             post_amble?: string;
             /**
-             * Pre amble
+             * Bytes before the LEDs
              * @description Channel bytes to insert before the RGB data
              */
             pre_amble?: string;
@@ -6533,7 +6536,7 @@ export interface components {
              */
             center_offset?: number;
             /**
-             * Destination
+             * DDP destination ID
              * @description DDP destination ID (1=default, 2-249=custom, 250=config, 251=status, 254=DMX, 255=all)
              */
             destination_id?: number;
@@ -6985,7 +6988,7 @@ export interface components {
              */
             create_segments?: boolean;
             /**
-             * Diag
+             * Log how long drawing takes
              * @description enable timing diagnostics in logger
              */
             diag?: boolean;
@@ -8153,7 +8156,7 @@ export interface components {
             advanced: string[];
             /**
              * Ask when adding
-             * @description Settings to ask for when adding a device: they only count then. The config of a device that a search found leaves them out.
+             * @description Settings to ask for when adding a device: they only count then, or the device doesn't tell them. The config of a device that a search found leaves them out. One that is in the schema's required has to be filled in: POST /devices refuses a device without it.
              */
             ask_when_adding: string[];
             /**
@@ -8571,6 +8574,12 @@ export interface components {
              */
             node: string | null;
         };
+        /**
+         * DraftSound
+         * @description What a draft hears.
+         * @enum {string}
+         */
+        DraftSound: "live" | "test";
         /** EffectConfig_bands */
         EffectConfig_bands: {
             /** Advanced */
@@ -8951,7 +8960,7 @@ export interface components {
              */
             draw?: "Points" | "Lines" | "Fill";
             /**
-             * Dump
+             * Show a frame on LedFx's computer
              * @description dump image
              */
             dump?: boolean;
@@ -9034,7 +9043,7 @@ export interface components {
              */
             size?: number;
             /**
-             * Test
+             * Show a test pattern
              * @description ignore audio input
              */
             test?: boolean;
@@ -9272,7 +9281,7 @@ export interface components {
         /** EffectConfig_clone */
         EffectConfig_clone: {
             /**
-             * Across
+             * Horizontal offset (pixels)
              * @description pixels across offset of grab
              */
             across?: number;
@@ -9310,12 +9319,12 @@ export interface components {
              */
             diag?: boolean;
             /**
-             * Down
+             * Vertical offset (pixels)
              * @description pixels down offset of grab
              */
             down?: number;
             /**
-             * Dump
+             * Show a frame on LedFx's computer
              * @description dump image
              */
             dump?: boolean;
@@ -9355,7 +9364,7 @@ export interface components {
              */
             screen?: number;
             /**
-             * Test
+             * Show a test pattern
              * @description ignore audio input
              */
             test?: boolean;
@@ -9467,7 +9476,7 @@ export interface components {
              */
             diag?: boolean;
             /**
-             * Dump
+             * Show a frame on LedFx's computer
              * @description dump image
              */
             dump?: boolean;
@@ -9550,7 +9559,7 @@ export interface components {
              */
             stretch_height?: number;
             /**
-             * Test
+             * Show a test pattern
              * @description ignore audio input
              */
             test?: boolean;
@@ -9581,7 +9590,7 @@ export interface components {
              */
             brightness?: number;
             /**
-             * Chop
+             * Chop speed
              * @description Chop modifier
              */
             chop?: number;
@@ -9694,7 +9703,7 @@ export interface components {
              */
             diag?: boolean;
             /**
-             * Dump
+             * Show a frame on LedFx's computer
              * @description dump image
              */
             dump?: boolean;
@@ -9756,7 +9765,7 @@ export interface components {
              */
             rotate?: number;
             /**
-             * Run seconds
+             * Shortest time to fall (seconds)
              * @description Minimum number of seconds for a code line to run from top to bottom
              */
             run_seconds?: number;
@@ -9771,7 +9780,7 @@ export interface components {
              */
             tail_segments?: number;
             /**
-             * Test
+             * Show a test pattern
              * @description ignore audio input
              */
             test?: boolean;
@@ -10110,7 +10119,7 @@ export interface components {
              */
             diag?: boolean;
             /**
-             * Dump
+             * Show a frame on LedFx's computer
              * @description dump image
              */
             dump?: boolean;
@@ -10163,7 +10172,7 @@ export interface components {
              */
             gradient_source?: "auto" | "manual" | "album";
             /**
-             * Max vs mean
+             * Loudest value, not the average
              * @description Use max or mean value for bar size
              */
             max_vs_mean?: boolean;
@@ -10189,7 +10198,7 @@ export interface components {
              */
             peak_marks?: boolean;
             /**
-             * Peak percent
+             * Size of the peak marks (%)
              * @description Size of the tracer bar that follows a filtered value
              */
             peak_percent?: number;
@@ -10225,7 +10234,7 @@ export interface components {
              */
             spin_multiplier?: number;
             /**
-             * Test
+             * Show a test pattern
              * @description ignore audio input
              */
             test?: boolean;
@@ -10505,7 +10514,7 @@ export interface components {
              */
             diag?: boolean;
             /**
-             * Dump
+             * Show a frame on LedFx's computer
              * @description dump image
              */
             dump?: boolean;
@@ -10563,7 +10572,7 @@ export interface components {
              */
             spawn_rate?: number;
             /**
-             * Test
+             * Show a test pattern
              * @description ignore audio input
              */
             test?: boolean;
@@ -10609,7 +10618,7 @@ export interface components {
              */
             diag?: boolean;
             /**
-             * Dump
+             * Show a frame on LedFx's computer
              * @description dump image
              */
             dump?: boolean;
@@ -10639,7 +10648,7 @@ export interface components {
              */
             rotate?: number;
             /**
-             * Test
+             * Show a test pattern
              * @description ignore audio input
              */
             test?: boolean;
@@ -10690,7 +10699,7 @@ export interface components {
              */
             diag?: boolean;
             /**
-             * Dump
+             * Show a frame on LedFx's computer
              * @description dump image
              */
             dump?: boolean;
@@ -10742,7 +10751,7 @@ export interface components {
              */
             rotate?: number;
             /**
-             * Test
+             * Show a test pattern
              * @description ignore audio input
              */
             test?: boolean;
@@ -10788,7 +10797,7 @@ export interface components {
              */
             diag?: boolean;
             /**
-             * Dump
+             * Show a frame on LedFx's computer
              * @description dump image
              */
             dump?: boolean;
@@ -10808,7 +10817,7 @@ export interface components {
              */
             flip_vertical?: boolean;
             /**
-             * GIF FPS
+             * Frames per second
              * @description How fast to play the gif
              */
             gif_fps?: number;
@@ -10834,7 +10843,7 @@ export interface components {
              */
             rotate?: number;
             /**
-             * Test
+             * Show a test pattern
              * @description ignore audio input
              */
             test?: boolean;
@@ -11136,7 +11145,7 @@ export interface components {
              */
             diag?: boolean;
             /**
-             * Dump
+             * Show a frame on LedFx's computer
              * @description dump image
              */
             dump?: boolean;
@@ -11197,7 +11206,7 @@ export interface components {
              */
             spin?: boolean;
             /**
-             * Test
+             * Show a test pattern
              * @description ignore audio input
              */
             test?: boolean;
@@ -11238,17 +11247,17 @@ export interface components {
              */
             brightness?: number;
             /**
-             * Center horizontal
+             * Horizontal shift (%)
              * @description Center offset in horizontal direction percent of matrix width
              */
             center_horizontal?: number;
             /**
-             * Center vertical
+             * Vertical shift (%)
              * @description Center offset in vertical direction percent of matrix height
              */
             center_vertical?: number;
             /**
-             * Deep diag
+             * Draw diagnostics on the light
              * @description Diagnostic overlayed on matrix
              */
             deep_diag?: boolean;
@@ -11258,7 +11267,7 @@ export interface components {
              */
             diag?: boolean;
             /**
-             * Dump
+             * Show a frame on LedFx's computer
              * @description dump image
              */
             dump?: boolean;
@@ -11349,7 +11358,7 @@ export interface components {
              */
             stretch_vertical?: number;
             /**
-             * Test
+             * Show a test pattern
              * @description ignore audio input
              */
             test?: boolean;
@@ -11806,7 +11815,7 @@ export interface components {
              */
             capture?: boolean;
             /**
-             * CPU (seconds)
+             * Measure the CPU over (seconds)
              * @description Window over which to measure CPU usage
              */
             cpu_secs?: number;
@@ -11963,7 +11972,7 @@ export interface components {
              */
             diag?: boolean;
             /**
-             * Dump
+             * Show a frame on LedFx's computer
              * @description dump image
              */
             dump?: boolean;
@@ -12040,7 +12049,7 @@ export interface components {
              */
             stretch?: number;
             /**
-             * Test
+             * Show a test pattern
              * @description ignore audio input
              */
             test?: boolean;
@@ -12091,7 +12100,7 @@ export interface components {
              */
             decimal_digits?: number;
             /**
-             * Deep diag
+             * Draw diagnostics on the light
              * @description Diagnostic overlayed on matrix
              */
             deep_diag?: boolean;
@@ -12101,7 +12110,7 @@ export interface components {
              */
             diag?: boolean;
             /**
-             * Dump
+             * Show a frame on LedFx's computer
              * @description dump image
              */
             dump?: boolean;
@@ -12149,7 +12158,7 @@ export interface components {
              */
             gradient_source?: "auto" | "manual" | "album";
             /**
-             * Height percent
+             * Height (%)
              * @description Font size as a percentage of the display height, fonts are unpredictable!
              */
             height_percent?: number;
@@ -12174,7 +12183,7 @@ export interface components {
              */
             negative?: boolean;
             /**
-             * Option 1
+             * Extra movement
              * @description Text effect specific option switch
              */
             option_1?: boolean;
@@ -12201,12 +12210,12 @@ export interface components {
              */
             scroll_direction?: "Right to Left" | "Left to Right";
             /**
-             * Speed option 1
+             * Scroll speed
              * @description general speed slider for text effects
              */
             speed_option_1?: number;
             /**
-             * Test
+             * Show a test pattern
              * @description ignore audio input
              */
             test?: boolean;
@@ -12233,7 +12242,7 @@ export interface components {
              */
             use_gradient?: boolean;
             /**
-             * Value option 1
+             * Time per word
              * @description general value slider for text effects
              */
             value_option_1?: number;
@@ -12440,7 +12449,7 @@ export interface components {
              */
             diag?: boolean;
             /**
-             * Dump
+             * Show a frame on LedFx's computer
              * @description dump image
              */
             dump?: boolean;
@@ -12508,7 +12517,7 @@ export interface components {
              */
             rotate?: number;
             /**
-             * Test
+             * Show a test pattern
              * @description ignore audio input
              */
             test?: boolean;
@@ -12554,7 +12563,7 @@ export interface components {
              */
             diag?: boolean;
             /**
-             * Dump
+             * Show a frame on LedFx's computer
              * @description dump image
              */
             dump?: boolean;
@@ -12637,7 +12646,7 @@ export interface components {
              */
             stretch_vertical?: number;
             /**
-             * Test
+             * Show a test pattern
              * @description ignore audio input
              */
             test?: boolean;
@@ -12757,7 +12766,7 @@ export interface components {
              */
             diag?: boolean;
             /**
-             * Dump
+             * Show a frame on LedFx's computer
              * @description dump image
              */
             dump?: boolean;
@@ -12823,7 +12832,7 @@ export interface components {
              */
             star?: number;
             /**
-             * Test
+             * Show a test pattern
              * @description ignore audio input
              */
             test?: boolean;
@@ -13793,7 +13802,7 @@ export interface components {
              */
             diag?: boolean;
             /**
-             * Dump
+             * Show a frame on LedFx's computer
              * @description dump image
              */
             dump?: boolean;
@@ -13865,7 +13874,7 @@ export interface components {
              */
             stretch?: number;
             /**
-             * Test
+             * Show a test pattern
              * @description ignore audio input
              */
             test?: boolean;
@@ -13916,7 +13925,7 @@ export interface components {
              */
             diag?: boolean;
             /**
-             * Dump
+             * Show a frame on LedFx's computer
              * @description dump image
              */
             dump?: boolean;
@@ -13984,7 +13993,7 @@ export interface components {
              */
             speed?: number;
             /**
-             * Test
+             * Show a test pattern
              * @description ignore audio input
              */
             test?: boolean;
@@ -14261,7 +14270,7 @@ export interface components {
              */
             brightness?: number;
             /**
-             * Deep diag
+             * Draw diagnostics on the light
              * @description Diagnostic overlayed on matrix
              */
             deep_diag?: boolean;
@@ -14271,7 +14280,7 @@ export interface components {
              */
             diag?: boolean;
             /**
-             * Dump
+             * Show a frame on LedFx's computer
              * @description dump image
              */
             dump?: boolean;
@@ -14319,7 +14328,7 @@ export interface components {
              */
             gradient_source?: "auto" | "manual" | "album";
             /**
-             * Height percent
+             * Height (%)
              * @description Font size as a percentage of the display height, fonts are unpredictable!
              */
             height_percent?: number;
@@ -14339,7 +14348,7 @@ export interface components {
              */
             multiplier?: number;
             /**
-             * Option 1
+             * Extra movement
              * @description Text effect specific option switch
              */
             option_1?: boolean;
@@ -14366,12 +14375,12 @@ export interface components {
              */
             scroll_direction?: "Right to Left" | "Left to Right";
             /**
-             * Speed option 1
+             * Scroll speed
              * @description general speed slider for text effects
              */
             speed_option_1?: number;
             /**
-             * Test
+             * Show a test pattern
              * @description ignore audio input
              */
             test?: boolean;
@@ -14398,7 +14407,7 @@ export interface components {
              */
             use_gradient?: boolean;
             /**
-             * Value option 1
+             * Time per word
              * @description general value slider for text effects
              */
             value_option_1?: number;
@@ -14577,7 +14586,7 @@ export interface components {
              */
             peak_decay?: number;
             /**
-             * Peak percent
+             * Size of the peak marks (%)
              * @description % size of peak indicator that follows the filtered volume
              */
             peak_percent?: number;
@@ -14726,12 +14735,12 @@ export interface components {
              */
             diag?: boolean;
             /**
-             * Drop (seconds)
+             * Time to fall (seconds)
              * @description Seconds for the waterfall to drop from the top to bottom of the matrix
              */
             drop_secs?: number;
             /**
-             * Dump
+             * Show a frame on LedFx's computer
              * @description dump image
              */
             dump?: boolean;
@@ -14778,7 +14787,7 @@ export interface components {
              */
             gradient_source?: "auto" | "manual" | "album";
             /**
-             * Max vs mean
+             * Loudest value, not the average
              * @description Use max or mean value for bar size
              */
             max_vs_mean?: boolean;
@@ -14793,7 +14802,7 @@ export interface components {
              */
             rotate?: number;
             /**
-             * Test
+             * Show a test pattern
              * @description ignore audio input
              */
             test?: boolean;
@@ -14989,6 +14998,8 @@ export interface components {
              * @description How it is drawn to stay within the time that its light has for a frame: at half the width and height, and then only every second frame too
              */
             slowed: ("half_size" | "half_rate") | null;
+            /** @description live: the sound that every effect hears. test: a made-up beat of 120 a minute, which only this draft hears */
+            sound: components["schemas"]["DraftSound"];
             /**
              * Light
              * @description The light that shows it
@@ -15006,6 +15017,7 @@ export interface components {
             duration_s?: number | null;
             /** Name */
             name?: string | null;
+            sound?: components["schemas"]["DraftSound"] | null;
         };
         /**
          * EffectDraftCreate
@@ -15023,6 +15035,8 @@ export interface components {
             effect_id?: string | null;
             /** Name */
             name?: string | null;
+            /** @description test: a made-up beat, for when no music plays */
+            sound?: components["schemas"]["DraftSound"];
             /**
              * Light
              * @description The light to show it on
@@ -17356,7 +17370,7 @@ export interface components {
             port: number;
             /** Server */
             server_id: string | null;
-            /** Server URL */
+            /** Address */
             server_url: string;
         };
         /**
@@ -17798,7 +17812,7 @@ export interface components {
              */
             topic?: string;
             /**
-             * User name
+             * Username
              * @description Leave it empty if the broker asks for none.
              * @default
              */
@@ -17849,7 +17863,7 @@ export interface components {
              */
             topic?: string;
             /**
-             * User name
+             * Username
              * @description Leave it empty if the broker asks for none.
              * @default
              */
@@ -17974,7 +17988,7 @@ export interface components {
              */
             topic: string;
             /**
-             * User name
+             * Username
              * @description Leave it empty if the broker asks for none.
              */
             username?: string;
@@ -18018,7 +18032,7 @@ export interface components {
              */
             topic?: string;
             /**
-             * User name
+             * Username
              * @description Leave it empty if the broker asks for none.
              */
             username?: string;
@@ -18066,7 +18080,7 @@ export interface components {
              */
             topic?: string;
             /**
-             * User name
+             * Username
              * @description Leave it empty if the broker asks for none.
              */
             username?: string;
@@ -20032,7 +20046,7 @@ export interface components {
              * @description Comma-separated
              */
             tags: string | null;
-            /** Virtuals */
+            /** Lights */
             virtuals: (components["schemas"]["SceneEffect"] | components["schemas"]["SceneSwitch"])[];
         };
         /**
@@ -20059,7 +20073,7 @@ export interface components {
             tags?: string | null;
             /** Lights */
             virtual_ids?: string[] | null;
-            /** Virtuals */
+            /** Lights */
             virtuals?: (components["schemas"]["SceneEffectBody"] | components["schemas"]["SceneSwitch"])[] | null;
         };
         /**
@@ -20191,7 +20205,7 @@ export interface components {
             name: string;
             /** Tags */
             tags: string | null;
-            /** Virtuals */
+            /** Lights */
             virtuals: (components["schemas"]["SceneEffectBody"] | components["schemas"]["SceneSwitch"])[];
         };
         /**
@@ -20206,7 +20220,7 @@ export interface components {
             name?: string;
             /** Tags */
             tags?: string | null;
-            /** Virtuals */
+            /** Lights */
             virtuals?: (components["schemas"]["SceneEffectBody"] | components["schemas"]["SceneSwitch"])[];
         };
         /** SchemaNode */
@@ -20330,7 +20344,7 @@ export interface components {
              */
             secrets_set: "server_url"[];
             /**
-             * Server URL
+             * Address
              * @description Without a login, a query or a fragment, which can hold a token: secrets_set says whether the stored one has one. Sent back as it is, it keeps the stored one.
              */
             server_url: string;
@@ -20570,7 +20584,7 @@ export interface components {
         SnapcastServer: {
             /** Client name */
             client_name: string;
-            /** Host */
+            /** Address */
             host: string;
             /** ID */
             id: string;
@@ -20759,7 +20773,7 @@ export interface components {
             is_release: boolean;
             /**
              * Lights off
-             * @description Whether the lights are off. LedFx sends them black, and what runs on them goes on, as the previews show. These are the lights that LedFx lights, or comes to light meanwhile. One that it doesn't use stays as it is
+             * @description Whether the lights are off. LedFx sends them black, and what runs on them goes on, as the previews show. These are the lights that LedFx lights, or comes to light meanwhile. One that it doesn't use stays as it is, or goes black if it may still show the last picture that LedFx sent
              */
             lights_off: boolean;
             /** Name */
@@ -20803,7 +20817,7 @@ export interface components {
         SystemUpdate: {
             /**
              * Lights off
-             * @description Whether the lights are off. LedFx sends them black, and what runs on them goes on, as the previews show. These are the lights that LedFx lights, or comes to light meanwhile. One that it doesn't use stays as it is
+             * @description Whether the lights are off. LedFx sends them black, and what runs on them goes on, as the previews show. These are the lights that LedFx lights, or comes to light meanwhile. One that it doesn't use stays as it is, or goes black if it may still show the last picture that LedFx sent
              */
             lights_off: boolean;
             /**
@@ -20819,7 +20833,7 @@ export interface components {
         SystemUpdatePartial: {
             /**
              * Lights off
-             * @description Whether the lights are off. LedFx sends them black, and what runs on them goes on, as the previews show. These are the lights that LedFx lights, or comes to light meanwhile. One that it doesn't use stays as it is
+             * @description Whether the lights are off. LedFx sends them black, and what runs on them goes on, as the previews show. These are the lights that LedFx lights, or comes to light meanwhile. One that it doesn't use stays as it is, or goes black if it may still show the last picture that LedFx sent
              */
             lights_off?: boolean;
             /**
@@ -21367,7 +21381,7 @@ export interface components {
             matching_preset_id: string | null;
             /** Name */
             name: string;
-            /** @description Why it is off, if LedFx switched it off for another light. Null while it is on, and when somebody switched it off */
+            /** @description Why it is off, if LedFx switched it off for another light. Null while it is on, when somebody switched it off, and once the other light is deleted */
             off_because: components["schemas"]["SwitchedOff"] | null;
             /** @description The part of a device that this virtual was made for */
             part_of: components["schemas"]["DevicePart"] | null;
@@ -21770,7 +21784,7 @@ export interface components {
             matching_preset_id: string | null;
             /** Name */
             name: string;
-            /** @description Why it is off, if LedFx switched it off for another light. Null while it is on, and when somebody switched it off */
+            /** @description Why it is off, if LedFx switched it off for another light. Null while it is on, when somebody switched it off, and once the other light is deleted */
             off_because: components["schemas"]["SwitchedOff"] | null;
             /** @description The part of a device that this virtual was made for */
             part_of: components["schemas"]["DevicePart"] | null;

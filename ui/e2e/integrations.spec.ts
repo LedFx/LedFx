@@ -46,7 +46,7 @@ test('connect to Home Assistant, with a password that stays with LedFx', async (
 	await fill(/^Address of the broker/, '127.0.0.1');
 	await form.getByRole('button', { name: 'Advanced' }).click();
 	await fill(/^Port/, String(broker.port));
-	await fill(/^User name/, 'ledfx');
+	await fill(/^Username/, 'ledfx');
 	await field.fill('wrong');
 	await form.getByRole('button', { name: 'Connect', exact: true }).click();
 	await expect(page.getByRole('heading', { name: 'Home Assistant', level: 1 })).toBeVisible();
@@ -102,7 +102,7 @@ test('MQTT: the name of a scene, to copy, starts it', async ({ page, request }) 
 	await page.getByRole('button', { name: 'Advanced' }).click();
 	const port = page.getByRole('spinbutton', { name: /^Port/ });
 	await port.fill(String(broker.port));
-	await page.getByRole('textbox', { name: 'User name' }).fill('ledfx');
+	await page.getByRole('textbox', { name: 'Username' }).fill('ledfx');
 	await page.getByLabel('Password', { exact: true }).fill('open sesame');
 	await page.getByRole('button', { name: 'Connect', exact: true }).click();
 	await expect(page.getByText('Connected', { exact: true })).toBeVisible();
