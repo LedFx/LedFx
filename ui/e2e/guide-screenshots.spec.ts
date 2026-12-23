@@ -11,8 +11,8 @@ test.use({ config: FIXTURE_CONFIG });
 
 const PICTURES = join(import.meta.dirname, '../../docs/_static/guide');
 
-const shoot = async (page: Page, name: string, address: string, height = 750) => {
-	await page.setViewportSize({ width: 1200, height });
+const shoot = async (page: Page, name: string, address: string, height = 750, width = 1200) => {
+	await page.setViewportSize({ width, height });
 	await page.goto(address);
 	await snap(page, name);
 };
@@ -75,5 +75,14 @@ test('pictures of the guides', async ({ page, request, ledfx }) => {
 	const { id } = await make(request, '/api/v2/pad-sets', { name: 'Living room' });
 	await request.patch(`/api/v2/pad-sets/${id}`, { data: { virtual_ids: [SHELF, PANEL] } });
 	await shoot(page, 'pads', `/#/pads/${id}`);
+
+	const grid = {
+		rows: 1,
+		columns: 4,
+		pads: ['red', 'orange', 'blue', 'purple'].map((color) => ({ color }))
+	};
+	await request.patch(`/api/v2/pad-sets/${id}`, { data: { grid } });
+	await request.post(`/api/v2/scenes/${scenes[0]}/activate`);
+	await shoot(page, 'live', '/#/live', 844, 390); // a phone
 	beat.stop();
 });

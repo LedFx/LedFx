@@ -17,7 +17,8 @@ don't choose it if it should stay off.
 
 ## Start one
 
-Press it on the **Scenes** page. To let LedFx begin with one, choose it as **Scene at the
+Press it on the **Scenes** page. At a party, [Play live](/guide/play_live.md) has all of them
+as big buttons on your phone. To let LedFx begin with one, choose it as **Scene at the
 start** in the [settings](general.md).
 
 These can start your scenes too:

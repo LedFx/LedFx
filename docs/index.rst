@@ -10,6 +10,7 @@
    /settings/scenes
    /settings/playlists
    /guide/colour_pads
+   /guide/play_live
    /howto/virtuals
    /howto/mapping
    /settings/directing_audio
