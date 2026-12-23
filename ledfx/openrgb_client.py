@@ -85,6 +85,18 @@ class _AnswerSocket(socket.socket):
             raise ConnectionResetError("the OpenRGB server closed the connection")
         return size
 
+    def has_something_to_say(self) -> bool:
+        """Whether the server has sent something that nobody asked for. Doesn't wait,
+        and leaves it to be read. Of a closed connection, the next send tells."""
+        timeout = self.gettimeout()
+        self.settimeout(0)
+        try:
+            return bool(super().recv(1, socket.MSG_PEEK))
+        except OSError:
+            return False
+        finally:
+            self.settimeout(timeout)
+
 
 class _Connection(NetworkClient):
     """The library's connection, over an _AnswerSocket."""

@@ -109,6 +109,10 @@ Hubs, the bridges and servers that devices are behind:
   device then shows; a device that LedFx reaches by itself has null there.
   `add` is null for an entertainment area whose name another one has already;
   `cannot_add` says what to do, in words to show.
+- OpenRGB numbers its devices anew when one comes or goes. LedFx finds each by its
+  name, serial number and place, and then changes the `openrgb_id` in its `config`.
+  Who changes the `openrgb_id` chooses another device. The `key` of an entry in
+  `/behind` stays with its device.
 - While LedFx can't use a hub, its devices are offline, and their `trouble` has the
   code `hub`. The hub's own `trouble` says why, once for all of them.
 - A hub stays when its last device is deleted here. In v1, which shows no hubs, it

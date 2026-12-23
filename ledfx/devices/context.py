@@ -88,6 +88,10 @@ class KnownLights(Protocol):
         light than the device's own. If not, that got a new board. Loop only."""
         ...
 
+    def ids_beside(self, device_id: str) -> frozenset[str]:
+        """The hardware_id of each other device behind the same hub. Loop only."""
+        ...
+
 
 class _HasConfig(Protocol):
     @property

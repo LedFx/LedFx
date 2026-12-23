@@ -1,7 +1,6 @@
 """What is behind a hub: the entertainment areas of a Hue bridge, and the devices of
 an OpenRGB server. The bridge or server is asked each time."""
 
-import hashlib
 from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -11,9 +10,11 @@ from openrgb.orgb import Device as ServerDevice
 
 from ledfx.configuration.models import DeviceEntry, HubEntry, HubType
 from ledfx.devices.hue import is_streamed_here
+from ledfx.devices.openrgb import OpenRGB
 from ledfx.hue_bridge import Area, HubTrouble, areas_of, looked_up
 from ledfx.names import reported_name
 from ledfx.openrgb_discovery import ask_for_devices, can_be_driven
+from ledfx.openrgb_identity import Identified, identify, keys_of
 from ledfx.trouble import TroubleCode
 
 if TYPE_CHECKING:
@@ -121,21 +122,55 @@ def _device_for(
     return None
 
 
-async def _devices_of_server(ledfx: "LedFxCore", hub: HubEntry) -> list[BehindHub]:
-    address = await looked_up(hub.address)
+async def note_new_numbers(ledfx: "LedFxCore", hub: HubEntry) -> frozenset[str]:
+    """Before a device is added by its number: LedFx's devices behind an OpenRGB
+    server get the numbers that they have there now. Gives the ids of those that the
+    server doesn't list, whose old numbers others can have. Raises NotReady when the
+    server can't be used, and as ensure_still. Loop only."""
     try:
-        devices = await ask_for_devices(address, hub.port)
+        devices = await _listed_by(hub)
+    except HubTrouble as trouble:
+        raise ledfx.hubs.refusal(hub, trouble) from trouble
+    ledfx.hubs.ensure_still(hub)
+    known = _known_among(ledfx, hub, devices)
+    for device, found in known:
+        device.found_as(found)
+    return frozenset(ledfx.hubs.device_ids_behind(hub.id)) - {d.id for d, _ in known}
+
+
+async def _listed_by(server: HubEntry) -> list[ServerDevice]:
+    address = await looked_up(server.address)
+    try:
+        return await ask_for_devices(address, server.port)
     except OSError as error:
         raise HubTrouble(
             "No OpenRGB server answers at its address", TroubleCode.NO_ANSWER
         ) from error
+
+
+def _known_among(
+    ledfx: "LedFxCore", hub: HubEntry, devices: Sequence[ServerDevice]
+) -> list[tuple[OpenRGB, Identified]]:
+    """The devices of LedFx behind hub, each with the one that it is for."""
+    known: list[tuple[OpenRGB, Identified]] = []
+    for entry in _entries_behind(ledfx, hub):
+        device = ledfx.devices.get(entry.id)
+        if isinstance(device, OpenRGB):
+            found = identify(devices, device.wanted())
+            if found is not None:
+                known.append((device, found))
+    return known
+
+
+async def _devices_of_server(ledfx: "LedFxCore", hub: HubEntry) -> list[BehindHub]:
+    devices = await _listed_by(hub)
     ids = {
-        entry.config.get("openrgb_id", 0): entry.id
-        for entry in _entries_behind(ledfx, hub)
+        found.device.id: device.id
+        for device, found in _known_among(ledfx, hub, devices)
     }
     drivable = [
         (key, device)
-        for key, device in zip(_keys(devices), devices, strict=True)
+        for key, device in zip(keys_of(devices), devices, strict=True)
         if can_be_driven(device)
     ]
     names = _numbered(
@@ -186,21 +221,6 @@ def _free_names(ledfx: "LedFxCore", names: Sequence[str]) -> list[str]:
     for name in names:
         free.append(ledfx.devices.first_free_name(name, also_taken=free))
     return free
-
-
-def _keys(devices: Sequence[ServerDevice]) -> list[str]:
-    """The server numbers its devices anew when one comes or goes. What it says of
-    each stays: its name, serial number and place in the computer. Those that are
-    the same in all three are told apart by their order."""
-    same = Counter[str]()
-    keys: list[str] = []
-    for device in devices:
-        about = device.metadata
-        said = repr((device.name, about.serial, about.location)).encode()
-        digest = hashlib.blake2s(said, digest_size=8).hexdigest()
-        same[digest] += 1
-        keys.append(f"{digest}-{same[digest]}")
-    return keys
 
 
 def _entries_behind(ledfx: "LedFxCore", hub: HubEntry) -> list[DeviceEntry]:
