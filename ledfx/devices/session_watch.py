@@ -49,8 +49,8 @@ class SessionWatch:
     device answers
 
     - that it forgot, or
-    - that it stopped, after it was away or LedFx sent it no frames for a
-      while (paused), or
+    - that it stopped, after it was away or got no frames for a while: LedFx
+      sent none (paused), or could not send them, or
     - that it is on, after it was away: it may have been without power.
 
     Away means that unanswered_when_away questions in a row went without an
@@ -73,6 +73,7 @@ class SessionWatch:
         report_forgotten: Callable[[], None],
         *,
         unanswered_when_away: int,
+        sends_fail: Callable[[], bool] = lambda: False,
     ) -> None:
         self._device_name = device_name
         self._ask = ask
@@ -80,6 +81,9 @@ class SessionWatch:
         self._frames_sent = frames_sent
         self._report_forgotten = report_forgotten
         self._unanswered_when_away = unanswered_when_away
+        # Whether the frames can't be sent now, for a device that ends its
+        # session when none arrive.
+        self._sends_fail = sends_fail
         self._watching = loop.create_task(self._watch())
 
     async def stop(self) -> None:
@@ -135,15 +139,18 @@ class SessionWatch:
 
     async def _wait_while_streaming(self, seconds: float) -> bool:
         """Wait seconds, and until frames are being sent. Returns whether
-        they stopped meanwhile: none was sent for ASK_AGAIN_S. Even the
-        slowest output gets 10 a second."""
+        they stopped meanwhile: none was sent for ASK_AGAIN_S, or they could
+        not be sent. Even the slowest output gets 10 a second.
+
+        While they can't be sent, a new session would end like the one before:
+        a light that refuses frames for good would be started again and again."""
         looks_left = round(seconds / ASK_AGAIN_S)
         paused = False
         while True:
             frames_before = self._frames_sent()
             await asyncio.sleep(ASK_AGAIN_S)
             looks_left -= 1
-            if self._frames_sent() == frames_before:
+            if self._frames_sent() == frames_before or self._sends_fail():
                 paused = True
             elif looks_left <= 0:
                 return paused

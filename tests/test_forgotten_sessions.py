@@ -21,6 +21,7 @@ from ledfx.devices.govee import Govee
 from ledfx.devices.nanoleaf import NanoleafDevice
 from ledfx.devices.output_supervisor import OutputT
 from ledfx.devices.session_watch import SessionAnswer, SessionWatch
+from ledfx.devices.twinkly import TwinklyDevice
 from ledfx.devices.twinkly_squares import (
     TwinklySquaresDevice,
     ask_for_real_time,
@@ -35,7 +36,11 @@ from tests.test_govee_lifecycle import (
     govee_sockets,
 )
 from tests.test_utilities.device_context import device_context, device_context_parts
-from tests.test_utilities.device_output import settle, use_fast_retries
+from tests.test_utilities.device_output import (
+    settle,
+    udp_receiver,
+    use_fast_retries,
+)
 from tests.test_utilities.fake_nanoleaf import (
     EXTERNAL_CONTROL,
     TOKEN,
@@ -110,6 +115,7 @@ class ScriptedDevice:
         self.asked = 0
         self.frames = 0
         self.sends_frames = True
+        self.sends_fail = False
         self.forgotten = 0
 
     async def ask(self) -> SessionAnswer:
@@ -139,6 +145,7 @@ async def watching(
             device.frames_sent,
             device.report,
             unanswered_when_away=2,
+            sends_fail=lambda: device.sends_fail,
         )
         try:
             yield
@@ -233,6 +240,22 @@ async def test_a_pause_is_remembered_after_an_unclear_answer() -> None:
     async with watching(device):
         await asyncio.sleep(MANY_SCRIPTED_CHECKS_S)
         device.sends_frames = True
+        await wait_until(lambda: device.forgotten == 1)
+
+
+async def test_frames_that_could_not_be_sent_are_a_pause() -> None:
+    """A light that refuses them for good is not asked, and so not started
+    again each time."""
+    device = ScriptedDevice(STREAMS)
+    async with watching(device):
+        await wait_until(lambda: device.asked > 0)
+        device.sends_fail = True
+        await asyncio.sleep(MANY_SCRIPTED_CHECKS_S)
+        asked = device.asked
+        device.answers = [STOPPED]
+        await asyncio.sleep(MANY_SCRIPTED_CHECKS_S)
+        assert (device.asked, device.forgotten) == (asked, 0)
+        device.sends_fail = False
         await wait_until(lambda: device.forgotten == 1)
 
 
@@ -439,6 +462,54 @@ async def test_a_twinkly_whose_token_got_too_old_is_started_again(
         starts = twinkly.modes_asked.count("rt")
         twinkly.end_the_token()
         await wait_until(lambda: twinkly.modes_asked.count("rt") > starts)
+
+
+async def test_a_twinkly_that_missed_frames_for_a_moment_is_started_again(
+    monkeypatch: pytest.MonkeyPatch, twinkly: FakeTwinkly
+) -> None:
+    monkeypatch.setattr("ledfx.devices.native_packet.QUIET_BEFORE_REACHABLE_S", 0.1)
+    async with running_squares() as device:
+        await wait_until(lambda: twinkly.mode_reads > 1)
+        await start_again_after_missed_frames(device, twinkly)
+
+
+async def test_another_twinkly_that_missed_frames_is_started_again(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    light = FakeTwinkly()
+    light.about = {"led_profile": "RGB", "fw_family": "F"}
+    monkeypatch.setattr("ledfx.devices.twinkly_client.HTTP_PORT", light.port)
+    monkeypatch.setattr("ledfx.devices.native_packet.QUIET_BEFORE_REACHABLE_S", 0.1)
+    config = TwinklyDevice.Config.model_validate(
+        {"name": "tree", "ip_address": "127.0.0.1"}
+    )
+    try:
+        with udp_receiver() as frames:
+            port = frames.getsockname()[1]
+            monkeypatch.setattr("ledfx.devices.twinkly.FRAME_PORT", port)
+            device = TwinklyDevice(device_context(), config)
+            device.activate()
+            await settle(device)
+            async with streaming(device):
+                await start_again_after_missed_frames(device, light)
+            await device.async_shutdown()
+    finally:
+        light.stop()
+
+
+async def start_again_after_missed_frames(
+    device: TwinklySquaresDevice | TwinklyDevice, light: FakeTwinkly
+) -> None:
+    """The network fails for so short a time that no question is lost, but the
+    light has left real-time mode."""
+    output = device._supervisor.output
+    assert output is not None
+    with patch.object(output.sender, "send", side_effect=OSError("no route")):
+        await wait_until(lambda: output.failing)
+        light.play_its_own_effects()
+        await asyncio.sleep(MANY_CHECKS_S)
+        assert light.modes_asked.count("rt") == 1
+    await wait_until(lambda: light.modes_asked.count("rt") == 2)
 
 
 @pytest.mark.parametrize(

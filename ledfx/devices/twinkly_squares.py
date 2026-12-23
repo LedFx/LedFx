@@ -421,6 +421,7 @@ class TwinklySquaresDevice(NetworkedDevice[ConnectionlessOutput[TwinklyOutput]])
                 ),
             ),
             unanswered_when_away=2,
+            sends_fail=lambda: output.failing,
         )
         return output
 
