@@ -104,7 +104,7 @@ class Waterfall(Twod, GradientEffect):
             end = max(start, int(((self.r_width / float(self.bands)) * (i + 1)) - 1))
             self.bandsx.append([start, end])
         # protect from 0 half_height and divide by zero risk
-        self.half_height = max(1, int(self.r_height // 2))
+        self.half_height = max(1, self.r_height // 2)
         self.half_odd = bool(self.r_height % 2)
 
         if (

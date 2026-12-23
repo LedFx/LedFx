@@ -6,7 +6,7 @@ from typing import Annotated, NamedTuple
 
 # import aiohttp
 # import asyncio
-from pydantic import Field
+from pydantic import Field, JsonValue
 from typing_extensions import override
 
 from ledfx.configuration.fields import HIDDEN, X_REQUIRED, InForms
@@ -26,19 +26,20 @@ from ledfx.utils import finite_number
 _LOGGER = logging.getLogger(__name__)
 
 
-def trigger_id_of(song_id: str, song_position: float) -> str:
+def trigger_id_of(song_id: JsonValue, song_position: JsonValue) -> str:
     """The id of the trigger for a moment of a song: it has one at most."""
     return f"{song_id}-{song_position}"
 
 
 class SongTrigger(NamedTuple):
-    """A moment of a song, and the scene that it activates."""
+    """A moment of a song, and the scene that it activates. v1 checks nothing of
+    the song: it stores what JSON it is sent, such as a number for a name."""
 
     id: str
     scene_id: str
-    song_id: str
-    song_name: str
-    song_position: float
+    song_id: JsonValue
+    song_name: JsonValue
+    song_position: JsonValue
 
     @property
     def position_ms(self) -> float | None:
@@ -148,7 +149,11 @@ class Spotify(Integration):
         return None
 
     def create_trigger(
-        self, scene_id: str, song_id: str, song_name: str, song_position: float
+        self,
+        scene_id: str,
+        song_id: JsonValue,
+        song_name: JsonValue,
+        song_position: JsonValue,
     ) -> None:
         """Make a moment of a song activate a scene, and store that. The same
         moment again, for the same scene, gets the new song_name.
@@ -173,7 +178,11 @@ class Spotify(Integration):
         self._ledfx.integrations.store_data(self.id)
 
     def move_trigger(
-        self, scene_id: str, song_id: str, song_name: str, song_position: float
+        self,
+        scene_id: str,
+        song_id: JsonValue,
+        song_name: JsonValue,
+        song_position: JsonValue,
     ) -> None:
         """Make a moment of a song that has a trigger activate scene_id
         instead, under this song_name, and store that.

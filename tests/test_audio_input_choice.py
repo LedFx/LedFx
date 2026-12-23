@@ -75,6 +75,17 @@ def test_choosing_an_input_in_v1_stores_its_id(monkeypatch: pytest.MonkeyPatch) 
     assert core.audio_service.chosen_input_id() == input_id(MIC, 2)
 
 
+def test_the_index_that_json_gives_as_a_float_is_stored_as_an_int(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    list_devices(monkeypatch, {0: MIC, 2: LINE})
+    core = core_with({})
+    core.audio_service.select_device(2.0)
+    stored = core.config.audio.audio_device
+    assert (stored, type(stored)) == (2, int)
+    assert core.config.audio.audio_device_name == LINE
+
+
 def test_changing_the_input_in_the_settings_stores_its_id(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

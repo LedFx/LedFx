@@ -730,7 +730,7 @@ class SendspinAudioStream:
     def _handle_sendspin_volume(self, volume: int | None) -> None:
         if volume is None:
             return
-        self._sendspin_volume = int(volume)
+        self._sendspin_volume = volume
         self._report_sendspin_state("sendspin_volume_changed")
 
     def _metadata_pause_handler(self, server_state_payload: ServerStatePayload) -> None:

@@ -342,7 +342,7 @@ class Equalizer2d(Twod, GradientEffect):
             band_start, band_end = self.bandsx[i]
             if self.center:
                 peak_scaled = int(self.half_height * self.peaks[i])
-                peak_end = int(peak_scaled + self.peak_size // 2)
+                peak_end = peak_scaled + self.peak_size // 2
                 self.m_draw.rectangle(
                     (
                         band_start,

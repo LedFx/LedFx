@@ -136,8 +136,8 @@ class ScanAndFlareAudioEffect(AudioReactiveEffect, GradientEffect):
 
         step_size = step_size * self.bar
 
-        scan_width_pixels = int(
-            max(1, int(self.pixel_count / 100.0 * self.config.scan_width))
+        scan_width_pixels = max(
+            1, int(self.pixel_count / 100.0 * self.config.scan_width)
         )
         self.scan_pos, self.returning = move_eye(
             self.scan_pos,

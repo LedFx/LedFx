@@ -2829,10 +2829,10 @@ class AudioAnalysisSource(AudioInputSource):
             _LOGGER.warning("%s", e)
             return None
         return SongSection(
-            section=int(finder.get_section()),
+            section=finder.get_section(),
             intensity=float(finder.get_intensity()),
             riser=float(finder.get_riser()),
-            drop_start=bool(finder.get_drop_start()),
+            drop_start=finder.get_drop_start(),
         )
 
     @cache  # noqa: B019

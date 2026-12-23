@@ -328,8 +328,7 @@ def parse_artdmx(data: bytes) -> tuple[int, bytes] | None:
     length = (data[16] << 8) | data[17]
     if length > DMX_CHANNELS:
         return None
-    dmx = data[18 : 18 + length]
-    return universe, bytes(dmx)
+    return universe, data[18 : 18 + length]
 
 
 async def _open_port(bind: str, port: int) -> socket.socket:

@@ -7,6 +7,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from ledfx.configuration.models import PlaylistMode
 from ledfx.events import PlaylistStoppedEvent, ResourceChangedEvent
 from ledfx.playlists import (
     CheckpointRefused,
@@ -18,7 +19,7 @@ from tests.test_utilities.fake_ledfx import fake_ledfx
 pytestmark = pytest.mark.asyncio
 
 MINUTE = 60_000
-JITTER: dict[str, dict[str, object]] = {
+JITTER: dict[str, object] = {
     "jitter": {"enabled": True, "factor_min": 2, "factor_max": 2}
 }
 
@@ -51,8 +52,8 @@ class Player:
         self,
         scene_id: str,
         *,
-        mode: str | None = None,
-        timing: dict[str, dict[str, object]] | None = None,
+        mode: PlaylistMode | None = None,
+        timing: dict[str, object] | None = None,
     ) -> None:
         """Start, skip to scene_id, and let it play for 20 seconds."""
         await self.manager.start("a", mode=mode, timing=timing)
@@ -318,6 +319,23 @@ async def test_a_restore_follows_settings_that_changed_meanwhile(
     state = await player.state()
     assert (state["mode"], state["index"], state["scene_id"]) == ("shuffle", 0, "s2")
     assert await player.seconds_left() == 160
+
+
+@pytest.mark.parametrize("effective_ms", [60_000.0, "60000", None])
+async def test_a_restore_plays_on_from_a_damaged_duration(
+    player: Player, effective_ms: float | str | None
+) -> None:
+    """The journal is JSON, and nothing checks this value when it is read."""
+    await player.play("s2")
+    checkpoint = player.manager.recovery_checkpoint()
+    checkpoint["effective_duration_ms"] = effective_ms
+    await player.manager.pause()
+    assert await player.manager.restore_checkpoint(checkpoint)
+    state = await player.state()
+    assert state["scene_id"] == "s2"
+    assert isinstance(state.get("effective_duration_ms", 0), int)
+    await asyncio.sleep(0)
+    assert await player.seconds_left() == 40
 
 
 @pytest.mark.parametrize(

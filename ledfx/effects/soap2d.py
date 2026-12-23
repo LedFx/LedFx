@@ -131,7 +131,7 @@ class Soap2D(Twod, GradientEffect):
             self._need_seed = True
 
     def _ensure_buffers(self, force: bool = False) -> bool:
-        H, W = int(self.r_height), int(self.r_width)
+        H, W = self.r_height, self.r_width
         if H <= 0 or W <= 0:
             return False
         if not force and H == self._h and W == self._w:

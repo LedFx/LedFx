@@ -623,7 +623,7 @@ class SilenceSceneController:
                     self._restore_effect(virtual_id, saved)
                     self._ledfx.virtuals.set_runtime_active(
                         virtual_id,
-                        bool(saved.get("active", True)),
+                        saved.get("active", True),
                         off_because=_read_off_because(
                             virtual_id, saved.get("off_because")
                         ),
@@ -679,7 +679,7 @@ class SilenceSceneController:
                 config=config,
                 runs_unstored=saved.get("runs_unstored", False),
             ),
-            run=bool(saved.get("active", True)),
+            run=saved.get("active", True),
         )
 
     async def recover_startup(self) -> StartupRecoveryOutcome:

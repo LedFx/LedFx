@@ -95,8 +95,8 @@ class ScanAudioEffect(AudioReactiveEffect, GradientEffect, ModulateEffect):
         self.block = self.pixel_count / self.config.count
         self.step_per_sec = self.pixel_count / 100.0 * self.config.speed
 
-        self.scan_width_pixels = int(
-            max(1, int(self.block / 100.0 * self.config.scan_width))
+        self.scan_width_pixels = max(
+            1, int(self.block / 100.0 * self.config.scan_width)
         )
 
         self.bounce = self.config.bounce

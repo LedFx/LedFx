@@ -17,12 +17,13 @@ from contextlib import nullcontext
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, TypedDict
 
-from pydantic import ValidationError
+from pydantic import JsonValue, ValidationError
 
 from ledfx.configuration.fields import EnumSource, LiveIds, PlaylistIdStr, SceneIdStr
 from ledfx.configuration.models import (
     Playlist,
     PlaylistItem,
+    PlaylistMode,
     PlaylistTiming,
     replace_model,
 )
@@ -43,6 +44,7 @@ from ledfx.loop_thread import assert_loop_thread
 from ledfx.messages import Message
 from ledfx.names import NAME_IN_BODY, ensure_unique_name, name_and_id
 from ledfx.playlist_order import order_after_change
+from ledfx.utils import finite_number
 
 if TYPE_CHECKING:
     from ledfx.virtuals import OffBecause
@@ -52,14 +54,14 @@ _LOGGER = logging.getLogger(__name__)
 
 class PlaylistRecoveryCheckpoint(TypedDict, total=False):
     active: bool
-    paused: bool
+    paused: JsonValue  # not checked when a journal is read
     playlist_id: str
     index: int
     order: list[int]
     runtime_items: list[dict[str, object]]
-    mode_override: str | None
+    mode_override: PlaylistMode | None
     timing_override: dict[str, object] | None
-    effective_duration_ms: int | None
+    effective_duration_ms: JsonValue  # not checked when a journal is read
     remaining_ms: int | None
     remaining_for_order_pos: int
     playlist: dict[str, object]
@@ -72,7 +74,7 @@ class PlayerState:
 
     playlist_id: str
     paused: bool
-    mode: str
+    mode: PlaylistMode
     timing: PlaylistTiming
     order: list[int]  # the index in the list of each item, as this round plays them
     scene_ids: list[str]  # in that order
@@ -129,7 +131,7 @@ class PlaylistManager:
         # which order-position the remaining_ms corresponds to
         self._remaining_for_order_pos: int | None = None
         # runtime-only mode override applied when starting a playlist (None = use configured)
-        self._mode_override: str | None = None
+        self._mode_override: PlaylistMode | None = None
         # runtime-only timing override applied when starting a playlist
         self._timing_override: dict | None = None
         # runtime-resolved items list (for dynamic "all scenes" playlists with empty items)
@@ -180,7 +182,7 @@ class PlaylistManager:
             )
         )
 
-    def _effective_mode(self, playlist: dict | None) -> str:
+    def _effective_mode(self, playlist: dict | None) -> PlaylistMode:
         """Return the effective playback mode for a playlist, honoring
         a runtime override when present.
         """
@@ -194,7 +196,7 @@ class PlaylistManager:
         self,
         playlist: dict | None,
         items: list,
-        desired_mode: str | None = None,
+        desired_mode: PlaylistMode | None = None,
     ) -> None:
         """Ensure self._order is a concrete permutation matching the
         provided items. If the order is missing or its length doesn't
@@ -258,7 +260,7 @@ class PlaylistManager:
         and timing. If `preserved` is provided, return that (used on resume).
         """
         if preserved is not None:
-            return int(preserved)
+            return preserved
         jitter = timing.get("jitter", {}) or {}
         jitter_enabled = bool(jitter.get("enabled", False))
         if jitter_enabled:
@@ -650,7 +652,7 @@ class PlaylistManager:
                     and self._remaining_for_order_pos == order_pos
                     and self._item_effective_duration_ms is not None
                 ):
-                    preserved = int(self._item_effective_duration_ms)
+                    preserved = self._item_effective_duration_ms
                 effective_duration_ms = self._sample_effective_duration(
                     base_duration_ms, timing, preserved
                 )
@@ -660,7 +662,7 @@ class PlaylistManager:
                     self._remaining_ms is not None
                     and self._remaining_for_order_pos == order_pos
                 ):
-                    sleep_ms = int(self._remaining_ms)
+                    sleep_ms = self._remaining_ms
                     # compute an adjusted start timestamp so elapsed calculation works
                     self._item_start_ts = time.monotonic() - (
                         (effective_duration_ms - sleep_ms) / 1000.0
@@ -757,7 +759,7 @@ class PlaylistManager:
     async def start_or_raise(
         self,
         playlist_id: str,
-        mode: str | None = None,
+        mode: PlaylistMode | None = None,
         timing: PlaylistTiming | None = None,
     ) -> None:
         """start(), for a caller that is to say why a playlist can't start.
@@ -793,7 +795,10 @@ class PlaylistManager:
             )
 
     async def start(
-        self, pid: str, mode: str | None = None, timing: dict | None = None
+        self,
+        pid: str,
+        mode: PlaylistMode | None = None,
+        timing: dict[str, object] | None = None,
     ) -> bool:
         """Start a playlist by id. Stops any current playlist.
 
@@ -811,7 +816,7 @@ class PlaylistManager:
             return await self._start(pid, mode, timing)
 
     async def _start(
-        self, pid: str, mode: str | None, timing: dict[str, object] | None
+        self, pid: str, mode: PlaylistMode | None, timing: dict[str, object] | None
     ) -> bool:
         """start, for a caller that holds the lock."""
         if pid not in self._playlists:
@@ -1053,7 +1058,7 @@ class PlaylistManager:
         self._mode_override = checkpoint.get("mode_override")
         self._timing_override = checkpoint.get("timing_override")
         self._active_playlist_id = pid
-        self._active_index = max(0, int(checkpoint.get("index", 0)))
+        self._active_index = max(0, checkpoint.get("index", 0))
         order = checkpoint.get("order")
         if (
             isinstance(order, list)
@@ -1066,7 +1071,10 @@ class PlaylistManager:
         else:
             self._order = []
             self._ensure_order(self._playlists[pid], items)
-        self._item_effective_duration_ms = checkpoint.get("effective_duration_ms")
+        effective_ms = finite_number(checkpoint.get("effective_duration_ms"))
+        self._item_effective_duration_ms = (
+            None if effective_ms is None else int(effective_ms)
+        )
         self._remaining_ms = checkpoint.get("remaining_ms")
         self._remaining_for_order_pos = checkpoint.get("remaining_for_order_pos")
         self._paused = bool(checkpoint.get("paused", False))
@@ -1142,7 +1150,7 @@ class PlaylistManager:
         its scene begins."""
         position = self._active_index % len(self._order)
         if self._remaining_ms is not None and self._remaining_for_order_pos == position:
-            return int(self._remaining_ms)
+            return self._remaining_ms
         if self._item_start_ts and self._item_effective_duration_ms:
             elapsed_ms = int((time.monotonic() - self._item_start_ts) * 1000)
             return max(0, self._item_effective_duration_ms - elapsed_ms)

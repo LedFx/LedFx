@@ -142,7 +142,7 @@ def test_without_a_report_config_json_stays_the_old_one(
         )
         store = ConfigStore.load(str(tmp_path))
     assert store.error is not None
-    assert "disk full" in str(store.error)
+    assert "disk full" in store.error
     assert config_on_disk(tmp_path) == OLD
 
     again = ConfigStore.load(str(tmp_path))

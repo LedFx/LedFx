@@ -376,7 +376,7 @@ async def test_a_bridge_that_does_not_know_ledfx_lists_nothing(
     network.bridges[OLD].knows_login = False
     response = await v2_client.get(f"{BRIDGE}/available-devices")
     problem = await expect_problem(response, 409, "needs-pairing")
-    assert "no longer accepts LedFx" in str(problem["detail"])
+    assert "no longer accepts LedFx" in problem["detail"]
 
 
 async def test_who_is_silent_lists_nothing(
@@ -391,7 +391,7 @@ async def test_who_is_silent_lists_nothing(
     for hub, said in ((BRIDGE, "No answer from"), (SERVER, "No OpenRGB server")):
         response = await v2_client.get(f"{hub}/available-devices")
         problem = await expect_problem(response, 503, "unavailable")
-        assert said in str(problem["detail"])
+        assert said in problem["detail"]
     assert '"Upstairs": No answer from' in caplog.text  # the log names the hub
 
 

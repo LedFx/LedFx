@@ -129,6 +129,33 @@ async def test_a_moment_that_v1_stored_as_a_float_is_the_same(
     assert problem["in_use_by"] == {"kind": "trigger", "id": "song2-1000.0"}
 
 
+async def test_a_song_that_v1_stored_as_numbers_is_listed_as_text(
+    v2_client: Client,
+) -> None:
+    store_as_v1(v2_client, {"scn_party00000": {"5-1000": [5, 7, 1000]}})
+    [trigger] = await listed(v2_client)
+    assert (trigger["song_id"], trigger["song_name"]) == ("5", "7")
+
+
+async def test_a_song_id_that_v1_stored_as_a_number_is_the_same_song(
+    v2_client: Client,
+) -> None:
+    store_as_v1(v2_client, {"scn_party00000": {"5-1000": [5, "Song Five", 1000]}})
+    resp = await v2_client.post(URL, json={**NEW, "song_id": "5"})
+    problem = await expect_problem(resp, 409, "conflict")
+    assert problem["in_use_by"] == {"kind": "trigger", "id": "5-1000"}
+
+
+async def test_a_song_name_that_v1_stored_as_a_number_can_move_to_another_scene(
+    v2_client: Client,
+) -> None:
+    store_as_v1(v2_client, {"scn_party00000": {"5-1000": [5, 7, 1000]}})
+    resp = await v2_client.patch(f"{URL}/5-1000", json={"scene_id": "scn_ch11100000"})
+    assert resp.status == 200, await resp.text()
+    changed: TriggerJson = await resp.json()
+    assert (changed["scene_id"], changed["song_name"]) == ("scn_ch11100000", "7")
+
+
 @pytest.mark.parametrize("position", [float("nan"), float("inf"), 10**400])
 async def test_a_position_that_json_cannot_hold_is_null(
     v2_client: Client, position: float
