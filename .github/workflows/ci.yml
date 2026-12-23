@@ -144,7 +144,7 @@ jobs:
           windows_checks=false
           pythons='["3.11", "3.12", "3.13", "3.14"]'
           windows_pythons='["3.11", "3.14"]' # oldest and newest supported
-          browsers='["chromium", "webkit"]' # webkit is Safari's engine
+          browsers='["chromium", "firefox", "webkit"]' # webkit is Safari's engine
           # previous_filename: moving code out of ledfx/ into docs/ is still a code change
           if [[ "$EVENT" == merge_group || "$EVENT" == push && "$REF" == refs/heads/main ]]; then
             build=false macos=false
@@ -163,7 +163,7 @@ jobs:
           elif [ "$EVENT" = schedule ]; then
             # What a merge to main leaves out.
             docker=false
-            pythons='["3.12", "3.13"]' windows_pythons='["3.11"]' browsers='["webkit"]'
+            pythons='["3.12", "3.13"]' windows_pythons='["3.11"]' browsers='["firefox", "webkit"]'
             complete=$(gh api -X GET "repos/$REPO/actions/workflows/ci.yml/runs" -f head_sha="$GITHUB_SHA" -f status=success \
               --jq '[.workflow_runs[] | select(.event | IN("schedule", "workflow_dispatch"))] | length') || complete=0
             if [ "$complete" != 0 ]; then
@@ -403,7 +403,7 @@ jobs:
   # The web UI (ui/README.md): its types against the committed API spec, its
   # unit tests, and a browser that uses it with a real LedFx and dummy devices.
   ui:
-    name: Web UI${{ matrix.browser == 'webkit' && ' (WebKit)' || '' }}
+    name: Web UI${{ matrix.browser == 'webkit' && ' (WebKit)' || matrix.browser == 'firefox' && ' (Firefox)' || '' }}
     needs: [plan, lint]
     if: needs.plan.outputs.ui == 'true'
     strategy:
@@ -446,7 +446,7 @@ jobs:
           BROWSER: ${{ matrix.browser }}
       - name: Browser tests
         env:
-          E2E_BROWSER: ${{ matrix.browser == 'webkit' && 'Desktop Safari' || '' }}
+          E2E_BROWSER: ${{ matrix.browser == 'webkit' && 'Desktop Safari' || matrix.browser == 'firefox' && 'Desktop Firefox' || '' }}
         run: |
           # They run without a network, in a user namespace, which Ubuntu's AppArmor refuses by default.
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0

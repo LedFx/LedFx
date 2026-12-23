@@ -34,7 +34,7 @@
 		"@inlang/plugin-message-format": "^4.6.3",
 		"@internationalized/date": "^3.12.4",
 		"@lucide/svelte": "^1.89.0",
-		"@playwright/test": "^1.65.2",
+		"@playwright/test": "^1.66.0",
 		"@sveltejs/vite-plugin-svelte": "^7.3.3",
 		"@tailwindcss/vite": "^4.3.5",
 		"@testing-library/jest-dom": "^8.0.0",

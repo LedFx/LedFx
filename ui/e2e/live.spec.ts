@@ -86,39 +86,44 @@ test('play live: a press on a pad colours its lights, and another gives them bac
 	await removeScene(request, scene);
 });
 
-test('the lights flash for as long as the button is held', async ({ page, context, request }) => {
-	await request.put(`/api/v2/virtuals/${SHELF}/effect`, { data: { type: 'rainbow' } });
-	const lights = await context.newPage();
-	await lights.goto(`/#/lights/${SHELF}`);
-	const isWhite = () =>
-		lights.getByTestId('preview').evaluate((canvas: HTMLCanvasElement) => {
-			const { width } = canvas;
-			const { data } = canvas.getContext('2d')!.getImageData(0, 0, width, 1);
-			return data.length > 4 && data.every((part) => part === 255);
-		});
-	await expect.poll(isWhite).toBe(false);
-	await page.goto('/#/live');
-	const flash = page.getByRole('button', { name: 'Flash' });
-	await flash.hover();
-	await page.mouse.down();
-	await expect.poll(isWhite).toBe(true);
-	await page.waitForTimeout(3000); // longer than it lasts by itself
-	expect(await isWhite()).toBe(true);
-	await page.mouse.up();
-	await expect.poll(isWhite).toBe(false);
+test.describe('with a mouse', () => {
+	// On its phones, Playwright's Firefox gives a page no pointer events for a mouse.
+	test.use({ hasTouch: false, isMobile: false });
 
-	// Also by keys. It ends when the page loses them.
-	await flash.focus();
-	await page.keyboard.down('Space');
-	await expect.poll(isWhite).toBe(true);
-	await page.getByRole('link', { name: 'Leave this page' }).focus();
-	await expect.poll(isWhite).toBe(false);
-	await page.keyboard.up('Space');
+	test('the lights flash for as long as the button is held', async ({ page, context, request }) => {
+		await request.put(`/api/v2/virtuals/${SHELF}/effect`, { data: { type: 'rainbow' } });
+		const lights = await context.newPage();
+		await lights.goto(`/#/lights/${SHELF}`);
+		const isWhite = () =>
+			lights.getByTestId('preview').evaluate((canvas: HTMLCanvasElement) => {
+				const { width } = canvas;
+				const { data } = canvas.getContext('2d')!.getImageData(0, 0, width, 1);
+				return data.length > 4 && data.every((part) => part === 255);
+			});
+		await expect.poll(isWhite).toBe(false);
+		await page.goto('/#/live');
+		const flash = page.getByRole('button', { name: 'Flash' });
+		await flash.hover();
+		await page.mouse.down();
+		await expect.poll(isWhite).toBe(true);
+		await page.waitForTimeout(3000); // longer than it lasts by itself
+		expect(await isWhite()).toBe(true);
+		await page.mouse.up();
+		await expect.poll(isWhite).toBe(false);
 
-	await page.getByRole('button', { name: 'Lights off' }).tap();
-	await expect(flash).toBeDisabled();
-	await page.getByRole('button', { name: 'Lights on' }).tap();
-	await expect(flash).toBeEnabled();
+		// Also by keys. It ends when the page loses them.
+		await flash.focus();
+		await page.keyboard.down('Space');
+		await expect.poll(isWhite).toBe(true);
+		await page.getByRole('link', { name: 'Leave this page' }).focus();
+		await expect.poll(isWhite).toBe(false);
+		await page.keyboard.up('Space');
+
+		await page.getByRole('button', { name: 'Lights off' }).click();
+		await expect(flash).toBeDisabled();
+		await page.getByRole('button', { name: 'Lights on' }).click();
+		await expect(flash).toBeEnabled();
+	});
 });
 
 test('without scenes it says what to do first', async ({ page }) => {
