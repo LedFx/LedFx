@@ -12,8 +12,8 @@ from typing import TYPE_CHECKING, Annotated, Literal, Self
 from icmplib import Host as PingResult
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from ledfx.api.v2.models.ids import HubIdParam
 from ledfx.api.v2.core.message import WHICH_SENTENCE, MessageKey, message_key
+from ledfx.api.v2.models.ids import HubIdParam
 from ledfx.api.v2.models.plugins import (
     DeviceConfigBody,
     Lazy,
@@ -34,8 +34,8 @@ from ledfx.api.v2.models.virtuals import (
     start_after_end,
 )
 from ledfx.configuration.models import DeviceEntry
-from ledfx.trouble import Trouble as KnownTrouble
 from ledfx.messages import Told
+from ledfx.trouble import Trouble as KnownTrouble
 
 if TYPE_CHECKING:
     from ledfx.devices import Device as DeviceObject

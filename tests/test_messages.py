@@ -98,6 +98,14 @@ def test_unknown_id_has_a_key_for_each_kind(kind: str) -> None:
     assert UnknownId(kind, "x").message is not None
 
 
+def test_an_unknown_id_keeps_its_key_whatever_is_in_it() -> None:
+    error = UnknownId("device", "it's\n")
+    assert error.message == Message(
+        "device_id_unknown", "No device has the id '{id}'", id="it's\n"
+    )
+    assert str(error) == 'No device has the id "it\'s\\n"'  # v1's, as before
+
+
 def test_a_trouble_keeps_its_message():
     trouble = trouble_after_failure(None, NOT_ACTIVE)
     assert (trouble.reason, trouble.message) == ('"Sofa" is not active', NOT_ACTIVE)

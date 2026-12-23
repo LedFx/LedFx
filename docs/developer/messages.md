@@ -59,12 +59,15 @@ A translator sees the key, the English and the names of the values, and nothing 
 - **Write whole sentences.** Never glue one from pieces, and never pass a piece of
   English as a value, such as an article, a verb or "device" for `{kind}`: the
   words around it depend on it in other languages. Write a sentence for each case.
+  The name of a setting as programs write it, such as `ip_address`, can be a value:
+  it is the same in every language.
 - **Name a value by what it is:** `{name}`, `{address}`, `{limit}`, `{count}`,
   not `{x}` or `{value1}`.
 - **Give a number as a number,** not as text, and without its unit. Clients write
   it in their own way, and choose between "1 pixel" and "2 pixels".
 - **Values never hold an exception's own text,** which can have a password or a
-  token in it, nor an address with a login in it. Nobody can translate them either.
+  token in it. Nobody can translate it either. An address that somebody typed goes
+  through `url_for_log`, which leaves out a login.
 
 ## What holds it
 

@@ -81,8 +81,8 @@ _NOT_FOUND = {
         "integration_type_not_found", "Integration type '{id}' not found"
     ),
     "Job": Sentence("job_not_found", "Job '{id}' not found"),
-    "Listener": Sentence("listener_not_found", "Listener '{id}' not found"),
-    "Mapping": Sentence("mapping_not_found", "Mapping '{id}' not found"),
+    "Listener": Sentence("qlc_listener_not_found", "Listener '{id}' not found"),
+    "Mapping": Sentence("dmx_mapping_not_found", "Mapping '{id}' not found"),
     "Playlist": Sentence("playlist_not_found", "Playlist '{id}' not found"),
     "Preset": Sentence("preset_not_found", "Preset '{id}' not found"),
     "Scene": Sentence("scene_not_found", "Scene '{id}' not found"),
@@ -93,7 +93,7 @@ _NOT_FOUND = {
     "Snapcast server": Sentence(
         "snapcast_server_not_found", "Snapcast server '{id}' not found"
     ),
-    "Trigger": Sentence("trigger_not_found", "Trigger '{id}' not found"),
+    "Trigger": Sentence("spotify_trigger_not_found", "Trigger '{id}' not found"),
     "Venue": Sentence("pads_not_found", "Set of pads '{id}' not found"),
     "Virtual": Sentence("light_not_found", "Light '{id}' not found"),
     "color": Sentence("color_not_found", "color '{id}' not found"),
@@ -114,12 +114,9 @@ _UNKNOWN_ID = {
 
 
 def _with_key(sentences: dict[str, Sentence], kind: str, id: object, said: str) -> Told:
-    """said, with its key if there is one for this kind and it says the same."""
+    """The sentence for this kind, or said for a kind that has none."""
     sentence = sentences.get(kind)
-    if sentence is None:
-        return said
-    message = sentence(id=str(id))
-    return message if str(message) == said else said
+    return said if sentence is None else sentence(id=str(id))
 
 
 class NotFound(LedFxError):
