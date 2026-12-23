@@ -75,11 +75,22 @@ class GradientEffect(Effect):
             "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
             description="Color gradient to display",
         )
-        gradient_roll: CoercedFloat = Field(
-            0, description="Amount to shift the gradient", ge=0, le=10
-        )
+        gradient_roll: Annotated[
+            CoercedFloat,
+            InForms(
+                title="Color speed",
+                help="How fast the colors of the gradient move on. At 0 they stay in "
+                "place.",
+            ),
+        ] = Field(0, description="Amount to shift the gradient", ge=0, le=10)
         gradient_roll_bass: Annotated[
-            CoercedFloat, InForms(title="Faster with the bass", advanced=True)
+            CoercedFloat,
+            InForms(
+                title="Extra color speed with the bass",
+                help="How much faster the colors move while the bass is loud: at 1 up "
+                "to twice as fast. Only while Color speed is above 0.",
+                advanced=True,
+            ),
         ] = Field(
             0,
             description="How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",

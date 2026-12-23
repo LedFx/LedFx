@@ -23,12 +23,13 @@ shows the bars, jumping on the beat, and finds only the clearest drops.
 """
 
 from collections.abc import Callable
+from typing import Annotated
 
 import numpy as np
 from pydantic import Field
 from typing_extensions import override  # typing.override is Python 3.12+
 
-from ledfx.configuration.fields import CoercedFloat
+from ledfx.configuration.fields import CoercedFloat, InForms
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.effects.audio import (
     SECTION_BREAKDOWN,
@@ -95,19 +96,39 @@ class DropPulse(AudioReactiveEffect):
     SEARCH_WORDS = ("beat", "edm", "dance", "techno", "club", "explosion")
 
     class Config(AudioReactiveEffect.Config):
-        riser_floor: CoercedFloat = Field(
+        riser_floor: Annotated[
+            CoercedFloat,
+            InForms(
+                title="Weakest build-up to show",
+                help="How strong the rising sound before a drop has to be before the "
+                "light grows with it. Lower: it starts sooner, and more often.",
+            ),
+        ] = Field(
             0.05,
             description="Riser level from which the build shows",
             ge=0.0,
             le=1.0,
         )
-        surge: CoercedFloat = Field(
+        surge: Annotated[
+            CoercedFloat,
+            InForms(
+                title="Jump of the bass at a drop",
+                help="How much louder the bass has to come back to set off the white "
+                "flash at once. Higher: fewer false flashes, but some come late.",
+            ),
+        ] = Field(
             4.0,
             description="How far the bass has to jump over its level of the last second or two to start a drop",
             ge=1.2,
             le=20.0,
         )
-        drop_hit_s: CoercedFloat = Field(
+        drop_hit_s: Annotated[
+            CoercedFloat,
+            InForms(
+                title="Flash at the drop (seconds)",
+                help="How long the white flash takes to run out from the middle.",
+            ),
+        ] = Field(
             0.3,
             description="How long the drop's white shockwave lasts, in seconds",
             ge=0.1,

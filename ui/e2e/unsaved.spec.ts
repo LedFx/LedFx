@@ -88,7 +88,7 @@ test('a new device counts once something is typed, and saving it asks nothing', 
 	await name.fill('Spare');
 	await page.getByRole('link', { name: 'Devices' }).first().click();
 	await question(page).getByRole('button', { name: 'Stay' }).click();
-	const pixels = form.getByRole('spinbutton', { name: 'Pixel Count' });
+	const pixels = form.getByRole('spinbutton', { name: 'Number of LEDs' });
 	await pixels.fill('10');
 	await pixels.press('Tab');
 	await form.getByRole('button', { name: 'Add' }).click();

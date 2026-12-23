@@ -1147,6 +1147,45 @@ def test_the_spec_says_that_kind_is_always_sent(kind: str) -> None:
     assert "kind" in as_list(schema["required"])
 
 
+async def test_settings_that_people_did_not_get_say_what_they_do(
+    v2_client: Client,
+) -> None:
+    """Each has a name or a help that v1 doesn't: #2950."""
+    not_understood = {
+        "effect/bands": ["gradient_roll", "gradient_roll_bass", "band_count"],
+        "effect/blocks": ["block_count", "flip", "mirror", "background_brightness"],
+        "effect/power": ["mirror"],  # it has the setting anew
+        "effect/drop_pulse": ["riser_floor", "surge", "drop_hit_s"],
+        "effect/fire": ["fix_hues"],
+        "config/audio": ["tempo_method", "pitch_method", "min_volume", "delay_ms"],
+        "config/virtuals": ["max_brightness", "center_offset"],
+        "device/ddp": ["pixel_count", "refresh_rate", "center_offset"],
+        "device/wled": ["sync_mode"],
+        "device/nanoleaf": ["sync_mode"],
+        "device/udp": ["timeout"],
+    }
+    v1 = build_schemas()
+    for path, names in not_understood.items():
+        kind, type_id = path.split("/")
+        in_v1 = v1[type_id] if kind == "config" else v1[f"{kind}s"][type_id]
+        before = as_dict(as_dict(in_v1["schema"])["properties"])
+        now = as_dict(
+            as_dict((await _get_one(v2_client, path))["schema"])["properties"]
+        )
+        for name in names:
+            old, new = as_dict(before[name]), as_dict(now[name])
+            assert new["description"], (path, name)
+            assert new["description"] != old.get("description"), (path, name)
+
+
+async def test_forms_leave_out_the_timeout_of_a_wled(v2_client: Client) -> None:
+    """Nothing uses it. That of a UDP device is sent to it."""
+    wled = await _get_one(v2_client, "device/wled")
+    assert wled["hidden"] == ["timeout"]
+    assert "timeout" in as_dict(as_dict(wled["schema"])["properties"])
+    assert (await _get_one(v2_client, "device/udp"))["hidden"] == []
+
+
 def test_every_device_type_has_a_name_of_its_own() -> None:
     names = [device.NAME for device in registered(Device).values()]
     assert all(names)

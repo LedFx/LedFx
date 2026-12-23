@@ -6,6 +6,7 @@ from pydantic import Field
 from ledfx.color import parse_color
 from ledfx.configuration.fields import CoercedFloat, CoercedInt, Color, OneOf
 from ledfx.configuration.plugin import TypedConfig
+from ledfx.effects import Mirror
 from ledfx.effects.audio import AudioReactiveEffect
 from ledfx.effects.gradient import GradientEffect
 from ledfx.effects.modulate import ModulateEffect
@@ -33,7 +34,7 @@ class ScanAudioEffect(AudioReactiveEffect, GradientEffect, ModulateEffect):
         blur: CoercedFloat = Field(
             3.0, description="Amount to blur the effect", ge=0.0, le=10
         )
-        mirror: bool = Field(False, description="Mirror the effect")
+        mirror: Mirror = Field(False, description="Mirror the effect")
         bounce: bool = Field(True, description="bounce the scan")
         scan_width: CoercedInt = Field(
             30, description="Width of scan eye in %", ge=1, le=100

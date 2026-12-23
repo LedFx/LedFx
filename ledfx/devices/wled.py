@@ -12,7 +12,7 @@ from pydantic import Field, JsonValue, StrictInt, TypeAdapter, ValidationError
 from pydantic.json_schema import SkipJsonSchema
 from typing_extensions import TypedDict, override
 
-from ledfx.configuration.fields import InForms, OutputSetting
+from ledfx.configuration.fields import HIDDEN, InForms, OutputSetting
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.devices import MatrixShape, NetworkedDevice, Preparation, SubVirtual
 from ledfx.devices.addresses import address_text
@@ -287,11 +287,19 @@ class WLEDDevice(NativePacketDevice[WLEDSender]):
     ONLY_COUNT_WHEN_ADDED = ("create_segments",)
 
     class Config(NetworkedDevice.Config):
-        sync_mode: Annotated[SyncModeName, OutputSetting()] = Field(
+        sync_mode: Annotated[
+            SyncModeName,
+            OutputSetting(),
+            InForms(
+                title="How LedFx sends to WLED",
+                help="DDP is best from WLED 0.13 on. Choose UDP for an older one.",
+            ),
+        ] = Field(
             "DDP",
             description="Streaming protocol to WLED device. Recommended: DDP for 0.13 or later. Use UDP for older versions.",
         )
-        timeout: int = Field(
+        # Nothing uses it: WLED itself decides when it goes back to its own effect.
+        timeout: Annotated[int, HIDDEN] = Field(
             1,
             description="Time between LedFx effect off and WLED effect activate",
             ge=0,

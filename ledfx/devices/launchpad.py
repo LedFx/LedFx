@@ -181,7 +181,14 @@ class LaunchpadDevice(Device[LaunchpadOutput]):
     class Config(Device.Config):
         # The output blanks the pads it was opened for when it closes: a
         # new count reopens it, so the old pads are blanked first.
-        pixel_count: Annotated[int, OutputSetting()] = Field(
+        pixel_count: Annotated[
+            int,
+            OutputSetting(),
+            InForms(
+                title="Number of pads",
+                help="How many pads and buttons light up.",
+            ),
+        ] = Field(
             81,
             description="Number of individual pixels",
             ge=1,

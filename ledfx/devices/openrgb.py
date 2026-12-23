@@ -184,7 +184,14 @@ class OpenRGB(NetworkedDevice[OpenRGBOutput]):
             ge=0,
             json_schema_extra={X_REQUIRED: True},
         )
-        pixel_count: int = Field(
+        pixel_count: Annotated[
+            int,
+            InForms(
+                title="Number of LEDs",
+                help="LedFx asks OpenRGB for it when you add the device. If it changes "
+                "in OpenRGB later, change it here, too.",
+            ),
+        ] = Field(
             1,
             description="Number of individual pixels",
             ge=1,

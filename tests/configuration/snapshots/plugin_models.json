@@ -14,13 +14,20 @@
     "default": false,
     "description": "Flip the effect",
     "title": "Flip",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "The effect starts at the other end of the light.",
+     "title": "Turn around"
+    }
    },
    "mirror": {
     "default": false,
     "description": "Mirror the effect",
     "title": "Mirror",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle."
+    }
    },
    "brightness": {
     "default": 1.0,
@@ -43,7 +50,10 @@
     "maximum": 1.0,
     "minimum": 0.0,
     "title": "Background Brightness",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How bright the background color is. You see no change while that is black."
+    }
    },
    "diag": {
     "default": false,
@@ -104,7 +114,11 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How fast the colors of the gradient move on. At 0 they stay in place.",
+     "title": "Color speed"
+    }
    },
    "gradient_roll_bass": {
     "default": 0,
@@ -114,7 +128,8 @@
     "title": "Gradient Roll Bass",
     "type": "number",
     "x-ledfx-v2": {
-     "title": "Faster with the bass"
+     "description": "How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.",
+     "title": "Extra color speed with the bass"
     }
    },
    "band_count": {
@@ -123,7 +138,11 @@
     "maximum": 16,
     "minimum": 1,
     "title": "Band Count",
-    "type": "integer"
+    "type": "integer",
+    "x-ledfx-v2": {
+     "description": "How many bars there are, each for its own range of the sound, from bass to treble.",
+     "title": "Bars"
+    }
    },
    "align": {
     "default": "left",
@@ -155,7 +174,11 @@
     "default": false,
     "description": "Flip the effect",
     "title": "Flip",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "The effect starts at the other end of the light.",
+     "title": "Turn around"
+    }
    },
    "brightness": {
     "default": 1.0,
@@ -178,7 +201,10 @@
     "maximum": 1.0,
     "minimum": 0.0,
     "title": "Background Brightness",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How bright the background color is. You see no change while that is black."
+    }
    },
    "diag": {
     "default": false,
@@ -239,7 +265,11 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How fast the colors of the gradient move on. At 0 they stay in place.",
+     "title": "Color speed"
+    }
    },
    "gradient_roll_bass": {
     "default": 0,
@@ -249,7 +279,8 @@
     "title": "Gradient Roll Bass",
     "type": "number",
     "x-ledfx-v2": {
-     "title": "Faster with the bass"
+     "description": "How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.",
+     "title": "Extra color speed with the bass"
     }
    },
    "band_count": {
@@ -258,13 +289,20 @@
     "maximum": 16,
     "minimum": 1,
     "title": "Band Count",
-    "type": "integer"
+    "type": "integer",
+    "x-ledfx-v2": {
+     "description": "How many bars there are, each for its own range of the sound, from bass to treble.",
+     "title": "Bars"
+    }
    },
    "mirror": {
     "default": false,
     "description": "Mirror the effect",
     "title": "Mirror",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle."
+    }
    },
    "flip_gradient": {
     "default": false,
@@ -296,13 +334,20 @@
     "default": false,
     "description": "Flip the effect",
     "title": "Flip",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "The effect starts at the other end of the light.",
+     "title": "Turn around"
+    }
    },
    "mirror": {
     "default": false,
     "description": "Mirror the effect",
     "title": "Mirror",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle."
+    }
    },
    "brightness": {
     "default": 1.0,
@@ -325,7 +370,10 @@
     "maximum": 1.0,
     "minimum": 0.0,
     "title": "Background Brightness",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How bright the background color is. You see no change while that is black."
+    }
    },
    "diag": {
     "default": false,
@@ -386,7 +434,11 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How fast the colors of the gradient move on. At 0 they stay in place.",
+     "title": "Color speed"
+    }
    },
    "gradient_roll_bass": {
     "default": 0,
@@ -396,7 +448,8 @@
     "title": "Gradient Roll Bass",
     "type": "number",
     "x-ledfx-v2": {
-     "title": "Faster with the bass"
+     "description": "How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.",
+     "title": "Extra color speed with the bass"
     }
    },
    "mode": {
@@ -475,7 +528,11 @@
     "default": false,
     "description": "Flip the effect",
     "title": "Flip",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "The effect starts at the other end of the light.",
+     "title": "Turn around"
+    }
    },
    "brightness": {
     "default": 1.0,
@@ -491,7 +548,10 @@
     "maximum": 1.0,
     "minimum": 0.0,
     "title": "Background Brightness",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How bright the background color is. You see no change while that is black."
+    }
    },
    "diag": {
     "default": false,
@@ -552,7 +612,11 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How fast the colors of the gradient move on. At 0 they stay in place.",
+     "title": "Color speed"
+    }
    },
    "gradient_roll_bass": {
     "default": 0,
@@ -562,20 +626,28 @@
     "title": "Gradient Roll Bass",
     "type": "number",
     "x-ledfx-v2": {
-     "title": "Faster with the bass"
+     "description": "How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.",
+     "title": "Extra color speed with the bass"
     }
    },
    "fix_hues": {
     "default": true,
     "description": "Use perceptually even hue distribution",
     "title": "Fix Hues",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "A rainbow looks more even with less green in its middle. Off: all colors of the gradient get the same room.",
+     "title": "Less of the middle colors"
+    }
    },
    "mirror": {
     "default": false,
     "description": "Mirror the effect",
     "title": "Mirror",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle."
+    }
    },
    "blur": {
     "default": 2,
@@ -639,13 +711,20 @@
     "default": false,
     "description": "Flip the effect",
     "title": "Flip",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "The effect starts at the other end of the light.",
+     "title": "Turn around"
+    }
    },
    "mirror": {
     "default": false,
     "description": "Mirror the effect",
     "title": "Mirror",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle."
+    }
    },
    "brightness": {
     "default": 1.0,
@@ -668,7 +747,10 @@
     "maximum": 1.0,
     "minimum": 0.0,
     "title": "Background Brightness",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How bright the background color is. You see no change while that is black."
+    }
    },
    "diag": {
     "default": false,
@@ -729,7 +811,11 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How fast the colors of the gradient move on. At 0 they stay in place.",
+     "title": "Color speed"
+    }
    },
    "gradient_roll_bass": {
     "default": 0,
@@ -739,7 +825,8 @@
     "title": "Gradient Roll Bass",
     "type": "number",
     "x-ledfx-v2": {
-     "title": "Faster with the bass"
+     "description": "How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.",
+     "title": "Extra color speed with the bass"
     }
    },
    "flip_horizontal": {
@@ -861,13 +948,20 @@
     "default": false,
     "description": "Flip the effect",
     "title": "Flip",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "The effect starts at the other end of the light.",
+     "title": "Turn around"
+    }
    },
    "mirror": {
     "default": false,
     "description": "Mirror the effect",
     "title": "Mirror",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle."
+    }
    },
    "brightness": {
     "default": 1.0,
@@ -890,7 +984,10 @@
     "maximum": 1.0,
     "minimum": 0.0,
     "title": "Background Brightness",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How bright the background color is. You see no change while that is black."
+    }
    },
    "diag": {
     "default": false,
@@ -1010,13 +1107,20 @@
     "default": false,
     "description": "Flip the effect",
     "title": "Flip",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "The effect starts at the other end of the light.",
+     "title": "Turn around"
+    }
    },
    "mirror": {
     "default": false,
     "description": "Mirror the effect",
     "title": "Mirror",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle."
+    }
    },
    "brightness": {
     "default": 1.0,
@@ -1039,7 +1143,10 @@
     "maximum": 1.0,
     "minimum": 0.0,
     "title": "Background Brightness",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How bright the background color is. You see no change while that is black."
+    }
    },
    "diag": {
     "default": false,
@@ -1100,7 +1207,11 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How fast the colors of the gradient move on. At 0 they stay in place.",
+     "title": "Color speed"
+    }
    },
    "gradient_roll_bass": {
     "default": 0,
@@ -1110,14 +1221,19 @@
     "title": "Gradient Roll Bass",
     "type": "number",
     "x-ledfx-v2": {
-     "title": "Faster with the bass"
+     "description": "How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.",
+     "title": "Extra color speed with the bass"
     }
    },
    "fix_hues": {
     "default": true,
     "description": "Use perceptually even hue distribution",
     "title": "Fix Hues",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "A rainbow looks more even with less green in its middle. Off: all colors of the gradient get the same room.",
+     "title": "Less of the middle colors"
+    }
    },
    "speed": {
     "default": 0.5,
@@ -1153,13 +1269,20 @@
     "default": false,
     "description": "Flip the effect",
     "title": "Flip",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "The effect starts at the other end of the light.",
+     "title": "Turn around"
+    }
    },
    "mirror": {
     "default": false,
     "description": "Mirror the effect",
     "title": "Mirror",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle."
+    }
    },
    "brightness": {
     "default": 1.0,
@@ -1182,7 +1305,10 @@
     "maximum": 1.0,
     "minimum": 0.0,
     "title": "Background Brightness",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How bright the background color is. You see no change while that is black."
+    }
    },
    "diag": {
     "default": false,
@@ -1243,7 +1369,11 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How fast the colors of the gradient move on. At 0 they stay in place.",
+     "title": "Color speed"
+    }
    },
    "gradient_roll_bass": {
     "default": 0,
@@ -1253,7 +1383,8 @@
     "title": "Gradient Roll Bass",
     "type": "number",
     "x-ledfx-v2": {
-     "title": "Faster with the bass"
+     "description": "How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.",
+     "title": "Extra color speed with the bass"
     }
    },
    "block_count": {
@@ -1262,7 +1393,11 @@
     "maximum": 10,
     "minimum": 1,
     "title": "Block Count",
-    "type": "integer"
+    "type": "integer",
+    "x-ledfx-v2": {
+     "description": "How many blocks of color there are, each for its own range of the sound, from bass to treble.",
+     "title": "Blocks"
+    }
    }
   },
   "type": "object"
@@ -1282,13 +1417,20 @@
     "default": false,
     "description": "Flip the effect",
     "title": "Flip",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "The effect starts at the other end of the light.",
+     "title": "Turn around"
+    }
    },
    "mirror": {
     "default": false,
     "description": "Mirror the effect",
     "title": "Mirror",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle."
+    }
    },
    "brightness": {
     "default": 1.0,
@@ -1311,7 +1453,10 @@
     "maximum": 1.0,
     "minimum": 0.0,
     "title": "Background Brightness",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How bright the background color is. You see no change while that is black."
+    }
    },
    "diag": {
     "default": false,
@@ -1438,13 +1583,20 @@
     "default": false,
     "description": "Flip the effect",
     "title": "Flip",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "The effect starts at the other end of the light.",
+     "title": "Turn around"
+    }
    },
    "mirror": {
     "default": false,
     "description": "Mirror the effect",
     "title": "Mirror",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle."
+    }
    },
    "brightness": {
     "default": 1.0,
@@ -1467,7 +1619,10 @@
     "maximum": 1.0,
     "minimum": 0.0,
     "title": "Background Brightness",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How bright the background color is. You see no change while that is black."
+    }
    },
    "diag": {
     "default": false,
@@ -1543,13 +1698,20 @@
     "default": false,
     "description": "Flip the effect",
     "title": "Flip",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "The effect starts at the other end of the light.",
+     "title": "Turn around"
+    }
    },
    "mirror": {
     "default": false,
     "description": "Mirror the effect",
     "title": "Mirror",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle."
+    }
    },
    "brightness": {
     "default": 1.0,
@@ -1572,7 +1734,10 @@
     "maximum": 1.0,
     "minimum": 0.0,
     "title": "Background Brightness",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How bright the background color is. You see no change while that is black."
+    }
    },
    "diag": {
     "default": false,
@@ -1633,7 +1798,11 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How fast the colors of the gradient move on. At 0 they stay in place.",
+     "title": "Color speed"
+    }
    },
    "gradient_roll_bass": {
     "default": 0,
@@ -1643,7 +1812,8 @@
     "title": "Gradient Roll Bass",
     "type": "number",
     "x-ledfx-v2": {
-     "title": "Faster with the bass"
+     "description": "How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.",
+     "title": "Extra color speed with the bass"
     }
    },
    "flip_horizontal": {
@@ -1764,13 +1934,20 @@
     "default": false,
     "description": "Flip the effect",
     "title": "Flip",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "The effect starts at the other end of the light.",
+     "title": "Turn around"
+    }
    },
    "mirror": {
     "default": false,
     "description": "Mirror the effect",
     "title": "Mirror",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle."
+    }
    },
    "brightness": {
     "default": 1.0,
@@ -1793,7 +1970,10 @@
     "maximum": 1.0,
     "minimum": 0.0,
     "title": "Background Brightness",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How bright the background color is. You see no change while that is black."
+    }
    },
    "diag": {
     "default": false,
@@ -1854,7 +2034,11 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How fast the colors of the gradient move on. At 0 they stay in place.",
+     "title": "Color speed"
+    }
    },
    "gradient_roll_bass": {
     "default": 0,
@@ -1864,14 +2048,19 @@
     "title": "Gradient Roll Bass",
     "type": "number",
     "x-ledfx-v2": {
-     "title": "Faster with the bass"
+     "description": "How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.",
+     "title": "Extra color speed with the bass"
     }
    },
    "fix_hues": {
     "default": true,
     "description": "Use perceptually even hue distribution",
     "title": "Fix Hues",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "A rainbow looks more even with less green in its middle. Off: all colors of the gradient get the same room.",
+     "title": "Less of the middle colors"
+    }
    },
    "speed": {
     "default": 0.5,
@@ -1931,13 +2120,20 @@
     "default": false,
     "description": "Flip the effect",
     "title": "Flip",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "The effect starts at the other end of the light.",
+     "title": "Turn around"
+    }
    },
    "mirror": {
     "default": false,
     "description": "Mirror the effect",
     "title": "Mirror",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle."
+    }
    },
    "brightness": {
     "default": 1.0,
@@ -1960,7 +2156,10 @@
     "maximum": 1.0,
     "minimum": 0.0,
     "title": "Background Brightness",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How bright the background color is. You see no change while that is black."
+    }
    },
    "diag": {
     "default": false,
@@ -2014,7 +2213,11 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How fast the colors of the gradient move on. At 0 they stay in place.",
+     "title": "Color speed"
+    }
    },
    "gradient_roll_bass": {
     "default": 0,
@@ -2024,7 +2227,8 @@
     "title": "Gradient Roll Bass",
     "type": "number",
     "x-ledfx-v2": {
-     "title": "Faster with the bass"
+     "description": "How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.",
+     "title": "Extra color speed with the bass"
     }
    },
    "flip_horizontal": {
@@ -2157,13 +2361,20 @@
     "default": false,
     "description": "Flip the effect",
     "title": "Flip",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "The effect starts at the other end of the light.",
+     "title": "Turn around"
+    }
    },
    "mirror": {
     "default": false,
     "description": "Mirror the effect",
     "title": "Mirror",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle."
+    }
    },
    "brightness": {
     "default": 1.0,
@@ -2186,7 +2397,10 @@
     "maximum": 1.0,
     "minimum": 0.0,
     "title": "Background Brightness",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How bright the background color is. You see no change while that is black."
+    }
    },
    "diag": {
     "default": false,
@@ -2220,7 +2434,11 @@
     "maximum": 1.0,
     "minimum": 0.0,
     "title": "Riser Floor",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How strong the rising sound before a drop has to be before the light grows with it. Lower: it starts sooner, and more often.",
+     "title": "Weakest build-up to show"
+    }
    },
    "surge": {
     "default": 4.0,
@@ -2228,7 +2446,11 @@
     "maximum": 20.0,
     "minimum": 1.2,
     "title": "Surge",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How much louder the bass has to come back to set off the white flash at once. Higher: fewer false flashes, but some come late.",
+     "title": "Jump of the bass at a drop"
+    }
    },
    "drop_hit_s": {
     "default": 0.3,
@@ -2236,7 +2458,11 @@
     "maximum": 1.5,
     "minimum": 0.1,
     "title": "Drop Hit S",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How long the white flash takes to run out from the middle.",
+     "title": "Flash at the drop (seconds)"
+    }
    }
   },
   "type": "object"
@@ -2248,7 +2474,11 @@
     "default": false,
     "description": "Flip the effect",
     "title": "Flip",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "The effect starts at the other end of the light.",
+     "title": "Turn around"
+    }
    },
    "brightness": {
     "default": 1.0,
@@ -2271,7 +2501,10 @@
     "maximum": 1.0,
     "minimum": 0.0,
     "title": "Background Brightness",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How bright the background color is. You see no change while that is black."
+    }
    },
    "diag": {
     "default": false,
@@ -2311,7 +2544,10 @@
     "default": true,
     "description": "Mirror the effect",
     "title": "Mirror",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle."
+    }
    },
    "color_cycler": {
     "default": false,
@@ -2376,13 +2612,20 @@
     "default": false,
     "description": "Flip the effect",
     "title": "Flip",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "The effect starts at the other end of the light.",
+     "title": "Turn around"
+    }
    },
    "mirror": {
     "default": false,
     "description": "Mirror the effect",
     "title": "Mirror",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle."
+    }
    },
    "brightness": {
     "default": 1.0,
@@ -2405,7 +2648,10 @@
     "maximum": 1.0,
     "minimum": 0.0,
     "title": "Background Brightness",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How bright the background color is. You see no change while that is black."
+    }
    },
    "diag": {
     "default": false,
@@ -2466,7 +2712,11 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How fast the colors of the gradient move on. At 0 they stay in place.",
+     "title": "Color speed"
+    }
    },
    "gradient_roll_bass": {
     "default": 0,
@@ -2476,14 +2726,19 @@
     "title": "Gradient Roll Bass",
     "type": "number",
     "x-ledfx-v2": {
-     "title": "Faster with the bass"
+     "description": "How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.",
+     "title": "Extra color speed with the bass"
     }
    },
    "fix_hues": {
     "default": true,
     "description": "Use perceptually even hue distribution",
     "title": "Fix Hues",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "A rainbow looks more even with less green in its middle. Off: all colors of the gradient get the same room.",
+     "title": "Less of the middle colors"
+    }
    },
    "speed": {
     "default": 0.1,
@@ -2519,13 +2774,20 @@
     "default": false,
     "description": "Flip the effect",
     "title": "Flip",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "The effect starts at the other end of the light.",
+     "title": "Turn around"
+    }
    },
    "mirror": {
     "default": false,
     "description": "Mirror the effect",
     "title": "Mirror",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle."
+    }
    },
    "brightness": {
     "default": 1.0,
@@ -2548,7 +2810,10 @@
     "maximum": 1.0,
     "minimum": 0.0,
     "title": "Background Brightness",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How bright the background color is. You see no change while that is black."
+    }
    },
    "diag": {
     "default": false,
@@ -2609,7 +2874,11 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How fast the colors of the gradient move on. At 0 they stay in place.",
+     "title": "Color speed"
+    }
    },
    "gradient_roll_bass": {
     "default": 0,
@@ -2619,7 +2888,8 @@
     "title": "Gradient Roll Bass",
     "type": "number",
     "x-ledfx-v2": {
-     "title": "Faster with the bass"
+     "description": "How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.",
+     "title": "Extra color speed with the bass"
     }
    },
    "align": {
@@ -2660,13 +2930,20 @@
     "default": false,
     "description": "Flip the effect",
     "title": "Flip",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "The effect starts at the other end of the light.",
+     "title": "Turn around"
+    }
    },
    "mirror": {
     "default": false,
     "description": "Mirror the effect",
     "title": "Mirror",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle."
+    }
    },
    "brightness": {
     "default": 1.0,
@@ -2689,7 +2966,10 @@
     "maximum": 1.0,
     "minimum": 0.0,
     "title": "Background Brightness",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How bright the background color is. You see no change while that is black."
+    }
    },
    "diag": {
     "default": false,
@@ -2750,7 +3030,11 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How fast the colors of the gradient move on. At 0 they stay in place.",
+     "title": "Color speed"
+    }
    },
    "gradient_roll_bass": {
     "default": 0,
@@ -2760,7 +3044,8 @@
     "title": "Gradient Roll Bass",
     "type": "number",
     "x-ledfx-v2": {
-     "title": "Faster with the bass"
+     "description": "How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.",
+     "title": "Extra color speed with the bass"
     }
    },
    "flip_horizontal": {
@@ -2930,13 +3215,20 @@
     "default": false,
     "description": "Flip the effect",
     "title": "Flip",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "The effect starts at the other end of the light.",
+     "title": "Turn around"
+    }
    },
    "mirror": {
     "default": false,
     "description": "Mirror the effect",
     "title": "Mirror",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle."
+    }
    },
    "brightness": {
     "default": 1.0,
@@ -2959,7 +3251,10 @@
     "maximum": 1.0,
     "minimum": 0.0,
     "title": "Background Brightness",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How bright the background color is. You see no change while that is black."
+    }
    },
    "diag": {
     "default": false,
@@ -3020,7 +3315,11 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How fast the colors of the gradient move on. At 0 they stay in place.",
+     "title": "Color speed"
+    }
    },
    "gradient_roll_bass": {
     "default": 0,
@@ -3030,7 +3329,8 @@
     "title": "Gradient Roll Bass",
     "type": "number",
     "x-ledfx-v2": {
-     "title": "Faster with the bass"
+     "description": "How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.",
+     "title": "Extra color speed with the bass"
     }
    },
    "speed": {
@@ -3059,13 +3359,20 @@
     "default": false,
     "description": "Flip the effect",
     "title": "Flip",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "The effect starts at the other end of the light.",
+     "title": "Turn around"
+    }
    },
    "mirror": {
     "default": false,
     "description": "Mirror the effect",
     "title": "Mirror",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle."
+    }
    },
    "brightness": {
     "default": 1.0,
@@ -3088,7 +3395,10 @@
     "maximum": 1.0,
     "minimum": 0.0,
     "title": "Background Brightness",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How bright the background color is. You see no change while that is black."
+    }
    },
    "diag": {
     "default": false,
@@ -3149,7 +3459,11 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How fast the colors of the gradient move on. At 0 they stay in place.",
+     "title": "Color speed"
+    }
    },
    "gradient_roll_bass": {
     "default": 0,
@@ -3159,7 +3473,8 @@
     "title": "Gradient Roll Bass",
     "type": "number",
     "x-ledfx-v2": {
-     "title": "Faster with the bass"
+     "description": "How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.",
+     "title": "Extra color speed with the bass"
     }
    },
    "color": {
@@ -3222,13 +3537,20 @@
     "default": false,
     "description": "Flip the effect",
     "title": "Flip",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "The effect starts at the other end of the light.",
+     "title": "Turn around"
+    }
    },
    "mirror": {
     "default": false,
     "description": "Mirror the effect",
     "title": "Mirror",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle."
+    }
    },
    "brightness": {
     "default": 1.0,
@@ -3251,7 +3573,10 @@
     "maximum": 1.0,
     "minimum": 0.0,
     "title": "Background Brightness",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How bright the background color is. You see no change while that is black."
+    }
    },
    "diag": {
     "default": false,
@@ -3312,7 +3637,11 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How fast the colors of the gradient move on. At 0 they stay in place.",
+     "title": "Color speed"
+    }
    },
    "gradient_roll_bass": {
     "default": 0,
@@ -3322,14 +3651,19 @@
     "title": "Gradient Roll Bass",
     "type": "number",
     "x-ledfx-v2": {
-     "title": "Faster with the bass"
+     "description": "How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.",
+     "title": "Extra color speed with the bass"
     }
    },
    "fix_hues": {
     "default": true,
     "description": "Use perceptually even hue distribution",
     "title": "Fix Hues",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "A rainbow looks more even with less green in its middle. Off: all colors of the gradient get the same room.",
+     "title": "Less of the middle colors"
+    }
    },
    "speed": {
     "default": 0.04,
@@ -3377,13 +3711,20 @@
     "default": false,
     "description": "Flip the effect",
     "title": "Flip",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "The effect starts at the other end of the light.",
+     "title": "Turn around"
+    }
    },
    "mirror": {
     "default": false,
     "description": "Mirror the effect",
     "title": "Mirror",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle."
+    }
    },
    "brightness": {
     "default": 1.0,
@@ -3406,7 +3747,10 @@
     "maximum": 1.0,
     "minimum": 0.0,
     "title": "Background Brightness",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How bright the background color is. You see no change while that is black."
+    }
    },
    "diag": {
     "default": false,
@@ -3546,13 +3890,20 @@
     "default": false,
     "description": "Flip the effect",
     "title": "Flip",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "The effect starts at the other end of the light.",
+     "title": "Turn around"
+    }
    },
    "mirror": {
     "default": false,
     "description": "Mirror the effect",
     "title": "Mirror",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle."
+    }
    },
    "brightness": {
     "default": 1.0,
@@ -3575,7 +3926,10 @@
     "maximum": 1.0,
     "minimum": 0.0,
     "title": "Background Brightness",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How bright the background color is. You see no change while that is black."
+    }
    },
    "diag": {
     "default": false,
@@ -3662,13 +4016,20 @@
     "default": false,
     "description": "Flip the effect",
     "title": "Flip",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "The effect starts at the other end of the light.",
+     "title": "Turn around"
+    }
    },
    "mirror": {
     "default": false,
     "description": "Mirror the effect",
     "title": "Mirror",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle."
+    }
    },
    "brightness": {
     "default": 1.0,
@@ -3691,7 +4052,10 @@
     "maximum": 1.0,
     "minimum": 0.0,
     "title": "Background Brightness",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How bright the background color is. You see no change while that is black."
+    }
    },
    "diag": {
     "default": false,
@@ -3833,13 +4197,20 @@
     "default": false,
     "description": "Flip the effect",
     "title": "Flip",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "The effect starts at the other end of the light.",
+     "title": "Turn around"
+    }
    },
    "mirror": {
     "default": false,
     "description": "Mirror the effect",
     "title": "Mirror",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle."
+    }
    },
    "brightness": {
     "default": 1.0,
@@ -3862,7 +4233,10 @@
     "maximum": 1.0,
     "minimum": 0.0,
     "title": "Background Brightness",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How bright the background color is. You see no change while that is black."
+    }
    },
    "diag": {
     "default": false,
@@ -3986,13 +4360,20 @@
     "default": false,
     "description": "Flip the effect",
     "title": "Flip",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "The effect starts at the other end of the light.",
+     "title": "Turn around"
+    }
    },
    "mirror": {
     "default": false,
     "description": "Mirror the effect",
     "title": "Mirror",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle."
+    }
    },
    "brightness": {
     "default": 1.0,
@@ -4015,7 +4396,10 @@
     "maximum": 1.0,
     "minimum": 0.0,
     "title": "Background Brightness",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How bright the background color is. You see no change while that is black."
+    }
    },
    "diag": {
     "default": false,
@@ -4076,7 +4460,11 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How fast the colors of the gradient move on. At 0 they stay in place.",
+     "title": "Color speed"
+    }
    },
    "gradient_roll_bass": {
     "default": 0,
@@ -4086,14 +4474,19 @@
     "title": "Gradient Roll Bass",
     "type": "number",
     "x-ledfx-v2": {
-     "title": "Faster with the bass"
+     "description": "How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.",
+     "title": "Extra color speed with the bass"
     }
    },
    "fix_hues": {
     "default": true,
     "description": "Use perceptually even hue distribution",
     "title": "Fix Hues",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "A rainbow looks more even with less green in its middle. Off: all colors of the gradient get the same room.",
+     "title": "Less of the middle colors"
+    }
    },
    "speed": {
     "default": 0.5,
@@ -4137,13 +4530,20 @@
     "default": false,
     "description": "Flip the effect",
     "title": "Flip",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "The effect starts at the other end of the light.",
+     "title": "Turn around"
+    }
    },
    "mirror": {
     "default": false,
     "description": "Mirror the effect",
     "title": "Mirror",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle."
+    }
    },
    "brightness": {
     "default": 1.0,
@@ -4166,7 +4566,10 @@
     "maximum": 1.0,
     "minimum": 0.0,
     "title": "Background Brightness",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How bright the background color is. You see no change while that is black."
+    }
    },
    "diag": {
     "default": false,
@@ -4251,7 +4654,11 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How fast the colors of the gradient move on. At 0 they stay in place.",
+     "title": "Color speed"
+    }
    },
    "gradient_roll_bass": {
     "default": 0,
@@ -4261,7 +4668,8 @@
     "title": "Gradient Roll Bass",
     "type": "number",
     "x-ledfx-v2": {
-     "title": "Faster with the bass"
+     "description": "How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.",
+     "title": "Extra color speed with the bass"
     }
    },
    "speed": {
@@ -4290,13 +4698,20 @@
     "default": false,
     "description": "Flip the effect",
     "title": "Flip",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "The effect starts at the other end of the light.",
+     "title": "Turn around"
+    }
    },
    "mirror": {
     "default": false,
     "description": "Mirror the effect",
     "title": "Mirror",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle."
+    }
    },
    "brightness": {
     "default": 1.0,
@@ -4319,7 +4734,10 @@
     "maximum": 1.0,
     "minimum": 0.0,
     "title": "Background Brightness",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How bright the background color is. You see no change while that is black."
+    }
    },
    "diag": {
     "default": false,
@@ -4418,13 +4836,20 @@
     "default": false,
     "description": "Flip the effect",
     "title": "Flip",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "The effect starts at the other end of the light.",
+     "title": "Turn around"
+    }
    },
    "mirror": {
     "default": false,
     "description": "Mirror the effect",
     "title": "Mirror",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle."
+    }
    },
    "brightness": {
     "default": 1.0,
@@ -4447,7 +4872,10 @@
     "maximum": 1.0,
     "minimum": 0.0,
     "title": "Background Brightness",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How bright the background color is. You see no change while that is black."
+    }
    },
    "diag": {
     "default": false,
@@ -4604,13 +5032,20 @@
     "default": false,
     "description": "Flip the effect",
     "title": "Flip",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "The effect starts at the other end of the light.",
+     "title": "Turn around"
+    }
    },
    "mirror": {
     "default": false,
     "description": "Mirror the effect",
     "title": "Mirror",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle."
+    }
    },
    "brightness": {
     "default": 1.0,
@@ -4633,7 +5068,10 @@
     "maximum": 1.0,
     "minimum": 0.0,
     "title": "Background Brightness",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How bright the background color is. You see no change while that is black."
+    }
    },
    "diag": {
     "default": false,
@@ -4837,13 +5275,20 @@
     "default": false,
     "description": "Flip the effect",
     "title": "Flip",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "The effect starts at the other end of the light.",
+     "title": "Turn around"
+    }
    },
    "mirror": {
     "default": false,
     "description": "Mirror the effect",
     "title": "Mirror",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle."
+    }
    },
    "brightness": {
     "default": 1.0,
@@ -4866,7 +5311,10 @@
     "maximum": 1.0,
     "minimum": 0.0,
     "title": "Background Brightness",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How bright the background color is. You see no change while that is black."
+    }
    },
    "diag": {
     "default": false,
@@ -4927,7 +5375,11 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How fast the colors of the gradient move on. At 0 they stay in place.",
+     "title": "Color speed"
+    }
    },
    "gradient_roll_bass": {
     "default": 0,
@@ -4937,14 +5389,19 @@
     "title": "Gradient Roll Bass",
     "type": "number",
     "x-ledfx-v2": {
-     "title": "Faster with the bass"
+     "description": "How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.",
+     "title": "Extra color speed with the bass"
     }
    },
    "fix_hues": {
     "default": true,
     "description": "Use perceptually even hue distribution",
     "title": "Fix Hues",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "A rainbow looks more even with less green in its middle. Off: all colors of the gradient get the same room.",
+     "title": "Less of the middle colors"
+    }
    },
    "speed": {
     "default": 7,
@@ -4988,13 +5445,20 @@
     "default": false,
     "description": "Flip the effect",
     "title": "Flip",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "The effect starts at the other end of the light.",
+     "title": "Turn around"
+    }
    },
    "mirror": {
     "default": false,
     "description": "Mirror the effect",
     "title": "Mirror",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle."
+    }
    },
    "brightness": {
     "default": 1.0,
@@ -5017,7 +5481,10 @@
     "maximum": 1.0,
     "minimum": 0.0,
     "title": "Background Brightness",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How bright the background color is. You see no change while that is black."
+    }
    },
    "diag": {
     "default": false,
@@ -5078,7 +5545,11 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How fast the colors of the gradient move on. At 0 they stay in place.",
+     "title": "Color speed"
+    }
    },
    "gradient_roll_bass": {
     "default": 0,
@@ -5088,7 +5559,8 @@
     "title": "Gradient Roll Bass",
     "type": "number",
     "x-ledfx-v2": {
-     "title": "Faster with the bass"
+     "description": "How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.",
+     "title": "Extra color speed with the bass"
     }
    },
    "frequency_range": {
@@ -5122,13 +5594,20 @@
     "default": false,
     "description": "Flip the effect",
     "title": "Flip",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "The effect starts at the other end of the light.",
+     "title": "Turn around"
+    }
    },
    "mirror": {
     "default": false,
     "description": "Mirror the effect",
     "title": "Mirror",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle."
+    }
    },
    "brightness": {
     "default": 1.0,
@@ -5151,7 +5630,10 @@
     "maximum": 1.0,
     "minimum": 0.0,
     "title": "Background Brightness",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How bright the background color is. You see no change while that is black."
+    }
    },
    "diag": {
     "default": false,
@@ -5212,7 +5694,11 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How fast the colors of the gradient move on. At 0 they stay in place.",
+     "title": "Color speed"
+    }
    },
    "gradient_roll_bass": {
     "default": 0,
@@ -5222,14 +5708,19 @@
     "title": "Gradient Roll Bass",
     "type": "number",
     "x-ledfx-v2": {
-     "title": "Faster with the bass"
+     "description": "How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.",
+     "title": "Extra color speed with the bass"
     }
    },
    "fix_hues": {
     "default": true,
     "description": "Use perceptually even hue distribution",
     "title": "Fix Hues",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "A rainbow looks more even with less green in its middle. Off: all colors of the gradient get the same room.",
+     "title": "Less of the middle colors"
+    }
    },
    "speed": {
     "default": 0.1,
@@ -5265,13 +5756,20 @@
     "default": false,
     "description": "Flip the effect",
     "title": "Flip",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "The effect starts at the other end of the light.",
+     "title": "Turn around"
+    }
    },
    "mirror": {
     "default": false,
     "description": "Mirror the effect",
     "title": "Mirror",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle."
+    }
    },
    "brightness": {
     "default": 1.0,
@@ -5294,7 +5792,10 @@
     "maximum": 1.0,
     "minimum": 0.0,
     "title": "Background Brightness",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How bright the background color is. You see no change while that is black."
+    }
    },
    "diag": {
     "default": false,
@@ -5355,7 +5856,11 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How fast the colors of the gradient move on. At 0 they stay in place.",
+     "title": "Color speed"
+    }
    },
    "gradient_roll_bass": {
     "default": 0,
@@ -5365,14 +5870,19 @@
     "title": "Gradient Roll Bass",
     "type": "number",
     "x-ledfx-v2": {
-     "title": "Faster with the bass"
+     "description": "How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.",
+     "title": "Extra color speed with the bass"
     }
    },
    "fix_hues": {
     "default": true,
     "description": "Use perceptually even hue distribution",
     "title": "Fix Hues",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "A rainbow looks more even with less green in its middle. Off: all colors of the gradient get the same room.",
+     "title": "Less of the middle colors"
+    }
    },
    "speed": {
     "default": 0.5,
@@ -5408,13 +5918,20 @@
     "default": false,
     "description": "Flip the effect",
     "title": "Flip",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "The effect starts at the other end of the light.",
+     "title": "Turn around"
+    }
    },
    "mirror": {
     "default": false,
     "description": "Mirror the effect",
     "title": "Mirror",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle."
+    }
    },
    "brightness": {
     "default": 1.0,
@@ -5437,7 +5954,10 @@
     "maximum": 1.0,
     "minimum": 0.0,
     "title": "Background Brightness",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How bright the background color is. You see no change while that is black."
+    }
    },
    "diag": {
     "default": false,
@@ -5498,7 +6018,11 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How fast the colors of the gradient move on. At 0 they stay in place.",
+     "title": "Color speed"
+    }
    },
    "gradient_roll_bass": {
     "default": 0,
@@ -5508,14 +6032,19 @@
     "title": "Gradient Roll Bass",
     "type": "number",
     "x-ledfx-v2": {
-     "title": "Faster with the bass"
+     "description": "How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.",
+     "title": "Extra color speed with the bass"
     }
    },
    "fix_hues": {
     "default": true,
     "description": "Use perceptually even hue distribution",
     "title": "Fix Hues",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "A rainbow looks more even with less green in its middle. Off: all colors of the gradient get the same room.",
+     "title": "Less of the middle colors"
+    }
    },
    "speed": {
     "default": 0.5,
@@ -5607,13 +6136,20 @@
     "default": false,
     "description": "Flip the effect",
     "title": "Flip",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "The effect starts at the other end of the light.",
+     "title": "Turn around"
+    }
    },
    "mirror": {
     "default": false,
     "description": "Mirror the effect",
     "title": "Mirror",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle."
+    }
    },
    "brightness": {
     "default": 1.0,
@@ -5629,7 +6165,10 @@
     "maximum": 1.0,
     "minimum": 0.0,
     "title": "Background Brightness",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How bright the background color is. You see no change while that is black."
+    }
    },
    "diag": {
     "default": false,
@@ -5727,13 +6266,20 @@
     "default": false,
     "description": "Flip the effect",
     "title": "Flip",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "The effect starts at the other end of the light.",
+     "title": "Turn around"
+    }
    },
    "mirror": {
     "default": false,
     "description": "Mirror the effect",
     "title": "Mirror",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle."
+    }
    },
    "brightness": {
     "default": 1.0,
@@ -5756,7 +6302,10 @@
     "maximum": 1.0,
     "minimum": 0.0,
     "title": "Background Brightness",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How bright the background color is. You see no change while that is black."
+    }
    },
    "diag": {
     "default": false,
@@ -5817,7 +6366,11 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How fast the colors of the gradient move on. At 0 they stay in place.",
+     "title": "Color speed"
+    }
    },
    "gradient_roll_bass": {
     "default": 0,
@@ -5827,7 +6380,8 @@
     "title": "Gradient Roll Bass",
     "type": "number",
     "x-ledfx-v2": {
-     "title": "Faster with the bass"
+     "description": "How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.",
+     "title": "Extra color speed with the bass"
     }
    },
    "mode": {
@@ -5878,13 +6432,20 @@
     "default": false,
     "description": "Flip the effect",
     "title": "Flip",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "The effect starts at the other end of the light.",
+     "title": "Turn around"
+    }
    },
    "mirror": {
     "default": false,
     "description": "Mirror the effect",
     "title": "Mirror",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle."
+    }
    },
    "brightness": {
     "default": 1.0,
@@ -5907,7 +6468,10 @@
     "maximum": 1.0,
     "minimum": 0.0,
     "title": "Background Brightness",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How bright the background color is. You see no change while that is black."
+    }
    },
    "diag": {
     "default": false,
@@ -5968,7 +6532,11 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How fast the colors of the gradient move on. At 0 they stay in place.",
+     "title": "Color speed"
+    }
    },
    "gradient_roll_bass": {
     "default": 0,
@@ -5978,7 +6546,8 @@
     "title": "Gradient Roll Bass",
     "type": "number",
     "x-ledfx-v2": {
-     "title": "Faster with the bass"
+     "description": "How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.",
+     "title": "Extra color speed with the bass"
     }
    },
    "flip_horizontal": {
@@ -6089,13 +6658,20 @@
     "default": false,
     "description": "Flip the effect",
     "title": "Flip",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "The effect starts at the other end of the light.",
+     "title": "Turn around"
+    }
    },
    "mirror": {
     "default": false,
     "description": "Mirror the effect",
     "title": "Mirror",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle."
+    }
    },
    "brightness": {
     "default": 1.0,
@@ -6118,7 +6694,10 @@
     "maximum": 1.0,
     "minimum": 0.0,
     "title": "Background Brightness",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How bright the background color is. You see no change while that is black."
+    }
    },
    "diag": {
     "default": false,
@@ -6179,7 +6758,11 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How fast the colors of the gradient move on. At 0 they stay in place.",
+     "title": "Color speed"
+    }
    },
    "gradient_roll_bass": {
     "default": 0,
@@ -6189,7 +6772,8 @@
     "title": "Gradient Roll Bass",
     "type": "number",
     "x-ledfx-v2": {
-     "title": "Faster with the bass"
+     "description": "How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.",
+     "title": "Extra color speed with the bass"
     }
    },
    "flip_horizontal": {
@@ -6411,7 +6995,11 @@
     "default": false,
     "description": "Flip the effect",
     "title": "Flip",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "The effect starts at the other end of the light.",
+     "title": "Turn around"
+    }
    },
    "brightness": {
     "default": 1.0,
@@ -6434,7 +7022,10 @@
     "maximum": 1.0,
     "minimum": 0.0,
     "title": "Background Brightness",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How bright the background color is. You see no change while that is black."
+    }
    },
    "diag": {
     "default": false,
@@ -6495,7 +7086,11 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How fast the colors of the gradient move on. At 0 they stay in place.",
+     "title": "Color speed"
+    }
    },
    "gradient_roll_bass": {
     "default": 0,
@@ -6505,7 +7100,8 @@
     "title": "Gradient Roll Bass",
     "type": "number",
     "x-ledfx-v2": {
-     "title": "Faster with the bass"
+     "description": "How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.",
+     "title": "Extra color speed with the bass"
     }
    },
    "blur": {
@@ -6520,7 +7116,10 @@
     "default": true,
     "description": "Mirror the effect",
     "title": "Mirror",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle."
+    }
    },
    "fade_rate": {
     "default": 0.15,
@@ -6556,13 +7155,20 @@
     "default": false,
     "description": "Flip the effect",
     "title": "Flip",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "The effect starts at the other end of the light.",
+     "title": "Turn around"
+    }
    },
    "mirror": {
     "default": false,
     "description": "Mirror the effect",
     "title": "Mirror",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle."
+    }
    },
    "brightness": {
     "default": 1.0,
@@ -6578,7 +7184,10 @@
     "maximum": 1.0,
     "minimum": 0.0,
     "title": "Background Brightness",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How bright the background color is. You see no change while that is black."
+    }
    },
    "diag": {
     "default": false,
@@ -6674,13 +7283,20 @@
     "default": false,
     "description": "Flip the effect",
     "title": "Flip",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "The effect starts at the other end of the light.",
+     "title": "Turn around"
+    }
    },
    "mirror": {
     "default": false,
     "description": "Mirror the effect",
     "title": "Mirror",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle."
+    }
    },
    "brightness": {
     "default": 1.0,
@@ -6703,7 +7319,10 @@
     "maximum": 1.0,
     "minimum": 0.0,
     "title": "Background Brightness",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How bright the background color is. You see no change while that is black."
+    }
    },
    "diag": {
     "default": false,
@@ -6764,7 +7383,11 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How fast the colors of the gradient move on. At 0 they stay in place.",
+     "title": "Color speed"
+    }
    },
    "gradient_roll_bass": {
     "default": 0,
@@ -6774,7 +7397,8 @@
     "title": "Gradient Roll Bass",
     "type": "number",
     "x-ledfx-v2": {
-     "title": "Faster with the bass"
+     "description": "How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.",
+     "title": "Extra color speed with the bass"
     }
    },
    "flip_horizontal": {
@@ -6889,13 +7513,20 @@
     "default": false,
     "description": "Flip the effect",
     "title": "Flip",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "The effect starts at the other end of the light.",
+     "title": "Turn around"
+    }
    },
    "mirror": {
     "default": false,
     "description": "Mirror the effect",
     "title": "Mirror",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle."
+    }
    },
    "brightness": {
     "default": 1.0,
@@ -6918,7 +7549,10 @@
     "maximum": 1.0,
     "minimum": 0.0,
     "title": "Background Brightness",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How bright the background color is. You see no change while that is black."
+    }
    },
    "diag": {
     "default": false,
@@ -6979,7 +7613,11 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How fast the colors of the gradient move on. At 0 they stay in place.",
+     "title": "Color speed"
+    }
    },
    "gradient_roll_bass": {
     "default": 0,
@@ -6989,7 +7627,8 @@
     "title": "Gradient Roll Bass",
     "type": "number",
     "x-ledfx-v2": {
-     "title": "Faster with the bass"
+     "description": "How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.",
+     "title": "Extra color speed with the bass"
     }
    },
    "flip_horizontal": {
@@ -7096,7 +7735,11 @@
     "default": false,
     "description": "Flip the effect",
     "title": "Flip",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "The effect starts at the other end of the light.",
+     "title": "Turn around"
+    }
    },
    "brightness": {
     "default": 1.0,
@@ -7119,7 +7762,10 @@
     "maximum": 1.0,
     "minimum": 0.0,
     "title": "Background Brightness",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How bright the background color is. You see no change while that is black."
+    }
    },
    "diag": {
     "default": false,
@@ -7180,7 +7826,11 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How fast the colors of the gradient move on. At 0 they stay in place.",
+     "title": "Color speed"
+    }
    },
    "gradient_roll_bass": {
     "default": 0,
@@ -7190,14 +7840,18 @@
     "title": "Gradient Roll Bass",
     "type": "number",
     "x-ledfx-v2": {
-     "title": "Faster with the bass"
+     "description": "How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.",
+     "title": "Extra color speed with the bass"
     }
    },
    "mirror": {
     "default": true,
     "description": "Mirror the effect",
     "title": "Mirror",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle."
+    }
    },
    "blur": {
     "default": 0.0,
@@ -7248,13 +7902,20 @@
     "default": false,
     "description": "Flip the effect",
     "title": "Flip",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "The effect starts at the other end of the light.",
+     "title": "Turn around"
+    }
    },
    "mirror": {
     "default": false,
     "description": "Mirror the effect",
     "title": "Mirror",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle."
+    }
    },
    "brightness": {
     "default": 1.0,
@@ -7277,7 +7938,10 @@
     "maximum": 1.0,
     "minimum": 0.0,
     "title": "Background Brightness",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How bright the background color is. You see no change while that is black."
+    }
    },
    "diag": {
     "default": false,
@@ -7451,7 +8115,11 @@
     "default": false,
     "description": "Flip the effect",
     "title": "Flip",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "The effect starts at the other end of the light.",
+     "title": "Turn around"
+    }
    },
    "brightness": {
     "default": 1.0,
@@ -7474,7 +8142,10 @@
     "maximum": 1.0,
     "minimum": 0.0,
     "title": "Background Brightness",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How bright the background color is. You see no change while that is black."
+    }
    },
    "diag": {
     "default": false,
@@ -7506,7 +8177,10 @@
     "default": true,
     "description": "Mirror the effect",
     "title": "Mirror",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle."
+    }
    },
    "lows_color": {
     "default": "white",
@@ -7594,13 +8268,20 @@
     "default": false,
     "description": "Flip the effect",
     "title": "Flip",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "The effect starts at the other end of the light.",
+     "title": "Turn around"
+    }
    },
    "mirror": {
     "default": false,
     "description": "Mirror the effect",
     "title": "Mirror",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle."
+    }
    },
    "brightness": {
     "default": 1.0,
@@ -7623,7 +8304,10 @@
     "maximum": 1.0,
     "minimum": 0.0,
     "title": "Background Brightness",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How bright the background color is. You see no change while that is black."
+    }
    },
    "diag": {
     "default": false,
@@ -7685,13 +8369,20 @@
     "default": false,
     "description": "Flip the effect",
     "title": "Flip",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "The effect starts at the other end of the light.",
+     "title": "Turn around"
+    }
    },
    "mirror": {
     "default": false,
     "description": "Mirror the effect",
     "title": "Mirror",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle."
+    }
    },
    "brightness": {
     "default": 1.0,
@@ -7714,7 +8405,10 @@
     "maximum": 1.0,
     "minimum": 0.0,
     "title": "Background Brightness",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How bright the background color is. You see no change while that is black."
+    }
    },
    "diag": {
     "default": false,
@@ -7799,13 +8493,20 @@
     "default": false,
     "description": "Flip the effect",
     "title": "Flip",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "The effect starts at the other end of the light.",
+     "title": "Turn around"
+    }
    },
    "mirror": {
     "default": false,
     "description": "Mirror the effect",
     "title": "Mirror",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle."
+    }
    },
    "brightness": {
     "default": 1.0,
@@ -7828,7 +8529,10 @@
     "maximum": 1.0,
     "minimum": 0.0,
     "title": "Background Brightness",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How bright the background color is. You see no change while that is black."
+    }
    },
    "diag": {
     "default": false,
@@ -7882,7 +8586,11 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How fast the colors of the gradient move on. At 0 they stay in place.",
+     "title": "Color speed"
+    }
    },
    "gradient_roll_bass": {
     "default": 0,
@@ -7892,7 +8600,8 @@
     "title": "Gradient Roll Bass",
     "type": "number",
     "x-ledfx-v2": {
-     "title": "Faster with the bass"
+     "description": "How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.",
+     "title": "Extra color speed with the bass"
     }
    },
    "gradient": {
@@ -7992,7 +8701,11 @@
     "default": false,
     "description": "Flip the effect",
     "title": "Flip",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "The effect starts at the other end of the light.",
+     "title": "Turn around"
+    }
    },
    "brightness": {
     "default": 1.0,
@@ -8015,7 +8728,10 @@
     "maximum": 1.0,
     "minimum": 0.0,
     "title": "Background Brightness",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How bright the background color is. You see no change while that is black."
+    }
    },
    "diag": {
     "default": false,
@@ -8100,7 +8816,11 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How fast the colors of the gradient move on. At 0 they stay in place.",
+     "title": "Color speed"
+    }
    },
    "gradient_roll_bass": {
     "default": 0,
@@ -8110,7 +8830,8 @@
     "title": "Gradient Roll Bass",
     "type": "number",
     "x-ledfx-v2": {
-     "title": "Faster with the bass"
+     "description": "How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.",
+     "title": "Extra color speed with the bass"
     }
    },
    "blur": {
@@ -8125,7 +8846,10 @@
     "default": false,
     "description": "Mirror the effect",
     "title": "Mirror",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle."
+    }
    },
    "bounce": {
     "default": true,
@@ -8213,7 +8937,11 @@
     "default": false,
     "description": "Flip the effect",
     "title": "Flip",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "The effect starts at the other end of the light.",
+     "title": "Turn around"
+    }
    },
    "brightness": {
     "default": 1.0,
@@ -8236,7 +8964,10 @@
     "maximum": 1.0,
     "minimum": 0.0,
     "title": "Background Brightness",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How bright the background color is. You see no change while that is black."
+    }
    },
    "diag": {
     "default": false,
@@ -8297,7 +9028,11 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How fast the colors of the gradient move on. At 0 they stay in place.",
+     "title": "Color speed"
+    }
    },
    "gradient_roll_bass": {
     "default": 0,
@@ -8307,7 +9042,8 @@
     "title": "Gradient Roll Bass",
     "type": "number",
     "x-ledfx-v2": {
-     "title": "Faster with the bass"
+     "description": "How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.",
+     "title": "Extra color speed with the bass"
     }
    },
    "blur": {
@@ -8322,7 +9058,10 @@
     "default": false,
     "description": "Mirror the effect",
     "title": "Mirror",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle."
+    }
    },
    "bounce": {
     "default": true,
@@ -8428,7 +9167,11 @@
     "default": false,
     "description": "Flip the effect",
     "title": "Flip",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "The effect starts at the other end of the light.",
+     "title": "Turn around"
+    }
    },
    "brightness": {
     "default": 1.0,
@@ -8451,7 +9194,10 @@
     "maximum": 1.0,
     "minimum": 0.0,
     "title": "Background Brightness",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How bright the background color is. You see no change while that is black."
+    }
    },
    "diag": {
     "default": false,
@@ -8512,7 +9258,11 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How fast the colors of the gradient move on. At 0 they stay in place.",
+     "title": "Color speed"
+    }
    },
    "gradient_roll_bass": {
     "default": 0,
@@ -8522,7 +9272,8 @@
     "title": "Gradient Roll Bass",
     "type": "number",
     "x-ledfx-v2": {
-     "title": "Faster with the bass"
+     "description": "How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.",
+     "title": "Extra color speed with the bass"
     }
    },
    "blur": {
@@ -8537,7 +9288,10 @@
     "default": false,
     "description": "Mirror the effect",
     "title": "Mirror",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle."
+    }
    },
    "bounce": {
     "default": true,
@@ -8644,7 +9398,11 @@
     "default": false,
     "description": "Flip the effect",
     "title": "Flip",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "The effect starts at the other end of the light.",
+     "title": "Turn around"
+    }
    },
    "brightness": {
     "default": 1.0,
@@ -8667,7 +9425,10 @@
     "maximum": 1.0,
     "minimum": 0.0,
     "title": "Background Brightness",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How bright the background color is. You see no change while that is black."
+    }
    },
    "diag": {
     "default": false,
@@ -8707,7 +9468,10 @@
     "default": true,
     "description": "Mirror the effect",
     "title": "Mirror",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle."
+    }
    },
    "speed": {
     "default": 3,
@@ -8764,7 +9528,11 @@
     "default": false,
     "description": "Flip the effect",
     "title": "Flip",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "The effect starts at the other end of the light.",
+     "title": "Turn around"
+    }
    },
    "brightness": {
     "default": 1.0,
@@ -8787,7 +9555,10 @@
     "maximum": 1.0,
     "minimum": 0.0,
     "title": "Background Brightness",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How bright the background color is. You see no change while that is black."
+    }
    },
    "diag": {
     "default": false,
@@ -8827,7 +9598,10 @@
     "default": true,
     "description": "Mirror the effect",
     "title": "Mirror",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle."
+    }
    },
    "scroll_per_sec": {
     "default": 0.7,
@@ -8892,13 +9666,20 @@
     "default": false,
     "description": "Flip the effect",
     "title": "Flip",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "The effect starts at the other end of the light.",
+     "title": "Turn around"
+    }
    },
    "mirror": {
     "default": false,
     "description": "Mirror the effect",
     "title": "Mirror",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle."
+    }
    },
    "brightness": {
     "default": 1.0,
@@ -8921,7 +9702,10 @@
     "maximum": 1.0,
     "minimum": 0.0,
     "title": "Background Brightness",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How bright the background color is. You see no change while that is black."
+    }
    },
    "diag": {
     "default": false,
@@ -9006,13 +9790,20 @@
     "default": false,
     "description": "Flip the effect",
     "title": "Flip",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "The effect starts at the other end of the light.",
+     "title": "Turn around"
+    }
    },
    "mirror": {
     "default": false,
     "description": "Mirror the effect",
     "title": "Mirror",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle."
+    }
    },
    "brightness": {
     "default": 1.0,
@@ -9035,7 +9826,10 @@
     "maximum": 1.0,
     "minimum": 0.0,
     "title": "Background Brightness",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How bright the background color is. You see no change while that is black."
+    }
    },
    "diag": {
     "default": false,
@@ -9096,7 +9890,11 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How fast the colors of the gradient move on. At 0 they stay in place.",
+     "title": "Color speed"
+    }
    },
    "gradient_roll_bass": {
     "default": 0,
@@ -9106,7 +9904,8 @@
     "title": "Gradient Roll Bass",
     "type": "number",
     "x-ledfx-v2": {
-     "title": "Faster with the bass"
+     "description": "How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.",
+     "title": "Extra color speed with the bass"
     }
    },
    "flip_horizontal": {
@@ -9208,13 +10007,20 @@
     "default": false,
     "description": "Flip the effect",
     "title": "Flip",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "The effect starts at the other end of the light.",
+     "title": "Turn around"
+    }
    },
    "mirror": {
     "default": false,
     "description": "Mirror the effect",
     "title": "Mirror",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle."
+    }
    },
    "brightness": {
     "default": 1.0,
@@ -9237,7 +10043,10 @@
     "maximum": 1.0,
     "minimum": 0.0,
     "title": "Background Brightness",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How bright the background color is. You see no change while that is black."
+    }
    },
    "diag": {
     "default": false,
@@ -9298,7 +10107,11 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How fast the colors of the gradient move on. At 0 they stay in place.",
+     "title": "Color speed"
+    }
    },
    "gradient_roll_bass": {
     "default": 0,
@@ -9308,7 +10121,8 @@
     "title": "Gradient Roll Bass",
     "type": "number",
     "x-ledfx-v2": {
-     "title": "Faster with the bass"
+     "description": "How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.",
+     "title": "Extra color speed with the bass"
     }
    },
    "flip_horizontal": {
@@ -9407,13 +10221,20 @@
     "default": false,
     "description": "Flip the effect",
     "title": "Flip",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "The effect starts at the other end of the light.",
+     "title": "Turn around"
+    }
    },
    "mirror": {
     "default": false,
     "description": "Mirror the effect",
     "title": "Mirror",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle."
+    }
    },
    "brightness": {
     "default": 1.0,
@@ -9436,7 +10257,10 @@
     "maximum": 1.0,
     "minimum": 0.0,
     "title": "Background Brightness",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How bright the background color is. You see no change while that is black."
+    }
    },
    "diag": {
     "default": false,
@@ -9490,13 +10314,20 @@
     "default": false,
     "description": "Flip the effect",
     "title": "Flip",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "The effect starts at the other end of the light.",
+     "title": "Turn around"
+    }
    },
    "mirror": {
     "default": false,
     "description": "Mirror the effect",
     "title": "Mirror",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle."
+    }
    },
    "brightness": {
     "default": 1.0,
@@ -9519,7 +10350,10 @@
     "maximum": 1.0,
     "minimum": 0.0,
     "title": "Background Brightness",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How bright the background color is. You see no change while that is black."
+    }
    },
    "diag": {
     "default": false,
@@ -9580,7 +10414,11 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How fast the colors of the gradient move on. At 0 they stay in place.",
+     "title": "Color speed"
+    }
    },
    "gradient_roll_bass": {
     "default": 0,
@@ -9590,7 +10428,8 @@
     "title": "Gradient Roll Bass",
     "type": "number",
     "x-ledfx-v2": {
-     "title": "Faster with the bass"
+     "description": "How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.",
+     "title": "Extra color speed with the bass"
     }
    },
    "spot_width": {
@@ -9671,13 +10510,20 @@
     "default": false,
     "description": "Flip the effect",
     "title": "Flip",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "The effect starts at the other end of the light.",
+     "title": "Turn around"
+    }
    },
    "mirror": {
     "default": false,
     "description": "Mirror the effect",
     "title": "Mirror",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle."
+    }
    },
    "brightness": {
     "default": 1.0,
@@ -9700,7 +10546,10 @@
     "maximum": 1.0,
     "minimum": 0.0,
     "title": "Background Brightness",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How bright the background color is. You see no change while that is black."
+    }
    },
    "diag": {
     "default": false,
@@ -9761,7 +10610,11 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How fast the colors of the gradient move on. At 0 they stay in place.",
+     "title": "Color speed"
+    }
    },
    "gradient_roll_bass": {
     "default": 0,
@@ -9771,7 +10624,8 @@
     "title": "Gradient Roll Bass",
     "type": "number",
     "x-ledfx-v2": {
-     "title": "Faster with the bass"
+     "description": "How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.",
+     "title": "Extra color speed with the bass"
     }
    },
    "strobe_frequency": {
@@ -9835,13 +10689,20 @@
     "default": false,
     "description": "Flip the effect",
     "title": "Flip",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "The effect starts at the other end of the light.",
+     "title": "Turn around"
+    }
    },
    "mirror": {
     "default": false,
     "description": "Mirror the effect",
     "title": "Mirror",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle."
+    }
    },
    "brightness": {
     "default": 1.0,
@@ -9864,7 +10725,10 @@
     "maximum": 1.0,
     "minimum": 0.0,
     "title": "Background Brightness",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How bright the background color is. You see no change while that is black."
+    }
    },
    "diag": {
     "default": false,
@@ -9925,7 +10789,11 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How fast the colors of the gradient move on. At 0 they stay in place.",
+     "title": "Color speed"
+    }
    },
    "gradient_roll_bass": {
     "default": 0,
@@ -9935,7 +10803,8 @@
     "title": "Gradient Roll Bass",
     "type": "number",
     "x-ledfx-v2": {
-     "title": "Faster with the bass"
+     "description": "How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.",
+     "title": "Extra color speed with the bass"
     }
    },
    "flip_horizontal": {
@@ -10131,13 +11000,20 @@
     "default": false,
     "description": "Flip the effect",
     "title": "Flip",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "The effect starts at the other end of the light.",
+     "title": "Turn around"
+    }
    },
    "mirror": {
     "default": false,
     "description": "Mirror the effect",
     "title": "Mirror",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle."
+    }
    },
    "brightness": {
     "default": 1.0,
@@ -10160,7 +11036,10 @@
     "maximum": 1.0,
     "minimum": 0.0,
     "title": "Background Brightness",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How bright the background color is. You see no change while that is black."
+    }
    },
    "diag": {
     "default": false,
@@ -10221,7 +11100,11 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How fast the colors of the gradient move on. At 0 they stay in place.",
+     "title": "Color speed"
+    }
    },
    "gradient_roll_bass": {
     "default": 0,
@@ -10231,14 +11114,19 @@
     "title": "Gradient Roll Bass",
     "type": "number",
     "x-ledfx-v2": {
-     "title": "Faster with the bass"
+     "description": "How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.",
+     "title": "Extra color speed with the bass"
     }
    },
    "fix_hues": {
     "default": true,
     "description": "Use perceptually even hue distribution",
     "title": "Fix Hues",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "A rainbow looks more even with less green in its middle. Off: all colors of the gradient get the same room.",
+     "title": "Less of the middle colors"
+    }
    },
    "speed": {
     "default": 0.25,
@@ -10311,13 +11199,20 @@
     "default": false,
     "description": "Flip the effect",
     "title": "Flip",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "The effect starts at the other end of the light.",
+     "title": "Turn around"
+    }
    },
    "mirror": {
     "default": false,
     "description": "Mirror the effect",
     "title": "Mirror",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle."
+    }
    },
    "brightness": {
     "default": 1.0,
@@ -10340,7 +11235,10 @@
     "maximum": 1.0,
     "minimum": 0.0,
     "title": "Background Brightness",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How bright the background color is. You see no change while that is black."
+    }
    },
    "diag": {
     "default": false,
@@ -10438,13 +11336,20 @@
     "default": false,
     "description": "Flip the effect",
     "title": "Flip",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "The effect starts at the other end of the light.",
+     "title": "Turn around"
+    }
    },
    "mirror": {
     "default": false,
     "description": "Mirror the effect",
     "title": "Mirror",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle."
+    }
    },
    "brightness": {
     "default": 1.0,
@@ -10467,7 +11372,10 @@
     "maximum": 1.0,
     "minimum": 0.0,
     "title": "Background Brightness",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How bright the background color is. You see no change while that is black."
+    }
    },
    "diag": {
     "default": false,
@@ -10528,7 +11436,11 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How fast the colors of the gradient move on. At 0 they stay in place.",
+     "title": "Color speed"
+    }
    },
    "gradient_roll_bass": {
     "default": 0,
@@ -10538,14 +11450,19 @@
     "title": "Gradient Roll Bass",
     "type": "number",
     "x-ledfx-v2": {
-     "title": "Faster with the bass"
+     "description": "How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.",
+     "title": "Extra color speed with the bass"
     }
    },
    "fix_hues": {
     "default": true,
     "description": "Use perceptually even hue distribution",
     "title": "Fix Hues",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "A rainbow looks more even with less green in its middle. Off: all colors of the gradient get the same room.",
+     "title": "Less of the middle colors"
+    }
    },
    "speed": {
     "default": 1,
@@ -10613,13 +11530,20 @@
     "default": false,
     "description": "Flip the effect",
     "title": "Flip",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "The effect starts at the other end of the light.",
+     "title": "Turn around"
+    }
    },
    "mirror": {
     "default": false,
     "description": "Mirror the effect",
     "title": "Mirror",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle."
+    }
    },
    "brightness": {
     "default": 1.0,
@@ -10642,7 +11566,10 @@
     "maximum": 1.0,
     "minimum": 0.0,
     "title": "Background Brightness",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How bright the background color is. You see no change while that is black."
+    }
    },
    "diag": {
     "default": false,
@@ -10703,7 +11630,11 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How fast the colors of the gradient move on. At 0 they stay in place.",
+     "title": "Color speed"
+    }
    },
    "gradient_roll_bass": {
     "default": 0,
@@ -10713,7 +11644,8 @@
     "title": "Gradient Roll Bass",
     "type": "number",
     "x-ledfx-v2": {
-     "title": "Faster with the bass"
+     "description": "How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.",
+     "title": "Extra color speed with the bass"
     }
    },
    "flip_horizontal": {
@@ -10803,13 +11735,20 @@
     "default": false,
     "description": "Flip the effect",
     "title": "Flip",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "The effect starts at the other end of the light.",
+     "title": "Turn around"
+    }
    },
    "mirror": {
     "default": false,
     "description": "Mirror the effect",
     "title": "Mirror",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle."
+    }
    },
    "brightness": {
     "default": 1.0,
@@ -10832,7 +11771,10 @@
     "maximum": 1.0,
     "minimum": 0.0,
     "title": "Background Brightness",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How bright the background color is. You see no change while that is black."
+    }
    },
    "diag": {
     "default": false,
@@ -10893,7 +11835,11 @@
     "maximum": 10,
     "minimum": 0,
     "title": "Gradient Roll",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How fast the colors of the gradient move on. At 0 they stay in place.",
+     "title": "Color speed"
+    }
    },
    "gradient_roll_bass": {
     "default": 0,
@@ -10903,7 +11849,8 @@
     "title": "Gradient Roll Bass",
     "type": "number",
     "x-ledfx-v2": {
-     "title": "Faster with the bass"
+     "description": "How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.",
+     "title": "Extra color speed with the bass"
     }
    },
    "blur": {
@@ -10939,7 +11886,11 @@
     "default": 0,
     "description": "Number of pixels from the perceived center of the device",
     "title": "Center Offset",
-    "type": "integer"
+    "type": "integer",
+    "x-ledfx-v2": {
+     "description": "By how many LEDs the picture moves along the device. Below 0 it moves the other way.",
+     "title": "Shift along the device"
+    }
    },
    "refresh_rate": {
     "default": "<fps>",
@@ -10947,7 +11898,11 @@
     "examples": "<fps>",
     "title": "Refresh Rate",
     "type": "integer",
-    "x-ledfx-legacy-source": "fps"
+    "x-ledfx-legacy-source": "fps",
+    "x-ledfx-v2": {
+     "description": "How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.",
+     "title": "Frames per second"
+    }
    },
    "com_port": {
     "default": "",
@@ -10972,7 +11927,11 @@
     "minimum": 1,
     "title": "Pixel Count",
     "type": "integer",
-    "x-ledfx-required": true
+    "x-ledfx-required": true,
+    "x-ledfx-v2": {
+     "description": "How many LEDs the device has. With too low a number, the last ones stay dark.",
+     "title": "Number of LEDs"
+    }
    },
    "color_order": {
     "default": "RGB",
@@ -11017,7 +11976,11 @@
     "default": 0,
     "description": "Number of pixels from the perceived center of the device",
     "title": "Center Offset",
-    "type": "integer"
+    "type": "integer",
+    "x-ledfx-v2": {
+     "description": "By how many LEDs the picture moves along the device. Below 0 it moves the other way.",
+     "title": "Shift along the device"
+    }
    },
    "refresh_rate": {
     "default": "<fps>",
@@ -11025,7 +11988,11 @@
     "examples": "<fps>",
     "title": "Refresh Rate",
     "type": "integer",
-    "x-ledfx-legacy-source": "fps"
+    "x-ledfx-legacy-source": "fps",
+    "x-ledfx-v2": {
+     "description": "How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.",
+     "title": "Frames per second"
+    }
    },
    "ip_address": {
     "description": "Hostname or IP address of the device",
@@ -11042,7 +12009,11 @@
     "minimum": 1,
     "title": "Pixel Count",
     "type": "integer",
-    "x-ledfx-required": true
+    "x-ledfx-required": true,
+    "x-ledfx-v2": {
+     "description": "How many LEDs the device has. With too low a number, the last ones stay dark.",
+     "title": "Number of LEDs"
+    }
    },
    "universe": {
     "default": 0,
@@ -11156,7 +12127,11 @@
     "default": 0,
     "description": "Number of pixels from the perceived center of the device",
     "title": "Center Offset",
-    "type": "integer"
+    "type": "integer",
+    "x-ledfx-v2": {
+     "description": "By how many LEDs the picture moves along the device. Below 0 it moves the other way.",
+     "title": "Shift along the device"
+    }
    },
    "refresh_rate": {
     "default": "<fps>",
@@ -11164,7 +12139,11 @@
     "examples": "<fps>",
     "title": "Refresh Rate",
     "type": "integer",
-    "x-ledfx-legacy-source": "fps"
+    "x-ledfx-legacy-source": "fps",
+    "x-ledfx-v2": {
+     "description": "How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.",
+     "title": "Frames per second"
+    }
    },
    "ip_address": {
     "description": "Hostname or IP address of the device",
@@ -11181,7 +12160,11 @@
     "minimum": 1,
     "title": "Pixel Count",
     "type": "integer",
-    "x-ledfx-required": true
+    "x-ledfx-required": true,
+    "x-ledfx-v2": {
+     "description": "How many LEDs the device has. With too low a number, the last ones stay dark.",
+     "title": "Number of LEDs"
+    }
    },
    "port": {
     "default": 4048,
@@ -11229,7 +12212,11 @@
     "default": 0,
     "description": "Number of pixels from the perceived center of the device",
     "title": "Center Offset",
-    "type": "integer"
+    "type": "integer",
+    "x-ledfx-v2": {
+     "description": "By how many LEDs the picture moves along the device. Below 0 it moves the other way.",
+     "title": "Shift along the device"
+    }
    },
    "refresh_rate": {
     "default": "<fps>",
@@ -11237,7 +12224,11 @@
     "examples": "<fps>",
     "title": "Refresh Rate",
     "type": "integer",
-    "x-ledfx-legacy-source": "fps"
+    "x-ledfx-legacy-source": "fps",
+    "x-ledfx-v2": {
+     "description": "How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.",
+     "title": "Frames per second"
+    }
    },
    "pixel_count": {
     "default": 1,
@@ -11245,7 +12236,11 @@
     "minimum": 1,
     "title": "Pixel Count",
     "type": "integer",
-    "x-ledfx-required": true
+    "x-ledfx-required": true,
+    "x-ledfx-v2": {
+     "description": "How many LEDs the device has. With too low a number, the last ones stay dark.",
+     "title": "Number of LEDs"
+    }
    }
   },
   "required": [
@@ -11275,7 +12270,11 @@
     "default": 0,
     "description": "Number of pixels from the perceived center of the device",
     "title": "Center Offset",
-    "type": "integer"
+    "type": "integer",
+    "x-ledfx-v2": {
+     "description": "By how many LEDs the picture moves along the device. Below 0 it moves the other way.",
+     "title": "Shift along the device"
+    }
    },
    "refresh_rate": {
     "default": "<fps>",
@@ -11283,7 +12282,11 @@
     "examples": "<fps>",
     "title": "Refresh Rate",
     "type": "integer",
-    "x-ledfx-legacy-source": "fps"
+    "x-ledfx-legacy-source": "fps",
+    "x-ledfx-v2": {
+     "description": "How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.",
+     "title": "Frames per second"
+    }
    },
    "transmission": {
     "default": "unicast",
@@ -11323,7 +12326,11 @@
     "minimum": 1,
     "title": "Pixel Count",
     "type": "integer",
-    "x-ledfx-required": true
+    "x-ledfx-required": true,
+    "x-ledfx-v2": {
+     "description": "How many LEDs the device has. With too low a number, the last ones stay dark.",
+     "title": "Number of LEDs"
+    }
    },
    "universe": {
     "default": 1,
@@ -11382,7 +12389,11 @@
     "default": 0,
     "description": "Number of pixels from the perceived center of the device",
     "title": "Center Offset",
-    "type": "integer"
+    "type": "integer",
+    "x-ledfx-v2": {
+     "description": "By how many LEDs the picture moves along the device. Below 0 it moves the other way.",
+     "title": "Shift along the device"
+    }
    },
    "ip_address": {
     "description": "Hostname or IP address of the device",
@@ -11400,7 +12411,11 @@
     "minimum": 1,
     "title": "Pixel Count",
     "type": "integer",
-    "x-ledfx-required": true
+    "x-ledfx-required": true,
+    "x-ledfx-v2": {
+     "description": "As many as the Govee app shows for this light.",
+     "title": "Number of segments"
+    }
    },
    "refresh_rate": {
     "default": "<fps>",
@@ -11408,7 +12423,11 @@
     "examples": "<fps>",
     "title": "Refresh Rate",
     "type": "integer",
-    "x-ledfx-legacy-source": "fps"
+    "x-ledfx-legacy-source": "fps",
+    "x-ledfx-v2": {
+     "description": "How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.",
+     "title": "Frames per second"
+    }
    },
    "ignore_status": {
     "default": false,
@@ -11451,7 +12470,11 @@
     "default": 0,
     "description": "Number of pixels from the perceived center of the device",
     "title": "Center Offset",
-    "type": "integer"
+    "type": "integer",
+    "x-ledfx-v2": {
+     "description": "By how many LEDs the picture moves along the device. Below 0 it moves the other way.",
+     "title": "Shift along the device"
+    }
    },
    "refresh_rate": {
     "default": "<fps>",
@@ -11459,7 +12482,11 @@
     "examples": "<fps>",
     "title": "Refresh Rate",
     "type": "integer",
-    "x-ledfx-legacy-source": "fps"
+    "x-ledfx-legacy-source": "fps",
+    "x-ledfx-v2": {
+     "description": "How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.",
+     "title": "Frames per second"
+    }
    },
    "ip_address": {
     "description": "Hostname or IP address of the Hue bridge",
@@ -11522,7 +12549,11 @@
     "default": 0,
     "description": "Number of pixels from the perceived center of the device",
     "title": "Center Offset",
-    "type": "integer"
+    "type": "integer",
+    "x-ledfx-v2": {
+     "description": "By how many LEDs the picture moves along the device. Below 0 it moves the other way.",
+     "title": "Shift along the device"
+    }
    },
    "refresh_rate": {
     "default": "<fps>",
@@ -11530,7 +12561,11 @@
     "examples": "<fps>",
     "title": "Refresh Rate",
     "type": "integer",
-    "x-ledfx-legacy-source": "fps"
+    "x-ledfx-legacy-source": "fps",
+    "x-ledfx-v2": {
+     "description": "How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.",
+     "title": "Frames per second"
+    }
    },
    "pixel_count": {
     "default": 81,
@@ -11538,7 +12573,11 @@
     "minimum": 1,
     "title": "Pixel Count",
     "type": "integer",
-    "x-ledfx-required": true
+    "x-ledfx-required": true,
+    "x-ledfx-v2": {
+     "description": "How many pads and buttons light up.",
+     "title": "Number of pads"
+    }
    },
    "rows": {
     "default": 9,
@@ -11604,7 +12643,11 @@
     "default": 0,
     "description": "Number of pixels from the perceived center of the device",
     "title": "Center Offset",
-    "type": "integer"
+    "type": "integer",
+    "x-ledfx-v2": {
+     "description": "By how many LEDs the picture moves along the device. Below 0 it moves the other way.",
+     "title": "Shift along the device"
+    }
    },
    "ip_address": {
     "description": "Hostname or IP address of the device",
@@ -11620,7 +12663,11 @@
     "description": "Number of pixels (auto-detected on connect)",
     "minimum": 1,
     "title": "Pixel Count",
-    "type": "integer"
+    "type": "integer",
+    "x-ledfx-v2": {
+     "description": "LedFx asks the light for it when it connects.",
+     "title": "Number of LEDs"
+    }
    },
    "refresh_rate": {
     "default": "<fps>",
@@ -11628,7 +12675,11 @@
     "examples": "<fps>",
     "title": "Refresh Rate",
     "type": "integer",
-    "x-ledfx-legacy-source": "fps"
+    "x-ledfx-legacy-source": "fps",
+    "x-ledfx-v2": {
+     "description": "How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.",
+     "title": "Frames per second"
+    }
    },
    "serial": {
     "anyOf": [
@@ -11749,7 +12800,11 @@
     "default": 0,
     "description": "Number of pixels from the perceived center of the device",
     "title": "Center Offset",
-    "type": "integer"
+    "type": "integer",
+    "x-ledfx-v2": {
+     "description": "By how many LEDs the picture moves along the device. Below 0 it moves the other way.",
+     "title": "Shift along the device"
+    }
    },
    "refresh_rate": {
     "default": "<fps>",
@@ -11757,7 +12812,11 @@
     "examples": "<fps>",
     "title": "Refresh Rate",
     "type": "integer",
-    "x-ledfx-legacy-source": "fps"
+    "x-ledfx-legacy-source": "fps",
+    "x-ledfx-v2": {
+     "description": "How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.",
+     "title": "Frames per second"
+    }
    },
    "ip_address": {
     "description": "Hostname or IP address of the device",
@@ -11803,7 +12862,11 @@
      "UDP"
     ],
     "title": "Sync Mode",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "Try TCP if the panels show nothing with UDP. UDP is faster.",
+     "title": "How LedFx sends to Nanoleaf"
+    }
    }
   },
   "required": [
@@ -11834,7 +12897,11 @@
     "default": 0,
     "description": "Number of pixels from the perceived center of the device",
     "title": "Center Offset",
-    "type": "integer"
+    "type": "integer",
+    "x-ledfx-v2": {
+     "description": "By how many LEDs the picture moves along the device. Below 0 it moves the other way.",
+     "title": "Shift along the device"
+    }
    },
    "refresh_rate": {
     "default": "<fps>",
@@ -11842,7 +12909,11 @@
     "examples": "<fps>",
     "title": "Refresh Rate",
     "type": "integer",
-    "x-ledfx-legacy-source": "fps"
+    "x-ledfx-legacy-source": "fps",
+    "x-ledfx-v2": {
+     "description": "How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.",
+     "title": "Frames per second"
+    }
    },
    "ip_address": {
     "description": "Hostname or IP address of the device",
@@ -11859,7 +12930,11 @@
     "minimum": 1,
     "title": "Pixel Count",
     "type": "integer",
-    "x-ledfx-required": true
+    "x-ledfx-required": true,
+    "x-ledfx-v2": {
+     "description": "How many LEDs the device has. With too low a number, the last ones stay dark.",
+     "title": "Number of LEDs"
+    }
    },
    "channel": {
     "default": 0,
@@ -11890,7 +12965,11 @@
     "default": 0,
     "description": "Number of pixels from the perceived center of the device",
     "title": "Center Offset",
-    "type": "integer"
+    "type": "integer",
+    "x-ledfx-v2": {
+     "description": "By how many LEDs the picture moves along the device. Below 0 it moves the other way.",
+     "title": "Shift along the device"
+    }
    },
    "refresh_rate": {
     "default": "<fps>",
@@ -11898,7 +12977,11 @@
     "examples": "<fps>",
     "title": "Refresh Rate",
     "type": "integer",
-    "x-ledfx-legacy-source": "fps"
+    "x-ledfx-legacy-source": "fps",
+    "x-ledfx-v2": {
+     "description": "How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.",
+     "title": "Frames per second"
+    }
    },
    "ip_address": {
     "description": "Hostname or IP address of the device",
@@ -11936,7 +13019,11 @@
     "minimum": 1,
     "title": "Pixel Count",
     "type": "integer",
-    "x-ledfx-required": true
+    "x-ledfx-required": true,
+    "x-ledfx-v2": {
+     "description": "LedFx asks OpenRGB for it when you add the device. If it changes in OpenRGB later, change it here, too.",
+     "title": "Number of LEDs"
+    }
    },
    "port": {
     "default": 6742,
@@ -11986,7 +13073,11 @@
     "default": 0,
     "description": "Number of pixels from the perceived center of the device",
     "title": "Center Offset",
-    "type": "integer"
+    "type": "integer",
+    "x-ledfx-v2": {
+     "description": "By how many LEDs the picture moves along the device. Below 0 it moves the other way.",
+     "title": "Shift along the device"
+    }
    },
    "refresh_rate": {
     "default": "<fps>",
@@ -11994,7 +13085,11 @@
     "examples": "<fps>",
     "title": "Refresh Rate",
     "type": "integer",
-    "x-ledfx-legacy-source": "fps"
+    "x-ledfx-legacy-source": "fps",
+    "x-ledfx-v2": {
+     "description": "How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.",
+     "title": "Frames per second"
+    }
    },
    "ip_address": {
     "description": "Hostname or IP address of the device",
@@ -12020,7 +13115,11 @@
     "minimum": 1,
     "title": "Pixel Count",
     "type": "integer",
-    "x-ledfx-required": true
+    "x-ledfx-required": true,
+    "x-ledfx-v2": {
+     "description": "For how many LEDs or lamps LedFx sends colors.",
+     "title": "Number of lights"
+    }
    },
    "send_type": {
     "default": "One_Argument",
@@ -12079,7 +13178,11 @@
     "default": 0,
     "description": "Number of pixels from the perceived center of the device",
     "title": "Center Offset",
-    "type": "integer"
+    "type": "integer",
+    "x-ledfx-v2": {
+     "description": "By how many LEDs the picture moves along the device. Below 0 it moves the other way.",
+     "title": "Shift along the device"
+    }
    },
    "refresh_rate": {
     "default": "<fps>",
@@ -12087,7 +13190,11 @@
     "examples": "<fps>",
     "title": "Refresh Rate",
     "type": "integer",
-    "x-ledfx-legacy-source": "fps"
+    "x-ledfx-legacy-source": "fps",
+    "x-ledfx-v2": {
+     "description": "How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.",
+     "title": "Frames per second"
+    }
    },
    "pixel_count": {
     "default": 1,
@@ -12095,7 +13202,11 @@
     "minimum": 1,
     "title": "Pixel Count",
     "type": "integer",
-    "x-ledfx-required": true
+    "x-ledfx-required": true,
+    "x-ledfx-v2": {
+     "description": "How many LEDs the device has. With too low a number, the last ones stay dark.",
+     "title": "Number of LEDs"
+    }
    },
    "gpio_pin": {
     "default": 10,
@@ -12165,7 +13276,11 @@
     "default": 0,
     "description": "Number of pixels from the perceived center of the device",
     "title": "Center Offset",
-    "type": "integer"
+    "type": "integer",
+    "x-ledfx-v2": {
+     "description": "By how many LEDs the picture moves along the device. Below 0 it moves the other way.",
+     "title": "Shift along the device"
+    }
    },
    "refresh_rate": {
     "default": "<fps>",
@@ -12173,7 +13288,11 @@
     "examples": "<fps>",
     "title": "Refresh Rate",
     "type": "integer",
-    "x-ledfx-legacy-source": "fps"
+    "x-ledfx-legacy-source": "fps",
+    "x-ledfx-v2": {
+     "description": "How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.",
+     "title": "Frames per second"
+    }
    },
    "pixel_count": {
     "default": 1,
@@ -12181,7 +13300,11 @@
     "minimum": 1,
     "title": "Pixel Count",
     "type": "integer",
-    "x-ledfx-required": true
+    "x-ledfx-required": true,
+    "x-ledfx-v2": {
+     "description": "How many LEDs the device has. With too low a number, the last ones stay dark.",
+     "title": "Number of LEDs"
+    }
    },
    "spi_bus": {
     "default": 0,
@@ -12248,7 +13371,11 @@
     "default": 0,
     "description": "Number of pixels from the perceived center of the device",
     "title": "Center Offset",
-    "type": "integer"
+    "type": "integer",
+    "x-ledfx-v2": {
+     "description": "By how many LEDs the picture moves along the device. Below 0 it moves the other way.",
+     "title": "Shift along the device"
+    }
    },
    "refresh_rate": {
     "default": "<fps>",
@@ -12256,7 +13383,11 @@
     "examples": "<fps>",
     "title": "Refresh Rate",
     "type": "integer",
-    "x-ledfx-legacy-source": "fps"
+    "x-ledfx-legacy-source": "fps",
+    "x-ledfx-v2": {
+     "description": "How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.",
+     "title": "Frames per second"
+    }
    },
    "ip_address": {
     "description": "Hostname or IP address of the device",
@@ -12304,7 +13435,11 @@
     "default": 0,
     "description": "Number of pixels from the perceived center of the device",
     "title": "Center Offset",
-    "type": "integer"
+    "type": "integer",
+    "x-ledfx-v2": {
+     "description": "By how many LEDs the picture moves along the device. Below 0 it moves the other way.",
+     "title": "Shift along the device"
+    }
    },
    "refresh_rate": {
     "default": "<fps>",
@@ -12312,7 +13447,11 @@
     "examples": "<fps>",
     "title": "Refresh Rate",
     "type": "integer",
-    "x-ledfx-legacy-source": "fps"
+    "x-ledfx-legacy-source": "fps",
+    "x-ledfx-v2": {
+     "description": "How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.",
+     "title": "Frames per second"
+    }
    },
    "ip_address": {
     "description": "Hostname or IP address of the device",
@@ -12329,7 +13468,11 @@
     "minimum": 1,
     "title": "Pixel Count",
     "type": "integer",
-    "x-ledfx-required": true
+    "x-ledfx-required": true,
+    "x-ledfx-v2": {
+     "description": "How many LEDs the device has. With too low a number, the last ones stay dark.",
+     "title": "Number of LEDs"
+    }
    },
    "port": {
     "default": 21324,
@@ -12361,7 +13504,11 @@
     "maximum": 255,
     "minimum": 1,
     "title": "Timeout",
-    "type": "integer"
+    "type": "integer",
+    "x-ledfx-v2": {
+     "description": "How long it waits after LedFx stops before it shows its own effect. 255: for ever.",
+     "title": "Seconds until the device goes its own way again"
+    }
    },
    "minimise_traffic": {
     "default": true,
@@ -12392,7 +13539,11 @@
     "default": 0,
     "description": "Number of pixels from the perceived center of the device",
     "title": "Center Offset",
-    "type": "integer"
+    "type": "integer",
+    "x-ledfx-v2": {
+     "description": "By how many LEDs the picture moves along the device. Below 0 it moves the other way.",
+     "title": "Shift along the device"
+    }
    },
    "refresh_rate": {
     "default": "<fps>",
@@ -12400,7 +13551,11 @@
     "examples": "<fps>",
     "title": "Refresh Rate",
     "type": "integer",
-    "x-ledfx-legacy-source": "fps"
+    "x-ledfx-legacy-source": "fps",
+    "x-ledfx-v2": {
+     "description": "How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.",
+     "title": "Frames per second"
+    }
    },
    "ip_address": {
     "description": "Hostname or IP address of the device",
@@ -12420,7 +13575,11 @@
      "E131"
     ],
     "title": "Sync Mode",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "DDP is best from WLED 0.13 on. Choose UDP for an older one.",
+     "title": "How LedFx sends to WLED"
+    }
    },
    "timeout": {
     "default": 1,
@@ -12475,7 +13634,11 @@
     "default": 0,
     "description": "Number of pixels from the perceived center of the device",
     "title": "Center Offset",
-    "type": "integer"
+    "type": "integer",
+    "x-ledfx-v2": {
+     "description": "By how many LEDs the picture moves along the device. Below 0 it moves the other way.",
+     "title": "Shift along the device"
+    }
    },
    "refresh_rate": {
     "default": "<fps>",
@@ -12483,7 +13646,11 @@
     "examples": "<fps>",
     "title": "Refresh Rate",
     "type": "integer",
-    "x-ledfx-legacy-source": "fps"
+    "x-ledfx-legacy-source": "fps",
+    "x-ledfx-v2": {
+     "description": "How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.",
+     "title": "Frames per second"
+    }
    },
    "ip_address": {
     "description": "Hostname or IP address of the device",
@@ -12500,7 +13667,11 @@
     "minimum": 1,
     "title": "Pixel Count",
     "type": "integer",
-    "x-ledfx-required": true
+    "x-ledfx-required": true,
+    "x-ledfx-v2": {
+     "description": "1 is enough: the whole bulb shows one color.",
+     "title": "Number of LEDs"
+    }
    }
   },
   "required": [

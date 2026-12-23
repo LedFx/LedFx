@@ -6,9 +6,9 @@ from ledfx_senders import UDPRealtimeSender
 from pydantic import Field
 from typing_extensions import override
 
-from ledfx.configuration.fields import X_REQUIRED, OneOf, OutputSetting
+from ledfx.configuration.fields import X_REQUIRED, InForms, OneOf, OutputSetting
 from ledfx.configuration.plugin import TypedConfig
-from ledfx.devices import NetworkedDevice
+from ledfx.devices import LED_COUNT, NetworkedDevice
 from ledfx.devices.native_packet import NativePacketDevice, PacedOutput
 
 _LOGGER = logging.getLogger(__name__)
@@ -36,7 +36,7 @@ class UDPRealtimeDevice(NativePacketDevice[PacedOutput[UDPRealtimeSender]]):
     SUMMARY = "LED controllers that take WLED's realtime UDP packets, or HyperHDR's."
 
     class Config(NetworkedDevice.Config):
-        pixel_count: Annotated[int, OutputSetting()] = Field(
+        pixel_count: Annotated[int, OutputSetting(), LED_COUNT] = Field(
             1,
             description="Number of individual pixels",
             ge=1,
@@ -56,7 +56,15 @@ class UDPRealtimeDevice(NativePacketDevice[PacedOutput[UDPRealtimeSender]]):
             description="RGB packet encoding",
             json_schema_extra={X_REQUIRED: True},
         )
-        timeout: Annotated[int, OutputSetting()] = Field(
+        timeout: Annotated[
+            int,
+            OutputSetting(),
+            InForms(
+                title="Seconds until the device goes its own way again",
+                help="How long it waits after LedFx stops before it shows its own "
+                "effect. 255: for ever.",
+            ),
+        ] = Field(
             1,
             description="Seconds to wait after the last received packet to yield device control",
             ge=1,

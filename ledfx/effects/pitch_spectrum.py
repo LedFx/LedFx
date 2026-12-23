@@ -4,6 +4,7 @@ from pydantic import Field
 from ledfx.color import RGB
 from ledfx.configuration.fields import CoercedFloat
 from ledfx.configuration.plugin import TypedConfig
+from ledfx.effects import Mirror
 from ledfx.effects.audio import MAX_MIDI, MIN_MIDI, AudioReactiveEffect
 from ledfx.effects.gradient import GradientEffect
 
@@ -22,7 +23,7 @@ class PitchSpectrumAudioEffect(AudioReactiveEffect, GradientEffect):
         blur: CoercedFloat = Field(
             1.0, description="Amount to blur the effect", ge=0.0, le=10
         )
-        mirror: bool = Field(True, description="Mirror the effect")
+        mirror: Mirror = Field(True, description="Mirror the effect")
         fade_rate: CoercedFloat = Field(
             0.15, description="Rate at which notes fade", ge=0.0, le=1.0
         )

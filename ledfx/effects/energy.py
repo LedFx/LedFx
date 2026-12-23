@@ -6,6 +6,7 @@ from pydantic import Field
 from ledfx.color import parse_color
 from ledfx.configuration.fields import CoercedFloat, Color
 from ledfx.configuration.plugin import TypedConfig
+from ledfx.effects import Mirror
 from ledfx.effects.audio import AudioReactiveEffect
 
 
@@ -23,7 +24,7 @@ class EnergyAudioEffect(AudioReactiveEffect):
         blur: CoercedFloat = Field(
             4.0, description="Amount to blur the effect", ge=0.0, le=10
         )
-        mirror: bool = Field(True, description="Mirror the effect")
+        mirror: Mirror = Field(True, description="Mirror the effect")
         color_cycler: bool = Field(
             False, description="Change colors in time with the beat"
         )

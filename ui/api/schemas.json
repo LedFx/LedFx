@@ -14,14 +14,14 @@
           "maximum": 10
         },
         "flip": {
-          "title": "Flip",
-          "description": "Flip the effect",
+          "title": "Turn around",
+          "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
         },
         "mirror": {
           "title": "Mirror",
-          "description": "Mirror the effect",
+          "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle.",
           "type": "boolean",
           "default": false
         },
@@ -42,7 +42,7 @@
         },
         "background_brightness": {
           "title": "Background Brightness",
-          "description": "Brightness of the background color",
+          "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
@@ -90,24 +90,24 @@
           "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)"
         },
         "gradient_roll": {
-          "title": "Gradient Roll",
-          "description": "Amount to shift the gradient",
+          "title": "Color speed",
+          "description": "How fast the colors of the gradient move on. At 0 they stay in place.",
           "type": "number",
           "default": 0,
           "minimum": 0,
           "maximum": 10
         },
         "gradient_roll_bass": {
-          "title": "Faster with the bass",
-          "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+          "title": "Extra color speed with the bass",
+          "description": "How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.",
           "type": "number",
           "default": 0,
           "minimum": 0,
           "maximum": 10
         },
         "band_count": {
-          "title": "Band Count",
-          "description": "Number of bands",
+          "title": "Bars",
+          "description": "How many bars there are, each for its own range of the sound, from bass to treble.",
           "type": "integer",
           "default": 6,
           "minimum": 1,
@@ -165,8 +165,8 @@
           "maximum": 10
         },
         "flip": {
-          "title": "Flip",
-          "description": "Flip the effect",
+          "title": "Turn around",
+          "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
         },
@@ -187,7 +187,7 @@
         },
         "background_brightness": {
           "title": "Background Brightness",
-          "description": "Brightness of the background color",
+          "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
@@ -235,24 +235,24 @@
           "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)"
         },
         "gradient_roll": {
-          "title": "Gradient Roll",
-          "description": "Amount to shift the gradient",
+          "title": "Color speed",
+          "description": "How fast the colors of the gradient move on. At 0 they stay in place.",
           "type": "number",
           "default": 0,
           "minimum": 0,
           "maximum": 10
         },
         "gradient_roll_bass": {
-          "title": "Faster with the bass",
-          "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+          "title": "Extra color speed with the bass",
+          "description": "How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.",
           "type": "number",
           "default": 0,
           "minimum": 0,
           "maximum": 10
         },
         "band_count": {
-          "title": "Band Count",
-          "description": "Number of bands",
+          "title": "Bars",
+          "description": "How many bars there are, each for its own range of the sound, from bass to treble.",
           "type": "integer",
           "default": 6,
           "minimum": 1,
@@ -260,7 +260,7 @@
         },
         "mirror": {
           "title": "Mirror",
-          "description": "Mirror the effect",
+          "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle.",
           "type": "boolean",
           "default": false
         },
@@ -316,14 +316,14 @@
           "maximum": 10
         },
         "flip": {
-          "title": "Flip",
-          "description": "Flip the effect",
+          "title": "Turn around",
+          "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
         },
         "mirror": {
           "title": "Mirror",
-          "description": "Mirror the effect",
+          "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle.",
           "type": "boolean",
           "default": false
         },
@@ -344,7 +344,7 @@
         },
         "background_brightness": {
           "title": "Background Brightness",
-          "description": "Brightness of the background color",
+          "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
@@ -392,16 +392,16 @@
           "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)"
         },
         "gradient_roll": {
-          "title": "Gradient Roll",
-          "description": "Amount to shift the gradient",
+          "title": "Color speed",
+          "description": "How fast the colors of the gradient move on. At 0 they stay in place.",
           "type": "number",
           "default": 0,
           "minimum": 0,
           "maximum": 10
         },
         "gradient_roll_bass": {
-          "title": "Faster with the bass",
-          "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+          "title": "Extra color speed with the bass",
+          "description": "How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.",
           "type": "number",
           "default": 0,
           "minimum": 0,
@@ -507,8 +507,8 @@
       "type": "object",
       "properties": {
         "flip": {
-          "title": "Flip",
-          "description": "Flip the effect",
+          "title": "Turn around",
+          "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
         },
@@ -522,7 +522,7 @@
         },
         "background_brightness": {
           "title": "Background Brightness",
-          "description": "Brightness of the background color",
+          "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
@@ -570,30 +570,30 @@
           "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)"
         },
         "gradient_roll": {
-          "title": "Gradient Roll",
-          "description": "Amount to shift the gradient",
+          "title": "Color speed",
+          "description": "How fast the colors of the gradient move on. At 0 they stay in place.",
           "type": "number",
           "default": 0,
           "minimum": 0,
           "maximum": 10
         },
         "gradient_roll_bass": {
-          "title": "Faster with the bass",
-          "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+          "title": "Extra color speed with the bass",
+          "description": "How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.",
           "type": "number",
           "default": 0,
           "minimum": 0,
           "maximum": 10
         },
         "fix_hues": {
-          "title": "Fix Hues",
-          "description": "Use perceptually even hue distribution",
+          "title": "Less of the middle colors",
+          "description": "A rainbow looks more even with less green in its middle. Off: all colors of the gradient get the same room.",
           "type": "boolean",
           "default": true
         },
         "mirror": {
           "title": "Mirror",
-          "description": "Mirror the effect",
+          "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle.",
           "type": "boolean",
           "default": false
         },
@@ -681,14 +681,14 @@
           "maximum": 10
         },
         "flip": {
-          "title": "Flip",
-          "description": "Flip the effect",
+          "title": "Turn around",
+          "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
         },
         "mirror": {
           "title": "Mirror",
-          "description": "Mirror the effect",
+          "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle.",
           "type": "boolean",
           "default": false
         },
@@ -709,7 +709,7 @@
         },
         "background_brightness": {
           "title": "Background Brightness",
-          "description": "Brightness of the background color",
+          "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
@@ -757,16 +757,16 @@
           "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)"
         },
         "gradient_roll": {
-          "title": "Gradient Roll",
-          "description": "Amount to shift the gradient",
+          "title": "Color speed",
+          "description": "How fast the colors of the gradient move on. At 0 they stay in place.",
           "type": "number",
           "default": 0,
           "minimum": 0,
           "maximum": 10
         },
         "gradient_roll_bass": {
-          "title": "Faster with the bass",
-          "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+          "title": "Extra color speed with the bass",
+          "description": "How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.",
           "type": "number",
           "default": 0,
           "minimum": 0,
@@ -924,14 +924,14 @@
           "maximum": 10
         },
         "flip": {
-          "title": "Flip",
-          "description": "Flip the effect",
+          "title": "Turn around",
+          "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
         },
         "mirror": {
           "title": "Mirror",
-          "description": "Mirror the effect",
+          "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle.",
           "type": "boolean",
           "default": false
         },
@@ -952,7 +952,7 @@
         },
         "background_brightness": {
           "title": "Background Brightness",
-          "description": "Brightness of the background color",
+          "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
@@ -1082,14 +1082,14 @@
           "maximum": 10
         },
         "flip": {
-          "title": "Flip",
-          "description": "Flip the effect",
+          "title": "Turn around",
+          "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
         },
         "mirror": {
           "title": "Mirror",
-          "description": "Mirror the effect",
+          "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle.",
           "type": "boolean",
           "default": false
         },
@@ -1110,7 +1110,7 @@
         },
         "background_brightness": {
           "title": "Background Brightness",
-          "description": "Brightness of the background color",
+          "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
@@ -1158,24 +1158,24 @@
           "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)"
         },
         "gradient_roll": {
-          "title": "Gradient Roll",
-          "description": "Amount to shift the gradient",
+          "title": "Color speed",
+          "description": "How fast the colors of the gradient move on. At 0 they stay in place.",
           "type": "number",
           "default": 0,
           "minimum": 0,
           "maximum": 10
         },
         "gradient_roll_bass": {
-          "title": "Faster with the bass",
-          "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+          "title": "Extra color speed with the bass",
+          "description": "How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.",
           "type": "number",
           "default": 0,
           "minimum": 0,
           "maximum": 10
         },
         "fix_hues": {
-          "title": "Fix Hues",
-          "description": "Use perceptually even hue distribution",
+          "title": "Less of the middle colors",
+          "description": "A rainbow looks more even with less green in its middle. Off: all colors of the gradient get the same room.",
           "type": "boolean",
           "default": true
         },
@@ -1235,14 +1235,14 @@
           "maximum": 10
         },
         "flip": {
-          "title": "Flip",
-          "description": "Flip the effect",
+          "title": "Turn around",
+          "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
         },
         "mirror": {
           "title": "Mirror",
-          "description": "Mirror the effect",
+          "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle.",
           "type": "boolean",
           "default": false
         },
@@ -1263,7 +1263,7 @@
         },
         "background_brightness": {
           "title": "Background Brightness",
-          "description": "Brightness of the background color",
+          "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
@@ -1311,24 +1311,24 @@
           "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)"
         },
         "gradient_roll": {
-          "title": "Gradient Roll",
-          "description": "Amount to shift the gradient",
+          "title": "Color speed",
+          "description": "How fast the colors of the gradient move on. At 0 they stay in place.",
           "type": "number",
           "default": 0,
           "minimum": 0,
           "maximum": 10
         },
         "gradient_roll_bass": {
-          "title": "Faster with the bass",
-          "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+          "title": "Extra color speed with the bass",
+          "description": "How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.",
           "type": "number",
           "default": 0,
           "minimum": 0,
           "maximum": 10
         },
         "block_count": {
-          "title": "Block Count",
-          "description": "Number of color blocks",
+          "title": "Blocks",
+          "description": "How many blocks of color there are, each for its own range of the sound, from bass to treble.",
           "type": "integer",
           "default": 4,
           "minimum": 1,
@@ -1374,14 +1374,14 @@
           "maximum": 10
         },
         "flip": {
-          "title": "Flip",
-          "description": "Flip the effect",
+          "title": "Turn around",
+          "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
         },
         "mirror": {
           "title": "Mirror",
-          "description": "Mirror the effect",
+          "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle.",
           "type": "boolean",
           "default": false
         },
@@ -1402,7 +1402,7 @@
         },
         "background_brightness": {
           "title": "Background Brightness",
-          "description": "Brightness of the background color",
+          "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
@@ -1561,14 +1561,14 @@
           "maximum": 10
         },
         "flip": {
-          "title": "Flip",
-          "description": "Flip the effect",
+          "title": "Turn around",
+          "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
         },
         "mirror": {
           "title": "Mirror",
-          "description": "Mirror the effect",
+          "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle.",
           "type": "boolean",
           "default": false
         },
@@ -1589,7 +1589,7 @@
         },
         "background_brightness": {
           "title": "Background Brightness",
-          "description": "Brightness of the background color",
+          "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
@@ -1682,14 +1682,14 @@
           "maximum": 10
         },
         "flip": {
-          "title": "Flip",
-          "description": "Flip the effect",
+          "title": "Turn around",
+          "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
         },
         "mirror": {
           "title": "Mirror",
-          "description": "Mirror the effect",
+          "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle.",
           "type": "boolean",
           "default": false
         },
@@ -1710,7 +1710,7 @@
         },
         "background_brightness": {
           "title": "Background Brightness",
-          "description": "Brightness of the background color",
+          "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
@@ -1758,16 +1758,16 @@
           "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)"
         },
         "gradient_roll": {
-          "title": "Gradient Roll",
-          "description": "Amount to shift the gradient",
+          "title": "Color speed",
+          "description": "How fast the colors of the gradient move on. At 0 they stay in place.",
           "type": "number",
           "default": 0,
           "minimum": 0,
           "maximum": 10
         },
         "gradient_roll_bass": {
-          "title": "Faster with the bass",
-          "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+          "title": "Extra color speed with the bass",
+          "description": "How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.",
           "type": "number",
           "default": 0,
           "minimum": 0,
@@ -1928,14 +1928,14 @@
           "maximum": 10
         },
         "flip": {
-          "title": "Flip",
-          "description": "Flip the effect",
+          "title": "Turn around",
+          "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
         },
         "mirror": {
           "title": "Mirror",
-          "description": "Mirror the effect",
+          "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle.",
           "type": "boolean",
           "default": false
         },
@@ -1956,7 +1956,7 @@
         },
         "background_brightness": {
           "title": "Background Brightness",
-          "description": "Brightness of the background color",
+          "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
@@ -2004,24 +2004,24 @@
           "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)"
         },
         "gradient_roll": {
-          "title": "Gradient Roll",
-          "description": "Amount to shift the gradient",
+          "title": "Color speed",
+          "description": "How fast the colors of the gradient move on. At 0 they stay in place.",
           "type": "number",
           "default": 0,
           "minimum": 0,
           "maximum": 10
         },
         "gradient_roll_bass": {
-          "title": "Faster with the bass",
-          "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+          "title": "Extra color speed with the bass",
+          "description": "How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.",
           "type": "number",
           "default": 0,
           "minimum": 0,
           "maximum": 10
         },
         "fix_hues": {
-          "title": "Fix Hues",
-          "description": "Use perceptually even hue distribution",
+          "title": "Less of the middle colors",
+          "description": "A rainbow looks more even with less green in its middle. Off: all colors of the gradient get the same room.",
           "type": "boolean",
           "default": true
         },
@@ -2105,14 +2105,14 @@
           "maximum": 10
         },
         "flip": {
-          "title": "Flip",
-          "description": "Flip the effect",
+          "title": "Turn around",
+          "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
         },
         "mirror": {
           "title": "Mirror",
-          "description": "Mirror the effect",
+          "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle.",
           "type": "boolean",
           "default": false
         },
@@ -2133,7 +2133,7 @@
         },
         "background_brightness": {
           "title": "Background Brightness",
-          "description": "Brightness of the background color",
+          "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
@@ -2174,16 +2174,16 @@
           }
         },
         "gradient_roll": {
-          "title": "Gradient Roll",
-          "description": "Amount to shift the gradient",
+          "title": "Color speed",
+          "description": "How fast the colors of the gradient move on. At 0 they stay in place.",
           "type": "number",
           "default": 0,
           "minimum": 0,
           "maximum": 10
         },
         "gradient_roll_bass": {
-          "title": "Faster with the bass",
-          "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+          "title": "Extra color speed with the bass",
+          "description": "How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.",
           "type": "number",
           "default": 0,
           "minimum": 0,
@@ -2355,14 +2355,14 @@
           "maximum": 10
         },
         "flip": {
-          "title": "Flip",
-          "description": "Flip the effect",
+          "title": "Turn around",
+          "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
         },
         "mirror": {
           "title": "Mirror",
-          "description": "Mirror the effect",
+          "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle.",
           "type": "boolean",
           "default": false
         },
@@ -2383,7 +2383,7 @@
         },
         "background_brightness": {
           "title": "Background Brightness",
-          "description": "Brightness of the background color",
+          "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
@@ -2408,24 +2408,24 @@
           ]
         },
         "riser_floor": {
-          "title": "Riser Floor",
-          "description": "Riser level from which the build shows",
+          "title": "Weakest build-up to show",
+          "description": "How strong the rising sound before a drop has to be before the light grows with it. Lower: it starts sooner, and more often.",
           "type": "number",
           "default": 0.05,
           "minimum": 0.0,
           "maximum": 1.0
         },
         "surge": {
-          "title": "Surge",
-          "description": "How far the bass has to jump over its level of the last second or two to start a drop",
+          "title": "Jump of the bass at a drop",
+          "description": "How much louder the bass has to come back to set off the white flash at once. Higher: fewer false flashes, but some come late.",
           "type": "number",
           "default": 4.0,
           "minimum": 1.2,
           "maximum": 20.0
         },
         "drop_hit_s": {
-          "title": "Drop Hit S",
-          "description": "How long the drop's white shockwave lasts, in seconds",
+          "title": "Flash at the drop (seconds)",
+          "description": "How long the white flash takes to run out from the middle.",
           "type": "number",
           "default": 0.3,
           "minimum": 0.1,
@@ -2463,8 +2463,8 @@
       "type": "object",
       "properties": {
         "flip": {
-          "title": "Flip",
-          "description": "Flip the effect",
+          "title": "Turn around",
+          "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
         },
@@ -2485,7 +2485,7 @@
         },
         "background_brightness": {
           "title": "Background Brightness",
-          "description": "Brightness of the background color",
+          "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
@@ -2519,7 +2519,7 @@
         },
         "mirror": {
           "title": "Mirror",
-          "description": "Mirror the effect",
+          "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle.",
           "type": "boolean",
           "default": true
         },
@@ -2607,14 +2607,14 @@
           "maximum": 10
         },
         "flip": {
-          "title": "Flip",
-          "description": "Flip the effect",
+          "title": "Turn around",
+          "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
         },
         "mirror": {
           "title": "Mirror",
-          "description": "Mirror the effect",
+          "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle.",
           "type": "boolean",
           "default": false
         },
@@ -2635,7 +2635,7 @@
         },
         "background_brightness": {
           "title": "Background Brightness",
-          "description": "Brightness of the background color",
+          "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
@@ -2683,24 +2683,24 @@
           "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)"
         },
         "gradient_roll": {
-          "title": "Gradient Roll",
-          "description": "Amount to shift the gradient",
+          "title": "Color speed",
+          "description": "How fast the colors of the gradient move on. At 0 they stay in place.",
           "type": "number",
           "default": 0,
           "minimum": 0,
           "maximum": 10
         },
         "gradient_roll_bass": {
-          "title": "Faster with the bass",
-          "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+          "title": "Extra color speed with the bass",
+          "description": "How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.",
           "type": "number",
           "default": 0,
           "minimum": 0,
           "maximum": 10
         },
         "fix_hues": {
-          "title": "Fix Hues",
-          "description": "Use perceptually even hue distribution",
+          "title": "Less of the middle colors",
+          "description": "A rainbow looks more even with less green in its middle. Off: all colors of the gradient get the same room.",
           "type": "boolean",
           "default": true
         },
@@ -2759,14 +2759,14 @@
           "maximum": 10
         },
         "flip": {
-          "title": "Flip",
-          "description": "Flip the effect",
+          "title": "Turn around",
+          "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
         },
         "mirror": {
           "title": "Mirror",
-          "description": "Mirror the effect",
+          "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle.",
           "type": "boolean",
           "default": false
         },
@@ -2787,7 +2787,7 @@
         },
         "background_brightness": {
           "title": "Background Brightness",
-          "description": "Brightness of the background color",
+          "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
@@ -2835,16 +2835,16 @@
           "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)"
         },
         "gradient_roll": {
-          "title": "Gradient Roll",
-          "description": "Amount to shift the gradient",
+          "title": "Color speed",
+          "description": "How fast the colors of the gradient move on. At 0 they stay in place.",
           "type": "number",
           "default": 0,
           "minimum": 0,
           "maximum": 10
         },
         "gradient_roll_bass": {
-          "title": "Faster with the bass",
-          "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+          "title": "Extra color speed with the bass",
+          "description": "How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.",
           "type": "number",
           "default": 0,
           "minimum": 0,
@@ -2910,14 +2910,14 @@
           "maximum": 10
         },
         "flip": {
-          "title": "Flip",
-          "description": "Flip the effect",
+          "title": "Turn around",
+          "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
         },
         "mirror": {
           "title": "Mirror",
-          "description": "Mirror the effect",
+          "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle.",
           "type": "boolean",
           "default": false
         },
@@ -2938,7 +2938,7 @@
         },
         "background_brightness": {
           "title": "Background Brightness",
-          "description": "Brightness of the background color",
+          "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
@@ -2986,16 +2986,16 @@
           "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)"
         },
         "gradient_roll": {
-          "title": "Gradient Roll",
-          "description": "Amount to shift the gradient",
+          "title": "Color speed",
+          "description": "How fast the colors of the gradient move on. At 0 they stay in place.",
           "type": "number",
           "default": 0,
           "minimum": 0,
           "maximum": 10
         },
         "gradient_roll_bass": {
-          "title": "Faster with the bass",
-          "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+          "title": "Extra color speed with the bass",
+          "description": "How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.",
           "type": "number",
           "default": 0,
           "minimum": 0,
@@ -3209,14 +3209,14 @@
           "maximum": 10
         },
         "flip": {
-          "title": "Flip",
-          "description": "Flip the effect",
+          "title": "Turn around",
+          "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
         },
         "mirror": {
           "title": "Mirror",
-          "description": "Mirror the effect",
+          "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle.",
           "type": "boolean",
           "default": false
         },
@@ -3237,7 +3237,7 @@
         },
         "background_brightness": {
           "title": "Background Brightness",
-          "description": "Brightness of the background color",
+          "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
@@ -3285,16 +3285,16 @@
           "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)"
         },
         "gradient_roll": {
-          "title": "Gradient Roll",
-          "description": "Amount to shift the gradient",
+          "title": "Color speed",
+          "description": "How fast the colors of the gradient move on. At 0 they stay in place.",
           "type": "number",
           "default": 0,
           "minimum": 0,
           "maximum": 10
         },
         "gradient_roll_bass": {
-          "title": "Faster with the bass",
-          "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+          "title": "Extra color speed with the bass",
+          "description": "How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.",
           "type": "number",
           "default": 0,
           "minimum": 0,
@@ -3351,14 +3351,14 @@
           "maximum": 10
         },
         "flip": {
-          "title": "Flip",
-          "description": "Flip the effect",
+          "title": "Turn around",
+          "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
         },
         "mirror": {
           "title": "Mirror",
-          "description": "Mirror the effect",
+          "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle.",
           "type": "boolean",
           "default": false
         },
@@ -3379,7 +3379,7 @@
         },
         "background_brightness": {
           "title": "Background Brightness",
-          "description": "Brightness of the background color",
+          "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
@@ -3427,16 +3427,16 @@
           "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)"
         },
         "gradient_roll": {
-          "title": "Gradient Roll",
-          "description": "Amount to shift the gradient",
+          "title": "Color speed",
+          "description": "How fast the colors of the gradient move on. At 0 they stay in place.",
           "type": "number",
           "default": 0,
           "minimum": 0,
           "maximum": 10
         },
         "gradient_roll_bass": {
-          "title": "Faster with the bass",
-          "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+          "title": "Extra color speed with the bass",
+          "description": "How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.",
           "type": "number",
           "default": 0,
           "minimum": 0,
@@ -3531,14 +3531,14 @@
           "maximum": 10
         },
         "flip": {
-          "title": "Flip",
-          "description": "Flip the effect",
+          "title": "Turn around",
+          "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
         },
         "mirror": {
           "title": "Mirror",
-          "description": "Mirror the effect",
+          "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle.",
           "type": "boolean",
           "default": false
         },
@@ -3559,7 +3559,7 @@
         },
         "background_brightness": {
           "title": "Background Brightness",
-          "description": "Brightness of the background color",
+          "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
@@ -3607,24 +3607,24 @@
           "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)"
         },
         "gradient_roll": {
-          "title": "Gradient Roll",
-          "description": "Amount to shift the gradient",
+          "title": "Color speed",
+          "description": "How fast the colors of the gradient move on. At 0 they stay in place.",
           "type": "number",
           "default": 0,
           "minimum": 0,
           "maximum": 10
         },
         "gradient_roll_bass": {
-          "title": "Faster with the bass",
-          "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+          "title": "Extra color speed with the bass",
+          "description": "How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.",
           "type": "number",
           "default": 0,
           "minimum": 0,
           "maximum": 10
         },
         "fix_hues": {
-          "title": "Fix Hues",
-          "description": "Use perceptually even hue distribution",
+          "title": "Less of the middle colors",
+          "description": "A rainbow looks more even with less green in its middle. Off: all colors of the gradient get the same room.",
           "type": "boolean",
           "default": true
         },
@@ -3696,14 +3696,14 @@
           "maximum": 10
         },
         "flip": {
-          "title": "Flip",
-          "description": "Flip the effect",
+          "title": "Turn around",
+          "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
         },
         "mirror": {
           "title": "Mirror",
-          "description": "Mirror the effect",
+          "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle.",
           "type": "boolean",
           "default": false
         },
@@ -3724,7 +3724,7 @@
         },
         "background_brightness": {
           "title": "Background Brightness",
-          "description": "Brightness of the background color",
+          "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
@@ -3894,14 +3894,14 @@
           "maximum": 10
         },
         "flip": {
-          "title": "Flip",
-          "description": "Flip the effect",
+          "title": "Turn around",
+          "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
         },
         "mirror": {
           "title": "Mirror",
-          "description": "Mirror the effect",
+          "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle.",
           "type": "boolean",
           "default": false
         },
@@ -3922,7 +3922,7 @@
         },
         "background_brightness": {
           "title": "Background Brightness",
-          "description": "Brightness of the background color",
+          "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
@@ -4038,14 +4038,14 @@
           "maximum": 10
         },
         "flip": {
-          "title": "Flip",
-          "description": "Flip the effect",
+          "title": "Turn around",
+          "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
         },
         "mirror": {
           "title": "Mirror",
-          "description": "Mirror the effect",
+          "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle.",
           "type": "boolean",
           "default": false
         },
@@ -4066,7 +4066,7 @@
         },
         "background_brightness": {
           "title": "Background Brightness",
-          "description": "Brightness of the background color",
+          "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
@@ -4239,14 +4239,14 @@
           "maximum": 10
         },
         "flip": {
-          "title": "Flip",
-          "description": "Flip the effect",
+          "title": "Turn around",
+          "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
         },
         "mirror": {
           "title": "Mirror",
-          "description": "Mirror the effect",
+          "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle.",
           "type": "boolean",
           "default": false
         },
@@ -4267,7 +4267,7 @@
         },
         "background_brightness": {
           "title": "Background Brightness",
-          "description": "Brightness of the background color",
+          "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
@@ -4420,14 +4420,14 @@
           "maximum": 10
         },
         "flip": {
-          "title": "Flip",
-          "description": "Flip the effect",
+          "title": "Turn around",
+          "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
         },
         "mirror": {
           "title": "Mirror",
-          "description": "Mirror the effect",
+          "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle.",
           "type": "boolean",
           "default": false
         },
@@ -4448,7 +4448,7 @@
         },
         "background_brightness": {
           "title": "Background Brightness",
-          "description": "Brightness of the background color",
+          "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
@@ -4496,24 +4496,24 @@
           "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)"
         },
         "gradient_roll": {
-          "title": "Gradient Roll",
-          "description": "Amount to shift the gradient",
+          "title": "Color speed",
+          "description": "How fast the colors of the gradient move on. At 0 they stay in place.",
           "type": "number",
           "default": 0,
           "minimum": 0,
           "maximum": 10
         },
         "gradient_roll_bass": {
-          "title": "Faster with the bass",
-          "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+          "title": "Extra color speed with the bass",
+          "description": "How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.",
           "type": "number",
           "default": 0,
           "minimum": 0,
           "maximum": 10
         },
         "fix_hues": {
-          "title": "Fix Hues",
-          "description": "Use perceptually even hue distribution",
+          "title": "Less of the middle colors",
+          "description": "A rainbow looks more even with less green in its middle. Off: all colors of the gradient get the same room.",
           "type": "boolean",
           "default": true
         },
@@ -4581,14 +4581,14 @@
           "maximum": 10
         },
         "flip": {
-          "title": "Flip",
-          "description": "Flip the effect",
+          "title": "Turn around",
+          "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
         },
         "mirror": {
           "title": "Mirror",
-          "description": "Mirror the effect",
+          "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle.",
           "type": "boolean",
           "default": false
         },
@@ -4609,7 +4609,7 @@
         },
         "background_brightness": {
           "title": "Background Brightness",
-          "description": "Brightness of the background color",
+          "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
@@ -4681,16 +4681,16 @@
           "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)"
         },
         "gradient_roll": {
-          "title": "Gradient Roll",
-          "description": "Amount to shift the gradient",
+          "title": "Color speed",
+          "description": "How fast the colors of the gradient move on. At 0 they stay in place.",
           "type": "number",
           "default": 0,
           "minimum": 0,
           "maximum": 10
         },
         "gradient_roll_bass": {
-          "title": "Faster with the bass",
-          "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+          "title": "Extra color speed with the bass",
+          "description": "How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.",
           "type": "number",
           "default": 0,
           "minimum": 0,
@@ -4746,14 +4746,14 @@
           "maximum": 10
         },
         "flip": {
-          "title": "Flip",
-          "description": "Flip the effect",
+          "title": "Turn around",
+          "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
         },
         "mirror": {
           "title": "Mirror",
-          "description": "Mirror the effect",
+          "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle.",
           "type": "boolean",
           "default": false
         },
@@ -4774,7 +4774,7 @@
         },
         "background_brightness": {
           "title": "Background Brightness",
-          "description": "Brightness of the background color",
+          "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
@@ -4894,14 +4894,14 @@
           "maximum": 10
         },
         "flip": {
-          "title": "Flip",
-          "description": "Flip the effect",
+          "title": "Turn around",
+          "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
         },
         "mirror": {
           "title": "Mirror",
-          "description": "Mirror the effect",
+          "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle.",
           "type": "boolean",
           "default": false
         },
@@ -4922,7 +4922,7 @@
         },
         "background_brightness": {
           "title": "Background Brightness",
-          "description": "Brightness of the background color",
+          "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
@@ -5104,14 +5104,14 @@
           "maximum": 10
         },
         "flip": {
-          "title": "Flip",
-          "description": "Flip the effect",
+          "title": "Turn around",
+          "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
         },
         "mirror": {
           "title": "Mirror",
-          "description": "Mirror the effect",
+          "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle.",
           "type": "boolean",
           "default": false
         },
@@ -5132,7 +5132,7 @@
         },
         "background_brightness": {
           "title": "Background Brightness",
-          "description": "Brightness of the background color",
+          "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
@@ -5367,14 +5367,14 @@
           "maximum": 10
         },
         "flip": {
-          "title": "Flip",
-          "description": "Flip the effect",
+          "title": "Turn around",
+          "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
         },
         "mirror": {
           "title": "Mirror",
-          "description": "Mirror the effect",
+          "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle.",
           "type": "boolean",
           "default": false
         },
@@ -5395,7 +5395,7 @@
         },
         "background_brightness": {
           "title": "Background Brightness",
-          "description": "Brightness of the background color",
+          "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
@@ -5443,24 +5443,24 @@
           "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)"
         },
         "gradient_roll": {
-          "title": "Gradient Roll",
-          "description": "Amount to shift the gradient",
+          "title": "Color speed",
+          "description": "How fast the colors of the gradient move on. At 0 they stay in place.",
           "type": "number",
           "default": 0,
           "minimum": 0,
           "maximum": 10
         },
         "gradient_roll_bass": {
-          "title": "Faster with the bass",
-          "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+          "title": "Extra color speed with the bass",
+          "description": "How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.",
           "type": "number",
           "default": 0,
           "minimum": 0,
           "maximum": 10
         },
         "fix_hues": {
-          "title": "Fix Hues",
-          "description": "Use perceptually even hue distribution",
+          "title": "Less of the middle colors",
+          "description": "A rainbow looks more even with less green in its middle. Off: all colors of the gradient get the same room.",
           "type": "boolean",
           "default": true
         },
@@ -5530,14 +5530,14 @@
           "maximum": 10
         },
         "flip": {
-          "title": "Flip",
-          "description": "Flip the effect",
+          "title": "Turn around",
+          "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
         },
         "mirror": {
           "title": "Mirror",
-          "description": "Mirror the effect",
+          "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle.",
           "type": "boolean",
           "default": false
         },
@@ -5558,7 +5558,7 @@
         },
         "background_brightness": {
           "title": "Background Brightness",
-          "description": "Brightness of the background color",
+          "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
@@ -5606,16 +5606,16 @@
           "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)"
         },
         "gradient_roll": {
-          "title": "Gradient Roll",
-          "description": "Amount to shift the gradient",
+          "title": "Color speed",
+          "description": "How fast the colors of the gradient move on. At 0 they stay in place.",
           "type": "number",
           "default": 0,
           "minimum": 0,
           "maximum": 10
         },
         "gradient_roll_bass": {
-          "title": "Faster with the bass",
-          "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+          "title": "Extra color speed with the bass",
+          "description": "How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.",
           "type": "number",
           "default": 0,
           "minimum": 0,
@@ -5674,14 +5674,14 @@
           "maximum": 10
         },
         "flip": {
-          "title": "Flip",
-          "description": "Flip the effect",
+          "title": "Turn around",
+          "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
         },
         "mirror": {
           "title": "Mirror",
-          "description": "Mirror the effect",
+          "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle.",
           "type": "boolean",
           "default": false
         },
@@ -5702,7 +5702,7 @@
         },
         "background_brightness": {
           "title": "Background Brightness",
-          "description": "Brightness of the background color",
+          "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
@@ -5750,24 +5750,24 @@
           "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)"
         },
         "gradient_roll": {
-          "title": "Gradient Roll",
-          "description": "Amount to shift the gradient",
+          "title": "Color speed",
+          "description": "How fast the colors of the gradient move on. At 0 they stay in place.",
           "type": "number",
           "default": 0,
           "minimum": 0,
           "maximum": 10
         },
         "gradient_roll_bass": {
-          "title": "Faster with the bass",
-          "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+          "title": "Extra color speed with the bass",
+          "description": "How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.",
           "type": "number",
           "default": 0,
           "minimum": 0,
           "maximum": 10
         },
         "fix_hues": {
-          "title": "Fix Hues",
-          "description": "Use perceptually even hue distribution",
+          "title": "Less of the middle colors",
+          "description": "A rainbow looks more even with less green in its middle. Off: all colors of the gradient get the same room.",
           "type": "boolean",
           "default": true
         },
@@ -5827,14 +5827,14 @@
           "maximum": 10
         },
         "flip": {
-          "title": "Flip",
-          "description": "Flip the effect",
+          "title": "Turn around",
+          "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
         },
         "mirror": {
           "title": "Mirror",
-          "description": "Mirror the effect",
+          "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle.",
           "type": "boolean",
           "default": false
         },
@@ -5855,7 +5855,7 @@
         },
         "background_brightness": {
           "title": "Background Brightness",
-          "description": "Brightness of the background color",
+          "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
@@ -5903,24 +5903,24 @@
           "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)"
         },
         "gradient_roll": {
-          "title": "Gradient Roll",
-          "description": "Amount to shift the gradient",
+          "title": "Color speed",
+          "description": "How fast the colors of the gradient move on. At 0 they stay in place.",
           "type": "number",
           "default": 0,
           "minimum": 0,
           "maximum": 10
         },
         "gradient_roll_bass": {
-          "title": "Faster with the bass",
-          "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+          "title": "Extra color speed with the bass",
+          "description": "How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.",
           "type": "number",
           "default": 0,
           "minimum": 0,
           "maximum": 10
         },
         "fix_hues": {
-          "title": "Fix Hues",
-          "description": "Use perceptually even hue distribution",
+          "title": "Less of the middle colors",
+          "description": "A rainbow looks more even with less green in its middle. Off: all colors of the gradient get the same room.",
           "type": "boolean",
           "default": true
         },
@@ -5980,14 +5980,14 @@
           "maximum": 10
         },
         "flip": {
-          "title": "Flip",
-          "description": "Flip the effect",
+          "title": "Turn around",
+          "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
         },
         "mirror": {
           "title": "Mirror",
-          "description": "Mirror the effect",
+          "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle.",
           "type": "boolean",
           "default": false
         },
@@ -6008,7 +6008,7 @@
         },
         "background_brightness": {
           "title": "Background Brightness",
-          "description": "Brightness of the background color",
+          "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
@@ -6056,24 +6056,24 @@
           "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)"
         },
         "gradient_roll": {
-          "title": "Gradient Roll",
-          "description": "Amount to shift the gradient",
+          "title": "Color speed",
+          "description": "How fast the colors of the gradient move on. At 0 they stay in place.",
           "type": "number",
           "default": 0,
           "minimum": 0,
           "maximum": 10
         },
         "gradient_roll_bass": {
-          "title": "Faster with the bass",
-          "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+          "title": "Extra color speed with the bass",
+          "description": "How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.",
           "type": "number",
           "default": 0,
           "minimum": 0,
           "maximum": 10
         },
         "fix_hues": {
-          "title": "Fix Hues",
-          "description": "Use perceptually even hue distribution",
+          "title": "Less of the middle colors",
+          "description": "A rainbow looks more even with less green in its middle. Off: all colors of the gradient get the same room.",
           "type": "boolean",
           "default": true
         },
@@ -6190,14 +6190,14 @@
           "maximum": 10
         },
         "flip": {
-          "title": "Flip",
-          "description": "Flip the effect",
+          "title": "Turn around",
+          "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
         },
         "mirror": {
           "title": "Mirror",
-          "description": "Mirror the effect",
+          "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle.",
           "type": "boolean",
           "default": false
         },
@@ -6211,7 +6211,7 @@
         },
         "background_brightness": {
           "title": "Background Brightness",
-          "description": "Brightness of the background color",
+          "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
@@ -6329,14 +6329,14 @@
           "maximum": 10
         },
         "flip": {
-          "title": "Flip",
-          "description": "Flip the effect",
+          "title": "Turn around",
+          "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
         },
         "mirror": {
           "title": "Mirror",
-          "description": "Mirror the effect",
+          "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle.",
           "type": "boolean",
           "default": false
         },
@@ -6357,7 +6357,7 @@
         },
         "background_brightness": {
           "title": "Background Brightness",
-          "description": "Brightness of the background color",
+          "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
@@ -6405,16 +6405,16 @@
           "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)"
         },
         "gradient_roll": {
-          "title": "Gradient Roll",
-          "description": "Amount to shift the gradient",
+          "title": "Color speed",
+          "description": "How fast the colors of the gradient move on. At 0 they stay in place.",
           "type": "number",
           "default": 0,
           "minimum": 0,
           "maximum": 10
         },
         "gradient_roll_bass": {
-          "title": "Faster with the bass",
-          "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+          "title": "Extra color speed with the bass",
+          "description": "How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.",
           "type": "number",
           "default": 0,
           "minimum": 0,
@@ -6492,14 +6492,14 @@
           "maximum": 10
         },
         "flip": {
-          "title": "Flip",
-          "description": "Flip the effect",
+          "title": "Turn around",
+          "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
         },
         "mirror": {
           "title": "Mirror",
-          "description": "Mirror the effect",
+          "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle.",
           "type": "boolean",
           "default": false
         },
@@ -6520,7 +6520,7 @@
         },
         "background_brightness": {
           "title": "Background Brightness",
-          "description": "Brightness of the background color",
+          "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
@@ -6568,16 +6568,16 @@
           "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)"
         },
         "gradient_roll": {
-          "title": "Gradient Roll",
-          "description": "Amount to shift the gradient",
+          "title": "Color speed",
+          "description": "How fast the colors of the gradient move on. At 0 they stay in place.",
           "type": "number",
           "default": 0,
           "minimum": 0,
           "maximum": 10
         },
         "gradient_roll_bass": {
-          "title": "Faster with the bass",
-          "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+          "title": "Extra color speed with the bass",
+          "description": "How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.",
           "type": "number",
           "default": 0,
           "minimum": 0,
@@ -6727,14 +6727,14 @@
           "maximum": 10
         },
         "flip": {
-          "title": "Flip",
-          "description": "Flip the effect",
+          "title": "Turn around",
+          "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
         },
         "mirror": {
           "title": "Mirror",
-          "description": "Mirror the effect",
+          "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle.",
           "type": "boolean",
           "default": false
         },
@@ -6755,7 +6755,7 @@
         },
         "background_brightness": {
           "title": "Background Brightness",
-          "description": "Brightness of the background color",
+          "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
@@ -6803,16 +6803,16 @@
           "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)"
         },
         "gradient_roll": {
-          "title": "Gradient Roll",
-          "description": "Amount to shift the gradient",
+          "title": "Color speed",
+          "description": "How fast the colors of the gradient move on. At 0 they stay in place.",
           "type": "number",
           "default": 0,
           "minimum": 0,
           "maximum": 10
         },
         "gradient_roll_bass": {
-          "title": "Faster with the bass",
-          "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+          "title": "Extra color speed with the bass",
+          "description": "How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.",
           "type": "number",
           "default": 0,
           "minimum": 0,
@@ -7092,8 +7092,8 @@
       "type": "object",
       "properties": {
         "flip": {
-          "title": "Flip",
-          "description": "Flip the effect",
+          "title": "Turn around",
+          "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
         },
@@ -7114,7 +7114,7 @@
         },
         "background_brightness": {
           "title": "Background Brightness",
-          "description": "Brightness of the background color",
+          "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
@@ -7162,16 +7162,16 @@
           "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)"
         },
         "gradient_roll": {
-          "title": "Gradient Roll",
-          "description": "Amount to shift the gradient",
+          "title": "Color speed",
+          "description": "How fast the colors of the gradient move on. At 0 they stay in place.",
           "type": "number",
           "default": 0,
           "minimum": 0,
           "maximum": 10
         },
         "gradient_roll_bass": {
-          "title": "Faster with the bass",
-          "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+          "title": "Extra color speed with the bass",
+          "description": "How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.",
           "type": "number",
           "default": 0,
           "minimum": 0,
@@ -7187,7 +7187,7 @@
         },
         "mirror": {
           "title": "Mirror",
-          "description": "Mirror the effect",
+          "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle.",
           "type": "boolean",
           "default": true
         },
@@ -7247,14 +7247,14 @@
           "maximum": 10
         },
         "flip": {
-          "title": "Flip",
-          "description": "Flip the effect",
+          "title": "Turn around",
+          "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
         },
         "mirror": {
           "title": "Mirror",
-          "description": "Mirror the effect",
+          "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle.",
           "type": "boolean",
           "default": false
         },
@@ -7268,7 +7268,7 @@
         },
         "background_brightness": {
           "title": "Background Brightness",
-          "description": "Brightness of the background color",
+          "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
@@ -7385,14 +7385,14 @@
           "maximum": 10
         },
         "flip": {
-          "title": "Flip",
-          "description": "Flip the effect",
+          "title": "Turn around",
+          "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
         },
         "mirror": {
           "title": "Mirror",
-          "description": "Mirror the effect",
+          "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle.",
           "type": "boolean",
           "default": false
         },
@@ -7413,7 +7413,7 @@
         },
         "background_brightness": {
           "title": "Background Brightness",
-          "description": "Brightness of the background color",
+          "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
@@ -7461,16 +7461,16 @@
           "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)"
         },
         "gradient_roll": {
-          "title": "Gradient Roll",
-          "description": "Amount to shift the gradient",
+          "title": "Color speed",
+          "description": "How fast the colors of the gradient move on. At 0 they stay in place.",
           "type": "number",
           "default": 0,
           "minimum": 0,
           "maximum": 10
         },
         "gradient_roll_bass": {
-          "title": "Faster with the bass",
-          "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+          "title": "Extra color speed with the bass",
+          "description": "How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.",
           "type": "number",
           "default": 0,
           "minimum": 0,
@@ -7624,14 +7624,14 @@
           "maximum": 10
         },
         "flip": {
-          "title": "Flip",
-          "description": "Flip the effect",
+          "title": "Turn around",
+          "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
         },
         "mirror": {
           "title": "Mirror",
-          "description": "Mirror the effect",
+          "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle.",
           "type": "boolean",
           "default": false
         },
@@ -7652,7 +7652,7 @@
         },
         "background_brightness": {
           "title": "Background Brightness",
-          "description": "Brightness of the background color",
+          "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
@@ -7700,16 +7700,16 @@
           "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)"
         },
         "gradient_roll": {
-          "title": "Gradient Roll",
-          "description": "Amount to shift the gradient",
+          "title": "Color speed",
+          "description": "How fast the colors of the gradient move on. At 0 they stay in place.",
           "type": "number",
           "default": 0,
           "minimum": 0,
           "maximum": 10
         },
         "gradient_roll_bass": {
-          "title": "Faster with the bass",
-          "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+          "title": "Extra color speed with the bass",
+          "description": "How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.",
           "type": "number",
           "default": 0,
           "minimum": 0,
@@ -7855,8 +7855,8 @@
       "type": "object",
       "properties": {
         "flip": {
-          "title": "Flip",
-          "description": "Flip the effect",
+          "title": "Turn around",
+          "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
         },
@@ -7877,7 +7877,7 @@
         },
         "background_brightness": {
           "title": "Background Brightness",
-          "description": "Brightness of the background color",
+          "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
@@ -7925,16 +7925,16 @@
           "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)"
         },
         "gradient_roll": {
-          "title": "Gradient Roll",
-          "description": "Amount to shift the gradient",
+          "title": "Color speed",
+          "description": "How fast the colors of the gradient move on. At 0 they stay in place.",
           "type": "number",
           "default": 0,
           "minimum": 0,
           "maximum": 10
         },
         "gradient_roll_bass": {
-          "title": "Faster with the bass",
-          "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+          "title": "Extra color speed with the bass",
+          "description": "How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.",
           "type": "number",
           "default": 0,
           "minimum": 0,
@@ -7942,7 +7942,7 @@
         },
         "mirror": {
           "title": "Mirror",
-          "description": "Mirror the effect",
+          "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle.",
           "type": "boolean",
           "default": true
         },
@@ -8018,14 +8018,14 @@
           "maximum": 10
         },
         "flip": {
-          "title": "Flip",
-          "description": "Flip the effect",
+          "title": "Turn around",
+          "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
         },
         "mirror": {
           "title": "Mirror",
-          "description": "Mirror the effect",
+          "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle.",
           "type": "boolean",
           "default": false
         },
@@ -8046,7 +8046,7 @@
         },
         "background_brightness": {
           "title": "Background Brightness",
-          "description": "Brightness of the background color",
+          "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
@@ -8245,8 +8245,8 @@
           "maximum": 10
         },
         "flip": {
-          "title": "Flip",
-          "description": "Flip the effect",
+          "title": "Turn around",
+          "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
         },
@@ -8267,7 +8267,7 @@
         },
         "background_brightness": {
           "title": "Background Brightness",
-          "description": "Brightness of the background color",
+          "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
@@ -8293,7 +8293,7 @@
         },
         "mirror": {
           "title": "Mirror",
-          "description": "Mirror the effect",
+          "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle.",
           "type": "boolean",
           "default": true
         },
@@ -8403,14 +8403,14 @@
           "maximum": 10
         },
         "flip": {
-          "title": "Flip",
-          "description": "Flip the effect",
+          "title": "Turn around",
+          "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
         },
         "mirror": {
           "title": "Mirror",
-          "description": "Mirror the effect",
+          "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle.",
           "type": "boolean",
           "default": false
         },
@@ -8431,7 +8431,7 @@
         },
         "background_brightness": {
           "title": "Background Brightness",
-          "description": "Brightness of the background color",
+          "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
@@ -8510,14 +8510,14 @@
           "maximum": 10
         },
         "flip": {
-          "title": "Flip",
-          "description": "Flip the effect",
+          "title": "Turn around",
+          "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
         },
         "mirror": {
           "title": "Mirror",
-          "description": "Mirror the effect",
+          "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle.",
           "type": "boolean",
           "default": false
         },
@@ -8538,7 +8538,7 @@
         },
         "background_brightness": {
           "title": "Background Brightness",
-          "description": "Brightness of the background color",
+          "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
@@ -8642,14 +8642,14 @@
           "maximum": 10
         },
         "flip": {
-          "title": "Flip",
-          "description": "Flip the effect",
+          "title": "Turn around",
+          "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
         },
         "mirror": {
           "title": "Mirror",
-          "description": "Mirror the effect",
+          "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle.",
           "type": "boolean",
           "default": false
         },
@@ -8670,7 +8670,7 @@
         },
         "background_brightness": {
           "title": "Background Brightness",
-          "description": "Brightness of the background color",
+          "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
@@ -8711,16 +8711,16 @@
           }
         },
         "gradient_roll": {
-          "title": "Gradient Roll",
-          "description": "Amount to shift the gradient",
+          "title": "Color speed",
+          "description": "How fast the colors of the gradient move on. At 0 they stay in place.",
           "type": "number",
           "default": 0,
           "minimum": 0,
           "maximum": 10
         },
         "gradient_roll_bass": {
-          "title": "Faster with the bass",
-          "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+          "title": "Extra color speed with the bass",
+          "description": "How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.",
           "type": "number",
           "default": 0,
           "minimum": 0,
@@ -8846,8 +8846,8 @@
       "type": "object",
       "properties": {
         "flip": {
-          "title": "Flip",
-          "description": "Flip the effect",
+          "title": "Turn around",
+          "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
         },
@@ -8868,7 +8868,7 @@
         },
         "background_brightness": {
           "title": "Background Brightness",
-          "description": "Brightness of the background color",
+          "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
@@ -8940,16 +8940,16 @@
           "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)"
         },
         "gradient_roll": {
-          "title": "Gradient Roll",
-          "description": "Amount to shift the gradient",
+          "title": "Color speed",
+          "description": "How fast the colors of the gradient move on. At 0 they stay in place.",
           "type": "number",
           "default": 0,
           "minimum": 0,
           "maximum": 10
         },
         "gradient_roll_bass": {
-          "title": "Faster with the bass",
-          "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+          "title": "Extra color speed with the bass",
+          "description": "How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.",
           "type": "number",
           "default": 0,
           "minimum": 0,
@@ -8965,7 +8965,7 @@
         },
         "mirror": {
           "title": "Mirror",
-          "description": "Mirror the effect",
+          "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle.",
           "type": "boolean",
           "default": false
         },
@@ -9084,8 +9084,8 @@
       "type": "object",
       "properties": {
         "flip": {
-          "title": "Flip",
-          "description": "Flip the effect",
+          "title": "Turn around",
+          "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
         },
@@ -9106,7 +9106,7 @@
         },
         "background_brightness": {
           "title": "Background Brightness",
-          "description": "Brightness of the background color",
+          "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
@@ -9154,16 +9154,16 @@
           "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)"
         },
         "gradient_roll": {
-          "title": "Gradient Roll",
-          "description": "Amount to shift the gradient",
+          "title": "Color speed",
+          "description": "How fast the colors of the gradient move on. At 0 they stay in place.",
           "type": "number",
           "default": 0,
           "minimum": 0,
           "maximum": 10
         },
         "gradient_roll_bass": {
-          "title": "Faster with the bass",
-          "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+          "title": "Extra color speed with the bass",
+          "description": "How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.",
           "type": "number",
           "default": 0,
           "minimum": 0,
@@ -9179,7 +9179,7 @@
         },
         "mirror": {
           "title": "Mirror",
-          "description": "Mirror the effect",
+          "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle.",
           "type": "boolean",
           "default": false
         },
@@ -9312,8 +9312,8 @@
       "type": "object",
       "properties": {
         "flip": {
-          "title": "Flip",
-          "description": "Flip the effect",
+          "title": "Turn around",
+          "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
         },
@@ -9334,7 +9334,7 @@
         },
         "background_brightness": {
           "title": "Background Brightness",
-          "description": "Brightness of the background color",
+          "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
@@ -9382,16 +9382,16 @@
           "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)"
         },
         "gradient_roll": {
-          "title": "Gradient Roll",
-          "description": "Amount to shift the gradient",
+          "title": "Color speed",
+          "description": "How fast the colors of the gradient move on. At 0 they stay in place.",
           "type": "number",
           "default": 0,
           "minimum": 0,
           "maximum": 10
         },
         "gradient_roll_bass": {
-          "title": "Faster with the bass",
-          "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+          "title": "Extra color speed with the bass",
+          "description": "How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.",
           "type": "number",
           "default": 0,
           "minimum": 0,
@@ -9407,7 +9407,7 @@
         },
         "mirror": {
           "title": "Mirror",
-          "description": "Mirror the effect",
+          "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle.",
           "type": "boolean",
           "default": false
         },
@@ -9544,8 +9544,8 @@
       "type": "object",
       "properties": {
         "flip": {
-          "title": "Flip",
-          "description": "Flip the effect",
+          "title": "Turn around",
+          "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
         },
@@ -9566,7 +9566,7 @@
         },
         "background_brightness": {
           "title": "Background Brightness",
-          "description": "Brightness of the background color",
+          "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
@@ -9600,7 +9600,7 @@
         },
         "mirror": {
           "title": "Mirror",
-          "description": "Mirror the effect",
+          "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle.",
           "type": "boolean",
           "default": true
         },
@@ -9679,8 +9679,8 @@
       "type": "object",
       "properties": {
         "flip": {
-          "title": "Flip",
-          "description": "Flip the effect",
+          "title": "Turn around",
+          "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
         },
@@ -9701,7 +9701,7 @@
         },
         "background_brightness": {
           "title": "Background Brightness",
-          "description": "Brightness of the background color",
+          "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
@@ -9735,7 +9735,7 @@
         },
         "mirror": {
           "title": "Mirror",
-          "description": "Mirror the effect",
+          "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle.",
           "type": "boolean",
           "default": true
         },
@@ -9822,14 +9822,14 @@
           "maximum": 10
         },
         "flip": {
-          "title": "Flip",
-          "description": "Flip the effect",
+          "title": "Turn around",
+          "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
         },
         "mirror": {
           "title": "Mirror",
-          "description": "Mirror the effect",
+          "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle.",
           "type": "boolean",
           "default": false
         },
@@ -9850,7 +9850,7 @@
         },
         "background_brightness": {
           "title": "Background Brightness",
-          "description": "Brightness of the background color",
+          "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
@@ -9952,14 +9952,14 @@
           "maximum": 10
         },
         "flip": {
-          "title": "Flip",
-          "description": "Flip the effect",
+          "title": "Turn around",
+          "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
         },
         "mirror": {
           "title": "Mirror",
-          "description": "Mirror the effect",
+          "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle.",
           "type": "boolean",
           "default": false
         },
@@ -9980,7 +9980,7 @@
         },
         "background_brightness": {
           "title": "Background Brightness",
-          "description": "Brightness of the background color",
+          "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
@@ -10028,16 +10028,16 @@
           "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)"
         },
         "gradient_roll": {
-          "title": "Gradient Roll",
-          "description": "Amount to shift the gradient",
+          "title": "Color speed",
+          "description": "How fast the colors of the gradient move on. At 0 they stay in place.",
           "type": "number",
           "default": 0,
           "minimum": 0,
           "maximum": 10
         },
         "gradient_roll_bass": {
-          "title": "Faster with the bass",
-          "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+          "title": "Extra color speed with the bass",
+          "description": "How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.",
           "type": "number",
           "default": 0,
           "minimum": 0,
@@ -10180,14 +10180,14 @@
           "maximum": 10
         },
         "flip": {
-          "title": "Flip",
-          "description": "Flip the effect",
+          "title": "Turn around",
+          "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
         },
         "mirror": {
           "title": "Mirror",
-          "description": "Mirror the effect",
+          "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle.",
           "type": "boolean",
           "default": false
         },
@@ -10208,7 +10208,7 @@
         },
         "background_brightness": {
           "title": "Background Brightness",
-          "description": "Brightness of the background color",
+          "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
@@ -10256,16 +10256,16 @@
           "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)"
         },
         "gradient_roll": {
-          "title": "Gradient Roll",
-          "description": "Amount to shift the gradient",
+          "title": "Color speed",
+          "description": "How fast the colors of the gradient move on. At 0 they stay in place.",
           "type": "number",
           "default": 0,
           "minimum": 0,
           "maximum": 10
         },
         "gradient_roll_bass": {
-          "title": "Faster with the bass",
-          "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+          "title": "Extra color speed with the bass",
+          "description": "How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.",
           "type": "number",
           "default": 0,
           "minimum": 0,
@@ -10405,14 +10405,14 @@
           "maximum": 10
         },
         "flip": {
-          "title": "Flip",
-          "description": "Flip the effect",
+          "title": "Turn around",
+          "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
         },
         "mirror": {
           "title": "Mirror",
-          "description": "Mirror the effect",
+          "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle.",
           "type": "boolean",
           "default": false
         },
@@ -10433,7 +10433,7 @@
         },
         "background_brightness": {
           "title": "Background Brightness",
-          "description": "Brightness of the background color",
+          "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
@@ -10504,14 +10504,14 @@
           "maximum": 10
         },
         "flip": {
-          "title": "Flip",
-          "description": "Flip the effect",
+          "title": "Turn around",
+          "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
         },
         "mirror": {
           "title": "Mirror",
-          "description": "Mirror the effect",
+          "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle.",
           "type": "boolean",
           "default": false
         },
@@ -10532,7 +10532,7 @@
         },
         "background_brightness": {
           "title": "Background Brightness",
-          "description": "Brightness of the background color",
+          "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
@@ -10580,16 +10580,16 @@
           "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)"
         },
         "gradient_roll": {
-          "title": "Gradient Roll",
-          "description": "Amount to shift the gradient",
+          "title": "Color speed",
+          "description": "How fast the colors of the gradient move on. At 0 they stay in place.",
           "type": "number",
           "default": 0,
           "minimum": 0,
           "maximum": 10
         },
         "gradient_roll_bass": {
-          "title": "Faster with the bass",
-          "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+          "title": "Extra color speed with the bass",
+          "description": "How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.",
           "type": "number",
           "default": 0,
           "minimum": 0,
@@ -10703,14 +10703,14 @@
           "maximum": 10
         },
         "flip": {
-          "title": "Flip",
-          "description": "Flip the effect",
+          "title": "Turn around",
+          "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
         },
         "mirror": {
           "title": "Mirror",
-          "description": "Mirror the effect",
+          "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle.",
           "type": "boolean",
           "default": false
         },
@@ -10731,7 +10731,7 @@
         },
         "background_brightness": {
           "title": "Background Brightness",
-          "description": "Brightness of the background color",
+          "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
@@ -10779,16 +10779,16 @@
           "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)"
         },
         "gradient_roll": {
-          "title": "Gradient Roll",
-          "description": "Amount to shift the gradient",
+          "title": "Color speed",
+          "description": "How fast the colors of the gradient move on. At 0 they stay in place.",
           "type": "number",
           "default": 0,
           "minimum": 0,
           "maximum": 10
         },
         "gradient_roll_bass": {
-          "title": "Faster with the bass",
-          "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+          "title": "Extra color speed with the bass",
+          "description": "How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.",
           "type": "number",
           "default": 0,
           "minimum": 0,
@@ -10880,14 +10880,14 @@
           "maximum": 10
         },
         "flip": {
-          "title": "Flip",
-          "description": "Flip the effect",
+          "title": "Turn around",
+          "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
         },
         "mirror": {
           "title": "Mirror",
-          "description": "Mirror the effect",
+          "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle.",
           "type": "boolean",
           "default": false
         },
@@ -10908,7 +10908,7 @@
         },
         "background_brightness": {
           "title": "Background Brightness",
-          "description": "Brightness of the background color",
+          "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
@@ -10956,16 +10956,16 @@
           "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)"
         },
         "gradient_roll": {
-          "title": "Gradient Roll",
-          "description": "Amount to shift the gradient",
+          "title": "Color speed",
+          "description": "How fast the colors of the gradient move on. At 0 they stay in place.",
           "type": "number",
           "default": 0,
           "minimum": 0,
           "maximum": 10
         },
         "gradient_roll_bass": {
-          "title": "Faster with the bass",
-          "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+          "title": "Extra color speed with the bass",
+          "description": "How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.",
           "type": "number",
           "default": 0,
           "minimum": 0,
@@ -11199,14 +11199,14 @@
           "maximum": 10
         },
         "flip": {
-          "title": "Flip",
-          "description": "Flip the effect",
+          "title": "Turn around",
+          "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
         },
         "mirror": {
           "title": "Mirror",
-          "description": "Mirror the effect",
+          "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle.",
           "type": "boolean",
           "default": false
         },
@@ -11227,7 +11227,7 @@
         },
         "background_brightness": {
           "title": "Background Brightness",
-          "description": "Brightness of the background color",
+          "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
@@ -11275,24 +11275,24 @@
           "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)"
         },
         "gradient_roll": {
-          "title": "Gradient Roll",
-          "description": "Amount to shift the gradient",
+          "title": "Color speed",
+          "description": "How fast the colors of the gradient move on. At 0 they stay in place.",
           "type": "number",
           "default": 0,
           "minimum": 0,
           "maximum": 10
         },
         "gradient_roll_bass": {
-          "title": "Faster with the bass",
-          "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+          "title": "Extra color speed with the bass",
+          "description": "How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.",
           "type": "number",
           "default": 0,
           "minimum": 0,
           "maximum": 10
         },
         "fix_hues": {
-          "title": "Fix Hues",
-          "description": "Use perceptually even hue distribution",
+          "title": "Less of the middle colors",
+          "description": "A rainbow looks more even with less green in its middle. Off: all colors of the gradient get the same room.",
           "type": "boolean",
           "default": true
         },
@@ -11390,14 +11390,14 @@
           "maximum": 10
         },
         "flip": {
-          "title": "Flip",
-          "description": "Flip the effect",
+          "title": "Turn around",
+          "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
         },
         "mirror": {
           "title": "Mirror",
-          "description": "Mirror the effect",
+          "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle.",
           "type": "boolean",
           "default": false
         },
@@ -11418,7 +11418,7 @@
         },
         "background_brightness": {
           "title": "Background Brightness",
-          "description": "Brightness of the background color",
+          "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
@@ -11534,14 +11534,14 @@
           "maximum": 10
         },
         "flip": {
-          "title": "Flip",
-          "description": "Flip the effect",
+          "title": "Turn around",
+          "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
         },
         "mirror": {
           "title": "Mirror",
-          "description": "Mirror the effect",
+          "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle.",
           "type": "boolean",
           "default": false
         },
@@ -11562,7 +11562,7 @@
         },
         "background_brightness": {
           "title": "Background Brightness",
-          "description": "Brightness of the background color",
+          "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
@@ -11610,24 +11610,24 @@
           "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)"
         },
         "gradient_roll": {
-          "title": "Gradient Roll",
-          "description": "Amount to shift the gradient",
+          "title": "Color speed",
+          "description": "How fast the colors of the gradient move on. At 0 they stay in place.",
           "type": "number",
           "default": 0,
           "minimum": 0,
           "maximum": 10
         },
         "gradient_roll_bass": {
-          "title": "Faster with the bass",
-          "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+          "title": "Extra color speed with the bass",
+          "description": "How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.",
           "type": "number",
           "default": 0,
           "minimum": 0,
           "maximum": 10
         },
         "fix_hues": {
-          "title": "Fix Hues",
-          "description": "Use perceptually even hue distribution",
+          "title": "Less of the middle colors",
+          "description": "A rainbow looks more even with less green in its middle. Off: all colors of the gradient get the same room.",
           "type": "boolean",
           "default": true
         },
@@ -11721,14 +11721,14 @@
           "maximum": 10
         },
         "flip": {
-          "title": "Flip",
-          "description": "Flip the effect",
+          "title": "Turn around",
+          "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
         },
         "mirror": {
           "title": "Mirror",
-          "description": "Mirror the effect",
+          "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle.",
           "type": "boolean",
           "default": false
         },
@@ -11749,7 +11749,7 @@
         },
         "background_brightness": {
           "title": "Background Brightness",
-          "description": "Brightness of the background color",
+          "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
@@ -11797,16 +11797,16 @@
           "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)"
         },
         "gradient_roll": {
-          "title": "Gradient Roll",
-          "description": "Amount to shift the gradient",
+          "title": "Color speed",
+          "description": "How fast the colors of the gradient move on. At 0 they stay in place.",
           "type": "number",
           "default": 0,
           "minimum": 0,
           "maximum": 10
         },
         "gradient_roll_bass": {
-          "title": "Faster with the bass",
-          "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+          "title": "Extra color speed with the bass",
+          "description": "How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.",
           "type": "number",
           "default": 0,
           "minimum": 0,
@@ -11934,14 +11934,14 @@
       "type": "object",
       "properties": {
         "flip": {
-          "title": "Flip",
-          "description": "Flip the effect",
+          "title": "Turn around",
+          "description": "The effect starts at the other end of the light.",
           "type": "boolean",
           "default": false
         },
         "mirror": {
           "title": "Mirror",
-          "description": "Mirror the effect",
+          "description": "Both halves of the light show the same, and what starts at one end of it starts in the middle.",
           "type": "boolean",
           "default": false
         },
@@ -11962,7 +11962,7 @@
         },
         "background_brightness": {
           "title": "Background Brightness",
-          "description": "Brightness of the background color",
+          "description": "How bright the background color is. You see no change while that is black.",
           "type": "number",
           "default": 1.0,
           "minimum": 0.0,
@@ -12010,16 +12010,16 @@
           "default": "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)"
         },
         "gradient_roll": {
-          "title": "Gradient Roll",
-          "description": "Amount to shift the gradient",
+          "title": "Color speed",
+          "description": "How fast the colors of the gradient move on. At 0 they stay in place.",
           "type": "number",
           "default": 0,
           "minimum": 0,
           "maximum": 10
         },
         "gradient_roll_bass": {
-          "title": "Faster with the bass",
-          "description": "How much faster the gradient rolls while the bass is loud: at 1 up to twice as fast. Needs Gradient roll above 0",
+          "title": "Extra color speed with the bass",
+          "description": "How much faster the colors move while the bass is loud: at 1 up to twice as fast. Only while Color speed is above 0.",
           "type": "number",
           "default": 0,
           "minimum": 0,
@@ -12076,14 +12076,14 @@
           "default": "mdi:led-strip"
         },
         "center_offset": {
-          "title": "Center Offset",
-          "description": "Number of pixels from the perceived center of the device",
+          "title": "Shift along the device",
+          "description": "By how many LEDs the picture moves along the device. Below 0 it moves the other way.",
           "type": "integer",
           "default": 0
         },
         "refresh_rate": {
-          "title": "Refresh Rate",
-          "description": "Target rate that pixels are sent to the device",
+          "title": "Frames per second",
+          "description": "How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.",
           "type": "integer",
           "default": 62,
           "examples": [
@@ -12150,8 +12150,8 @@
           "minimum": 115200
         },
         "pixel_count": {
-          "title": "Pixel Count",
-          "description": "Number of individual pixels",
+          "title": "Number of LEDs",
+          "description": "How many LEDs the device has. With too low a number, the last ones stay dark.",
           "type": "integer",
           "default": 1,
           "minimum": 1
@@ -12210,14 +12210,14 @@
           "default": "mdi:led-strip"
         },
         "center_offset": {
-          "title": "Center Offset",
-          "description": "Number of pixels from the perceived center of the device",
+          "title": "Shift along the device",
+          "description": "By how many LEDs the picture moves along the device. Below 0 it moves the other way.",
           "type": "integer",
           "default": 0
         },
         "refresh_rate": {
-          "title": "Refresh Rate",
-          "description": "Target rate that pixels are sent to the device",
+          "title": "Frames per second",
+          "description": "How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.",
           "type": "integer",
           "default": 62,
           "examples": [
@@ -12276,8 +12276,8 @@
           "minLength": 1
         },
         "pixel_count": {
-          "title": "Pixel Count",
-          "description": "Number of individual pixels",
+          "title": "Number of LEDs",
+          "description": "How many LEDs the device has. With too low a number, the last ones stay dark.",
           "type": "integer",
           "default": 1,
           "minimum": 1
@@ -12403,14 +12403,14 @@
           "default": "mdi:led-strip"
         },
         "center_offset": {
-          "title": "Center Offset",
-          "description": "Number of pixels from the perceived center of the device",
+          "title": "Shift along the device",
+          "description": "By how many LEDs the picture moves along the device. Below 0 it moves the other way.",
           "type": "integer",
           "default": 0
         },
         "refresh_rate": {
-          "title": "Refresh Rate",
-          "description": "Target rate that pixels are sent to the device",
+          "title": "Frames per second",
+          "description": "How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.",
           "type": "integer",
           "default": 62,
           "examples": [
@@ -12469,8 +12469,8 @@
           "minLength": 1
         },
         "pixel_count": {
-          "title": "Pixel Count",
-          "description": "Number of individual pixels",
+          "title": "Number of LEDs",
+          "description": "How many LEDs the device has. With too low a number, the last ones stay dark.",
           "type": "integer",
           "default": 1,
           "minimum": 1
@@ -12532,14 +12532,14 @@
           "default": "mdi:led-strip"
         },
         "center_offset": {
-          "title": "Center Offset",
-          "description": "Number of pixels from the perceived center of the device",
+          "title": "Shift along the device",
+          "description": "By how many LEDs the picture moves along the device. Below 0 it moves the other way.",
           "type": "integer",
           "default": 0
         },
         "refresh_rate": {
-          "title": "Refresh Rate",
-          "description": "Target rate that pixels are sent to the device",
+          "title": "Frames per second",
+          "description": "How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.",
           "type": "integer",
           "default": 62,
           "examples": [
@@ -12592,8 +12592,8 @@
           ]
         },
         "pixel_count": {
-          "title": "Pixel Count",
-          "description": "Number of individual pixels",
+          "title": "Number of LEDs",
+          "description": "How many LEDs the device has. With too low a number, the last ones stay dark.",
           "type": "integer",
           "default": 1,
           "minimum": 1
@@ -12638,14 +12638,14 @@
           "default": "mdi:led-strip"
         },
         "center_offset": {
-          "title": "Center Offset",
-          "description": "Number of pixels from the perceived center of the device",
+          "title": "Shift along the device",
+          "description": "By how many LEDs the picture moves along the device. Below 0 it moves the other way.",
           "type": "integer",
           "default": 0
         },
         "refresh_rate": {
-          "title": "Refresh Rate",
-          "description": "Target rate that pixels are sent to the device",
+          "title": "Frames per second",
+          "description": "How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.",
           "type": "integer",
           "default": 62,
           "examples": [
@@ -12725,8 +12725,8 @@
           ]
         },
         "pixel_count": {
-          "title": "Pixel Count",
-          "description": "Number of individual pixels",
+          "title": "Number of LEDs",
+          "description": "How many LEDs the device has. With too low a number, the last ones stay dark.",
           "type": "integer",
           "default": 1,
           "minimum": 1
@@ -12818,8 +12818,8 @@
           "default": "mdi:led-strip"
         },
         "center_offset": {
-          "title": "Center Offset",
-          "description": "Number of pixels from the perceived center of the device",
+          "title": "Shift along the device",
+          "description": "By how many LEDs the picture moves along the device. Below 0 it moves the other way.",
           "type": "integer",
           "default": 0
         },
@@ -12830,16 +12830,16 @@
           "minLength": 1
         },
         "pixel_count": {
-          "title": "Pixel Count",
-          "description": "Number of segments (seen in app)",
+          "title": "Number of segments",
+          "description": "As many as the Govee app shows for this light.",
           "type": "integer",
           "default": 1,
           "minimum": 1,
           "maximum": 255
         },
         "refresh_rate": {
-          "title": "Refresh Rate",
-          "description": "Target rate that pixels are sent to the device",
+          "title": "Frames per second",
+          "description": "How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.",
           "type": "integer",
           "default": 30,
           "examples": [
@@ -12944,14 +12944,14 @@
           "default": "mdi:led-strip"
         },
         "center_offset": {
-          "title": "Center Offset",
-          "description": "Number of pixels from the perceived center of the device",
+          "title": "Shift along the device",
+          "description": "By how many LEDs the picture moves along the device. Below 0 it moves the other way.",
           "type": "integer",
           "default": 0
         },
         "refresh_rate": {
-          "title": "Refresh Rate",
-          "description": "Target rate that pixels are sent to the device",
+          "title": "Frames per second",
+          "description": "How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.",
           "type": "integer",
           "default": 62,
           "examples": [
@@ -13073,14 +13073,14 @@
           "type": "string"
         },
         "center_offset": {
-          "title": "Center Offset",
-          "description": "Number of pixels from the perceived center of the device",
+          "title": "Shift along the device",
+          "description": "By how many LEDs the picture moves along the device. Below 0 it moves the other way.",
           "type": "integer",
           "default": 0
         },
         "refresh_rate": {
-          "title": "Refresh Rate",
-          "description": "Target rate that pixels are sent to the device",
+          "title": "Frames per second",
+          "description": "How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.",
           "type": "integer",
           "default": 62,
           "examples": [
@@ -13133,8 +13133,8 @@
           ]
         },
         "pixel_count": {
-          "title": "Pixel Count",
-          "description": "Number of individual pixels",
+          "title": "Number of pads",
+          "description": "How many pads and buttons light up.",
           "type": "integer",
           "default": 81,
           "minimum": 1
@@ -13212,8 +13212,8 @@
           "default": "mdi:led-strip"
         },
         "center_offset": {
-          "title": "Center Offset",
-          "description": "Number of pixels from the perceived center of the device",
+          "title": "Shift along the device",
+          "description": "By how many LEDs the picture moves along the device. Below 0 it moves the other way.",
           "type": "integer",
           "default": 0
         },
@@ -13224,15 +13224,15 @@
           "minLength": 1
         },
         "pixel_count": {
-          "title": "Pixel Count",
-          "description": "Number of pixels (auto-detected on connect)",
+          "title": "Number of LEDs",
+          "description": "LedFx asks the light for it when it connects.",
           "type": "integer",
           "default": 1,
           "minimum": 1
         },
         "refresh_rate": {
-          "title": "Refresh Rate",
-          "description": "Target rate that pixels are sent to the device",
+          "title": "Frames per second",
+          "description": "How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.",
           "type": "integer",
           "default": 30,
           "examples": [
@@ -13395,14 +13395,14 @@
           "default": "mdi:led-strip"
         },
         "center_offset": {
-          "title": "Center Offset",
-          "description": "Number of pixels from the perceived center of the device",
+          "title": "Shift along the device",
+          "description": "By how many LEDs the picture moves along the device. Below 0 it moves the other way.",
           "type": "integer",
           "default": 0
         },
         "refresh_rate": {
-          "title": "Refresh Rate",
-          "description": "Target rate that pixels are sent to the device",
+          "title": "Frames per second",
+          "description": "How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.",
           "type": "integer",
           "default": 62,
           "examples": [
@@ -13487,8 +13487,8 @@
           ]
         },
         "sync_mode": {
-          "title": "Sync Mode",
-          "description": "Streaming protocol to Nanoleaf device",
+          "title": "How LedFx sends to Nanoleaf",
+          "description": "Try TCP if the panels show nothing with UDP. UDP is faster.",
           "type": "string",
           "default": "UDP",
           "enum": [
@@ -13539,14 +13539,14 @@
           "default": "mdi:led-strip"
         },
         "center_offset": {
-          "title": "Center Offset",
-          "description": "Number of pixels from the perceived center of the device",
+          "title": "Shift along the device",
+          "description": "By how many LEDs the picture moves along the device. Below 0 it moves the other way.",
           "type": "integer",
           "default": 0
         },
         "refresh_rate": {
-          "title": "Refresh Rate",
-          "description": "Target rate that pixels are sent to the device",
+          "title": "Frames per second",
+          "description": "How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.",
           "type": "integer",
           "default": 62,
           "examples": [
@@ -13605,8 +13605,8 @@
           "minLength": 1
         },
         "pixel_count": {
-          "title": "Pixel Count",
-          "description": "Number of individual pixels",
+          "title": "Number of LEDs",
+          "description": "How many LEDs the device has. With too low a number, the last ones stay dark.",
           "type": "integer",
           "default": 1,
           "minimum": 1
@@ -13655,14 +13655,14 @@
           "default": "mdi:led-strip"
         },
         "center_offset": {
-          "title": "Center Offset",
-          "description": "Number of pixels from the perceived center of the device",
+          "title": "Shift along the device",
+          "description": "By how many LEDs the picture moves along the device. Below 0 it moves the other way.",
           "type": "integer",
           "default": 0
         },
         "refresh_rate": {
-          "title": "Refresh Rate",
-          "description": "Target rate that pixels are sent to the device",
+          "title": "Frames per second",
+          "description": "How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.",
           "type": "integer",
           "default": 62,
           "examples": [
@@ -13733,8 +13733,8 @@
           "minimum": 0
         },
         "pixel_count": {
-          "title": "Pixel Count",
-          "description": "Number of individual pixels",
+          "title": "Number of LEDs",
+          "description": "LedFx asks OpenRGB for it when you add the device. If it changes in OpenRGB later, change it here, too.",
           "type": "integer",
           "default": 1,
           "minimum": 1
@@ -13819,14 +13819,14 @@
           "default": "mdi:led-strip"
         },
         "center_offset": {
-          "title": "Center Offset",
-          "description": "Number of pixels from the perceived center of the device",
+          "title": "Shift along the device",
+          "description": "By how many LEDs the picture moves along the device. Below 0 it moves the other way.",
           "type": "integer",
           "default": 0
         },
         "refresh_rate": {
-          "title": "Refresh Rate",
-          "description": "Target rate that pixels are sent to the device",
+          "title": "Frames per second",
+          "description": "How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.",
           "type": "integer",
           "default": 62,
           "examples": [
@@ -13893,8 +13893,8 @@
           "maximum": 65535
         },
         "pixel_count": {
-          "title": "Pixel Count",
-          "description": "The amount of channels OR if address_type == Three_addresses then this is the amount of RGB subsequent addresses (set to 3 if your addresses are defined like R,G,B,R,G,B)",
+          "title": "Number of lights",
+          "description": "For how many LEDs or lamps LedFx sends colors.",
           "type": "integer",
           "default": 1,
           "minimum": 1
@@ -13965,14 +13965,14 @@
           "default": "mdi:led-strip"
         },
         "center_offset": {
-          "title": "Center Offset",
-          "description": "Number of pixels from the perceived center of the device",
+          "title": "Shift along the device",
+          "description": "By how many LEDs the picture moves along the device. Below 0 it moves the other way.",
           "type": "integer",
           "default": 0
         },
         "refresh_rate": {
-          "title": "Refresh Rate",
-          "description": "Target rate that pixels are sent to the device",
+          "title": "Frames per second",
+          "description": "How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.",
           "type": "integer",
           "default": 62,
           "examples": [
@@ -14025,8 +14025,8 @@
           ]
         },
         "pixel_count": {
-          "title": "Pixel Count",
-          "description": "Number of individual pixels",
+          "title": "Number of LEDs",
+          "description": "How many LEDs the device has. With too low a number, the last ones stay dark.",
           "type": "integer",
           "default": 1,
           "minimum": 1
@@ -14110,14 +14110,14 @@
           "default": "mdi:led-strip"
         },
         "center_offset": {
-          "title": "Center Offset",
-          "description": "Number of pixels from the perceived center of the device",
+          "title": "Shift along the device",
+          "description": "By how many LEDs the picture moves along the device. Below 0 it moves the other way.",
           "type": "integer",
           "default": 0
         },
         "refresh_rate": {
-          "title": "Refresh Rate",
-          "description": "Target rate that pixels are sent to the device",
+          "title": "Frames per second",
+          "description": "How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.",
           "type": "integer",
           "default": 62,
           "examples": [
@@ -14170,8 +14170,8 @@
           ]
         },
         "pixel_count": {
-          "title": "Pixel Count",
-          "description": "Number of individual pixels",
+          "title": "Number of LEDs",
+          "description": "How many LEDs the device has. With too low a number, the last ones stay dark.",
           "type": "integer",
           "default": 1,
           "minimum": 1
@@ -14252,14 +14252,14 @@
           "default": "mdi:led-strip"
         },
         "center_offset": {
-          "title": "Center Offset",
-          "description": "Number of pixels from the perceived center of the device",
+          "title": "Shift along the device",
+          "description": "By how many LEDs the picture moves along the device. Below 0 it moves the other way.",
           "type": "integer",
           "default": 0
         },
         "refresh_rate": {
-          "title": "Refresh Rate",
-          "description": "Target rate that pixels are sent to the device",
+          "title": "Frames per second",
+          "description": "How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.",
           "type": "integer",
           "default": 62,
           "examples": [
@@ -14365,14 +14365,14 @@
           "default": "mdi:led-strip"
         },
         "center_offset": {
-          "title": "Center Offset",
-          "description": "Number of pixels from the perceived center of the device",
+          "title": "Shift along the device",
+          "description": "By how many LEDs the picture moves along the device. Below 0 it moves the other way.",
           "type": "integer",
           "default": 0
         },
         "refresh_rate": {
-          "title": "Refresh Rate",
-          "description": "Target rate that pixels are sent to the device",
+          "title": "Frames per second",
+          "description": "How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.",
           "type": "integer",
           "default": 62,
           "examples": [
@@ -14431,8 +14431,8 @@
           "minLength": 1
         },
         "pixel_count": {
-          "title": "Pixel Count",
-          "description": "Number of individual pixels",
+          "title": "Number of LEDs",
+          "description": "How many LEDs the device has. With too low a number, the last ones stay dark.",
           "type": "integer",
           "default": 1,
           "minimum": 1
@@ -14460,8 +14460,8 @@
           ]
         },
         "timeout": {
-          "title": "Timeout",
-          "description": "Seconds to wait after the last received packet to yield device control",
+          "title": "Seconds until the device goes its own way again",
+          "description": "How long it waits after LedFx stops before it shows its own effect. 255: for ever.",
           "type": "integer",
           "default": 1,
           "minimum": 1,
@@ -14508,14 +14508,14 @@
           "type": "string"
         },
         "center_offset": {
-          "title": "Center Offset",
-          "description": "Number of pixels from the perceived center of the device",
+          "title": "Shift along the device",
+          "description": "By how many LEDs the picture moves along the device. Below 0 it moves the other way.",
           "type": "integer",
           "default": 0
         },
         "refresh_rate": {
-          "title": "Refresh Rate",
-          "description": "Target rate that pixels are sent to the device",
+          "title": "Frames per second",
+          "description": "How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.",
           "type": "integer",
           "default": 62,
           "examples": [
@@ -14574,8 +14574,8 @@
           "minLength": 1
         },
         "sync_mode": {
-          "title": "Sync Mode",
-          "description": "Streaming protocol to WLED device. Recommended: DDP for 0.13 or later. Use UDP for older versions.",
+          "title": "How LedFx sends to WLED",
+          "description": "DDP is best from WLED 0.13 on. Choose UDP for an older one.",
           "type": "string",
           "default": "DDP",
           "enum": [
@@ -14619,7 +14619,9 @@
       "center_offset",
       "refresh_rate"
     ],
-    "hidden": [],
+    "hidden": [
+      "timeout"
+    ],
     "secret": [],
     "discoverable": true,
     "search_schema": null,
@@ -14647,14 +14649,14 @@
           "default": "mdi:led-strip"
         },
         "center_offset": {
-          "title": "Center Offset",
-          "description": "Number of pixels from the perceived center of the device",
+          "title": "Shift along the device",
+          "description": "By how many LEDs the picture moves along the device. Below 0 it moves the other way.",
           "type": "integer",
           "default": 0
         },
         "refresh_rate": {
-          "title": "Refresh Rate",
-          "description": "Target rate that pixels are sent to the device",
+          "title": "Frames per second",
+          "description": "How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.",
           "type": "integer",
           "default": 62,
           "examples": [
@@ -14713,8 +14715,8 @@
           "minLength": 1
         },
         "pixel_count": {
-          "title": "Pixel Count",
-          "description": "Number of individual pixels",
+          "title": "Number of LEDs",
+          "description": "1 is enough: the whole bulb shows one color.",
           "type": "integer",
           "default": 1,
           "minimum": 1
@@ -15363,8 +15365,8 @@
       "type": "object",
       "properties": {
         "pitch_method": {
-          "title": "Pitch Method",
-          "description": "Method to detect pitch. pyinfft is the steadier, smoothed choice for music: it jumps between notes far less often, but takes a few hundred milliseconds to follow a leap of an octave or more. yinfft follows leaps at once, but jumps between notes more often and reports a pitch for many frames with no note in them.",
+          "title": "How to find the note",
+          "description": "For effects that show the note that plays. pyinfft is steady, but takes a moment to follow a big jump in the melody. yinfft follows at once, but jumps about more.",
           "type": "string",
           "default": "pyinfft",
           "enum": [
@@ -15375,8 +15377,8 @@
           ]
         },
         "tempo_method": {
-          "title": "Tempo Method",
-          "description": "How beats are found. default: aubio's beat tracker. beatnn: the same tracker led by a small neural network, better on most music but worse on some songs.",
+          "title": "How to find the beat",
+          "description": "Try the other one if the lights miss the beat. beatnn has the help of a small neural network: better on most music, but worse on some songs.",
           "type": "string",
           "default": "default",
           "examples": [
@@ -15511,8 +15513,8 @@
           "readOnly": true
         },
         "min_volume": {
-          "title": "Silence up to",
-          "description": "LedFx takes sound that is no louder than this for silence.",
+          "title": "Loudest sound that counts as silence",
+          "description": "Raise it if the lights move while no music plays. Lower it if they stand still while the music is quiet.",
           "type": "number",
           "default": 0.2,
           "minimum": 0.0,
@@ -15539,8 +15541,8 @@
           ]
         },
         "delay_ms": {
-          "title": "Delay (ms)",
-          "description": "Add a delay to LedFx's output to sync with your audio. Useful for Bluetooth devices which typically have a short audio lag.",
+          "title": "Delay of the lights (ms)",
+          "description": "Raise it if the lights are ahead of the music, as with Bluetooth speakers. 1000 is a second.",
           "type": "integer",
           "default": 0,
           "minimum": 0,
@@ -15946,16 +15948,16 @@
           "default": "mdi:led-strip-variant"
         },
         "max_brightness": {
-          "title": "Max Brightness",
-          "description": "The light never gets brighter than this.",
+          "title": "Brightness of this light",
+          "description": "At 0.5, all that it shows is half as bright.",
           "type": "number",
           "default": 1.0,
           "minimum": 0,
           "maximum": 1
         },
         "center_offset": {
-          "title": "Center Offset",
-          "description": "By how many pixels the effect is shifted along the light.",
+          "title": "Shift along the light",
+          "description": "By how many LEDs, or groups of LEDs, the effect moves along the light. Below 0 it moves the other way.",
           "type": "integer",
           "default": 0
         },
@@ -16478,8 +16480,8 @@
           "additionalProperties": true,
           "properties": {
             "pitch_method": {
-              "title": "Pitch Method",
-              "description": "Method to detect pitch. pyinfft is the steadier, smoothed choice for music: it jumps between notes far less often, but takes a few hundred milliseconds to follow a leap of an octave or more. yinfft follows leaps at once, but jumps between notes more often and reports a pitch for many frames with no note in them.",
+              "title": "How to find the note",
+              "description": "For effects that show the note that plays. pyinfft is steady, but takes a moment to follow a big jump in the melody. yinfft follows at once, but jumps about more.",
               "type": "string",
               "default": "pyinfft",
               "enum": [
@@ -16490,8 +16492,8 @@
               ]
             },
             "tempo_method": {
-              "title": "Tempo Method",
-              "description": "How beats are found. default: aubio's beat tracker. beatnn: the same tracker led by a small neural network, better on most music but worse on some songs.",
+              "title": "How to find the beat",
+              "description": "Try the other one if the lights miss the beat. beatnn has the help of a small neural network: better on most music, but worse on some songs.",
               "type": "string",
               "default": "default",
               "examples": [
@@ -16626,8 +16628,8 @@
               "readOnly": true
             },
             "min_volume": {
-              "title": "Silence up to",
-              "description": "LedFx takes sound that is no louder than this for silence.",
+              "title": "Loudest sound that counts as silence",
+              "description": "Raise it if the lights move while no music plays. Lower it if they stand still while the music is quiet.",
               "type": "number",
               "default": 0.2,
               "minimum": 0.0,
@@ -16654,8 +16656,8 @@
               ]
             },
             "delay_ms": {
-              "title": "Delay (ms)",
-              "description": "Add a delay to LedFx's output to sync with your audio. Useful for Bluetooth devices which typically have a short audio lag.",
+              "title": "Delay of the lights (ms)",
+              "description": "Raise it if the lights are ahead of the music, as with Bluetooth speakers. 1000 is a second.",
               "type": "integer",
               "default": 0,
               "minimum": 0,
@@ -17798,16 +17800,16 @@
               "default": "mdi:led-strip-variant"
             },
             "max_brightness": {
-              "title": "Max Brightness",
-              "description": "The light never gets brighter than this.",
+              "title": "Brightness of this light",
+              "description": "At 0.5, all that it shows is half as bright.",
               "type": "number",
               "default": 1.0,
               "minimum": 0,
               "maximum": 1
             },
             "center_offset": {
-              "title": "Center Offset",
-              "description": "By how many pixels the effect is shifted along the light.",
+              "title": "Shift along the light",
+              "description": "By how many LEDs, or groups of LEDs, the effect moves along the light. Below 0 it moves the other way.",
               "type": "integer",
               "default": 0
             },

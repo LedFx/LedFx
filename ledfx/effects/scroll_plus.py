@@ -4,6 +4,7 @@ from pydantic import Field
 from ledfx.color import parse_color
 from ledfx.configuration.fields import CoercedFloat, Color
 from ledfx.configuration.plugin import TypedConfig
+from ledfx.effects import Mirror
 from ledfx.effects.audio import AudioReactiveEffect
 
 
@@ -21,7 +22,7 @@ class ScrollAudioEffect(AudioReactiveEffect):
         blur: CoercedFloat = Field(
             3.0, description="Amount to blur the effect", ge=0.0, le=10
         )
-        mirror: bool = Field(True, description="Mirror the effect")
+        mirror: Mirror = Field(True, description="Mirror the effect")
         scroll_per_sec: CoercedFloat = Field(
             0.7, description="Device width to scroll per second", ge=0.01, le=2
         )
