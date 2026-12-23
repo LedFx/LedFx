@@ -185,9 +185,14 @@ and with many lights that costs more than the drawing.
   `Virtual.lock` and the effect's lock. Once that has been drawn for
   `FRAME_STOP_SECONDS`, `Virtual._between_frames` leaves it behind: the light gets a
   new lock and new frames. When the frame ends after all, it sends nothing, and the
-  loop stops the effect that it drew. A new effect, a clear and a draft do this.
-  What else takes the lock on the loop (new segments, another config, a flash)
-  still waits for the frame, and so does a change of that effect's settings.
+  loop stops the effect that it drew. Only a frame that was sending already when it
+  was left behind sends the rest, so its light can show it until the next frame, or
+  stay lit after a clear.
+- **What still waits for a frame that hangs**, and the loop with it: a new effect,
+  another draft and taking it off, when it is the draft that hangs; and what else
+  takes the light's or the effect's lock on the loop: new segments, another config, a
+  flash, a colour override, `Virtual.shown_effects` and a change of that effect's
+  settings.
 
 ## Device output
 

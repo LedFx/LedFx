@@ -121,6 +121,9 @@ class Drawn:
     draw: Callable[[], float | None]
     when_it_hangs: WhenItHangs = WhenItHangs.MOVES
     on_dropped: Callable[[], None] | None = None
+    # When the drawing last logged a hang of it. One that takes its place, as its
+    # draw still hangs, is a copy (dataclasses.replace), and goes on from there.
+    hang_logged_at: float = float("-inf")
 
 
 @dataclass(frozen=True)
@@ -164,9 +167,8 @@ class _Entry:
     average: float = 0.0
     # Whether it was added again after a remove, while its draw still runs.
     added_again: bool = False
-    # When it last logged an error, and a hang.
+    # When it last logged an error.
     error_logged_at: float = float("-inf")
-    hang_logged_at: float = float("-inf")
 
 
 @dataclass(eq=False)
@@ -512,8 +514,8 @@ class Drawing:
             entry.wanted = False
             if drawn.on_dropped is not None:
                 drawn.on_dropped()
-        elif self._clock() - entry.hang_logged_at >= HANG_LOG_INTERVAL_S:
-            entry.hang_logged_at = self._clock()
+        elif self._clock() - drawn.hang_logged_at >= HANG_LOG_INTERVAL_S:
+            drawn.hang_logged_at = self._clock()
             _LOGGER.warning(
                 "%s has drawn for %.1f s: the others go on without it. Its stack:\n%s",
                 drawn.name,

@@ -343,6 +343,21 @@ async def test_a_frame_that_ends_as_it_is_left_behind_is_no_leak(
     assert light._left_behind == {}
 
 
+async def test_a_light_that_hangs_again_and_again_is_logged_once(
+    core: MagicMock,
+    hang: Hang,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """With a whole stack each time. Each effect has new frames."""
+    strip_of(core, monkeypatch)
+    for _ in range(3):
+        hang.began.clear()
+        start(core, "#ff0000")
+        await hangs(hang)
+    assert caplog.text.count("Virtual strip (strip) has drawn for") == 1
+
+
 async def test_an_effect_that_two_frames_draw_is_stopped_after_both(
     core: MagicMock, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -365,7 +380,7 @@ def steps(monkeypatch: pytest.MonkeyPatch, hang: Hang) -> threading.Semaphore:
 
     def effect_loop(self: RainbowEffect) -> None:
         began.release()
-        hang.let_go.wait(20)
+        hang.wait()
 
     monkeypatch.setattr(RainbowEffect, "effect_loop", effect_loop)
     return began
@@ -387,6 +402,31 @@ async def test_a_step_that_hangs_does_not_hold_up_a_new_effect(
     start(core, "#00ff00")
     assert time.perf_counter() - asked_at < AT_ONCE_S
     await until(lambda: shows(sent, GREEN))
+
+
+async def test_a_step_that_was_given_up_on_fails_unseen(
+    core: MagicMock,
+    hang: Hang,
+    steps: threading.Semaphore,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """The effect that nobody shows any more lost its pixels under it."""
+    light, _ = strip_of(core, monkeypatch, transition_time=0.0)
+    core.virtuals.set_effect(STRIP, "rainbow", cfg({}))
+    assert await asyncio.to_thread(steps.acquire, timeout=5)
+    await asyncio.sleep(HANGS_AFTER_S)
+    rainbow = light.active_effect
+    assert isinstance(rainbow, Effect)
+    start(core, "#00ff00")
+    assert rainbow.pixels is None
+
+    hang.raises = True
+    hang.let_go.set()
+
+    (its_steps,) = rainbow.own_draws
+    await until(lambda: not core.drawing.is_drawn(its_steps))
+    assert "a step failed" not in caplog.text
 
 
 @pytest.mark.parametrize("for_long", [False, True])

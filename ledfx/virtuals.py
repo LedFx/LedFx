@@ -12,7 +12,7 @@ from collections.abc import (
     Sequence,
 )
 from contextlib import contextmanager
-from dataclasses import dataclass, fields
+from dataclasses import dataclass, fields, replace
 from enum import StrEnum
 from functools import cached_property
 from typing import TYPE_CHECKING, Literal
@@ -1027,14 +1027,15 @@ class Virtual:
         self.lock, which the caller holds.
 
         The frame keeps the old lock, and those of the effects it draws. Once it
-        ends, it sends nothing (draw_frame), and those effects can be stopped."""
+        ends, it sends nothing (draw_frame), unless it was sending already, and
+        those effects can be stopped."""
         self._log_frame_hangs()
         left = self.lock
         effects = (self._active_effect, self._transition_effect)
         self._left_behind[left] = [e for e in effects if isinstance(e, Effect)]
         if self._frames is not None:
             self._ledfx.drawing.remove(self._frames, 0)
-            self._frames = None
+            self._frames = replace(self._frames)
         lock = threading.Lock()
         lock.acquire()  # before a new frame can take it
         self.lock = lock

@@ -67,7 +67,11 @@ class TemporalEffect(Effect):
             # a consistent feel.
             steps = self.effect_loop()
         except Exception:
-            if started - self._step_error_logged_at >= STEP_ERROR_LOG_INTERVAL_S:
+            # Not of one that deactivate gave up on: it lost its pixels.
+            if (
+                not self._step_outlived_stop
+                and started - self._step_error_logged_at >= STEP_ERROR_LOG_INTERVAL_S
+            ):
                 self._step_error_logged_at = started
                 _LOGGER.exception("Effect %s: a step failed", self.name)
             steps = None
