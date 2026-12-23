@@ -1038,6 +1038,10 @@ class Virtual:
 
     def _send_black(self) -> None:
         """The last frame before it stops. The caller holds self.lock."""
+        # A flash would be drawn over it, and stay on the light.
+        for oneshot in self._oneshots:
+            oneshot.active = False
+        self._oneshots.clear()
         black = np.zeros((self.pixel_count, 3))
         self.flush(black)
         self._fire_update_event(black)
@@ -1063,7 +1067,10 @@ class Virtual:
         assert_loop_thread(self._ledfx.loop)
         self.black_is_due = False
         with self.lock:  # as the drawing thread draws its frames
-            self.assembled_frame = np.full((self.effective_pixel_count, 3), color)
+            # Not whole numbers: a flash is blended into it.
+            self.assembled_frame = np.full(
+                (self.effective_pixel_count, 3), color, dtype=float
+            )
             self.flush(self.assembled_frame)
             self._fire_update_event()
 
@@ -4960,7 +4967,8 @@ class VirtualManager:
         )
         found = False
         for virtual in virtuals:
-            for oneshot in virtual.oneshots:
+            # A copy, as the drawing thread drops those that have ended.
+            for oneshot in list(virtual.oneshots):
                 if isinstance(oneshot, Flash):
                     oneshot.active = False
                     found = True

@@ -114,6 +114,7 @@ class Flash(Oneshot):
             self._weight = 0.0
 
     def apply(self, seg, start, stop):
-        blend = np.multiply(self._color, self._weight)
-        np.multiply(seg, 1 - self._weight, seg)
+        weight = self._weight  # once, as another thread may change it
+        blend = np.multiply(self._color, weight)
+        np.multiply(seg, 1 - weight, seg)
         np.add(seg, blend, seg)

@@ -10,6 +10,7 @@ from unittest.mock import MagicMock
 
 import numpy as np
 import pytest
+from typing_extensions import override
 
 from ledfx.configuration.fields import VirtualIdStr
 from ledfx.devices import Device
@@ -262,6 +263,100 @@ async def test_a_flash_takes_the_lights_back_and_so_does_holding_it(
     asked.assert_called_once_with()
     await renew(client, held["id"], 5000)
     assert asked.call_count == 2
+
+
+@pytest.mark.parametrize(
+    ("method", "path", "body"),
+    [
+        ("POST", f"{V}/clear-effects", {"virtual_ids": [IDS.bird]}),
+        ("DELETE", BIRD, None),
+    ],
+)
+async def test_a_light_that_stops_under_a_flash_goes_black(
+    client: Client,
+    monkeypatch: pytest.MonkeyPatch,
+    method: str,
+    path: str,
+    body: dict[str, object] | None,
+) -> None:
+    """It sends nothing after that frame, so it would stay in the colour."""
+    held = await flash(client, color="red", hold_ms=5000)
+    assert shown(client) == RED
+    bird = core_of(client).virtuals.get_or_raise(VirtualIdStr(IDS.bird))
+    sent: list[list[float]] = []
+
+    def send(_device: Device, data: list[SegmentPixels]) -> None:
+        sent.append(data[0][0][0].tolist())
+
+    monkeypatch.setattr(bird, "_send_to_device", send)
+    assert (await client.request(method, path, json=body)).status == 204
+    assert sent[-1] == BLACK
+    # On the other light it goes on.
+    await renew(client, held["id"], 5000)
+    assert shown(client, IDS.matrix) == RED
+
+
+async def test_a_flash_is_over_when_its_only_light_stops(client: Client) -> None:
+    held = await flash(client, hold_ms=5000, virtual_ids=[IDS.bird])
+    clear = {"virtual_ids": [IDS.bird]}
+    assert (await client.post(f"{V}/clear-effects", json=clear)).status == 204
+    resp = await client.patch(f"{PATH}/{held['id']}", json={"hold_ms": 5000})
+    await expect_problem(resp, 404, "not-found")
+
+
+async def test_a_forced_colour_goes_below_a_flash(client: Client) -> None:
+    held = await flash(client, color="red", hold_ms=5000, brightness=0.5)
+    resp = await client.post(f"{BIRD}/force-color", json={"color": "blue"})
+    assert resp.status == 204, await resp.text()
+    assert shown(client) == [127.5, 0.0, 0.0]
+    assert (await client.delete(f"{PATH}/{held['id']}")).status == 204
+
+
+async def test_ending_all_flashes_misses_none_that_a_frame_drops_meanwhile(
+    client: Client,
+) -> None:
+    bird = core_of(client).virtuals.get_or_raise(VirtualIdStr(IDS.bird))
+
+    class DroppedAtOnce(oneshot.Flash):
+        """As when the drawing thread sees at once that it has ended."""
+
+        @property
+        @override
+        def active(self) -> bool:
+            return self._active
+
+        @active.setter
+        @override
+        def active(self, active: bool) -> None:
+            self._active = active
+            bird.oneshots.remove(self)
+
+    running = [DroppedAtOnce([255, 0, 0], 0, 5000, 0, 1) for _ in range(4)]
+    for each in running:
+        assert bird.add_oneshot(each)
+    assert (await client.delete(PATH)).status == 204
+    assert not any(each.active for each in running)
+
+
+def test_a_frame_has_one_moment_of_a_flash() -> None:
+    """The event loop may change how much it covers while a frame is drawn."""
+
+    class Changing(oneshot.Flash):
+        read = 0
+
+        @property
+        @override
+        def _weight(self) -> float:
+            self.read += 1
+            return self.read % 2
+
+        @_weight.setter
+        @override
+        def _weight(self, weight: float) -> None: ...
+
+    pixels = np.full((1, 3), 255.0)
+    Changing([255, 0, 0], 0, 5000, 0, 1).apply(pixels, 0, 0)
+    assert pixels[0].tolist() == RED
 
 
 async def test_flashes_work_in_safe_mode(client: Client) -> None:
