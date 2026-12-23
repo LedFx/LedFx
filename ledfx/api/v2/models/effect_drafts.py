@@ -3,17 +3,26 @@
 from collections.abc import Set as AbstractSet
 from typing import Annotated, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator
 
 from ledfx.api.v2.core.message import WHICH_SENTENCE, MessageKey, message_key
 from ledfx.api.v2.models.effect_definitions import DescriptionDocument, MissingPictures
 from ledfx.api.v2.models.ids import SavedEffectIdParam, VirtualIdParam
 from ledfx.api.v2.models.names import Name
+from ledfx.api.v2.models.plugins import MAX_PIXEL, MAX_ROWS
 from ledfx.drafts import Draft, DraftSound, LightLost, loc_of_node
+from ledfx.effect_builder.effect import Failure
 from ledfx.effect_builder.pace import Pace
 from ledfx.effect_builder.program import picture_srcs
+from ledfx.effect_builder.screen import Shape
+from ledfx.messages import BadValue, Message
 
 _CLOSED = ConfigDict(extra="forbid", frozen=True)
+
+_OWN_SHAPE = (
+    "What to draw it on while it is on no light, for subscribe_draft_preview. A light "
+    "has its own. Without one it keeps that of the light it was on last"
+)
 
 # A browser wakes a tab in the background about once a minute.
 Lease = Annotated[float, Field(ge=5, le=300)]
@@ -26,7 +35,7 @@ _SLOWED: dict[Pace, Literal["half_size", "half_rate"] | None] = {
 
 
 class DraftProblem(BaseModel):
-    """Why a definition that passed the check can't be drawn."""
+    """Why a definition that passed the check can't be drawn, or not in its shape."""
 
     model_config = _CLOSED
 
@@ -36,6 +45,35 @@ class DraftProblem(BaseModel):
     )
     msg: str
     message: MessageKey | None = Field(description=WHICH_SENTENCE.format("msg"))
+
+
+class EffectDraftShape(BaseModel):
+    """What a draft is drawn on."""
+
+    model_config = _CLOSED
+
+    pixel_count: int = Field(
+        ge=1,
+        le=MAX_PIXEL,
+        description="Those after the last full row aren't drawn",
+    )
+    rows: int = Field(ge=1, le=MAX_ROWS, description="1 for a strip")
+
+    @field_validator("rows")
+    @classmethod
+    def _no_more_rows_than_pixels(cls, rows: int, info: ValidationInfo) -> int:
+        if rows > info.data.get("pixel_count", MAX_PIXEL):
+            raise BadValue(
+                Message("more_rows_than_pixels", "There can't be more rows than pixels")
+            )
+        return rows
+
+    @classmethod
+    def of(cls, shape: Shape) -> Self:
+        return cls(pixel_count=shape.pixel_count, rows=shape.rows)
+
+    def as_shape(self) -> Shape:
+        return Shape(self.pixel_count, self.rows)
 
 
 class EffectDraft(BaseModel):
@@ -62,6 +100,11 @@ class EffectDraft(BaseModel):
     light_lost: LightLost | None = Field(
         description="Why it no longer shows on its light, unless a request took it off"
     )
+    shape: EffectDraftShape | None = Field(
+        description="What it is drawn on now, as it hangs on the wall: that of its "
+        "light. After that it keeps this shape, unless a request gave it another. "
+        "Null when it has had neither, so it isn't drawn"
+    )
     duration_s: float = Field(
         description="It ends this many seconds after the last PUT that was accepted"
     )
@@ -75,7 +118,6 @@ class EffectDraft(BaseModel):
         """missing has the pictures that LedFx doesn't have, of this draft or of
         more."""
         status = draft.effect.status
-        failure = status.failure
         return cls(
             id=draft.id,
             name=draft.name,
@@ -83,21 +125,26 @@ class EffectDraft(BaseModel):
             definition=dict(draft.description.document),
             revision=draft.revision,
             running_revision=status.revision,
-            problem=DraftProblem(
-                node=failure.node_id,
-                loc=["body", *loc_of_node(draft.description, failure.node_id)],
-                msg=str(failure.error),
-                message=message_key(failure.error),
-            )
-            if failure is not None
-            else None,
+            problem=_problem_of(draft, status.failure),
             missing_pictures=sorted(picture_srcs(draft.description) & missing),
             slowed=_SLOWED[status.pace],
             virtual_id=draft.virtual_id,
             light_lost=draft.light_lost,
+            shape=EffectDraftShape.of(draft.shape) if draft.shape else None,
             duration_s=draft.duration_s,
             sound=draft.effect.sound,
         )
+
+
+def _problem_of(draft: Draft, failure: Failure | None) -> DraftProblem | None:
+    if failure is not None:
+        node, told = failure.node_id, failure.error
+        loc = ["body", *loc_of_node(draft.description, node)]
+    elif draft.virtual_id is None and draft.screen_problem is not None:
+        node, told, loc = None, draft.screen_problem, ["body", "shape"]
+    else:
+        return None
+    return DraftProblem(node=node, loc=loc, msg=str(told), message=message_key(told))
 
 
 class EffectDraftCreate(BaseModel):
@@ -120,6 +167,7 @@ class EffectDraftCreate(BaseModel):
         default=DraftSound.LIVE,
         description="test: a made-up beat, for when no music plays",
     )
+    shape: EffectDraftShape | None = Field(default=None, description=_OWN_SHAPE)
 
 
 class EffectDraftChange(BaseModel):
@@ -131,6 +179,7 @@ class EffectDraftChange(BaseModel):
     name: Name | None = None
     duration_s: Lease | None = None
     sound: DraftSound | None = None
+    shape: EffectDraftShape | None = Field(default=None, description=_OWN_SHAPE)
 
 
 class EffectDraftOutput(BaseModel):

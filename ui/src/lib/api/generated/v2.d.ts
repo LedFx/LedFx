@@ -781,7 +781,8 @@ export interface paths {
          * Start an effect, on a light if one is given.
          * @description The light shows the draft in place of its own effect, which goes on when the
          *     draft leaves. For everybody else the light stays as it is, and nothing of a draft
-         *     is ever stored. The draft leaves the light when somebody operates that, or when
+         *     is ever stored. Without a light, only subscribe_draft_preview shows it, in the
+         *     shape that is given. The draft leaves the light when somebody operates that, or when
          *     another light needs its pixels: light_lost says why. A light that is switched off
          *     stays dark (light_lost is "off"); one that has no effect shows the draft. What
          *     LedFx starts by itself meanwhile, such as the next scene of a playlist, shows
@@ -813,8 +814,9 @@ export interface paths {
         /**
          * Change a draft, or only renew it (an empty object).
          * @description The light shows a new definition from its next frame on, and what moves goes on
-         *     moving. One that is refused (422) changes nothing. Of two that are sent at once
-         *     the later one counts, for each field that both have.
+         *     moving. A definition that can't be drawn, or a shape that takes too long, is refused
+         *     (422), and nothing changes. Of two requests that are sent at once the later one
+         *     counts, for each field that both have.
          */
         put: operations["change_effect_draft"];
         post?: never;
@@ -8556,7 +8558,7 @@ export interface components {
         };
         /**
          * DraftProblem
-         * @description Why a definition that passed the check can't be drawn.
+         * @description Why a definition that passed the check can't be drawn, or not in its shape.
          */
         DraftProblem: {
             /**
@@ -14993,6 +14995,8 @@ export interface components {
              * @description Lower than revision when the last definition can't be drawn: then the one before is shown again
              */
             running_revision: number;
+            /** @description What it is drawn on now, as it hangs on the wall: that of its light. After that it keeps this shape, unless a request gave it another. Null when it has had neither, so it isn't drawn */
+            shape: components["schemas"]["EffectDraftShape"] | null;
             /**
              * Slowed
              * @description How it is drawn to stay within the time that its light has for a frame: at half the width and height, and then only every second frame too
@@ -15017,6 +15021,8 @@ export interface components {
             duration_s?: number | null;
             /** Name */
             name?: string | null;
+            /** @description What to draw it on while it is on no light, for subscribe_draft_preview. A light has its own. Without one it keeps that of the light it was on last */
+            shape?: components["schemas"]["EffectDraftShape"] | null;
             sound?: components["schemas"]["DraftSound"] | null;
         };
         /**
@@ -15035,6 +15041,8 @@ export interface components {
             effect_id?: string | null;
             /** Name */
             name?: string | null;
+            /** @description What to draw it on while it is on no light, for subscribe_draft_preview. A light has its own. Without one it keeps that of the light it was on last */
+            shape?: components["schemas"]["EffectDraftShape"] | null;
             /** @description test: a made-up beat, for when no music plays */
             sound?: components["schemas"]["DraftSound"];
             /**
@@ -15069,6 +15077,22 @@ export interface components {
              * @description A new effect needs one. A saved one keeps its own without it
              */
             name?: string | null;
+        };
+        /**
+         * EffectDraftShape
+         * @description What a draft is drawn on.
+         */
+        EffectDraftShape: {
+            /**
+             * Pixel count
+             * @description Those after the last full row aren't drawn
+             */
+            pixel_count: number;
+            /**
+             * Rows
+             * @description 1 for a strip
+             */
+            rows: number;
         };
         /** EffectNodeParams_bars */
         "EffectNodeParams_bars-Input": {

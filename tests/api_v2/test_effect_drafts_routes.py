@@ -44,6 +44,7 @@ class DraftJson(TypedDict):
     slowed: str | None
     virtual_id: str | None
     light_lost: str | None
+    shape: dict[str, int] | None
     duration_s: float
     sound: str
 
@@ -97,6 +98,7 @@ async def test_a_draft_from_its_first_definition_to_its_end(
         "slowed": None,
         "virtual_id": IDS.bird,
         "light_lost": None,
+        "shape": {"pixel_count": 50, "rows": 1},
         "duration_s": 180,
         "sound": "live",
     }
@@ -294,3 +296,61 @@ async def test_a_draft_that_hears_a_made_up_sound(v2_client: Client) -> None:
     resp = await v2_client.put(where, json={"sound": "techno"})
     [error] = (await expect_problem(resp, 422, "validation"))["errors"]
     assert error["loc"] == ["body", "sound"]
+
+
+async def test_a_draft_without_a_light_has_a_shape(v2_client: Client) -> None:
+    shape = {"pixel_count": 256, "rows": 16}
+    draft = await _start(v2_client, virtual_id=None, shape=shape)
+    assert (draft["virtual_id"], draft["shape"]) == (None, shape)
+    where = f"{PATH}/{draft['id']}"
+    other = {"pixel_count": 30, "rows": 1}
+    changed = await (await v2_client.put(where, json={"shape": other})).json()
+    assert changed == {**draft, "shape": other}
+
+    resp = await v2_client.put(f"{where}/output", json={"virtual_id": IDS.bird})
+    assert (await resp.json())["shape"] == {"pixel_count": 50, "rows": 1}
+    resp = await v2_client.put(f"{where}/output", json={"virtual_id": None})
+    assert (await resp.json())["shape"] == other
+
+
+async def test_a_draft_that_never_had_a_light_has_no_shape(v2_client: Client) -> None:
+    assert (await _start(v2_client, virtual_id=None))["shape"] is None
+
+
+@pytest.mark.parametrize(
+    ("shape", "field"),
+    [
+        ({"pixel_count": 0, "rows": 1}, "pixel_count"),
+        ({"pixel_count": 1_000_001, "rows": 1}, "pixel_count"),
+        ({"pixel_count": 10, "rows": 0}, "rows"),
+        ({"pixel_count": 10_000, "rows": 4097}, "rows"),
+        ({"pixel_count": 10, "rows": 11}, "rows"),
+    ],
+)
+async def test_a_shape_has_the_bounds_of_a_light(
+    v2_client: Client, shape: dict[str, int], field: str
+) -> None:
+    body: Json = {"definition": _solid(), "shape": shape}
+    problem = await expect_problem(
+        await v2_client.post(PATH, json=body), 422, "validation"
+    )
+    assert [error["loc"] for error in problem["errors"]] == [["body", "shape", field]]
+
+
+async def test_a_shape_that_takes_too_long_later_is_told(
+    v2_client: Client, v2_ledfx: MagicMock
+) -> None:
+    draft = await _start(
+        v2_client, virtual_id=None, shape={"pixel_count": 9, "rows": 3}
+    )
+    known = v2_ledfx.drafts.get_or_raise(draft["id"])
+    v2_ledfx.drafts._stop_on_screen(known.id, known.effect)
+    assert await _get(v2_client, draft) == {
+        **draft,
+        "problem": {
+            "node": None,
+            "loc": ["body", "shape"],
+            "msg": "This effect takes too long to draw at this size",
+            "message": {"key": "effect_too_slow_at_size", "params": {}},
+        },
+    }

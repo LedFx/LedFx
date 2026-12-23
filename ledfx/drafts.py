@@ -8,6 +8,7 @@ own effect (VirtualManager.show_draft), so there is nothing to bring back.
 
 import asyncio
 import logging
+import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
@@ -16,9 +17,11 @@ from functools import partial
 from typing import TYPE_CHECKING
 from weakref import WeakKeyDictionary
 
+import numpy as np
 from typing_extensions import override
 
 from ledfx.configuration.fields import VirtualIdStr
+from ledfx.drawing import Drawn
 from ledfx.effect_builder.description import (
     Description,
     has_palette_id,
@@ -27,11 +30,13 @@ from ledfx.effect_builder.description import (
 from ledfx.effect_builder.effect import (
     SILENCE,
     BuiltEffect,
+    Canvas,
     Failure,
     budget_of,
     grid_of,
 )
 from ledfx.effect_builder.follow import Signals
+from ledfx.effect_builder.frame import Floats
 from ledfx.effect_builder.made_up_sound import made_up_sound
 from ledfx.effect_builder.pace import Pace
 from ledfx.effect_builder.pictures import Pictures, without_missing
@@ -41,24 +46,36 @@ from ledfx.effect_builder.program import (
     palette_ids,
     picture_srcs,
 )
+from ledfx.effect_builder.screen import LOWEST_FPS, SCREEN_FPS, Screen, Shape, shape_of
 from ledfx.effect_builder.version import TooHeavy, Version, try_out, version_of
 from ledfx.effects import Effect
 from ledfx.errors import Conflict, Invalid, LedFxError, NotFound, ensure_writable
 from ledfx.events import Resource, ResourceChangedEvent
 from ledfx.ids import IdKind, new_id
 from ledfx.loop_thread import assert_loop_thread, call_on_loop
-from ledfx.messages import Message
+from ledfx.messages import Message, Told
 from ledfx.names import NAME_IN_BODY, ensure_named
+from ledfx.preview import PreviewKind
 from ledfx.saved_effects import SavedChange
 
 if TYPE_CHECKING:
     from ledfx.core import LedFxCore
     from ledfx.events import ResourceChange
-    from ledfx.virtuals import Virtual
 
 _LOGGER = logging.getLogger(__name__)
 
 MAX_DRAFTS = 8
+# How long the loop waits for a frame that is being drawn on the screen. A usual one
+# takes a tenth of that.
+LONGEST_WAIT_S = 0.05
+# So many frames in a row on the screen that each keep the processor busy this long are
+# too slow by themselves. One alone says nothing: when the system hands out memory, that
+# counts as work of the frame.
+TOO_LONG_S = 0.1
+TOO_LONG_FRAMES = 3
+_TOO_SLOW_AT_SIZE = Message(
+    "effect_too_slow_at_size", "This effect takes too long to draw at this size"
+)
 
 
 class LightLost(StrEnum):
@@ -89,6 +106,8 @@ class _Status:
     pace: Pace
     is_dark: bool
     too_slow: bool
+    # Of what it is drawn on, or was last. None: it was never on anything.
+    shape: Shape | None
 
 
 @Effect.no_registration
@@ -100,12 +119,15 @@ class DraftEffect(BuiltEffect):
     def __init__(
         self,
         ledfx: "LedFxCore",
+        draft_id: str,
         version: Version,
         on_change: Callable[[], object],
     ) -> None:
+        self._draft_id = draft_id
         self._revisions = WeakKeyDictionary({version: 1})
         self._on_change = on_change  # on the drawing thread
         self.sound = DraftSound.LIVE  # set on the loop, and read for each frame
+        self._shape: Shape | None = None
         super().__init__(ledfx, {}, version)
         self._status = self._present_status()
 
@@ -123,6 +145,7 @@ class DraftEffect(BuiltEffect):
             self.pace,
             self.is_dark,
             self.too_slow,
+            self._shape,
         )
 
     def show_revision(self, revision: int, version: Version, pace: Pace | None) -> None:
@@ -131,10 +154,22 @@ class DraftEffect(BuiltEffect):
             self.go_over_to(version, pace)
             self._status = self._present_status()
 
+    def anew(self, revision: int, version: Version) -> "DraftEffect":
+        """Another one for the same draft, from the beginning. It takes nothing that
+        needs the lock."""
+        other = DraftEffect(self._ledfx, self._draft_id, version, self._on_change)
+        other.show_revision(revision, version, self.pace)
+        other.take_pictures(self.pictures)
+        other.sound = self.sound
+        other._shape = self._shape
+        other._status = other._present_status()
+        return other
+
     @override
-    def activate(self, channel: "Virtual") -> None:
+    def activate(self, channel: Canvas) -> None:
         super().activate(channel)
         with self.lock:
+            self._shape = shape_of(channel)
             self._status = self._present_status()
 
     @override
@@ -152,10 +187,21 @@ class DraftEffect(BuiltEffect):
     @override
     def render(self) -> None:
         super().render()
+        if self._virtual is not None:
+            self._shape = shape_of(self._virtual)
         status = self._present_status()
         if status != self._status:
             self._status = status
             self._on_change()
+
+    @override
+    def _put(self, frame: Floats, quarter_turns: int) -> None:
+        """Previews get its own colours, before a light turns or dims them."""
+        super()._put(frame, quarter_turns)
+        sampler = self._ledfx.preview_sampler
+        if sampler.wants_draft(self._draft_id):
+            colors = np.clip(frame.reshape(-1, 3) * 255, 0, 255)
+            sampler.submit(PreviewKind.DRAFT, self._draft_id, colors, len(frame))
 
 
 @dataclass(eq=False)
@@ -172,6 +218,12 @@ class Draft:
     revision: int = 1
     virtual_id: VirtualIdStr | None = None
     light_lost: LightLost | None = None
+    # The shape that a request gave it, for when it is on no light.
+    own_shape: Shape | None = None
+    # Its frames while it is on a screen.
+    frames: Drawn | None = None
+    # Why it isn't drawn on a screen. The next change that is accepted tries again.
+    screen_problem: Told | None = None
     end_timer: asyncio.TimerHandle | None = None
     # The number of the last request to change it, and for each thing about it, of the
     # request that set it: one whose definition took longer to check comes too late.
@@ -189,10 +241,29 @@ class Draft:
         return True
 
     @property
+    def shape(self) -> Shape | None:
+        """What it is drawn on, or would be if it could."""
+        drawn = self.effect.status.shape
+        is_drawn = self.virtual_id is not None or self.frames is not None
+        return drawn if is_drawn else self.own_shape or drawn
+
+    @property
     def is_drawn_as_it_is(self) -> bool:
         """Not if its last change failed, though the version before it may be drawn."""
         status = self.effect.status
         return not status.is_dark and status.revision == self.revision
+
+
+@dataclass(frozen=True)
+class _Trial:
+    """What a change is to show, which has just been tried out."""
+
+    description: Description
+    version: Version
+    # None when there was nothing to measure it on.
+    pace: Pace | None
+    # Its light takes it, but it can't be drawn in the shape for afterwards.
+    screen_problem: Told | None = None
 
 
 @dataclass(eq=False)
@@ -209,6 +280,8 @@ class Drafts:
         self._ledfx = ledfx
         self._drafts: dict[str, Draft] = {}
         self._being_checked: list[_Sent] = []
+        # Those that a draft left behind while they drew a long frame.
+        self._outlived: set[DraftEffect] = set()
 
     # ---- reading
 
@@ -242,11 +315,13 @@ class Drafts:
         name: str | None = None,
         effect_id: str | None = None,
         virtual_id: VirtualIdStr | None = None,
+        shape: Shape | None = None,
         sound: DraftSound = DraftSound.LIVE,
     ) -> Draft:
         """Make a draft that ends duration_s seconds after its last change, and show
         it on a light. Where that runs the saved effect effect_id, the draft goes on
-        from there.
+        from there. shape is for the time that it is on no light, and is tried out in
+        any case.
 
         Raises NotFound for an unknown light or effect, Conflict when the light can't
         show a draft or there are too many, and Invalid for a blank name and when the
@@ -265,15 +340,22 @@ class Drafts:
                 pace = await self._try_on_light(
                     virtual_id, version, pictures, _in_definition
                 )
+            if shape is not None:
+                refusal = _in_definition_on_screen if virtual_id is None else _in_shape
+                screen_pace = await self._try_on(
+                    Screen(shape), version, pictures, refusal
+                )
+                pace = pace if virtual_id is not None else screen_pace
         description = sent.description
         version = self._with_present_colors(version, description)
         self._ensure_room()  # others can have come meanwhile
         draft_id = new_id(IdKind.DRAFT, self._drafts)
         look = partial(call_on_loop, self._ledfx.loop, self._look_at, draft_id)
-        effect = DraftEffect(self._ledfx, version, look)
+        effect = DraftEffect(self._ledfx, draft_id, version, look)
         effect.show_revision(1, version, pace)
         effect.sound = sound
         draft = Draft(draft_id, name, effect_id, description, duration_s, effect)
+        draft.own_shape = shape
         if virtual_id is not None:
             running = self._ledfx.virtuals.get_or_raise(virtual_id).active_effect
             if isinstance(running, BuiltEffect) and running.type == effect_id:
@@ -281,6 +363,7 @@ class Drafts:
         effect.take_pictures(pictures)
         if virtual_id is not None:
             self._show(draft, virtual_id)
+        self._show_on_screen(draft)
         self._drafts[draft_id] = draft
         self._renew(draft)
         self._changed(draft)
@@ -294,11 +377,13 @@ class Drafts:
         duration_s: float | None = None,
         name: str | None = None,
         sound: DraftSound | None = None,
+        shape: Shape | None = None,
     ) -> Draft:
         """Change what a draft draws, from the next frame on, and renew it. Its time
         goes on, and so does every node that is still there. A definition that can't be
-        drawn is refused: that changes nothing, so it doesn't renew the draft. Of two
-        that come together the later one counts, for each thing that both change.
+        drawn is refused, and so is a shape that takes too long: that changes nothing,
+        so it doesn't renew the draft. Of two that come together the later one counts,
+        for each thing that both change.
 
         Raises NotFound, and Invalid as create does."""
         assert_loop_thread(self._ledfx.loop)
@@ -307,23 +392,29 @@ class Drafts:
             ensure_named("effect", name, loc=NAME_IN_BODY)
         draft.changes_sent += 1
         number = draft.changes_sent
+        trial = await self._try_change(draft, description, shape)
         has_changed = False
-        if description is not None:
-            with self._checking(description) as sent:
-                pictures = await self._ledfx.pictures.load(picture_srcs(description))
-                draft = self.get_or_raise(draft_id)
-                draft.effect.take_pictures(pictures)
-                version = version_of(sent.description, self._ledfx.palette)
-                pace = await self._try_where_it_is(draft, version, description)
-            draft = self.get_or_raise(draft_id)
-            if draft.takes("definition", number):
+        with self._between_frames(draft):
+            if (
+                description is not None
+                and trial is not None
+                and draft.takes("definition", number)
+            ):
                 has_changed = True
                 draft.revision += 1
-                draft.description = sent.description
-                version = self._with_present_colors(version, sent.description)
-                draft.effect.show_revision(draft.revision, version, pace)
-                if draft.virtual_id is not None:
-                    self._ledfx.virtuals.ask_for_light()
+                draft.description = trial.description
+                draft.screen_problem = trial.screen_problem
+                self._draw(draft, trial)
+            if shape is not None and draft.takes("shape", number):
+                has_changed |= draft.virtual_id is None and shape != draft.shape
+                draft.own_shape = shape
+                if trial is not None:
+                    draft.screen_problem = None
+                    if draft.virtual_id is None:
+                        self._leave_screen(draft)
+                        self._draw_if_it_failed(draft, trial)
+            if trial is not None:
+                self._show_on_screen(draft)
         if duration_s is not None and draft.takes("duration", number):
             has_changed |= duration_s != draft.duration_s
             draft.duration_s = duration_s
@@ -348,7 +439,7 @@ class Drafts:
         draft = self.get_or_raise(draft_id)
         draft.moves_sent += 1
         number = draft.moves_sent
-        tried: tuple[Version, Pace] | None = None
+        trial: _Trial | None = None
         found: Pictures = {}
         if virtual_id is not None and virtual_id != draft.virtual_id:
             # One that was missing can have been uploaded since. One that is shown and
@@ -362,7 +453,7 @@ class Drafts:
             pace = await self._try_on_light(
                 virtual_id, version, pictures, _on_this_light
             )
-            tried = version, pace
+            trial = _Trial(version.description, version, pace)
             draft = self.get_or_raise(draft_id)
             if number >= draft.moves_done:
                 self._ledfx.virtuals.can_show_draft(virtual_id)
@@ -375,18 +466,12 @@ class Drafts:
         self._leave_light(draft)
         draft.light_lost = None
         if virtual_id is not None:
-            if (
-                tried is not None
-                and tried[0].description is draft.description
-                and not draft.is_drawn_as_it_is
-            ):
-                # It failed where it was, but has just passed the trial, so it is
-                # shown at once.
-                version, pace = tried
-                version = self._with_present_colors(version, draft.description)
-                draft.effect.show_revision(draft.revision, version, pace)
+            self._leave_screen(draft)
+            if trial is not None:
+                self._draw_if_it_failed(draft, trial)
             draft.effect.take_pictures(found)
             self._show(draft, virtual_id)
+        self._show_on_screen(draft)
         self._changed(draft)
         return draft
 
@@ -435,6 +520,9 @@ class Drafts:
                 self._ledfx.virtuals.set_effect(
                     draft.virtual_id, change.entry.id, None, goes_on_from=draft.effect
                 )
+            except Exception:
+                self._show_on_screen(draft)  # if it has lost its light by then
+                raise
             finally:
                 self._drafts[draft.id] = draft
         self._forget(draft)
@@ -447,7 +535,8 @@ class Drafts:
             if palette_id in palette_ids(draft.description):
                 version = version_of(draft.description, self._ledfx.palette)
                 before = draft.effect.status
-                draft.effect.show_revision(draft.revision, version, None)
+                with self._between_frames(draft):
+                    draft.effect.show_revision(draft.revision, version, None)
                 if draft.effect.status != before:  # it had failed
                     self._changed(draft)
 
@@ -486,6 +575,117 @@ class Drafts:
         present = version_of(description, self._ledfx.palette)
         return version if version.has_colors_of(present) else present
 
+    def _draw(self, draft: Draft, trial: _Trial) -> None:
+        """Draw what was tried out, as the draft's last revision."""
+        version = self._with_present_colors(trial.version, trial.description)
+        draft.effect.show_revision(draft.revision, version, trial.pace)
+        if draft.virtual_id is not None:
+            self._ledfx.virtuals.ask_for_light()
+
+    def _draw_if_it_failed(self, draft: Draft, trial: _Trial) -> None:
+        """What failed where it was, but has just passed the trial for somewhere else,
+        is shown there at once."""
+        if trial.description is draft.description and not draft.is_drawn_as_it_is:
+            self._draw(draft, trial)
+
+    # ---- its screen
+
+    def draw_for_previews(self, draft_id: str) -> None:
+        """Somebody watches a draft from now on. Raises NotFound."""
+        assert_loop_thread(self._ledfx.loop)
+        draft = self.get_or_raise(draft_id)
+        if draft.frames is not None:
+            self._ledfx.drawing.add(draft.frames)
+
+    def _show_on_screen(self, draft: Draft) -> None:
+        """Draw it for who watches while it is on no light, in the shape that it was
+        given, else in that of its last light. Without either it isn't drawn, nor when
+        it is known to take too long."""
+        shape = draft.own_shape or draft.effect.status.shape
+        if (
+            shape is None
+            or draft.virtual_id is not None
+            or draft.frames is not None
+            or draft.screen_problem is not None
+        ):
+            return
+        screen = Screen(shape)
+        draft.effect.activate(screen)
+        frame = partial(self._draw_on_screen, draft.id, draft.effect, screen)
+        draft.frames = Drawn(f"Draft {draft.id}", frame)
+        self._ledfx.drawing.add(draft.frames)
+
+    def _leave_screen(self, draft: Draft) -> None:
+        if draft.frames is None:
+            return
+        if self._ledfx.drawing.remove(draft.frames, LONGEST_WAIT_S):
+            draft.effect._deactivate()
+        else:
+            self._start_afresh(draft)
+        draft.frames = None
+
+    @contextmanager
+    def _between_frames(self, draft: Draft) -> Iterator[None]:
+        """While this runs, no frame of draft is drawn on the screen. A frame holds the
+        lock of the effect, and the loop would wait for it with each change."""
+        if draft.frames is not None:
+            is_free = self._ledfx.drawing.remove(draft.frames, LONGEST_WAIT_S)
+            if not is_free:
+                self._start_afresh(draft)
+                draft.frames = None
+                self._show_on_screen(draft)
+        try:
+            yield
+        finally:
+            if draft.frames is not None:
+                self._ledfx.drawing.add(draft.frames)
+
+    def _start_afresh(self, draft: Draft) -> None:
+        """Give draft an effect of its own again, as nobody knows when the one that
+        draws a long frame is free. That one is let go when its frame has ended."""
+        old = draft.effect
+        self._outlived.add(old)
+        version = version_of(draft.description, self._ledfx.palette)
+        draft.effect = old.anew(draft.revision, version)
+
+    def _long_frame_ended(self, effect: DraftEffect) -> None:
+        if effect in self._outlived:
+            self._outlived.remove(effect)
+            effect._deactivate()
+
+    def _stop_on_screen(self, draft_id: str, effect: DraftEffect) -> None:
+        """It takes too long there. Its state says so."""
+        draft = self._drafts.get(draft_id)
+        if draft is None or draft.effect is not effect or draft.frames is None:
+            return
+        self._leave_screen(draft)
+        draft.screen_problem = _TOO_SLOW_AT_SIZE
+        self._changed(draft)
+
+    def _draw_on_screen(
+        self, draft_id: str, effect: DraftEffect, screen: Screen
+    ) -> float | None:
+        """Drawn.draw, on the drawing thread: as often as a preview wants it, and no
+        more once nobody watches."""
+        fps = self._ledfx.preview_sampler.fps_wanted(PreviewKind.DRAFT, draft_id)
+        if fps is None:
+            return None
+        # The effect has the more time for a frame, the fewer are drawn.
+        screen.refresh_rate = min(max(fps, LOWEST_FPS), SCREEN_FPS)
+        began, worked_before = time.perf_counter(), time.thread_time()
+        effect._render()
+        took = time.perf_counter() - began
+        loop = self._ledfx.loop
+        if took >= LONGEST_WAIT_S / 2:  # somebody may have given up on it
+            call_on_loop(loop, self._long_frame_ended, effect)
+        if not effect.left_out_a_frame:
+            is_long = time.thread_time() - worked_before >= TOO_LONG_S
+            screen.long_frames = screen.long_frames + 1 if is_long else 0
+        if screen.long_frames >= TOO_LONG_FRAMES or effect.too_slow:
+            call_on_loop(loop, self._stop_on_screen, draft_id, effect)
+            return None
+        return max(0.001, 1 / screen.refresh_rate - took)
+
     # ---- its light
 
     def _show(self, draft: Draft, virtual_id: VirtualIdStr) -> None:
@@ -494,6 +694,8 @@ class Drafts:
         if self._ledfx.virtuals.is_switched_off(virtual_id):
             draft.light_lost = LightLost.OFF
             return
+        if draft.own_shape is None:
+            draft.screen_problem = None  # it will have the shape of this light
         on_lost = partial(self._light_lost, draft)
         self._ledfx.virtuals.show_draft(virtual_id, draft.effect, on_lost)
         draft.virtual_id = virtual_id
@@ -509,6 +711,7 @@ class Drafts:
         draft.virtual_id = None
         draft.light_lost = reason
         if draft.id in self._drafts:
+            self._show_on_screen(draft)
             self._changed(draft)
 
     def _leave_light(self, draft: Draft) -> None:
@@ -530,23 +733,68 @@ class Drafts:
             draft.light_lost = (
                 LightLost.FAILED if status.is_dark else LightLost.TOO_SLOW
             )
+            self._show_on_screen(draft)
         self._changed(draft)
 
     # ---- trying out
 
-    async def _try_where_it_is(
-        self, draft: Draft, version: Version, description: Description
-    ) -> Pace | None:
-        """Try version out where the draft is now. On no light, nothing can be
-        measured."""
-        if draft.virtual_id is None:
+    async def _try_change(
+        self, draft: Draft, new: Description | None, shape: Shape | None
+    ) -> _Trial | None:
+        """Try out a new definition where the draft is, and in the shape that it has
+        for the time without a light, so that nothing is drawn there unmeasured. A
+        shape that was sent is tried in any case.
+
+        None when there is neither. Raises NotFound when the draft ends meanwhile."""
+        on_light = draft.virtual_id is not None
+        is_shown_so = draft.frames is not None and shape in (None, draft.shape)
+        if new is None and (shape is None or is_shown_so):
+            return None
+        on_screen = shape or (draft.own_shape if on_light else draft.shape)
+        pace: Pace | None = None
+        screen_problem: Told | None = None
+        with self._checking(new or draft.description) as sent:
+            pictures = await self._ledfx.pictures.load(picture_srcs(sent.description))
+            self.get_or_raise(draft.id)
+            if new is None:
+                sent.description = draft.description  # it can have changed meanwhile
+                pictures = without_missing(pictures)
+            with self._between_frames(draft):
+                draft.effect.take_pictures(pictures)
+            pictures = draft.effect.pictures
+            version = version_of(sent.description, self._ledfx.palette)
+            if new is not None and (on_light or is_shown_so):
+                pace = await self._try_where_it_is(draft, version)
+            if on_screen is not None and not is_shown_so:
+                is_to_blame = new is not None and not on_light
+                refusal = _in_definition_on_screen if is_to_blame else _in_shape
+                try:
+                    screen_pace = await self._try_on(
+                        Screen(on_screen), version, pictures, refusal
+                    )
+                except LedFxError as refused:
+                    if shape is not None or not on_light:
+                        raise
+                    screen_problem = refused.told
+                else:
+                    pace = pace if on_light else screen_pace
+        self.get_or_raise(draft.id)
+        return _Trial(sent.description, version, pace, screen_problem)
+
+    async def _try_where_it_is(self, draft: Draft, version: Version) -> Pace | None:
+        """Try version out where the draft is now. Without a light or a shape, nothing
+        can be measured."""
+        if draft.virtual_id is None and draft.frames is None:
             return None
         try:
             return await self._ledfx.loop.run_in_executor(
                 None, draft.effect.try_out, version
             )
         except (NodeFailed, TooHeavy) as error:
-            raise _in_definition(description, error) from error
+            refusal = (
+                _in_definition if draft.frames is None else _in_definition_on_screen
+            )
+            raise refusal(version.description, error) from error
         except RuntimeError:  # it has lost its light meanwhile
             return None
 
@@ -558,14 +806,23 @@ class Drafts:
         refusal: "Callable[[Description, NodeFailed | TooHeavy], LedFxError]",
     ) -> Pace:
         """Try version out for a light that doesn't show it yet."""
-        virtual = self._ledfx.virtuals.can_show_draft(virtual_id)
+        light = self._ledfx.virtuals.can_show_draft(virtual_id)
+        return await self._try_on(light, version, pictures, refusal)
+
+    async def _try_on(
+        self,
+        canvas: Canvas,
+        version: Version,
+        pictures: Pictures,
+        refusal: "Callable[[Description, NodeFailed | TooHeavy], LedFxError]",
+    ) -> Pace:
         try:
             return await self._ledfx.loop.run_in_executor(
                 None,
                 try_out,
                 version,
-                grid_of(virtual),
-                budget_of(virtual),
+                grid_of(canvas),
+                budget_of(canvas),
                 Memory(pictures=pictures),
                 SILENCE,
             )
@@ -601,6 +858,8 @@ class Drafts:
         if draft.end_timer is not None:
             draft.end_timer.cancel()
         del self._drafts[draft.id]
+        self._leave_screen(draft)
+        self._ledfx.preview_sampler.forget(PreviewKind.DRAFT, draft.id)
         self._changed(draft, "removed")
 
     def _changed(self, draft: Draft, change: "ResourceChange" = "changed") -> None:
@@ -628,12 +887,29 @@ def _reason(error: NodeFailed | TooHeavy) -> Message:
     )
 
 
+def _reason_on_screen(error: NodeFailed | TooHeavy) -> Message:
+    return _TOO_SLOW_AT_SIZE if isinstance(error, TooHeavy) else _reason(error)
+
+
 def _in_definition(
     description: Description, error: NodeFailed | TooHeavy
 ) -> LedFxError:
     """The refusal of a definition that was sent, at the node that is to blame."""
     node_id = error.node_id if isinstance(error, NodeFailed) else error.dearest_node
     return Invalid(_reason(error), loc=("body", *loc_of_node(description, node_id)))
+
+
+def _in_definition_on_screen(
+    description: Description, error: NodeFailed | TooHeavy
+) -> LedFxError:
+    """The same without a light."""
+    refused = _in_definition(description, error)
+    return Invalid(_reason_on_screen(error), loc=refused.loc)
+
+
+def _in_shape(_description: Description, error: NodeFailed | TooHeavy) -> LedFxError:
+    """The refusal of a shape, for a definition that is fine elsewhere."""
+    return Invalid(_reason_on_screen(error), loc=("body", "shape"))
 
 
 def _on_this_light(

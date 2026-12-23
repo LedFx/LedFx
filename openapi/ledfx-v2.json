@@ -8330,7 +8330,7 @@
         "type": "object"
       },
       "DraftProblem": {
-        "description": "Why a definition that passed the check can't be drawn.",
+        "description": "Why a definition that passed the check can't be drawn, or not in its shape.",
         "properties": {
           "loc": {
             "description": "Where that is, as an error of a refused definition has it",
@@ -17592,6 +17592,17 @@
             "title": "Running revision",
             "type": "integer"
           },
+          "shape": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EffectDraftShape"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What it is drawn on now, as it hangs on the wall: that of its light. After that it keeps this shape, unless a request gave it another. Null when it has had neither, so it isn't drawn"
+          },
           "slowed": {
             "anyOf": [
               {
@@ -17637,6 +17648,7 @@
           "slowed",
           "virtual_id",
           "light_lost",
+          "shape",
           "duration_s",
           "sound"
         ],
@@ -17683,6 +17695,18 @@
               }
             ],
             "title": "Name"
+          },
+          "shape": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EffectDraftShape",
+                "unevaluatedProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What to draw it on while it is on no light, for subscribe_draft_preview. A light has its own. Without one it keeps that of the light it was on last"
           },
           "sound": {
             "anyOf": [
@@ -17737,6 +17761,18 @@
               }
             ],
             "title": "Name"
+          },
+          "shape": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EffectDraftShape",
+                "unevaluatedProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What to draw it on while it is on no light, for subscribe_draft_preview. A light has its own. Without one it keeps that of the light it was on last"
           },
           "sound": {
             "$ref": "#/components/schemas/DraftSound",
@@ -17821,6 +17857,31 @@
           }
         },
         "title": "EffectDraftSave",
+        "type": "object"
+      },
+      "EffectDraftShape": {
+        "description": "What a draft is drawn on.",
+        "properties": {
+          "pixel_count": {
+            "description": "Those after the last full row aren't drawn",
+            "maximum": 1000000,
+            "minimum": 1,
+            "title": "Pixel count",
+            "type": "integer"
+          },
+          "rows": {
+            "description": "1 for a strip",
+            "maximum": 4096,
+            "minimum": 1,
+            "title": "Rows",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "pixel_count",
+          "rows"
+        ],
+        "title": "EffectDraftShape",
         "type": "object"
       },
       "EffectNodeParams_bars-Input": {
@@ -43173,7 +43234,7 @@
         ]
       },
       "post": {
-        "description": "The light shows the draft in place of its own effect, which goes on when the\ndraft leaves. For everybody else the light stays as it is, and nothing of a draft\nis ever stored. The draft leaves the light when somebody operates that, or when\nanother light needs its pixels: light_lost says why. A light that is switched off\nstays dark (light_lost is \"off\"); one that has no effect shows the draft. What\nLedFx starts by itself meanwhile, such as the next scene of a playlist, shows\nafter the draft.\n\nA draft ends duration_s seconds after the last PUT that was accepted. There can\nbe 8.\n\n404 for an unknown light or saved effect. 409 for a light that is streamed to or\nhas no pixels. 422 as when saving a\ndefinition, and when the light can't draw it in time.",
+        "description": "The light shows the draft in place of its own effect, which goes on when the\ndraft leaves. For everybody else the light stays as it is, and nothing of a draft\nis ever stored. Without a light, only subscribe_draft_preview shows it, in the\nshape that is given. The draft leaves the light when somebody operates that, or when\nanother light needs its pixels: light_lost says why. A light that is switched off\nstays dark (light_lost is \"off\"); one that has no effect shows the draft. What\nLedFx starts by itself meanwhile, such as the next scene of a playlist, shows\nafter the draft.\n\nA draft ends duration_s seconds after the last PUT that was accepted. There can\nbe 8.\n\n404 for an unknown light or saved effect. 409 for a light that is streamed to or\nhas no pixels. 422 as when saving a\ndefinition, and when the light can't draw it in time.",
         "operationId": "create_effect_draft",
         "requestBody": {
           "content": {
@@ -43438,7 +43499,7 @@
         ]
       },
       "put": {
-        "description": "The light shows a new definition from its next frame on, and what moves goes on\nmoving. One that is refused (422) changes nothing. Of two that are sent at once\nthe later one counts, for each field that both have.",
+        "description": "The light shows a new definition from its next frame on, and what moves goes on\nmoving. A definition that can't be drawn, or a shape that takes too long, is refused\n(422), and nothing changes. Of two requests that are sent at once the later one\ncounts, for each field that both have.",
         "operationId": "change_effect_draft",
         "parameters": [
           {

@@ -10,6 +10,7 @@ export interface ClientMessages {
 	subscribe_changes: Schemas['SubscribeChanges'];
 	subscribe_device_preview: Schemas['SubscribeDevicePreview'];
 	subscribe_dmx: Schemas['SubscribeDmx'];
+	subscribe_draft_preview: Schemas['SubscribeDraftPreview'];
 	subscribe_log: Schemas['SubscribeLog'];
 	subscribe_signals: Schemas['SubscribeSignals'];
 	subscribe_spectrum: Schemas['SubscribeSpectrum'];
@@ -50,6 +51,7 @@ export const OPENS = {
 	subscribe_changes: ['changes'],
 	subscribe_device_preview: ['PreviewFrame'],
 	subscribe_dmx: ['dmx'],
+	subscribe_draft_preview: ['PreviewFrame'],
 	subscribe_log: ['log'],
 	subscribe_signals: ['sound_signals'],
 	subscribe_spectrum: ['spectrum_bands', 'SpectrumFrame'],

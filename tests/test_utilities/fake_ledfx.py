@@ -62,6 +62,9 @@ def fake_ledfx(config: dict[str, object] | None = None) -> MagicMock:
     # The real drawing threads: a virtual that is activated draws, as in
     # LedFx (tests that want no frames patch Virtual.draw_frame).
     ledfx.drawing = Drawing()
+    # Nobody watches a draft: with an answer that is a mock, it would be drawn.
+    ledfx.preview_sampler.fps_wanted.return_value = None
+    ledfx.preview_sampler.wants_draft.return_value = False
     ledfx.config_store = MagicMock(spec=ConfigStore)
     ledfx.config_store.data = LedFxConfig.model_validate(config or {})
     ledfx.config = ledfx.config_store.data
