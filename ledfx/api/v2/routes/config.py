@@ -145,7 +145,8 @@ async def import_config(body: ConfigFile, ledfx: LedFxDep) -> ConfigImported:
     """Replace the whole config with an exported one, and restart LedFx.
 
     LedFx backs up the config it has, and takes a file of an older version
-    too. A value that is not valid takes its default. Secrets the export left
+    too. A file that is not a LedFx config, by the names in it, is a 422, and
+    changes nothing. A value that is not valid takes its default. Secrets the export left
     out come back for a device or integration that LedFx still has, with the
     same id, type and address; secrets_to_enter names the others.
 

@@ -499,7 +499,7 @@ async def test_a_stored_value_beyond_the_bounds_blocks_no_other_change(
         {"audio": {"later": 1}, "melbanks": {"later": 1}},
         {"silence_scene": {"timeout_seconds": 1e9, "scene_id": "s" * 200}},
         {"startup_scene_id": "s" * 9000},
-        {"host": ""},
+        {"host": "", "devices": []},
     ],
 )
 async def test_a_stored_value_beyond_the_bounds_can_be_read(
@@ -653,7 +653,8 @@ async def test_import_keeps_who_may_reach_ledfx(
 
 
 @pytest.mark.parametrize(
-    "file", [{}, {"allowed_origins": [WEBSITE], "allow_null_origin": False}]
+    "file",
+    [{"devices": []}, {"allowed_origins": [WEBSITE], "allow_null_origin": False}],
 )
 async def test_import_names_only_the_settings_that_differ(
     v2_client: Client, file: dict[str, object]
@@ -705,6 +706,19 @@ async def test_import_refuses_a_config_of_a_newer_version(v2_client: Client) -> 
     assert "newer version" in body["detail"]
 
 
+async def test_import_refuses_a_file_of_another_program(v2_client: Client) -> None:
+    core = core_of(v2_client)
+    core.settings.update({"port": 7777})
+
+    resp = await v2_client.post(f"{CONFIG}/import", json={"zz": 1})
+
+    body = await expect_problem(resp, 422, "validation")
+    assert body["detail"].startswith("This is not a LedFx configuration.")
+    assert body["message"]["key"] == "imported_file_not_of_ledfx"
+    assert stored(v2_client).port == 7777
+    core.loop.call_soon_threadsafe.assert_not_called()
+
+
 async def test_reset_restarts(v2_client: Client) -> None:
     core = core_of(v2_client)
     core.settings.update({"port": 7777})
@@ -729,7 +743,7 @@ async def test_there_is_no_export_of_a_config_that_did_not_load(
 
     body = await expect_problem(refused, 409, "config-not-loaded")
     assert "config.json" in body["detail"]
-    assert (await client.post(f"{CONFIG}/import", json={})).status == 202
+    assert (await client.post(f"{CONFIG}/import", json={"devices": []})).status == 202
     assert (await client.get(f"{CONFIG}/export")).status == 200
 
 
@@ -773,7 +787,9 @@ async def test_an_import_keeps_ledfx_to_its_own_computer_after_a_failed_load(
 async def test_an_import_does_not_take_a_loopback_host_over_ledfx_own(
     v2_client: Client,
 ) -> None:
-    resp = await v2_client.post(f"{CONFIG}/import", json={"host": "127.0.0.1"})
+    resp = await v2_client.post(
+        f"{CONFIG}/import", json={"host": "127.0.0.1", "devices": []}
+    )
 
     assert (await resp.json())["settings_kept"] == ["host"]
     assert stored(v2_client).host == "0.0.0.0"
@@ -794,7 +810,7 @@ async def test_import_and_reset_work_in_safe_mode(
     enter_safe_mode(core_of(v2_client))
 
     resp = await v2_client.post(
-        f"{CONFIG}/{action}", json={} if action == "import" else None
+        f"{CONFIG}/{action}", json={"devices": []} if action == "import" else None
     )
 
     assert resp.status == 202
@@ -811,7 +827,7 @@ async def test_a_full_disk_is_a_problem_that_says_so(
     monkeypatch.setattr(core_of(v2_client).config_store, "_write", disk_full)
 
     resp = await v2_client.post(
-        f"{CONFIG}/{action}", json={} if action == "import" else None
+        f"{CONFIG}/{action}", json={"devices": []} if action == "import" else None
     )
 
     body = await expect_problem(resp, 500, "config-not-written")
@@ -825,7 +841,11 @@ async def test_a_full_disk_is_a_problem_that_says_so(
         {"integrations": [{**MQTT, "id": ["hunter2"]}]},
         {"integrations": "hunter2"},
         {"integrations": [{**MQTT, "config": {"password": ["hunter2"]}}]},
-        {"integrations": [{**MQTT, "later": "hunter2"}], "later": "hunter2"},
+        {
+            "integrations": [{**MQTT, "later": "hunter2"}],
+            "devices": [],
+            "later": "hunter2",
+        },
         {"schema_version": 9999, "integrations": [MQTT]},
         {
             "integrations": [

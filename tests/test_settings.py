@@ -1,6 +1,8 @@
 """The Settings manager: changing, importing and resetting LedFx's settings."""
 
 import asyncio
+import json
+import re
 import threading
 from pathlib import Path
 from unittest.mock import MagicMock
@@ -14,6 +16,7 @@ from ledfx.configuration.store import ConfigStore
 from ledfx.errors import Invalid
 from ledfx.events import BaseConfigUpdateEvent
 from ledfx.settings import ConfigNotWritten, MigrationFailed
+from tests.configuration.test_history_corpus import CORPUS
 from tests.test_utilities.fake_ledfx import fake_ledfx, give_real_store
 
 
@@ -101,7 +104,9 @@ def test_a_listener_that_fails_undoes_the_update(core: MagicMock) -> None:
 async def test_import_replaces_everything_and_restarts(core: MagicMock) -> None:
     core.settings.update({"global_brightness": 0.5})
 
-    await core.settings.import_config({"port": 7777}, take_access_settings=False)
+    await core.settings.import_config(
+        {"port": 7777, "devices": []}, take_access_settings=False
+    )
 
     assert core.config.port == 7777
     assert core.config.global_brightness == 1.0
@@ -123,6 +128,136 @@ async def test_import_refuses_what_it_cannot_read(
     with pytest.raises(Invalid, match=why):
         await core.settings.import_config(raw, take_access_settings=False)
 
+    core.loop.call_soon_threadsafe.assert_not_called()
+
+
+# What LedFx wrote when nobody had set anything up yet: all its settings, at their
+# defaults (CORE_CONFIG_SCHEMA in ledfx/config.py of the release).
+FRESH_0_10_7: dict[str, object] = {
+    "crossfade": 1.0,
+    "custom_presets": {},
+    "default_presets": {},
+    "dev_mode": False,
+    "devices": [],
+    "fade": 1.0,
+    "host": "0.0.0.0",
+    "integrations": [],
+    "port": 8888,
+    "scenes": {},
+    "virtuals": [],
+}
+# As the page of that release exported it: without ledfx_presets.
+FRESH_2_0_58: dict[str, object] = {
+    "audio": {},
+    "configuration_version": "2.0.0",
+    "dev_mode": False,
+    "devices": [],
+    "global_transitions": True,
+    "host": "0.0.0.0",
+    "integrations": [],
+    "melbanks": {},
+    "port": 8888,
+    "port_s": 8443,
+    "scan_on_startup": False,
+    "scenes": {},
+    "user_colors": {},
+    "user_gradients": {},
+    "user_presets": {},
+    "virtuals": [],
+    "visualisation_fps": 30,
+    "visualisation_maxlen": 50,
+    "wled_preferences": {},
+}
+
+
+def with_ids_numbered(store: ConfigStore) -> dict[str, object]:
+    """What people set up. The migration gives everything a new id each time, so
+    here an id is the place where it comes first."""
+    numbers: dict[str, str] = {}
+
+    def number(found: re.Match[str]) -> str:
+        return numbers.setdefault(found[0], f'"{found[1]}_{len(numbers)}"')
+
+    text = re.sub(r'"([a-z]{2,4})_[0-9a-z]{10}"', number, store.serialise())
+    config = json.loads(text)
+    sections = ("hubs", "devices", "virtuals", "scenes", "playlists", "integrations")
+    return {name: config[name] for name in (*sections, "user_presets", "audio")}
+
+
+@pytest.mark.parametrize("source", CORPUS, ids=lambda source: Path(source).name)
+async def test_a_config_of_every_old_version_can_be_imported(
+    core: MagicMock, tmp_path: Path, source: str
+) -> None:
+    """With all that LedFx reads of it when it is its own config.json."""
+    text = Path(source).read_text("utf-8")
+    (tmp_path / "as-its-own").mkdir()
+    (tmp_path / "as-its-own" / "config.json").write_text(text, "utf-8")
+    own = ConfigStore.load(str(tmp_path / "as-its-own"))
+
+    await core.settings.import_config(json.loads(text), take_access_settings=False)
+
+    assert core.config.virtuals
+    assert with_ids_numbered(core.config_store) == with_ids_numbered(own)
+    core.loop.call_soon_threadsafe.assert_called_once_with(core.stop, 4)
+
+
+@pytest.mark.parametrize(
+    "file",
+    [
+        FRESH_0_10_7,
+        FRESH_2_0_58,
+        {"schema_version": 1},
+        {"devices": [], "virtuals": []},
+        # What a later version, an extension or a person added doesn't matter.
+        {**FRESH_2_0_58, "later": 1, "comment": "my flat"},
+    ],
+    ids=["0.10.7", "2.0.58", "only a version", "shortened by hand", "with more"],
+)
+async def test_a_config_with_little_in_it_can_be_imported(
+    core: MagicMock, file: dict[str, object]
+) -> None:
+    core.settings.update({"global_brightness": 0.5})
+
+    await core.settings.import_config(dict(file), take_access_settings=False)
+
+    assert core.config.global_brightness == 1.0
+
+
+async def test_a_fresh_export_can_be_imported(core: MagicMock) -> None:
+    await core.settings.reset()
+    file = core.settings.export(include_secrets=False)
+
+    await core.settings.import_config(file, take_access_settings=False)
+
+
+OTHER_FILES: dict[str, dict[str, object]] = {
+    "nothing": {},
+    "one unknown name": {"zz": 1},
+    "a server's settings": {"host": "0.0.0.0", "port": 8888},
+    "a versioned file": {"schema_version": 1, "name": "Kitchen"},
+    "a list of devices": {"devices": [], "homes": [], "rooms": [], "user": "me"},
+    "npm": {"name": "x", "version": "1.0.0", "scripts": {}, "dependencies": {}},
+    "WLED": {"rev": [1, 0], "vid": 2410270, "id": {"name": "WLED"}, "hw": {}},
+    # An answer of LedFx 0.10's API. LedFx would read none of it.
+    "a config in another object": {"config": FRESH_0_10_7},
+}
+
+
+@pytest.mark.parametrize("file", OTHER_FILES.values(), ids=OTHER_FILES)
+async def test_an_import_of_another_file_changes_nothing(
+    core: MagicMock, file: dict[str, object]
+) -> None:
+    core.settings.update({"port": 9999})
+    folder = Path(core.config_store.config_dir)
+    before = {path.name: path.read_bytes() for path in folder.iterdir()}
+
+    with pytest.raises(Invalid) as refused:
+        await core.settings.import_config(dict(file), take_access_settings=False)
+
+    assert refused.value.message is not None
+    assert refused.value.message.key == "imported_file_not_of_ledfx"
+    assert core.config.port == 9999
+    assert {path.name: path.read_bytes() for path in folder.iterdir()} == before
     core.loop.call_soon_threadsafe.assert_not_called()
 
 
@@ -199,7 +334,7 @@ async def test_nothing_changes_when_the_disk_refuses(
     with pytest.raises(ConfigNotWritten):
         if action == "import":
             await core.settings.import_config(
-                {"port": 7777}, take_access_settings=False
+                {"port": 7777, "devices": []}, take_access_settings=False
             )
         else:
             await core.settings.reset()
@@ -228,7 +363,9 @@ async def test_an_import_keeps_an_access_setting_changed_during_the_backup(
 
     monkeypatch.setattr(core.config_store, "backup", slow_backup)
 
-    await core.settings.import_config({"port": 7777}, take_access_settings=False)
+    await core.settings.import_config(
+        {"port": 7777, "devices": []}, take_access_settings=False
+    )
 
     assert core.config.port == 7777
     assert core.config.allowed_hosts == ["new.example"]
