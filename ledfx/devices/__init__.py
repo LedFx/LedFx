@@ -2708,7 +2708,7 @@ class DeviceManager(RegistryLoader[Device]):
         except (LedFxError, ValidationError):
             raise
         except ValueError as err:
-            raise RefusedConfig(told_in(err)) from err
+            raise RefusedConfig(told_in(err), with_ids=str(err)) from err
         if new_name is not None:
             self._rename_own_virtual(device)
         self._ledfx.config_store.store_device_settings(
