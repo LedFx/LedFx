@@ -3,6 +3,7 @@
 	import type { AudioInput } from '$lib/api/types';
 	import ConfigSection from '$lib/components/config-section.svelte';
 	import PageHeader from '$lib/components/page-header.svelte';
+	import ReactMore from '$lib/components/react-more.svelte';
 	import Spectrum from '$lib/components/spectrum.svelte';
 	import Track from '$lib/components/track.svelte';
 	import WarmSilence from '$lib/components/warm-silence.svelte';
@@ -90,6 +91,7 @@
 			<div class="mt-4 border-t pt-4">
 				<ConfigSection section="audio" />
 			</div>
+			<div class="mt-4 border-t pt-4"><ReactMore /></div>
 		</div>
 	</section>
 
