@@ -21301,7 +21301,7 @@ export interface components {
             matching_preset_id: string | null;
             /** Name */
             name: string;
-            /** @description Why it is off, if LedFx switched it off for another light. Null while it is on, and when somebody switched it off */
+            /** @description Why it is off, if LedFx switched it off for another light. Null while it is on, when somebody switched it off, and once the other light is deleted */
             off_because: components["schemas"]["SwitchedOff"] | null;
             /** @description The part of a device that this virtual was made for */
             part_of: components["schemas"]["DevicePart"] | null;
@@ -21702,7 +21702,7 @@ export interface components {
             matching_preset_id: string | null;
             /** Name */
             name: string;
-            /** @description Why it is off, if LedFx switched it off for another light. Null while it is on, and when somebody switched it off */
+            /** @description Why it is off, if LedFx switched it off for another light. Null while it is on, when somebody switched it off, and once the other light is deleted */
             off_because: components["schemas"]["SwitchedOff"] | null;
             /** @description The part of a device that this virtual was made for */
             part_of: components["schemas"]["DevicePart"] | null;

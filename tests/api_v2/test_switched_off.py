@@ -8,9 +8,10 @@ import pytest
 
 from ledfx.configuration.fields import VirtualIdStr
 from ledfx.configuration.models import Playlist, Scene, Segment
-from ledfx.events import Resource
+from ledfx.events import Resource, ResourceChangedEvent
 from ledfx.playlists import PlaylistManager
 from ledfx.scenes import SceneManager
+from ledfx.virtuals import OffBecause
 from tests.api_v2.virtuals_client import BIRD, IDS, Client, V, core_of, told
 from tests.test_utilities.virtuals_core import add_virtual, running_core
 
@@ -209,14 +210,40 @@ async def test_a_playlist_that_starts_again_has_switched_nothing_off_yet(
         await core.playlists.stop()
 
 
+async def test_a_paused_playlist_moved_to_another_scene_has_not_begun_it(
+    v2_client: Client,
+) -> None:
+    core = core_of(v2_client)
+    core.loop = asyncio.get_running_loop()
+    await ask(v2_client, "POST", f"/api/v2/playlists/{PLAYLIST}/start")
+    try:
+        await core.playlists.set_paused(True)
+        items = [{"scene_id": STOPS}]
+        await core.playlists.create_or_replace(
+            {"id": PLAYLIST, "name": "Evening", "items": items}
+        )
+        player = core.playlists.player()
+        assert (player.scene_id, player.switched_off) == (STOPS, [])
+    finally:
+        await core.playlists.stop()
+
+
 @pytest.mark.parametrize(
     ("method", "path", "body"),
     [
         ("PATCH", BIRD, {"active": False}),
         ("DELETE", f"{BIRD}/effect", None),
+        ("DELETE", f"{BIRD}/effects/rainbow", None),
+        ("POST", f"{V}/clear-effects", {"virtual_ids": [IDS.bird]}),
         ("DELETE", MIRROR, None),
     ],
-    ids=["switched off by hand", "its effect is stopped", "the other is deleted"],
+    ids=[
+        "switched off by hand",
+        "its effect is stopped",
+        "its effect is forgotten",
+        "effects are cleared",
+        "the other is deleted",
+    ],
 )
 async def test_the_reason_goes_and_a_notice_says_so(
     v2_client: Client, method: str, path: str, body: object
@@ -239,6 +266,76 @@ async def test_a_temporary_effect_gives_the_light_back(v2_client: Client) -> Non
 
     assert isinstance(bird, dict)
     assert (bird["active"], bird["off_because"]) == (True, None)
+
+
+async def test_a_light_that_only_ran_for_a_temporary_effect_goes_off_with_it(
+    v2_client: Client,
+) -> None:
+    """Another light took its place meanwhile, but it would be off without that."""
+    await ask(v2_client, "PUT", f"{MIRROR}/effect", {**RED, "fallback_s": 60})
+    await ask(v2_client, "PATCH", BIRD, {"active": True})
+    assert await off_because(v2_client, MIRROR) == MIRROR_FOR_BIRD
+    core_of(v2_client).events.fire_event.reset_mock()
+
+    assert (await v2_client.post(f"{MIRROR}/fallback")).status == 204
+
+    mirror = await ask(v2_client, "GET", MIRROR)
+    assert isinstance(mirror, dict)
+    assert (mirror["effect"], mirror["off_because"]) == (None, None)
+    assert (Resource.VIRTUAL, IDS.mirror, "changed") in told(v2_client)
+
+
+async def test_a_light_that_was_off_before_a_temporary_effect_is_off_again(
+    v2_client: Client,
+) -> None:
+    await ask(v2_client, "PUT", f"{MIRROR}/effect", RED)
+    await ask(v2_client, "PATCH", MIRROR, {"active": False})
+    await ask(v2_client, "PUT", f"{MIRROR}/effect", {**RED, "fallback_s": 60})
+    await ask(v2_client, "PATCH", BIRD, {"active": True})
+    assert await off_because(v2_client, MIRROR) == MIRROR_FOR_BIRD
+
+    assert (await v2_client.post(f"{MIRROR}/fallback")).status == 204
+
+    mirror = await ask(v2_client, "GET", MIRROR)
+    assert isinstance(mirror, dict)
+    assert mirror["effect"]["type"] == "single_color"
+    assert (mirror["active"], mirror["off_because"]) == (False, None)
+
+
+@pytest.mark.parametrize("renewed", [False, True])
+async def test_a_reason_comes_back_after_a_temporary_effect(
+    v2_client: Client, renewed: bool
+) -> None:
+    """dj bird is off for Mirror, and shows something for a while."""
+    await ask(v2_client, "PUT", f"{MIRROR}/effect", RED)
+    for _ in range(2 if renewed else 1):
+        await ask(v2_client, "PUT", f"{BIRD}/effect", {**RED, "fallback_s": 60})
+    assert await off_because(v2_client, BIRD) is None
+    core_of(v2_client).events.fire_event.reset_mock()
+
+    assert (await v2_client.post(f"{BIRD}/fallback")).status == 204
+
+    assert await off_because(v2_client, BIRD) == BIRD_FOR_MIRROR
+    assert await off_because(v2_client, MIRROR) is None
+    assert (Resource.VIRTUAL, IDS.bird, "changed") in told(v2_client)
+
+
+@pytest.mark.parametrize(
+    ("method", "path", "body"),
+    [("PATCH", BIRD, {"active": False}), ("DELETE", MIRROR, None)],
+    ids=["switched off by hand", "the other is deleted"],
+)
+async def test_a_reason_that_went_during_a_temporary_effect_stays_away(
+    v2_client: Client, method: str, path: str, body: object
+) -> None:
+    await ask(v2_client, "PUT", f"{MIRROR}/effect", RED)
+    await ask(v2_client, "PUT", f"{BIRD}/effect", {**RED, "fallback_s": 60})
+    resp = await v2_client.request(method, path, json=body)
+    assert resp.ok, await resp.text()
+
+    assert (await v2_client.post(f"{BIRD}/fallback")).status == 204
+
+    assert await off_because(v2_client, BIRD) is None
 
 
 async def test_a_refused_start_switches_nothing_off(
@@ -264,4 +361,160 @@ async def test_a_restart_says_it_again(v2_client: Client) -> None:
 
     virtuals.create_from_config(entries)
 
+    assert await off_because(v2_client, BIRD) == BIRD_FOR_MIRROR
+
+
+async def test_each_light_is_noted_once_also_by_steps_inside_others(
+    v2_ledfx: MagicMock,
+) -> None:
+    virtuals = v2_ledfx.virtuals
+    bird, mirror = VirtualIdStr(IDS.bird), VirtualIdStr(IDS.mirror)
+    bird_went_off = [OffBecause(IDS.bird, IDS.mirror, "same_leds")]
+    with virtuals.noting_switched_off() as all_steps:
+        virtuals.set_effect(mirror, "rainbow", None)
+        virtuals.set_active(bird, True)
+        with virtuals.noting_switched_off() as last_step:
+            virtuals.set_active(mirror, True)
+    assert (all_steps, last_step) == (bird_went_off, bird_went_off)
+
+
+async def test_the_reason_that_lasts_beyond_temporary_effects(
+    v2_ledfx: MagicMock,
+) -> None:
+    """What a silence scene puts back with the light."""
+    virtuals = v2_ledfx.virtuals
+    bird, mirror = VirtualIdStr(IDS.bird), VirtualIdStr(IDS.mirror)
+    bird_for_mirror = OffBecause(IDS.bird, IDS.mirror, "same_leds")
+
+    virtuals.set_effect(mirror, "rainbow", None, fallback=60)
+    assert virtuals.lasting_off_because(bird) is None  # it comes back
+    virtuals.fire_fallback(mirror)
+
+    virtuals.set_effect(bird, "rainbow", None, fallback=60)
+    virtuals.set_effect(mirror, "rainbow", None)
+    assert virtuals.lasting_off_because(bird) == bird_for_mirror
+
+    virtuals.fire_fallback(bird)
+    virtuals.set_effect(bird, "rainbow", None, fallback=60)
+    assert virtuals.lasting_off_because(bird) == bird_for_mirror
+
+
+async def test_a_light_names_the_one_that_has_its_leds_for_good(
+    v2_ledfx: MagicMock,
+) -> None:
+    """Mirror took some of dj bird's LEDs for a while, and Lamp others for good."""
+    virtuals = v2_ledfx.virtuals
+    bird, mirror = VirtualIdStr(IDS.bird), VirtualIdStr(IDS.mirror)
+    lamp = VirtualIdStr("vrt_1amp000000")
+    add_virtual(v2_ledfx, lamp, "Lamp", [[IDS.strip, 20, 29, False]])
+    bird_for_lamp = OffBecause(IDS.bird, lamp, "same_leds")
+
+    virtuals.set_effect(mirror, "rainbow", None, fallback=60)
+    virtuals.set_effect(lamp, "rainbow", None)
+    assert virtuals.lasting_off_because(bird) == bird_for_lamp
+
+    v2_ledfx.events.fire_event.reset_mock()
+    virtuals.fire_fallback(mirror)
+    assert virtuals.get_or_raise(bird).off_because == bird_for_lamp
+    changed = [
+        event.id
+        for (event,), _ in v2_ledfx.events.fire_event.call_args_list
+        if isinstance(event, ResourceChangedEvent)
+    ]
+    assert IDS.bird in changed
+
+
+async def test_a_light_whose_effect_was_stopped_names_none(
+    v2_ledfx: MagicMock,
+) -> None:
+    """Its effect still fades out as the others take its LEDs."""
+    virtuals = v2_ledfx.virtuals
+    bird, mirror = VirtualIdStr(IDS.bird), VirtualIdStr(IDS.mirror)
+    lamp = VirtualIdStr("vrt_1amp000000")
+    add_virtual(v2_ledfx, lamp, "Lamp", [[IDS.strip, 20, 29, False]])
+
+    virtuals.clear_effect(bird)
+    virtuals.set_effect(mirror, "rainbow", None, fallback=60)
+    virtuals.set_effect(lamp, "rainbow", None)
+    assert virtuals.lasting_off_because(bird) is None
+
+    virtuals.fire_fallback(mirror)
+    assert virtuals.get_or_raise(bird).off_because is None
+
+
+@pytest.mark.parametrize("shows_temporary", [False, True])
+async def test_a_refused_way_back_keeps_the_reason(
+    v2_client: Client, shows_temporary: bool
+) -> None:
+    await ask(v2_client, "PUT", f"{MIRROR}/effect", RED)
+    if shows_temporary:
+        await ask(v2_client, "PUT", f"{BIRD}/effect", {**RED, "fallback_s": 60})
+        await ask(v2_client, "PATCH", MIRROR, {"active": True})
+
+    no_leds = {"segments": NOTHING, "active": True}
+    assert (await v2_client.patch(BIRD, json=no_leds)).status == 409
+    assert await off_because(v2_client, BIRD) == BIRD_FOR_MIRROR
+
+    assert (await v2_client.post(f"{BIRD}/fallback")).status == 204
+    assert await off_because(v2_client, BIRD) == BIRD_FOR_MIRROR
+
+
+async def test_a_light_names_the_next_one_that_has_its_leds_for_a_while(
+    v2_ledfx: MagicMock,
+) -> None:
+    virtuals = v2_ledfx.virtuals
+    bird, mirror = VirtualIdStr(IDS.bird), VirtualIdStr(IDS.mirror)
+    lamp = VirtualIdStr("vrt_1amp000000")
+    add_virtual(v2_ledfx, lamp, "Lamp", [[IDS.strip, 20, 29, False]])
+    virtuals.set_effect(mirror, "rainbow", None, fallback=60)
+    virtuals.set_effect(lamp, "rainbow", None, fallback=60)
+
+    virtuals.fire_fallback(mirror)
+    assert virtuals.get_or_raise(bird).off_because == OffBecause(
+        IDS.bird, lamp, "same_leds"
+    )
+
+    virtuals.fire_fallback(lamp)
+    assert virtuals.get_or_raise(bird).active
+    assert virtuals.get_or_raise(bird).off_because is None
+
+
+async def test_a_light_names_the_lasting_one_of_two_that_have_its_leds(
+    v2_ledfx: MagicMock,
+) -> None:
+    """Mirror has some for a while and comes first, Lamp has others for good."""
+    virtuals = v2_ledfx.virtuals
+    bird, mirror = VirtualIdStr(IDS.bird), VirtualIdStr(IDS.mirror)
+    lamp, shelf = VirtualIdStr("vrt_1amp000000"), VirtualIdStr("vrt_she1f00000")
+    add_virtual(v2_ledfx, lamp, "Lamp", [[IDS.strip, 20, 29, False]])
+    add_virtual(v2_ledfx, shelf, "Shelf", [[IDS.strip, 30, 39, False]])
+    virtuals.set_effect(shelf, "rainbow", None, fallback=60)
+    virtuals.set_effect(mirror, "rainbow", None, fallback=60)
+    virtuals.set_effect(lamp, "rainbow", None)
+
+    virtuals.fire_fallback(shelf)
+
+    assert virtuals.get_or_raise(bird).off_because == OffBecause(
+        IDS.bird, lamp, "same_leds"
+    )
+
+
+async def test_a_refused_way_back_keeps_the_reason_from_before(
+    v2_client: Client,
+) -> None:
+    """dj bird was off for Mirror. Lamp has only taken its LEDs since."""
+    core = core_of(v2_client)
+    lamp = "vrt_1amp000000"
+    add_virtual(core, lamp, "Lamp", [[IDS.strip, 20, 29, False]])
+    await ask(v2_client, "PUT", f"{MIRROR}/effect", RED)
+    await ask(v2_client, "PUT", f"{BIRD}/effect", {**RED, "fallback_s": 60})
+    await ask(v2_client, "PUT", f"{V}/{lamp}/effect", RED)
+    bird_for_lamp = {**BIRD_FOR_MIRROR, "by_virtual_id": lamp}
+    assert await off_because(v2_client, BIRD) == bird_for_lamp
+
+    no_leds = {"segments": NOTHING, "active": True}
+    assert (await v2_client.patch(BIRD, json=no_leds)).status == 409
+    assert await off_because(v2_client, BIRD) == bird_for_lamp
+
+    assert (await v2_client.post(f"{BIRD}/fallback")).status == 204
     assert await off_because(v2_client, BIRD) == BIRD_FOR_MIRROR

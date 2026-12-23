@@ -36,7 +36,7 @@ from ledfx.loop_thread import assert_loop_thread, call_on_loop
 from ledfx.playlists import CheckpointRefused, PlaylistRecoveryCheckpoint
 from ledfx.scenes import sets_its_virtual
 from ledfx.temporary_effects import PreviousEffect
-from ledfx.virtuals import EffectRejected
+from ledfx.virtuals import EffectRejected, OffBecause
 
 if TYPE_CHECKING:
     from ledfx.configuration.models import SilenceSceneConfig
@@ -86,12 +86,19 @@ class StartupRecoveryOutcome(Enum):
     RECOVERY_FAILED = "recovery_failed"
 
 
+class SavedOffBecause(TypedDict):
+    by_virtual_id: str
+    reason: Literal["same_leds", "same_device"]
+
+
 class VirtualRecoverySnapshot(TypedDict):
     active: bool
     effect_type: str | None
     effect_config: dict[str, object] | None
     # Whether the effect ran without being stored. Older journals lack it.
     runs_unstored: NotRequired[bool]
+    # For which other virtual it was off. Older journals lack it.
+    off_because: NotRequired[SavedOffBecause | None]
 
 
 class SilenceRecoverySnapshot(TypedDict, total=False):
@@ -100,6 +107,17 @@ class SilenceRecoverySnapshot(TypedDict, total=False):
     silence_scene_id: str | None
     virtuals: dict[str, VirtualRecoverySnapshot]
     playlist: PlaylistRecoveryCheckpoint
+
+
+def _read_off_because(virtual_id: str, saved: object) -> OffBecause | None:
+    """None also for one that this version can't read: it is only shown, and the
+    light comes back without it."""
+    if not isinstance(saved, dict):
+        return None
+    by_virtual_id, reason = saved.get("by_virtual_id"), saved.get("reason")
+    if not isinstance(by_virtual_id, str) or reason not in ("same_leds", "same_device"):
+        return None
+    return OffBecause(virtual_id, by_virtual_id, reason)
 
 
 def _invalidate(path: str) -> None:
@@ -516,6 +534,7 @@ class SilenceSceneController:
         captured: dict[str, VirtualRecoverySnapshot] = {}
         for virtual_id in self._ledfx.virtuals.ids():
             effect = self._ledfx.virtuals.lasting_effect(virtual_id)
+            off_because = self._ledfx.virtuals.lasting_off_because(virtual_id)
             captured[virtual_id] = {
                 "active": self._ledfx.virtuals.will_run(virtual_id),
                 "effect_type": effect.type if effect is not None else None,
@@ -523,6 +542,12 @@ class SilenceSceneController:
                 if effect is not None
                 else None,
                 "runs_unstored": effect is not None and effect.runs_unstored,
+                "off_because": {
+                    "by_virtual_id": off_because.by_virtual_id,
+                    "reason": off_because.reason,
+                }
+                if off_because is not None
+                else None,
             }
         return captured
 
@@ -597,7 +622,11 @@ class SilenceSceneController:
                 try:
                     self._restore_effect(virtual_id, saved)
                     self._ledfx.virtuals.set_runtime_active(
-                        virtual_id, bool(saved.get("active", True))
+                        virtual_id,
+                        bool(saved.get("active", True)),
+                        off_because=_read_off_because(
+                            virtual_id, saved.get("off_because")
+                        ),
                     )
                 except EffectRejected as err:
                     _LOGGER.warning(

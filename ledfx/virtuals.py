@@ -2981,12 +2981,21 @@ class VirtualManager:
         self._apply_active(virtual, active)  # its transaction saves
         return virtual
 
-    def set_runtime_active(self, virtual_id: VirtualIdStr, active: bool) -> Virtual:
-        """Set a virtual's runtime active flag without changing its stored entry."""
+    def set_runtime_active(
+        self,
+        virtual_id: VirtualIdStr,
+        active: bool,
+        *,
+        off_because: OffBecause | None = None,
+    ) -> Virtual:
+        """Set a virtual's runtime active flag without changing its stored entry.
+        off_because is for a caller that puts it back to off: why it was off
+        before (see lasting_off_because)."""
         assert_loop_thread(self._ledfx.loop)
         virtual = self.get_or_raise(virtual_id)
         if not active:
-            self._off_by_choice(virtual)
+            self._temporary_effects.no_longer_displaced(virtual)
+            self._set_why_off(virtual, off_because)
         # Activating takes the virtual's pixels; pausing takes none.
         pixels_to_take = virtual.segments if active else []
         with self._making_way_for(virtual, pixels_to_take):
@@ -3852,6 +3861,7 @@ class VirtualManager:
         old_effect = virtual._active_effect
         temporary = self._temporary_effects.running_on(virtual)
         old_resume_active = temporary.resume_active if temporary else old_active
+        old_off_because = temporary.off_because if temporary else None
         # A temporary effect that ends later leaves the virtual in this state.
         self._temporary_effects.set_resume_active(virtual, active)
         if not active:
@@ -3862,7 +3872,7 @@ class VirtualManager:
             except Exception:
                 try:
                     self._temporary_effects.set_resume_active(
-                        virtual, old_resume_active
+                        virtual, old_resume_active, old_off_because
                     )
                     if virtual._active_effect is not old_effect:
                         virtual.clear_active_effect()
@@ -4245,7 +4255,11 @@ class VirtualManager:
         self.check_and_deactivate_devices()
 
     def restore_after_temporary(
-        self, virtual: Virtual, previous: PreviousEffect | None, resume_active: bool
+        self,
+        virtual: Virtual,
+        previous: PreviousEffect | None,
+        resume_active: bool,
+        off_because: OffBecause | None,
     ) -> None:
         """A temporary effect on virtual has ended (TemporaryEffects calls
         this, on the loop): bring back previous, the effect it replaced, or
@@ -4255,9 +4269,13 @@ class VirtualManager:
         transition (TemporaryEffects has already let it go, so _swap_effect
         would not know). What it brings back is stored as the virtual's
         effect, unless it ran unstored before; the stored pause state is the
-        user's, which a temporary effect leaves alone."""
+        user's, which a temporary effect leaves alone. off_because is why it was
+        off before."""
         assert_loop_thread(self._ledfx.loop)
         with self._ledfx.config_store.transaction(virtuals=[virtual.id]):
+            if previous is None or not resume_active:
+                # One that took its pixels meanwhile is not why it is off now.
+                self._set_why_off(virtual, off_because)
             if previous is None:
                 virtual.clear_effect(transition=False)
                 # At once: the virtuals it displaced get their pixels back.
@@ -4273,6 +4291,7 @@ class VirtualManager:
                 )
             except Exception as err:
                 # The temporary effect still runs, and nothing else ends it.
+                self._forget_why_off(virtual)
                 virtual.clear_effect(transition=False)
                 self._pause_after_fade(virtual)
                 refused = isinstance(err, EffectRejected)
@@ -4315,6 +4334,7 @@ class VirtualManager:
         # Read before the swap: once virtual runs, it is no longer displaced.
         was_displaced = self._temporary_effects.is_displaced(virtual)
         previous = effect_to_bring_back(virtual)
+        off_because = virtual.off_because
         starts_temporary = fallback is not None
         restarts_temporary = keep_active and self._temporary_effects.is_running(virtual)
         displaced: list[Virtual] = []
@@ -4335,6 +4355,7 @@ class VirtualManager:
                 fallback,
                 previous,
                 resume_active=was_active or was_displaced,
+                off_because=off_because,
                 displaced=displaced,
             )
         elif restarts_temporary:
@@ -4388,6 +4409,25 @@ class VirtualManager:
         """Whether a virtual runs now or, while temporary effects run, once
         they are over."""
         return self._temporary_effects.will_run(self.get_or_raise(virtual_id))
+
+    def lasting_off_because(self, virtual_id: VirtualIdStr) -> OffBecause | None:
+        """For which other virtual this one is off, also once the temporary
+        effects are over. None when it runs then, or is off for another reason."""
+        assert_loop_thread(self._ledfx.loop)
+        virtual = self.get_or_raise(virtual_id)
+        temporary = self._temporary_effects.running_on(virtual)
+        if temporary is not None and not temporary.resume_active:
+            return temporary.off_because
+        if self._temporary_effects.is_displaced(virtual):
+            by = self._temporary_effects.lasting_in_the_way_of(virtual)
+            return None if by is None else self._why_off(virtual, by)
+        return virtual.off_because
+
+    def stays_off(self, virtual: Virtual, by: Virtual) -> None:
+        """What took virtual's pixels for a while is over, but by has some of them
+        now (TemporaryEffects calls this)."""
+        assert_loop_thread(self._ledfx.loop)
+        self._set_why_off(virtual, self._why_off(virtual, by))
 
     def _running_effect(
         self, virtual: Virtual, *, of_type: str | None = None
@@ -4806,14 +4846,20 @@ class VirtualManager:
             self.check_and_deactivate_devices()
 
     def _note_why_off(self, off: Virtual, by: Virtual) -> None:
-        """off has just been switched off for by. Not when it showed nothing
-        any more: its effect was fading out."""
-        if off.running_effect is None:
+        """off has just been switched off for by."""
+        off_because = self._why_off(off, by)
+        if off_because is None:
             return
-        reason = "same_leds" if self._share_pixels(off, by) else "same_device"
-        off.off_because = OffBecause(off.id, by.id, reason)
+        off.off_because = off_because
         for noted in self._noting:
             noted.append(off)
+
+    def _why_off(self, off: Virtual, by: Virtual) -> OffBecause | None:
+        """None when off showed nothing any more: its effect was fading out."""
+        if off.running_effect is None:
+            return None
+        reason = "same_leds" if self._share_pixels(off, by) else "same_device"
+        return OffBecause(off.id, by.id, reason)
 
     def _share_pixels(self, one: Virtual, other: Virtual) -> bool:
         """Whether their segments share a pixel of a device, whatever runs."""
@@ -4833,9 +4879,15 @@ class VirtualManager:
         self._forget_why_off(virtual)
 
     def _forget_why_off(self, virtual: Virtual) -> None:
-        if virtual.off_because is None:
+        self._set_why_off(virtual, None)
+
+    def _set_why_off(self, virtual: Virtual, off_because: OffBecause | None) -> None:
+        """None also when the other virtual is gone by now."""
+        if off_because and off_because.by_virtual_id not in self._virtuals:
+            off_because = None
+        if virtual.off_because == off_because:
             return
-        virtual.off_because = None
+        virtual.off_because = off_because
         self._ledfx.events.fire_event(
             ResourceChangedEvent(Resource.VIRTUAL, virtual.id)
         )
