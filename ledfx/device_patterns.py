@@ -13,6 +13,7 @@ from ledfx.color import parse_color
 from ledfx.configuration.fields import DeviceIdStr
 from ledfx.configuration.models import PatternPart
 from ledfx.errors import Invalid, LedFxError, NotReady
+from ledfx.messages import Message
 from ledfx.utils import pixel_range_problem
 
 if TYPE_CHECKING:
@@ -110,10 +111,16 @@ class DevicePatterns:
 
 async def _wait_until_online(device: "Device") -> None:
     if not await device.wait_until_output_settles(CONNECT_TIMEOUT_S):
-        raise NotReady(f"{device.name} is still connecting")
+        raise NotReady(
+            Message(
+                "device_still_connecting",
+                '"{name}" is still connecting. Try again.',
+                name=device.name,
+            )
+        )
     trouble = device.trouble
     if trouble is not None:
-        raise NotReady(f"{device.name} is offline: {trouble.reason}")
+        raise NotReady(trouble.told)
 
 
 def _ensure_on_device(parts: Sequence[PatternPart], pixel_count: int) -> None:

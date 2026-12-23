@@ -16,6 +16,8 @@ from ledfx.devices.output_supervisor import (
     OutputLost,
     OutputUnsupported,
 )
+from ledfx.errors import LedFxError
+from ledfx.messages import BadValue
 from ledfx.utils import BaseRegistry
 
 _LOGGER = logging.getLogger(__name__)
@@ -262,7 +264,8 @@ class NativePacketDevice(NetworkedDevice[ConnectionlessOutput[NativeSenderT]]):
             except ValueError as error:
                 # A config that can never build a sender (one stored before
                 # the check): retrying it would fail the same way.
-                raise OutputUnsupported(str(error)) from error
+                told = error.told if isinstance(error, (BadValue, LedFxError)) else None
+                raise OutputUnsupported(str(error), told=told) from error
         return ConnectionlessOutput(
             sender,
             self._supervisor,

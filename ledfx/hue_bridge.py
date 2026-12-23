@@ -19,19 +19,26 @@ from requests.adapters import HTTPAdapter
 from typing_extensions import override
 
 from ledfx.configuration.models import HubLogin
-from ledfx.devices.addresses import Host, address_text, look_up
+from ledfx.devices.addresses import Host, address_not_found, address_text, look_up
 from ledfx.devices.output_supervisor import OutputNotReady
+from ledfx.messages import Message, Told
 from ledfx.names import reported_name
-from ledfx.trouble import TroubleCode
+from ledfx.trouble import NO_ANSWER, TroubleCode
 
 _LOGGER = logging.getLogger(__name__)
 
 # Seconds for one question, with its connection.
 TIMEOUT_S = 5.0
 # On a hub, and on the devices behind it.
-ANOTHER_BRIDGE = (
-    "This is another bridge than before, or it was reset: "
-    "press its button to pair again"
+ANOTHER_BRIDGE = Message(
+    "hue_bridge_is_another",
+    "This is another bridge than before, or it was reset. Press its button to pair "
+    "again.",
+)
+HUE_BUTTON_NOT_PRESSED = Message(
+    "hue_button_not_pressed",
+    "Nobody has pressed the button of the Hue bridge yet. Press the round button on "
+    "top of it, then try again.",
 )
 _BRIDGE_ID = re.compile(r"[0-9a-f]{16}")
 # The answer that is read has some hundred bytes.
@@ -113,9 +120,9 @@ def connected_only_to(certificate: str) -> Iterator[requests.Session]:
 class HubTrouble(Exception):
     """A hub can't be used now: a sentence for people, and its kind."""
 
-    def __init__(self, reason: str, code: TroubleCode) -> None:
-        super().__init__(reason)
-        self.reason = reason
+    def __init__(self, told: Told, code: TroubleCode) -> None:
+        super().__init__(str(told))
+        self.told = told
         self.code = code
 
 
@@ -138,19 +145,17 @@ async def looked_up(host: str) -> str:
     try:
         return address_text(await look_up(host))
     except OutputNotReady as error:
-        raise HubTrouble(
-            "Its address could not be found", TroubleCode.UNKNOWN_HOST
-        ) from error
+        raise HubTrouble(address_not_found(host), TroubleCode.UNKNOWN_HOST) from error
 
 
 async def identity_at(address: str, port: int) -> BridgeIdentity:
     """Who answers at address. No login is sent. Raises HubTrouble."""
-    with _told_as_trouble():
+    with _told_as_trouble(address):
         async with asyncio.timeout(TIMEOUT_S):
             certificate = await _certificate_at(address, port)
             async with _ask(address, port, certificate, "GET", "/api/config") as answer:
                 text = await _read(answer)
-    return _identity_in(text, certificate)
+    return _identity_in(text, certificate, address)
 
 
 @dataclass(frozen=True)
@@ -188,7 +193,7 @@ async def takes_login(access: BridgeAccess, port: int) -> bool:
     if access.certificate is None or access.username is None:
         raise ValueError("Only a known bridge is asked about a login")
     address, certificate = address_text(access.address), access.certificate
-    with _told_as_trouble():
+    with _told_as_trouble(address):
         async with (
             asyncio.timeout(TIMEOUT_S),
             _ask(
@@ -197,7 +202,12 @@ async def takes_login(access: BridgeAccess, port: int) -> bool:
         ):
             if answer.status in (200, 401, 403):
                 return answer.status == 200
-    raise HubTrouble("It answers, but with an error", TroubleCode.OTHER)
+    raise HubTrouble(
+        Message(
+            "hue_bridge_answers_error", "The Hue bridge answers, but with an error."
+        ),
+        TroubleCode.OTHER,
+    )
 
 
 @dataclass(frozen=True)
@@ -219,7 +229,7 @@ async def areas_of(access: BridgeAccess, port: int) -> list[Area]:
         raise ValueError("Only a known bridge is asked for its areas")
     address, certificate = address_text(access.address), access.certificate
     path = "/clip/v2/resource/entertainment_configuration"
-    with _told_as_trouble():
+    with _told_as_trouble(address):
         async with (
             asyncio.timeout(TIMEOUT_S),
             _ask(
@@ -233,7 +243,11 @@ async def areas_of(access: BridgeAccess, port: int) -> list[Area]:
         areas = _AreasReply.model_validate_json(text).data
     except ValueError as error:
         raise HubTrouble(
-            "It answers, but LedFx can't read its areas", TroubleCode.OTHER
+            Message(
+                "hue_areas_not_readable",
+                "LedFx can't read the entertainment areas of the Hue bridge.",
+            ),
+            TroubleCode.OTHER,
         ) from error
     return [area for area in map(_area_from, areas) if area is not None]
 
@@ -260,7 +274,10 @@ def _area_from(reply: object) -> Area | None:
 
 def not_accepted() -> HubTrouble:
     return HubTrouble(
-        "It no longer accepts LedFx: pair it again", TroubleCode.WRONG_LOGIN
+        Message(
+            "hue_pairing_lost", "The Hue bridge no longer accepts LedFx. Pair it again."
+        ),
+        TroubleCode.WRONG_LOGIN,
     )
 
 
@@ -268,7 +285,7 @@ async def new_login(address: str, port: int, *, certificate: str) -> HubLogin | 
     """The login that the bridge with this certificate makes for LedFx, or None as
     long as nobody has pressed its button. Raises HubTrouble."""
     body = {"devicetype": "LedFx#LedFx", "generateclientkey": True}
-    with _told_as_trouble():
+    with _told_as_trouble(address):
         async with (
             asyncio.timeout(TIMEOUT_S),
             _ask(address, port, certificate, "POST", "/api", body=body) as answer,
@@ -285,21 +302,27 @@ async def new_login(address: str, port: int, *, certificate: str) -> HubLogin | 
     error = None if reply is None else reply.error
     if error is not None and error.type == _BUTTON_NOT_PRESSED:
         return None
-    raise HubTrouble("It refused to pair with LedFx", TroubleCode.REFUSED)
+    raise HubTrouble(
+        Message("hue_pairing_refused", "The Hue bridge refused to pair with LedFx."),
+        TroubleCode.REFUSED,
+    )
 
 
 @contextmanager
-def _told_as_trouble() -> Iterator[None]:
+def _told_as_trouble(address: str) -> Iterator[None]:
     try:
         yield
     except aiohttp.ServerFingerprintMismatch as error:
         raise HubTrouble(
-            "Another device answers at its address", TroubleCode.NOT_THIS_SERVICE
+            Message(
+                "address_has_another_device",
+                "Another device answers at {address}.",
+                address=address,
+            ),
+            TroubleCode.NOT_THIS_SERVICE,
         ) from error
     except (TimeoutError, OSError, aiohttp.ClientError) as error:
-        raise HubTrouble(
-            "Nothing answers at its address", TroubleCode.NO_ANSWER
-        ) from error
+        raise HubTrouble(NO_ANSWER(address=address), TroubleCode.NO_ANSWER) from error
 
 
 @asynccontextmanager
@@ -331,6 +354,17 @@ async def _ask(
         yield answer
 
 
+def _not_a_bridge(address: str) -> HubTrouble:
+    return HubTrouble(
+        Message(
+            "hue_bridge_not_at_address",
+            "There is no Hue bridge at {address}.",
+            address=address,
+        ),
+        TroubleCode.NOT_THIS_SERVICE,
+    )
+
+
 async def _read(answer: aiohttp.ClientResponse, *, at_most: int | None = None) -> bytes:
     """The whole answer, which can come in pieces."""
     at_most = _MOST_BYTES if at_most is None else at_most
@@ -338,7 +372,7 @@ async def _read(answer: aiohttp.ClientResponse, *, at_most: int | None = None) -
     async for piece in answer.content.iter_any():
         text += piece
         if len(text) > at_most:
-            raise HubTrouble("It is not a Hue bridge", TroubleCode.NOT_THIS_SERVICE)
+            raise _not_a_bridge(str(answer.url.host))
     return text
 
 
@@ -355,11 +389,11 @@ async def _certificate_at(address: str, port: int) -> str:
     finally:
         writer.close()
     if not certificate:
-        raise HubTrouble("It is not a Hue bridge", TroubleCode.NOT_THIS_SERVICE)
+        raise _not_a_bridge(address)
     return hashlib.sha256(certificate).hexdigest()
 
 
-def _identity_in(text: bytes, certificate: str) -> BridgeIdentity:
+def _identity_in(text: bytes, certificate: str, address: str) -> BridgeIdentity:
     try:
         answer: object = json.loads(text)
     except ValueError:
@@ -367,7 +401,7 @@ def _identity_in(text: bytes, certificate: str) -> BridgeIdentity:
     config = answer if isinstance(answer, dict) else {}
     bridge_id, name = config.get("bridgeid"), config.get("name")
     if not isinstance(bridge_id, str) or not _BRIDGE_ID.fullmatch(bridge_id.lower()):
-        raise HubTrouble("It is not a Hue bridge", TroubleCode.NOT_THIS_SERVICE)
+        raise _not_a_bridge(address)
     # Without what can't be seen, or turns the text around it.
     seen = "".join(filter(str.isprintable, name)) if isinstance(name, str) else ""
     return BridgeIdentity(

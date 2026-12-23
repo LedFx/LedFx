@@ -118,9 +118,9 @@ async def test_a_refused_token_says_how_to_get_a_new_one(
 @pytest.mark.parametrize(
     ("status", "reason"),
     [
-        ("401 Unauthorized", "The Nanoleaf does not accept its auth token"),
-        ("403 Forbidden", "The Nanoleaf does not accept its auth token"),
-        ("500 Internal Server Error", "The Nanoleaf refused what LedFx sent"),
+        ("401 Unauthorized", "The Nanoleaf no longer accepts LedFx."),
+        ("403 Forbidden", "The Nanoleaf no longer accepts LedFx."),
+        ("500 Internal Server Error", "The Nanoleaf refused what LedFx sent."),
     ],
 )
 async def test_a_panel_that_refuses_to_stream_says_why(
@@ -139,7 +139,10 @@ async def test_a_panel_whose_layout_was_never_read_says_so() -> None:
         device = panels(port, pixel_layout=[])
         device.activate()
         await settle(device)
-        assert reason_offline(device) == "Its panel layout has not been read yet"
+        assert (
+            reason_offline(device)
+            == "LedFx has not read the layout of the Nanoleaf's panels yet."
+        )
         await device.async_shutdown()
 
 

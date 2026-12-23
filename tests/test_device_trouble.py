@@ -15,8 +15,10 @@ from ledfx.devices import Device
 from ledfx.devices.adalight import AdalightDevice
 from ledfx.devices.e131 import E131Device
 from ledfx.devices.govee import Govee
+from ledfx.devices.open_pixel_control import OpenPixelControl
 from ledfx.devices.openrgb import OpenRGB
 from ledfx.devices.output_supervisor import OutputNotReady, OutputT
+from ledfx.devices.udp import UDPRealtimeDevice
 from tests.test_utilities.device_context import device_context
 from tests.test_utilities.device_output import flush_and_wait, settle
 
@@ -68,7 +70,7 @@ async def test_a_server_that_does_not_answer_is_named_by_its_address() -> None:
         "ledfx.devices.openrgb.EndingOpenRGBClient", side_effect=OSError(SECRET_ERROR)
     ):
         reason = await reason_after_opening(openrgb())
-    assert reason == "No answer from 127.0.0.1"
+    assert reason == "No answer from 127.0.0.1."
 
 
 async def test_a_serial_port_that_does_not_open_says_so() -> None:
@@ -78,7 +80,7 @@ async def test_a_serial_port_that_does_not_open_says_so() -> None:
 
 
 async def test_a_device_without_a_serial_port_asks_for_one() -> None:
-    assert await reason_after_opening(adalight("")) == "No serial port is chosen"
+    assert await reason_after_opening(adalight("")) == "No serial port is chosen."
 
 
 async def test_a_lost_port_is_named_and_the_error_is_not_quoted() -> None:
@@ -92,7 +94,7 @@ async def test_a_lost_port_is_named_and_the_error_is_not_quoted() -> None:
         ):
             flush_and_wait(device, np.zeros((1, 3)))
     assert device.trouble is not None
-    assert device.trouble.reason == "The connection to loop:// was lost"
+    assert device.trouble.reason == "The connection to loop:// was lost."
     await device.async_shutdown()
 
 
@@ -101,7 +103,7 @@ async def test_a_bug_in_an_open_does_not_blame_the_device() -> None:
     device = Govee(device_context(), Govee.Config.model_validate(config))
     with patch.object(device, "_connect_to", side_effect=RuntimeError(SECRET_ERROR)):
         reason = await reason_after_opening(device)
-    assert reason == "LedFx could not connect to 127.0.0.1"
+    assert reason == "LedFx could not connect to 127.0.0.1."
 
 
 @pytest.mark.parametrize(
@@ -119,6 +121,25 @@ async def test_the_address_of_an_e131_device(
     device = E131Device(device_context(), E131Device.Config.model_validate(config))
     assert device.address == address
     await device.async_shutdown()
+
+
+@pytest.mark.parametrize(
+    ("device_class", "pixels", "reason"),
+    [
+        (
+            UDPRealtimeDevice,
+            65537,
+            "The UDP realtime protocol takes 65536 pixels at most.",
+        ),
+        (OpenPixelControl, 21835, "Open Pixel Control takes 21834 pixels at most."),
+    ],
+)
+async def test_too_many_pixels_for_the_protocol_are_named(
+    device_class: type[Device[OutputT]], pixels: int, reason: str
+) -> None:
+    config = {"name": "Wall", "ip_address": "127.0.0.1", "pixel_count": pixels}
+    device = device_class(device_context(), device_class.Config.model_validate(config))
+    assert await reason_after_opening(device) == reason
 
 
 def _is_written_out(told: ast.expr) -> bool:

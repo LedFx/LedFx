@@ -169,7 +169,7 @@ async def test_no_launchpad_attached_leaves_the_device_offline() -> None:
         device = launchpad_device()
         device.activate()
         await settle(device)
-        assert reason_offline(device) == "No Launchpad is connected"
+        assert reason_offline(device) == "No Launchpad is connected."
         assert PAD.calls == []
         await device.async_shutdown()
 
@@ -185,7 +185,7 @@ async def test_a_failed_frame_closes_the_launchpad() -> None:
         flush_and_wait(device, np.ones((4, 3)))
         await settle(device)
         assert PAD.calls == ["open", "close"]
-        assert reason_offline(device) == "The connection to the Launchpad was lost"
+        assert reason_offline(device) == "The connection to the Launchpad was lost."
         await device.async_shutdown()
 
 
@@ -193,7 +193,7 @@ async def test_a_failed_frame_closes_the_launchpad() -> None:
     ("opens", "reason"),
     [
         (False, "The Launchpad could not be opened. Is another program using it?"),
-        (True, "LedFx does not support this Launchpad"),
+        (True, "LedFx does not support this Launchpad."),
     ],
 )
 async def test_a_launchpad_that_cannot_be_used_says_why(

@@ -180,11 +180,11 @@ async def test_a_failed_tcp_frame_takes_the_device_offline(
     assert (
         reason_offline(device)
         == {
-            "timeout": "The connection to 127.0.0.1 was lost",
-            "bad request": "The Nanoleaf refused what LedFx sent",
-            "redirect": "The Nanoleaf refused what LedFx sent",
-            "revoked token": "The Nanoleaf does not accept its auth token",
-            "dropped connection": "The connection to 127.0.0.1 was lost",
+            "timeout": "The connection to 127.0.0.1 was lost.",
+            "bad request": "The Nanoleaf refused what LedFx sent.",
+            "redirect": "The Nanoleaf refused what LedFx sent.",
+            "revoked token": "The Nanoleaf no longer accepts LedFx.",
+            "dropped connection": "The connection to 127.0.0.1 was lost.",
         }[failure]
     )
     # Still wanted: the output reopens with backoff.

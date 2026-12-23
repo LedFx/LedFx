@@ -314,7 +314,10 @@ async def test_a_duration_out_of_range_is_a_422(
 async def test_an_offline_device_is_a_503(v2_client: Client) -> None:
     resp = await v2_client.put(f"{D}/{ATTIC}/test-pattern", json={"parts": []})
     body = await expect_problem(resp, 503, "unavailable")
-    assert body["detail"].startswith("Attic is offline: ")
+    assert body["message"] == {
+        "key": "address_not_found",
+        "params": {"address": "gone.invalid"},
+    }
     assert not device_of(v2_client, ATTIC).is_active()
 
 

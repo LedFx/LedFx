@@ -105,8 +105,14 @@ from numpy.typing import NDArray
 from typing_extensions import TypeVar
 
 from ledfx.loop_thread import Generation, GenerationTicket, call_on_loop
-from ledfx.messages import Told
-from ledfx.trouble import Trouble, trouble_after_failure
+from ledfx.messages import Message, Sentence, Told
+from ledfx.trouble import (
+    CONNECTION_LOST,
+    NO_ANSWER,
+    NOT_CONNECTED,
+    Trouble,
+    trouble_after_failure,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -485,8 +491,11 @@ class OutputSupervisor(Generic[OutputT]):
         OutputError). A report about an output that is no longer the
         published one is ignored, as is one about an output that is about
         to close anyway: unwanted, or opened for an earlier config."""
-        lost_because: Told = (
-            told or f"The connection to {self._shown_address()} was lost"
+        lost_because = told or self._with_address(
+            CONNECTION_LOST,
+            without=Message(
+                "device_connection_lost", "The connection to the device was lost."
+            ),
         )
         with self._lock:
             if self._published_output() is not output:
@@ -562,15 +571,20 @@ class OutputSupervisor(Generic[OutputT]):
         self._trouble = trouble_after_failure(previous, reason)
         self._trouble_ticket = ticket
 
-    def _shown_address(self) -> str:
-        """The device's address in a sentence for people. Never call it
-        with the lock held: it asks the device."""
-        return self._hooks.address() or "the device"
+    def _with_address(self, sentence: Sentence, *, without: Message) -> Message:
+        """The sentence with the device's address in it, or the other one for a
+        device without an address. Never call it with the lock held: it asks
+        the device."""
+        address = self._hooks.address()
+        return sentence(address=address) if address else without
 
     def _no_answer(self) -> Told:
         """The general reason a device is offline. Never call it with the
         lock held."""
-        return f"No answer from {self._shown_address()}"
+        return self._with_address(
+            NO_ANSWER,
+            without=Message("device_not_answering", "No answer from the device."),
+        )
 
     def _told(self, error: Exception) -> Told:
         """What to tell people about an open or a prepare that failed with
@@ -579,11 +593,19 @@ class OutputSupervisor(Generic[OutputT]):
         if isinstance(error, OutputError) and error.told is not None:
             return error.told
         if isinstance(error, OutputUnsupported):
-            return "It can't work with these settings"
+            return Message(
+                "device_settings_not_supported",
+                "The device can't work with these settings.",
+            )
         if isinstance(error, OutputNotReady):
             return self._no_answer()
         # A bug: nothing says that the device did not answer.
-        return f"LedFx could not connect to {self._shown_address()}"
+        return self._with_address(
+            NOT_CONNECTED,
+            without=Message(
+                "device_not_connected", "LedFx could not connect to the device."
+            ),
+        )
 
     def report_lookup(self, found: bool, *, told: Told | None = None) -> None:
         """Whether an address lookup made outside an open (a refresh)

@@ -246,8 +246,10 @@ class E131Device(AddressLookupDevice[ConnectionlessOutput[E131Output]]):
         if destination.is_multicast:
             raise OutputUnsupported(
                 str(not_unicast_message(destination)),
-                told="Its address is a multicast group, not one device. Set the "
-                "transmission setting to multicast",
+                told=Message(
+                    "e131_transmission_not_multicast",
+                    "The address of this device is a multicast group, not one device. Set the transmission setting to multicast.",
+                ),
             )
         return self._sender_output(destination)
 

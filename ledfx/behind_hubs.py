@@ -12,15 +12,23 @@ from ledfx.configuration.models import DeviceEntry, HubEntry, HubType
 from ledfx.devices.hue import is_streamed_here
 from ledfx.devices.openrgb import OpenRGB
 from ledfx.hue_bridge import Area, HubTrouble, areas_of, looked_up
+from ledfx.messages import Message, Told
 from ledfx.names import reported_name
-from ledfx.openrgb_discovery import ask_for_devices, can_be_driven
+from ledfx.openrgb_discovery import (
+    NO_OPENRGB_SERVER,
+    ask_for_devices,
+    can_be_driven,
+)
 from ledfx.openrgb_identity import Identified, identify, keys_of
 from ledfx.trouble import TroubleCode
 
 if TYPE_CHECKING:
     from ledfx.core import LedFxCore
 
-NAME_IS_TAKEN = "Another area has this name already: rename this one in the Hue app"
+NAME_IS_TAKEN = Message(
+    "hue_area_name_taken",
+    "Another area has this name already. Rename this one in the Hue app.",
+)
 
 
 @dataclass(frozen=True)
@@ -50,7 +58,7 @@ class BehindHub:
     used_by_another_app: bool | None
     # None while it can't be added, and cannot_add says why.
     add: DeviceToAdd | None
-    cannot_add: str | None
+    cannot_add: Told | None
 
 
 async def what_is_behind(ledfx: "LedFxCore", hub_id: str) -> list[BehindHub]:
@@ -144,7 +152,7 @@ async def _listed_by(server: HubEntry) -> list[ServerDevice]:
         return await ask_for_devices(address, server.port)
     except OSError as error:
         raise HubTrouble(
-            "No OpenRGB server answers at its address", TroubleCode.NO_ANSWER
+            NO_OPENRGB_SERVER(address=address), TroubleCode.NO_ANSWER
         ) from error
 
 

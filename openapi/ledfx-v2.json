@@ -1236,6 +1236,17 @@
             "description": "The lights in an entertainment area. Null for a device of an OpenRGB server",
             "title": "Light count"
           },
+          "message": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MessageKey"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Which sentence cannot_add is, for a client in another language. Null when there is none, or when it has no key yet: show the English"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -1261,7 +1272,8 @@
           "device_id",
           "used_by_another_app",
           "add",
-          "cannot_add"
+          "cannot_add",
+          "message"
         ],
         "title": "BehindHub",
         "type": "object"
@@ -39404,6 +39416,17 @@
       "WaitingFor": {
         "description": "What somebody has to do before the work goes on.",
         "properties": {
+          "message": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MessageKey"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Which sentence what_to_do is, for a client in another language. Null when there is none, or when it has no key yet: show the English"
+          },
           "waiting_for": {
             "const": "button",
             "title": "Waiting for",
@@ -39416,7 +39439,8 @@
         },
         "required": [
           "waiting_for",
-          "what_to_do"
+          "what_to_do",
+          "message"
         ],
         "title": "WaitingFor",
         "type": "object"

@@ -14,7 +14,7 @@ from ledfx.configuration.models import HubLogin
 from ledfx.derived_changes import DerivedChanges
 from ledfx.devices.hue import HueDevice, HueZoneLease
 from ledfx.hue_bridge import ANOTHER_BRIDGE, BridgeIdentity, HubTrouble
-from ledfx.trouble import TroubleCode
+from ledfx.trouble import NO_ANSWER, TroubleCode
 from tests.api_v2.test_hubs_routes import Json, device, own_virtual
 from tests.api_v2.virtuals_client import Client, core_of, expect_problem
 from tests.test_hubs_are_watched import (
@@ -154,7 +154,8 @@ async def test_a_new_bridge_becomes_a_hub_once_its_button_is_pressed(
     waiting = await waits_for_the_button(v2_client, network, job)
     assert waiting["progress"] == {
         "waiting_for": "button",
-        "what_to_do": pairing_module.PRESS_ON_HUE,
+        "what_to_do": "Press the round button on top of the Hue bridge.",
+        "message": {"key": "hue_button_needed", "params": {}},
     }
     assert len(core.config.hubs) == 2
 
@@ -311,7 +312,7 @@ async def test_a_bridge_that_was_reset_is_paired_again_with_its_devices(
     shown = await (await v2_client.get(f"/api/v2/hubs/{HUB}")).json()
     assert (shown["needs_pairing"], shown["trouble"]["reason"]) == (
         True,
-        ANOTHER_BRIDGE,
+        str(ANOTHER_BRIDGE),
     )
     network.pressed.add(OLD)
     await ended(v2_client, await started(v2_client, AGAIN))
@@ -343,34 +344,42 @@ async def test_nobody_presses_the_button(
     problem = done["problem"]
     assert isinstance(problem, dict)
     assert problem["type"] == "urn:ledfx:problem:needs-pairing"
-    assert "Nobody did it in time" in problem["detail"]
+    assert problem["message"]["key"] == "hue_button_not_pressed"
     assert core_of(v2_client).config.hubs[0].login.username == "me"
 
 
-@pytest.mark.parametrize(
-    ("code", "told"),
-    [
-        (TroubleCode.NO_ANSWER, f"Nothing answers at {NEW}"),
-        (TroubleCode.NOT_THIS_SERVICE, f"There is no Hue bridge at {NEW}"),
-        (TroubleCode.REFUSED, "did not pair with LedFx"),
-    ],
-)
+async def test_nobody_presses_the_button_of_a_nanoleaf(
+    v2_client: Client, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(pairing_module, "SECONDS_TO_PRESS", 0.05)
+    async with running_nanoleaf() as panel:
+        panel.pairing = False
+        body: Json = {"type": "nanoleaf", "address": "127.0.0.1", "port": panel.port}
+        problem = (await ended(v2_client, await started(v2_client, body=body)))[
+            "problem"
+        ]
+    assert isinstance(problem, dict)
+    assert problem["message"]["key"] == "nanoleaf_button_not_pressed"
+
+
 async def test_why_a_pairing_failed_is_said_to_people(
     v2_client: Client,
     network: Buttons,
     monkeypatch: pytest.MonkeyPatch,
-    code: TroubleCode,
-    told: str,
 ) -> None:
     async def fail(address: str, port: int) -> None:
-        raise HubTrouble("Its reason", code)
+        raise HubTrouble(NO_ANSWER(address=address), TroubleCode.NO_ANSWER)
 
     monkeypatch.setattr(pairing_module, "identity_at", fail)
     job = await started(v2_client, body={"type": "hue", "address": NEW})
     problem = (await ended(v2_client, job))["problem"]
     assert isinstance(problem, dict)
     assert problem["status"] == 503
-    assert told in problem["detail"]
+    assert problem["detail"] == f"No answer from {NEW}."
+    assert problem["message"] == {
+        "key": "address_not_answering",
+        "params": {"address": NEW},
+    }
 
 
 async def test_the_same_bridge_is_paired_with_once_at_a_time(
@@ -417,7 +426,8 @@ async def test_a_hub_that_got_another_bridge_while_ledfx_waits(
     network.pressed.add(OLD)
     problem = (await ended(v2_client, job))["problem"]
     assert isinstance(problem, dict)
-    assert (problem["status"], "try again" in problem["detail"]) == (409, True)
+    assert problem["status"] == 409
+    assert problem["message"]["key"] == "hub_changed_meanwhile"
     hub = core.config.hubs[0]
     assert (hub.id, hub.address, hub.login.username) == (HUB, "192.0.2.77", "you")
     assert hue_device(core, LOUNGE).config.username == "you"
@@ -464,7 +474,7 @@ async def test_a_config_that_was_replaced_gets_no_login(
 async def test_an_openrgb_server_needs_no_pairing(v2_client: Client) -> None:
     response = await v2_client.post("/api/v2/hubs/hub_server0000/pairing")
     problem = await expect_problem(response, 409, "conflict")
-    assert problem["detail"] == '"Tower" needs no pairing'
+    assert problem["detail"] == '"Tower" needs no pairing.'
     response = await v2_client.post("/api/v2/hubs/hub_gh0st00000/pairing")
     await expect_problem(response, 404, "not-found")
 
@@ -563,5 +573,5 @@ async def test_no_nanoleaf_is_there(
     problem = (await ended(v2_client, await started(v2_client, body=body)))["problem"]
     server.close()
     assert isinstance(problem, dict)
-    told = "There is no Nanoleaf at" if listens else "Nothing answers at"
-    assert problem["detail"] == f"{told} 127.0.0.1"
+    told = "There is no Nanoleaf at" if listens else "No answer from"
+    assert problem["detail"] == f"{told} 127.0.0.1."

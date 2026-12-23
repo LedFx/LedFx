@@ -239,7 +239,7 @@ async def test_a_device_that_is_gone_is_offline(
     assert not device.online
     trouble = device.trouble
     assert trouble is not None
-    assert trouble.reason == "OpenRGB doesn't find this device now"
+    assert trouble.reason == "OpenRGB doesn't find this device now."
     assert number_and_key(core) == (1, key_of(KEYS))
 
 

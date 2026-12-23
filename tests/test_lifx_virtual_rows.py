@@ -58,7 +58,7 @@ async def test_a_matrix_with_no_tiles_yet_is_detected_again_later() -> None:
         assert device.running_type is None
         device.activate()
         await settle(device)
-    assert reason_offline(device) == "The LIFX device has not found its tiles yet"
+    assert reason_offline(device) == "The LIFX device has not found its tiles yet."
     device.deactivate()
     await settle(device)
     with a_matrix_on_the_network([tile(0.0)]):

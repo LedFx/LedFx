@@ -39,6 +39,7 @@ from ledfx.devices.udp import (
 )
 from ledfx.errors import RefusedConfig
 from ledfx.events import DeviceGeometryChangedEvent, DevicesUpdatedEvent
+from ledfx.messages import Message
 from ledfx.utils import WLED, WLEDNoAnswer, WLEDRefused
 from ledfx.wled_discovery import WLED_FINDER, mac_or_none
 
@@ -46,6 +47,16 @@ _LOGGER = logging.getLogger(__name__)
 # Statuses at WLED's JSON API that mean another server: WLED has no
 # login there, and every version LedFx can use has /json/info.
 NOT_WLED_STATUSES = {401, 404}
+NOT_A_WLED = Message(
+    "wled_not_at_address", "What answers at this address is not a WLED."
+)
+
+
+def wled_refused_because(error: WLEDRefused) -> Message:
+    """What to tell people about an HTTP error in place of the WLED's info."""
+    if error.status in NOT_WLED_STATUSES:
+        return NOT_A_WLED
+    return Message("wled_refused_request", "The WLED refused LedFx's request.")
 
 
 class WLEDMatrix(TypedDict):
@@ -426,30 +437,30 @@ class WLEDDevice(NativePacketDevice[WLEDSender]):
         except WLEDNoAnswer as error:
             raise OutputNotReady(f"probing it failed: {error}") from error
         except WLEDRefused as error:
-            if error.status in NOT_WLED_STATUSES:
-                told = "What answers at this address is not a WLED"
-            else:
-                told = "The WLED refused LedFx's request"
+            told = wled_refused_because(error)
             raise OutputNotReady(f"probing it failed: {error}", told=told) from error
         except (RefusedConfig, json.JSONDecodeError) as error:
             # JSON without a brand, or no JSON at all: a router's page, say.
             raise OutputNotReady(
                 f"probing it failed: {error}",
-                told="What answers at this address is not a WLED",
+                told=NOT_A_WLED,
             ) from error
         except (ValueError, KeyError, TypeError) as error:
             # JSON without the LED info (KeyError), or of the wrong shape
             # (TypeError).
             raise OutputNotReady(
                 f"probing it failed: {error}",
-                told="LedFx could not read the WLED's answer",
+                told=Message(
+                    "wled_answer_not_readable",
+                    "LedFx could not read the WLED's answer.",
+                ),
             ) from error
         if type(led_count) is not int or led_count < 1:
             # A device still starting up can report no LEDs. Keep the
             # stored count, and probe again with backoff.
             raise OutputNotReady(
                 f"probing it failed: it reported {led_count!r} LEDs",
-                told="The WLED reports no LEDs",
+                told=Message("wled_without_leds", "The WLED reports no LEDs."),
             )
         has_new_board = await self._has_new_board(mac)
         with self.device_lock:
@@ -488,7 +499,7 @@ class WLEDDevice(NativePacketDevice[WLEDSender]):
             self.type, self.id, its_own, mac
         )
         if self._is_another_light:
-            told = "Another WLED answers at this address"
+            told = Message("wled_is_another", "Another WLED answers at this address.")
             output = self.open_output
             if output is not None:  # which sends to the other one
                 self._supervisor.report_lost(output, "another WLED answers", told=told)

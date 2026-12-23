@@ -31,7 +31,7 @@ from ledfx.devices.output_supervisor import OpenAttempt, OutputNotReady
 from ledfx.devices.session_watch import SessionAnswer, SessionWatch
 from ledfx.errors import RefusedConfig
 from ledfx.loop_thread import call_on_loop
-from ledfx.messages import Message, Told
+from ledfx.messages import BadValue, Message, Sentence, Told
 from ledfx.nanoleaf_discovery import NANOLEAF_FINDER
 
 _LOGGER = logging.getLogger(__name__)
@@ -54,6 +54,20 @@ EXTERNAL_CONTROL = "*ExtControl*"
 MOST_PANELS = {1: 255, 2: 8188}
 
 LightPanelModel = "NL22"
+
+NOT_A_NANOLEAF = Sentence(
+    "nanoleaf_not_at_address", "There is no Nanoleaf at {address}."
+)
+NANOLEAF_BUTTON_NOT_PRESSED = Message(
+    "nanoleaf_button_not_pressed",
+    "Nobody has let LedFx in on the Nanoleaf yet. Hold its power button for 5 to 7"
+    " seconds, until its lights flash, then try again. For a Skylight, choose Connect"
+    " to API in the settings of the device in the Nanoleaf app.",
+)
+LAYOUT_NOT_USABLE = Message(
+    "nanoleaf_layout_not_usable",
+    "LedFx can't use the panel layout that the Nanoleaf reports.",
+)
 
 
 class TokenReply(TypedDict):
@@ -128,8 +142,10 @@ def refused_because(status: int) -> Told:
     """What to tell people about a frame or a switch to streaming that the
     panel answered with this HTTP status."""
     if status in (401, 403):
-        return "The Nanoleaf does not accept its auth token"
-    return "The Nanoleaf refused what LedFx sent"
+        return Message(
+            "nanoleaf_login_not_accepted", "The Nanoleaf no longer accepts LedFx."
+        )
+    return Message("nanoleaf_refused_frame", "The Nanoleaf refused what LedFx sent.")
 
 
 async def put_tcp_frame(
@@ -214,7 +230,10 @@ async def new_token(address: str, port: int) -> str | None:
             return TOKEN_REPLY.validate_json(body)["auth_token"]
         except ValueError:  # its text can hold the token
             pass
-    raise OddReply("Something answers, but not like a Nanoleaf")
+    raise OddReply(
+        "Something answers, but not like a Nanoleaf",
+        told=NOT_A_NANOLEAF(address=address),
+    )
 
 
 async def ask_for_external_control(
@@ -262,15 +281,22 @@ def check_nanoleaf_layout(version: int, panel_ids: tuple[int, ...]) -> None:
     if not isinstance(panel_ids, tuple):
         raise TypeError("panel_ids must be an immutable tuple")
     if not 1 <= len(panel_ids) <= MOST_PANELS[version]:
-        raise ValueError("panel IDs must be unique and fit one datagram")
+        raise BadValue(
+            LAYOUT_NOT_USABLE, v1_text="panel IDs must be unique and fit one datagram"
+        )
     if len(set(panel_ids)) != len(panel_ids):
-        raise ValueError("panel IDs must be unique and fit one datagram")
+        raise BadValue(
+            LAYOUT_NOT_USABLE, v1_text="panel IDs must be unique and fit one datagram"
+        )
     highest_id = 255 if version == 1 else 65535
     for panel_id in panel_ids:
         if type(panel_id) is not int:
             raise TypeError("panel ID must be an int")
         if not 0 <= panel_id <= highest_id:
-            raise ValueError(f"panel ID must be between 0 and {highest_id}")
+            raise BadValue(
+                LAYOUT_NOT_USABLE,
+                v1_text=f"panel ID must be between 0 and {highest_id}",
+            )
 
 
 @dataclass(frozen=True)
@@ -450,8 +476,12 @@ class NanoleafDevice(NetworkedDevice[NanoleafOutput]):
         if self.config.model is not None and not self._panel_ids():
             # Setup has read the panels: no output can open without them,
             # so the running one is kept.
-            raise ValueError(
-                f"{self.name}: the Nanoleaf panel layout cannot be cleared"
+            raise BadValue(
+                Message(
+                    "nanoleaf_layout_not_clearable",
+                    "The panel layout of a Nanoleaf can't be cleared.",
+                ),
+                v1_text=f"{self.name}: the Nanoleaf panel layout cannot be cleared",
             )
         if self.config.sync_mode == "UDP":
             self._check_panel_ids()
@@ -509,7 +539,10 @@ class NanoleafDevice(NetworkedDevice[NanoleafOutput]):
         if not panel_ids:
             raise OutputNotReady(
                 "setup has not read the panel layout yet",
-                told="Its panel layout has not been read yet",
+                told=Message(
+                    "nanoleaf_layout_not_read",
+                    "LedFx has not read the layout of the Nanoleaf's panels yet.",
+                ),
             )
         session = self._http()
         if sync_mode == "TCP":
@@ -559,7 +592,10 @@ class NanoleafDevice(NetworkedDevice[NanoleafOutput]):
             report_forgotten=lambda: self._supervisor.report_lost(
                 output,
                 "the Nanoleaf left external control",
-                told="The Nanoleaf stopped showing LedFx's colours",
+                told=Message(
+                    "nanoleaf_stopped_streaming",
+                    "The Nanoleaf stopped showing LedFx's colours.",
+                ),
             ),
             unanswered_when_away=2,
         )
@@ -651,9 +687,7 @@ class NanoleafDevice(NetworkedDevice[NanoleafOutput]):
                     return reply["auth_token"]
 
         raise NotPaired(
-            "No token, press sync button first",
-            what_to_do="Hold the Nanoleaf's power button for 5 to 7 seconds, "
-            "until its lights flash, then try again",
+            "No token, press sync button first", told=NANOLEAF_BUTTON_NOT_PRESSED
         )
 
     async def _read_reply(
@@ -670,6 +704,7 @@ class NanoleafDevice(NetworkedDevice[NanoleafOutput]):
         raise OddReply(
             f"{self.name}: something answered, but not like a Nanoleaf "
             f"(HTTP {response.status}). Check its IP address and port",
+            told=NOT_A_NANOLEAF(address=self.config.ip_address),
             bad_answer=bad_answer,
         )
 
@@ -709,8 +744,13 @@ class NanoleafDevice(NetworkedDevice[NanoleafOutput]):
         The device's config can change while a request is awaited.
         """
         if (self.config.ip_address, self.config.port) != target:
-            raise ValueError(
-                f"{self.name}: the address changed while fetching {what}; try again"
+            raise BadValue(
+                Message(
+                    "nanoleaf_address_changed",
+                    "The address of the Nanoleaf was changed meanwhile. Try again.",
+                ),
+                v1_text=f"{self.name}: the address changed while fetching {what}; "
+                "try again",
             )
 
     def _remember_name(
@@ -785,6 +825,9 @@ class NanoleafDevice(NetworkedDevice[NanoleafOutput]):
         try:
             self.update_config(config)
         except ValidationError as error:
-            raise OddReply(f"{self.name} reported an unusable layout") from error
+            raise OddReply(
+                f"{self.name} reported an unusable layout",
+                told=LAYOUT_NOT_USABLE,
+            ) from error
 
         self.activate()

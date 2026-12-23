@@ -1581,16 +1581,16 @@ def reason_of(supervisor: OutputSupervisor[FakeOutput]) -> str:
 @pytest.mark.parametrize(
     ("error", "reason"),
     [
-        (OutputNotReady(SECRET_ERROR), "No answer from 192.0.2.1"),
-        (OutputUnsupported(SECRET_ERROR), "It can't work with these settings"),
-        (RuntimeError(SECRET_ERROR), "LedFx could not connect to 192.0.2.1"),
+        (OutputNotReady(SECRET_ERROR), "No answer from 192.0.2.1."),
+        (OutputUnsupported(SECRET_ERROR), "The device can't work with these settings."),
+        (RuntimeError(SECRET_ERROR), "LedFx could not connect to 192.0.2.1."),
         (
             OutputNotReady(SECRET_ERROR, told="Press the button on the bridge"),
             "Press the button on the bridge",
         ),
         (
-            OutputUnsupported(SECRET_ERROR, told="No serial port is chosen"),
-            "No serial port is chosen",
+            OutputUnsupported(SECRET_ERROR, told="No serial port is chosen."),
+            "No serial port is chosen.",
         ),
     ],
 )
@@ -1614,7 +1614,7 @@ async def test_a_device_without_an_address_has_a_reason_too() -> None:
     supervisor = make_supervisor(device, retry_delays=(60.0,))
     supervisor.want()
     await settle(supervisor)
-    assert reason_of(supervisor) == "No answer from the device"
+    assert reason_of(supervisor) == "No answer from the device."
 
 
 async def test_a_lost_output_says_why_until_a_frame_goes_through() -> None:
@@ -1624,7 +1624,7 @@ async def test_a_lost_output_says_why_until_a_frame_goes_through() -> None:
     await settle(supervisor)
     supervisor.report_lost(device.opened[0], SECRET_ERROR)
     lost = supervisor.trouble
-    assert reason_of(supervisor) == "The connection to 192.0.2.1 was lost"
+    assert reason_of(supervisor) == "The connection to 192.0.2.1 was lost."
     await wait_for_opens(device, 2)
     await settle(supervisor)
     # Reopened, but nothing says yet that the device answers.
@@ -1638,7 +1638,7 @@ async def test_a_failed_send_and_a_failed_lookup_say_why() -> None:
     device = FakeDevice()
     supervisor = make_supervisor(device)
     supervisor.report_lookup(found=False)
-    assert reason_of(supervisor) == "No answer from 192.0.2.1"
+    assert reason_of(supervisor) == "No answer from 192.0.2.1."
     supervisor.report_lookup(found=False, told="Its address could not be found")
     assert reason_of(supervisor) == "Its address could not be found"
     supervisor.report_lookup(found=True)
@@ -1646,7 +1646,7 @@ async def test_a_failed_send_and_a_failed_lookup_say_why() -> None:
     supervisor.want()
     await settle(supervisor)
     supervisor.report_unreachable(SECRET_ERROR)
-    assert reason_of(supervisor) == "No answer from 192.0.2.1"
+    assert reason_of(supervisor) == "No answer from 192.0.2.1."
     supervisor.report_reachable()
     assert supervisor.trouble is None
 
@@ -1654,8 +1654,8 @@ async def test_a_failed_send_and_a_failed_lookup_say_why() -> None:
 @pytest.mark.parametrize(
     ("error", "reason"),
     [
-        (OutputNotReady(SECRET_ERROR), "No answer from 192.0.2.1"),
-        (RuntimeError(SECRET_ERROR), "LedFx could not connect to 192.0.2.1"),
+        (OutputNotReady(SECRET_ERROR), "No answer from 192.0.2.1."),
+        (RuntimeError(SECRET_ERROR), "LedFx could not connect to 192.0.2.1."),
     ],
 )
 async def test_a_failed_background_prepare_says_why(
@@ -1682,7 +1682,7 @@ async def test_when_one_check_recovers_the_reason_of_the_other_shows() -> None:
     probe_failed = supervisor.trouble
     assert probe_failed is not None
     supervisor.report_unreachable("host unreachable")
-    assert reason_of(supervisor) == "No answer from 192.0.2.1"
+    assert reason_of(supervisor) == "No answer from 192.0.2.1."
     supervisor.report_reachable()
     assert supervisor.trouble == probe_failed
 
@@ -1716,7 +1716,7 @@ async def test_a_failure_with_new_settings_starts_a_new_time() -> None:
     await settle(supervisor)
     after = supervisor.trouble
     assert before is not None and after is not None
-    assert after.reason == "No answer from 192.0.2.2" and after.since > before.since
+    assert after.reason == "No answer from 192.0.2.2." and after.since > before.since
 
 
 async def test_a_new_reason_is_announced_once_while_the_device_stays_offline() -> None:
@@ -1751,7 +1751,7 @@ async def test_a_peer_that_never_answers_keeps_one_reason_over_every_reopen() ->
     supervisor.report_unreachable("network is unreachable")
     await asyncio.sleep(0)
     unanswered = supervisor.trouble
-    assert reason_of(supervisor) == "No answer from 192.0.2.1"
+    assert reason_of(supervisor) == "No answer from 192.0.2.1."
     before = device.announcements
     supervisor.report_lost(device.opened[0], "every send failed for 10 s")
     await wait_for_opens(device, 2)
@@ -1793,7 +1793,7 @@ async def test_a_reopen_that_changes_the_reason_is_announced() -> None:
     retries.release()
     await settle(supervisor)
     # Open again, but no frame went through yet.
-    assert reason_of(supervisor) == "The connection to 192.0.2.1 was lost"
+    assert reason_of(supervisor) == "The connection to 192.0.2.1 was lost."
     assert device.announcements == before + 1
 
 

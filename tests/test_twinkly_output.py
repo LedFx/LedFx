@@ -356,7 +356,7 @@ async def test_a_layout_with_two_leds_in_one_place_says_so(
     device.activate()
     await settle(device)
     assert reason_offline(device) == (
-        "LedFx can't use the LED layout that the Twinkly reports"
+        "LedFx can't use the LED layout that the Twinkly reports."
     )
     await device.async_shutdown()
 

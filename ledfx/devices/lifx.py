@@ -60,6 +60,7 @@ from ledfx.devices.output_supervisor import (
 from ledfx.events import DeviceGeometryChangedEvent
 from ledfx.lifx_discovery import LIFX_FINDER
 from ledfx.loop_thread import start_on_loop
+from ledfx.messages import Message
 from ledfx.utils import AVAILABLE_FPS
 
 _LOGGER = logging.getLogger(__name__)
@@ -586,7 +587,11 @@ class LifxDevice(NetworkedDevice[LifxOutput]):
             )
         except NoTilesYet as error:
             raise OutputNotReady(
-                str(error), told="The LIFX device has not found its tiles yet"
+                str(error),
+                told=Message(
+                    "lifx_tiles_not_found",
+                    "The LIFX device has not found its tiles yet.",
+                ),
             ) from error
         except LifxError as error:
             raise OutputNotReady(str(error)) from error
@@ -753,8 +758,10 @@ class LifxDevice(NetworkedDevice[LifxOutput]):
             # detection read the strip's capabilities: retrying cannot help.
             raise OutputUnsupported(
                 "the strip does not support extended multizone",
-                told="This LIFX strip has no extended multizone mode, which LedFx "
-                "needs",
+                told=Message(
+                    "lifx_strip_not_supported",
+                    "This LIFX strip has no extended multizone mode, which LedFx needs.",
+                ),
             )
         device_class = class_to_connect(detection)
         device = device_class(

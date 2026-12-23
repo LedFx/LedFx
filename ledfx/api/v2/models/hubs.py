@@ -8,6 +8,7 @@ from annotated_types import MaxLen, MinLen
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 from pydantic.json_schema import JsonSchemaValue, SkipJsonSchema
 
+from ledfx.api.v2.core.message import WHICH_SENTENCE, MessageKey, message_key
 from ledfx.api.v2.models.trouble import Trouble
 from ledfx.behind_hubs import BehindHub as KnownBehindHub
 from ledfx.configuration.models import HubEntry, HubType
@@ -131,10 +132,16 @@ class BehindHub(BaseModel):
     cannot_add: str | None = Field(
         description="Why it can't be added, for people to read. Null when it can"
     )
+    message: MessageKey | None = Field(description=WHICH_SENTENCE.format("cannot_add"))
 
     @classmethod
     def of(cls, known: KnownBehindHub) -> Self:
-        return cls.model_validate(asdict(known))
+        shown = {
+            **asdict(known),
+            "cannot_add": None if known.cannot_add is None else str(known.cannot_add),
+            "message": message_key(known.cannot_add),
+        }
+        return cls.model_validate(shown)
 
 
 # What people enter for a Hue bridge. A docstring would be shown to them.

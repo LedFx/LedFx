@@ -229,7 +229,7 @@ async def test_another_bridge_gets_no_device_and_the_reason_is_for_people(
     hall = hue("Hall", group_name="Hall")["config"]
     with pytest.raises(NotReady) as refused:
         await core.devices.add("hue", hall)
-    assert str(refused.value) == ANOTHER_BRIDGE
+    assert refused.value.told == ANOTHER_BRIDGE
 
 
 async def test_a_login_that_a_bridge_makes_while_a_device_is_added_is_its_hubs(

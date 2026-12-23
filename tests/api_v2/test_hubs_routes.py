@@ -178,6 +178,7 @@ async def test_the_areas_of_a_bridge(
             "used_by_another_app": False,
             "add": to_add("Cinema", "Cinema"),
             "cannot_add": None,
+            "message": None,
         },
         {
             "key": "area-2",
@@ -188,6 +189,7 @@ async def test_the_areas_of_a_bridge(
             "used_by_another_app": False,
             "add": to_add("kitchen", "kitchen"),
             "cannot_add": None,
+            "message": None,
         },
         {
             "key": "area-3",
@@ -198,7 +200,8 @@ async def test_the_areas_of_a_bridge(
             "used_by_another_app": True,
             # LedFx has a device by that name, for the first one.
             "add": None,
-            "cannot_add": behind_hubs.NAME_IS_TAKEN,
+            "cannot_add": str(behind_hubs.NAME_IS_TAKEN),
+            "message": {"key": "hue_area_name_taken", "params": {}},
         },
     ]
     assert [(a.certificate, a.username) for a in asked] == [(CERTIFICATE, "me")]
@@ -302,7 +305,7 @@ async def test_what_got_the_number_of_one_that_is_gone_can_be_added(
         DEVICES, json=as_json(lamp["add"]) | {"config": {"name": "Twin"}}
     )
     problem = await expect_problem(response, 409, "conflict")
-    assert "Shares IP and OpenRGB ID" in problem["detail"]
+    assert problem["message"]["key"] == "openrgb_device_added_already"
 
 
 async def test_the_numbers_of_a_server_that_was_changed_meanwhile_are_not_taken(
@@ -375,15 +378,19 @@ async def test_a_bridge_that_does_not_know_ledfx_lists_nothing(
 
 
 async def test_who_is_silent_lists_nothing(
-    v2_client: Client, network: Network, monkeypatch: pytest.MonkeyPatch
+    v2_client: Client,
+    network: Network,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     """Not what LedFx knew before either."""
     FakeOpenRGB("127.0.0.1", 1).install(monkeypatch, openrgb_discovery)
     network.bridges.clear()
-    for hub, said in ((BRIDGE, "Nothing answers"), (SERVER, "No OpenRGB server")):
+    for hub, said in ((BRIDGE, "No answer from"), (SERVER, "No OpenRGB server")):
         response = await v2_client.get(f"{hub}/behind")
         problem = await expect_problem(response, 503, "unavailable")
         assert said in str(problem["detail"])
+    assert '"Upstairs": No answer from' in caplog.text  # the log names the hub
 
 
 async def test_a_hub_that_changes_while_it_is_asked_lists_nothing(
@@ -515,11 +522,11 @@ async def test_a_device_can_not_be_added_behind_a_bridge_that_forgot_ledfx(
     body = {"type": "hue", "hub_id": "hub_br1dge0000", "config": config}
     response = await v2_client.post(DEVICES, json=body)
     problem = await expect_problem(response, 409, "needs-pairing")
-    assert "Upstairs" in problem["detail"]
+    assert problem["message"]["key"] == "hue_pairing_lost"
     del network.bridges[OLD]
     response = await v2_client.post(DEVICES, json=body)
     problem = await expect_problem(response, 503, "unavailable")
-    assert "Upstairs" in problem["detail"]
+    assert problem["message"]["key"] == "address_not_answering"
 
 
 async def test_a_hub_that_changes_while_a_device_is_added_gets_none(
@@ -659,8 +666,11 @@ async def test_the_devices_of_a_hub_in_trouble_point_to_it(
         assert device["online"] is False
         assert device["trouble"] == {
             "code": "hub",
-            "reason": 'Its bridge "Upstairs" can\'t be used now',
-            "message": None,
+            "reason": 'The bridge "Upstairs" of this device can\'t be used now.',
+            "message": {
+                "key": "device_bridge_not_usable",
+                "params": {"name": "Upstairs"},
+            },
             "since": of_hub["since"],
         }
     device = await answer_of(v2_client, f"{DEVICES}/{BOARD}")
@@ -708,7 +718,10 @@ async def test_a_bridge_that_forgot_ledfx_needs_pairing(
     await core_of(v2_client).hubs.check_all()
     shown = await answer_of(v2_client)
     assert (shown["online"], shown["needs_pairing"]) == (False, True)
-    assert "pair it again" in str(shown["trouble"])
+    assert as_json(shown["trouble"])["message"] == {
+        "key": "hue_pairing_lost",
+        "params": {},
+    }
 
 
 async def test_a_bridge_that_is_silent_needs_no_pairing(
@@ -901,7 +914,7 @@ async def test_the_answer_is_about_one_address(
             await core.hubs.change(
                 "hub_server0000", name=None, address="192.0.2.78", port=port
             )
-            raise HubTrouble("Nothing answers", TroubleCode.NO_ANSWER)
+            raise HubTrouble("No answer.", TroubleCode.NO_ANSWER)
 
     monkeypatch.setattr(hubs_module, "_connect", connect)
     changed = await v2_client.patch(SERVER, json={"address": ELSEWHERE})
@@ -946,7 +959,7 @@ async def test_a_hub_that_got_another_bridge_meanwhile_does_not_move(
     network.meanwhile[NEW] = lambda: give_only_device_another_bridge(core)
     response = await v2_client.patch(BRIDGE, json={"address": NEW, "name": "Hall"})
     problem = await expect_problem(response, 409, "conflict")
-    assert "try again" in problem["detail"]
+    assert problem["message"]["key"] == "hub_changed_meanwhile"
     hub = core.config.hubs[0]
     assert (hub.id, hub.name, hub.address) == ("hub_br1dge0000", "Upstairs", ELSEWHERE)
     assert (hub.login.username, hub.bridge_id) == ("you", None)

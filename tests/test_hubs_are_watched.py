@@ -25,7 +25,7 @@ from ledfx.hue_bridge import (
     HubTrouble,
 )
 from ledfx.log_queue import LogQueue
-from ledfx.trouble import TroubleCode
+from ledfx.trouble import NO_ANSWER, TroubleCode
 from tests.test_utilities.device_core import core_on_a_fake_network
 
 BRIDGE_ID = "001788fffeaabbcc"
@@ -58,7 +58,7 @@ class Network:
         self.meanwhile.get(address, lambda: None)()
         bridge = self.bridges.get(address)
         if bridge is None:
-            raise HubTrouble("Nothing answers at its address", TroubleCode.NO_ANSWER)
+            raise HubTrouble(NO_ANSWER(address=address), TroubleCode.NO_ANSWER)
         return bridge
 
     async def identity_at(self, address: str, port: int) -> BridgeIdentity:
@@ -205,7 +205,7 @@ async def test_the_same_id_with_another_certificate_is_another_bridge(
     await hubs.check_all()
     trouble = hubs.trouble_of("hub_hue")
     assert trouble is not None
-    assert (trouble.code, trouble.reason) == (TroubleCode.WRONG_LOGIN, ANOTHER_BRIDGE)
+    assert (trouble.code, trouble.told) == (TroubleCode.WRONG_LOGIN, ANOTHER_BRIDGE)
     assert only_hub(core).certificate == CERTIFICATE
     assert network.got_login == []
 

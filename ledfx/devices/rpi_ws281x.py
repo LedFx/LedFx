@@ -25,6 +25,7 @@ from ledfx.devices.utils.rgbw_conversion import (
     WHITE_FUNCS_MAPPING,
     OutputMode,
 )
+from ledfx.messages import Message
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -177,7 +178,10 @@ class Ws281xOutput:
             # ws2811_render failed: the supervisor frees the strip and
             # begins a new one, with backoff.
             raise OutputLost(
-                str(error), told="The LED strip stopped taking frames"
+                str(error),
+                told=Message(
+                    "led_strip_stopped", "The LED strip stopped taking frames."
+                ),
             ) from error
 
     def _show_through_the_strip(self, colours: NDArray[np.uint32]) -> None:
@@ -235,7 +239,10 @@ class RPI_WS281X(Device[Ws281xOutput]):
         if not rpi_supported:
             raise OutputUnsupported(
                 "Unable to load ws281x module - are you on a Raspberry Pi?",
-                told="The library for LED strips did not load. It needs a Raspberry Pi",
+                told=Message(
+                    "led_strip_not_supported",
+                    "The library for LED strips did not load. It needs a Raspberry Pi.",
+                ),
             )
         white_mode = self.config.white_mode or "None"
         rgbw = white_mode != "None"
@@ -267,8 +274,10 @@ class RPI_WS281X(Device[Ws281xOutput]):
             # mailbox fd, once per config, as nothing can free them.
             raise OutputUnsupported(
                 str(error),
-                told="The LED strip could not be started. LedFx needs to run as "
-                "root, on a pin that nothing else uses",
+                told=Message(
+                    "led_strip_not_started",
+                    "The LED strip could not be started. LedFx needs to run as root, on a pin that nothing else uses.",
+                ),
             ) from error
         output_mode = OutputMode(self.config.color_order, white_mode)
         return Ws281xOutput(strip, memory, output_mode)

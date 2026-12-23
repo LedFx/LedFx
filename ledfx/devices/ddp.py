@@ -11,6 +11,7 @@ from ledfx.configuration.plugin import TypedConfig
 from ledfx.devices import LED_COUNT, NetworkedDevice
 from ledfx.devices.context import DeviceContext
 from ledfx.devices.native_packet import NativePacketDevice
+from ledfx.messages import BadValue, Message
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -63,7 +64,14 @@ class DDPDevice(NativePacketDevice[DDPSender]):
 def check_ddp_config(config: DDPDevice.Config) -> None:
     """Raise ValueError if no DDP sender can be built from config."""
     if not 1 <= config.pixel_count * 3 <= 2**32 - 1:
-        raise ValueError("DDP channel count exceeds offset range")
+        raise BadValue(
+            Message(
+                "ddp_too_many_pixels",
+                "DDP takes {most} pixels at most.",
+                most=(2**32 - 1) // 3,
+            ),
+            v1_text="DDP channel count exceeds offset range",
+        )
 
 
 def ddp_sender(config: DDPDevice.Config, destination: IPv4Address) -> DDPSender:

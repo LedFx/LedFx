@@ -1,29 +1,10 @@
 # Sentences for people without a key, by file. See test_messages.py.
-ledfx/api/v2/routes/pairing.py:refusal:1
 ledfx/audio_service.py:reason:4
 ledfx/client_log.py:refusal:1
 ledfx/configuration/store.py:reason:8
-ledfx/device_patterns.py:refusal:2
-ledfx/devices/__init__.py:reason:9
-ledfx/devices/__init__.py:refusal:12
-ledfx/devices/addresses.py:reason:2
-ledfx/devices/e131.py:reason:1
-ledfx/devices/govee.py:reason:3
-ledfx/devices/hue.py:reason:7
-ledfx/devices/launchpad.py:reason:4
-ledfx/devices/lifx.py:reason:2
-ledfx/devices/nanoleaf.py:reason:4
-ledfx/devices/openrgb.py:reason:6
-ledfx/devices/output_supervisor.py:reason:4
-ledfx/devices/rpi_ws281x.py:reason:3
-ledfx/devices/spi_ws281x.py:reason:7
-ledfx/devices/twinkly_squares.py:reason:2
-ledfx/devices/wled.py:reason:6
 ledfx/effects/audio.py:reason:3
 ledfx/errors.py:reason:4
 ledfx/errors.py:refusal:3
-ledfx/hubs.py:reason:1
-ledfx/hubs.py:refusal:6
 ledfx/integrations/__init__.py:reason:3
 ledfx/integrations/__init__.py:refusal:1
 ledfx/integrations/dmx_input.py:reason:4
@@ -33,7 +14,6 @@ ledfx/integrations/qlc.py:reason:3
 ledfx/integrations/qlc.py:refusal:3
 ledfx/integrations/spotify.py:refusal:1
 ledfx/network_audio_servers.py:refusal:1
-ledfx/pairing.py:refusal:3
 ledfx/sendspin/config.py:reason:1
 ledfx/settings.py:refusal:11
 ledfx/snapcast/config.py:reason:3

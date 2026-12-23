@@ -1514,7 +1514,7 @@ async def test_two_wleds_that_swapped_their_addresses_are_followed(
     await until(lambda: not any(d.online for d in core.devices.values()))
     trouble = core.devices.get("kitchen").trouble
     assert trouble is not None
-    assert "Another WLED answers at this address" in str(trouble)
+    assert "Another WLED answers at this address." in str(trouble)
     core.found.start()
     await until(lambda: kitchen.config["ip_address"] == "127.0.0.2")
     await until(lambda: hall.config["ip_address"] == "127.0.0.3")
