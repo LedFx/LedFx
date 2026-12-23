@@ -74,7 +74,7 @@ test('from a WLED’s page to sound for it, with no address to type', async ({ p
 	await expect(back).toBeVisible();
 	await page.getByRole('button', { name: 'Remove', exact: true }).click();
 	const dialog = page.getByRole('dialog');
-	await expect(dialog).toContainText('“Sound for WLED” no longer sends to it.');
+	await expect(dialog).toContainText('“Sound for WLED” no longer sends to what is removed.');
 	await dialog.getByRole('button', { name: 'Cancel' }).click();
 
 	await back.click();

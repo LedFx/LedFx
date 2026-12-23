@@ -64,9 +64,10 @@ describe('kinds', () => {
 			'several of a source, of some types only',
 			{
 				type: 'array',
+				maxItems: 100,
 				items: { 'x-ledfx-enum-source': 'devices', 'x-ledfx-enum-types': ['wled'] }
 			},
-			{ kind: 'references', source: 'devices', types: ['wled'] }
+			{ kind: 'references', source: 'devices', types: ['wled'], max: 100 }
 		],
 		['another list', { type: 'array', items: {} }, { kind: 'unsupported' }],
 		['nothing it knows', {}, { kind: 'unsupported' }]
