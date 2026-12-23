@@ -589,14 +589,17 @@ async def test_a_slow_frame_does_not_start_an_effect_anew(
 ) -> None:
     """One that takes longer than the drawing thread waits for it, but is within the
     limit of a light."""
+    monkeypatch.setattr("ledfx.virtuals.FRAME_STOP_SECONDS", 5.0)
     light, _ = strip_of(core, monkeypatch)
     start(core, "#ff0000")
     await hangs(hang, for_long=False)
     await asyncio.sleep(HANG_AFTER_S * 2)
     effect = light.active_effect
+    assert isinstance(effect, Effect)
     ends_once_it_is_waited_for(hang, light, monkeypatch)
     patch(core, brightness=0.5)
     assert light.active_effect is effect
+    assert effect.config.brightness == 0.5
 
 
 async def test_an_effect_whose_frame_hangs_in_the_send_is_changed_as_it_runs(
@@ -632,7 +635,7 @@ async def test_an_effect_that_hangs_keeps_its_saved_color(
     core: MagicMock, hang: Hang, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The new one follows it too when it gets another value."""
-    light, _ = strip_of(core, monkeypatch)
+    light, sent = strip_of(core, monkeypatch)
     saved = core.palette.colors.create("Signal", "#ff0000").id
     start(core, saved)
     await hangs(hang)
@@ -643,6 +646,9 @@ async def test_an_effect_that_hangs_keeps_its_saved_color(
     assert effect.uses_palette_entry(saved)
     assert light.entry is not None and light.entry.effect is not None
     assert light.entry.effect.config["color"] == saved
+
+    core.palette.colors.update(saved, value="#00ff00")
+    await until(lambda: shows(sent, [0.0, 127.5, 0.0]))
 
 
 async def test_a_setting_that_is_refused_leaves_the_effect_that_hangs(
