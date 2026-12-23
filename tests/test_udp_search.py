@@ -16,7 +16,7 @@ from ledfx import udp_reading, udp_search
 from ledfx.devices.utils.shared_udp_socket import SharedUdpSocket
 from ledfx.errors import Unavailable
 from ledfx.udp_reading import read_packet
-from ledfx.udp_search import Question, ask_the_network
+from ledfx.udp_search import AnswersGoElsewhere, Question, ask_the_network
 from ledfx.utils import own_networks
 from tests.test_utilities.refusals import Refusals
 
@@ -113,7 +113,7 @@ async def test_it_asks_from_a_port_that_ledfx_uses_already(lamp: Lamp) -> None:
 async def test_it_says_that_another_program_has_the_port(lamp: Lamp) -> None:
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as other:
         other.bind(("", 0))
-        with pytest.raises(Unavailable, match="another program uses the port"):
+        with pytest.raises(AnswersGoElsewhere, match="another program uses the port"):
             await answers_to(lamp.question(), from_port=other.getsockname()[1])
 
 

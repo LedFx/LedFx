@@ -12,6 +12,7 @@ from typing_extensions import override
 from ledfx.api.v2.core.binding import Depends
 from ledfx.api.v2.core.problem import logged_problem
 from ledfx.api.v2.models.jobs import Found, Job, JobKind
+from ledfx.api.v2.models.jobs import WaitingFor as ShownStep
 from ledfx.configuration.fields import JobId
 from ledfx.errors import Conflict, NotFound
 from ledfx.events import Events, Resource, ResourceChange, ResourceChangedEvent
@@ -144,7 +145,7 @@ class Jobs:
             self._tasks[job_id].cancel()
 
     def _show_progress(self, job: Job, step: WaitingFor) -> None:
-        job.progress = step
+        job.progress = ShownStep.of(step)
         self._tell(job.id)
 
     def _finish(self, job: Job, task: asyncio.Task[Paired | None]) -> None:

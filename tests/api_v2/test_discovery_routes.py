@@ -169,7 +169,7 @@ async def test_a_search_that_fails_says_why(
     problem = job["problem"]
     assert isinstance(problem, dict)
     assert problem["type"] == "urn:ledfx:problem:unavailable"
-    assert "Network is unreachable" in problem["detail"]
+    assert problem["message"] == {"key": "network_not_searched", "params": {}}
 
 
 async def test_searching_works_in_safe_mode(

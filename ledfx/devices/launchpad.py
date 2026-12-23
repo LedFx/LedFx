@@ -19,6 +19,7 @@ from ledfx.devices.output_supervisor import (
     OutputUnsupported,
 )
 from ledfx.finders import LAUNCHPAD_FINDER
+from ledfx.messages import Message
 
 # import timeit
 
@@ -109,14 +110,19 @@ def open_launchpad() -> LaunchpadModel:
                 _LOGGER.error(" - %s: ERROR", model.name)
                 raise OutputNotReady(
                     f"{model.name} did not open",
-                    told="The Launchpad could not be opened. Is another program "
-                    "using it?",
+                    told=Message(
+                        "launchpad_not_opened",
+                        "The Launchpad could not be opened. Is another program using it?",
+                    ),
                 )
             _LOGGER.info(" - %s: OK", model.name)
             if not model.pad.supported:
                 raise OutputUnsupported(
                     f"{model.name} is not supported",
-                    told="LedFx does not support this Launchpad",
+                    told=Message(
+                        "launchpad_not_supported",
+                        "LedFx does not support this Launchpad.",
+                    ),
                 )
         except Exception:
             # Open opens the output port, then the input, then sets a mode:
@@ -129,7 +135,10 @@ def open_launchpad() -> LaunchpadModel:
             model.pad.__class__.__name__,
         )
         return model
-    raise OutputNotReady("no Launchpad is connected", told="No Launchpad is connected")
+    raise OutputNotReady(
+        "no Launchpad is connected",
+        told=Message("launchpad_not_connected", "No Launchpad is connected."),
+    )
 
 
 def close_launchpad(model: LaunchpadModel) -> None:
@@ -152,7 +161,10 @@ class LaunchpadOutput:
         if not self.model.pad.flush(frame, config.alpha_options, config.diag):
             raise OutputLost(
                 f"Error in Launchpad {self.model.name} flush",
-                told="The connection to the Launchpad was lost",
+                told=Message(
+                    "launchpad_connection_lost",
+                    "The connection to the Launchpad was lost.",
+                ),
             )
 
     def close(self) -> None:

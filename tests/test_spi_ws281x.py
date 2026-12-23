@@ -391,7 +391,7 @@ async def test_a_bus_that_stops_taking_frames_is_opened_again(
         record.write_error = error
         flush_and_wait(device, np.zeros((2, 3)))
         assert device.trouble is not None
-        assert device.trouble.reason == "The connection to /dev/spidev0.0 was lost"
+        assert device.trouble.reason == "The connection to /dev/spidev0.0 was lost."
         record.write_error = None
         record.events.clear()
         await wait_for_event(record, "open 0.0")

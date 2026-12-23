@@ -22,6 +22,7 @@ from ledfx.configuration.fields import DeviceIdStr
 from ledfx.devices.addresses import Host
 from ledfx.errors import Unavailable
 from ledfx.finding import (
+    NETWORK_NOT_SEARCHED,
     Announcement,
     Finder,
     Seen,
@@ -347,7 +348,9 @@ async def _search_by_broadcast(ledfx: "LedFxCore") -> None:
         ("udp",), BROADCAST_SEARCH_S, ledfx.config.lifx_broadcast_address
     )
     if isinstance(scan.error, (LifxError, OSError)):
-        raise Unavailable("Searching the network", str(scan.error)) from scan.error
+        raise Unavailable(
+            "Searching the network", str(scan.error), told=NETWORK_NOT_SEARCHED
+        ) from scan.error
     if scan.error is not None:
         raise scan.error
 
@@ -414,4 +417,6 @@ async def find_lifx_devices(ledfx: "LedFxCore", found: list[FoundLIFX]) -> None:
         str(error.reason if isinstance(error, Unavailable) else error)
         for error in errors
     )
-    raise Unavailable("Searching the network", reasons) from errors[0]
+    raise Unavailable(
+        "Searching the network", reasons, told=NETWORK_NOT_SEARCHED
+    ) from errors[0]

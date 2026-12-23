@@ -1,24 +1,31 @@
 """A device's address: the host a user types, validated and normalised,
 and the IP address a lookup turns it into."""
 
+import asyncio
 import socket
 import threading
 from ipaddress import IPv4Address
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
 import pytest
 from pydantic import TypeAdapter, ValidationError
 
 from ledfx.configuration.models import DeviceEntry
 from ledfx.devices import DeviceManager, NetworkedDevice
-from ledfx.devices.addresses import Host, look_up, normalise_host
+from ledfx.devices.addresses import (
+    ADDRESS_NOT_FOUND,
+    ADDRESS_NOT_USABLE,
+    Host,
+    look_up,
+    normalise_host,
+)
 from ledfx.devices.govee import Govee
 from ledfx.devices.hue import HueDevice
 from ledfx.devices.nanoleaf import NanoleafDevice
 from ledfx.devices.output_supervisor import OutputNotReady
 from ledfx.devices.wled import WLEDDevice
 from ledfx.devices.zengee import ZenggeDevice
-from ledfx.messages import BadValue, message_in
+from ledfx.messages import BadValue, Message, message_in
 from tests.test_utilities.device_context import context_of_core
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.virtuals_core import install_virtuals, stop_virtuals
@@ -229,3 +236,29 @@ async def test_adding_a_device_looks_up_its_host_normalised() -> None:
         )
     stop_virtuals(core)
     assert looked_up == ["strip.example"]
+
+
+@pytest.mark.parametrize("error", [socket.gaierror(-2, "unknown"), TimeoutError()])
+@pytest.mark.parametrize(
+    ("host", "told"),
+    [
+        ("gone.invalid", ADDRESS_NOT_FOUND(address="gone.invalid")),
+        ("someone:hunter2@gone.invalid", ADDRESS_NOT_FOUND(address="gone.invalid")),
+        (
+            "qlc://someone:hunter2@gone.invalid",
+            ADDRESS_NOT_FOUND(address="gone.invalid"),
+        ),
+        ("someone:hun/ter2@gone.invalid", ADDRESS_NOT_USABLE),
+    ],
+)
+async def test_a_host_that_is_not_found_is_named_for_people(
+    error: Exception, host: str, told: Message
+) -> None:
+    loop = asyncio.get_running_loop()
+    with (
+        patch.object(loop, "getaddrinfo", AsyncMock(side_effect=error)),
+        pytest.raises(OutputNotReady) as refused,
+    ):
+        await look_up(host)
+    assert refused.value.told == told
+    assert "ter2" not in str(refused.value)

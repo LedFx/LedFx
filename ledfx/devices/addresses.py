@@ -18,8 +18,8 @@ from pydantic import AfterValidator, BeforeValidator
 
 from ledfx.configuration.fields import IP_ADDRESS_NOT_VALID, X_V2, JsonExtra
 from ledfx.devices.output_supervisor import OutputNotReady
-from ledfx.messages import BadValue, Message
-from ledfx.utilities.security_utils import url_for_log
+from ledfx.messages import BadValue, Message, Sentence
+from ledfx.utilities.security_utils import host_for_people, url_for_log
 
 # Seconds a lookup may take before the device counts as not ready.
 LOOKUP_TIMEOUT_S = 3.0
@@ -44,7 +44,7 @@ def normalise_host(text: str) -> str:
             Message(
                 "address_is_ipv6",
                 "'{address}' is an IPv6 address: LedFx sends to IPv4 addresses only",
-                address=text,
+                address=url_for_log(text),
             ),
             v1_text=f"{text!r} is an IPv6 address: LedFx sends to IPv4 addresses only",
         )
@@ -98,6 +98,22 @@ OptionalHost = Annotated[
 ]
 
 
+ADDRESS_NOT_FOUND = Sentence(
+    "address_not_found", "{address} was not found in the network."
+)
+
+ADDRESS_NOT_USABLE = Message("address_not_usable", "LedFx can't use this address.")
+
+
+def address_not_found(host: str) -> Message:
+    """That nothing in the network has this name. Not every caller has checked it, so
+    it is named only as people may read it."""
+    shown = host_for_people(host)
+    if shown is None:
+        return ADDRESS_NOT_USABLE
+    return ADDRESS_NOT_FOUND(address=shown)
+
+
 async def look_up(host: Host, timeout: float = LOOKUP_TIMEOUT_S) -> IPv4Address:
     """The address host names: host itself if it is an IPv4 address, or
     else the first IPv4 address it resolves to. Raises OutputNotReady if it
@@ -118,13 +134,14 @@ async def look_up(host: Host, timeout: float = LOOKUP_TIMEOUT_S) -> IPv4Address:
                 host, None, family=socket.AF_INET, type=socket.SOCK_DGRAM
             )
     except TimeoutError as error:
+        told = address_not_found(host)
         raise OutputNotReady(
-            f"{host} did not resolve within {timeout} s",
-            told="Its address could not be found",
+            f"{url_for_log(host)} did not resolve within {timeout} s", told=told
         ) from error
     except OSError as error:
+        told = address_not_found(host)
         raise OutputNotReady(
-            f"{host} did not resolve: {error}", told="Its address could not be found"
+            f"{url_for_log(host)} did not resolve: {error}", told=told
         ) from error
     first_address = answers[0][4][0]
     return IPv4Address(first_address)

@@ -306,8 +306,7 @@ class WLED:
         try:
             status, body = await WLED._http(method, url, timeout)
         except (aiohttp.ClientError, TimeoutError):
-            # Without a cause: DeviceManager.add shows the text of an error
-            # that has none.
+            # Without a cause: aiohttp's own error says no more than this one.
             msg = f"WLED {ip_address}: Failed to connect"
             raise WLEDNoAnswer(msg) from None
 

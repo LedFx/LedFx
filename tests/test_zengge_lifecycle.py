@@ -285,7 +285,7 @@ async def test_zengge_does_not_send_to_the_bulb_of_another_device(
         device.leave_anothers_light()
         await wait_until(lambda: bulbs.bulbs[0].calls == ["on", "close"])
         assert reason_offline(device) == (
-            "The light of another device answers at this address"
+            "The light of another device answers at this address."
         )
         await asyncio.sleep(0.2)
         assert len(bulbs.bulbs) == 1

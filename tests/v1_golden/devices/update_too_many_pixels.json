@@ -1,0 +1,158 @@
+[
+  {
+    "request": [
+      "PUT",
+      "/api/devices/strip",
+      {
+        "config": {
+          "pixel_count": 1431655766
+        }
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Error updating device strip: DDP channel count exceeds offset range\"}}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/devices",
+      {
+        "type": "udp",
+        "config": {
+          "name": "udp",
+          "ip_address": "192.0.2.77",
+          "pixel_count": 10
+        }
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Created device udp\"}, \"device\": {\"type\": \"udp\", \"config\": {\"name\": \"udp\", \"icon_name\": \"mdi:led-strip\", \"center_offset\": 0, \"refresh_rate\": 62, \"ip_address\": \"192.0.2.77\", \"pixel_count\": 10, \"port\": 21324, \"udp_packet_type\": \"DRGB\", \"timeout\": 1, \"minimise_traffic\": true}, \"id\": \"dev_0000000001\", \"virtuals\": [], \"own_virtual_id\": \"vrt_0000000002\"}}"
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/devices/dev_0000000001",
+      {
+        "config": {
+          "pixel_count": 65537
+        }
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Error updating device dev_0000000001: Realtime pixel count exceeds 16-bit pixel index range\"}}"
+  },
+  {
+    "request": [
+      "POST",
+      "/api/devices",
+      {
+        "type": "open_pixel_control",
+        "config": {
+          "name": "open_pixel_control",
+          "ip_address": "192.0.2.78",
+          "pixel_count": 10
+        }
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Created device open_pixel_control\"}, \"device\": {\"type\": \"open_pixel_control\", \"config\": {\"name\": \"open_pixel_control\", \"icon_name\": \"mdi:led-strip\", \"center_offset\": 0, \"refresh_rate\": 62, \"ip_address\": \"192.0.2.78\", \"pixel_count\": 10, \"channel\": 0}, \"id\": \"dev_0000000003\", \"virtuals\": [], \"own_virtual_id\": \"vrt_0000000004\"}}"
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/devices/dev_0000000003",
+      {
+        "config": {
+          "pixel_count": 21835
+        }
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Error updating device dev_0000000003: OPC frame exceeds UDP payload ceiling\"}}"
+  },
+  {
+    "stored": [
+      {
+        "id": "desk-lamp",
+        "type": "dummy",
+        "config": {
+          "name": "Desk",
+          "pixel_count": 10
+        }
+      },
+      {
+        "id": "strip",
+        "type": "ddp",
+        "config": {
+          "name": "Strip",
+          "ip_address": "127.0.0.3",
+          "pixel_count": 20
+        }
+      },
+      {
+        "id": "attic",
+        "type": "ddp",
+        "config": {
+          "name": "Attic",
+          "ip_address": "gone.invalid"
+        }
+      },
+      {
+        "id": "garage",
+        "type": "ddp",
+        "config": {
+          "name": "Garage",
+          "ip_address": "127.0.0.6"
+        }
+      },
+      {
+        "id": "tree",
+        "type": "e131",
+        "config": {
+          "name": "Tree",
+          "transmission": "multicast",
+          "universe": 1
+        }
+      },
+      {
+        "id": "arch",
+        "type": "e131",
+        "config": {
+          "name": "Arch",
+          "transmission": "multicast",
+          "universe": 10
+        }
+      },
+      {
+        "id": "dev_0000000001",
+        "type": "udp",
+        "config": {
+          "name": "udp",
+          "icon_name": "mdi:led-strip",
+          "center_offset": 0,
+          "refresh_rate": 62,
+          "ip_address": "192.0.2.77",
+          "pixel_count": 10,
+          "port": 21324,
+          "udp_packet_type": "DRGB",
+          "timeout": 1,
+          "minimise_traffic": true
+        }
+      },
+      {
+        "id": "dev_0000000003",
+        "type": "open_pixel_control",
+        "config": {
+          "name": "open_pixel_control",
+          "icon_name": "mdi:led-strip",
+          "center_offset": 0,
+          "refresh_rate": 62,
+          "ip_address": "192.0.2.78",
+          "pixel_count": 10,
+          "channel": 0
+        }
+      }
+    ],
+    "save_requested": true
+  }
+]

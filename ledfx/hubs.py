@@ -32,9 +32,9 @@ from ledfx.hue_bridge import (
 )
 from ledfx.ids import IdKind, new_id
 from ledfx.loop_thread import assert_loop_thread, start_on_loop
-from ledfx.messages import Message
+from ledfx.messages import Message, Sentence
 from ledfx.names import NAME_IN_BODY, ensure_unique_name, first_free_name, name_and_id
-from ledfx.trouble import Trouble, TroubleCode, trouble_after_failure
+from ledfx.trouble import NO_ANSWER, Trouble, TroubleCode, trouble_after_failure
 from ledfx.utils import is_this_computer
 
 if TYPE_CHECKING:
@@ -57,6 +57,8 @@ class HubKind:
     name: str
     # What to call one in a sentence.
     word: str
+    # What a device behind it says while it can't be used.
+    not_usable: Sentence
     # What people get from it, in one sentence.
     summary: str
     # What to say, and to do, when it has no devices to offer.
@@ -67,6 +69,10 @@ HUB_KINDS: Mapping[HubType, HubKind] = {
     "hue": HubKind(
         name=HUB_NAMES["hue"],
         word="bridge",
+        not_usable=Sentence(
+            "device_bridge_not_usable",
+            'The bridge "{name}" of this device can\'t be used now.',
+        ),
         summary="Lights up the lamps of your Philips Hue entertainment areas.",
         nothing_behind="This bridge has no entertainment area. Make one in the Hue"
         " app, under Settings, Entertainment areas.",
@@ -74,6 +80,10 @@ HUB_KINDS: Mapping[HubType, HubKind] = {
     "openrgb": HubKind(
         name=HUB_NAMES["openrgb"],
         word="server",
+        not_usable=Sentence(
+            "device_server_not_usable",
+            'The server "{name}" of this device can\'t be used now.',
+        ),
         summary="Lights up the RGB parts of a computer that runs OpenRGB.",
         nothing_behind="OpenRGB has found no devices on its computer. Look for them"
         " in OpenRGB there first.",
@@ -155,7 +165,7 @@ class HubManager:
             return None
         hub = self.get_or_raise(hub_id)
         return Trouble(
-            f'Its {HUB_KINDS[hub.type].word} "{hub.name}" can\'t be used now',
+            HUB_KINDS[hub.type].not_usable(name=hub.name),
             trouble.since,
             TroubleCode.HUB,
         )
@@ -261,7 +271,11 @@ class HubManager:
         behind = self.device_ids_behind(hub_id)
         if behind and not with_devices:
             raise InUse(
-                f'"{hub.name}" still has devices: remove them first, or with it',
+                Message(
+                    "hub_has_devices",
+                    '"{name}" still has devices. Remove them first, or with it.',
+                    name=hub.name,
+                ),
                 "device",
                 behind[0],
             )
@@ -306,8 +320,12 @@ class HubManager:
     async def _certificate_of_same(self, hub: HubEntry, address: str) -> str:
         """The certificate of hub's bridge, once it has answered at address."""
         pair_again = NeedsPairing(
-            f"LedFx can't tell that this is the same bridge: pair with the one at"
-            f" {address}"
+            Message(
+                "hue_bridge_not_recognised",
+                "LedFx can't tell that this is the same bridge. Pair with the one at"
+                " {address}.",
+                address=address,
+            )
         )
         if hub.bridge_id is None or hub.certificate is None:
             raise pair_again
@@ -316,7 +334,7 @@ class HubManager:
         except HubTrouble as trouble:
             if trouble.code is TroubleCode.NOT_THIS_SERVICE:
                 raise pair_again from trouble
-            raise NotReady(trouble.reason) from trouble
+            raise NotReady(trouble.told) from trouble
         if found != BridgeIdentity(hub.bridge_id, hub.certificate):
             raise pair_again
         return hub.certificate
@@ -340,7 +358,13 @@ class HubManager:
         assert_loop_thread(self._ledfx.loop)
         ensure_not_restarting(self._ledfx)
         if self.get_or_raise(hub.id) is not hub:
-            raise Conflict(f'"{hub.name}" was changed meanwhile: try again')
+            raise Conflict(
+                Message(
+                    "hub_changed_meanwhile",
+                    '"{name}" was changed meanwhile. Try again.',
+                    name=hub.name,
+                )
+            )
 
     def _changed(self) -> None:
         self._ledfx.config_store.request_save()
@@ -408,7 +432,7 @@ class HubManager:
         now = None
         if trouble is not None:
             before = self.trouble_of(hub.id)
-            now = trouble_after_failure(before, trouble.reason, trouble.code)
+            now = trouble_after_failure(before, trouble.told, trouble.code)
         if self._has(hub):
             self._answers[hub.id] = _Answer(hub, now)
             self._ledfx.derived_changes.look_soon()
@@ -453,7 +477,12 @@ class HubManager:
         if hub.bridge_id not in (None, identity.bridge_id):
             raise _another_bridge()
         if login is None or not login.username:
-            raise HubTrouble("It is not paired with LedFx", TroubleCode.WRONG_LOGIN)
+            raise HubTrouble(
+                Message(
+                    "hue_bridge_not_paired", "LedFx is not paired with the Hue bridge."
+                ),
+                TroubleCode.WRONG_LOGIN,
+            )
         if hub.certificate not in (None, identity.certificate):
             raise _another_bridge()
         access = BridgeAccess(
@@ -507,7 +536,7 @@ class HubManager:
                 "%s was announced at %s, and is not there: %s",
                 name_and_id(hub.name, hub.id),
                 address,
-                trouble.reason,
+                trouble.told,
             )
             return False
         return identity == BridgeIdentity(hub.bridge_id or "", hub.certificate or "")
@@ -668,17 +697,19 @@ def _is_here(host: str) -> bool:
 
 
 def _refusal(hub: HubEntry, trouble: HubTrouble) -> NeedsPairing | NotReady:
-    said = f'"{hub.name}": {trouble.reason}'
     if trouble.code is TroubleCode.WRONG_LOGIN:
-        return NeedsPairing(said)
-    return NotReady(said)
+        return NeedsPairing(trouble.told)
+    # The log says which hub it was.
+    return NotReady(trouble.told, with_ids=f'"{hub.name}": {trouble.told}')
 
 
 def ensure_not_restarting(ledfx: "LedFxCore") -> None:
     """Raise NotReady when what runs has no say any more: LedFx stops, or an import
     or a reset has replaced the config. For a change after a wait."""
     if ledfx.stopping or ledfx.config_store.replaced:
-        raise NotReady("LedFx is restarting: try again after that")
+        raise NotReady(
+            Message("ledfx_is_restarting", "LedFx is restarting. Try again after that.")
+        )
 
 
 def _another_bridge() -> HubTrouble:
@@ -693,9 +724,7 @@ async def _connect(address: str, port: int) -> None:
         async with asyncio.timeout(_CONNECT_S):
             _reader, writer = await asyncio.open_connection(address, port)
     except (TimeoutError, OSError) as error:
-        raise HubTrouble(
-            "Nothing answers at its address", TroubleCode.NO_ANSWER
-        ) from error
+        raise HubTrouble(NO_ANSWER(address=address), TroubleCode.NO_ANSWER) from error
     writer.close()
 
 

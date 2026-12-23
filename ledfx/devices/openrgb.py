@@ -25,6 +25,7 @@ from ledfx.devices.output_supervisor import (
     OutputUnsupported,
 )
 from ledfx.finders import OPENRGB_FINDER
+from ledfx.messages import Message
 from ledfx.openrgb_client import EndingOpenRGBClient
 from ledfx.openrgb_identity import CHOSEN_BY_NUMBER, Identified, Wanted, identify
 
@@ -67,7 +68,9 @@ class OpenRGBOutput:
             # That its list has changed: another device can have this number now.
             raise OutputLost(
                 "the OpenRGB server has listed its devices anew, or it has ended",
-                told="OpenRGB has listed its devices anew",
+                told=Message(
+                    "openrgb_list_changed", "OpenRGB has listed its devices anew."
+                ),
             )
         try:
             send_out(sock, frame, self.device.id)
@@ -108,7 +111,10 @@ def connect_to_server(
         client.disconnect()
         raise OutputUnsupported(
             f"OpenRGB device {device.id} doesn't support direct mode, which LedFx needs",
-            told="This OpenRGB device has no direct mode, which LedFx needs",
+            told=Message(
+                "openrgb_direct_mode_missing",
+                "This OpenRGB device has no direct mode, which LedFx needs.",
+            ),
         )
     # After discovery, which reads with the library's own timeouts.
     sock = device.comms.sock
@@ -121,22 +127,31 @@ def _not_found(client: EndingOpenRGBClient, wanted: Wanted) -> OutputNotReady:
     if wanted.key not in (None, CHOSEN_BY_NUMBER):
         return OutputNotReady(
             "the OpenRGB server doesn't list the device",
-            told="OpenRGB doesn't find this device now",
+            told=Message(
+                "openrgb_device_not_found", "OpenRGB doesn't find this device now."
+            ),
         )
     if any(each is not None and each.id == wanted.number for each in client.devices):
         return OutputNotReady(
             f"OpenRGB device {wanted.number} is another device of LedFx now",
-            told="Another device of LedFx has this number in OpenRGB now: "
-            "change the number",
+            told=Message(
+                "openrgb_number_in_use",
+                "Another device of LedFx has this number in OpenRGB now. Change the number.",
+            ),
         )
     if wanted.number < len(client.devices):
         return OutputNotReady(
             f"the server gave no usable answer about device {wanted.number}",
-            told="OpenRGB's description of this device can't be read",
+            told=Message(
+                "openrgb_device_not_readable",
+                "LedFx can't read what OpenRGB says about this device.",
+            ),
         )
     return OutputNotReady(
         f"couldn't find OpenRGB device ID {wanted.number}",
-        told="OpenRGB has no device with this ID",
+        told=Message(
+            "openrgb_number_not_found", "OpenRGB has no device with this number."
+        ),
     )
 
 

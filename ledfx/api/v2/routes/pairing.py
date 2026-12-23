@@ -10,6 +10,7 @@ from ledfx.configuration.hubs import HUE_BRIDGE_PORT
 from ledfx.configuration.models import HubEntry
 from ledfx.core import LedFxCore
 from ledfx.errors import Conflict, ensure_writable
+from ledfx.messages import Message
 from ledfx.pairing import pair_hue, pair_nanoleaf
 
 router = Router(tag="pairing")
@@ -52,7 +53,9 @@ async def pair_hub_again(hub_id: HubIdParam, ledfx: LedFxDep, jobs: JobsDep) -> 
     ensure_writable(ledfx)
     hub = ledfx.hubs.get_or_raise(hub_id)
     if hub.type != "hue":
-        raise Conflict(f'"{hub.name}" needs no pairing')
+        raise Conflict(
+            Message("hub_without_pairing", '"{name}" needs no pairing.', name=hub.name)
+        )
     return _pair_hue(ledfx, jobs, hub.address, hub.port, None, hub)
 
 

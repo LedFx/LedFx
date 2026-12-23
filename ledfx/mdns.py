@@ -29,6 +29,7 @@ from zeroconf.asyncio import (
 from zeroconf.const import _CLASS_IN, _FLAGS_QR_QUERY, _TYPE_PTR
 
 from ledfx.errors import Unavailable
+from ledfx.finding import NETWORK_NOT_SEARCHED
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -212,7 +213,9 @@ class Mdns:
                         self._service_types, _Announcements(self._hearers)
                     )
             except OSError as error:
-                raise Unavailable("Searching the network", str(error)) from error
+                raise Unavailable(
+                    "Searching the network", str(error), told=NETWORK_NOT_SEARCHED
+                ) from error
             self._connection = connection
         connection.users += 1
         try:
@@ -220,7 +223,9 @@ class Mdns:
                 await connection.wait_until_started()
             except NotRunningException as error:
                 raise Unavailable(
-                    "Searching the network", "mDNS did not start"
+                    "Searching the network",
+                    "mDNS did not start",
+                    told=NETWORK_NOT_SEARCHED,
                 ) from error
             yield connection
         finally:

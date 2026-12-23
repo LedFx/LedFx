@@ -10,8 +10,12 @@ from ledfx.configuration.fields import X_REQUIRED, OutputSetting
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.devices import LED_COUNT, NetworkedDevice
 from ledfx.devices.native_packet import NativePacketDevice
+from ledfx.messages import BadValue, Message
 
 _LOGGER = logging.getLogger(__name__)
+
+# What fits in one UDP packet.
+MOST_PIXELS = 21834
 
 
 class OpenPixelControl(NativePacketDevice[OPCSender]):
@@ -39,8 +43,15 @@ class OpenPixelControl(NativePacketDevice[OPCSender]):
 
     @override
     def _validate_configuration(self) -> None:
-        if not 1 <= self.config.pixel_count <= 21834:
-            raise ValueError("OPC frame exceeds UDP payload ceiling")
+        if not 1 <= self.config.pixel_count <= MOST_PIXELS:
+            raise BadValue(
+                Message(
+                    "opc_too_many_pixels",
+                    "Open Pixel Control takes {most} pixels at most.",
+                    most=MOST_PIXELS,
+                ),
+                v1_text="OPC frame exceeds UDP payload ceiling",
+            )
 
     @override
     def _make_sender(self, destination: IPv4Address) -> OPCSender:

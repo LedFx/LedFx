@@ -327,7 +327,13 @@ async def delete_asset(ledfx: "LedFxCore", path: str) -> None:
 def image_cache() -> ImageCache:
     cache = get_image_cache()
     if cache is None:
-        raise Unavailable("The image cache")
+        raise Unavailable(
+            "The image cache",
+            told=Message(
+                "picture_copies_not_available",
+                "LedFx can't use its copies of pictures from the web now.",
+            ),
+        )
     return cache
 
 

@@ -24,6 +24,7 @@ from ledfx.devices.utils.shared_udp_socket import (
     send_when_there_is_room,
 )
 from ledfx.govee_discovery import GOVEE_FINDER, REPLY_PORT
+from ledfx.messages import Message
 from ledfx.utils import AVAILABLE_FPS
 
 _LOGGER = logging.getLogger(__name__)
@@ -186,7 +187,10 @@ class GoveeOutput:
             pass
         except OSError as error:
             raise OutputLost(
-                f"cannot send to it: {error}", told="LedFx could not send to it"
+                f"cannot send to it: {error}",
+                told=Message(
+                    "govee_not_reached", "LedFx could not send to the Govee light."
+                ),
             ) from error
 
     def send_status_enquiry(self) -> None:
@@ -349,8 +353,10 @@ class Govee(NetworkedDevice[GoveeOutput]):
         except OSError as error:
             raise OutputNotReady(
                 f"cannot open its UDP socket, try the ignore status setting: {error}",
-                told="The port Govee lights answer on could not be opened. "
-                "Try the ignore status setting",
+                told=Message(
+                    "govee_port_not_opened",
+                    "The port that Govee lights answer on could not be opened. Try the setting to ignore the status.",
+                ),
             ) from error
         output = GoveeOutput(udp, str(destination), stretch_to_fit)
         try:
@@ -393,7 +399,10 @@ class Govee(NetworkedDevice[GoveeOutput]):
                 report_forgotten=lambda: self._supervisor.report_lost(
                     output,
                     "the Govee was away, and may have left streaming mode",
-                    told="The Govee stopped answering for a while",
+                    told=Message(
+                        "govee_was_away",
+                        "The Govee light stopped answering for a while.",
+                    ),
                 ),
                 # One more than for a device that tells whether it streams:
                 # to start it again needlessly makes it blink.

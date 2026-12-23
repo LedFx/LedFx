@@ -273,7 +273,8 @@ def logged_problem(exc: BaseException, what: str) -> Problem:
     server's own failure is logged, with the instance that the client sees."""
     problem = problem_for(exc, new_instance())
     if problem.status == 503:  # expected: a device is off, or a library is missing
-        _LOGGER.warning("v2 %s: %s [%s]", what, problem.detail, problem.instance)
+        # str(exc) can say more than the client gets: Unavailable's reason.
+        _LOGGER.warning("v2 %s: %s [%s]", what, exc, problem.instance)
     elif problem.status >= 500:
         _LOGGER.error("v2 %s failed [%s]", what, problem.instance, exc_info=exc)
     return problem

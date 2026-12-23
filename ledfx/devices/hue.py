@@ -39,9 +39,14 @@ from ledfx.devices.output_supervisor import (
     OutputUnsupported,
 )
 from ledfx.events import DeviceGeometryChangedEvent
-from ledfx.hue_bridge import ANOTHER_BRIDGE, BridgeAccess, connected_only_to
+from ledfx.hue_bridge import (
+    ANOTHER_BRIDGE,
+    HUE_BUTTON_NOT_PRESSED,
+    BridgeAccess,
+    connected_only_to,
+)
 from ledfx.hue_discovery import HUE_FINDER
-from ledfx.messages import Told
+from ledfx.messages import BadValue, Message, Told
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -160,11 +165,17 @@ class HueZoneLease:
     # The device is behind another bridge now, so this one can't be asked any more.
     is_lost: bool = False
     # For people, when more is known than that the bridge did not do it.
-    not_stopped_because: str | None = None
+    not_stopped_because: Told | None = None
 
     @property
     def is_to_stop(self) -> bool:
         return self.started and not self.is_lost
+
+
+AREA_NOT_READ = Message(
+    "hue_area_not_read",
+    "LedFx could not read the entertainment area from the Hue bridge.",
+)
 
 
 class LinkButtonNotPressed(NotPaired, ValueError):
@@ -575,7 +586,10 @@ class HueDevice(NetworkedDevice[HueOutput]):
             if response.status_code in (401, 403):
                 raise HueRejected(
                     "Hue bridge refused the credentials",
-                    told="The Hue bridge does not accept LedFx's login",
+                    told=Message(
+                        "hue_login_not_accepted",
+                        "The Hue bridge does not accept LedFx's login.",
+                    ),
                 )
             response.raise_for_status()
             if not 200 <= response.status_code < 300:
@@ -630,7 +644,10 @@ class HueDevice(NetworkedDevice[HueOutput]):
         if errors:
             raise HueZoneActionRejected(
                 "Hue zone action rejected",
-                told="The Hue bridge refused to start the entertainment zone",
+                told=Message(
+                    "hue_area_not_started",
+                    "The Hue bridge refused to start the entertainment area.",
+                ),
             )
 
     def _start_zone_sync(self, lease: HueZoneLease) -> None:
@@ -787,7 +804,9 @@ class HueDevice(NetworkedDevice[HueOutput]):
         if settings.access.username is None:
             raise OutputUnsupported(
                 "Hue is not paired with its bridge",
-                told="It is not paired with the Hue bridge",
+                told=Message(
+                    "hue_bridge_not_paired", "LedFx is not paired with the Hue bridge."
+                ),
             )
         try:
             zone = await self._run_blocking(self._discover_zone, settings)
@@ -860,7 +879,10 @@ class HueDevice(NetworkedDevice[HueOutput]):
                 # error can quote a credential: never interpolate it.
                 raise OutputUnsupported(
                     "Hue is not paired with its bridge",
-                    told="It is not paired with the Hue bridge",
+                    told=Message(
+                        "hue_bridge_not_paired",
+                        "LedFx is not paired with the Hue bridge.",
+                    ),
                 ) from None
         lease = HueZoneLease(settings, shared_zone(settings))
         self._leases.add(lease)
@@ -886,7 +908,10 @@ class HueDevice(NetworkedDevice[HueOutput]):
         except HueBusy as busy:
             await self._stop_session(lease, sender)
             raise OutputNotReady(
-                str(busy), told="Another app streams to the Hue bridge"
+                str(busy),
+                told=Message(
+                    "hue_bridge_in_use", "Another app streams to the Hue bridge."
+                ),
             ) from None
         except HueAnotherBridge as error:
             await self._stop_session(lease, sender)
@@ -1021,7 +1046,7 @@ class HueDevice(NetworkedDevice[HueOutput]):
         if "success" not in result:
             raise LinkButtonNotPressed(
                 "Press the Hue Bridge Link Button and retry",
-                what_to_do="Press the Hue bridge's link button, then try again",
+                told=HUE_BUTTON_NOT_PRESSED,
             )
         credentials = _object(result["success"])
         return HueCredentials(
@@ -1034,7 +1059,10 @@ class HueDevice(NetworkedDevice[HueOutput]):
         if int(_text(_object(response).get("swversion"))) < 1948086000:
             raise HueAppNeeded(
                 "Update the Hue Bridge firmware using the Hue App",
-                told="The Hue bridge's firmware is too old. Update it in the Hue app",
+                told=Message(
+                    "hue_firmware_too_old",
+                    "The Hue bridge's firmware is too old. Update it in the Hue app.",
+                ),
             )
 
     def _discover(self, settings: HueControlSettings) -> HueZone:
@@ -1056,8 +1084,10 @@ class HueDevice(NetworkedDevice[HueOutput]):
         if group is None:
             raise HueAppNeeded(
                 "Set up the requested Hue Entertainment zone in the Hue App",
-                told="The Hue bridge has no entertainment zone with this name. "
-                "Set it up in the Hue app",
+                told=Message(
+                    "hue_area_not_found",
+                    "The Hue bridge has no entertainment area with this name. Make it in the Hue app.",
+                ),
             )
         identifier = _text(group.get("id"))
         response, _ = self._https_request(
@@ -1152,7 +1182,12 @@ class HueDevice(NetworkedDevice[HueOutput]):
             if not discovered:
                 # Without the zone's channel count, no virtual can be made
                 # for the device: refuse it rather than add it half made.
-                raise ValueError(f"Hue zone not discovered: {reason}") from None
+                raise BadValue(
+                    reason.told or AREA_NOT_READ,
+                    v1_text=f"Hue zone not discovered: {reason}",
+                ) from None
             _LOGGER.info("Device %s: zone not discovered yet: %s", self.name, reason)
         except OutputUnsupported as problem:
-            raise ValueError(str(problem)) from None
+            raise BadValue(
+                problem.told or AREA_NOT_READ, v1_text=str(problem)
+            ) from None

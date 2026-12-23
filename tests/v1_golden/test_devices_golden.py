@@ -122,6 +122,11 @@ def ddp(ip_address: object) -> dict[str, object]:
     return {"type": "ddp", "config": {"name": "New", "ip_address": ip_address}}
 
 
+def ten_pixels(device_type: str, ip_address: str) -> dict[str, object]:
+    config = {"name": device_type, "ip_address": ip_address, "pixel_count": 10}
+    return {"type": device_type, "config": config}
+
+
 def wled(**config: object) -> dict[str, object]:
     return {"type": "wled", "config": config}
 
@@ -195,6 +200,14 @@ SCENARIOS: dict[str, list[Step]] = {
         ("PUT", f"{D}/nope", {"config": {}}),
         ("GET", DESK, None),
         ("GET", D, None),
+    ],
+    # More pixels than the device's protocol takes.
+    "update_too_many_pixels": [
+        ("PUT", f"{D}/strip", {"config": {"pixel_count": 1431655766}}),
+        ("POST", D, ten_pixels("udp", "192.0.2.77")),
+        ("PUT", f"{D}/dev_0000000001", {"config": {"pixel_count": 65537}}),
+        ("POST", D, ten_pixels("open_pixel_control", "192.0.2.78")),
+        ("PUT", f"{D}/dev_0000000003", {"config": {"pixel_count": 21835}}),
     ],
     # What a device's new settings do to the segments of its own light.
     "update_own_light": [

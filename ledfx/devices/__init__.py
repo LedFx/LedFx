@@ -51,7 +51,12 @@ from ledfx.configuration.hubs import (
 from ledfx.configuration.models import DeviceEntry, HubEntry, PatternPart
 from ledfx.configuration.plugin import PluginConfig, TypedConfig
 from ledfx.device_patterns import CONNECT_TIMEOUT_S, DevicePatterns
-from ledfx.devices.addresses import Host, address_text, normalise_host
+from ledfx.devices.addresses import (
+    Host,
+    address_not_found,
+    address_text,
+    normalise_host,
+)
 from ledfx.devices.context import DeviceContext
 from ledfx.devices.frame_sender import FrameSender, WaitingFrame
 from ledfx.devices.output_supervisor import (
@@ -103,12 +108,14 @@ from ledfx.names import (
     stored_name_and_id,
 )
 from ledfx.preview import PreviewKind
-from ledfx.trouble import Trouble
+from ledfx.trouble import NO_ANSWER, Trouble
 from ledfx.utils import (
     AVAILABLE_FPS,
     WLED,
     BaseRegistry,
     RegistryLoader,
+    WLEDNoAnswer,
+    WLEDRefused,
     clean_ip,
     get_icon_name,
     wled_support_DDP,
@@ -1495,10 +1502,10 @@ class AddressLookupDevice(Device[OutputT]):
             # After the lookup, which reopens the output to a new address.
             attempt = OpenAttempt(self._supervisor.config_ticket())
             destination = self.destination
+            address = self._address()
         if destination is None:
-            raise OutputNotReady(
-                "its address did not resolve", told="Its address could not be found"
-            )
+            told = address_not_found(address) if address else NO_ADDRESS
+            raise OutputNotReady("its address did not resolve", told=told)
         try:
             await self._prepare_at_once(destination, attempt)
         except OutputNotReady:
@@ -1558,7 +1565,10 @@ class AddressLookupDevice(Device[OutputT]):
         if self._is_anothers_light(destination):
             raise OutputNotReady(
                 "the light of another device has its address",
-                told="The light of another device answers at this address",
+                told=Message(
+                    "device_address_has_another_light",
+                    "The light of another device answers at this address.",
+                ),
             )
         if not self._put_off_preparing(attempt):
             await self._prepare_at_once(destination, attempt)
@@ -1585,7 +1595,10 @@ class AddressLookupDevice(Device[OutputT]):
             self._supervisor.report_lost(
                 output,
                 "the light of another device has its address",
-                told="The light of another device answers at this address",
+                told=Message(
+                    "device_address_has_another_light",
+                    "The light of another device answers at this address.",
+                ),
             )
 
     def _has_left(self, address: str) -> bool:
@@ -1650,7 +1663,7 @@ class AddressLookupDevice(Device[OutputT]):
         """Open the output when _address is None: no lookup is needed (E1.31
         multicast). By default there is no output without an address.
         Loop only."""
-        raise OutputUnsupported("no address is configured", told="No address is set")
+        raise OutputUnsupported("no address is configured", told=NO_ADDRESS)
 
 
 @BaseRegistry.no_registration
@@ -1679,36 +1692,47 @@ class NetworkedDevice(AddressLookupDevice[OutputT]):
         return frozenset({"ip_address"})
 
 
-def _no_answer(error: BaseException) -> str:
-    """What to tell a user about an error: the words that LedFx has for it, if any.
-    Not its text: a library's can hold the URL of the request, and a Nanoleaf's holds
-    its token."""
-    told = getattr(error, "told", None)
-    if isinstance(told, str):
-        return told
-    return f"The device did not answer as expected ({type(error).__name__})"
+NO_ADDRESS = Message(
+    "device_address_missing", "The device has no address in its settings."
+)
 
 
-class OddReply(ValueError):
+def _no_answer(error: BaseException) -> Told:
+    """What to tell a user about an error: the words that LedFx has for it, or for its
+    cause, if any. Not its text: a library's can hold the URL of the request, and a
+    Nanoleaf's holds its token."""
+    cause = error.__cause__ or error
+    for one in (error, cause):
+        told: Told | None = getattr(one, "told", None)
+        if told is not None:
+            return told
+    _LOGGER.warning("The device did not answer as expected (%s)", type(cause).__name__)
+    return Message(
+        "device_answer_not_expected",
+        "The device did not answer, or not as LedFx expects.",
+    )
+
+
+class OddReply(BadValue):
     """The device answered something else than it should. The ValidationError
     of the answer, which is not one of the user's settings, is its cause or,
     when the answer can hold a token, its bad_answer: a traceback quotes the
     cause. An answer that is not even JSON has neither."""
 
     def __init__(
-        self, reason: str, *, bad_answer: ValidationError | None = None
+        self, reason: str, *, told: Message, bad_answer: ValidationError | None = None
     ) -> None:
-        super().__init__(reason)
+        super().__init__(told, v1_text=reason)
         self.bad_answer = bad_answer
 
 
 class NotPaired(Exception):
     """The device lets LedFx in only once someone has pressed its button. Its
-    text is what v1 answers; what_to_do is for that person."""
+    text is what v1 answers; told is for that person, and says what to do."""
 
-    def __init__(self, reason: str, *, what_to_do: str) -> None:
+    def __init__(self, reason: str, *, told: Message) -> None:
         super().__init__(reason)
-        self.what_to_do = what_to_do
+        self.told = told
 
 
 # Shutdowns that outlived their device's SHUTDOWN_TIMEOUT_S, by the name
@@ -1836,7 +1860,8 @@ class SerialDevice(Device[OutputT]):
             baudrate = self.config.baudrate
         if not com_port:
             raise OutputUnsupported(
-                "no serial port is selected", told="No serial port is chosen"
+                "no serial port is selected",
+                told=Message("serial_port_missing", "No serial port is chosen."),
             )
         try:
             port = await self._run_blocking(
@@ -1846,7 +1871,10 @@ class SerialDevice(Device[OutputT]):
             raise OutputNotReady(
                 f"Serial error on {com_port}: {error}. Please ensure your device "
                 "is connected, functioning and the correct COM port is selected.",
-                told="The serial port could not be opened. Is the device plugged in?",
+                told=Message(
+                    "serial_port_not_opened",
+                    "The serial port could not be opened. Is the device plugged in?",
+                ),
             ) from error
         return self._make_output(port)
 
@@ -2177,10 +2205,17 @@ class DeviceManager(RegistryLoader[Device]):
     def why_not_loaded(self, entry: DeviceEntry) -> Told:
         """What is wrong with a device of not_loaded, for people."""
         if not self.knows(entry.type):
-            return "This LedFx doesn't have its type"
+            return Message(
+                "device_type_not_here", "This LedFx doesn't have this type of device."
+            )
         if all_settings(entry, self._ledfx.config) is None:
-            return "LedFx no longer has the bridge or server that it is behind"
-        return "LedFx can't use its settings"
+            return Message(
+                "device_hub_missing",
+                "LedFx no longer has the bridge or server that this device is behind.",
+            )
+        return Message(
+            "device_settings_not_usable", "LedFx can't use the settings of this device."
+        )
 
     async def async_shutdown_devices(self) -> None:
         """Shut every device down at once, those being added too. Each gets
@@ -2270,7 +2305,7 @@ class DeviceManager(RegistryLoader[Device]):
         except (OSError, aiohttp.ClientError) as err:
             raise NotReady(_no_answer(err)) from err
         except NotPaired as err:
-            raise NeedsPairing(err.what_to_do) from err
+            raise NeedsPairing(err.told) from err
         except json.JSONDecodeError as err:
             raise NotReady(_no_answer(err)) from err
         except (KeyError, TypeError) as err:
@@ -2278,10 +2313,18 @@ class DeviceManager(RegistryLoader[Device]):
             # tells it from a mistake in LedFx.
             _LOGGER.warning("Could not add the %s device", device_type, exc_info=err)
             raise NotReady(_no_answer(err)) from err
+        except WLEDNoAnswer as err:
+            told = NO_ANSWER(address=str(config["ip_address"]))
+            raise NotReady(told, with_ids=str(err)) from err
+        except WLEDRefused as err:
+            # Here: that module needs this one.
+            from ledfx.devices.wled import wled_refused_because
+
+            raise NotReady(wled_refused_because(err), with_ids=str(err)) from err
         except ValueError as err:
-            if err.__cause__ is not None:
-                raise NotReady(_no_answer(err.__cause__)) from err
-            raise NotReady(str(err)) from err
+            if err.__cause__ is None:
+                _LOGGER.warning("Could not add the %s device: %s", device_type, err)
+            raise NotReady(_no_answer(err)) from err
 
     async def add_new_device(self, device_type, device_config, hub=None):
         """
@@ -2400,9 +2443,15 @@ class DeviceManager(RegistryLoader[Device]):
             if type(wled_count) is not int or wled_count < 1:
                 # A device still starting up can report no LEDs: there is
                 # nothing to add yet.
-                raise ValueError(
-                    f"WLED at {address_text(resolved_dest)} reported "
-                    f"{wled_count!r} LEDs; try again once it has started"
+                raise BadValue(
+                    Message(
+                        "wled_led_count_not_usable",
+                        "The WLED at {address} reports no LEDs that LedFx can use. "
+                        "Try again once it has started.",
+                        address=address_text(resolved_dest),
+                    ),
+                    v1_text=f"WLED at {address_text(resolved_dest)} reported "
+                    f"{wled_count!r} LEDs; try again once it has started",
                 )
             wled_rgbmode = led_info["rgbw"]
             wled_matrix = reported_matrix(led_info)
@@ -2496,9 +2545,17 @@ class DeviceManager(RegistryLoader[Device]):
         once a reset or an import has replaced the config: the device would
         go into the new one."""
         if self._ledfx.stopping:
-            raise ValueError("LedFx is stopping")
+            raise BadValue(
+                Message("ledfx_is_stopping", "LedFx is stopping."),
+                v1_text="LedFx is stopping",
+            )
         if self._ledfx.config_store.replaced:
-            raise ValueError("LedFx restarts with another config")
+            raise BadValue(
+                Message(
+                    "ledfx_is_restarting", "LedFx is restarting. Try again after that."
+                ),
+                v1_text="LedFx restarts with another config",
+            )
         if hub is not None:
             self._ledfx.hubs.ensure_still(hub)
         hub_id = None if hub is None else hub.id
@@ -2651,7 +2708,7 @@ class DeviceManager(RegistryLoader[Device]):
         except (LedFxError, ValidationError):
             raise
         except ValueError as err:
-            raise RefusedConfig(told_in(err)) from err
+            raise RefusedConfig(told_in(err), with_ids=str(err)) from err
         if new_name is not None:
             self._rename_own_virtual(device)
         self._ledfx.config_store.store_device_settings(
@@ -2688,13 +2745,17 @@ class DeviceManager(RegistryLoader[Device]):
         host = getattr(device.config, "ip_address", None)
         if not host:
             raise Conflict(
-                f'"{device.name}" has no IP address',
+                Message(
+                    "device_without_address",
+                    '"{name}" has no IP address.',
+                    name=device.name,
+                ),
                 with_ids=f"Device {device.id} has no IP address",
             )
         try:
             address = await self._context.look_up(host)
         except OutputNotReady as err:
-            raise NotReady(str(err)) from err
+            raise NotReady(address_not_found(host), with_ids=str(err)) from err
         return await async_ping(
             address=address_text(address),
             count=count,
@@ -2794,7 +2855,17 @@ class DeviceManager(RegistryLoader[Device]):
                     f"existing device {existing_device.name}"
                 )
                 _LOGGER.info(msg)
-                raise AddressInUse(msg, "device", existing_device.id)
+                raise AddressInUse(
+                    Message(
+                        "e131_universes_in_use",
+                        '"{name}" already sends to these E1.31 universes: {universes}.',
+                        name=existing_device.name,
+                        universes=", ".join(map(str, sorted(shared))),
+                    ),
+                    "device",
+                    existing_device.id,
+                    with_ids=msg,
+                )
 
     def _log_shared_multicast_universes(self) -> None:
         """Warn about multicast devices that send to the same universes. Only
@@ -2837,7 +2908,16 @@ class DeviceManager(RegistryLoader[Device]):
         # No test explicitly approved coexistence - reject by default
         msg = f"Ignoring {new_config.get('ip_address', 'unknown')}: Shares IP with existing device {pre_device.name} and no coexistence rule matched"
         _LOGGER.info(msg)
-        raise AddressInUse(msg, "device", pre_device.id)
+        raise AddressInUse(
+            Message(
+                "device_address_taken",
+                '"{name}" has this address, and LedFx can\'t tell the two apart.',
+                name=pre_device.name,
+            ),
+            "device",
+            pre_device.id,
+            with_ids=msg,
+        )
 
     def is_wled_duplicate(self, new_type, new_config, pre_device):
         """
@@ -2847,7 +2927,16 @@ class DeviceManager(RegistryLoader[Device]):
         if new_type == "wled" and pre_device.type == "wled":
             msg = f"Ignoring {new_config['ip_address']}: WLED device already exists as {pre_device.name}"
             _LOGGER.info(msg)
-            raise AddressInUse(msg, "device", pre_device.id)
+            raise AddressInUse(
+                Message(
+                    "wled_added_already",
+                    'LedFx has this WLED already: "{name}".',
+                    name=pre_device.name,
+                ),
+                "device",
+                pre_device.id,
+                with_ids=msg,
+            )
         return False
 
     def is_universe_separated(self, new_type, new_config, pre_device):
@@ -2862,7 +2951,16 @@ class DeviceManager(RegistryLoader[Device]):
                 target = new_config.get("ip_address") or "multicast"
                 msg = f"Ignoring {target}: Shares IP and port {new_config.get('port', DEFAULT_PORT)} and starting universe with existing device {pre_device.name}"
                 _LOGGER.info(msg)
-                raise AddressInUse(msg, "device", pre_device.id)
+                raise AddressInUse(
+                    Message(
+                        "device_universe_taken",
+                        '"{name}" has this address, port and first universe already.',
+                        name=pre_device.name,
+                    ),
+                    "device",
+                    pre_device.id,
+                    with_ids=msg,
+                )
             return True
         return False
 
@@ -2874,7 +2972,16 @@ class DeviceManager(RegistryLoader[Device]):
             if new_config["openrgb_id"] == pre_device.config.openrgb_id:
                 msg = f"Ignoring {new_config['ip_address']}: Shares IP and OpenRGB ID with existing device {pre_device.name}"
                 _LOGGER.info(msg)
-                raise AddressInUse(msg, "device", pre_device.id)
+                raise AddressInUse(
+                    Message(
+                        "openrgb_device_added_already",
+                        'LedFx has this device of OpenRGB already: "{name}".',
+                        name=pre_device.name,
+                    ),
+                    "device",
+                    pre_device.id,
+                    with_ids=msg,
+                )
             return True
         return False
 
@@ -2890,7 +2997,16 @@ class DeviceManager(RegistryLoader[Device]):
             ):
                 msg = f"Ignoring {new_config['ip_address']}: Shares IP, Port, Path and starting address with existing device {pre_device.name}"
                 _LOGGER.info(msg)
-                raise AddressInUse(msg, "device", pre_device.id)
+                raise AddressInUse(
+                    Message(
+                        "osc_destination_taken",
+                        '"{name}" has this address, port, path and first address already.',
+                        name=pre_device.name,
+                    ),
+                    "device",
+                    pre_device.id,
+                    with_ids=msg,
+                )
             return True
         return False
 
@@ -2906,7 +3022,16 @@ class DeviceManager(RegistryLoader[Device]):
             ):
                 msg = f"Ignoring {new_config['ip_address']}: Shares IP, port {new_config['port']} and destination_id with existing device {pre_device.name}"
                 _LOGGER.info(msg)
-                raise AddressInUse(msg, "device", pre_device.id)
+                raise AddressInUse(
+                    Message(
+                        "ddp_destination_taken",
+                        '"{name}" has this address, port and DDP destination already.',
+                        name=pre_device.name,
+                    ),
+                    "device",
+                    pre_device.id,
+                    with_ids=msg,
+                )
             return True
         return False
 
@@ -2918,7 +3043,16 @@ class DeviceManager(RegistryLoader[Device]):
             if new_config["group_name"] == pre_device.config.group_name:
                 msg = f"Ignoring {new_config['ip_address']}: Shares IP and group_name with existing device {pre_device.name}"
                 _LOGGER.info(msg)
-                raise AddressInUse(msg, "device", pre_device.id)
+                raise AddressInUse(
+                    Message(
+                        "hue_area_added_already",
+                        'LedFx has this entertainment area already: "{name}".',
+                        name=pre_device.name,
+                    ),
+                    "device",
+                    pre_device.id,
+                    with_ids=msg,
+                )
             return True
         return False
 
@@ -2942,6 +3076,15 @@ class DeviceManager(RegistryLoader[Device]):
             if new_port == pre_port:
                 msg = f"Ignoring {new_config['ip_address']}: Shares IP and port with existing device {pre_device.name}"
                 _LOGGER.info(msg)
-                raise AddressInUse(msg, "device", pre_device.id)
+                raise AddressInUse(
+                    Message(
+                        "device_port_taken",
+                        '"{name}" has this address and port already.',
+                        name=pre_device.name,
+                    ),
+                    "device",
+                    pre_device.id,
+                    with_ids=msg,
+                )
             return True
         return False

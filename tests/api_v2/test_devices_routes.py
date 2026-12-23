@@ -20,7 +20,7 @@ from ledfx.devices.addresses import LOOKUP_TIMEOUT_S
 from ledfx.devices.dummy import DummyDevice
 from ledfx.errors import SafeMode
 from ledfx.ids import IdKind, is_id
-from ledfx.messages import Message
+from ledfx.messages import BadValue, Message
 from ledfx.utils import WLED
 from tests.api_v2.live_client import greeted
 from tests.api_v2.virtuals_client import (
@@ -56,7 +56,7 @@ EDGE = "vrt_edge000000"
 NO_DEVICE = "dev_gh0st00000"
 
 SECRET = "do-not-show"
-ODD_REPLY = "The device did not answer as expected ({})"
+ODD_REPLY = "The device did not answer, or not as LedFx expects."
 
 CONFIG: dict[str, object] = {
     "devices": [
@@ -330,8 +330,8 @@ async def test_a_device_that_did_not_load_shows_no_settings(v2_client: Client) -
         "type": "gone",
         "available": False,
         "hub_id": None,
-        "reason": "This LedFx doesn't have its type",
-        "message": None,
+        "reason": "This LedFx doesn't have this type of device.",
+        "message": {"key": "device_type_not_here", "params": {}},
     }
 
 
@@ -350,7 +350,8 @@ async def test_a_device_without_its_bridge_says_so(v2_client: Client) -> None:
     device = await get(v2_client, LOST)
     assert (device["available"], device["hub_id"]) == (False, "hub_gane000000")
     assert (
-        device["reason"] == "LedFx no longer has the bridge or server that it is behind"
+        device["reason"]
+        == "LedFx no longer has the bridge or server that this device is behind."
     )
 
 
@@ -358,7 +359,9 @@ async def test_a_device_with_settings_of_no_use_says_so(v2_client: Client) -> No
     core = core_of(v2_client)
     lost = {"id": LOST, "type": "e131", "config": {"universe": "none"}}
     core.config.devices.append(DeviceEntry.model_validate(lost))
-    assert (await get(v2_client, LOST))["reason"] == "LedFx can't use its settings"
+    assert (await get(v2_client, LOST))[
+        "reason"
+    ] == "LedFx can't use the settings of this device."
 
 
 # Secrets
@@ -598,18 +601,25 @@ async def test_multicast_needs_no_address(
 
 
 @pytest.mark.parametrize(
-    ("type_id", "config", "holder", "holder_id"),
+    ("type_id", "config", "holder", "holder_id", "key"),
     [
-        ("ddp", {"name": "New", "ip_address": STRIP_ADDRESS}, "Strip", STRIP),
+        (
+            "ddp",
+            {"name": "New", "ip_address": STRIP_ADDRESS},
+            "Strip",
+            STRIP,
+            "ddp_destination_taken",
+        ),
         (
             "e131",
             {"name": "New", "transmission": "multicast", "universe": 3},
             "Tree",
             TREE,
+            "e131_universes_in_use",
         ),
-        ("dummy", {"name": "strip"}, "Strip", STRIP),
+        ("dummy", {"name": "strip"}, "Strip", STRIP, "device_name_taken"),
         # A virtual's name.
-        ("dummy", {"name": "Shelf"}, "Shelf", SHELF),
+        ("dummy", {"name": "Shelf"}, "Shelf", SHELF, "light_name_taken"),
     ],
 )
 async def test_what_another_has_is_a_conflict_that_names_it(
@@ -618,12 +628,14 @@ async def test_what_another_has_is_a_conflict_that_names_it(
     config: dict[str, object],
     holder: str,
     holder_id: str,
+    key: str,
 ) -> None:
     core = core_of(v2_client)
     before = core.config.model_dump()
     resp = await v2_client.post(D, json={"type": type_id, "config": config})
     problem = await expect_problem(resp, 409, "conflict")
     assert holder in problem["detail"]
+    assert problem["message"]["key"] == key
     kind = "virtual" if holder_id == SHELF else "device"
     assert problem["in_use_by"] == {"kind": kind, "id": holder_id}
     assert core.config.model_dump() == before
@@ -634,7 +646,7 @@ async def test_a_device_that_does_not_answer_is_a_503(v2_client: Client) -> None
         D, json={"type": "wled", "config": {"ip_address": "silent.test"}}
     )
     problem = await expect_problem(resp, 503, "unavailable")
-    assert problem["detail"] == "WLED 127.0.0.4: Failed to connect"
+    assert problem["detail"] == "No answer from silent.test."
 
 
 def _caused_by(cause: Exception, error: Exception) -> Exception:
@@ -645,16 +657,17 @@ def _caused_by(cause: Exception, error: Exception) -> Exception:
 @pytest.mark.parametrize(
     ("raised", "detail"),
     [
-        (ValueError("Update the Hue Bridge firmware using the Hue App"), None),
+        (BadValue(Message("hue_too_old", "Update it."), v1_text="Old"), "Update it."),
+        (ValueError("Invalid Hue channel ID"), ODD_REPLY),
         # A library's error can quote the URL, and with it a token.
         (
             ConnectionError(f"/api/{SECRET}"),
-            "The device did not answer as expected (ConnectionError)",
+            ODD_REPLY,
         ),
         # As LedFx's own error does, if it passes that text on.
         (
             _caused_by(ConnectionError(), ValueError(f"no reply from /api/{SECRET}")),
-            "The device did not answer as expected (ConnectionError)",
+            ODD_REPLY,
         ),
     ],
 )
@@ -662,7 +675,7 @@ async def test_a_device_that_can_not_be_set_up_now_is_a_503(
     v2_client: Client,
     caplog: pytest.LogCaptureFixture,
     raised: Exception,
-    detail: str | None,
+    detail: str,
 ) -> None:
     """The detail tells the user what to do. Nothing is left behind, and the log
     has one line without a traceback."""
@@ -672,7 +685,7 @@ async def test_a_device_that_can_not_be_set_up_now_is_a_503(
             D, json={"type": "dummy", "config": {"name": "Lamp"}}
         )
     problem = await expect_problem(resp, 503, "unavailable")
-    assert problem["detail"] == (detail or str(raised))
+    assert problem["detail"] == detail
     assert core_of(v2_client).config.model_dump() == before
     (line,) = [r for r in caplog.records if r.name == "ledfx.api.v2.core.problem"]
     assert (line.levelname, line.exc_info) == ("WARNING", None)
@@ -698,7 +711,7 @@ async def test_a_nanoleaf_is_paired_when_it_is_added(v2_client: Client) -> None:
         panel.pairing = False
         resp = await v2_client.post(D, json=body)
         problem = await expect_problem(resp, 409, "needs-pairing")
-        assert "Hold the Nanoleaf's power button" in problem["detail"]
+        assert problem["message"]["key"] == "nanoleaf_button_not_pressed"
         assert core_of(v2_client).config.model_dump() == before
 
         panel.pairing = True
@@ -720,7 +733,7 @@ async def test_a_broken_answer_of_a_nanoleaf_is_a_503(
         config = {"name": "Wall", "ip_address": "127.0.0.1", "port": port}
         resp = await v2_client.post(D, json={"type": "nanoleaf", "config": config})
     problem = await expect_problem(resp, 503, "unavailable")
-    assert "The device did not answer as expected" in problem["detail"]
+    assert problem["detail"] == ODD_REPLY
     assert "s3cret" not in problem["detail"]
 
 
@@ -746,10 +759,7 @@ async def test_an_odd_reply_of_a_nanoleaf_is_a_503(
         config = {"name": "Wall", "ip_address": "127.0.0.1", "port": panel.port}
         resp = await v2_client.post(D, json={"type": "nanoleaf", "config": config})
     problem = await expect_problem(resp, 503, "unavailable")
-    assert problem["detail"] == (
-        "Wall: something answered, but not like a Nanoleaf (HTTP 200). "
-        "Check its IP address and port"
-    )
+    assert problem["detail"] == "There is no Nanoleaf at 127.0.0.1."
 
 
 async def test_a_nanoleaf_that_has_no_leds_is_a_503(v2_client: Client) -> None:
@@ -758,7 +768,7 @@ async def test_a_nanoleaf_that_has_no_leds_is_a_503(v2_client: Client) -> None:
         config = {"name": "Wall", "ip_address": "127.0.0.1", "port": panel.port}
         resp = await v2_client.post(D, json={"type": "nanoleaf", "config": config})
     problem = await expect_problem(resp, 503, "unavailable")
-    assert problem["detail"] == ODD_REPLY.format("ValidationError")
+    assert problem["message"]["key"] == "nanoleaf_layout_not_usable"
 
 
 WLED_INFO = {
@@ -771,24 +781,40 @@ WLED_INFO = {
 
 
 @pytest.mark.parametrize(
-    ("reply", "error"),
+    "reply",
     [
-        ({**WLED_INFO, "leds": None}, "TypeError"),
-        ({"brand": "WLED", "name": "WLED"}, "KeyError"),
-        ({**WLED_INFO, "mac": None}, "TypeError"),
-        ({**WLED_INFO, "vid": "new"}, "TypeError"),
-        (json.JSONDecodeError("Expecting value", "", 0), "JSONDecodeError"),
+        {**WLED_INFO, "leds": None},
+        {"brand": "WLED", "name": "WLED"},
+        {**WLED_INFO, "mac": None},
+        {**WLED_INFO, "vid": "new"},
+        json.JSONDecodeError("Expecting value", "", 0),
     ],
 )
 async def test_an_odd_reply_of_a_wled_is_a_503(
-    v2_client: Client, reply: dict[str, object] | Exception, error: str
+    v2_client: Client, reply: dict[str, object] | Exception
 ) -> None:
     with patch.object(WLED, "get_config", AsyncMock(side_effect=[reply])):
         resp = await v2_client.post(
             D, json={"type": "wled", "config": {"ip_address": "wled.test"}}
         )
     problem = await expect_problem(resp, 503, "unavailable")
-    assert problem["detail"] == ODD_REPLY.format(error)
+    assert problem["detail"] == ODD_REPLY
+
+
+@pytest.mark.parametrize(
+    ("status", "key"), [(404, "wled_not_at_address"), (500, "wled_refused_request")]
+)
+async def test_a_wled_that_answers_with_an_error_is_a_503(
+    v2_client: Client, caplog: pytest.LogCaptureFixture, status: int, key: str
+) -> None:
+    """The client is told what is wrong, and the log has the status."""
+    with patch.object(WLED, "_http", AsyncMock(return_value=(status, b""))):
+        resp = await v2_client.post(
+            D, json={"type": "wled", "config": {"ip_address": "wled.test"}}
+        )
+    problem = await expect_problem(resp, 503, "unavailable")
+    assert problem["message"]["key"] == key
+    assert f"API Error - {status}" in caplog.text
 
 
 # Changing
@@ -1039,8 +1065,8 @@ async def test_a_ping_ends_within_five_seconds(
     ("device_id", "status", "suffix", "detail"),
     [
         (DESK, 409, "conflict", '"Desk" has no IP address'),
-        (ATTIC, 503, "unavailable", "gone.invalid did not resolve"),
-        (GARAGE, 503, "unavailable", "Ping is not available"),
+        (ATTIC, 503, "unavailable", "gone.invalid was not found in the network."),
+        (GARAGE, 503, "unavailable", "This computer does not let LedFx ping devices."),
     ],
 )
 async def test_a_ping_that_can_not_be_sent(

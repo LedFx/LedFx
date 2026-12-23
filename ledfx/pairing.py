@@ -10,11 +10,18 @@ from typing import TYPE_CHECKING, Literal, TypeVar
 import aiohttp
 
 from ledfx.devices import OddReply
-from ledfx.devices.nanoleaf import new_token
+from ledfx.devices.nanoleaf import NANOLEAF_BUTTON_NOT_PRESSED, new_token
 from ledfx.errors import NeedsPairing, NotReady
 from ledfx.hubs import ensure_not_restarting
-from ledfx.hue_bridge import HubTrouble, identity_at, looked_up, new_login
-from ledfx.trouble import TroubleCode
+from ledfx.hue_bridge import (
+    HUE_BUTTON_NOT_PRESSED,
+    HubTrouble,
+    identity_at,
+    looked_up,
+    new_login,
+)
+from ledfx.messages import Message, Told
+from ledfx.trouble import NO_ANSWER
 
 if TYPE_CHECKING:
     from ledfx.configuration.models import HubEntry, HubLogin
@@ -28,11 +35,14 @@ SECONDS_TO_PRESS = 60.0
 # A bridge pairs for 30 seconds after its button was pressed.
 SECONDS_BETWEEN_TRIES = 1.0
 
-PRESS_ON_HUE = "Press the round button on top of the Hue bridge"
-PRESS_ON_NANOLEAF = (
+PRESS_ON_HUE = Message(
+    "hue_button_needed", "Press the round button on top of the Hue bridge."
+)
+PRESS_ON_NANOLEAF = Message(
+    "nanoleaf_button_needed",
     "Hold the Nanoleaf's power button for 5 to 7 seconds, until its lights flash. For"
     " a Skylight, choose Connect to API in the settings of the device in the Nanoleaf"
-    " app"
+    " app.",
 )
 
 
@@ -42,7 +52,7 @@ class WaitingFor:
 
     waiting_for: Literal["button"]
     # One sentence for people, or two.
-    what_to_do: str
+    what_to_do: Told
 
 
 @dataclass(frozen=True)
@@ -76,9 +86,11 @@ async def pair_hue(
         async def ask() -> "HubLogin | None":
             return await new_login(found, port, certificate=bridge.certificate)
 
-        login = await _once_pressed(ask, PRESS_ON_HUE, tell)
+        login = await _once_pressed(
+            ask, PRESS_ON_HUE, tell, too_late=HUE_BUTTON_NOT_PRESSED
+        )
     except HubTrouble as trouble:
-        raise NotReady(_told(trouble, address, "Hue bridge")) from trouble
+        raise NotReady(trouble.told) from trouble
     paired = ledfx.hubs.paired(bridge, login, address, port, name=name, hub=hub)
     return Paired(hub_id=paired.id)
 
@@ -95,13 +107,13 @@ async def pair_nanoleaf(
         async def ask() -> str | None:
             return await new_token(found, port)
 
-        token = await _once_pressed(ask, PRESS_ON_NANOLEAF, tell)
-    except HubTrouble as trouble:
-        raise NotReady(_told(trouble, address, "Nanoleaf")) from trouble
-    except OddReply as error:
-        raise NotReady(f"There is no Nanoleaf at {address}") from error
+        token = await _once_pressed(
+            ask, PRESS_ON_NANOLEAF, tell, too_late=NANOLEAF_BUTTON_NOT_PRESSED
+        )
+    except (HubTrouble, OddReply) as error:
+        raise NotReady(error.told) from error
     except (OSError, TimeoutError, aiohttp.ClientError) as error:
-        raise NotReady(f"Nothing answers at {address}") from error
+        raise NotReady(NO_ANSWER(address=address)) from error
     ensure_not_restarting(ledfx)
     known = _nanoleaf_at(ledfx, found, port)
     if known is not None:
@@ -118,7 +130,11 @@ async def pair_nanoleaf(
 
 
 async def _once_pressed(
-    ask: Callable[[], Awaitable[T | None]], what_to_do: str, tell: Tell
+    ask: Callable[[], Awaitable[T | None]],
+    what_to_do: Message,
+    tell: Tell,
+    *,
+    too_late: Message,
 ) -> T:
     """What ask answers once somebody has pressed the button. Any trouble ends the
     wait."""
@@ -126,7 +142,7 @@ async def _once_pressed(
     give_up_at = loop.time() + SECONDS_TO_PRESS
     while (answer := await ask()) is None:
         if loop.time() >= give_up_at:
-            raise NeedsPairing(f"Nobody did it in time. {what_to_do}, then try again")
+            raise NeedsPairing(too_late)
         tell(WaitingFor("button", what_to_do))
         await asyncio.sleep(SECONDS_BETWEEN_TRIES)
     return answer
@@ -141,16 +157,3 @@ def _nanoleaf_at(ledfx: "LedFxCore", address: str, port: int) -> "Device | None"
         ):
             return device
     return None
-
-
-def _told(trouble: HubTrouble, address: str, what: str) -> str:
-    """A hub's trouble says "its address", but this one may be nowhere yet."""
-    match trouble.code:
-        case TroubleCode.NO_ANSWER:
-            return f"Nothing answers at {address}"
-        case TroubleCode.UNKNOWN_HOST:
-            return f"{address} was not found in the network"
-        case TroubleCode.NOT_THIS_SERVICE:
-            return f"There is no {what} at {address}"
-        case _:
-            return f"The {what} at {address} answered, but did not pair with LedFx"

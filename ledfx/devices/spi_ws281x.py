@@ -35,6 +35,7 @@ from ledfx.devices.utils.rgbw_conversion import (
     WHITE_FUNCS_MAPPING,
     OutputMode,
 )
+from ledfx.messages import Message
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -218,11 +219,17 @@ class SPI_WS281X(Device[SpiStripOutput]):
             if sys.platform != "linux":
                 raise OutputUnsupported(
                     "spidev is only for Linux",
-                    told="It works only when LedFx runs on a Raspberry Pi, or on another Linux computer with an SPI bus",
+                    told=Message(
+                        "spi_not_supported",
+                        "This device works only when LedFx runs on a Raspberry Pi, or on another Linux computer with an SPI bus.",
+                    ),
                 )
             raise OutputUnsupported(
                 "the spidev package is not installed",
-                told="The spidev package is not installed. Install it with: pip install 'ledfx[spi]'",
+                told=Message(
+                    "spi_package_missing",
+                    "The spidev package is not installed. Install ledfx[spi] with pip.",
+                ),
             )
         with self.device_lock:
             config = self.config
@@ -238,26 +245,38 @@ class SPI_WS281X(Device[SpiStripOutput]):
             if config.spi_bus == 0:
                 raise OutputNotReady(
                     f"there is no {address}",
-                    told="SPI is turned off. On a Raspberry Pi, turn it on with 'sudo raspi-config', under Interface Options",
+                    told=Message(
+                        "spi_turned_off",
+                        "SPI is turned off. On a Raspberry Pi, turn it on with 'sudo raspi-config', under Interface Options.",
+                    ),
                 ) from error
             raise OutputNotReady(
                 f"there is no {address}",
-                told="SPI bus 1 is turned off. On a Raspberry Pi, add dtoverlay=spi1-1cs to /boot/firmware/config.txt and restart it",
+                told=Message(
+                    "spi_bus_1_turned_off",
+                    "SPI bus 1 is turned off. On a Raspberry Pi, add dtoverlay=spi1-1cs to /boot/firmware/config.txt and restart it.",
+                ),
             ) from error
         except PermissionError as error:
             raise OutputNotReady(
                 f"no permission to open {address}",
-                told="LedFx may not use SPI. Add the user it runs as to the group spi, log that user in again and restart LedFx",
+                told=Message(
+                    "spi_not_allowed",
+                    "LedFx may not use SPI. Add the user it runs as to the group spi, log that user in again and restart LedFx.",
+                ),
             ) from error
         except BlockingIOError as error:
             raise OutputNotReady(
                 f"another strip holds {address}",
-                told="Another strip already uses this SPI bus. Put this one on the other bus, or remove the other strip",
+                told=Message(
+                    "spi_bus_in_use",
+                    "Another strip already uses this SPI bus. Put this one on the other bus, or remove the other strip.",
+                ),
             ) from error
         except OSError as error:
             raise OutputNotReady(
                 f"{address} could not be opened: {error}",
-                told="The SPI bus could not be opened",
+                told=Message("spi_bus_not_opened", "The SPI bus could not be opened."),
             ) from error
         bytes_per_led = output_mode.channels_per_pixel * SPI_BYTES_PER_COLOUR
         if config.pixel_count * bytes_per_led > limit:

@@ -221,7 +221,7 @@ async def test_a_govee_whose_frames_cannot_be_sent_is_reopened() -> None:
         await settle(device)
         # Lost: closed (its socket let go of, though streaming could not
         # be switched off), and offline while it reopens.
-        assert reason_offline(device) == "LedFx could not send to it"
+        assert reason_offline(device) == "LedFx could not send to the Govee light."
         assert sockets.shared.releases == 1
         await device.async_shutdown()
 

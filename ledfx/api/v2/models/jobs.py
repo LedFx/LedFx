@@ -2,16 +2,18 @@
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Annotated, Literal, get_args, get_type_hints
+from typing import Annotated, Literal, Self, get_args, get_type_hints
 
 from pydantic import Field
 
+from ledfx.api.v2.core.message import WHICH_SENTENCE, MessageKey, message_key
 from ledfx.api.v2.core.problem import Problem
 from ledfx.configuration.fields import JobId
 from ledfx.launchpad_discovery import FoundLaunchpad
 from ledfx.lifx_discovery import FoundLIFX
 from ledfx.mqtt_discovery import FoundBroker, FoundHomeAssistant
-from ledfx.pairing import Paired, WaitingFor
+from ledfx.pairing import Paired
+from ledfx.pairing import WaitingFor as KnownStep
 from ledfx.sendspin.discovery import FoundSendspinServer
 from ledfx.wled_discovery import FoundWLED
 
@@ -44,6 +46,21 @@ def discoverable_types() -> frozenset[str]:
         for found_class in found_classes
         for type_id in get_args(get_type_hints(found_class)["type"])
     )
+
+
+@dataclass(frozen=True)
+class WaitingFor:
+    """What somebody has to do before the work goes on."""
+
+    waiting_for: Literal["button"]
+    what_to_do: str
+    message: Annotated[
+        MessageKey | None, Field(description=WHICH_SENTENCE.format("what_to_do"))
+    ]
+
+    @classmethod
+    def of(cls, step: KnownStep) -> Self:
+        return cls(step.waiting_for, str(step.what_to_do), message_key(step.what_to_do))
 
 
 # A dataclass, not a model: a running job's result is the list its work appends

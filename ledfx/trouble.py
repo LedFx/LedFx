@@ -7,7 +7,12 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from enum import StrEnum
 
-from ledfx.messages import Message, Told, message_in
+from ledfx.messages import Message, Sentence, Told, message_in
+
+# What devices, integrations and hubs have in common.
+NO_ANSWER = Sentence("address_not_answering", "No answer from {address}.")
+CONNECTION_LOST = Sentence("connection_lost", "The connection to {address} was lost.")
+NOT_CONNECTED = Sentence("connection_not_made", "LedFx could not connect to {address}.")
 
 
 class TroubleCode(StrEnum):

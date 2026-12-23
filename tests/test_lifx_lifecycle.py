@@ -350,7 +350,7 @@ async def test_a_strip_without_extended_multizone_waits_for_a_config_change(
         await asyncio.sleep(0.5)
         assert "power True" not in BULBS.calls
         assert reason_offline(device) == (
-            "This LIFX strip has no extended multizone mode, which LedFx needs"
+            "This LIFX strip has no extended multizone mode, which LedFx needs."
         )
         assert [record for record in caplog.records if record.exc_info] == []
         await device.async_shutdown()

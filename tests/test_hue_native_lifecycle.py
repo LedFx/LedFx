@@ -839,7 +839,7 @@ async def test_a_zone_start_refused_while_another_app_streams_is_retried(
     bridge.busy_zone = busy_zone
     device.activate()
     await settle(device)
-    assert reason_offline(device) == "Another app streams to the Hue bridge"
+    assert reason_offline(device) == "Another app streams to the Hue bridge."
     assert senders.built == []
     assert "stop" not in bridge.actions(), "the zone is the other app's"
     bridge.busy_zone = None
@@ -872,8 +872,8 @@ async def test_a_refused_zone_start_waits_for_a_config_change(
     assert (
         reason_offline(device)
         == {
-            "errors": "The Hue bridge refused to start the entertainment zone",
-            "forbidden": "The Hue bridge does not accept LedFx's login",
+            "errors": "The Hue bridge refused to start the entertainment area.",
+            "forbidden": "The Hue bridge does not accept LedFx's login.",
         }[refusal]
     )
     bridge.reject_zone_actions = bridge.refuse_zone_actions = False
@@ -1000,7 +1000,7 @@ async def test_an_unpaired_hue_says_so(bridge: FakeBridge) -> None:
     device = HueDevice(device_context(), unpaired_config())
     device.activate()
     await settle(device)
-    assert reason_offline(device) == "It is not paired with the Hue bridge"
+    assert reason_offline(device) == "LedFx is not paired with the Hue bridge."
     await device.async_shutdown()
 
 
@@ -1010,7 +1010,7 @@ async def test_a_hue_whose_pairing_was_not_stored_says_so(bridge: FakeBridge) ->
     device = HueDevice(device_context(), config(clientkey=None))
     device.activate()
     await settle(device)
-    assert reason_offline(device) == "It is not paired with the Hue bridge"
+    assert reason_offline(device) == "LedFx is not paired with the Hue bridge."
     await device.async_shutdown()
 
 
@@ -1022,14 +1022,13 @@ async def test_a_hue_that_needs_the_hue_app_says_what_to_do_there(
     device.activate()
     await settle(device)
     assert reason_offline(device) == (
-        "The Hue bridge has no entertainment zone with this name. "
-        "Set it up in the Hue app"
+        "The Hue bridge has no entertainment area with this name. Make it in the Hue app."
     )
     bridge.firmware = "1"
     device.update_config({"group_name": "Kitchen"})
     await settle(device)
     assert reason_offline(device) == (
-        "The Hue bridge's firmware is too old. Update it in the Hue app"
+        "The Hue bridge's firmware is too old. Update it in the Hue app."
     )
     await device.async_shutdown()
 
@@ -1443,14 +1442,14 @@ async def test_a_device_that_was_in_use_says_that_another_bridge_is_there(
     device.activate()
     await settle(device)
     assert device.trouble is not None
-    assert device.trouble.reason == ANOTHER_BRIDGE
+    assert device.trouble.told == ANOTHER_BRIDGE
     # The bridge is back, and does not stop it: that is another trouble.
     bridge.certificate = None
     bridge.failing_stops = 3
     device.deactivate()
     device.activate()
     await settle(device)
-    assert device.trouble.reason != ANOTHER_BRIDGE
+    assert device.trouble.told != ANOTHER_BRIDGE
     await device.async_shutdown()
 
 
@@ -1463,7 +1462,7 @@ async def test_a_broken_connection_is_not_another_bridge(
     await settle(device)
     await device.async_shutdown()
     assert device.trouble is not None
-    assert device.trouble.reason != ANOTHER_BRIDGE
+    assert device.trouble.told != ANOTHER_BRIDGE
 
 
 @pytest.mark.parametrize("was_discovered", [False, True])
@@ -1481,7 +1480,7 @@ async def test_a_device_says_that_another_bridge_is_there(
     device.activate()
     await settle(device)
     assert device.trouble is not None
-    assert device.trouble.reason == ANOTHER_BRIDGE
+    assert device.trouble.told == ANOTHER_BRIDGE
     assert bridge.requests == []
     await device.async_shutdown()
 
@@ -1495,7 +1494,7 @@ async def test_a_device_says_at_the_start_that_another_bridge_is_there(
     with pytest.raises(ConnectionError):
         await device.async_initialize()
     assert device.trouble is not None
-    assert device.trouble.reason == ANOTHER_BRIDGE
+    assert device.trouble.told == ANOTHER_BRIDGE
     await device.async_shutdown()
 
 

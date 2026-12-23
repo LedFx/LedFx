@@ -8,12 +8,14 @@ from annotated_types import MaxLen, MinLen
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 from pydantic.json_schema import JsonSchemaValue, SkipJsonSchema
 
+from ledfx.api.v2.core.message import WHICH_SENTENCE, MessageKey, message_key
 from ledfx.api.v2.models.trouble import Trouble
 from ledfx.behind_hubs import BehindHub as KnownBehindHub
 from ledfx.configuration.models import HubEntry, HubType
 from ledfx.devices.addresses import normalise_host
 from ledfx.trouble import Trouble as KnownTrouble
 from ledfx.trouble import TroubleCode
+from ledfx.utilities.security_utils import host_for_people
 
 _CLOSED = ConfigDict(extra="forbid", frozen=True)
 OPENRGB_PORT = 6742
@@ -46,7 +48,10 @@ class Hub(BaseModel):
     id: str
     type: HubType
     name: str
-    address: str
+    address: str = Field(
+        description="Its host name or IP address. Empty when LedFx has an address "
+        "from an old config in which it can't tell the host: enter it again"
+    )
     port: int
     online: bool = Field(
         description="Whether it was there, and let LedFx in, when LedFx last asked: "
@@ -77,7 +82,8 @@ class Hub(BaseModel):
             id=hub.id,
             type=hub.type,
             name=hub.name,
-            address=hub.address,
+            # One taken over from an old config can be more than a host.
+            address=host_for_people(hub.address) or "",
             port=hub.port,
             online=online,
             trouble=Trouble.of(trouble),
@@ -131,10 +137,16 @@ class BehindHub(BaseModel):
     cannot_add: str | None = Field(
         description="Why it can't be added, for people to read. Null when it can"
     )
+    message: MessageKey | None = Field(description=WHICH_SENTENCE.format("cannot_add"))
 
     @classmethod
     def of(cls, known: KnownBehindHub) -> Self:
-        return cls.model_validate(asdict(known))
+        shown = {
+            **asdict(known),
+            "cannot_add": None if known.cannot_add is None else str(known.cannot_add),
+            "message": message_key(known.cannot_add),
+        }
+        return cls.model_validate(shown)
 
 
 # What people enter for a Hue bridge. A docstring would be shown to them.

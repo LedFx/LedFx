@@ -3575,6 +3575,8 @@ export interface components {
              * @description The lights in an entertainment area. Null for a device of an OpenRGB server
              */
             light_count: number | null;
+            /** @description Which sentence cannot_add is, for a client in another language. Null when there is none, or when it has no key yet: show the English */
+            message: components["schemas"]["MessageKey"] | null;
             /** Name */
             name: string;
             /**
@@ -17823,7 +17825,10 @@ export interface components {
          *     server. It has the address, and for a bridge the login, of all its devices.
          */
         Hub: {
-            /** Address */
+            /**
+             * Address
+             * @description Its host name or IP address. Empty when LedFx has an address from an old config in which it can't tell the host: enter it again
+             */
             address: string;
             /**
              * Devices
@@ -22172,6 +22177,8 @@ export interface components {
          * @description What somebody has to do before the work goes on.
          */
         WaitingFor: {
+            /** @description Which sentence what_to_do is, for a client in another language. Null when there is none, or when it has no key yet: show the English */
+            message: components["schemas"]["MessageKey"] | null;
             /**
              * Waiting for
              * @constant

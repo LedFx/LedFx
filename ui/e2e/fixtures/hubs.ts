@@ -39,6 +39,7 @@ export const area = (name: string, more: Partial<Schemas['BehindHub']> = {}) =>
 		used_by_another_app: false,
 		add: { type: 'hue', hub_id: HUE.id, config: { name, group_name: name } },
 		cannot_add: null,
+		message: null,
 		...more
 	}) satisfies Schemas['BehindHub'];
 
@@ -64,7 +65,7 @@ export async function answerHubs(page: Page, start: Hub[], behind: Schemas['Behi
 			kind: 'pair',
 			status: 'running',
 			can_cancel: true,
-			progress: { waiting_for: 'button', what_to_do: PRESS },
+			progress: { waiting_for: 'button', what_to_do: PRESS, message: null },
 			problem: null,
 			result: null,
 			...ended

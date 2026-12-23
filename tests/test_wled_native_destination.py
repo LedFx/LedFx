@@ -696,24 +696,24 @@ def nothing_answers(url: str, *, timeout: float) -> requests.Response:
     raise requests.ConnectionError
 
 
-NOT_A_WLED = "What answers at this address is not a WLED"
-UNREADABLE = "LedFx could not read the WLED's answer"
+NOT_A_WLED = "What answers at this address is not a WLED."
+UNREADABLE = "LedFx could not read the WLED's answer."
 
 
 @pytest.mark.parametrize(
     ("get", "reason"),
     [
-        (nothing_answers, "No answer from 127.0.0.1"),
+        (nothing_answers, "No answer from 127.0.0.1."),
         (wled_answers(200, '{"name": "a printer"}'), NOT_A_WLED),
         (wled_answers(200, "<html>"), NOT_A_WLED),
         (wled_answers(404, ""), NOT_A_WLED),
         (wled_answers(401, ""), NOT_A_WLED),
         (wled_answers(200, '{"brand": "WLED", "leds": [1, 2]}'), UNREADABLE),
         (wled_answers(200, '{"brand": "WLED"}'), UNREADABLE),
-        (wled_answers(503, ""), "The WLED refused LedFx's request"),
+        (wled_answers(503, ""), "The WLED refused LedFx's request."),
         (
             wled_answers(200, '{"brand": "WLED", "leds": {"count": 0, "rgbw": false}}'),
-            "The WLED reports no LEDs",
+            "The WLED reports no LEDs.",
         ),
     ],
 )

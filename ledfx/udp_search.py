@@ -13,6 +13,8 @@ from ipaddress import IPv4Address
 
 from ledfx.devices.utils.shared_udp_socket import SharedUdpSocket
 from ledfx.errors import Unavailable
+from ledfx.finding import NETWORK_NOT_SEARCHED
+from ledfx.messages import Message
 from ledfx.udp_reading import read_packet
 from ledfx.utils import own_networks
 
@@ -157,12 +159,24 @@ async def _socket_on(port: int | None) -> AsyncIterator[socket.socket]:
         lease.release()
 
 
+class AnswersGoElsewhere(Unavailable):
+    """Another program has the port that the answers to a search come to."""
+
+
 @contextmanager
 def _said_as_unavailable() -> Iterator[None]:
     try:
         yield
     except OSError as error:
-        reason = str(error)
         if error.errno == errno.EADDRINUSE:
-            reason = "another program uses the port that the answers come to"
-        raise Unavailable("Searching the network", reason) from error
+            raise AnswersGoElsewhere(
+                "Searching the network",
+                "another program uses the port that the answers come to",
+                told=Message(
+                    "search_port_in_use",
+                    "Another program uses the port that the answers come to.",
+                ),
+            ) from error
+        raise Unavailable(
+            "Searching the network", str(error), told=NETWORK_NOT_SEARCHED
+        ) from error

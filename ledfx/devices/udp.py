@@ -10,6 +10,7 @@ from ledfx.configuration.fields import X_REQUIRED, InForms, OneOf, OutputSetting
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.devices import LED_COUNT, NetworkedDevice
 from ledfx.devices.native_packet import NativePacketDevice, PacedOutput
+from ledfx.messages import BadValue, Message
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -114,11 +115,21 @@ class UDPRealtimeDevice(NativePacketDevice[PacedOutput[UDPRealtimeSender]]):
 
 # Shared with WLED, which streams UDP realtime to a WLED device.
 
+# A packet numbers its pixels with 16 bits.
+MOST_REALTIME_PIXELS = 65536
+
 
 def check_udp_realtime_config(config: UDPRealtimeDevice.Config) -> None:
     """Raise ValueError if no UDP realtime sender can be built from config."""
-    if not 1 <= config.pixel_count <= 65536:
-        raise ValueError("Realtime pixel count exceeds 16-bit pixel index range")
+    if not 1 <= config.pixel_count <= MOST_REALTIME_PIXELS:
+        raise BadValue(
+            Message(
+                "udp_realtime_too_many_pixels",
+                "The UDP realtime protocol takes {most} pixels at most.",
+                most=MOST_REALTIME_PIXELS,
+            ),
+            v1_text="Realtime pixel count exceeds 16-bit pixel index range",
+        )
 
 
 def keepalive_interval(config: UDPRealtimeDevice.Config) -> float:

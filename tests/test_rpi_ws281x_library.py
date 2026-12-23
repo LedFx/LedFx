@@ -302,7 +302,7 @@ def test_an_error_code_tells_what_it_told_before() -> None:
         output.send(np.ones((4, 3)))
     assert str(lost.value) == str(before.value)
     assert str(lost.value) == "ws2811_render failed with code -10 (DMA error)"
-    assert lost.value.told == "The LED strip stopped taking frames"
+    assert str(lost.value.told) == "The LED strip stopped taking frames."
 
 
 async def test_a_device_shows_its_frames_through_the_memory() -> None:

@@ -258,7 +258,12 @@ async def ping_device(device_id: DeviceIdParam, ledfx: LedFxDep) -> Ping:
             device, count=4, interval=0.1, timeout=0.4
         )
     except SocketPermissionError as err:
-        raise Unavailable("Ping") from err
+        raise Unavailable(
+            "Ping",
+            told=Message(
+                "ping_not_allowed", "This computer does not let LedFx ping devices."
+            ),
+        ) from err
     return Ping.of(result)
 
 

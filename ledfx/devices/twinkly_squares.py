@@ -29,6 +29,7 @@ from ledfx.devices.output_supervisor import (
 )
 from ledfx.devices.session_watch import SessionAnswer, SessionWatch
 from ledfx.events import DeviceGeometryChangedEvent
+from ledfx.messages import Message
 from ledfx.twinkly_discovery import TWINKLY_SQUARES_FINDER
 
 _LOGGER = logging.getLogger(__name__)
@@ -377,7 +378,10 @@ class TwinklySquaresDevice(NetworkedDevice[ConnectionlessOutput[TwinklyOutput]])
             # Probing again finds the same layout: wait for a config change.
             raise OutputUnsupported(
                 str(error),
-                told="LedFx can't use the LED layout that the Twinkly reports",
+                told=Message(
+                    "twinkly_layout_not_usable",
+                    "LedFx can't use the LED layout that the Twinkly reports.",
+                ),
             ) from error
         gather = RGBGather(tuple(int(index) for index in perm))
         return TwinklyLayout(len(coords_xy), width, height, gather)
@@ -411,7 +415,10 @@ class TwinklySquaresDevice(NetworkedDevice[ConnectionlessOutput[TwinklyOutput]])
             report_forgotten=lambda: self._supervisor.report_lost(
                 output,
                 "the Twinkly left real-time mode",
-                told="The Twinkly stopped showing LedFx's colours",
+                told=Message(
+                    "twinkly_stopped_streaming",
+                    "The Twinkly stopped showing LedFx's colours.",
+                ),
             ),
             unanswered_when_away=2,
         )

@@ -1201,7 +1201,7 @@ async def test_without_a_cache_the_users_pictures_still_show(
         response = await v2_client.get(V + path, params={"src": "icons/led.png"})
         assert response.status == 200, path
         detail = await expect_problem(v2_client, path, 503, "unavailable", src=WEB)
-        assert detail == "The image cache is not available"
+        assert detail == "LedFx can't use its copies of pictures from the web now."
     await expect_problem(v2_client, "/image-cache", 503, "unavailable")
 
 
