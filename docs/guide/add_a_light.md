@@ -36,7 +36,7 @@ LEDs**: with too low a number, the last ones stay dark.
 | A strip or matrix with WLED | **WLED**. If it is older than WLED 0.13, set **How LedFx sends to WLED** to UDP |
 | Philips Hue | **Philips Hue**, through its bridge: see [Philips Hue](/devices/hue.md) |
 | Keyboard, fans or RAM with lights | **OpenRGB**, through its server: see [OpenRGB](/devices/openrgb.md) |
-| LIFX, Nanoleaf, Govee, Twinkly Squares | The type with that name: see [Devices](/devices/index_devices.rst) |
+| LIFX, Nanoleaf, Govee, Twinkly, Twinkly Squares | The type with that name: see [Devices](/devices/index_devices.rst) |
 | A strip on the pins of a Raspberry Pi | **Raspberry Pi SPI (WS281x)**: see [its page](/devices/spi_ws281x.md) |
 | ESPixelStick | **E1.31 (sACN)** |
 | Stage lights, or another LED controller | **Art-Net**, **E1.31 (sACN)** or **DDP**, whichever it takes |
