@@ -29,28 +29,18 @@ Many of the configuration parameters for artnet are common to any network connec
 
 These include:
 
-- **Pixel Count** — Number of addressable pixels in device
-- **IP Address** — IP4 address of device
-- **icon name** - This is the icon that will be displayed in the UI, select something that makes sense to you. It is a string entry field, from MDI ( Material Design Icons ) or MUI ( Material UI Icons )
-
-    If using MDI the string should be preceeded by mdi:
-    -   "mdi: \<icon-name-in-kebab-case\>"
-    -   [Material Design Icons](https://pictogrammers.com/library/mdi/)
-
-    If using MUI the string should be just the icon name with out a prefix
-    -   "\<iconNameInCamelCase\>"
-    -   [Material UI Icons](https://mui.com/material-ui/material-icons/)
-
-- **Center Offset** — Simple offset of effect mapping into the device pixel layout
-- **Refresh Rate** — Rate at which the effect will be updated and pushed towards the device
+- **Number of LEDs** — Number of addressable pixels in device
+- **IP address** — IP4 address of device
+- **Shift along the device** — Simple offset of effect mapping into the device pixel layout
+- **Frames per second** — Rate at which the effect will be updated and pushed towards the device
 - **Port** — IP port that will be used for transmitted packets. Default 6454
 
 ### Artnet Specific Parameters
 
 - **Universe** — DMX universe identifier
-- **Packet Size** — Size of data packets
-- **DMX Start Address** — Starting DMX channel address
-- **Even Packet Size** — Some receivers require even packets, so it can be enforced with this option
+- **Packet size** — Size of data packets
+- **DMX start address** — Starting DMX channel address
+- **Even packet size** — Some receivers require even packets, so it can be enforced with this option
 
 #### RGB Order
 

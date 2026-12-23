@@ -126,8 +126,8 @@ default settings and does not save any changes. It also stops saving
 (but keeps your settings) if it could not make a backup before changing
 the file. The reason is logged as an error and shown as
 `config_error` in `/api/info` (it is `null` when everything is fine).
-LedFx saves again after you import a config or reset the config from
-the settings page. To recover, fix or replace config.json with LedFx
+LedFx saves again after you import a config or start over, under
+**Backup** in the settings. To recover, fix or replace config.json with LedFx
 stopped, or import one of the backups.
 
 ### Quarantined settings

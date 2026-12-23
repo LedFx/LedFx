@@ -53,10 +53,9 @@ Alternatively, check your router's DHCP client list for devices with "Twinkly" i
 
 ### Adding Twinkly Squares in LedFx
 
-1. In LedFx, go to **Devices** → **Add Device**
-2. Select **TwinklySquares** from the device type list
-3. Configure the device parameters (see below)
-4. Click **Add Device**
+1. Open **Devices**, press **Add a device** and choose **Twinkly Squares**
+2. Fill in the settings (see below)
+3. Press **Add device**
 
 ## Device Configuration
 
@@ -85,21 +84,10 @@ Both the pixel count and matrix dimensions (rows) are **automatically detected**
 You don't need to manually configure these values - they will be set correctly when the device first connects!
 ```
 
-### Icon Name
-The icon displayed in the UI. Can be from Material Design Icons (MDI) or Material UI Icons (MUI).
-
-- **MDI format**: `mdi:<icon-name-in-kebab-case>`
-  - [Material Design Icons](https://pictogrammers.com/library/mdi/)
-  - Example: `mdi:grid`
-
-- **MUI format**: `<IconNameInCamelCase>`
-  - [Material UI Icons](https://mui.com/material-ui/material-icons/)
-  - Example: `GridOn`
-
-### Center Offset
+### Shift along the device
 Simple offset for effect mapping into the device pixel layout. Unless you have specific reasons, leave this at 0.
 
-### Refresh Rate
+### Frames per second
 Rate at which effects are updated and pushed to the device. It is not known what frame rate Twinkly Squares can actually support. If issues are seen with default 62, try an aggressive reduction to 30, and then increase frame rate until things start to fail again.
 
 ## Technical Details

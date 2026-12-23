@@ -20,7 +20,7 @@ When launching LedFx from the command line, or by editing properties of a deskto
 - `--clear-effects`: Launch LedFx, load the config, clear all active effects on all virtuals. Effect configurations are persisted, just turned off.
 - `--dump-schemas PATH`: Write every config JSON Schema (as served by /api/schemas) to PATH and exit.
 - `--dump-v2-schemas PATH`: Write every settings schema of API v2 (as served by /api/v2/schemas) to PATH and exit.
-- `--pause-all`: Start LedFx with all virtuals paused. This is a global pause and can be toggled via the UI, or via a rest PUT to /api/virtuals
+- `--pause-all`: Start LedFx without sending its pictures to the lights, until you switch on **Send to the lights** in the settings. If **Dark when a light stops** is on, the lights are dark meanwhile. A PUT to /api/virtuals changes between the two each time
 
 
 ## Adding Command-Line Options to LedFx Launch

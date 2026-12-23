@@ -82,20 +82,18 @@ For extreme cases such as large pixel matrix, turn up the *pixels count* to step
 
 ![no one got time for that](/_static/howto/trouble/pixel_matrix1.gif)
 
-### LedFx Effect and Device Performance Stats
+### The frame rate of an effect
 
-Basic performance statistics of the LedFx effects and in some cases such as WLED from the physical device itself can be monitored from within the LedFx effect configuration dialogs. Choose your desired device or virtual in LedFx and set the *Advanced* switch to on. You should now have an extra switch ( along with others ) for *Diag*, switch that to on as well.
+Open the light. In the settings of its effect, under **Advanced**, switch on **Show the
+frame rate**. The page then shows:
 
-In the virtual configuration screen you will now get the following dialog appear ( subject to change as we improve the implementation )
+- **LedFx draws**: how many pictures a second LedFx makes
+- **The light shows**: how many the light gets to show. Only WLED tells
+- **Each takes**: how long LedFx needs for one, and how much of the time it has that is
+- **Wi-Fi signal**: of the light, if it tells
 
-![I'll believe it when I see it, Captain](../_static/howto/trouble/perf_diag.png)
-
-The large FPS number is the rate that LedFx has maintained in effect generation over the last second.
-The small FPS that may appear below it is the reported FPS from the endpoint if supported. Currently only by WLED.
-
-Render Avg is the average time to render a frame over the last second. Below that are min and max times in case any glitching is going on.
-
-The little power symbol shows how many milliseconds are available in a frame followed by a percentage of that time that is on average being consumed for this effect.
+If one of them is the reason for a slow light, the page says what to do. LedFx writes the
+numbers to its log, too.
 
 It should be noted that the effect Noise is by a 10x magnitude the greediest of any existing effect in LedFx due to the heavy math implied, so if you want to stress your system, its the place to go!
 

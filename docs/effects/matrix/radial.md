@@ -28,7 +28,7 @@ See [Dummy Matrix How-To](/howto/dummy_matrix.md) for a 2d matrix as the target.
 
 All sources are stretched to fit, so beyond performance, there is no need to match source virtual to the target.
 
-As matrix1 consists of 64x64 = 4096 pixels, all visualisation examples are with settings / Pixel Graphs / Frontend Pixels set to 4096.
+
 
 ## Settings
 

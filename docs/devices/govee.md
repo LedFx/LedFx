@@ -23,7 +23,7 @@ Govee Desktop from within Task Manager, and relaunch Govee Desktop.
 
 ### Standard Lights
 
-Known working with **Stretch To Fit** set to off
+Known working with **Stretch to fit** set to off
 
 -   H6061 Glide Hexa Light Panels
 -   H6167 Govee TV Backlight For 40-50 inch TVs
@@ -124,12 +124,11 @@ the segments as below. If your light isn't found, add it by its IP address.
 Devices should be on a fixed IP addess through DHCP reservation against
 the Govee device MAC address via your router configuration.
 
-Via the Add Device button in the Ledfx UI, select Govee.
+Open **Devices**, press **Add a device** and choose **Govee**.
 
-Input your desired device name in the Name field.
+Type a **Name**.
 
-Input number of segments as seen in the Govee app in the Pixels Count
-field, at most 255. A light saved with more by an older LedFx loads with
+Type the **Number of segments** as seen in the Govee app, at most 255. A light saved with more by an older LedFx loads with
 255.
 
 Input the IP address of the device in the IP Address field.
@@ -138,10 +137,7 @@ Currently the default refresh rate is set to 40 on govee devices. This
 is from very limited testing, users are encouraged to test and provide
 feedback on the optimal refresh rate for their devices.
 
-![Adding a device](/_static/devices/govee/add_govee.png)
-
-Hit add and, your Govee device should now be available in the devices
-view.
+Press **Add device**. Its light opens next.
 
 ## Connection refresh
 

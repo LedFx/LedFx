@@ -11,7 +11,7 @@ The effect creates vertical "code lines" that fall from top to bottom, each with
 ![White Rabbit](/_static/effects/matrix/digitalrain/digitalrain.png)
 
 ```{note}
-Digital Rain renders many individual code lines with multi-segment tails, which can be CPU-intensive on large matrices. If performance is a concern, reduce the **Count** or **Tail Segments** settings and monitor frame time in **Advanced → Diag switch**.
+Digital Rain renders many individual code lines with multi-segment tails, which can be CPU-intensive on large matrices. If performance is a concern, reduce the **Count** or **Tail segments** settings and monitor frame time in **Advanced → Diag switch**.
 ```
 
 ---

@@ -33,10 +33,10 @@ The Concentric effect includes a few controls:
 Concentric effect specific settings:
 
 - **Gradient** — Gradient used for rings.
-- **Frequency Range** — Selects which audio band-pass filter controls the speed of the rings' motion.
+- **Frequency range** — Selects which audio band-pass filter controls the speed of the rings' motion.
 - **Invert** — If enabled, makes rings contract instead of expand.
 - **Speed Multiplier** — Factor by which the power of the frequency band is multiplied. (Higher = faster.)
-- **Gradient Scale** — Scales the gradient across the matrix. (Higher, less repetitions.)
-- **Stretch Height** — Stretches the rings vertically. Useful for non-square matrices or not circular renders. (Can also be width with a rotation.)
-- **Center Smoothing** — Blurs the center of the rings to reduce harsh color changes. (Higher = blurrier.)
+- **Gradient scale** — Scales the gradient across the matrix. (Higher, less repetitions.)
+- **Stretch height** — Stretches the rings vertically. Useful for non-square matrices or not circular renders. (Can also be width with a rotation.)
+- **Center smoothing** — Blurs the center of the rings to reduce harsh color changes. (Higher = blurrier.)
 - **Idle speed** — Minimum speed at any time. Useful to have a not-static effect during music changes or when no movement occurs in the specified frequency range. (Higher = faster.)

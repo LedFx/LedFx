@@ -14,27 +14,26 @@ Please appreciate LedFx Dev don't have access to the Nanoleaf variants, so if yo
 
 ## Setup
 
-You will need your Nanoleaf device IP address. Check your router's DHCP client list for devices with "Nanoleaf" in the name.
+1. In LedFx, open **Devices**. The Nanoleaf is under **Found on your network**, with the
+   name printed on it, such as "Canvas ADF9". Press **Set up** beside it.
+2. Hold the power button of the Nanoleaf for 5 to 7 seconds, until its lights flash. You
+   have a minute. For a Skylight, choose **Connect to API** in the settings of the device in
+   the Nanoleaf app instead.
+3. LedFx adds it and makes a light for it, which opens next.
 
-LedFx also [finds Nanoleaf controllers](finding_devices.md) that announce themselves on your network, and lists them with their address and the name printed on the controller, such as "Canvas ADF9". You still have to hold its button, as in step 8. Nanoleaf lights that use only Bluetooth or Thread can't be found.
+It isn't in the list? Then press **Add a device** and choose **Nanoleaf**. Type a name and
+the **IP address**, which your router shows. Leave the ports as they are, and **Auth token**
+empty. Press **Add device**: LedFx says what to press on the Nanoleaf. Do that, and press
+**Add device** again within 30 seconds.
 
-![Nanoleaf Config](/_static/devices/nanoleaf.png)
+LedFx can't use Nanoleaf lights that have only Bluetooth or Thread.
 
-1. In LedFx, click on the big (+) icon and select **Add Device**.
-2. Select **Nanoleaf** from the device type list.
-3. Name your device.
-4. Enter the IP address.
-5. Generally leave the update rate at 30 FPS.
-6. You should leave the PORT numbers as the default.
-7. Sync mode should be left as UDP.<br>
-This has now been set as the default. If UDP is not working, try TCP mode, however, be aware this is limited to 5 FPS or less!
-8. Obtain an Authentication Token<br>
+After a reset of the Nanoleaf you need a new token. Open the device under **Devices**,
+remove the stored **Auth token** and press **Save**. Hold the power button as in step 2, and
+within 30 seconds press **Restart LedFx** in the settings.
 
-It is necessary to obtain an authentication token from your Nanoleaf device when first configuring in LedFx
-
-**Press and hold** the power button on your Nanoleaf controller for 5-7 seconds until the LEDs flash. For a Skylight, choose **Connect to API** in the settings of the device in the Nanoleaf app instead.
-
-Within 30 seconds, press the GET TOKEN button in the LedFx device config. A token should appear in the text box. This token will be saved with your LedFx config and will only need replacing should you reset your Nanoleaf device Firmware.
+If the panels show nothing, set **How LedFx sends to nanoleaf** to TCP. That is limited to
+about 5 frames a second.
 
 ## Pixel count and layout
 

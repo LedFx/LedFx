@@ -19,9 +19,7 @@ to make your own server, which you can use to control
 other stuff really easy (like GPIO based led panels)
 
 
-To set it up, go to the Devices tab at LedFx.
-Click the Add button and then click Add a device.
-Make sure to select 'OSC' as type of the device.
+To set it up, open **Devices** in LedFx, press **Add a device** and choose **OSC**.
 
 Now you can set the path to which the messages
 will be send. It allows the placeholder `{address}`
@@ -70,7 +68,7 @@ Now at the 'Send Type' setting you choose between:
     - Might become an issue if you're having too much pixels (possibly)
 
 
-Then you have to set the 'Pixel Count' option.
+Then you have to set the **Number of lights**.
 You should see this as 'Address/Channel Count',
 since it represents the amount of addresses
 your server is listening on using the selected send type.
@@ -82,7 +80,7 @@ having 3 'pixels' on which your server is listening
 
 Then you can set the Port and IP Address to which
 your OSC Server is listening.
-Then you can click Save.
+Then press **Add device**.
 
 
 Here is an configuration for a fixture sending to
