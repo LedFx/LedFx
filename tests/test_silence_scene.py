@@ -1086,8 +1086,11 @@ async def test_silence_is_shown_and_told_once_it_holds(
 
 @pytest.mark.asyncio
 async def test_the_silence_scene_is_told_as_it_starts_and_ends(
-    controller_core: tuple[SimpleNamespace, Path],
+    controller_core: tuple[SimpleNamespace, Path], monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    # The scene waits for its journal to be on the disk. When that takes longer
+    # than silence must hold, the silence before the scene is rightly told too.
+    monkeypatch.setattr("ledfx.silence_scene.HOLDS_AFTER_SECONDS", 60)
     core, _journal_path = controller_core
     controller = SilenceSceneController(cast(LedFxCore, core))
     controller.start_monitoring()
