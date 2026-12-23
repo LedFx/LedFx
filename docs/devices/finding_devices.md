@@ -11,6 +11,7 @@ minute. It adds nothing by itself: it only lists what it found.
 
 | Device | How LedFx finds it | What has to be on | What comes next |
 |---|---|---|---|
+| Art-Net | LedFx asks for it |  | Add it |
 | Govee | LedFx asks for it | Turn on LAN Control for the light in the Govee app | Add it |
 | Launchpad | LedFx asks for it |  | Add it |
 | LIFX | It announces itself, and LedFx asks for it |  | Add it |
@@ -21,13 +22,22 @@ minute. It adds nothing by itself: it only lists what it found.
 | WLED | It announces itself |  | Add it |
 | Zengge / MagicHome | LedFx asks for it |  | Add it |
 
-LedFx can't find these by itself, so add them by hand: Adalight, Art-Net, DDP, Dummy, E1.31 (sACN), Open Pixel Control, OSC, Raspberry Pi (WS281x), Raspberry Pi SPI (WS281x), UDP Realtime.
+LedFx can't find these by itself, so add them by hand: Adalight, DDP, Dummy, E1.31 (sACN), Open Pixel Control, OSC, Raspberry Pi (WS281x), Raspberry Pi SPI (WS281x), UDP Realtime.
 
 <!-- found: end -->
 
-Finding Govee lights, Hue bridges, Nanoleaf controllers, Twinkly Squares and Zengge /
-MagicHome lights is new in LedFx 3.0.0, and nobody has tried it with real ones yet,
-only with programs that answer as those do. Please tell us if yours isn't found.
+Finding Art-Net nodes, Govee lights, Hue bridges, Nanoleaf controllers, Twinkly
+Squares and Zengge / MagicHome lights is new in LedFx 3.0.0, and nobody has tried it
+with real ones yet, only with programs that answer as those do. Please tell us if
+yours isn't found.
+
+An [Art-Net node](artnet.md) knows its universes, but not how many pixels are connected
+to it: enter that when you add it. LedFx fills in the first universe that the node puts
+out. For another one of its outputs, change the universe, or add the node by hand once
+more. LedFx lists no node that is a WLED, as it finds those as WLEDs. Nodes answer to
+UDP port 6454 only, so LedFx can't look for them while another program on the same
+computer uses that port, or while LedFx's own DMX Input listens on 127.0.0.1 only.
+Every search asks from that port for three seconds.
 
 A [Govee light](govee.md) doesn't tell how many segments it has. Look that up in the
 Govee app, and enter it when you add the light. While another program on the same

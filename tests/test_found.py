@@ -16,8 +16,8 @@ from openrgb.utils import DeviceType
 from zeroconf.asyncio import AsyncServiceInfo
 
 import ledfx.mdns
-from ledfx import found as found_module
 from ledfx import (
+    artnet_discovery,
     govee_discovery,
     launchpad_discovery,
     lifx_discovery,
@@ -26,6 +26,7 @@ from ledfx import (
     utils,
     zengge_discovery,
 )
+from ledfx import found as found_module
 from ledfx.api.config import ConfigEndpoint
 from ledfx.configuration.models import DeviceEntry, HubEntry
 from ledfx.core import LedFxCore
@@ -78,6 +79,13 @@ GOVEE_ANSWER = (
     b'{"msg": {"cmd": "scan", "data": '
     b'{"device": "1F:80:C5:32:32:36:72:4E", "sku": "H6047"}}}'
 )
+# Only what LedFx reads: a name, one port that puts something out, a MAC address.
+ARTNET_ANSWER = (
+    b"Art-Net\0\0\x21".ljust(26, b"\0")
+    + b"Truss".ljust(147, b"\0")
+    + b"\x01\x80".ljust(28, b"\0")
+    + bytes.fromhex("baa687c13d6f")
+)
 TWINKLY_ANSWER = b"\x07\x00\x00\x7fOKTwinkly_A1234B\x00"
 SQUARES = (
     b'{"product_code": "TWQ064STW", "device_name": "Squares", '
@@ -102,7 +110,13 @@ def network(monkeypatch: pytest.MonkeyPatch) -> Network:
     openrgb = FakeOpenRGB("127.0.0.1", 6742)
     openrgb.install(monkeypatch, openrgb_discovery)
     udp = FakeUdpNetwork()
-    udp.install(monkeypatch, govee_discovery, twinkly_discovery, zengge_discovery)
+    udp.install(
+        monkeypatch,
+        artnet_discovery,
+        govee_discovery,
+        twinkly_discovery,
+        zengge_discovery,
+    )
     midi_ports(monkeypatch, [])
     resolve_only(monkeypatch, {"wled-kitchen.local": "127.0.0.2"})
     monkeypatch.setattr(WLED, "get_config", AsyncMock(side_effect=AssertionError))
@@ -754,8 +768,9 @@ async def test_a_twin_of_a_light_that_ledfx_followed_is_not_offered(
         ("zengee", "dc4f22e6462e", b"127.0.0.7,DC4F22E6462E,AK001-ZJ200"),
         ("govee", "1f80c5323236724e", GOVEE_ANSWER),
         ("twinkly_squares", "98f4ab000001", TWINKLY_ANSWER),
+        ("artnet", "baa687c13d6f", ARTNET_ANSWER),
     ],
-    ids=["zengee", "govee", "twinkly_squares"],
+    ids=["zengee", "govee", "twinkly_squares", "artnet"],
 )
 async def test_it_only_offers_the_new_address_of_a_light_that_it_asks_for(
     core: MagicMock,

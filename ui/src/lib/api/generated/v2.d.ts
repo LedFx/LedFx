@@ -398,8 +398,8 @@ export interface paths {
          *     that is a 409 of the type needs-pairing, whose detail says what to do before
          *     trying again.
          *
-         *     A Govee doesn't tell how many segments it has, so without its pixel_count the
-         *     answer is a 422, not a device with one segment.
+         *     A Govee doesn't tell how many segments it has, nor an Art-Net node how many
+         *     pixels, so without its pixel_count the answer is a 422, not a device with one.
          *
          *     A device behind a bridge or a server needs its hub_id, and has no address of
          *     its own: add in GET /hubs/{hub_id}/behind is the body to send. A Hue bridge

@@ -40,6 +40,7 @@ import time
 from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager, suppress
 from dataclasses import dataclass, field
+from ipaddress import IPv4Address
 from typing import TYPE_CHECKING, Annotated, Literal, NamedTuple, Self
 
 from pydantic import (
@@ -61,13 +62,15 @@ from ledfx.configuration.fields import (
 )
 from ledfx.configuration.migrations.dmx_mapping_ids import data_with_mapping_ids
 from ledfx.configuration.plugin import PluginConfig, TypedConfig
-from ledfx.errors import LedFxError, NotFound, ensure_writable
+from ledfx.devices.utils.shared_udp_socket import SharedUdpSocket
+from ledfx.errors import LedFxError, NotFound, Unavailable, ensure_writable
 from ledfx.events import DmxHeardEvent, Event, Resource, ResourceChangedEvent
 from ledfx.ids import IdKind, is_id, new_id
 from ledfx.integrations import Integration, StoredData
 from ledfx.loop_thread import assert_loop_thread, start_on_loop
 from ledfx.trouble import TroubleCode
 from ledfx.udp_reading import read_packet
+from ledfx.udp_search import MOST_ANSWERS, OnAnswer, Question, ask_through
 from ledfx.utils import get_local_ip
 
 if TYPE_CHECKING:
@@ -79,6 +82,7 @@ _LOGGER = logging.getLogger(__name__)
 ARTNET_ID = b"Art-Net\x00"
 OPCODE_ARTDMX = 0x5000
 OPCODE_ARTPOLL = 0x2000
+OPCODE_ARTPOLLREPLY = 0x2100
 ARTNET_MIN_PROTO = 14
 ARTNET_PORT = 6454
 
@@ -369,6 +373,25 @@ class _ArtNetPort:
         self._reply = build_artpollreply(local_ip, port)
         self._replies_since = 0.0
         self._replies = 0
+        # What other nodes answered, while a search for them asks.
+        self._node_answers: asyncio.Queue[tuple[bytes, str]] | None = None
+
+    def hears_nodes(self) -> bool:
+        """Whether the answers of nodes on the network come to this port."""
+        if self._sock.family != socket.AF_INET:
+            return False
+        address, port = self._sock.getsockname()
+        return port == ARTNET_PORT and not IPv4Address(address).is_loopback
+
+    async def ask_nodes(
+        self, question: Question, seconds: float, on_answer: OnAnswer
+    ) -> None:
+        """As ask_the_network. One search at a time."""
+        self._node_answers = answers = asyncio.Queue(MOST_ANSWERS)
+        try:
+            await ask_through(self._sock, answers.get, question, seconds, on_answer)
+        finally:
+            self._node_answers = None
 
     async def read(self) -> None:
         """Take what arrives, until cancelled. Raises OSError once the port
@@ -396,6 +419,10 @@ class _ArtNetPort:
             if parsed is not None:
                 universe, dmx = parsed
                 self._on_dmx(sender, universe, dmx)
+        elif opcode == OPCODE_ARTPOLLREPLY:
+            answers = self._node_answers
+            if answers is not None and not answers.full():
+                answers.put_nowait((data, sender))
 
     def _answer(self, sender: str) -> None:
         try:
@@ -782,6 +809,25 @@ class DMXInput(Integration):
             pass  # it is gone already
 
     # ------------------------------------------------------------------
+    # The search for Art-Net nodes, whose answers come to this port
+    # ------------------------------------------------------------------
+
+    def hears_nodes(self) -> bool:
+        return self._port is not None and self._port.hears_nodes()
+
+    async def ask_nodes(
+        self, question: Question, seconds: float, on_answer: OnAnswer
+    ) -> None:
+        """As ask_the_network, through the open port: LedFx can't open it twice."""
+        assert_loop_thread(self._ledfx.loop)
+        port = self._port
+        if port is not None:
+            await port.ask_nodes(question, seconds, on_answer)
+        if port is None or port is not self._port:
+            # Who didn't answer isn't gone.
+            raise Unavailable("Searching the network", "DMX Input closed its port")
+
+    # ------------------------------------------------------------------
     # Connection lifecycle
     # ------------------------------------------------------------------
 
@@ -793,6 +839,7 @@ class DMXInput(Integration):
         async with self._port_lock:
             if not self._active or self._port is not None:
                 return  # switched off meanwhile, or on twice
+            await SharedUdpSocket.wait_for_turn(port)  # LedFx may search from it
             try:
                 sock = await _open_port(bind, port)
             except OSError as e:
