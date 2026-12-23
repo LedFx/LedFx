@@ -1051,7 +1051,7 @@ class TestApplyGradientToVirtuals:
     ):
         eff = _start(ledfx_with_virtuals, BIRD, "gradient")
 
-        def bug(config: object) -> None:
+        def bug(config: object, timeout: float = -1) -> None:
             raise TypeError("bug")
 
         monkeypatch.setattr(eff, "update_config", bug)

@@ -468,11 +468,16 @@ class Effect(BaseRegistry):
     def get_combined_default_schema(cls) -> dict[str, object]:
         return dict(_default_settings(cls.config_model()))
 
-    def update_config(self, config):
+    def update_config(self, config, timeout: float = -1) -> bool:
+        """Change some settings; the others stay. False, and nothing is changed, if
+        the effect's lock isn't free within timeout seconds, as a frame that hangs
+        holds it. Without a timeout it waits for as long as that takes."""
         if isinstance(config, PluginConfig):
             config = config.as_dict()  # effects are created from a validated model
         sent = sorted(config)
-        with self.lock:
+        if not self.lock.acquire(timeout=timeout):
+            return False
+        try:
             if self._config is not None:
                 config = self._stored_config.as_dict() | config
             validated_config = type(self).config_model().model_validate(config)
@@ -515,6 +520,9 @@ class Effect(BaseRegistry):
                 self._ledfx.events.fire_event(
                     EffectUpdatedEvent(self.id, self._virtual.id)
                 )
+        finally:
+            self.lock.release()
+        return True
 
     def config_updated(self, config):
         """

@@ -816,7 +816,7 @@ def test_apply_global_config_counts_refusals_apart_from_skips(
     bird = ledfx.virtuals.get_or_raise(BIRD).active_effect
     assert bird is not None
 
-    def refuse(config: object) -> None:
+    def refuse(config: object, timeout: float = -1) -> None:
         raise ValueError("refused")
 
     monkeypatch.setattr(bird, "update_config", refuse)
@@ -833,7 +833,7 @@ def test_apply_global_config_lets_a_real_error_through(
     effect = ledfx.virtuals.get_or_raise(BIRD).active_effect
     assert effect is not None
 
-    def bug(config: object) -> None:
+    def bug(config: object, timeout: float = -1) -> None:
         raise TypeError("bug")
 
     monkeypatch.setattr(effect, "update_config", bug)
@@ -853,7 +853,7 @@ def test_a_bulk_change_stopped_by_a_bug_saves_what_it_applied(
     broken = ledfx.virtuals.get_or_raise(MIRROR).active_effect
     assert broken is not None
 
-    def bug(config: object) -> None:
+    def bug(config: object, timeout: float = -1) -> None:
         raise TypeError("bug")
 
     monkeypatch.setattr(broken, "update_config", bug)

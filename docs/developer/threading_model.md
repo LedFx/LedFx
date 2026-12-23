@@ -188,11 +188,15 @@ and with many lights that costs more than the drawing.
   loop stops the effect that it drew. Only a frame that was sending already when it
   was left behind sends the rest, so its light can show it until the next frame, or
   stay lit after a clear.
+- **Other settings for an effect that hangs** can't be given to it, as the frame holds
+  its lock. `VirtualManager._change_settings` starts it anew with them. Whoever changes
+  a running effect uses that, and not `Effect.update_config`: a person, a change for
+  all lights, a saved colour. While an earlier frame of the light still hangs, a change
+  waits only `HANG_AFTER_S` for the present one, or many changes would add up.
 - **What still waits for a frame that hangs**, and the loop with it: a new effect,
   another draft and taking it off, when it is the draft that hangs; and what else
   takes the light's or the effect's lock on the loop: new segments, another config, a
-  flash, a colour override, `Virtual.shown_effects` and a change of that effect's
-  settings.
+  flash and a colour override.
 
 ## Device output
 

@@ -1,3 +1,4 @@
+from collections.abc import Mapping
 from typing import TYPE_CHECKING
 from unittest.mock import MagicMock
 
@@ -6,6 +7,7 @@ from pydantic import ValidationError
 
 from ledfx.configuration.lenient import Quarantine
 from ledfx.configuration.plugin import PluginConfig
+from ledfx.effects import Effect
 from ledfx.utils import BaseRegistry
 from tests.configuration.model_schema import _registry_classes
 from tests.test_utilities.device_context import context_of_core
@@ -348,5 +350,10 @@ def test_apply_config_sets_flags_on_a_real_effect() -> None:
     assert effect is not None
     virtual = MagicMock(id="v", running_effect=effect)
     updates: dict[str, object] = {"flip": False, "mirror": True}
-    assert _apply_to_running_effects([virtual], updates) == (1, 0, 0)
+
+    def change(_: object, effect: Effect, changes: Mapping[str, object]) -> Effect:
+        effect.update_config(changes)
+        return effect
+
+    assert _apply_to_running_effects([virtual], updates, change) == (1, 0, 0)
     assert effect.config.flip is False and effect.config.mirror is True
