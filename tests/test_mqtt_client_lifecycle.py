@@ -568,7 +568,7 @@ async def test_deleting_an_active_integration_clears_home_assistant() -> None:
 
     assert client.calls[-2:] == ["disconnect", "loop_stop"]
     assert "homeassistant/switch/ledfxplay/config" in cleanup_client.published
-    assert _every_client_stopped()
+    await _until(_every_client_stopped)  # one stops in the background
     assert listeners.live == 0
 
 
@@ -625,6 +625,7 @@ async def test_deleting_a_deactivated_integration_still_clears_home_assistant() 
 
     assert "homeassistant/light/ledfxscene/config" in cleanup_client.published
     assert "homeassistant/switch/ledfxplay/config" in cleanup_client.published
+    await _wait_until_stopped(cleanup_client)  # it stops in the background
     assert cleanup_client.calls[-2:] == ["disconnect", "loop_stop"]
     # Only connected to clean up: nothing subscribed, no listeners added.
     assert listeners.live == 0
@@ -957,7 +958,7 @@ async def test_a_reactivation_does_not_stop_the_deletions_own_connection() -> No
 
     assert len(made_clients) == 2
     assert "homeassistant/switch/ledfxplay/config" in cleanup_client.published
-    assert _every_client_stopped()
+    await _until(_every_client_stopped)  # one stops in the background
 
 
 async def test_an_integration_added_during_a_deletion_keeps_its_entry() -> None:
