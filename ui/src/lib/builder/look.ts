@@ -75,6 +75,8 @@ export interface Look {
 	readonly kept?: unknown;
 }
 
+export const emptyLook = (name: string): Look => ({ name, layers: [], dials: [] });
+
 /** A setting of a layer's generator, of its mask, or of how it mixes with what is below. */
 export type Place = { readonly key: string } & (
 	| { readonly part: 'params' | 'mask'; readonly name: string }

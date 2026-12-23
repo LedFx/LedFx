@@ -31,7 +31,8 @@
 	interface Props {
 		/** The light to begin on. */
 		light: Virtual;
-		effect: SavedEffect;
+		/** None: a new one. */
+		effect?: SavedEffect;
 		saved: Look;
 		/** What to begin with: the saved one, with the light's own settings. */
 		start: Look;
@@ -56,23 +57,29 @@
 	}: Props = $props();
 	const ledfx = useLedFx();
 
-	const { id } = untrack(() => opened);
+	const id = untrack(() => opened?.id);
 	/** What is saved, as far as this page knows it, and what it goes on from. */
 	let base = $state.raw<{
 		effect: Pick<SavedEffect, 'name' | 'definition'>;
 		saved: Look;
 		start: Look;
-	}>(untrack(() => ({ effect: opened, saved, start })));
+	}>(
+		untrack(() => ({
+			effect: opened ?? { name: saved.name, definition: toDefinition(saved) as never },
+			saved,
+			start
+		}))
+	);
 	const history = new History(untrack(() => base.start));
 	const isUnsaved = $derived(history.value !== base.start);
 	untrack(() => {
 		// The browser closed the page before they were saved.
 		const work = workOn(id);
-		const look = work && fromDefinition(work.now, opened.name);
-		if (!look || same(work.now, opened.definition)) return;
-		base = { ...base, effect: { name: opened.name, definition: work.from } };
+		const look = work && fromDefinition(work.now, base.effect.name);
+		if (!look || same(work.now, base.effect.definition)) return;
+		base = { ...base, effect: { ...base.effect, definition: work.from } };
 		history.change(look, { what: m.effect_editor_change_unsaved() });
-		toast.info(m.effect_editor_unsaved_back({ name: opened.name }));
+		toast.info(m.effect_editor_unsaved_back({ name: base.effect.name }));
 	});
 	const begun = history.value;
 
@@ -86,7 +93,7 @@
 
 	const session = new DraftSession(
 		ledfx,
-		id,
+		id ?? null,
 		untrack(() => (asked ? first.id : null)),
 		untrack(() => ({ pixels: first.pixel_count, rows: rowsOf(first) }))
 	);
@@ -113,7 +120,7 @@
 	onDestroy(() => forgetWork(id));
 
 	const now = $derived(ledfx.savedEffects.find((each) => each.id === id));
-	const isRemoved = $derived(ledfx.loaded && !now);
+	const isRemoved = $derived(!!id && ledfx.loaded && !now);
 	const isOther = (now: SavedEffect | undefined) =>
 		!!now && !same(now.definition, base.effect.definition);
 	/** Somebody saved another version since. */
@@ -150,7 +157,7 @@
 	const draft = $derived({
 		light: lightName,
 		before: light?.effect ? ledfx.effectName(light.effect.type) : undefined,
-		isSameEffect: light?.effect?.type === id,
+		isSameEffect: !!id && light?.effect?.type === id,
 		wasShown,
 		// Until LedFx has answered, it is on its way there.
 		isOn: session.draft
@@ -204,6 +211,7 @@
 	}
 	const askToSave = () =>
 		attempt(m.effect_editor_not_saved(), async () => {
+			if (!id) return void (dialog = 'save-as');
 			// Asked again, as what changed a moment ago may not be here yet.
 			const [effects, { lights, scenes }] = await Promise.all([
 				ledfx.api.savedEffects(),
@@ -238,14 +246,16 @@
 	ontestbeat={(hears) =>
 		attempt(m.effect_editor_not_heard(), () => session.listenTo(hears ? 'test' : 'live'))}
 	status={history.value === base.saved
-		? m.shared_saved()
+		? id
+			? m.shared_saved()
+			: undefined
 		: isUnsaved
 			? m.editor_layout_not_saved()
 			: m.effect_editor_own_settings({ light: first.name })}
 	canReplace={!isRemoved && history.value !== base.saved}
 	canSave={problems.length === 0}
 	onsave={askToSave}
-	onsaveas={() => (dialog = 'save-as')}
+	onsaveas={id ? () => (dialog = 'save-as') : undefined}
 	back={light
 		? { to: href({ name: 'light', id: light.id }), label: light.name }
 		: { to: href({ name: 'own-effects' }), label: m.own_effects_title() }}
@@ -300,7 +310,7 @@
 <NameDialog
 	bind:open={() => dialog === 'save-as', (open) => opens('save-as', open)}
 	title={m.effect_editor_save_as_title()}
-	description={m.effect_editor_save_as_about({ name: base.effect.name })}
+	description={id && m.effect_editor_save_as_about({ name: base.effect.name })}
 	initial={freeName(base.effect.name, taken)}
 	{taken}
 	{save}

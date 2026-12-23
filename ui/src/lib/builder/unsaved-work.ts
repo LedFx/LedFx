@@ -9,17 +9,18 @@ interface Work {
 	now: Definition;
 }
 
-const keyOf = (effect: string) => `ledfx-ui:unsaved-effect:${effect}`;
+/** effect: its id, or none for a new one. */
+const keyOf = (effect = 'new') => `ledfx-ui:unsaved-effect:${effect}`;
 
-export function keepWork(effect: string, work: Work): void {
+export function keepWork(effect: string | undefined, work: Work): void {
 	store(keyOf(effect), JSON.stringify(work));
 }
 
-export function forgetWork(effect: string): void {
+export function forgetWork(effect: string | undefined): void {
 	store(keyOf(effect), null);
 }
 
-export function workOn(effect: string): Work | undefined {
+export function workOn(effect: string | undefined): Work | undefined {
 	const text = readStored(keyOf(effect));
 	return text === null ? undefined : (JSON.parse(text) as Work);
 }

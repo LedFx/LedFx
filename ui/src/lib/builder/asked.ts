@@ -2,12 +2,13 @@
 // bookmark or with Back, the editor opens without touching the light.
 let asked: string | undefined;
 
-export function askFor(light: string, effect: string): void {
+/** effect: none for a new one. */
+export function askFor(light: string, effect = ''): void {
 	asked = `${light} ${effect}`;
 }
 
 /** Only once: the next time the page opens, somebody has to ask again. */
-export function wasAskedFor(light: string, effect: string): boolean {
+export function wasAskedFor(light: string, effect = ''): boolean {
 	const is = asked === `${light} ${effect}`;
 	asked = undefined;
 	return is;
