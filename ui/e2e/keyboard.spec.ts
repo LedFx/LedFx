@@ -50,6 +50,33 @@ test('a button that goes grey for a while keeps the focus', async ({ page, reque
 	expect((await read(request, '/api/v2/system')).lights_off).toBe(false);
 });
 
+test('a line that goes leaves the focus where somebody put it, or on the title', async ({
+	page,
+	request
+}) => {
+	await page.goto('/#/audio');
+	const audio = page.getByRole('heading', { name: 'Audio', level: 1 });
+	const scenes = page.getByRole('link', { name: 'Scenes' });
+	const on = page.getByRole('button', { name: 'Lights on' });
+	for (const goesOn of [false, true]) {
+		await request.patch('/api/v2/system', { data: { lights_off: true } });
+		let answer = () => {};
+		const answered = new Promise<void>((done) => (answer = done));
+		await page.route('**/api/v2/system', async (route) => {
+			if (route.request().method() === 'PATCH') await answered;
+			await route.continue();
+		});
+		await on.focus();
+		await page.keyboard.press('Enter');
+		await expect(on).toBeDisabled();
+		if (goesOn) await scenes.focus();
+		answer();
+		await expect(on).toBeHidden();
+		await expect(goesOn ? scenes : audio).toBeFocused();
+		await page.unroute('**/api/v2/system');
+	}
+});
+
 test('one press leads from an effect to its settings', async ({ page }) => {
 	await page.goto(`/#/lights/${PANEL}`);
 	const effects = page.getByRole('region', { name: 'Effects' });

@@ -7,7 +7,7 @@
 	import type { Snippet } from 'svelte';
 	import { Button } from '$lib/components/ui/button';
 	import { Skeleton } from '$lib/components/ui/skeleton';
-	import { focusTitle } from '$lib/focus';
+	import { keepFocus } from '$lib/focus';
 	import { m } from '$lib/paraglide/messages.js';
 	import { href, router } from '$lib/router.svelte';
 	import { SECTIONS } from '$lib/sections';
@@ -125,7 +125,7 @@
 					<!-- The previews go on: they show what runs, not what is lit. -->
 					<p>{m.lights_off_now()}</p>
 					<!-- It goes with the line. -->
-					<LightsOffButton size="sm" ondone={focusTitle} />
+					<LightsOffButton size="sm" ondone={() => void keepFocus()} />
 				</div>
 			{/if}
 		</div>
