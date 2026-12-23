@@ -53,6 +53,8 @@ saving.
   hide one to see what it does.
 - **Follow**, beside a setting, lets it move with the music. Choose what it follows, such as
   the kick, how far it goes and how quickly.
+- **Test beat** plays a beat that only this effect hears, to see what follows the sound
+  while no music plays.
 - **Undo** takes back one thing at a time.
 - **Save** changes the effect for every light that runs it. **Save as new…** leaves the old
   one as it is.
