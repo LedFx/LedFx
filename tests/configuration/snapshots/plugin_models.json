@@ -14679,5 +14679,77 @@
    }
   },
   "type": "object"
+ },
+ "ledfx.integrations.wled_audio_sync:wled_audio_sync": {
+  "additionalProperties": true,
+  "properties": {
+   "name": {
+    "default": "Sound for WLED",
+    "description": "Name of this integration instance",
+    "title": "Name",
+    "type": "string",
+    "x-ledfx-required": true,
+    "x-ledfx-v2": {
+     "description": "What you want to call it."
+    }
+   },
+   "description": {
+    "default": "Sends what LedFx hears to WLED's sound effects",
+    "description": "Description of this integration",
+    "title": "Description",
+    "type": "string",
+    "x-ledfx-required": true
+   },
+   "send_to": {
+    "default": "all",
+    "description": "Which WLEDs get the sound",
+    "enum": [
+     "all",
+     "chosen"
+    ],
+    "title": "Send To",
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "All: every WLED in your network that is set to receive.",
+     "title": "Send to",
+     "x-ledfx-labels": {
+      "all": "All WLEDs in the network",
+      "chosen": "The WLEDs that I choose"
+     }
+    }
+   },
+   "device_ids": {
+    "default": [],
+    "description": "The WLEDs to send to, by the ids of their devices",
+    "items": {
+     "maxLength": 128,
+     "minLength": 1,
+     "type": "string",
+     "x-ledfx-enum-source": "devices",
+     "x-ledfx-enum-types": [
+      "wled"
+     ]
+    },
+    "maxItems": 100,
+    "title": "Device Ids",
+    "type": "array",
+    "x-ledfx-v2": {
+     "description": "Only if you choose the WLEDs yourself.",
+     "title": "WLEDs"
+    }
+   },
+   "port": {
+    "default": 11988,
+    "description": "UDP port of WLED's audio sync",
+    "maximum": 65535,
+    "minimum": 1,
+    "title": "Port",
+    "type": "integer",
+    "x-ledfx-v2": {
+     "description": "The same as in the WLEDs. Only one device may send on a port: with two, the lights jump between them."
+    }
+   }
+  },
+  "type": "object"
  }
 }

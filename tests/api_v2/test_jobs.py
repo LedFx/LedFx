@@ -70,6 +70,29 @@ async def test_a_job_shows_its_result_while_it_runs_and_after() -> None:
     assert jobs.get_or_raise(job.id) is job
 
 
+async def test_the_latest_job_on_a_target_is_known_until_it_is_forgotten(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(jobs_module, "FINISHED_JOBS_KEPT", 2)
+    jobs = Jobs()
+    assert jobs.latest("set-up-wled", "shelf") is None
+    first = jobs.start("set-up-wled", nothing(), target="shelf")
+    await has_ended(first)
+    other = jobs.start("set-up-wled", nothing(), target="lamp")
+    await has_ended(other)
+    assert jobs.latest("set-up-wled", "shelf") is first
+
+    again = jobs.start("set-up-wled", nothing(), target="shelf")
+    assert jobs.latest("set-up-wled", "shelf") is again
+    await has_ended(again)
+    assert jobs.latest("set-up-wled", "shelf") is again
+    assert jobs.latest("discover-wled", "shelf") is None
+
+    for _ in range(2):
+        await has_ended(jobs.start("discover-wled", nothing()))
+    assert jobs.latest("set-up-wled", "shelf") is None
+
+
 PRESS_IT = Message("button_needed", "Press it.")
 
 

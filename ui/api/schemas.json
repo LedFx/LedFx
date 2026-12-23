@@ -15846,6 +15846,80 @@
   {
     "schema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "title": "Config",
+      "type": "object",
+      "properties": {
+        "name": {
+          "title": "Name",
+          "description": "What you want to call it.",
+          "type": "string",
+          "default": "Sound for WLED"
+        },
+        "description": {
+          "title": "Description",
+          "description": "Description of this integration",
+          "type": "string",
+          "default": "Sends what LedFx hears to WLED's sound effects"
+        },
+        "send_to": {
+          "title": "Send to",
+          "description": "All: every WLED in your network that is set to receive.",
+          "type": "string",
+          "default": "all",
+          "enum": [
+            "all",
+            "chosen"
+          ],
+          "x-ledfx-labels": {
+            "all": "All WLEDs in the network",
+            "chosen": "The WLEDs that I choose"
+          }
+        },
+        "device_ids": {
+          "title": "WLEDs",
+          "description": "Only if you choose the WLEDs yourself.",
+          "type": "array",
+          "default": [],
+          "maxItems": 100,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "x-ledfx-enum-source": "devices",
+            "x-ledfx-enum-types": [
+              "wled"
+            ]
+          }
+        },
+        "port": {
+          "title": "Port",
+          "description": "The same as in the WLEDs. Only one device may send on a port: with two, the lights jump between them.",
+          "type": "integer",
+          "default": 11988,
+          "minimum": 1,
+          "maximum": 65535
+        }
+      },
+      "additionalProperties": true
+    },
+    "kind": "integration",
+    "type": "wled_audio_sync",
+    "name": "Sound for WLED",
+    "summary": "WLED's own sound effects follow what LedFx hears, also on a WLED without a microphone.",
+    "can_add": true,
+    "beta": false,
+    "discoverable_with": null,
+    "advanced": [
+      "name"
+    ],
+    "hidden": [
+      "description"
+    ],
+    "secret": []
+  },
+  {
+    "schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
       "title": "HueBridgeSettings",
       "type": "object",
       "properties": {

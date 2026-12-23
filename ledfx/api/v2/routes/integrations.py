@@ -1,9 +1,12 @@
 """v2 integrations: list, add, read, change and delete."""
 
+from functools import partial
+
 from ledfx.api.v2.core.binding import LedFxDep
+from ledfx.api.v2.core.jobs import Jobs, JobsDep
 from ledfx.api.v2.core.partial import Partial
 from ledfx.api.v2.core.router import Router
-from ledfx.api.v2.models.ids import IntegrationIdParam
+from ledfx.api.v2.models.ids import DeviceIdParam, IntegrationIdParam
 from ledfx.api.v2.models.integrations import (
     Integration,
     IntegrationCreate,
@@ -11,6 +14,7 @@ from ledfx.api.v2.models.integrations import (
     IntegrationUpdate,
     shown_integration,
 )
+from ledfx.api.v2.models.jobs import Job
 from ledfx.api.v2.models.plugins import (
     check_secrets_came_along,
     checked_change,
@@ -18,22 +22,32 @@ from ledfx.api.v2.models.plugins import (
     plugin_checks_config,
     registered_variant,
 )
-from ledfx.errors import Invalid, ensure_writable
+from ledfx.core import LedFxCore
+from ledfx.errors import Conflict, Invalid, ensure_writable
+from ledfx.events import Resource
+from ledfx.integrations import Integration as IntegrationObject
 from ledfx.integrations.dmx_input import DMXInput
+from ledfx.integrations.wled_audio_sync import WledAudioSync
 from ledfx.messages import Message
 
 router = Router(tag="integrations")
 
 
+def _shown(ledfx: LedFxCore, jobs: Jobs, integration: IntegrationObject) -> Integration:
+    ledfx.derived_changes.look_at(Resource.INTEGRATION)  # it shows lit_by_ledfx
+    return shown_integration(integration, partial(jobs.latest, "set-up-wled"))
+
+
 @router.get("/integrations")
-async def list_integrations(ledfx: LedFxDep) -> list[Integration]:
+async def list_integrations(ledfx: LedFxDep, jobs: JobsDep) -> list[Integration]:
     """List the integrations.
 
     Those that LedFx could not load come last, with available: false.
     """
+    ledfx.derived_changes.look_at(Resource.INTEGRATION)  # they show lit_by_ledfx
     return [
         *(
-            shown_integration(integration)
+            shown_integration(integration, partial(jobs.latest, "set-up-wled"))
             for integration in ledfx.integrations.values()
         ),
         *(IntegrationNotLoaded.of(entry) for entry in ledfx.integrations.not_loaded()),
@@ -41,7 +55,9 @@ async def list_integrations(ledfx: LedFxDep) -> list[Integration]:
 
 
 @router.post("/integrations", status=201)
-async def create_integration(body: IntegrationCreate, ledfx: LedFxDep) -> Integration:
+async def create_integration(
+    body: IntegrationCreate, ledfx: LedFxDep, jobs: JobsDep
+) -> Integration:
     """Add an integration, switched on or off as active says.
 
     The answer does not wait for its connection: the status of one that is
@@ -55,18 +71,18 @@ async def create_integration(body: IntegrationCreate, ledfx: LedFxDep) -> Integr
         integration = ledfx.integrations.add(body.type, config)
     if body.active:
         await ledfx.integrations.set_active(integration.id, True)
-    return shown_integration(integration)
+    return _shown(ledfx, jobs, integration)
 
 
 @router.get("/integrations/{integration_id}")
 async def get_integration(
-    integration_id: IntegrationIdParam, ledfx: LedFxDep
+    integration_id: IntegrationIdParam, ledfx: LedFxDep, jobs: JobsDep
 ) -> Integration:
     """Get an integration."""
     for entry in ledfx.integrations.not_loaded():
         if entry.id == integration_id:
             return IntegrationNotLoaded.of(entry)
-    return shown_integration(ledfx.integrations.get_or_raise(integration_id))
+    return _shown(ledfx, jobs, ledfx.integrations.get_or_raise(integration_id))
 
 
 @router.patch("/integrations/{integration_id}")
@@ -74,6 +90,7 @@ async def update_integration(
     integration_id: IntegrationIdParam,
     body: Partial[IntegrationUpdate],
     ledfx: LedFxDep,
+    jobs: JobsDep,
 ) -> Integration:
     """Change some of an integration's settings, switch it on or off, or pause DMX.
 
@@ -122,7 +139,7 @@ async def update_integration(
         # New settings made another object of it.
         dmx_input = ledfx.integrations.get_of_type(integration_id, DMXInput)
         dmx_input.set_paused(update.dmx_paused)
-    return shown_integration(integration)
+    return _shown(ledfx, jobs, integration)
 
 
 @router.delete("/integrations/{integration_id}", status=204)
@@ -134,3 +151,53 @@ async def delete_integration(
     One that is on closes its connection first.
     """
     await ledfx.integrations.remove(integration_id)
+
+
+@router.post(
+    "/integrations/{integration_id}/devices/{device_id}/set-up",
+    status=202,
+    errors=[Conflict],
+)
+async def set_up_wled(
+    integration_id: IntegrationIdParam,
+    device_id: DeviceIdParam,
+    ledfx: LedFxDep,
+    jobs: JobsDep,
+) -> Job:
+    """Set up a WLED for the sound that Sound for WLED sends.
+
+    Only when a person asks for it, after they have seen the device's changes in GET
+    /integrations/{integration_id}. LedFx writes those to the WLED and restarts it, and
+    keeps all its other settings. The WLED then shows what it shows after being switched
+    on: an effect or a colour that nobody saved in it is gone. Say so before the press.
+
+    Answers at once with a job; read it with GET /jobs/{job_id}. It often takes about 20
+    seconds, but some WLEDs need minutes to get back into their Wi-Fi. The job waits up
+    to 10 minutes for that, and the device's state is restarting meanwhile. Its result
+    has what changed, and in also_changed each other setting that is not as it was. A
+    job that failed says why in problem. Either LedFx changed nothing: the WLED does not
+    answer, or can't be set up without changing something else (see the device's states
+    unknown_settings, cannot_set_up and locked). Or it sent the settings and can't tell
+    that they are in use, for one because the WLED did not come back. The device's state
+    is right by itself once the WLED answers.
+
+    While the job runs, another request for the same WLED gets the same job. One from
+    another integration, or after a change of this one's settings, is a 409. A device
+    that is not chosen is a 404. While the integration is off, or has not looked at the
+    WLED yet, it is a 409.
+    """
+    integration = ledfx.integrations.loaded_of_type(integration_id, WledAudioSync)
+    integration.check_can_set_up(device_id)
+    running = jobs.running("set-up-wled", device_id)
+    if running is None:
+        return jobs.start(
+            "set-up-wled", integration.set_up_wled(device_id), target=device_id
+        )
+    if not integration.is_setting_up(device_id):
+        raise Conflict(
+            Message(
+                "wled_being_set_up",
+                "LedFx is setting up this WLED already. Try again once that has ended.",
+            )
+        )
+    return running

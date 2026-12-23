@@ -1,7 +1,7 @@
 """Says when a value that LedFx works out from others has changed: whether a
 scene is active, which presets the lights show, which virtuals are on a device,
-which lights don't show the pad that is on, and what LedFx knows of its bridges and
-servers.
+which lights don't show the pad that is on, what LedFx knows of its bridges and
+servers, and which WLEDs that get LedFx's sound it also lights.
 
 They follow the virtuals, which can change many times a second while somebody
 drags a slider. Most of those changes leave them as they are.
@@ -16,6 +16,7 @@ from ledfx.configuration.fields import VirtualIdStr
 from ledfx.configuration.presets import filter_config_for_comparison
 from ledfx.errors import Conflict
 from ledfx.events import Event, Resource, ResourceChangedEvent
+from ledfx.integrations.wled_audio_sync import WledAudioSync
 from ledfx.loop_thread import assert_loop_thread
 
 if TYPE_CHECKING:
@@ -66,6 +67,7 @@ class DerivedChanges:
             Resource.PRESET: self._presets,
             Resource.DEVICE: self._devices,
             Resource.HUB: self._hubs,
+            Resource.INTEGRATION: self._integrations,
             Resource.PAD_SET: self._pad_sets,
         }
         self._watchers = dict.fromkeys(self._work_out, 0)
@@ -78,7 +80,7 @@ class DerivedChanges:
     def watch(self, resources: Collection[Resource]) -> Callable[[], None]:
         """Say when a value of these resources changes from what it is now,
         until the returned function is called. Others than scenes, presets,
-        devices, hubs and sets of pads have none."""
+        devices, hubs, integrations and sets of pads have none."""
         assert_loop_thread(self._ledfx.loop)
         watched = [r for r in self._work_out if r in resources]
         # All of them first: if one fails, nothing is watched.
@@ -204,6 +206,14 @@ class DerivedChanges:
                 None if hub_id is None else hubs.trouble_for_devices(hub_id),
             )
             for id, virtuals in virtuals_on.items()
+        }
+
+    def _integrations(self) -> _Values:
+        """Which light is on on each WLED that it sends the sound to."""
+        return {
+            integration.id: integration.lights_on()
+            for integration in self._ledfx.integrations.values()
+            if isinstance(integration, WledAudioSync)
         }
 
     def _hubs(self) -> _Values:

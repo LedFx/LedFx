@@ -1456,6 +1456,44 @@ export interface paths {
         patch: operations["update_integration"];
         trace?: never;
     };
+    "/api/v2/integrations/{integration_id}/devices/{device_id}/set-up": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set up a WLED for the sound that Sound for WLED sends.
+         * @description Only when a person asks for it, after they have seen the device's changes in GET
+         *     /integrations/{integration_id}. LedFx writes those to the WLED and restarts it, and
+         *     keeps all its other settings. The WLED then shows what it shows after being switched
+         *     on: an effect or a colour that nobody saved in it is gone. Say so before the press.
+         *
+         *     Answers at once with a job; read it with GET /jobs/{job_id}. It often takes about 20
+         *     seconds, but some WLEDs need minutes to get back into their Wi-Fi. The job waits up
+         *     to 10 minutes for that, and the device's state is restarting meanwhile. Its result
+         *     has what changed, and in also_changed each other setting that is not as it was. A
+         *     job that failed says why in problem. Either LedFx changed nothing: the WLED does not
+         *     answer, or can't be set up without changing something else (see the device's states
+         *     unknown_settings, cannot_set_up and locked). Or it sent the settings and can't tell
+         *     that they are in use, for one because the WLED did not come back. The device's state
+         *     is right by itself once the WLED answers.
+         *
+         *     While the job runs, another request for the same WLED gets the same job. One from
+         *     another integration, or after a change of this one's settings, is a 409. A device
+         *     that is not chosen is a 404. While the integration is off, or has not looked at the
+         *     WLED yet, it is a 409.
+         */
+        post: operations["set_up_wled"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/integrations/{integration_id}/dmx": {
         parameters: {
             query?: never;
@@ -3761,6 +3799,42 @@ export interface components {
             virtuals: {
                 [key: string]: string;
             };
+        };
+        /**
+         * ChosenWled
+         * @description Whether one of the WLEDs that Sound for WLED sends to can follow the sound.
+         */
+        ChosenWled: {
+            /**
+             * Changes
+             * @description What POST …/devices/{device_id}/set-up would change in its settings before it restarts it. Show it first, and say that the restart ends what the WLED shows now. Empty when they are right, or not known
+             */
+            changes: components["schemas"]["SettingChange"][];
+            /** Device */
+            device_id: string;
+            /**
+             * Lit by ledfx
+             * @description Whether a light of LedFx is on on it, whatever its state: its own effects don't show then
+             */
+            lit_by_ledfx: boolean;
+            /** @description Which sentence reason is, for a client in another language. Null when there is none, or when it has no key yet: show the English */
+            message: components["schemas"]["MessageKey"] | null;
+            /**
+             * Reason
+             * @description A sentence for people, in English, also when all is well. Show it as it is: the wording can change.
+             */
+            reason: string;
+            /**
+             * Set up job
+             * @description The last job that set up this WLED, running or ended, for GET /jobs/{job_id}. Also one that another integration started. Null when there was none since LedFx started, or once LedFx has forgotten it, which the websocket tells as the removal of that job
+             */
+            set_up_job_id: string | null;
+            /**
+             * State
+             * @description ready: nothing is known to be wrong. lit_by_ledfx: neither, but LedFx lights it, so its own effects don't show. off: AudioReactive is switched off in it. not_receiving: it is not set to receive. other_port: it listens on another port. not_hearing: its settings are right and it gets no sound, so it may need a restart. no_sound_effects: it has no AudioReactive. unknown_settings: LedFx doesn't know its version's settings. cannot_set_up: it needs changes, and LedFx can't make them without changing something else in it. For these two, reason says what a person has to choose in the WLED itself. locked: it needs changes, and takes none before somebody has entered its PIN. no_answer: it does not answer, or another WLED does at its address. restarting: LedFx sets it up now, and it can take some minutes until it can be reached again; changes is empty meanwhile. not_checked: LedFx has not looked yet, or the integration is off.
+             * @enum {string}
+             */
+            state: "ready" | "lit_by_ledfx" | "off" | "not_receiving" | "other_port" | "not_hearing" | "no_sound_effects" | "unknown_settings" | "cannot_set_up" | "locked" | "no_answer" | "restarting" | "not_checked";
         };
         /**
          * ClearEffects
@@ -18301,6 +18375,11 @@ export interface components {
              */
             available: true;
             /**
+             * Devices
+             * @description The WLEDs that Sound for WLED sends to, in the order of its device_ids: empty when it sends to all in the network. Null for every other type.
+             */
+            devices: components["schemas"]["ChosenWled"][] | null;
+            /**
              * DMX paused
              * @description Whether a DMX input is paused: it goes on listening, and its lights go on with their effects. Null for every other type.
              */
@@ -18506,6 +18585,40 @@ export interface components {
              * @default Spotify
              */
             name?: string;
+        };
+        /** IntegrationConfigView_wled_audio_sync */
+        IntegrationConfigView_wled_audio_sync: {
+            /**
+             * Description
+             * @description Description of this integration
+             * @default Sends what LedFx hears to WLED's sound effects
+             */
+            description?: string;
+            /**
+             * WLEDs
+             * @description Only if you choose the WLEDs yourself.
+             * @default []
+             */
+            device_ids?: string[];
+            /**
+             * Name
+             * @description What you want to call it.
+             * @default Sound for WLED
+             */
+            name?: string;
+            /**
+             * Port
+             * @description The same as in the WLEDs. Only one device may send on a port: with two, the lights jump between them.
+             * @default 11988
+             */
+            port?: number;
+            /**
+             * Send to
+             * @description All: every WLED in your network that is set to receive.
+             * @default all
+             * @enum {string}
+             */
+            send_to?: "all" | "chosen";
         };
         /** IntegrationConfig_dmx_input */
         IntegrationConfig_dmx_input: {
@@ -18717,6 +18830,35 @@ export interface components {
              */
             name?: string;
         };
+        /** IntegrationConfig_wled_audio_sync */
+        IntegrationConfig_wled_audio_sync: {
+            /**
+             * Description
+             * @description Description of this integration
+             */
+            description?: string;
+            /**
+             * WLEDs
+             * @description Only if you choose the WLEDs yourself.
+             */
+            device_ids?: string[];
+            /**
+             * Name
+             * @description What you want to call it.
+             */
+            name?: string;
+            /**
+             * Port
+             * @description The same as in the WLEDs. Only one device may send on a port: with two, the lights jump between them.
+             */
+            port?: number;
+            /**
+             * Send to
+             * @description All: every WLED in your network that is set to receive.
+             * @enum {string}
+             */
+            send_to?: "all" | "chosen";
+        };
         /**
          * IntegrationCreate
          * @description POST /integrations. LedFx makes the id.
@@ -18728,7 +18870,7 @@ export interface components {
              */
             active?: boolean;
             /** Config */
-            config: components["schemas"]["IntegrationConfig_dmx_input"] | components["schemas"]["IntegrationConfig_mqtt"] | components["schemas"]["IntegrationConfig_mqtt_hass"] | components["schemas"]["IntegrationConfig_qlc"] | components["schemas"]["IntegrationConfig_spotify"];
+            config: components["schemas"]["IntegrationConfig_dmx_input"] | components["schemas"]["IntegrationConfig_mqtt"] | components["schemas"]["IntegrationConfig_mqtt_hass"] | components["schemas"]["IntegrationConfig_qlc"] | components["schemas"]["IntegrationConfig_spotify"] | components["schemas"]["IntegrationConfig_wled_audio_sync"];
             /** Type */
             type: string;
         };
@@ -18822,7 +18964,7 @@ export interface components {
             /** Active */
             active: boolean;
             /** Config */
-            config: WithRequired<components["schemas"]["IntegrationConfig_dmx_input"], "name" | "description" | "bind_address" | "port" | "update_fps" | "stale_timeout" | "hold_last_look"> | WithRequired<components["schemas"]["IntegrationConfig_mqtt_Partial"], "name" | "topic" | "ip_address" | "port" | "username" | "password" | "tls" | "ca_certificate"> | WithRequired<components["schemas"]["IntegrationConfig_mqtt_hass"], "name" | "topic" | "ip_address" | "port" | "username" | "password" | "tls" | "ca_certificate" | "description"> | WithRequired<components["schemas"]["IntegrationConfig_qlc"], "name" | "description" | "ip_address" | "port"> | WithRequired<components["schemas"]["IntegrationConfig_spotify"], "name" | "description">;
+            config: WithRequired<components["schemas"]["IntegrationConfig_dmx_input"], "name" | "description" | "bind_address" | "port" | "update_fps" | "stale_timeout" | "hold_last_look"> | WithRequired<components["schemas"]["IntegrationConfig_mqtt_Partial"], "name" | "topic" | "ip_address" | "port" | "username" | "password" | "tls" | "ca_certificate"> | WithRequired<components["schemas"]["IntegrationConfig_mqtt_hass"], "name" | "topic" | "ip_address" | "port" | "username" | "password" | "tls" | "ca_certificate" | "description"> | WithRequired<components["schemas"]["IntegrationConfig_qlc"], "name" | "description" | "ip_address" | "port"> | WithRequired<components["schemas"]["IntegrationConfig_spotify"], "name" | "description"> | WithRequired<components["schemas"]["IntegrationConfig_wled_audio_sync"], "name" | "description" | "send_to" | "device_ids" | "port">;
             /**
              * DMX paused
              * @description Only for a DMX input: whether its lights go on with their effects
@@ -18838,7 +18980,7 @@ export interface components {
             /** Active */
             active?: boolean;
             /** Config */
-            config?: components["schemas"]["IntegrationConfig_dmx_input"] | components["schemas"]["IntegrationConfig_mqtt_Partial"] | components["schemas"]["IntegrationConfig_mqtt_hass"] | components["schemas"]["IntegrationConfig_qlc"] | components["schemas"]["IntegrationConfig_spotify"];
+            config?: components["schemas"]["IntegrationConfig_dmx_input"] | components["schemas"]["IntegrationConfig_mqtt_Partial"] | components["schemas"]["IntegrationConfig_mqtt_hass"] | components["schemas"]["IntegrationConfig_qlc"] | components["schemas"]["IntegrationConfig_spotify"] | components["schemas"]["IntegrationConfig_wled_audio_sync"];
             /**
              * DMX paused
              * @description Only for a DMX input: whether its lights go on with their effects
@@ -18920,11 +19062,27 @@ export interface components {
              */
             type: "spotify";
         });
+        /** Integration_wled_audio_sync */
+        Integration_wled_audio_sync: {
+            config: components["schemas"]["IntegrationConfigView_wled_audio_sync"];
+            /**
+             * Type
+             * @constant
+             */
+            type: "wled_audio_sync";
+        } & (components["schemas"]["IntegrationBase"] & {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "wled_audio_sync";
+        });
         /**
          * Job
          * @description Work that goes on after the request that started it. result holds what
          *     a search has found so far, or what a pairing that has succeeded paired with:
-         *     hub_id for a Hue bridge, device_id for a device. progress says what somebody has
+         *     hub_id for a Hue bridge, device_id for a device. Or what setting up a WLED has
+         *     changed. progress says what somebody has
          *     to do before the job goes on, or is null. can_cancel says whether POST /jobs/{job_id}/cancel can end it before
          *     its time. problem says why a failed job failed.
          */
@@ -18937,12 +19095,12 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "discover-wled" | "discover-lifx" | "discover-launchpad" | "discover-sendspin" | "discover-mqtt" | "refresh-audio-devices" | "pair";
+            kind: "discover-wled" | "discover-lifx" | "discover-launchpad" | "discover-sendspin" | "discover-mqtt" | "refresh-audio-devices" | "pair" | "set-up-wled";
             problem: components["schemas"]["Problem"] | null;
             /** @default null */
             progress?: components["schemas"]["WaitingFor"] | null;
             /** Result */
-            result: (components["schemas"]["FoundWLED"] | components["schemas"]["FoundLIFX"] | components["schemas"]["FoundLaunchpad"])[] | components["schemas"]["FoundSendspinServer"][] | (components["schemas"]["FoundBroker"] | components["schemas"]["FoundHomeAssistant"])[] | components["schemas"]["Paired"] | null;
+            result: (components["schemas"]["FoundWLED"] | components["schemas"]["FoundLIFX"] | components["schemas"]["FoundLaunchpad"])[] | components["schemas"]["FoundSendspinServer"][] | (components["schemas"]["FoundBroker"] | components["schemas"]["FoundHomeAssistant"])[] | components["schemas"]["Paired"] | components["schemas"]["WledSetUp"] | null;
             /**
              * Status
              * @enum {string}
@@ -20696,6 +20854,11 @@ export interface components {
              */
             dmx_mappings: components["schemas"]["IntegrationEntries"][];
             /**
+             * Integrations
+             * @description The integrations that stay, whose settings name a deleted device: it leaves the list, and Sound for WLED no longer sends to it
+             */
+            integration_ids: string[];
+            /**
              * Now playing
              * @description The parts of now playing that lose a virtual to show on. A gradient left with none is switched off
              */
@@ -21101,6 +21264,11 @@ export interface components {
              */
             "x-ledfx-enum-source"?: string;
             /**
+             * X-ledfx-enum-types
+             * @description Beside x-ledfx-enum-source: only an item of one of these types fits.
+             */
+            "x-ledfx-enum-types"?: string[];
+            /**
              * X-ledfx-labels
              * @description What people call the values of a choice, by value.
              */
@@ -21242,6 +21410,22 @@ export interface components {
             failed: number;
             /** Switched off */
             switched_off: components["schemas"]["SwitchedOff"][];
+        };
+        /**
+         * SettingChange
+         * @description One of the settings of a WLED's AudioReactive that has to change. mode is
+         *     off, send or receive.
+         */
+        SettingChange: {
+            /** Now */
+            now: boolean | number | string;
+            /**
+             * Setting
+             * @enum {string}
+             */
+            setting: "enabled" | "mode" | "port";
+            /** Then */
+            then: boolean | number | string;
         };
         /**
          * SettingsHolder
@@ -22529,6 +22713,19 @@ export interface components {
              * @description The id of a widget (GET …/widgets)
              */
             widget_id: string;
+        };
+        /**
+         * WledSetUp
+         * @description What setting up a WLED has changed. also_changed names each other setting that
+         *     is not as it was, as in WLED's cfg.json: light.gc.col. It should be empty.
+         */
+        WledSetUp: {
+            /** Also changed */
+            also_changed: string[];
+            /** Changed */
+            changed: components["schemas"]["SettingChange"][];
+            /** Device */
+            device_id: string;
         };
     };
     responses: never;
@@ -28331,7 +28528,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": ((components["schemas"]["Integration_dmx_input"] | components["schemas"]["Integration_mqtt"] | components["schemas"]["Integration_mqtt_hass"] | components["schemas"]["Integration_qlc"] | components["schemas"]["Integration_spotify"]) | components["schemas"]["IntegrationNotLoaded"])[];
+                    "application/json": ((components["schemas"]["Integration_dmx_input"] | components["schemas"]["Integration_mqtt"] | components["schemas"]["Integration_mqtt_hass"] | components["schemas"]["Integration_qlc"] | components["schemas"]["Integration_spotify"] | components["schemas"]["Integration_wled_audio_sync"]) | components["schemas"]["IntegrationNotLoaded"])[];
                 };
             };
             /** @description Forbidden */
@@ -28373,7 +28570,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": (components["schemas"]["Integration_dmx_input"] | components["schemas"]["Integration_mqtt"] | components["schemas"]["Integration_mqtt_hass"] | components["schemas"]["Integration_qlc"] | components["schemas"]["Integration_spotify"]) | components["schemas"]["IntegrationNotLoaded"];
+                    "application/json": (components["schemas"]["Integration_dmx_input"] | components["schemas"]["Integration_mqtt"] | components["schemas"]["Integration_mqtt_hass"] | components["schemas"]["Integration_qlc"] | components["schemas"]["Integration_spotify"] | components["schemas"]["Integration_wled_audio_sync"]) | components["schemas"]["IntegrationNotLoaded"];
                 };
             };
             /** @description Bad Request */
@@ -28458,7 +28655,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": (components["schemas"]["Integration_dmx_input"] | components["schemas"]["Integration_mqtt"] | components["schemas"]["Integration_mqtt_hass"] | components["schemas"]["Integration_qlc"] | components["schemas"]["Integration_spotify"]) | components["schemas"]["IntegrationNotLoaded"];
+                    "application/json": (components["schemas"]["Integration_dmx_input"] | components["schemas"]["Integration_mqtt"] | components["schemas"]["Integration_mqtt_hass"] | components["schemas"]["Integration_qlc"] | components["schemas"]["Integration_spotify"] | components["schemas"]["Integration_wled_audio_sync"]) | components["schemas"]["IntegrationNotLoaded"];
                 };
             };
             /** @description Forbidden */
@@ -28594,7 +28791,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": (components["schemas"]["Integration_dmx_input"] | components["schemas"]["Integration_mqtt"] | components["schemas"]["Integration_mqtt_hass"] | components["schemas"]["Integration_qlc"] | components["schemas"]["Integration_spotify"]) | components["schemas"]["IntegrationNotLoaded"];
+                    "application/json": (components["schemas"]["Integration_dmx_input"] | components["schemas"]["Integration_mqtt"] | components["schemas"]["Integration_mqtt_hass"] | components["schemas"]["Integration_qlc"] | components["schemas"]["Integration_spotify"] | components["schemas"]["Integration_wled_audio_sync"]) | components["schemas"]["IntegrationNotLoaded"];
                 };
             };
             /** @description Bad Request */
@@ -28635,6 +28832,83 @@ export interface operations {
             };
             /** @description Request Entity Too Large */
             413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unsupported Media Type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    set_up_wled: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                integration_id: string;
+                device_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Job"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

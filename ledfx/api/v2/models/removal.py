@@ -68,6 +68,10 @@ class Removal(BaseModel):
         description="The DMX mappings on a deleted virtual. They stay, and do nothing "
         "until they get another one"
     )
+    integration_ids: list[str] = Field(
+        description="The integrations that stay, whose settings name a deleted device: "
+        "it leaves the list, and Sound for WLED no longer sends to it"
+    )
 
     @classmethod
     def of(cls, removal: PlannedRemoval, references: VirtualReferences) -> Self:
@@ -80,6 +84,7 @@ class Removal(BaseModel):
             pad_set_ids=references.venue_ids,
             now_playing=references.now_playing,
             dmx_mappings=IntegrationEntries.each_of(references.dmx_mappings),
+            integration_ids=references.integration_ids,
         )
 
 

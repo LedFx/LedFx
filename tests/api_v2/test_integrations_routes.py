@@ -141,6 +141,7 @@ async def test_an_integration(v2_client: Client) -> None:
         "trouble": None,
         "secrets_set": ["password"],
         "dmx_paused": None,
+        "devices": None,
     }
 
 

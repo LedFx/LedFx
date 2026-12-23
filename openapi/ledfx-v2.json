@@ -1571,6 +1571,87 @@
         "title": "ChangedIds",
         "type": "object"
       },
+      "ChosenWled": {
+        "description": "Whether one of the WLEDs that Sound for WLED sends to can follow the sound.",
+        "properties": {
+          "changes": {
+            "description": "What POST \u2026/devices/{device_id}/set-up would change in its settings before it restarts it. Show it first, and say that the restart ends what the WLED shows now. Empty when they are right, or not known",
+            "items": {
+              "$ref": "#/components/schemas/SettingChange"
+            },
+            "title": "Changes",
+            "type": "array"
+          },
+          "device_id": {
+            "title": "Device",
+            "type": "string"
+          },
+          "lit_by_ledfx": {
+            "description": "Whether a light of LedFx is on on it, whatever its state: its own effects don't show then",
+            "title": "Lit by ledfx",
+            "type": "boolean"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MessageKey"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Which sentence reason is, for a client in another language. Null when there is none, or when it has no key yet: show the English"
+          },
+          "reason": {
+            "description": "A sentence for people, in English, also when all is well. Show it as it is: the wording can change.",
+            "title": "Reason",
+            "type": "string"
+          },
+          "set_up_job_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The last job that set up this WLED, running or ended, for GET /jobs/{job_id}. Also one that another integration started. Null when there was none since LedFx started, or once LedFx has forgotten it, which the websocket tells as the removal of that job",
+            "title": "Set up job"
+          },
+          "state": {
+            "description": "ready: nothing is known to be wrong. lit_by_ledfx: neither, but LedFx lights it, so its own effects don't show. off: AudioReactive is switched off in it. not_receiving: it is not set to receive. other_port: it listens on another port. not_hearing: its settings are right and it gets no sound, so it may need a restart. no_sound_effects: it has no AudioReactive. unknown_settings: LedFx doesn't know its version's settings. cannot_set_up: it needs changes, and LedFx can't make them without changing something else in it. For these two, reason says what a person has to choose in the WLED itself. locked: it needs changes, and takes none before somebody has entered its PIN. no_answer: it does not answer, or another WLED does at its address. restarting: LedFx sets it up now, and it can take some minutes until it can be reached again; changes is empty meanwhile. not_checked: LedFx has not looked yet, or the integration is off.",
+            "enum": [
+              "ready",
+              "lit_by_ledfx",
+              "off",
+              "not_receiving",
+              "other_port",
+              "not_hearing",
+              "no_sound_effects",
+              "unknown_settings",
+              "cannot_set_up",
+              "locked",
+              "no_answer",
+              "restarting",
+              "not_checked"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "device_id",
+          "state",
+          "reason",
+          "message",
+          "lit_by_ledfx",
+          "changes",
+          "set_up_job_id"
+        ],
+        "title": "ChosenWled",
+        "type": "object"
+      },
       "ClearEffects": {
         "additionalProperties": false,
         "description": "POST /virtuals/clear-effects: blank these virtuals (default: all).",
@@ -27812,6 +27893,21 @@
             "title": "Available",
             "type": "boolean"
           },
+          "devices": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ChosenWled"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The WLEDs that Sound for WLED sends to, in the order of its device_ids: empty when it sends to all in the network. Null for every other type.",
+            "title": "Devices"
+          },
           "dmx_paused": {
             "anyOf": [
               {
@@ -27871,7 +27967,8 @@
           "status",
           "trouble",
           "secrets_set",
-          "dmx_paused"
+          "dmx_paused",
+          "devices"
         ],
         "title": "IntegrationBase",
         "type": "object"
@@ -28087,6 +28184,62 @@
           }
         },
         "title": "IntegrationConfigView_spotify",
+        "type": "object"
+      },
+      "IntegrationConfigView_wled_audio_sync": {
+        "properties": {
+          "description": {
+            "default": "Sends what LedFx hears to WLED's sound effects",
+            "description": "Description of this integration",
+            "title": "Description",
+            "type": "string"
+          },
+          "device_ids": {
+            "default": [],
+            "description": "Only if you choose the WLEDs yourself.",
+            "items": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string",
+              "x-ledfx-enum-source": "devices",
+              "x-ledfx-enum-types": [
+                "wled"
+              ]
+            },
+            "maxItems": 100,
+            "title": "WLEDs",
+            "type": "array"
+          },
+          "name": {
+            "default": "Sound for WLED",
+            "description": "What you want to call it.",
+            "title": "Name",
+            "type": "string"
+          },
+          "port": {
+            "default": 11988,
+            "description": "The same as in the WLEDs. Only one device may send on a port: with two, the lights jump between them.",
+            "maximum": 65535,
+            "minimum": 1,
+            "title": "Port",
+            "type": "integer"
+          },
+          "send_to": {
+            "default": "all",
+            "description": "All: every WLED in your network that is set to receive.",
+            "enum": [
+              "all",
+              "chosen"
+            ],
+            "title": "Send to",
+            "type": "string",
+            "x-ledfx-labels": {
+              "all": "All WLEDs in the network",
+              "chosen": "The WLEDs that I choose"
+            }
+          }
+        },
+        "title": "IntegrationConfigView_wled_audio_sync",
         "type": "object"
       },
       "IntegrationConfig_dmx_input": {
@@ -28404,6 +28557,61 @@
         "title": "IntegrationConfig_spotify",
         "type": "object"
       },
+      "IntegrationConfig_wled_audio_sync": {
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "description": "Description of this integration",
+            "maxLength": 8192,
+            "title": "Description",
+            "type": "string"
+          },
+          "device_ids": {
+            "description": "Only if you choose the WLEDs yourself.",
+            "items": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string",
+              "x-ledfx-enum-source": "devices",
+              "x-ledfx-enum-types": [
+                "wled"
+              ]
+            },
+            "maxItems": 100,
+            "title": "WLEDs",
+            "type": "array"
+          },
+          "name": {
+            "description": "What you want to call it.",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "port": {
+            "description": "The same as in the WLEDs. Only one device may send on a port: with two, the lights jump between them.",
+            "maximum": 65535,
+            "minimum": 1,
+            "title": "Port",
+            "type": "integer"
+          },
+          "send_to": {
+            "description": "All: every WLED in your network that is set to receive.",
+            "enum": [
+              "all",
+              "chosen"
+            ],
+            "title": "Send to",
+            "type": "string",
+            "x-ledfx-labels": {
+              "all": "All WLEDs in the network",
+              "chosen": "The WLEDs that I choose"
+            }
+          }
+        },
+        "title": "IntegrationConfig_wled_audio_sync",
+        "type": "object"
+      },
       "IntegrationCreate": {
         "additionalProperties": false,
         "description": "POST /integrations. LedFx makes the id.",
@@ -28429,6 +28637,9 @@
               },
               {
                 "$ref": "#/components/schemas/IntegrationConfig_spotify"
+              },
+              {
+                "$ref": "#/components/schemas/IntegrationConfig_wled_audio_sync"
               }
             ],
             "title": "Config"
@@ -28677,6 +28888,21 @@
                   "description"
                 ],
                 "type": "object"
+              },
+              {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/IntegrationConfig_wled_audio_sync"
+                  }
+                ],
+                "required": [
+                  "name",
+                  "description",
+                  "send_to",
+                  "device_ids",
+                  "port"
+                ],
+                "type": "object"
               }
             ],
             "title": "Config"
@@ -28719,6 +28945,9 @@
               },
               {
                 "$ref": "#/components/schemas/IntegrationConfig_spotify"
+              },
+              {
+                "$ref": "#/components/schemas/IntegrationConfig_wled_audio_sync"
               }
             ],
             "title": "Config"
@@ -28847,8 +29076,31 @@
         "title": "Integration_spotify",
         "type": "object"
       },
+      "Integration_wled_audio_sync": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/IntegrationBase"
+          }
+        ],
+        "properties": {
+          "config": {
+            "$ref": "#/components/schemas/IntegrationConfigView_wled_audio_sync"
+          },
+          "type": {
+            "const": "wled_audio_sync",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "config"
+        ],
+        "title": "Integration_wled_audio_sync",
+        "type": "object"
+      },
       "Job": {
-        "description": "Work that goes on after the request that started it. result holds what\na search has found so far, or what a pairing that has succeeded paired with:\nhub_id for a Hue bridge, device_id for a device. progress says what somebody has\nto do before the job goes on, or is null. can_cancel says whether POST /jobs/{job_id}/cancel can end it before\nits time. problem says why a failed job failed.",
+        "description": "Work that goes on after the request that started it. result holds what\na search has found so far, or what a pairing that has succeeded paired with:\nhub_id for a Hue bridge, device_id for a device. Or what setting up a WLED has\nchanged. progress says what somebody has\nto do before the job goes on, or is null. can_cancel says whether POST /jobs/{job_id}/cancel can end it before\nits time. problem says why a failed job failed.",
         "properties": {
           "can_cancel": {
             "title": "Can cancel",
@@ -28866,7 +29118,8 @@
               "discover-sendspin",
               "discover-mqtt",
               "refresh-audio-devices",
-              "pair"
+              "pair",
+              "set-up-wled"
             ],
             "title": "Kind",
             "type": "string"
@@ -28946,6 +29199,9 @@
               },
               {
                 "$ref": "#/components/schemas/Paired"
+              },
+              {
+                "$ref": "#/components/schemas/WledSetUp"
               },
               {
                 "type": "null"
@@ -35416,6 +35672,14 @@
             "title": "DMX mappings",
             "type": "array"
           },
+          "integration_ids": {
+            "description": "The integrations that stay, whose settings name a deleted device: it leaves the list, and Sound for WLED no longer sends to it",
+            "items": {
+              "type": "string"
+            },
+            "title": "Integrations",
+            "type": "array"
+          },
           "now_playing": {
             "description": "The parts of now playing that lose a virtual to show on. A gradient left with none is switched off",
             "items": {
@@ -35470,7 +35734,8 @@
           "scene_ids",
           "pad_set_ids",
           "now_playing",
-          "dmx_mappings"
+          "dmx_mappings",
+          "integration_ids"
         ],
         "title": "Removal",
         "type": "object"
@@ -36698,6 +36963,14 @@
             "title": "X-ledfx-enum-source",
             "type": "string"
           },
+          "x-ledfx-enum-types": {
+            "description": "Beside x-ledfx-enum-source: only an item of one of these types fits.",
+            "items": {
+              "type": "string"
+            },
+            "title": "X-ledfx-enum-types",
+            "type": "array"
+          },
           "x-ledfx-labels": {
             "additionalProperties": {
               "type": "string"
@@ -37229,6 +37502,55 @@
           "switched_off"
         ],
         "title": "SetEffectAllCounts",
+        "type": "object"
+      },
+      "SettingChange": {
+        "description": "One of the settings of a WLED's AudioReactive that has to change. mode is\noff, send or receive.",
+        "properties": {
+          "now": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Now"
+          },
+          "setting": {
+            "enum": [
+              "enabled",
+              "mode",
+              "port"
+            ],
+            "title": "Setting",
+            "type": "string"
+          },
+          "then": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Then"
+          }
+        },
+        "required": [
+          "setting",
+          "now",
+          "then"
+        ],
+        "title": "SettingChange",
         "type": "object"
       },
       "SettingsHolder": {
@@ -40678,6 +41000,36 @@
           "widget_id"
         ],
         "title": "WidgetValue",
+        "type": "object"
+      },
+      "WledSetUp": {
+        "description": "What setting up a WLED has changed. also_changed names each other setting that\nis not as it was, as in WLED's cfg.json: light.gc.col. It should be empty.",
+        "properties": {
+          "also_changed": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Also changed",
+            "type": "array"
+          },
+          "changed": {
+            "items": {
+              "$ref": "#/components/schemas/SettingChange"
+            },
+            "title": "Changed",
+            "type": "array"
+          },
+          "device_id": {
+            "title": "Device",
+            "type": "string"
+          }
+        },
+        "required": [
+          "device_id",
+          "changed",
+          "also_changed"
+        ],
+        "title": "WledSetUp",
         "type": "object"
       }
     }
@@ -48262,7 +48614,8 @@
                             "mqtt": "#/components/schemas/Integration_mqtt",
                             "mqtt_hass": "#/components/schemas/Integration_mqtt_hass",
                             "qlc": "#/components/schemas/Integration_qlc",
-                            "spotify": "#/components/schemas/Integration_spotify"
+                            "spotify": "#/components/schemas/Integration_spotify",
+                            "wled_audio_sync": "#/components/schemas/Integration_wled_audio_sync"
                           },
                           "propertyName": "type"
                         },
@@ -48281,6 +48634,9 @@
                           },
                           {
                             "$ref": "#/components/schemas/Integration_spotify"
+                          },
+                          {
+                            "$ref": "#/components/schemas/Integration_wled_audio_sync"
                           }
                         ]
                       },
@@ -48347,7 +48703,8 @@
                           "mqtt": "#/components/schemas/Integration_mqtt",
                           "mqtt_hass": "#/components/schemas/Integration_mqtt_hass",
                           "qlc": "#/components/schemas/Integration_qlc",
-                          "spotify": "#/components/schemas/Integration_spotify"
+                          "spotify": "#/components/schemas/Integration_spotify",
+                          "wled_audio_sync": "#/components/schemas/Integration_wled_audio_sync"
                         },
                         "propertyName": "type"
                       },
@@ -48366,6 +48723,9 @@
                         },
                         {
                           "$ref": "#/components/schemas/Integration_spotify"
+                        },
+                        {
+                          "$ref": "#/components/schemas/Integration_wled_audio_sync"
                         }
                       ]
                     },
@@ -48566,7 +48926,8 @@
                           "mqtt": "#/components/schemas/Integration_mqtt",
                           "mqtt_hass": "#/components/schemas/Integration_mqtt_hass",
                           "qlc": "#/components/schemas/Integration_qlc",
-                          "spotify": "#/components/schemas/Integration_spotify"
+                          "spotify": "#/components/schemas/Integration_spotify",
+                          "wled_audio_sync": "#/components/schemas/Integration_wled_audio_sync"
                         },
                         "propertyName": "type"
                       },
@@ -48585,6 +48946,9 @@
                         },
                         {
                           "$ref": "#/components/schemas/Integration_spotify"
+                        },
+                        {
+                          "$ref": "#/components/schemas/Integration_wled_audio_sync"
                         }
                       ]
                     },
@@ -48680,7 +49044,8 @@
                           "mqtt": "#/components/schemas/Integration_mqtt",
                           "mqtt_hass": "#/components/schemas/Integration_mqtt_hass",
                           "qlc": "#/components/schemas/Integration_qlc",
-                          "spotify": "#/components/schemas/Integration_spotify"
+                          "spotify": "#/components/schemas/Integration_spotify",
+                          "wled_audio_sync": "#/components/schemas/Integration_wled_audio_sync"
                         },
                         "propertyName": "type"
                       },
@@ -48699,6 +49064,9 @@
                         },
                         {
                           "$ref": "#/components/schemas/Integration_spotify"
+                        },
+                        {
+                          "$ref": "#/components/schemas/Integration_wled_audio_sync"
                         }
                       ]
                     },
@@ -48793,6 +49161,109 @@
           }
         },
         "summary": "Change some of an integration's settings, switch it on or off, or pause DMX.",
+        "tags": [
+          "integrations"
+        ]
+      }
+    },
+    "/api/v2/integrations/{integration_id}/devices/{device_id}/set-up": {
+      "post": {
+        "description": "Only when a person asks for it, after they have seen the device's changes in GET\n/integrations/{integration_id}. LedFx writes those to the WLED and restarts it, and\nkeeps all its other settings. The WLED then shows what it shows after being switched\non: an effect or a colour that nobody saved in it is gone. Say so before the press.\n\nAnswers at once with a job; read it with GET /jobs/{job_id}. It often takes about 20\nseconds, but some WLEDs need minutes to get back into their Wi-Fi. The job waits up\nto 10 minutes for that, and the device's state is restarting meanwhile. Its result\nhas what changed, and in also_changed each other setting that is not as it was. A\njob that failed says why in problem. Either LedFx changed nothing: the WLED does not\nanswer, or can't be set up without changing something else (see the device's states\nunknown_settings, cannot_set_up and locked). Or it sent the settings and can't tell\nthat they are in use, for one because the WLED did not come back. The device's state\nis right by itself once the WLED answers.\n\nWhile the job runs, another request for the same WLED gets the same job. One from\nanother integration, or after a change of this one's settings, is a 409. A device\nthat is not chosen is a 404. While the integration is off, or has not looked at the\nWLED yet, it is a 409.",
+        "operationId": "set_up_wled",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "integration_id",
+            "required": true,
+            "schema": {
+              "pattern": "^int_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "device_id",
+            "required": true,
+            "schema": {
+              "pattern": "^dev_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+              "type": "string",
+              "x-ledfx-enum-source": "devices"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Job"
+                }
+              }
+            },
+            "description": "Accepted"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Set up a WLED for the sound that Sound for WLED sends.",
         "tags": [
           "integrations"
         ]

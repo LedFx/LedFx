@@ -351,6 +351,7 @@ INSTANCE_ID_FIELDS = {
         ("devices", device, "properties", "com_port"): "com_ports"
         for device in ("adalight",)
     },
+    ("integrations", "wled_audio_sync", "properties", "device_ids", "items"): "devices",
 }
 
 
@@ -372,7 +373,7 @@ NOT_MARKED = {
 def _schema_node(served: str, path: tuple[object, ...]) -> object:
     kind, *rest = path
     node = json.loads(served)[kind]
-    if kind in ("effects", "devices"):
+    if kind in ("effects", "devices", "integrations"):
         node = node[rest.pop(0)]
     node = node["schema"]
     for key in rest:

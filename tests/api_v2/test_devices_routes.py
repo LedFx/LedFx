@@ -979,6 +979,7 @@ async def test_removal_says_what_the_delete_then_does(v2_client: Client) -> None
         "pad_set_ids": [],
         "now_playing": [],
         "dmx_mappings": [],
+        "integration_ids": [],
     }
     assert core.config.model_dump() == before
 

@@ -6,7 +6,7 @@ from unittest.mock import MagicMock
 import pytest
 
 from ledfx.configuration.fields import DeviceIdStr, VirtualIdStr
-from ledfx.configuration.models import Scene, Segment
+from ledfx.configuration.models import IntegrationEntry, Scene, Segment
 from ledfx.derived_changes import LOOK_EVERY_S, DerivedChanges
 from ledfx.effect_builder.description import read_description
 from ledfx.events import (
@@ -22,6 +22,7 @@ from ledfx.events import (
     VirtualPauseEvent,
     VirtualRemovedEvent,
 )
+from ledfx.integrations import IntegrationManager
 from ledfx.scenes import SceneManager
 from tests.test_utilities.fake_loop import FakeLoop
 from tests.test_utilities.virtuals_core import cfg, running_core
@@ -300,6 +301,29 @@ def test_a_look_compares_first_what_differed_the_last_time(
     assert compared.call_count == 2  # dj bird's entry in each of the two scenes
     lights.speed(1.0)
     assert lights.said(after=LOOK_EVERY_S) == [("scene", "both")]
+
+
+def test_a_wled_that_follows_the_sound_and_is_lit(lights: Lights) -> None:
+    """Its own effects don't show then."""
+    device_id = lights.core.virtuals.get(BIRD).segments[0][0]
+    config = {"name": "Sound", "send_to": "chosen", "device_ids": [device_id]}
+    entry = IntegrationEntry(id="sound", type="wled_audio_sync", config=config)
+    lights.core.integrations = IntegrationManager(lights.core)
+    lights.core.integrations.create_from_config([entry])
+    said: list[str | None] = []
+
+    def listen(event: ResourceChangedEvent) -> None:
+        if event.resource is Resource.INTEGRATION:
+            said.append(event.id)
+
+    lights.core.events.add_listener(listen, Event.RESOURCE_CHANGED)
+    lights.changes.watch([Resource.INTEGRATION])
+    lights.speed(3.0)
+    lights.loop.advance(LOOK_EVERY_S)
+    assert said == []
+    lights.core.virtuals.set_active(BIRD, False)
+    lights.loop.advance(LOOK_EVERY_S)
+    assert said == ["sound"]
 
 
 def test_other_resources_are_not_watched(lights: Lights) -> None:

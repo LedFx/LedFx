@@ -225,7 +225,7 @@ async def get_device_removal(device_id: DeviceIdParam, ledfx: LedFxDep) -> Remov
     It changes nothing, and is worked out as the delete itself does.
     """
     removal = ledfx.virtuals.plan_device_removal(device_id)
-    return Removal.of(removal, ledfx.virtuals.references_to(removal.virtuals_to_remove))
+    return Removal.of(removal, ledfx.virtuals.references_to(removal))
 
 
 @router.post("/devices/{device_id}/activate")

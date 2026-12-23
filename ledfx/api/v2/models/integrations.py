@@ -5,11 +5,14 @@ client that looks at type knows the settings in config. One that LedFx could not
 load is an IntegrationNotLoaded.
 """
 
+from collections.abc import Callable
 from functools import partial
-from typing import TYPE_CHECKING, Annotated, Literal
+from typing import TYPE_CHECKING, Annotated, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from ledfx.api.v2.core.message import WHICH_SENTENCE, MessageKey, message_key
+from ledfx.api.v2.models.jobs import Job
 from ledfx.api.v2.models.plugins import (
     IntegrationConfigBody,
     IntegrationConfigPatchBody,
@@ -24,6 +27,14 @@ from ledfx.api.v2.models.plugins import (
 from ledfx.api.v2.models.trouble import Trouble
 from ledfx.integrations import Status
 from ledfx.integrations.dmx_input import DMXInput
+from ledfx.integrations.wled_audio_sync import (
+    ChosenWled as KnownWled,
+)
+from ledfx.integrations.wled_audio_sync import (
+    WledAudioSync,
+    WledState,
+)
+from ledfx.wled_audio_reactive import SettingChange
 
 if TYPE_CHECKING:
     from ledfx.integrations import Integration as IntegrationObject
@@ -58,6 +69,61 @@ class IntegrationUpdate(BaseModel):
     )
 
 
+class ChosenWled(BaseModel):
+    """Whether one of the WLEDs that Sound for WLED sends to can follow the sound."""
+
+    model_config = _CLOSED
+
+    device_id: str
+    state: WledState = Field(
+        description="ready: nothing is known to be wrong. lit_by_ledfx: neither, but "
+        "LedFx lights it, so its own effects don't show. off: AudioReactive is "
+        "switched off in it. not_receiving: it is not set to receive. other_port: it "
+        "listens on another port. not_hearing: its settings are right and it gets no "
+        "sound, so it may need a restart. no_sound_effects: it has no AudioReactive. "
+        "unknown_settings: LedFx doesn't know its version's settings. cannot_set_up: it "
+        "needs changes, and LedFx can't make them without changing something else in "
+        "it. For these two, reason says what a person has to choose in the WLED "
+        "itself. locked: it needs changes, and takes none before somebody has entered "
+        "its PIN. no_answer: it does not answer, or another WLED does at its address. "
+        "restarting: LedFx sets it up now, and it can take some minutes until it can be "
+        "reached again; changes is empty meanwhile. "
+        "not_checked: LedFx has not looked yet, or the integration is off."
+    )
+    reason: str = Field(
+        description="A sentence for people, in English, also when all is well. Show it "
+        "as it is: the wording can change."
+    )
+    message: MessageKey | None = Field(description=WHICH_SENTENCE.format("reason"))
+    lit_by_ledfx: bool = Field(
+        description="Whether a light of LedFx is on on it, whatever its state: its own "
+        "effects don't show then"
+    )
+    changes: list[SettingChange] = Field(
+        description="What POST …/devices/{device_id}/set-up would change in its "
+        "settings before it restarts it. Show it first, and say that the restart ends "
+        "what the WLED shows now. Empty when they are right, or not known"
+    )
+    set_up_job_id: str | None = Field(
+        description="The last job that set up this WLED, running or ended, for GET "
+        "/jobs/{job_id}. Also one that another integration started. Null when there was "
+        "none since LedFx started, or once LedFx has forgotten it, which the websocket "
+        "tells as the removal of that job"
+    )
+
+    @classmethod
+    def of(cls, wled: KnownWled, set_up_job: Job | None) -> Self:
+        return cls(
+            device_id=wled.device_id,
+            state=wled.state,
+            reason=wled.reason,
+            message=message_key(wled.told),
+            lit_by_ledfx=wled.lit_by_ledfx,
+            changes=list(wled.changes),
+            set_up_job_id=None if set_up_job is None else set_up_job.id,
+        )
+
+
 class IntegrationBase(BaseModel):
     """What every loaded integration has, besides its type and its config."""
 
@@ -87,6 +153,11 @@ class IntegrationBase(BaseModel):
     dmx_paused: bool | None = Field(
         description="Whether a DMX input is paused: it goes on listening, and its "
         "lights go on with their effects. Null for every other type."
+    )
+    devices: list[ChosenWled] | None = Field(
+        description="The WLEDs that Sound for WLED sends to, in the order of its "
+        "device_ids: empty when it sends to all in the network. Null for every other "
+        "type."
     )
 
 
@@ -118,7 +189,10 @@ def _status_of(integration: "IntegrationObject") -> IntegrationStatus:
     return "connecting"
 
 
-def shown_integration(integration: "IntegrationObject") -> Integration:
+def shown_integration(
+    integration: "IntegrationObject", set_up_job_of: Callable[[str], Job | None]
+) -> Integration:
+    """set_up_job_of gives the last job that set up a WLED, by its device's id."""
     config = integration.config.as_dict(mode="json")
     return loaded_models("integration", IntegrationBase)[
         integration.type
@@ -133,4 +207,10 @@ def shown_integration(integration: "IntegrationObject") -> Integration:
         trouble=Trouble.of(integration.trouble),
         secrets_set=secrets_set("integration", integration.type, integration.config),
         dmx_paused=integration.paused if isinstance(integration, DMXInput) else None,
+        devices=[
+            ChosenWled.of(wled, set_up_job_of(wled.device_id))
+            for wled in integration.chosen_wleds()
+        ]
+        if isinstance(integration, WledAudioSync)
+        else None,
     )

@@ -18,6 +18,7 @@ from ledfx.errors import Conflict, NotFound
 from ledfx.events import Events, Resource, ResourceChange, ResourceChangedEvent
 from ledfx.messages import Message
 from ledfx.pairing import Paired, WaitingFor
+from ledfx.wled_audio_reactive import WledSetUp
 
 T = TypeVar("T")
 
@@ -62,14 +63,14 @@ class Jobs:
         self._events = events
         self._jobs: dict[JobId, Job] = {}  # the finished ones in finishing order
         # Of the running ones.
-        self._tasks: dict[JobId, asyncio.Task[Paired | None]] = {}
-        self._targets: dict[JobId, str | None] = {}  # of the running ones
+        self._tasks: dict[JobId, asyncio.Task[Paired | WledSetUp | None]] = {}
+        self._targets: dict[JobId, str | None] = {}
         self._cancelled: set[JobId] = set()  # of the running ones: they clean up
 
     def start(
         self,
         kind: JobKind,
-        work: Coroutine[object, object, Paired | None],
+        work: Coroutine[object, object, Paired | WledSetUp | None],
         result: Found | None = None,
         target: str | None = None,
         can_cancel: bool = False,
@@ -97,11 +98,19 @@ class Jobs:
     def running(self, kind: JobKind, target: str | None = None) -> Job | None:
         """The job of this kind that is running on target, if there is one. Not
         one that is being cancelled: it will find nothing more."""
-        for job_id, its_target in self._targets.items():
+        for job_id in self._tasks:
             job = self._jobs[job_id]
             if job_id in self._cancelled:
                 continue
-            if job.kind == kind and its_target == target:
+            if job.kind == kind and self._targets[job_id] == target:
+                return job
+        return None
+
+    def latest(self, kind: JobKind, target: str) -> Job | None:
+        """The last job of this kind on target, running or finished. For a kind that
+        runs on a target once at a time."""
+        for job in reversed(self._jobs.values()):
+            if job.kind == kind and self._targets[job.id] == target:
                 return job
         return None
 
@@ -123,7 +132,7 @@ class Jobs:
             raise Conflict(
                 Message(
                     "job_not_cancellable",
-                    "This job can't be cancelled: it soon ends by itself",
+                    "This job can't be cancelled: it ends by itself.",
                 )
             )
         self._cancel_once(job_id)
@@ -148,7 +157,7 @@ class Jobs:
         job.progress = ShownStep.of(step)
         self._tell(job.id)
 
-    def _finish(self, job: Job, task: asyncio.Task[Paired | None]) -> None:
+    def _finish(self, job: Job, task: asyncio.Task[Paired | WledSetUp | None]) -> None:
         job.progress = None
         if task.cancelled():
             job.status = "cancelled"
@@ -157,15 +166,15 @@ class Jobs:
             job.problem = logged_problem(error, f"job {job.kind}")
         else:
             job.status = "succeeded"
-            if (paired := task.result()) is not None:
-                job.result = paired
-        del self._tasks[job.id], self._targets[job.id]
+            if (result := task.result()) is not None:
+                job.result = result
+        del self._tasks[job.id]
         self._cancelled.discard(job.id)
         self._jobs[job.id] = self._jobs.pop(job.id)  # now the latest to finish
         self._tell(job.id)
         finished = [j.id for j in self._jobs.values() if j.status != "running"]
         for job_id in finished[:-FINISHED_JOBS_KEPT]:
-            del self._jobs[job_id]
+            del self._jobs[job_id], self._targets[job_id]
             self._tell(job_id, "removed")
 
     def _tell(self, job_id: JobId, change: ResourceChange = "changed") -> None:

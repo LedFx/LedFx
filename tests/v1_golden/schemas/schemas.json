@@ -197,6 +197,15 @@
               "description": "Activate scenes with Spotify Connect [BETA]. Requires Spotify Premium.",
               "beta": false
             }
+          },
+          {
+            "wled_audio_sync": {
+              "schema": "0f26fd09bc3059822c476f1278092cf79ad6b9f8b38e5ed4351a91942b6d6323",
+              "id": "wled_audio_sync",
+              "name": "WLED Audio Sync",
+              "description": "WLED's own sound effects follow what LedFx hears",
+              "beta": false
+            }
           }
         ]
       },
