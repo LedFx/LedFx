@@ -1361,6 +1361,31 @@ async def test_a_light_that_is_away_for_a_moment_is_asked_again_later(
     assert address_of(device) == "127.0.0.99"
 
 
+async def test_a_light_that_moves_once_more_meanwhile_is_looked_for_again(
+    core: MagicMock,
+    network: Network,
+    lost: Callable[..., Device],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    device = lost()
+    is_asked, goes_on = asyncio.Event(), asyncio.Event()
+
+    async def get_config(wled: WLED) -> dict[str, object]:
+        if wled.ip_address == "127.0.0.99":
+            is_asked.set()
+            await goes_on.wait()
+        raise WLEDNoAnswer("timed out")
+
+    monkeypatch.setattr(WLED, "get_config", get_config)
+    network.mdns.appear(KITCHEN)
+    core.found.start()
+    await is_asked.wait()
+    network.mdns.appear(replace(KITCHEN, address=IPv4Address("127.0.0.5")))
+    await core.found._search()  # the last one for ten minutes
+    goes_on.set()
+    await until(lambda: address_of(device) == "127.0.0.5")
+
+
 async def test_the_pause_holds_up_neither_another_light_nor_the_stop(
     core: MagicMock,
     network: Network,

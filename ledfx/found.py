@@ -561,8 +561,13 @@ class FoundList:
             # One for each light, so that none waits for another's pauses.
             look = asyncio.create_task(self._look_again_and_follow(key, entry, devices))
             self._following[key] = look
-            look.add_done_callback(lambda _, key=key: self._following.pop(key))
+            look.add_done_callback(partial(self._has_looked, key))
             log_failure_of(look)
+
+    def _has_looked(self, key: str, look: asyncio.Task[None]) -> None:
+        del self._following[key]
+        # A search that ended meanwhile left this light out.
+        self._follow_lights()
 
     async def _look_again_and_follow(
         self, key: str, entry: _Entry, devices: "list[Device]"
