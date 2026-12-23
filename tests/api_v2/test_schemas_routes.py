@@ -751,6 +751,29 @@ async def test_the_texts_of_a_form_are_in_a_persons_words(v2_client: Client) -> 
     assert "Until you choose" in str(in_forms["core.crash_reports"]["description"])
 
 
+async def _settings_in_forms(client: Client) -> dict[str, dict[str, object]]:
+    """Every setting that a form can show, also behind "advanced", by where it is."""
+    shown: dict[str, dict[str, object]] = {}
+    for item in await _get(client, SCHEMAS):
+        settings = as_dict(as_dict(item["schema"])["properties"])
+        hidden = set(as_list(item.get("hidden", [])))
+        if item["kind"] == "config":  # the rest is what LedFx stores for itself
+            hidden |= set(settings) - set(as_list(item["changeable"]))
+        for name, setting in settings.items():
+            if name not in hidden:
+                shown[f"{item['kind']}/{item['type']}.{name}"] = as_dict(setting)
+    return shown
+
+
+async def test_every_setting_in_a_form_has_a_help_text(v2_client: Client) -> None:
+    in_forms = await _settings_in_forms(v2_client)
+    assert "effect/fire.speed" in in_forms
+    assert "config/core.global_brightness" in in_forms
+    assert [
+        n for n, setting in in_forms.items() if not setting.get("description")
+    ] == []
+
+
 async def test_the_switch_of_the_silence_scene_leads_its_settings(
     v2_client: Client,
 ) -> None:

@@ -1,11 +1,11 @@
 import logging
-from typing import ClassVar, Literal
+from typing import Annotated, ClassVar, Literal
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageEnhance
 from pydantic import Field
 
-from ledfx.configuration.fields import CoercedInt
+from ledfx.configuration.fields import CoercedInt, InForms
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.effects import Effect
 from ledfx.effects.audio import AudioReactiveEffect
@@ -32,7 +32,14 @@ class Twod(AudioReactiveEffect):
         rotate: CoercedInt = Field(0, description="90 Degree rotations", ge=0, le=3)
         test: bool = Field(False, description="ignore audio input")
         dump: bool = Field(False, description="dump image")
-        background_mode: Literal["additive", "overwrite"] = Field("additive")
+        background_mode: Annotated[
+            Literal["additive", "overwrite"],
+            InForms(
+                help="Additive mixes the background color into the whole picture. "
+                "Overwrite shows it only where the effect draws nothing. You see no "
+                "change while that color is black."
+            ),
+        ] = Field("additive")
 
     config = TypedConfig(Config)
 

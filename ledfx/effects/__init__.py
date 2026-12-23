@@ -376,7 +376,13 @@ class Effect(BaseRegistry):
                 help="And how long LedFx takes to draw. It writes them to its log, too.",
             ),
         ] = Field(False, description="Enable diagnostic logging")
-        advanced: bool | None = Field(
+        advanced: Annotated[
+            bool | None,
+            InForms(
+                help="LedFx doesn't use it: a page can note here whether it shows the "
+                "advanced settings."
+            ),
+        ] = Field(
             None,
             json_schema_extra={X_OMIT_DEFAULT: True, X_LEGACY: {"description": False}},
         )

@@ -79,7 +79,10 @@
     "x-ledfx-legacy": {
      "description": false
     },
-    "x-ledfx-omit-default": true
+    "x-ledfx-omit-default": true,
+    "x-ledfx-v2": {
+     "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings."
+    }
    },
    "gradient_source": {
     "default": "auto",
@@ -230,7 +233,10 @@
     "x-ledfx-legacy": {
      "description": false
     },
-    "x-ledfx-omit-default": true
+    "x-ledfx-omit-default": true,
+    "x-ledfx-v2": {
+     "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings."
+    }
    },
    "gradient_source": {
     "default": "auto",
@@ -399,7 +405,10 @@
     "x-ledfx-legacy": {
      "description": false
     },
-    "x-ledfx-omit-default": true
+    "x-ledfx-omit-default": true,
+    "x-ledfx-v2": {
+     "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings."
+    }
    },
    "gradient_source": {
     "default": "auto",
@@ -577,7 +586,10 @@
     "x-ledfx-legacy": {
      "description": false
     },
-    "x-ledfx-omit-default": true
+    "x-ledfx-omit-default": true,
+    "x-ledfx-v2": {
+     "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings."
+    }
    },
    "gradient_source": {
     "default": "auto",
@@ -776,7 +788,10 @@
     "x-ledfx-legacy": {
      "description": false
     },
-    "x-ledfx-omit-default": true
+    "x-ledfx-omit-default": true,
+    "x-ledfx-v2": {
+     "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings."
+    }
    },
    "gradient_source": {
     "default": "auto",
@@ -868,7 +883,10 @@
      "overwrite"
     ],
     "title": "Background Mode",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black."
+    }
    },
    "mirror_effect": {
     "default": false,
@@ -1013,7 +1031,10 @@
     "x-ledfx-legacy": {
      "description": false
     },
-    "x-ledfx-omit-default": true
+    "x-ledfx-omit-default": true,
+    "x-ledfx-v2": {
+     "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings."
+    }
    },
    "mask_stretch": {
     "default": "2d full",
@@ -1172,7 +1193,10 @@
     "x-ledfx-legacy": {
      "description": false
     },
-    "x-ledfx-omit-default": true
+    "x-ledfx-omit-default": true,
+    "x-ledfx-v2": {
+     "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings."
+    }
    },
    "gradient_source": {
     "default": "auto",
@@ -1334,7 +1358,10 @@
     "x-ledfx-legacy": {
      "description": false
     },
-    "x-ledfx-omit-default": true
+    "x-ledfx-omit-default": true,
+    "x-ledfx-v2": {
+     "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings."
+    }
    },
    "gradient_source": {
     "default": "auto",
@@ -1482,7 +1509,10 @@
     "x-ledfx-legacy": {
      "description": false
     },
-    "x-ledfx-omit-default": true
+    "x-ledfx-omit-default": true,
+    "x-ledfx-v2": {
+     "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings."
+    }
    },
    "flip_horizontal": {
     "default": false,
@@ -1523,7 +1553,10 @@
      "overwrite"
     ],
     "title": "Background Mode",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black."
+    }
    },
    "screen": {
     "default": 0,
@@ -1648,7 +1681,10 @@
     "x-ledfx-legacy": {
      "description": false
     },
-    "x-ledfx-omit-default": true
+    "x-ledfx-omit-default": true,
+    "x-ledfx-v2": {
+     "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings."
+    }
    },
    "floor": {
     "default": 0.04,
@@ -1763,7 +1799,10 @@
     "x-ledfx-legacy": {
      "description": false
     },
-    "x-ledfx-omit-default": true
+    "x-ledfx-omit-default": true,
+    "x-ledfx-v2": {
+     "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings."
+    }
    },
    "gradient_source": {
     "default": "auto",
@@ -1855,7 +1894,10 @@
      "overwrite"
     ],
     "title": "Background Mode",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black."
+    }
    },
    "frequency_range": {
     "default": "Lows (beat+bass)",
@@ -1999,7 +2041,10 @@
     "x-ledfx-legacy": {
      "description": false
     },
-    "x-ledfx-omit-default": true
+    "x-ledfx-omit-default": true,
+    "x-ledfx-v2": {
+     "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings."
+    }
    },
    "gradient_source": {
     "default": "auto",
@@ -2185,7 +2230,10 @@
     "x-ledfx-legacy": {
      "description": false
     },
-    "x-ledfx-omit-default": true
+    "x-ledfx-omit-default": true,
+    "x-ledfx-v2": {
+     "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings."
+    }
    },
    "gradient_source": {
     "default": "auto",
@@ -2270,7 +2318,10 @@
      "overwrite"
     ],
     "title": "Background Mode",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black."
+    }
    },
    "gradient": {
     "default": "linear-gradient(90deg, rgb(0, 199, 140) 0%, rgb(0, 255, 50) 100%)",
@@ -2426,7 +2477,10 @@
     "x-ledfx-legacy": {
      "description": false
     },
-    "x-ledfx-omit-default": true
+    "x-ledfx-omit-default": true,
+    "x-ledfx-v2": {
+     "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings."
+    }
    },
    "riser_floor": {
     "default": 0.05,
@@ -2530,7 +2584,10 @@
     "x-ledfx-legacy": {
      "description": false
     },
-    "x-ledfx-omit-default": true
+    "x-ledfx-omit-default": true,
+    "x-ledfx-v2": {
+     "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings."
+    }
    },
    "blur": {
     "default": 4.0,
@@ -2677,7 +2734,10 @@
     "x-ledfx-legacy": {
      "description": false
     },
-    "x-ledfx-omit-default": true
+    "x-ledfx-omit-default": true,
+    "x-ledfx-v2": {
+     "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings."
+    }
    },
    "gradient_source": {
     "default": "auto",
@@ -2839,7 +2899,10 @@
     "x-ledfx-legacy": {
      "description": false
     },
-    "x-ledfx-omit-default": true
+    "x-ledfx-omit-default": true,
+    "x-ledfx-v2": {
+     "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings."
+    }
    },
    "gradient_source": {
     "default": "auto",
@@ -2995,7 +3058,10 @@
     "x-ledfx-legacy": {
      "description": false
     },
-    "x-ledfx-omit-default": true
+    "x-ledfx-omit-default": true,
+    "x-ledfx-v2": {
+     "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings."
+    }
    },
    "gradient_source": {
     "default": "auto",
@@ -3087,7 +3153,10 @@
      "overwrite"
     ],
     "title": "Background Mode",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black."
+    }
    },
    "peak_percent": {
     "default": 1,
@@ -3280,7 +3349,10 @@
     "x-ledfx-legacy": {
      "description": false
     },
-    "x-ledfx-omit-default": true
+    "x-ledfx-omit-default": true,
+    "x-ledfx-v2": {
+     "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings."
+    }
    },
    "gradient_source": {
     "default": "auto",
@@ -3424,7 +3496,10 @@
     "x-ledfx-legacy": {
      "description": false
     },
-    "x-ledfx-omit-default": true
+    "x-ledfx-omit-default": true,
+    "x-ledfx-v2": {
+     "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings."
+    }
    },
    "gradient_source": {
     "default": "auto",
@@ -3602,7 +3677,10 @@
     "x-ledfx-legacy": {
      "description": false
     },
-    "x-ledfx-omit-default": true
+    "x-ledfx-omit-default": true,
+    "x-ledfx-v2": {
+     "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings."
+    }
    },
    "gradient_source": {
     "default": "auto",
@@ -3670,28 +3748,40 @@
     "maximum": 0.5,
     "minimum": 1e-05,
     "title": "Speed",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How fast the sparks run along the light. Higher is faster, and the flames reach further."
+    }
    },
    "color_shift": {
     "default": 0.15,
     "maximum": 1,
     "minimum": 0,
     "title": "Color Shift",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "Where in the gradient the flames take their colors from: 0 is its start, 0.5 its middle, and 1 its start again."
+    }
    },
    "intensity": {
     "default": 8,
     "maximum": 30,
     "minimum": 1,
     "title": "Intensity",
-    "type": "integer"
+    "type": "integer",
+    "x-ledfx-v2": {
+     "description": "How many sparks burn at the same time. More of them make a brighter fire."
+    }
    },
    "fade_chance": {
     "default": 0.5,
     "maximum": 1.0,
     "minimum": 0.05,
     "title": "Fade Chance",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How soon a spark goes out for a new one. Higher is brighter near the start of the light; with lower, sparks run further."
+    }
    }
   },
   "type": "object"
@@ -3776,7 +3866,10 @@
     "x-ledfx-legacy": {
      "description": false
     },
-    "x-ledfx-omit-default": true
+    "x-ledfx-omit-default": true,
+    "x-ledfx-v2": {
+     "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings."
+    }
    },
    "flip_horizontal": {
     "default": false,
@@ -3817,7 +3910,10 @@
      "overwrite"
     ],
     "title": "Background Mode",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black."
+    }
    },
    "spawn_rate": {
     "default": 0.5,
@@ -3955,7 +4051,10 @@
     "x-ledfx-legacy": {
      "description": false
     },
-    "x-ledfx-omit-default": true
+    "x-ledfx-omit-default": true,
+    "x-ledfx-v2": {
+     "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings."
+    }
    },
    "flip_horizontal": {
     "default": false,
@@ -3996,7 +4095,10 @@
      "overwrite"
     ],
     "title": "Background Mode",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black."
+    }
    }
   },
   "type": "object"
@@ -4081,7 +4183,10 @@
     "x-ledfx-legacy": {
      "description": false
     },
-    "x-ledfx-omit-default": true
+    "x-ledfx-omit-default": true,
+    "x-ledfx-v2": {
+     "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings."
+    }
    },
    "flip_horizontal": {
     "default": false,
@@ -4122,7 +4227,10 @@
      "overwrite"
     ],
     "title": "Background Mode",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black."
+    }
    },
    "health_checks": {
     "default": "All",
@@ -4262,7 +4370,10 @@
     "x-ledfx-legacy": {
      "description": false
     },
-    "x-ledfx-omit-default": true
+    "x-ledfx-omit-default": true,
+    "x-ledfx-v2": {
+     "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings."
+    }
    },
    "resize_method": {
     "default": "Slow",
@@ -4315,7 +4426,10 @@
      "overwrite"
     ],
     "title": "Background Mode",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black."
+    }
    },
    "image_location": {
     "default": "",
@@ -4425,7 +4539,10 @@
     "x-ledfx-legacy": {
      "description": false
     },
-    "x-ledfx-omit-default": true
+    "x-ledfx-omit-default": true,
+    "x-ledfx-v2": {
+     "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings."
+    }
    },
    "gradient_source": {
     "default": "auto",
@@ -4595,7 +4712,10 @@
     "x-ledfx-legacy": {
      "description": false
     },
-    "x-ledfx-omit-default": true
+    "x-ledfx-omit-default": true,
+    "x-ledfx-v2": {
+     "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings."
+    }
    },
    "modulate": {
     "default": false,
@@ -4763,7 +4883,10 @@
     "x-ledfx-legacy": {
      "description": false
     },
-    "x-ledfx-omit-default": true
+    "x-ledfx-omit-default": true,
+    "x-ledfx-v2": {
+     "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings."
+    }
    },
    "color_lows": {
     "default": "#FF0000",
@@ -4901,7 +5024,10 @@
     "x-ledfx-legacy": {
      "description": false
     },
-    "x-ledfx-omit-default": true
+    "x-ledfx-omit-default": true,
+    "x-ledfx-v2": {
+     "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings."
+    }
    },
    "flip_horizontal": {
     "default": false,
@@ -4942,7 +5068,10 @@
      "overwrite"
     ],
     "title": "Background Mode",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black."
+    }
    },
    "pattern": {
     "default": false,
@@ -5097,7 +5226,10 @@
     "x-ledfx-legacy": {
      "description": false
     },
-    "x-ledfx-omit-default": true
+    "x-ledfx-omit-default": true,
+    "x-ledfx-v2": {
+     "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings."
+    }
    },
    "resize_method": {
     "default": "Slow",
@@ -5150,7 +5282,10 @@
      "overwrite"
     ],
     "title": "Background Mode",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black."
+    }
    },
    "stretch_horizontal": {
     "default": 100,
@@ -5340,7 +5475,10 @@
     "x-ledfx-legacy": {
      "description": false
     },
-    "x-ledfx-omit-default": true
+    "x-ledfx-omit-default": true,
+    "x-ledfx-v2": {
+     "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings."
+    }
    },
    "gradient_source": {
     "default": "auto",
@@ -5510,7 +5648,10 @@
     "x-ledfx-legacy": {
      "description": false
     },
-    "x-ledfx-omit-default": true
+    "x-ledfx-omit-default": true,
+    "x-ledfx-v2": {
+     "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings."
+    }
    },
    "gradient_source": {
     "default": "auto",
@@ -5659,7 +5800,10 @@
     "x-ledfx-legacy": {
      "description": false
     },
-    "x-ledfx-omit-default": true
+    "x-ledfx-omit-default": true,
+    "x-ledfx-v2": {
+     "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings."
+    }
    },
    "gradient_source": {
     "default": "auto",
@@ -5821,7 +5965,10 @@
     "x-ledfx-legacy": {
      "description": false
     },
-    "x-ledfx-omit-default": true
+    "x-ledfx-omit-default": true,
+    "x-ledfx-v2": {
+     "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings."
+    }
    },
    "gradient_source": {
     "default": "auto",
@@ -5983,7 +6130,10 @@
     "x-ledfx-legacy": {
      "description": false
     },
-    "x-ledfx-omit-default": true
+    "x-ledfx-omit-default": true,
+    "x-ledfx-v2": {
+     "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings."
+    }
    },
    "gradient_source": {
     "default": "auto",
@@ -6194,7 +6344,10 @@
     "x-ledfx-legacy": {
      "description": false
     },
-    "x-ledfx-omit-default": true
+    "x-ledfx-omit-default": true,
+    "x-ledfx-v2": {
+     "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings."
+    }
    },
    "pulse_period": {
     "default": 1,
@@ -6331,7 +6484,10 @@
     "x-ledfx-legacy": {
      "description": false
     },
-    "x-ledfx-omit-default": true
+    "x-ledfx-omit-default": true,
+    "x-ledfx-v2": {
+     "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings."
+    }
    },
    "gradient_source": {
     "default": "auto",
@@ -6497,7 +6653,10 @@
     "x-ledfx-legacy": {
      "description": false
     },
-    "x-ledfx-omit-default": true
+    "x-ledfx-omit-default": true,
+    "x-ledfx-v2": {
+     "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings."
+    }
    },
    "gradient_source": {
     "default": "auto",
@@ -6589,7 +6748,10 @@
      "overwrite"
     ],
     "title": "Background Mode",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black."
+    }
    },
    "speed": {
     "default": 1,
@@ -6723,7 +6885,10 @@
     "x-ledfx-legacy": {
      "description": false
     },
-    "x-ledfx-omit-default": true
+    "x-ledfx-omit-default": true,
+    "x-ledfx-v2": {
+     "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings."
+    }
    },
    "gradient_source": {
     "default": "auto",
@@ -6815,7 +6980,10 @@
      "overwrite"
     ],
     "title": "Background Mode",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black."
+    }
    },
    "alpha": {
     "default": false,
@@ -7051,7 +7219,10 @@
     "x-ledfx-legacy": {
      "description": false
     },
-    "x-ledfx-omit-default": true
+    "x-ledfx-omit-default": true,
+    "x-ledfx-v2": {
+     "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings."
+    }
    },
    "gradient_source": {
     "default": "auto",
@@ -7213,7 +7384,10 @@
     "x-ledfx-legacy": {
      "description": false
     },
-    "x-ledfx-omit-default": true
+    "x-ledfx-omit-default": true,
+    "x-ledfx-v2": {
+     "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings."
+    }
    },
    "speed": {
     "default": 20.0,
@@ -7348,7 +7522,10 @@
     "x-ledfx-legacy": {
      "description": false
     },
-    "x-ledfx-omit-default": true
+    "x-ledfx-omit-default": true,
+    "x-ledfx-v2": {
+     "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings."
+    }
    },
    "gradient_source": {
     "default": "auto",
@@ -7440,7 +7617,10 @@
      "overwrite"
     ],
     "title": "Background Mode",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black."
+    }
    },
    "frequency_range": {
     "default": "Lows (beat+bass)",
@@ -7578,7 +7758,10 @@
     "x-ledfx-legacy": {
      "description": false
     },
-    "x-ledfx-omit-default": true
+    "x-ledfx-omit-default": true,
+    "x-ledfx-v2": {
+     "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings."
+    }
    },
    "gradient_source": {
     "default": "auto",
@@ -7670,7 +7853,10 @@
      "overwrite"
     ],
     "title": "Background Mode",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black."
+    }
    },
    "frequency_range": {
     "default": "Lows (beat+bass)",
@@ -7791,7 +7977,10 @@
     "x-ledfx-legacy": {
      "description": false
     },
-    "x-ledfx-omit-default": true
+    "x-ledfx-omit-default": true,
+    "x-ledfx-v2": {
+     "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings."
+    }
    },
    "gradient_source": {
     "default": "auto",
@@ -7967,7 +8156,10 @@
     "x-ledfx-legacy": {
      "description": false
     },
-    "x-ledfx-omit-default": true
+    "x-ledfx-omit-default": true,
+    "x-ledfx-v2": {
+     "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings."
+    }
    },
    "flip_horizontal": {
     "default": false,
@@ -8008,7 +8200,10 @@
      "overwrite"
     ],
     "title": "Background Mode",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black."
+    }
    },
    "source_virtual": {
     "default": "",
@@ -8171,7 +8366,10 @@
     "x-ledfx-legacy": {
      "description": false
     },
-    "x-ledfx-omit-default": true
+    "x-ledfx-omit-default": true,
+    "x-ledfx-v2": {
+     "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings."
+    }
    },
    "mirror": {
     "default": true,
@@ -8333,7 +8531,10 @@
     "x-ledfx-legacy": {
      "description": false
     },
-    "x-ledfx-omit-default": true
+    "x-ledfx-omit-default": true,
+    "x-ledfx-v2": {
+     "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings."
+    }
    },
    "speed": {
     "default": 1.0,
@@ -8434,7 +8635,10 @@
     "x-ledfx-legacy": {
      "description": false
     },
-    "x-ledfx-omit-default": true
+    "x-ledfx-omit-default": true,
+    "x-ledfx-v2": {
+     "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings."
+    }
    },
    "speed": {
     "default": 5.0,
@@ -8558,7 +8762,10 @@
     "x-ledfx-legacy": {
      "description": false
     },
-    "x-ledfx-omit-default": true
+    "x-ledfx-omit-default": true,
+    "x-ledfx-v2": {
+     "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings."
+    }
    },
    "gradient_source": {
     "default": "auto",
@@ -8757,7 +8964,10 @@
     "x-ledfx-legacy": {
      "description": false
     },
-    "x-ledfx-omit-default": true
+    "x-ledfx-omit-default": true,
+    "x-ledfx-v2": {
+     "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings."
+    }
    },
    "modulate": {
     "default": false,
@@ -8993,7 +9203,10 @@
     "x-ledfx-legacy": {
      "description": false
     },
-    "x-ledfx-omit-default": true
+    "x-ledfx-omit-default": true,
+    "x-ledfx-v2": {
+     "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings."
+    }
    },
    "gradient_source": {
     "default": "auto",
@@ -9223,7 +9436,10 @@
     "x-ledfx-legacy": {
      "description": false
     },
-    "x-ledfx-omit-default": true
+    "x-ledfx-omit-default": true,
+    "x-ledfx-v2": {
+     "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings."
+    }
    },
    "gradient_source": {
     "default": "auto",
@@ -9454,7 +9670,10 @@
     "x-ledfx-legacy": {
      "description": false
     },
-    "x-ledfx-omit-default": true
+    "x-ledfx-omit-default": true,
+    "x-ledfx-v2": {
+     "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings."
+    }
    },
    "blur": {
     "default": 3.0,
@@ -9584,7 +9803,10 @@
     "x-ledfx-legacy": {
      "description": false
     },
-    "x-ledfx-omit-default": true
+    "x-ledfx-omit-default": true,
+    "x-ledfx-v2": {
+     "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings."
+    }
    },
    "blur": {
     "default": 3.0,
@@ -9731,7 +9953,10 @@
     "x-ledfx-legacy": {
      "description": false
     },
-    "x-ledfx-omit-default": true
+    "x-ledfx-omit-default": true,
+    "x-ledfx-v2": {
+     "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings."
+    }
    },
    "modulate": {
     "default": false,
@@ -9855,7 +10080,10 @@
     "x-ledfx-legacy": {
      "description": false
     },
-    "x-ledfx-omit-default": true
+    "x-ledfx-omit-default": true,
+    "x-ledfx-v2": {
+     "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings."
+    }
    },
    "gradient_source": {
     "default": "auto",
@@ -9947,7 +10175,10 @@
      "overwrite"
     ],
     "title": "Background Mode",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black."
+    }
    },
    "speed": {
     "default": 1,
@@ -10072,7 +10303,10 @@
     "x-ledfx-legacy": {
      "description": false
     },
-    "x-ledfx-omit-default": true
+    "x-ledfx-omit-default": true,
+    "x-ledfx-v2": {
+     "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings."
+    }
    },
    "gradient_source": {
     "default": "auto",
@@ -10164,7 +10398,10 @@
      "overwrite"
     ],
     "title": "Background Mode",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black."
+    }
    },
    "density": {
     "default": 0.5,
@@ -10286,7 +10523,10 @@
     "x-ledfx-legacy": {
      "description": false
     },
-    "x-ledfx-omit-default": true
+    "x-ledfx-omit-default": true,
+    "x-ledfx-v2": {
+     "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings."
+    }
    },
    "rgb_mix": {
     "default": 0,
@@ -10379,7 +10619,10 @@
     "x-ledfx-legacy": {
      "description": false
     },
-    "x-ledfx-omit-default": true
+    "x-ledfx-omit-default": true,
+    "x-ledfx-v2": {
+     "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings."
+    }
    },
    "gradient_source": {
     "default": "auto",
@@ -10575,7 +10818,10 @@
     "x-ledfx-legacy": {
      "description": false
     },
-    "x-ledfx-omit-default": true
+    "x-ledfx-omit-default": true,
+    "x-ledfx-v2": {
+     "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings."
+    }
    },
    "gradient_source": {
     "default": "auto",
@@ -10754,7 +11000,10 @@
     "x-ledfx-legacy": {
      "description": false
     },
-    "x-ledfx-omit-default": true
+    "x-ledfx-omit-default": true,
+    "x-ledfx-v2": {
+     "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings."
+    }
    },
    "gradient_source": {
     "default": "auto",
@@ -10846,7 +11095,10 @@
      "overwrite"
     ],
     "title": "Background Mode",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black."
+    }
    },
    "alpha": {
     "default": false,
@@ -11065,7 +11317,10 @@
     "x-ledfx-legacy": {
      "description": false
     },
-    "x-ledfx-omit-default": true
+    "x-ledfx-omit-default": true,
+    "x-ledfx-v2": {
+     "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings."
+    }
    },
    "gradient_source": {
     "default": "auto",
@@ -11264,7 +11519,10 @@
     "x-ledfx-legacy": {
      "description": false
     },
-    "x-ledfx-omit-default": true
+    "x-ledfx-omit-default": true,
+    "x-ledfx-v2": {
+     "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings."
+    }
    },
    "peak_decay": {
     "default": 0.1,
@@ -11401,7 +11659,10 @@
     "x-ledfx-legacy": {
      "description": false
     },
-    "x-ledfx-omit-default": true
+    "x-ledfx-omit-default": true,
+    "x-ledfx-v2": {
+     "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings."
+    }
    },
    "gradient_source": {
     "default": "auto",
@@ -11595,7 +11856,10 @@
     "x-ledfx-legacy": {
      "description": false
     },
-    "x-ledfx-omit-default": true
+    "x-ledfx-omit-default": true,
+    "x-ledfx-v2": {
+     "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings."
+    }
    },
    "gradient_source": {
     "default": "auto",
@@ -11687,7 +11951,10 @@
      "overwrite"
     ],
     "title": "Background Mode",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black."
+    }
    },
    "center": {
     "default": false,
@@ -11800,7 +12067,10 @@
     "x-ledfx-legacy": {
      "description": false
     },
-    "x-ledfx-omit-default": true
+    "x-ledfx-omit-default": true,
+    "x-ledfx-v2": {
+     "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings."
+    }
    },
    "gradient_source": {
     "default": "auto",

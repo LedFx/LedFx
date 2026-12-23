@@ -1881,6 +1881,7 @@
             "type": "boolean"
           },
           "global_brightness": {
+            "description": "At 0.5, every light is half as bright as its own settings make it.",
             "maximum": 1.0,
             "minimum": 0,
             "title": "Brightness of all lights",
@@ -2163,6 +2164,7 @@
           },
           "global_brightness": {
             "default": 1.0,
+            "description": "At 0.5, every light is half as bright as its own settings make it.",
             "maximum": 1.0,
             "minimum": 0,
             "title": "Brightness of all lights",
@@ -2359,6 +2361,7 @@
             "type": "boolean"
           },
           "global_brightness": {
+            "description": "At 0.5, every light is half as bright as its own settings make it.",
             "maximum": 1.0,
             "minimum": 0,
             "title": "Brightness of all lights",
@@ -8404,6 +8407,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "align": {
@@ -8516,6 +8520,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -8627,6 +8632,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -8780,6 +8786,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -8905,6 +8912,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -8921,6 +8929,7 @@
             "type": "string"
           },
           "background_mode": {
+            "description": "Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black.",
             "enum": [
               "additive",
               "overwrite"
@@ -9087,6 +9096,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background": {
@@ -9206,6 +9216,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -9319,6 +9330,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -9427,6 +9439,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -9443,6 +9456,7 @@
             "type": "string"
           },
           "background_mode": {
+            "description": "Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black.",
             "enum": [
               "additive",
               "overwrite"
@@ -9549,6 +9563,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -9634,6 +9649,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -9650,6 +9666,7 @@
             "type": "string"
           },
           "background_mode": {
+            "description": "Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black.",
             "enum": [
               "additive",
               "overwrite"
@@ -9815,6 +9832,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -9956,6 +9974,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -9972,6 +9991,7 @@
             "type": "string"
           },
           "background_mode": {
+            "description": "Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black.",
             "enum": [
               "additive",
               "overwrite"
@@ -10134,6 +10154,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -10214,6 +10235,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -10312,6 +10334,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -10425,6 +10448,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "align": {
@@ -10537,6 +10561,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -10553,6 +10578,7 @@
             "type": "string"
           },
           "background_mode": {
+            "description": "Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black.",
             "enum": [
               "additive",
               "overwrite"
@@ -10760,6 +10786,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -10861,6 +10888,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -10992,6 +11020,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -11022,6 +11051,7 @@
             "type": "number"
           },
           "color_shift": {
+            "description": "Where in the gradient the flames take their colors from: 0 is its start, 0.5 its middle, and 1 its start again.",
             "maximum": 1,
             "minimum": 0,
             "title": "Color shift",
@@ -11033,6 +11063,7 @@
             "type": "boolean"
           },
           "fade_chance": {
+            "description": "How soon a spark goes out for a new one. Higher is brighter near the start of the light; with lower, sparks run further.",
             "maximum": 1.0,
             "minimum": 0.05,
             "title": "Fade chance",
@@ -11084,6 +11115,7 @@
             }
           },
           "intensity": {
+            "description": "How many sparks burn at the same time. More of them make a brighter fire.",
             "maximum": 30,
             "minimum": 1,
             "title": "Intensity",
@@ -11095,6 +11127,7 @@
             "type": "boolean"
           },
           "speed": {
+            "description": "How fast the sparks run along the light. Higher is faster, and the flames reach further.",
             "maximum": 0.5,
             "minimum": 1e-05,
             "title": "Speed",
@@ -11115,6 +11148,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -11131,6 +11165,7 @@
             "type": "string"
           },
           "background_mode": {
+            "description": "Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black.",
             "enum": [
               "additive",
               "overwrite"
@@ -11255,6 +11290,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -11271,6 +11307,7 @@
             "type": "string"
           },
           "background_mode": {
+            "description": "Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black.",
             "enum": [
               "additive",
               "overwrite"
@@ -11349,6 +11386,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -11365,6 +11403,7 @@
             "type": "string"
           },
           "background_mode": {
+            "description": "Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black.",
             "enum": [
               "additive",
               "overwrite"
@@ -11492,6 +11531,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -11508,6 +11548,7 @@
             "type": "string"
           },
           "background_mode": {
+            "description": "Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black.",
             "enum": [
               "additive",
               "overwrite"
@@ -11616,6 +11657,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -11736,6 +11778,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -11858,6 +11901,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -11963,6 +12007,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "album_art": {
@@ -11984,6 +12029,7 @@
             "type": "string"
           },
           "background_mode": {
+            "description": "Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black.",
             "enum": [
               "additive",
               "overwrite"
@@ -12115,6 +12161,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -12131,6 +12178,7 @@
             "type": "string"
           },
           "background_mode": {
+            "description": "Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black.",
             "enum": [
               "additive",
               "overwrite"
@@ -12309,6 +12357,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -12429,6 +12478,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -12535,6 +12585,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -12648,6 +12699,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -12761,6 +12813,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -12923,6 +12976,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -13021,6 +13075,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -13142,6 +13197,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -13158,6 +13214,7 @@
             "type": "string"
           },
           "background_mode": {
+            "description": "Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black.",
             "enum": [
               "additive",
               "overwrite"
@@ -13313,6 +13370,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "alpha": {
@@ -13334,6 +13392,7 @@
             "type": "string"
           },
           "background_mode": {
+            "description": "Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black.",
             "enum": [
               "additive",
               "overwrite"
@@ -13591,6 +13650,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -13699,6 +13759,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -13795,6 +13856,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -13811,6 +13873,7 @@
             "type": "string"
           },
           "background_mode": {
+            "description": "Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black.",
             "enum": [
               "additive",
               "overwrite"
@@ -13971,6 +14034,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -13987,6 +14051,7 @@
             "type": "string"
           },
           "background_mode": {
+            "description": "Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black.",
             "enum": [
               "additive",
               "overwrite"
@@ -14147,6 +14212,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -14261,6 +14327,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -14277,6 +14344,7 @@
             "type": "string"
           },
           "background_mode": {
+            "description": "Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black.",
             "enum": [
               "additive",
               "overwrite"
@@ -14428,6 +14496,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -14547,6 +14616,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -14620,6 +14690,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -14713,6 +14784,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -14876,6 +14948,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -15057,6 +15130,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -15233,6 +15307,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "attack": {
@@ -15409,6 +15484,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -15507,6 +15583,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -15605,6 +15682,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -15698,6 +15776,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -15714,6 +15793,7 @@
             "type": "string"
           },
           "background_mode": {
+            "description": "Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black.",
             "enum": [
               "additive",
               "overwrite"
@@ -15862,6 +15942,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -15878,6 +15959,7 @@
             "type": "string"
           },
           "background_mode": {
+            "description": "Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black.",
             "enum": [
               "additive",
               "overwrite"
@@ -16024,6 +16106,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -16090,6 +16173,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -16236,6 +16320,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -16369,6 +16454,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "alpha": {
@@ -16390,6 +16476,7 @@
             "type": "string"
           },
           "background_mode": {
+            "description": "Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black.",
             "enum": [
               "additive",
               "overwrite"
@@ -16617,6 +16704,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -16763,6 +16851,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -16867,6 +16956,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -17008,6 +17098,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -17024,6 +17115,7 @@
             "type": "string"
           },
           "background_mode": {
+            "description": "Additive mixes the background color into the whole picture. Overwrite shows it only where the effect draws nothing. You see no change while that color is black.",
             "enum": [
               "additive",
               "overwrite"
@@ -17168,6 +17260,7 @@
                 "type": "null"
               }
             ],
+            "description": "LedFx doesn't use it: a page can note here whether it shows the advanced settings.",
             "title": "Advanced"
           },
           "background_brightness": {
@@ -26356,6 +26449,7 @@
             "type": "string"
           },
           "port": {
+            "description": "Where the SDK server of OpenRGB listens. It is 6742 unless you changed it there.",
             "maximum": 65535,
             "minimum": 1,
             "title": "Port",
@@ -26466,6 +26560,7 @@
             "type": "string"
           },
           "name": {
+            "description": "What you want to call it.",
             "maxLength": 128,
             "minLength": 1,
             "title": "Name",
@@ -26501,6 +26596,7 @@
             "type": "string"
           },
           "name": {
+            "description": "What you want to call it.",
             "maxLength": 128,
             "minLength": 1,
             "title": "Name",
@@ -28727,6 +28823,7 @@
         "properties": {
           "max_frequency": {
             "default": 15000,
+            "description": "The highest sound in this range, in Hz. It has to be above the lowest.",
             "maximum": 15000,
             "minimum": 20,
             "title": "Max frequency",
@@ -28734,6 +28831,7 @@
           },
           "min_frequency": {
             "default": 20,
+            "description": "The lowest sound in this range, in Hz.",
             "maximum": 14999,
             "minimum": 20,
             "title": "Min frequency",
@@ -28748,6 +28846,7 @@
                 "type": "null"
               }
             ],
+            "description": "What to call this range of the sound.",
             "title": "Name"
           }
         },
@@ -28758,12 +28857,14 @@
         "additionalProperties": false,
         "properties": {
           "max_frequency": {
+            "description": "The highest sound in this range, in Hz. It has to be above the lowest.",
             "maximum": 15000,
             "minimum": 20,
             "title": "Max frequency",
             "type": "integer"
           },
           "min_frequency": {
+            "description": "The lowest sound in this range, in Hz.",
             "maximum": 14999,
             "minimum": 20,
             "title": "Min frequency",
@@ -28779,6 +28880,7 @@
                 "type": "null"
               }
             ],
+            "description": "What to call this range of the sound.",
             "title": "Name"
           }
         },
@@ -28820,6 +28922,7 @@
           },
           "min_frequency": {
             "default": 20,
+            "description": "Changes nothing: the bands start at 20 Hz, or where melbank_collection says.",
             "maximum": 15000,
             "minimum": 0,
             "title": "Lowest frequency (Hz)",
@@ -28902,6 +29005,7 @@
           },
           "min_frequency": {
             "default": 20,
+            "description": "Changes nothing: the bands start at 20 Hz, or where melbank_collection says.",
             "maximum": 15000,
             "minimum": 0,
             "title": "Lowest frequency (Hz)",
@@ -28985,6 +29089,7 @@
             "type": "array"
           },
           "min_frequency": {
+            "description": "Changes nothing: the bands start at 20 Hz, or where melbank_collection says.",
             "maximum": 15000,
             "minimum": 0,
             "title": "Lowest frequency (Hz)",
