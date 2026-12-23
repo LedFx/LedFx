@@ -546,6 +546,8 @@
 	"integration_status_failed": "Not connected",
 	"jobs_stopped": "The search was stopped.",
 	"language_choice_about": "Of this page, in this browser.",
+	"language_choice_failed": "The language stays as it is",
+	"language_choice_failed_about": "This browser keeps nothing for this page. Allow it to store data, then choose again.",
 	"language_choice_title": "Language",
 	"layout_block_across": "Across",
 	"layout_block_around": "Around a screen or window…",

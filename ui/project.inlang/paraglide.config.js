@@ -6,7 +6,7 @@ export default {
 	emitTsDeclarations: true,
 	// One file per language instead of one per message: the tests and the dev server load it faster.
 	outputStructure: 'locale-modules',
-	// What somebody chose in this browser, or else what the browser asks for.
-	strategy: ['localStorage', 'preferredLanguage', 'baseLocale'],
-	localStorageKey: 'ledfx-ui:language'
+	// What the browser asks for. What somebody chose comes first: src/lib/language.ts. Paraglide's own
+	// 'localStorage' would also keep a language that nobody chose.
+	strategy: ['preferredLanguage', 'baseLocale']
 };
