@@ -651,7 +651,7 @@ async def _shown(client: Client) -> Shown:
         Resource.SNAPCAST_SERVER: ("{server_id}", list(core.snapcast_servers.all())),
         Resource.INTEGRATION: ("{integration_id}", list(core.integrations)),
         Resource.PAD_SET: ("{pad_set_id}", list(core.venues.list_venues())),
-        Resource.JOB: ("{job_id}", []),  # test_jobs.py has its notices
+        Resource.JOB: ("{job_id}", list[str]()),  # test_jobs.py has its notices
         Resource.COLOR: ("{color_id}", core.palette.colors.ids()),
         Resource.GRADIENT: ("{gradient_id}", core.palette.gradients.ids()),
         Resource.EFFECT_DRAFT: ("{draft_id}", [d.id for d in core.drafts.all()]),

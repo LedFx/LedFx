@@ -27,8 +27,9 @@ def test_the_most_segments_a_frame_can_hold_is_the_limit() -> None:
 
 def test_more_segments_are_refused() -> None:
     Govee.Config.model_validate({**LAMP, "pixel_count": MAX_SEGMENTS})
+    too_many: dict[str, object] = {**LAMP, "pixel_count": MAX_SEGMENTS + 1}
     with pytest.raises(ValidationError):
-        Govee.Config.model_validate({**LAMP, "pixel_count": MAX_SEGMENTS + 1})
+        Govee.Config.model_validate(too_many)
 
 
 def _govee(segments: object) -> dict[str, object]:

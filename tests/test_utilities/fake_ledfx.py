@@ -131,9 +131,7 @@ def fake_ledfx(config: dict[str, object] | None = None) -> MagicMock:
     ledfx.found = FoundList(ledfx)
     ledfx.sendspin_servers = SendspinServers(ledfx)
     ledfx.snapcast_servers = SnapcastServers(ledfx)
-    # What they load is listed for the whole process, so for the next test too.
-    ledfx.sendspin_servers.load = MagicMock()
-    ledfx.snapcast_servers.load = MagicMock()
+    _load_no_servers(ledfx)
     ledfx.asset_work = AssetWork()
     return ledfx
 
@@ -164,3 +162,9 @@ def core_device_frames(ledfx: MagicMock) -> CoreDeviceFrames:
     """The DeviceFrames a core hands its VirtualManager: its preview sampler
     and its event bus."""
     return CoreDeviceFrames(ledfx.preview_sampler, ledfx.events)
+
+
+def _load_no_servers(ledfx: MagicMock) -> None:
+    """What they load is listed for the whole process, so for the next test too."""
+    ledfx.sendspin_servers.load = MagicMock()
+    ledfx.snapcast_servers.load = MagicMock()

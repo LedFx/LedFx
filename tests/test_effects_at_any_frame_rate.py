@@ -116,12 +116,14 @@ def test_energy_follows_the_music_as_fast() -> None:
     assert_alike(pixels, within=0.001)
 
 
-def test_energy_keeps_a_beat_until_it_draws() -> None:
+def test_energy_keeps_a_beat_until_it_draws(monkeypatch: pytest.MonkeyPatch) -> None:
     """A light that draws less often than audio comes missed beats."""
     effect = running(EnergyAudioEffect, color_cycler=True)
     effect._ledfx.palette = MagicMock()
     effect._ledfx.palette.colors_to_cycle_through.return_value = ["#123456"]
-    effect.melbank_thirds = MagicMock(return_value=[np.zeros(8)] * 3)
+    monkeypatch.setattr(
+        effect, "melbank_thirds", MagicMock(return_value=[np.zeros(8)] * 3)
+    )
     for is_beat in (True, False):
         effect.audio_data_updated(
             MagicMock(volume_beat_now=MagicMock(return_value=is_beat))

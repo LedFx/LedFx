@@ -1,5 +1,7 @@
 """Unit tests for MusicBrainz release scoring heuristics."""
 
+from unittest.mock import MagicMock
+
 import pytest
 
 from ledfx.nowplaying.album_art.musicbrainz import (
@@ -128,7 +130,9 @@ def test_build_queries_escapes_embedded_quotes():
 
 
 @pytest.mark.asyncio
-async def test_release_dedup_keeps_best_scoring_candidate():
+async def test_release_dedup_keeps_best_scoring_candidate(
+    monkeypatch: pytest.MonkeyPatch,
+):
     provider = MusicBrainzArtProvider()
 
     async def fake_search(_query):
@@ -171,8 +175,8 @@ async def test_release_dedup_keeps_best_scoring_candidate():
             },
         ]
 
-    provider._build_queries = lambda *_args: ["q"]
-    provider._search_recordings = fake_search
+    monkeypatch.setattr(provider, "_build_queries", MagicMock(return_value=["q"]))
+    monkeypatch.setattr(provider, "_search_recordings", fake_search)
 
     candidates = await provider._search_release_candidates(
         artist="Artist",

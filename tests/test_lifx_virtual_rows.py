@@ -38,8 +38,9 @@ async def detect_matrix(tiles: list[TileInfo]) -> list[DeviceGeometryChangedEven
 
 def test_rows_zero_is_rejected_by_virtual_config() -> None:
     # The premise of the guard: a 0-row virtual would not validate.
+    no_rows: dict[str, object] = {"name": "x", "rows": 0}
     with pytest.raises(ValidationError):
-        VirtualConfig.model_validate({"name": "x", "rows": 0})
+        VirtualConfig.model_validate(no_rows)
 
 
 async def test_no_tiles_reports_no_rows() -> None:

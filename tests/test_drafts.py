@@ -165,9 +165,9 @@ def _effect_of(virtual: Virtual) -> SavedEffect:
     return effect
 
 
-def _break(version: Version) -> None:
+def _break(monkeypatch: pytest.MonkeyPatch, version: Version) -> None:
     """It passes the check and the try-out, and fails while it is shown."""
-    version.on = MagicMock(side_effect=ValueError("broken"))
+    monkeypatch.setattr(version, "on", MagicMock(side_effect=ValueError("broken")))
 
 
 # ---- on a light ----------------------------------------------------------------
@@ -1566,7 +1566,9 @@ async def test_a_failed_draft_moves_with_the_present_colors(
 
 
 async def test_a_change_that_fails_while_the_draft_moves_is_tried_on_the_new_light(
-    core: MagicMock, checking_takes_long: threading.Event
+    core: MagicMock,
+    checking_takes_long: threading.Event,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """What was checked for the new light at first is the definition before it."""
     draft = await _start(core, virtual_id=None)
@@ -1578,7 +1580,7 @@ async def test_a_change_that_fails_while_the_draft_moves_is_tried_on_the_new_lig
     draft.revision = 2
     failing = version_of(draft.description, core.palette)
     draft.effect.show_revision(2, failing, None)
-    _break(failing)
+    _break(monkeypatch, failing)
     draw_frame(_light(core))
     assert draft.effect.status.is_dark
     checking_takes_long.set()
@@ -1587,13 +1589,15 @@ async def test_a_change_that_fails_while_the_draft_moves_is_tried_on_the_new_lig
     assert draft.is_drawn_as_it_is
 
 
-async def test_a_color_that_is_changed_after_it_failed(core: MagicMock) -> None:
+async def test_a_color_that_is_changed_after_it_failed(
+    core: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """The definition is tried again, so what was told of it no longer holds."""
     color = core.palette.colors.create("Mine", "#00ff00")
     draft = await _start(core)
     assert _next_color(_light(core)) == RED
     await core.drafts.change(draft.id, description=_solid(color.id))
-    _break(draft.effect.running)
+    _break(monkeypatch, draft.effect.running)
     assert _next_color(_light(core)) == RED
     await _looked_at()
     assert draft.effect.status.failure is not None
@@ -1615,12 +1619,13 @@ async def _looked_at() -> None:
 
 async def test_a_definition_that_fails_gives_way_to_the_one_before(
     core: MagicMock,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     draft = await _start(core)
     assert _next_color(_light(core)) == RED
     await core.drafts.change(draft.id, description=_solid("#0000ff"))
     _notices(core, draft)
-    _break(draft.effect.running)
+    _break(monkeypatch, draft.effect.running)
     assert _next_color(_light(core)) == RED
     await _looked_at()
     assert _notices(core, draft) == ["changed"]
@@ -1634,10 +1639,12 @@ async def test_a_definition_that_fails_gives_way_to_the_one_before(
     assert _light(core).draft is draft.effect
 
 
-async def test_one_that_can_not_go_on_gives_the_light_back(core: MagicMock) -> None:
+async def test_one_that_can_not_go_on_gives_the_light_back(
+    core: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
     core.virtuals.set_effect(BIRD, _saved(core, "#00ff00"), cfg({}))
     draft = await _start(core)
-    _break(draft.effect.running)
+    _break(monkeypatch, draft.effect.running)
     assert _next_color(_light(core)) == GREEN  # in the same frame
     await _looked_at()
     assert (draft.virtual_id, draft.light_lost) == (None, LightLost.FAILED)
@@ -1652,11 +1659,13 @@ async def test_one_that_takes_too_long_gives_the_light_back(core: MagicMock) -> 
     assert (draft.virtual_id, draft.light_lost) == (None, LightLost.TOO_SLOW)
 
 
-async def test_one_that_failed_draws_at_once_on_another_light(core: MagicMock) -> None:
+async def test_one_that_failed_draws_at_once_on_another_light(
+    core: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
     draft = await _start(core)
     _next_color(_light(core))
     draft.effect._memory.seconds = 12.0
-    _break(draft.effect.running)
+    _break(monkeypatch, draft.effect.running)
     draw_frame(_light(core))
     await _looked_at()
     assert draft.virtual_id is None
@@ -1684,12 +1693,14 @@ async def test_one_that_took_too_long_is_judged_anew_on_another_light(
     assert draft.virtual_id == MATRIX
 
 
-async def test_so_is_the_version_before_that_it_goes_back_to(core: MagicMock) -> None:
+async def test_so_is_the_version_before_that_it_goes_back_to(
+    core: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
     draft = await _start(core)
     _next_color(_light(core))
     draft.effect._pace.too_slow = True
     await core.drafts.change(draft.id, description=_solid("#0000ff"))
-    _break(draft.effect.running)
+    _break(monkeypatch, draft.effect.running)
     await core.drafts.change(draft.id, virtual_id=MATRIX)
     assert _next_color(_light(core, MATRIX)) == RED
     await _looked_at()
@@ -1697,12 +1708,14 @@ async def test_so_is_the_version_before_that_it_goes_back_to(core: MagicMock) ->
     assert draft.virtual_id == MATRIX
 
 
-async def test_a_change_that_failed_is_drawn_on_another_light(core: MagicMock) -> None:
+async def test_a_change_that_failed_is_drawn_on_another_light(
+    core: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """The version before it was drawn meanwhile."""
     draft = await _start(core)
     _next_color(_light(core))
     await core.drafts.change(draft.id, description=_solid("#0000ff"))
-    _break(draft.effect.running)
+    _break(monkeypatch, draft.effect.running)
     assert _next_color(_light(core)) == RED
     await core.drafts.change(draft.id, virtual_id=MATRIX)
     assert _next_color(_light(core, MATRIX)) == BLUE
@@ -1710,13 +1723,15 @@ async def test_a_change_that_failed_is_drawn_on_another_light(core: MagicMock) -
     core.drafts.save(draft.id, name="Blue")
 
 
-async def test_nobody_sees_half_of_what_a_frame_changes(core: MagicMock) -> None:
+async def test_nobody_sees_half_of_what_a_frame_changes(
+    core: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
     draft = await _start(core)
     working = draft.effect.running
     assert _next_color(_light(core)) == RED
     await core.drafts.change(draft.id, description=_solid("#0000ff"))
     before = draft.effect.status
-    _break(draft.effect.running)
+    _break(monkeypatch, draft.effect.running)
     in_the_frame: list[object] = []
     draw = working.on
 
@@ -1724,7 +1739,7 @@ async def test_nobody_sees_half_of_what_a_frame_changes(core: MagicMock) -> None
         in_the_frame.append(draft.effect.status)
         return draw(grid)
 
-    working.on = on
+    monkeypatch.setattr(working, "on", on)
     assert _next_color(_light(core)) == RED
     assert in_the_frame == [before]
     assert draft.effect.status != before
@@ -2114,9 +2129,10 @@ async def test_a_shape_that_takes_too_long_changes_nothing(
 
 async def test_one_that_failed_is_drawn_at_once_in_another_shape(
     core: MagicMock,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     draft = await core.drafts.create(_solid("#ff0000"), duration_s=60, shape=STRIP)
-    _break(draft.effect.running)
+    _break(monkeypatch, draft.effect.running)
     frames = _watch(core, draft)
     await _until_drawn(frames, _all_of(1, 10, BLACK))
     await core.drafts.change(draft.id, shape=Shape(pixel_count=4, rows=2))
@@ -2148,8 +2164,10 @@ async def test_a_light_that_is_switched_off_leaves_the_draft_on_the_screen(
     await _until_drawn(_watch(core, draft), _all_of(1, 10, RED))
 
 
-def _draw_with(version: Version, on: Callable[[Grid], Program]) -> None:
-    version.on = MagicMock(side_effect=on)
+def _draw_with(
+    monkeypatch: pytest.MonkeyPatch, version: Version, on: Callable[[Grid], Program]
+) -> None:
+    monkeypatch.setattr(version, "on", MagicMock(side_effect=on))
 
 
 def _refuse_on(monkeypatch: pytest.MonkeyPatch, shape: Shape) -> None:
@@ -2230,7 +2248,7 @@ async def test_one_that_gets_too_slow_on_no_light_stops(
 
 
 async def _drawn_with_long_frames(
-    core: MagicMock, are_long: Callable[[int], bool]
+    core: MagicMock, are_long: Callable[[int], bool], monkeypatch: pytest.MonkeyPatch
 ) -> tuple[Draft, list[Grid]]:
     """A draft that somebody watches, and what its frames are drawn on: number n works
     for a long time if are_long(n)."""
@@ -2245,24 +2263,32 @@ async def _drawn_with_long_frames(
             pass
         return on(grid)
 
-    _draw_with(version, works)
+    _draw_with(monkeypatch, version, works)
     _watch(core, draft)
     return draft, asked
 
 
 @pytest.mark.parametrize("pace", [Pace.FULL, Pace.HALF_RATE])
-async def test_three_long_frames_in_a_row_stop_it(core: MagicMock, pace: Pace) -> None:
+async def test_three_long_frames_in_a_row_stop_it(
+    core: MagicMock, pace: Pace, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """The frames that half the rate leaves out don't count between them."""
-    draft, asked = await _drawn_with_long_frames(core, lambda number: number > 1)
+    draft, asked = await _drawn_with_long_frames(
+        core, lambda number: number > 1, monkeypatch
+    )
     draft.effect._pace = PaceKeeper(pace)
     await _until(lambda: draft.frames is None)
     assert draft.screen_problem == _too_slow_at_this_size()
     assert len(asked) == 4
 
 
-async def test_a_long_frame_now_and_then_does_not_stop_it(core: MagicMock) -> None:
+async def test_a_long_frame_now_and_then_does_not_stop_it(
+    core: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """The computer handed out memory, say: that counts as work of the frame."""
-    draft, asked = await _drawn_with_long_frames(core, lambda number: number % 3 != 0)
+    draft, asked = await _drawn_with_long_frames(
+        core, lambda number: number % 3 != 0, monkeypatch
+    )
     await _until(lambda: len(asked) >= 9)
     assert draft.frames is not None
     assert draft.screen_problem is None
@@ -2270,7 +2296,7 @@ async def test_a_long_frame_now_and_then_does_not_stop_it(core: MagicMock) -> No
 
 @pytest.mark.parametrize("what", ["light", "shape", "definition", "color", "end"])
 async def test_the_loop_does_not_wait_for_a_frame_that_is_drawn(
-    core: MagicMock, what: str
+    core: MagicMock, what: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     core.palette.colors.create("Sea", "#0000ff")
     [sea] = [c.id for c in core.palette.colors.entries() if c.name == "Sea"]
@@ -2284,7 +2310,7 @@ async def test_the_loop_does_not_wait_for_a_frame_that_is_drawn(
         assert go_on.wait(10)
         return on(grid)
 
-    _draw_with(version, hangs)
+    _draw_with(monkeypatch, version, hangs)
     frames = _watch(core, draft)
     await _until(is_drawn.is_set)
     began = time.perf_counter()

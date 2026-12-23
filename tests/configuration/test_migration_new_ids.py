@@ -752,6 +752,7 @@ def test_the_track_text_follows_its_preset() -> None:
         "reset": {"name": "Reset", "config": {}},
     }
     chosen: list[str] = []
+    new_ids: list[str] = []
     for preset_id in presets:
         migrated = Migrated(
             {
@@ -761,9 +762,9 @@ def test_the_track_text_follows_its_preset() -> None:
         )
         assert migrated.report.removed == []
         chosen.append(migrated.config.now_playing.track_text.preset)
+        new_ids.append(migrated.report.ids["user_presets"]["texter2d"]["mine"])
     # "reset" is a built-in preset, which wins over a user's.
-    mine = migrated.report.ids["user_presets"]["texter2d"]["mine"]
-    assert chosen == [mine, "reset"]
+    assert chosen == [new_ids[-1], "reset"]
 
 
 @pytest.mark.parametrize("builtin", ["clear-sky", "reset"])

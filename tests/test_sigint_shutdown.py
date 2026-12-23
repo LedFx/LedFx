@@ -184,7 +184,7 @@ def test_sigint_interrupts_stop_work_that_blocks_the_loop(
     async def start(open_ui: bool, pause_all: bool) -> None:
         core.stop(6)
 
-    core.config_store.flush_sync = blocking_flush
+    monkeypatch.setattr(core.config_store, "flush_sync", blocking_flush)
     monkeypatch.setattr(core, "async_start", start)
     watchdog = core.loop.call_later(2, core.loop.stop)
     try:
@@ -238,7 +238,7 @@ def test_an_interrupted_stop_does_not_end_as_a_task_exception(
     async def start(open_ui: bool, pause_all: bool) -> None:
         core.stop(6)
 
-    core.config_store.flush_sync = blocking_flush
+    monkeypatch.setattr(core.config_store, "flush_sync", blocking_flush)
     monkeypatch.setattr(core, "async_start", start)
     watchdog = core.loop.call_later(2, core.loop.stop)
     try:

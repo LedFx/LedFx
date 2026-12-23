@@ -17,9 +17,9 @@ from ledfx.effects.smoke2d import Smoke2d
 from ledfx.effects.waterfall2d import Waterfall
 from tests.test_utilities.matrix import (
     MatrixEffects,
-    MatrixVirtual,
     drawn,
     matrix_effects,
+    matrix_of,
 )
 
 
@@ -272,8 +272,8 @@ def test_noise_starts_afresh_on_a_matrix_of_another_size(
 ) -> None:
     effect = effects.start(Noise2d, 8, 32, intensity=255)
     drawn(effect)
-    assert isinstance(effect._virtual, MatrixVirtual)
-    effect._virtual.config = effect._virtual.config.model_copy(update={"rows": 16})
+    matrix = matrix_of(effect)
+    matrix.config = matrix.config.model_copy(update={"rows": 16})
     effect.set_init()
 
     assert drawn(effect).shape == (16, 16, 3)

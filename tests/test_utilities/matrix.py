@@ -25,6 +25,13 @@ class MatrixVirtual:
         self.effective_pixel_count = rows * columns
 
 
+def matrix_of(effect: Twod) -> MatrixVirtual:
+    """The stand-in for a virtual that effect runs on."""
+    virtual: object = effect._virtual
+    assert isinstance(virtual, MatrixVirtual)
+    return virtual
+
+
 class MatrixEffects:
     """Starts matrix effects, and stops them at the end of the test."""
 

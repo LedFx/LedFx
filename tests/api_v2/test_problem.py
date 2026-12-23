@@ -147,8 +147,9 @@ def test_a_field_error_of_pydantic_has_the_limit() -> None:
         color: Annotated[str, AfterValidator(_not_a_color)]
         speed: Annotated[int, AfterValidator(_refuse)]
 
+    body: dict[str, object] = {"blur": 11, "way": "up", "color": "x", "speed": 1}
     with pytest.raises(ValidationError) as info:
-        _Bounded.model_validate({"blur": 11, "way": "up", "color": "x", "speed": 1})
+        _Bounded.model_validate(body)
     assert [(e.type, e.params) for e in validation_errors(info.value)] == [
         ("less_than_equal", {"le": 10}),
         ("literal_error", {"expected": "'left' or 'right'"}),

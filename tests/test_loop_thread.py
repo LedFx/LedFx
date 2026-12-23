@@ -494,7 +494,7 @@ async def test_start_on_loop_logs_what_the_task_raised(
     failures = [r for r in caplog.records if r.name == "ledfx.loop_thread"]
     assert [r.levelno for r in failures] == [logging.ERROR]
     assert "fail" in failures[0].getMessage()
-    assert failures[0].exc_info is not None
+    assert failures[0].exc_info
     assert isinstance(failures[0].exc_info[1], LookupError)
 
 

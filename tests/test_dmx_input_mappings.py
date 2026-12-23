@@ -300,15 +300,19 @@ def test_fixture_channels_may_be_a_list(core: MagicMock) -> None:
     assert wash_of(bird(core)) == [30, 20, 10]
 
 
-def test_a_frame_shows_the_live_colour_and_the_wash_wins(core: MagicMock) -> None:
+def test_a_frame_shows_the_live_colour_and_the_wash_wins(
+    core: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
     virtual = object.__new__(Virtual)
     virtual._ledfx = core
     virtual._followed_color = "#00ff00"
     virtual._color_override = None
     virtual._dmx_wash = None
     applied: list[str | None] = []
-    virtual._apply_color_override_to_effect = lambda: applied.append(
-        virtual._color_override
+    monkeypatch.setattr(
+        virtual,
+        "_apply_color_override_to_effect",
+        lambda: applied.append(virtual._color_override),
     )
     virtual._take_up_followed_color()
     virtual._take_up_followed_color()

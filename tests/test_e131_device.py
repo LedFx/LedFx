@@ -220,7 +220,9 @@ async def test_a_replaced_sender_stops_being_serviced_and_its_replacement_starts
         await settle(d)
 
 
-async def test_maintenance_awaits_executor_and_stale_work_keeps_old_identity():
+async def test_maintenance_awaits_executor_and_stale_work_keeps_old_identity(
+    monkeypatch: pytest.MonkeyPatch,
+):
     import threading
     from concurrent.futures import ThreadPoolExecutor
 
@@ -244,7 +246,7 @@ async def test_maintenance_awaits_executor_and_stale_work_keeps_old_identity():
             old_service()
 
         old_service = old.service
-        old.service = service
+        monkeypatch.setattr(old, "service", service)
         await asyncio.wait_for(asyncio.to_thread(started.wait), 2)
         await asyncio.sleep(0.3)
         assert calls == [old]
@@ -263,7 +265,9 @@ async def test_maintenance_awaits_executor_and_stale_work_keeps_old_identity():
         await settle(d)
 
 
-async def test_flush_config_deactivate_contention_preserves_ownership():
+async def test_flush_config_deactivate_contention_preserves_ownership(
+    monkeypatch: pytest.MonkeyPatch,
+):
     import threading
     from concurrent.futures import ThreadPoolExecutor
 
@@ -282,7 +286,7 @@ async def test_flush_config_deactivate_contention_preserves_ownership():
             assert release.wait(3)
             send(frame)
 
-        old.send = blocked_send
+        monkeypatch.setattr(old, "send", blocked_send)
         with ThreadPoolExecutor(max_workers=3) as executor:
             flushing = executor.submit(d.flush, np.ones((1, 3)))
             assert started.wait(2)
@@ -819,6 +823,7 @@ async def test_switching_transmission_reopens_the_output() -> None:
 
 async def test_failing_maintenance_warns_once_until_it_works_again(
     caplog: pytest.LogCaptureFixture,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     import logging
 
@@ -837,12 +842,12 @@ async def test_failing_maintenance_warns_once_until_it_works_again(
             if record.name == "ledfx.devices.e131" and "maintenance" in record.message
         ]
 
-    sender.service = failing_service
+    monkeypatch.setattr(sender, "service", failing_service)
     output = start_e131_output(sender, device_context(), "strip")
     try:
         with caplog.at_level(logging.DEBUG, logger="ledfx.devices.e131"):
             await wait_until(lambda: len(levels()) >= 3)
-            sender.service = working_service
+            monkeypatch.setattr(sender, "service", working_service)
             await wait_until(lambda: logging.INFO in levels())
     finally:
         await output.stop_service()
@@ -878,7 +883,9 @@ async def cancel_until_done(tasks: set[asyncio.Task[object]]) -> None:
         _done, tasks = await asyncio.wait(tasks, timeout=0.1)
 
 
-async def test_stopping_the_service_returns_when_the_call_in_flight_fails() -> None:
+async def test_stopping_the_service_returns_when_the_call_in_flight_fails(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """stop_service cancels the service task while a service call runs; that
     call then fails. The task must still end, and stop_service return."""
     from ledfx.devices.e131 import start_e131_output
@@ -894,7 +901,7 @@ async def test_stopping_the_service_returns_when_the_call_in_flight_fails() -> N
         assert cancel_requested.wait(2)
         raise OSError("network is unreachable")
 
-    sender.service = failing_after_the_cancel
+    monkeypatch.setattr(sender, "service", failing_after_the_cancel)
     tasks_before = asyncio.all_tasks()
     output = start_e131_output(sender, device_context(), "strip")
     try:

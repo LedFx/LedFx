@@ -77,32 +77,41 @@ class TestMPRISLifecycle:
 
 
 class TestMPRISSelection:
-    async def test_select_best_player_prefers_playing(self):
+    async def test_select_best_player_prefers_playing(
+        self, monkeypatch: pytest.MonkeyPatch
+    ):
         p = _provider()
-        p._list_mpris_players = AsyncMock(
-            return_value=[
-                "org.mpris.MediaPlayer2.firefox",
-                "org.mpris.MediaPlayer2.spotify",
-            ]
+        monkeypatch.setattr(
+            p,
+            "_list_mpris_players",
+            AsyncMock(
+                return_value=[
+                    "org.mpris.MediaPlayer2.firefox",
+                    "org.mpris.MediaPlayer2.spotify",
+                ]
+            ),
         )
 
         async def _status(name):
             return "Playing" if name.endswith("spotify") else "Paused"
 
-        p._get_playback_status = _status
-        p._get_name_owner = AsyncMock(return_value=":1.55")
-        p._schedule_push_metadata = MagicMock()
+        monkeypatch.setattr(p, "_get_playback_status", _status)
+        monkeypatch.setattr(p, "_get_name_owner", AsyncMock(return_value=":1.55"))
+        push_metadata = MagicMock()
+        monkeypatch.setattr(p, "_schedule_push_metadata", push_metadata)
 
         await p._select_best_player()
 
         assert p._active_player_name == "org.mpris.MediaPlayer2.spotify"
         assert p._active_player_owner == ":1.55"
-        assert p._schedule_push_metadata.called
+        assert push_metadata.called
 
-    async def test_select_best_player_clears_when_none(self):
+    async def test_select_best_player_clears_when_none(
+        self, monkeypatch: pytest.MonkeyPatch
+    ):
         p = _provider()
         p._active_player_name = "org.mpris.MediaPlayer2.spotify"
-        p._list_mpris_players = AsyncMock(return_value=[])
+        monkeypatch.setattr(p, "_list_mpris_players", AsyncMock(return_value=[]))
 
         await p._select_best_player()
 
@@ -111,7 +120,7 @@ class TestMPRISSelection:
 
 
 class TestMPRISMetadata:
-    async def test_push_metadata_forwards_track(self):
+    async def test_push_metadata_forwards_track(self, monkeypatch: pytest.MonkeyPatch):
         p = _provider()
         p._active_player_name = "org.mpris.MediaPlayer2.spotify"
 
@@ -127,7 +136,9 @@ class TestMPRISMetadata:
                 }
             ),
         }
-        p._call_method = AsyncMock(return_value=_Reply(body=[props]))
+        monkeypatch.setattr(
+            p, "_call_method", AsyncMock(return_value=_Reply(body=[props]))
+        )
 
         await p._push_metadata()
 
@@ -144,7 +155,7 @@ class TestMPRISMetadata:
         ("status", "playing"), [("Playing", True), ("Paused", False)]
     )
     async def test_the_length_is_in_seconds_and_a_pause_is_told(
-        self, status: str, playing: bool
+        self, status: str, playing: bool, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         p = _provider()
         p._active_player_name = "org.mpris.MediaPlayer2.mpv"
@@ -153,7 +164,9 @@ class TestMPRISMetadata:
             "mpris:length": _Variant(120_500_000),
         }
         props = {"PlaybackStatus": _Variant(status), "Metadata": _Variant(track)}
-        p._call_method = AsyncMock(return_value=_Reply(body=[props]))
+        monkeypatch.setattr(
+            p, "_call_method", AsyncMock(return_value=_Reply(body=[props]))
+        )
 
         await p._push_metadata()
 
@@ -161,7 +174,9 @@ class TestMPRISMetadata:
         _, metadata = p._ledfx.now_playing.last_metadata
         assert (metadata.duration, metadata.playing) == (120.5, playing)
 
-    async def test_push_metadata_stopped_with_no_content_clears(self):
+    async def test_push_metadata_stopped_with_no_content_clears(
+        self, monkeypatch: pytest.MonkeyPatch
+    ):
         p = _provider()
         p._active_player_name = "org.mpris.MediaPlayer2.spotify"
 
@@ -169,7 +184,9 @@ class TestMPRISMetadata:
             "PlaybackStatus": _Variant("Stopped"),
             "Metadata": _Variant({}),
         }
-        p._call_method = AsyncMock(return_value=_Reply(body=[props]))
+        monkeypatch.setattr(
+            p, "_call_method", AsyncMock(return_value=_Reply(body=[props]))
+        )
 
         await p._push_metadata()
 
@@ -177,7 +194,9 @@ class TestMPRISMetadata:
 
 
 class TestMPRISArtworkRouting:
-    async def test_provider_does_not_set_artwork_directly(self):
+    async def test_provider_does_not_set_artwork_directly(
+        self, monkeypatch: pytest.MonkeyPatch
+    ):
         p = _provider()
         p._active_player_name = "org.mpris.MediaPlayer2.spotify"
 
@@ -192,7 +211,9 @@ class TestMPRISArtworkRouting:
                 }
             ),
         }
-        p._call_method = AsyncMock(return_value=_Reply(body=[props]))
+        monkeypatch.setattr(
+            p, "_call_method", AsyncMock(return_value=_Reply(body=[props]))
+        )
 
         await p._push_metadata()
 

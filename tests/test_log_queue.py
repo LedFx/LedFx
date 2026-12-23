@@ -6,6 +6,8 @@ import logging
 import sys
 import threading
 
+import pytest
+
 from ledfx.log_queue import LogQueue
 from tests.test_utilities.loop_in_thread import loop_running_in_another_thread
 
@@ -14,7 +16,9 @@ def _record(message: str, level: int = logging.INFO) -> logging.LogRecord:
     return logging.LogRecord("ledfx.test", level, __file__, 1, message, None, None)
 
 
-def test_a_record_logged_off_the_loop_is_queued_on_the_loop() -> None:
+def test_a_record_logged_off_the_loop_is_queued_on_the_loop(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     async def read_one(
         log_queue: LogQueue, reading: threading.Event
     ) -> tuple[str, int]:
@@ -26,7 +30,7 @@ def test_a_record_logged_off_the_loop_is_queued_on_the_loop() -> None:
                 put_on_threads.append(threading.get_ident())
                 put_nowait(item)
 
-            records.put_nowait = record_thread
+            monkeypatch.setattr(records, "put_nowait", record_thread)
             reading.set()
             record = await records.get()
         return record.getMessage(), put_on_threads[0]

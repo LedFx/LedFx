@@ -71,8 +71,9 @@ class Delivery(LedFxModel):
 def test_a_setting_that_another_makes_necessary_is_refused_when_empty(
     by: dict[str, str], street: dict[str, str | None]
 ) -> None:
+    delivery: dict[str, object] = {**by, **street, "parcels": 0}
     with pytest.raises(ValidationError) as refused:
-        Delivery.model_validate({**by, **street, "parcels": 0})
+        Delivery.model_validate(delivery)
     errors = {error["loc"]: error["msg"] for error in refused.value.errors()}
     assert set(errors) == {("street",), ("parcels",)}
     assert errors["street",] == "post needs a street"
