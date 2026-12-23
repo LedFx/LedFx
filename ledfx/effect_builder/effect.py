@@ -26,6 +26,7 @@ from ledfx.effects import LONGEST_STEP_SECONDS, Effect
 from ledfx.effects.audio import AudioAnalysisSource, AudioReactiveEffect
 from ledfx.effects.gradient import LOWS_VALID_SECONDS
 from ledfx.loop_thread import start_on_loop
+from ledfx.messages import Message, Told
 
 if TYPE_CHECKING:
     from ledfx.core import LedFxCore
@@ -54,7 +55,16 @@ class Failure:
 
     # The node that could not be drawn. None: it was not a single node.
     node_id: str | None
-    error: str
+    error: Told
+
+
+_NOT_DRAWN = Message(
+    "effect_not_drawn", "LedFx could not draw this effect. The log has the details."
+)
+_PART_NOT_DRAWN = Message(
+    "effect_part_not_drawn",
+    "LedFx could not draw this part of the effect. The log has the details.",
+)
 
 
 def grid_of(virtual: "Virtual") -> Grid:
@@ -327,16 +337,18 @@ class BuiltEffect(AudioReactiveEffect):
 
     def _note_failure(self, error: Exception) -> None:
         node_id = error.node_id if isinstance(error, NodeFailed) else None
-        cause = error.__cause__ or error
-        text = f"{type(cause).__name__}: {cause}"
         if self._failure is None:
-            self._failure = Failure(node_id, text)
+            told = _NOT_DRAWN if node_id is None else _PART_NOT_DRAWN
+            self._failure = Failure(node_id, told)
             _LOGGER.error(
                 "%s could not be drawn (node %s)", self.name, node_id, exc_info=error
             )
         else:  # a dark light tries again for as long as it is on
             _LOGGER.warning(
-                "%s still could not be drawn (node %s): %s", self.name, node_id, text
+                "%s still could not be drawn (node %s): %r",
+                self.name,
+                node_id,
+                error.__cause__ or error,
             )
 
     def _put(self, frame: Floats, quarter_turns: int) -> None:

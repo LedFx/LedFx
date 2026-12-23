@@ -526,7 +526,7 @@ async def test_a_virtual_cannot_be_activated_once_ledfx_stops(
     core.events.fire_event(LedFxShutdownEvent())
     await run_listeners()
 
-    with pytest.raises(RuntimeError, match="LedFx is stopping"):
+    with pytest.raises(RuntimeError, match="LedFx is stopping$"):  # as v1 says it
         virtual.activate()
 
     assert not virtual.active

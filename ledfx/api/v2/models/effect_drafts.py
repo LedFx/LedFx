@@ -86,7 +86,7 @@ class EffectDraft(BaseModel):
             problem=DraftProblem(
                 node=failure.node_id,
                 loc=["body", *loc_of_node(draft.description, failure.node_id)],
-                msg=failure.error,
+                msg=str(failure.error),
                 message=message_key(failure.error),
             )
             if failure is not None

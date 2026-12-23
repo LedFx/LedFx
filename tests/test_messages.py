@@ -87,6 +87,7 @@ def test_an_error_has_the_english_and_the_message():
         Conflict(NOT_ACTIVE),
         InUse(NOT_ACTIVE, "virtual", "vrt_1"),
         NotFound("Virtual", "vrt_1"),
+        NotFound("Integration", "int_1", of_v1="QLC integration"),
         UnknownId("venue", "x"),
     ],
 )
