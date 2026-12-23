@@ -5,7 +5,7 @@ from pathlib import Path
 
 from aiohttp import hdrs, web
 
-from ledfx.api.v2.core.app import ASYNCAPI_KEY, OPENAPI_KEY, V2_PREFIX
+from ledfx.api.v2.core.app import ASYNCAPI_KEY, OPENAPI_KEY
 from ledfx.api.v2.core.encode import json_with_etag
 from ledfx.api.v2.core.problem import ProblemError
 from ledfx.api.v2.core.router import Binary, Router
@@ -106,4 +106,5 @@ async def get_docs_script() -> web.FileResponse:
 @router.get("/docs/", status=308, responses={308: Binary("text/html")}, in_schema=False)
 async def get_docs_slash() -> web.StreamResponse:
     """The page's relative URLs only work without the trailing slash."""
-    return web.HTTPPermanentRedirect(V2_PREFIX + "/docs")
+    # Relative: LedFx may be in a folder of another server.
+    return web.HTTPPermanentRedirect("../docs")

@@ -107,7 +107,9 @@ async def test_a_missing_bundle_is_a_problem_not_an_empty_404(
 async def test_a_trailing_slash_redirects_to_the_page(v2_client: Client) -> None:
     response = await v2_client.get("/api/v2/docs/", allow_redirects=False)
     assert response.status == 308
-    assert response.headers["Location"] == "/api/v2/docs"
+    assert response.headers["Location"] == "../docs"  # LedFx may be in a folder
+    page = await v2_client.get("/api/v2/docs/")
+    assert (page.status, page.url.path) == (200, "/api/v2/docs")
 
 
 async def test_the_docs_routes_are_served_but_not_in_the_contract(
