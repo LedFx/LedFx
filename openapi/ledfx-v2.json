@@ -1149,6 +1149,29 @@
       "BehindHub": {
         "description": "An entertainment area of a Hue bridge, or a device of an OpenRGB server.",
         "properties": {
+          "add": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DeviceToAdd"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What to send to POST /devices to have a device for it. Null while it can't be added"
+          },
+          "cannot_add": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why it can't be added, for people to read. Null when it can",
+            "title": "Cannot Add"
+          },
           "device_id": {
             "anyOf": [
               {
@@ -1206,7 +1229,9 @@
           "light_count",
           "led_count",
           "device_id",
-          "used_by_another_app"
+          "used_by_another_app",
+          "add",
+          "cannot_add"
         ],
         "title": "BehindHub",
         "type": "object"
@@ -2665,6 +2690,18 @@
             "description": "The columns of that grid. Null exactly when rows is.",
             "title": "Columns"
           },
+          "hub_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The bridge or server that it is behind, which has its address. Null for one that LedFx reaches by itself",
+            "title": "Hub Id"
+          },
           "id": {
             "title": "Id",
             "type": "string"
@@ -2674,7 +2711,7 @@
             "type": "string"
           },
           "online": {
-            "description": "False when LedFx last failed to reach the device. LedFx only tries while something uses the device, so on an unused one true means that nothing is known to be wrong.",
+            "description": "False when LedFx last failed to reach the device, or the bridge or server that it is behind. LedFx only tries while something uses the device, so on an unused one true means that nothing is known to be wrong.",
             "title": "Online",
             "type": "boolean"
           },
@@ -2731,7 +2768,7 @@
                 "type": "null"
               }
             ],
-            "description": "Why the device is offline, and since when. Null exactly when online is true. It may be old: a device keeps its last trouble while nothing uses it, and since shows how old it is."
+            "description": "Why the device is offline, and since when. Null exactly when online is true. With the code hub, trouble in GET /hubs/{hub_id} says why. It may be old: a device keeps its last trouble while nothing uses it, and since shows how old it is."
           },
           "virtual_ids": {
             "description": "The virtuals with pixels on the device",
@@ -2746,6 +2783,7 @@
           "id",
           "name",
           "available",
+          "hub_id",
           "online",
           "trouble",
           "address",
@@ -3515,12 +3553,6 @@
             "title": "Icon Name",
             "type": "string"
           },
-          "ip_address": {
-            "description": "Hostname or IP address of the Hue bridge",
-            "minLength": 1,
-            "title": "Ip Address",
-            "type": "string"
-          },
           "name": {
             "description": "What you want to call it.",
             "title": "Name",
@@ -3603,7 +3635,6 @@
         },
         "required": [
           "name",
-          "ip_address",
           "group_name"
         ],
         "title": "DeviceConfigView_hue",
@@ -4111,12 +4142,6 @@
             "title": "Icon Name",
             "type": "string"
           },
-          "ip_address": {
-            "description": "Hostname or IP address of the device",
-            "minLength": 1,
-            "title": "Ip Address",
-            "type": "string"
-          },
           "name": {
             "description": "What you want to call it.",
             "title": "Name",
@@ -4134,14 +4159,6 @@
             "description": "LedFx asks OpenRGB for it when you add the device. If it changes in OpenRGB later, change it here, too.",
             "minimum": 1,
             "title": "Number of LEDs",
-            "type": "integer"
-          },
-          "port": {
-            "default": 6742,
-            "description": "Port for the UDP device",
-            "maximum": 65535,
-            "minimum": 1,
-            "title": "Port",
             "type": "integer"
           },
           "refresh_rate": {
@@ -4200,7 +4217,6 @@
           }
         },
         "required": [
-          "ip_address",
           "name"
         ],
         "title": "DeviceConfigView_openrgb",
@@ -5758,19 +5774,6 @@
             "title": "Shift along the device",
             "type": "integer"
           },
-          "clientkey": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Clientkey",
-            "writeOnly": true
-          },
           "group_name": {
             "description": "Entertainment zone group name",
             "maxLength": 8192,
@@ -5781,13 +5784,6 @@
             "description": "https://material-ui.com/components/material-icons/",
             "maxLength": 8192,
             "title": "Icon Name",
-            "type": "string"
-          },
-          "ip_address": {
-            "description": "Hostname or IP address of the Hue bridge",
-            "maxLength": 253,
-            "minLength": 1,
-            "title": "Ip Address",
             "type": "string"
           },
           "name": {
@@ -5871,19 +5867,6 @@
             "minimum": 1,
             "title": "Udp Port",
             "type": "integer"
-          },
-          "username": {
-            "anyOf": [
-              {
-                "maxLength": 8192,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Username",
-            "writeOnly": true
           }
         },
         "title": "DeviceConfig_hue_Partial",
@@ -6418,13 +6401,6 @@
             "title": "Icon Name",
             "type": "string"
           },
-          "ip_address": {
-            "description": "Hostname or IP address of the device",
-            "maxLength": 253,
-            "minLength": 1,
-            "title": "Ip Address",
-            "type": "string"
-          },
           "name": {
             "description": "What you want to call it.",
             "maxLength": 128,
@@ -6444,13 +6420,6 @@
             "maximum": 1000000,
             "minimum": 1,
             "title": "Number of LEDs",
-            "type": "integer"
-          },
-          "port": {
-            "description": "Port for the UDP device",
-            "maximum": 65535,
-            "minimum": 1,
-            "title": "Port",
             "type": "integer"
           },
           "refresh_rate": {
@@ -7383,6 +7352,19 @@
             ],
             "title": "Config"
           },
+          "hub_id": {
+            "anyOf": [
+              {
+                "pattern": "^hub_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The bridge or server that the device is behind, for a type with a hub_type in its schema. Null for any other",
+            "title": "Hub Id"
+          },
           "type": {
             "maxLength": 128,
             "minLength": 1,
@@ -7404,6 +7386,18 @@
             "const": false,
             "title": "Available",
             "type": "boolean"
+          },
+          "hub_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The bridge or server that it is behind, which can be gone, or null",
+            "title": "Hub Id"
           },
           "id": {
             "title": "Id",
@@ -7428,6 +7422,7 @@
           "name",
           "type",
           "available",
+          "hub_id",
           "reason"
         ],
         "title": "DeviceNotLoaded",
@@ -7577,7 +7572,7 @@
                 "type": "null"
               }
             ],
-            "description": "The type of the bridge or server that these devices are behind. Null for a device that LedFx reaches by itself.",
+            "description": "The type of the bridge or server that these devices are behind, which POST /devices then needs as hub_id. GET /hubs/{hub_id}/behind lists what can be added. Null for a device that LedFx reaches by itself.",
             "title": "Hub Type"
           },
           "kind": {
@@ -7592,17 +7587,6 @@
           "schema": {
             "$ref": "#/components/schemas/ObjectSchema",
             "description": "The settings, as JSON Schema (draft 2020-12)."
-          },
-          "search_schema": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/ObjectSchema"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "What POST /discovery/{type} takes, as JSON Schema (draft 2020-12): for OpenRGB, which server to ask. Null when it takes no body, or when discoverable is false."
           },
           "secret": {
             "description": "Settings that hold a password or token. Answers leave them out, and name in secrets_set those that have a value. One that the schema doesn't have is one LedFx gets from the device.",
@@ -7639,13 +7623,51 @@
           "hidden",
           "secret",
           "discoverable",
-          "search_schema",
           "found_by_itself",
           "has_to_be_on",
           "ask_when_adding",
           "hub_type"
         ],
         "title": "DeviceSchema",
+        "type": "object"
+      },
+      "DeviceToAdd": {
+        "description": "The body for POST /devices.",
+        "properties": {
+          "config": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "description": "With a name that no device has",
+            "title": "Config",
+            "type": "object"
+          },
+          "hub_id": {
+            "title": "Hub Id",
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "hue",
+              "openrgb"
+            ],
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "hub_id",
+          "config"
+        ],
+        "title": "DeviceToAdd",
         "type": "object"
       },
       "DeviceUpdate": {
@@ -25893,48 +25915,6 @@
         "title": "FoundLaunchpad",
         "type": "object"
       },
-      "FoundOpenRGB": {
-        "description": "A device of an OpenRGB server. To add it, create a device with this\ntype and config.",
-        "properties": {
-          "address": {
-            "minLength": 1,
-            "title": "Address",
-            "type": "string"
-          },
-          "config": {
-            "$ref": "#/components/schemas/OpenRGBConfigToAdd"
-          },
-          "device_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Device Id"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "type": {
-            "const": "openrgb",
-            "title": "Type",
-            "type": "string"
-          }
-        },
-        "required": [
-          "type",
-          "name",
-          "address",
-          "config",
-          "device_id"
-        ],
-        "title": "FoundOpenRGB",
-        "type": "object"
-      },
       "FoundSendspinServer": {
         "description": "A Sendspin server on the network. To add it, create a Sendspin server\nwith this name and server_url.",
         "properties": {
@@ -26259,7 +26239,7 @@
         "description": "POST /hubs. LedFx makes the id.",
         "properties": {
           "address": {
-            "description": "Its IPv4 address or host name, without a port",
+            "description": "The computer that OpenRGB runs on: its host name or IPv4 address. 127.0.0.1 is the one LedFx runs on",
             "examples": [
               "192.0.2.20"
             ],
@@ -27603,7 +27583,6 @@
               "discover-wled",
               "discover-lifx",
               "discover-launchpad",
-              "discover-openrgb",
               "discover-sendspin",
               "discover-mqtt",
               "refresh-audio-devices",
@@ -27641,7 +27620,6 @@
                     "mapping": {
                       "launchpad": "#/components/schemas/FoundLaunchpad",
                       "lifx": "#/components/schemas/FoundLIFX",
-                      "openrgb": "#/components/schemas/FoundOpenRGB",
                       "wled": "#/components/schemas/FoundWLED"
                     },
                     "propertyName": "type"
@@ -27655,9 +27633,6 @@
                     },
                     {
                       "$ref": "#/components/schemas/FoundLaunchpad"
-                    },
-                    {
-                      "$ref": "#/components/schemas/FoundOpenRGB"
                     }
                   ]
                 },
@@ -29885,62 +29860,6 @@
           }
         },
         "title": "Oneshot",
-        "type": "object"
-      },
-      "OpenRGBConfigToAdd": {
-        "description": "All that adding a device of an OpenRGB server takes.",
-        "properties": {
-          "ip_address": {
-            "minLength": 1,
-            "title": "Ip Address",
-            "type": "string"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "openrgb_id": {
-            "title": "Openrgb Id",
-            "type": "integer"
-          },
-          "pixel_count": {
-            "title": "Pixel Count",
-            "type": "integer"
-          },
-          "port": {
-            "title": "Port",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "name",
-          "ip_address",
-          "port",
-          "openrgb_id",
-          "pixel_count"
-        ],
-        "title": "OpenRGBConfigToAdd",
-        "type": "object"
-      },
-      "OpenRGBServer": {
-        "additionalProperties": false,
-        "description": "Turn on the SDK server in OpenRGB first.",
-        "properties": {
-          "ip_address": {
-            "description": "The computer that OpenRGB runs on: its host name or IPv4 address. 127.0.0.1 is the one LedFx runs on.",
-            "maxLength": 253,
-            "minLength": 1,
-            "title": "Address",
-            "type": "string"
-          },
-          "port": {
-            "maximum": 65535,
-            "minimum": 1,
-            "title": "Port",
-            "type": "integer"
-          }
-        },
-        "title": "OpenRGBServer",
         "type": "object"
       },
       "Paired": {
@@ -33658,7 +33577,7 @@
         "type": "object"
       },
       "Removal": {
-        "description": "What goes and what changes when a device or a virtual is deleted.",
+        "description": "What goes and what changes when a device, a virtual, or a bridge or server with\nits devices is deleted.",
         "properties": {
           "changed_virtual_ids": {
             "description": "The virtuals that stay, whose effect has a setting that names a deleted one: it goes back to its default",
@@ -36648,7 +36567,7 @@
                 "type": "null"
               }
             ],
-            "description": "What kind of trouble it is. An integration always has one; null for a device"
+            "description": "What kind of trouble it is. An integration always has one. For a device it is hub or null"
           },
           "reason": {
             "description": "A sentence for people, in English. Show it as it is: the wording can change.",
@@ -36671,7 +36590,7 @@
         "type": "object"
       },
       "TroubleCode": {
-        "description": "What kind of trouble it is, for programs. A later LedFx can add a code:\ntreat one you don't know as other.\n\n- no_answer: nothing answers at the address\n- unknown_host: the name of the host leads to no address\n- wrong_login: the login is missing, or was not accepted\n- refused: it answered, and turned LedFx away for another reason\n- lost: it was connected, and the connection ended\n- not_this_service: something answers, but not what LedFx looks for\n- too_old: it answers, and needs a newer version\n- unsupported: it answers, but can't do what LedFx needs\n- in_use: something else is using it\n- settings: its settings in LedFx can't work, or name what isn't there\n- local: the fault is on the computer that LedFx runs on\n- other: anything else",
+        "description": "What kind of trouble it is, for programs. A later LedFx can add a code:\ntreat one you don't know as other.\n\n- no_answer: nothing answers at the address\n- unknown_host: the name of the host leads to no address\n- wrong_login: the login is missing, or was not accepted\n- refused: it answered, and turned LedFx away for another reason\n- lost: it was connected, and the connection ended\n- not_this_service: something answers, but not what LedFx looks for\n- too_old: it answers, and needs a newer version\n- unsupported: it answers, but can't do what LedFx needs\n- in_use: something else is using it\n- settings: its settings in LedFx can't work, or name what isn't there\n- local: the fault is on the computer that LedFx runs on\n- hub: the bridge or server that a device is behind can't be used, and says why\n- other: anything else",
         "enum": [
           "no_answer",
           "unknown_host",
@@ -36684,6 +36603,7 @@
           "in_use",
           "settings",
           "local",
+          "hub",
           "other"
         ],
         "title": "TroubleCode",
@@ -40834,7 +40754,7 @@
         ]
       },
       "post": {
-        "description": "The virtual's id is own_virtual_id. A WLED needs only its ip_address:\nLedFx reads the rest from it, and names it after itself unless config has a\nname. rgbw_led, sync_mode and icon_name are always the ones LedFx finds for\nthe WLED; change them once it is added. Its pixel_count can't be set. An add\ncan take some seconds, as LedFx asks the device about itself.\n\nAn address that another device uses is a 409 that names that device, and\nso is a name in use. A device that does not answer is a 503. A Hue bridge\nand a Nanoleaf without credentials are paired with LedFx first: until their\nbutton is pressed that is a 409 of the type needs-pairing, whose detail says\nwhat to do before trying again.",
+        "description": "The virtual's id is own_virtual_id. A WLED needs only its ip_address:\nLedFx reads the rest from it, and names it after itself unless config has a\nname. rgbw_led, sync_mode and icon_name are always the ones LedFx finds for\nthe WLED; change them once it is added. Its pixel_count can't be set. An add\ncan take some seconds, as LedFx asks the device about itself.\n\nAn address that another device uses is a 409 that names that device, and\nso is a name in use. A device that does not answer is a 503. A Nanoleaf\nwithout credentials is paired with LedFx first: until its button is pressed\nthat is a 409 of the type needs-pairing, whose detail says what to do before\ntrying again.\n\nA device behind a bridge or a server needs its hub_id, and has no address of\nits own: add in GET /hubs/{hub_id}/behind is the body to send. A Hue bridge\nhas to be paired with LedFx first, see POST /pairing.",
         "operationId": "create_device",
         "requestBody": {
           "content": {
@@ -42244,108 +42164,6 @@
           }
         },
         "summary": "Search the network for MQTT brokers and Home Assistant.",
-        "tags": [
-          "discovery"
-        ]
-      }
-    },
-    "/api/v2/discovery/openrgb": {
-      "post": {
-        "description": "Send {} for the server on LedFx's own machine, at OpenRGB's usual port 6742.\nSend its ip_address, its port or both for another one.\n\nAnswers at once with a job, which usually ends within a second, and after\nabout 20 seconds at most when the server is silent; read it with\nGET /jobs/{job_id}. Devices that LedFx can't drive are left out: those\nwithout LEDs, and those without a direct mode. It adds no device: to add\none, create a device with its type and config. device_id names the device\nthat LedFx already had for it when it was found, or is null. While a server\nis asked, another request for it gets the same job.",
-        "operationId": "discover_openrgb",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/OpenRGBServer"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "202": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Job"
-                }
-              }
-            },
-            "description": "Accepted"
-          },
-          "400": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Bad Request"
-          },
-          "403": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Forbidden"
-          },
-          "409": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Conflict"
-          },
-          "413": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Request Entity Too Large"
-          },
-          "415": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Unsupported Media Type"
-          },
-          "422": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Unprocessable Entity"
-          },
-          "500": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Internal Server Error"
-          }
-        },
-        "summary": "List the devices of an OpenRGB server.",
         "tags": [
           "discovery"
         ]
@@ -45195,7 +45013,7 @@
     },
     "/api/v2/hubs/{hub_id}": {
       "delete": {
-        "description": "While devices are behind it that is a 409 that names one, unless with_devices\nis true: they go first then, as DELETE /devices/{device_id} removes them.",
+        "description": "While devices are behind it that is a 409 that names one, unless with_devices\nis true: they go first then, as DELETE /devices/{device_id} removes them. See\nGET /hubs/{hub_id}/removal.",
         "operationId": "remove_hub",
         "parameters": [
           {
@@ -45675,6 +45493,79 @@
         "summary": "Pair with the bridge at a hub's address again.",
         "tags": [
           "pairing"
+        ]
+      }
+    },
+    "/api/v2/hubs/{hub_id}/removal": {
+      "get": {
+        "description": "As GET /devices/{device_id}/removal, for all devices behind it. It changes\nnothing. A hub without devices takes nothing with it.",
+        "operationId": "get_hub_removal",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "hub_id",
+            "required": true,
+            "schema": {
+              "pattern": "^hub_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Removal"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Get what removing a hub with its devices would take with it, and change.",
+        "tags": [
+          "hubs"
         ]
       }
     },

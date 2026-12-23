@@ -185,7 +185,9 @@ class DerivedChanges:
         return shown
 
     def _devices(self) -> _Values:
-        """The virtuals on each, and whether they are active."""
+        """The virtuals on each and whether they are active, its hub, and whether that
+        is in trouble."""
+        hubs = self._ledfx.hubs
         virtuals_on: dict[str, dict[str, bool]] = {
             id: {} for id in self._ledfx.devices.ids()
         }
@@ -193,7 +195,14 @@ class DerivedChanges:
             for device_id in {segment[0] for segment in virtual.segments}:
                 if device_id in virtuals_on:
                     virtuals_on[device_id][virtual.id] = virtual.active
-        return virtuals_on
+        return {
+            id: (
+                virtuals,
+                hub_id := hubs.id_for_device(id),
+                None if hub_id is None else hubs.trouble_for_devices(hub_id),
+            )
+            for id, virtuals in virtuals_on.items()
+        }
 
     def _hubs(self) -> _Values:
         """All that v2 shows of each."""

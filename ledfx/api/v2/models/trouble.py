@@ -14,8 +14,8 @@ class Trouble(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     code: TroubleCode | None = Field(
-        description="What kind of trouble it is. An integration always has one; "
-        "null for a device"
+        description="What kind of trouble it is. An integration always has one. For "
+        "a device it is hub or null"
     )
     reason: str = Field(
         description="A sentence for people, in English. Show it as it is: the "

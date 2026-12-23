@@ -17,7 +17,6 @@ from ledfx.configuration.models import DeviceEntry
 from ledfx.devices import Device, DeviceManager, MatrixShape, NetworkedDevice
 from ledfx.devices.addresses import LOOKUP_TIMEOUT_S
 from ledfx.devices.dummy import DummyDevice
-from ledfx.devices.hue import HueDevice
 from ledfx.errors import SafeMode
 from ledfx.ids import IdKind, is_id
 from ledfx.utils import WLED
@@ -166,6 +165,7 @@ class DeviceJson(TypedDict):
     id: str
     name: str
     type: str
+    hub_id: str | None
     config: NotRequired[dict[str, object]]
     online: NotRequired[bool]
     trouble: NotRequired[TroubleJson | None]
@@ -243,6 +243,7 @@ async def test_a_device(v2_client: Client) -> None:
         "virtual_ids": [DESK_LIGHT, SHELF],
         "active_virtual_ids": [DESK_LIGHT],
         "own_virtual_id": DESK_LIGHT,
+        "hub_id": None,
         "secrets_set": [],
     }
     assert config["name"] == "Desk"
@@ -326,6 +327,7 @@ async def test_a_device_that_did_not_load_shows_no_settings(v2_client: Client) -
         "name": "Old",
         "type": "gone",
         "available": False,
+        "hub_id": None,
         "reason": "This LedFx doesn't have its type",
     }
 
@@ -335,7 +337,7 @@ async def test_a_device_without_its_bridge_says_so(v2_client: Client) -> None:
     lost = {"id": LOST, "type": "hue", "hub_id": "hub_gane000000", "config": {"x": 1}}
     core.config.devices.append(DeviceEntry.model_validate(lost))
     device = await get(v2_client, LOST)
-    assert device["available"] is False
+    assert (device["available"], device["hub_id"]) == (False, "hub_gane000000")
     assert (
         device["reason"] == "LedFx no longer has the bridge or server that it is behind"
     )
@@ -353,7 +355,8 @@ async def test_a_device_with_settings_of_no_use_says_so(v2_client: Client) -> No
 
 @pytest.mark.parametrize(
     ("device_id", "names"),
-    [(BRIDGE, ["clientkey", "username"]), (PANELS, ["auth_token"]), (DESK, [])],
+    # The login of a bridge is its hub's.
+    [(BRIDGE, []), (PANELS, ["auth_token"]), (DESK, [])],
 )
 async def test_answers_name_the_secrets_and_never_show_them(
     v2_client: Client, device_id: str, names: list[str]
@@ -378,13 +381,9 @@ async def test_no_answer_holds_a_secret(v2_client: Client) -> None:
         assert SECRET not in await answer.text()
 
 
-@pytest.mark.parametrize(
-    ("device_id", "name"),
-    [(BRIDGE, "username"), (BRIDGE, "clientkey"), (PANELS, "auth_token")],
-)
-async def test_a_secret_is_kept_until_it_is_sent(
-    v2_client: Client, device_id: str, name: str
-) -> None:
+async def test_a_secret_is_kept_until_it_is_sent(v2_client: Client) -> None:
+    device_id, name = PANELS, "auth_token"
+
     def stored() -> object:
         core = core_of(v2_client)
         settings = all_settings(core.config_store.device_entry(device_id), core.config)
@@ -411,10 +410,10 @@ async def test_a_secret_is_kept_until_it_is_sent(
 async def test_a_device_with_a_new_address_keeps_its_secrets(v2_client: Client) -> None:
     """The router gave it one: it must not need pairing again."""
     resp = await v2_client.patch(
-        f"{D}/{BRIDGE}", json={"config": {"ip_address": "127.0.0.9"}}
+        f"{D}/{PANELS}", json={"config": {"ip_address": "127.0.0.9"}}
     )
     assert resp.status == 200, await resp.text()
-    assert (await resp.json())["secrets_set"] == ["clientkey", "username"]
+    assert (await resp.json())["secrets_set"] == ["auth_token"]
 
 
 async def test_what_ledfx_found_out_itself_is_not_a_setting(
@@ -757,24 +756,6 @@ async def test_an_odd_reply_of_a_wled_is_a_503(
         )
     problem = await expect_problem(resp, 503, "unavailable")
     assert problem["detail"] == ODD_REPLY.format(error)
-
-
-async def test_a_hue_bridge_waits_for_its_link_button(v2_client: Client) -> None:
-    refusal = [{"error": {"type": 101, "description": "link button not pressed"}}]
-    with patch.object(HueDevice, "_https_request", return_value=(refusal, {})):
-        resp = await v2_client.post(
-            D,
-            json={
-                "type": "hue",
-                "config": {
-                    "name": "Hall",
-                    "ip_address": "127.0.0.9",
-                    "group_name": "Hall",
-                },
-            },
-        )
-    problem = await expect_problem(resp, 409, "needs-pairing")
-    assert "link button" in problem["detail"]
 
 
 # Changing

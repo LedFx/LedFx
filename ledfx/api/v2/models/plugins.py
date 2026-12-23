@@ -73,6 +73,7 @@ from ledfx.configuration.fields import (
     RequiredWhen,
     secret_fields,
 )
+from ledfx.configuration.models import HUB_SETTINGS
 from ledfx.configuration.plugin import PluginConfig
 from ledfx.devices.addresses import empty_text_as_no_host
 from ledfx.errors import Invalid
@@ -255,6 +256,12 @@ def strict_variant(
     return _model(name, fields)
 
 
+def settings_of_hub(kind: PluginKind, type_id: str) -> frozenset[str]:
+    """The settings that a device's bridge or server has for it. v2 shows them there,
+    and has none of them in the device's config."""
+    return HUB_SETTINGS.get(type_id, frozenset()) if kind == "device" else frozenset()
+
+
 @cache
 def plugin_variant(
     kind: PluginKind, type_id: str, model: type[PluginConfig]
@@ -262,12 +269,13 @@ def plugin_variant(
     """The v2 variant of a plugin's config model, for requests:
     EffectConfig_<type_id>, DeviceConfig_<type_id> or
     IntegrationConfig_<type_id>. It takes a secret, and nothing else that LedFx
-    finds out itself."""
+    finds out itself or that a hub has."""
     return strict_variant(
         model,
         f"{_PREFIX[kind]}Config_{type_id}",
         limits=_LIMITS[kind],
-        leave_out=_hidden_fields(model) - secret_fields(model),
+        leave_out=(_hidden_fields(model) - secret_fields(model))
+        | settings_of_hub(kind, type_id),
     )
 
 
@@ -283,7 +291,9 @@ def _plugin_view(
     return strict_variant(
         model,
         f"{_PREFIX[kind]}ConfigView_{type_id}",
-        leave_out=_hidden_fields(model) | secret_fields(model),
+        leave_out=_hidden_fields(model)
+        | secret_fields(model)
+        | settings_of_hub(kind, type_id),
         limit_text=False,
     )
 
@@ -346,10 +356,16 @@ def _views(kind: PluginKind) -> Mapping[str, type[BaseModel]]:
     }
 
 
-def secrets_set(config: PluginConfig) -> list[str]:
+def secrets_of(kind: PluginKind, type_id: str, model: type[PluginConfig]) -> list[str]:
+    """The names of a plugin's secrets, without those that a hub has."""
+    return sorted(secret_fields(model) - settings_of_hub(kind, type_id))
+
+
+def secrets_set(kind: PluginKind, type_id: str, config: PluginConfig) -> list[str]:
     """The names of config's secrets that have a value. Answers have these in
     place of the values."""
-    return sorted(name for name in secret_fields(type(config)) if getattr(config, name))
+    names = secrets_of(kind, type_id, type(config))
+    return [name for name in names if getattr(config, name)]
 
 
 def registered_variant(
@@ -668,6 +684,21 @@ def checked_change(
         if name in variant.model_fields
     }
     return checked_config(variant, {**declared, **sent}, sent)
+
+
+def refuse_settings_of_hub(type_id: str, sent: Mapping[str, object]) -> None:
+    """A device type that v2 once gave an address and a login of its own: a 422 at
+    each of them that says where they are now."""
+    errors = [
+        ProblemDetailError(
+            loc=["body", "config", name],
+            msg="The bridge or server has this for the device: hub_id names it",
+            type="setting_of_hub",
+        )
+        for name in sorted(settings_of_hub("device", type_id) & sent.keys())
+    ]
+    if errors:
+        raise validation_problem(errors)
 
 
 def check_secrets_came_along(

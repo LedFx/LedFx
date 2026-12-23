@@ -88,6 +88,7 @@ Hubs, the bridges and servers that devices are behind:
 | `PATCH /hubs/{hub_id}` | Change its name, address or port, for all of its devices |
 | `POST /pairing` | Pair with a Hue bridge (`{"type": "hue", "address": "192.0.2.4"}`) or a Nanoleaf; answers 202 with a job |
 | `POST /hubs/{hub_id}/pairing` | Pair with the bridge at a hub's address again; the same kind of job |
+| `GET /hubs/{hub_id}/removal` | What deleting it with its devices would take with it, as for a device; it changes nothing |
 | `DELETE /hubs/{hub_id}` | Remove it, and its login. With `with_devices=true` its devices go too; without, a hub with devices is a 409 |
 
 - LedFx asks each hub once a minute whether it is there. `online` false with
@@ -103,6 +104,13 @@ Hubs, the bridges and servers that devices are behind:
   what to do (`what_to_do`), for a minute at most. Then its `result` has the
   `hub_id` of the bridge, or the `device_id` of the Nanoleaf, which the job adds.
   One that LedFx had keeps its id, and all of its devices get the new login.
+- To add a device behind a hub, send the `add` of its entry in
+  `GET /hubs/{hub_id}/behind` to `POST /devices`. It has the `hub_id`, which each
+  device then shows; a device that LedFx reaches by itself has null there.
+  `add` is null for an entertainment area whose name another one has already;
+  `cannot_add` says what to do, in words to show.
+- While LedFx can't use a hub, its devices are offline, and their `trouble` has the
+  code `hub`. The hub's own `trouble` says why, once for all of them.
 - A hub stays when its last device is deleted here. In v1, which shows no hubs, it
   goes with that device.
 - Tried with [diyHue](https://github.com/diyhue/diyHue), not yet with a real Hue
@@ -298,7 +306,6 @@ Discovery and jobs:
 | `POST /discovery/wled` | Start a search for WLEDs; answers 202 with a job |
 | `POST /discovery/lifx` | The same for LIFX devices |
 | `POST /discovery/launchpad` | The same for a Launchpad attached to LedFx's machine |
-| `POST /discovery/openrgb` | The same for the devices of an OpenRGB server, whose `ip_address` and `port` you can give |
 | `POST /discovery/sendspin` | Start a search for Sendspin servers |
 | `POST /discovery/mqtt` | Start a search for MQTT brokers and Home Assistant |
 | `POST /audio/devices/refresh` | Look for the sound inputs of LedFx's machine again, for one that LedFx didn't notice by itself. Its job has no result: read `GET /audio/devices` when it has ended |
@@ -474,9 +481,7 @@ Settings schemas, for making forms:
   type of an extension that doesn't say.
 - A device type's `discoverable` is true when a search built into LedFx finds such
   devices, with `POST /discovery/{type}`. An extension can bring a search of its
-  own, which doesn't count here. `search_schema` is what that search takes, for
-  a form: for OpenRGB, which server to ask. It is null for the searches that need
-  nothing.
+  own, which doesn't count here.
 - A device type's `found_by_itself` is true when LedFx looks for such devices by
   itself, or for the hub they are behind: `GET /found` lists them.
   `has_to_be_on` says what people have to turn on first, in words to show them.
@@ -489,7 +494,8 @@ Settings schemas, for making forms:
   starts to show the text or the cover, whose presets `preset_id` takes.
   `uses_rows` says that it is made for a matrix, as for an effect.
 - A `hub` is a type of bridge or server that devices are behind, and a device type
-  has its type in `hub_type`. `word` is what to call one in a sentence, and
+  has its type in `hub_type`. Such a device has no address, port or login among its
+  settings: they are the hub's. `word` is what to call one in a sentence, and
   `nothing_behind` what to say when it has no devices to offer. `can_add` is false
   for a Hue bridge, which LedFx has to be paired with (`POST /pairing`). `changeable` names what
   `PATCH` takes.
@@ -520,14 +526,13 @@ Behaviour worth knowing:
   on, LedFx looks for WLEDs once at its start, asks each one, and adds it, also with
   `find_devices` off, but not with `--offline`. To search now, use
   `POST /discovery/{type}`: what that finds comes into the list too, also with
-  the setting off. Some are only in the job's
-  `result`: MQTT brokers, Sendspin servers, and the devices of an OpenRGB server that
-  isn't asked at `127.0.0.1`.
+  the setting off. MQTT brokers and Sendspin servers are only in the job's `result`.
 - An entry's `next_step` says what a client does with it. `add`: create a device
   with its `type`, and `add` as the `config`. `pair`: a hub whose button has to
   be pressed, a Hue bridge: send its `type`, and the address and port in `add`, to
   `POST /pairing`. `choose`: a hub
-  that needs nothing, an OpenRGB server; let the user pick from its devices.
+  that needs nothing, an OpenRGB server: send the same to `POST /hubs`, and let the
+  user pick from its devices (`GET /hubs/{hub_id}/behind`).
   `change_address`: LedFx has this light, but at an address where it doesn't answer.
   Offer to give the device in `device_id` the entry's `address` as its `ip_address`.
 - `GET /found` leaves out all else that LedFx has already. It knows a WLED by its MAC
@@ -578,12 +583,10 @@ Behaviour worth knowing:
   is often one on the same address, at port 1883. Offer both, and let the user
   type an address too. A broker found at port 8883 usually needs `tls: true`, and
   as its `ip_address` the name in its certificate.
-- Listing the devices of an OpenRGB server asks one server: send `{}` for the one
-  on LedFx's own machine, at port 6742, or `{"ip_address": "…", "port": 6742}`
-  with one or both for another. Several servers can be asked at once; a `POST`
-  for one that is being asked returns the same job. Devices that
-  LedFx can't drive are left out: those without LEDs, and those without a direct
-  mode.
+- OpenRGB doesn't announce itself, so no search finds a server: add it with
+  `POST /hubs`, at `127.0.0.1` for the one on LedFx's own machine. The list behind it
+  leaves out the devices that LedFx can't drive: those without LEDs, and those without
+  a direct mode.
 - A search for Sendspin servers listens for 3 seconds, and takes 6 at most. It
   adds no server: send the `name` and `server_url` of one it found to
   `POST /sendspin-servers`. `server_id` is the server LedFx already had with
@@ -623,8 +626,8 @@ Behaviour worth knowing:
   it back unchanged, also when its `device_id` is an id from an older version.
   `frequency_min` must be below `frequency_max`, and `rotate` needs more than
   one row. Anything else is a 422 at the offending field and nothing changes.
-- No answer has the value of a secret setting (a Nanoleaf's `auth_token`, a Hue
-  bridge's `username` and `clientkey`, an MQTT `password`). `secrets_set` on a
+- No answer has the value of a secret setting (a Nanoleaf's `auth_token`, an MQTT
+  `password`), or the login of a Hue bridge. `secrets_set` on a
   device or an integration names those that have a value. A `PATCH` without the
   setting keeps its value; `null` or `""` clears it.
 - An integration's stored secret goes only to the address it was entered for. A
@@ -712,8 +715,9 @@ Behaviour worth knowing:
   tries while something uses the device, so `true` on an unused one means that
   nothing is known to be wrong. `POST …/ping` asks the device itself.
 - An offline device has a `trouble`: a `reason` in one sentence for people, and
-  `since`, the time it stopped working. Its `code` is null for now: devices
-  don't name the kind of trouble yet. While LedFx keeps failing, `since` stays
+  `since`, the time it stopped working. Its `code` is `hub` when the
+  bridge or server that it is behind can't be used, or null: devices don't name
+  other kinds of trouble yet. While LedFx keeps failing, `since` stays
   and `reason` is the latest one. A failure with new settings starts a new
   `since`. The trouble can be old: a device keeps it while nothing uses it, until
   LedFx reaches the device again or restarts.
@@ -726,10 +730,11 @@ Behaviour worth knowing:
   of the device's own virtual are the user's setting, and LedFx doesn't change
   them when a WLED reports a matrix.
 - Adding a device whose address or name another one has is a 409 that names the
-  other device. One that does not answer is a 503. A Hue bridge or a Nanoleaf
-  added without credentials is paired first: until its button is pressed, that
-  is a 409 (`urn:ledfx:problem:needs-pairing`) whose `detail` says what to do.
-  Then send the same request again.
+  other device. One that does not answer is a 503. A Nanoleaf added without
+  credentials is paired first: until its button is pressed, that is a 409
+  (`urn:ledfx:problem:needs-pairing`) whose `detail` says what to do. Then send the
+  same request again. Behind a Hue bridge that doesn't accept LedFx it is the same
+  409: pair with the bridge first.
 - An effect setting that names a virtual (blender's `mask`, `foreground` and
   `background`, radial's `source_virtual`) takes the id of a virtual there is,
   or `""` for none. Any other id is a 422 at `body.config.<setting>`. Settings a
@@ -1149,8 +1154,8 @@ than one call. The options of a call can differ.
 | `POST /api/find_devices` | `POST /discovery/wled`, `POST /devices` |
 | `GET /api/find_lifx` | `POST /discovery/lifx`, `POST /devices` |
 | `POST /api/find_lifx` | `POST /devices` |
-| `GET /api/find_openrgb` | `POST /discovery/openrgb` |
-| `POST /api/find_openrgb` | `POST /discovery/openrgb` |
+| `GET /api/find_openrgb` | `POST /hubs`, `GET /hubs/{hub_id}/behind` |
+| `POST /api/find_openrgb` | `POST /hubs`, `GET /hubs/{hub_id}/behind` |
 | `GET /api/find_launchpad` | `POST /discovery/launchpad` |
 | `GET /api/sendspin/discover` | `POST /discovery/sendspin` |
 | `POST /api/get_nanoleaf_token` | `POST /devices` |

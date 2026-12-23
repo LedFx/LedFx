@@ -35,7 +35,8 @@ class IntegrationEntries(BaseModel):
 
 
 class Removal(BaseModel):
-    """What goes and what changes when a device or a virtual is deleted."""
+    """What goes and what changes when a device, a virtual, or a bridge or server with
+    its devices is deleted."""
 
     model_config = _CLOSED
 

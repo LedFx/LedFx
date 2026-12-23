@@ -393,10 +393,14 @@ export interface paths {
          *     can take some seconds, as LedFx asks the device about itself.
          *
          *     An address that another device uses is a 409 that names that device, and
-         *     so is a name in use. A device that does not answer is a 503. A Hue bridge
-         *     and a Nanoleaf without credentials are paired with LedFx first: until their
-         *     button is pressed that is a 409 of the type needs-pairing, whose detail says
-         *     what to do before trying again.
+         *     so is a name in use. A device that does not answer is a 503. A Nanoleaf
+         *     without credentials is paired with LedFx first: until its button is pressed
+         *     that is a 409 of the type needs-pairing, whose detail says what to do before
+         *     trying again.
+         *
+         *     A device behind a bridge or a server needs its hub_id, and has no address of
+         *     its own: add in GET /hubs/{hub_id}/behind is the body to send. A Hue bridge
+         *     has to be paired with LedFx first, see POST /pairing.
          */
         post: operations["create_device"];
         delete?: never;
@@ -602,35 +606,6 @@ export interface paths {
          *     there is none. While a search runs, another request gets the same job.
          */
         post: operations["discover_mqtt"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v2/discovery/openrgb": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * List the devices of an OpenRGB server.
-         * @description Send {} for the server on LedFx's own machine, at OpenRGB's usual port 6742.
-         *     Send its ip_address, its port or both for another one.
-         *
-         *     Answers at once with a job, which usually ends within a second, and after
-         *     about 20 seconds at most when the server is silent; read it with
-         *     GET /jobs/{job_id}. Devices that LedFx can't drive are left out: those
-         *     without LEDs, and those without a direct mode. It adds no device: to add
-         *     one, create a device with its type and config. device_id names the device
-         *     that LedFx already had for it when it was found, or is null. While a server
-         *     is asked, another request for it gets the same job.
-         */
-        post: operations["discover_openrgb"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1153,7 +1128,8 @@ export interface paths {
         /**
          * Remove a bridge or a server, and its login.
          * @description While devices are behind it that is a 409 that names one, unless with_devices
-         *     is true: they go first then, as DELETE /devices/{device_id} removes them.
+         *     is true: they go first then, as DELETE /devices/{device_id} removes them. See
+         *     GET /hubs/{hub_id}/removal.
          */
         delete: operations["remove_hub"];
         options?: never;
@@ -1208,6 +1184,27 @@ export interface paths {
          *     as for POST /pairing. An OpenRGB server needs no pairing: that is a 409.
          */
         post: operations["pair_hub_again"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/hubs/{hub_id}/removal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get what removing a hub with its devices would take with it, and change.
+         * @description As GET /devices/{device_id}/removal, for all devices behind it. It changes
+         *     nothing. A hub without devices takes nothing with it.
+         */
+        get: operations["get_hub_removal"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3523,6 +3520,13 @@ export interface components {
          * @description An entertainment area of a Hue bridge, or a device of an OpenRGB server.
          */
         BehindHub: {
+            /** @description What to send to POST /devices to have a device for it. Null while it can't be added */
+            add: components["schemas"]["DeviceToAdd"] | null;
+            /**
+             * Cannot Add
+             * @description Why it can't be added, for people to read. Null when it can
+             */
+            cannot_add: string | null;
             /**
              * Device Id
              * @description The device that LedFx has for it, or null
@@ -4367,13 +4371,18 @@ export interface components {
              * @description The columns of that grid. Null exactly when rows is.
              */
             columns: number | null;
+            /**
+             * Hub Id
+             * @description The bridge or server that it is behind, which has its address. Null for one that LedFx reaches by itself
+             */
+            hub_id: string | null;
             /** Id */
             id: string;
             /** Name */
             name: string;
             /**
              * Online
-             * @description False when LedFx last failed to reach the device. LedFx only tries while something uses the device, so on an unused one true means that nothing is known to be wrong.
+             * @description False when LedFx last failed to reach the device, or the bridge or server that it is behind. LedFx only tries while something uses the device, so on an unused one true means that nothing is known to be wrong.
              */
             online: boolean;
             /**
@@ -4396,7 +4405,7 @@ export interface components {
              * @description The names of the secret settings that have a value. config never has a secret: to change one, send it; to clear it, send null.
              */
             secrets_set: string[];
-            /** @description Why the device is offline, and since when. Null exactly when online is true. It may be old: a device keeps its last trouble while nothing uses it, and since shows how old it is. */
+            /** @description Why the device is offline, and since when. Null exactly when online is true. With the code hub, trouble in GET /hubs/{hub_id} says why. It may be old: a device keeps its last trouble while nothing uses it, and since shows how old it is. */
             trouble: components["schemas"]["Trouble"] | null;
             /**
              * Virtual Ids
@@ -5049,11 +5058,6 @@ export interface components {
              */
             icon_name?: string;
             /**
-             * Ip Address
-             * @description Hostname or IP address of the Hue bridge
-             */
-            ip_address: string;
-            /**
              * Name
              * @description What you want to call it.
              */
@@ -5540,11 +5544,6 @@ export interface components {
              */
             icon_name?: string;
             /**
-             * Ip Address
-             * @description Hostname or IP address of the device
-             */
-            ip_address: string;
-            /**
              * Name
              * @description What you want to call it.
              */
@@ -5561,12 +5560,6 @@ export interface components {
              * @default 1
              */
             pixel_count?: number;
-            /**
-             * Port
-             * @description Port for the UDP device
-             * @default 6742
-             */
-            port?: number;
             /**
              * Frames per second
              * @description How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.
@@ -6881,8 +6874,6 @@ export interface components {
              * @description By how many LEDs the picture moves along the device. Below 0 it moves the other way.
              */
             center_offset?: number;
-            /** Clientkey */
-            clientkey?: string | null;
             /**
              * Group Name
              * @description Entertainment zone group name
@@ -6893,11 +6884,6 @@ export interface components {
              * @description https://material-ui.com/components/material-icons/
              */
             icon_name?: string;
-            /**
-             * Ip Address
-             * @description Hostname or IP address of the Hue bridge
-             */
-            ip_address?: string;
             /**
              * Name
              * @description What you want to call it.
@@ -6965,8 +6951,6 @@ export interface components {
              * @description port
              */
             udp_port?: number;
-            /** Username */
-            username?: string | null;
         };
         /** DeviceConfig_launchpad_Partial */
         DeviceConfig_launchpad_Partial: {
@@ -7363,11 +7347,6 @@ export interface components {
              */
             icon_name?: string;
             /**
-             * Ip Address
-             * @description Hostname or IP address of the device
-             */
-            ip_address?: string;
-            /**
              * Name
              * @description What you want to call it.
              */
@@ -7382,11 +7361,6 @@ export interface components {
              * @description LedFx asks OpenRGB for it when you add the device. If it changes in OpenRGB later, change it here, too.
              */
             pixel_count?: number;
-            /**
-             * Port
-             * @description Port for the UDP device
-             */
-            port?: number;
             /**
              * Frames per second
              * @description How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.
@@ -8078,6 +8052,11 @@ export interface components {
         DeviceCreate: {
             /** Config */
             config: components["schemas"]["DeviceConfig_adalight_Partial"] | components["schemas"]["DeviceConfig_artnet_Partial"] | components["schemas"]["DeviceConfig_ddp_Partial"] | components["schemas"]["DeviceConfig_dummy_Partial"] | components["schemas"]["DeviceConfig_e131_Partial"] | components["schemas"]["DeviceConfig_govee_Partial"] | components["schemas"]["DeviceConfig_hue_Partial"] | components["schemas"]["DeviceConfig_launchpad_Partial"] | components["schemas"]["DeviceConfig_lifx_Partial"] | components["schemas"]["DeviceConfig_nanoleaf_Partial"] | components["schemas"]["DeviceConfig_open_pixel_control_Partial"] | components["schemas"]["DeviceConfig_openrgb_Partial"] | components["schemas"]["DeviceConfig_osc_Partial"] | components["schemas"]["DeviceConfig_rpi_ws281x_Partial"] | components["schemas"]["DeviceConfig_spi_ws281x_Partial"] | components["schemas"]["DeviceConfig_twinkly_squares_Partial"] | components["schemas"]["DeviceConfig_udp_Partial"] | components["schemas"]["DeviceConfig_wled_Partial"] | components["schemas"]["DeviceConfig_zengee_Partial"];
+            /**
+             * Hub Id
+             * @description The bridge or server that the device is behind, for a type with a hub_type in its schema. Null for any other
+             */
+            hub_id?: string | null;
             /** Type */
             type: string;
         };
@@ -8094,6 +8073,11 @@ export interface components {
              * @constant
              */
             available: false;
+            /**
+             * Hub Id
+             * @description The bridge or server that it is behind, which can be gone, or null
+             */
+            hub_id: string | null;
             /** Id */
             id: string;
             /** Name */
@@ -8177,7 +8161,7 @@ export interface components {
             hidden: string[];
             /**
              * Hub Type
-             * @description The type of the bridge or server that these devices are behind. Null for a device that LedFx reaches by itself.
+             * @description The type of the bridge or server that these devices are behind, which POST /devices then needs as hub_id. GET /hubs/{hub_id}/behind lists what can be added. Null for a device that LedFx reaches by itself.
              */
             hub_type: ("hue" | "openrgb") | null;
             /**
@@ -8189,8 +8173,6 @@ export interface components {
             name: string;
             /** @description The settings, as JSON Schema (draft 2020-12). */
             schema: components["schemas"]["ObjectSchema"];
-            /** @description What POST /discovery/{type} takes, as JSON Schema (draft 2020-12): for OpenRGB, which server to ask. Null when it takes no body, or when discoverable is false. */
-            search_schema: components["schemas"]["ObjectSchema"] | null;
             /**
              * Secret
              * @description Settings that hold a password or token. Answers leave them out, and name in secrets_set those that have a value. One that the schema doesn't have is one LedFx gets from the device.
@@ -8203,6 +8185,26 @@ export interface components {
             summary: string | null;
             /** Type */
             type: string;
+        };
+        /**
+         * DeviceToAdd
+         * @description The body for POST /devices.
+         */
+        DeviceToAdd: {
+            /**
+             * Config
+             * @description With a name that no device has
+             */
+            config: {
+                [key: string]: string | number;
+            };
+            /** Hub Id */
+            hub_id: string;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "hue" | "openrgb";
         };
         /**
          * DeviceUpdate
@@ -17320,25 +17322,6 @@ export interface components {
             type: "launchpad";
         };
         /**
-         * FoundOpenRGB
-         * @description A device of an OpenRGB server. To add it, create a device with this
-         *     type and config.
-         */
-        FoundOpenRGB: {
-            /** Address */
-            address: string;
-            config: components["schemas"]["OpenRGBConfigToAdd"];
-            /** Device Id */
-            device_id: string | null;
-            /** Name */
-            name: string;
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            type: "openrgb";
-        };
-        /**
          * FoundSendspinServer
          * @description A Sendspin server on the network. To add it, create a Sendspin server
          *     with this name and server_url.
@@ -17507,7 +17490,7 @@ export interface components {
         HubCreate: {
             /**
              * Address
-             * @description Its IPv4 address or host name, without a port
+             * @description The computer that OpenRGB runs on: its host name or IPv4 address. 127.0.0.1 is the one LedFx runs on
              * @example 192.0.2.20
              */
             address: string;
@@ -18323,12 +18306,12 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "discover-wled" | "discover-lifx" | "discover-launchpad" | "discover-openrgb" | "discover-sendspin" | "discover-mqtt" | "refresh-audio-devices" | "pair";
+            kind: "discover-wled" | "discover-lifx" | "discover-launchpad" | "discover-sendspin" | "discover-mqtt" | "refresh-audio-devices" | "pair";
             problem: components["schemas"]["Problem"] | null;
             /** @default null */
             progress?: components["schemas"]["WaitingFor"] | null;
             /** Result */
-            result: (components["schemas"]["FoundWLED"] | components["schemas"]["FoundLIFX"] | components["schemas"]["FoundLaunchpad"] | components["schemas"]["FoundOpenRGB"])[] | components["schemas"]["FoundSendspinServer"][] | (components["schemas"]["FoundBroker"] | components["schemas"]["FoundHomeAssistant"])[] | components["schemas"]["Paired"] | null;
+            result: (components["schemas"]["FoundWLED"] | components["schemas"]["FoundLIFX"] | components["schemas"]["FoundLaunchpad"])[] | components["schemas"]["FoundSendspinServer"][] | (components["schemas"]["FoundBroker"] | components["schemas"]["FoundHomeAssistant"])[] | components["schemas"]["Paired"] | null;
             /**
              * Status
              * @enum {string}
@@ -19363,35 +19346,6 @@ export interface components {
             ramp_ms?: number;
         };
         /**
-         * OpenRGBConfigToAdd
-         * @description All that adding a device of an OpenRGB server takes.
-         */
-        OpenRGBConfigToAdd: {
-            /** Ip Address */
-            ip_address: string;
-            /** Name */
-            name: string;
-            /** Openrgb Id */
-            openrgb_id: number;
-            /** Pixel Count */
-            pixel_count: number;
-            /** Port */
-            port: number;
-        };
-        /**
-         * OpenRGBServer
-         * @description Turn on the SDK server in OpenRGB first.
-         */
-        OpenRGBServer: {
-            /**
-             * Address
-             * @description The computer that OpenRGB runs on: its host name or IPv4 address. 127.0.0.1 is the one LedFx runs on.
-             */
-            ip_address?: string;
-            /** Port */
-            port?: number;
-        };
-        /**
          * Paired
          * @description What LedFx paired with: a hub, or a device that has no hub.
          */
@@ -19846,7 +19800,8 @@ export interface components {
         };
         /**
          * Removal
-         * @description What goes and what changes when a device or a virtual is deleted.
+         * @description What goes and what changes when a device, a virtual, or a bridge or server with
+         *     its devices is deleted.
          */
         Removal: {
             /**
@@ -20970,7 +20925,7 @@ export interface components {
          * @description Why something that LedFx connects to does not work, and since when.
          */
         Trouble: {
-            /** @description What kind of trouble it is. An integration always has one; null for a device */
+            /** @description What kind of trouble it is. An integration always has one. For a device it is hub or null */
             code: components["schemas"]["TroubleCode"] | null;
             /**
              * Reason
@@ -21000,10 +20955,11 @@ export interface components {
          *     - in_use: something else is using it
          *     - settings: its settings in LedFx can't work, or name what isn't there
          *     - local: the fault is on the computer that LedFx runs on
+         *     - hub: the bridge or server that a device is behind can't be used, and says why
          *     - other: anything else
          * @enum {string}
          */
-        TroubleCode: "no_answer" | "unknown_host" | "wrong_login" | "refused" | "lost" | "not_this_service" | "too_old" | "unsupported" | "in_use" | "settings" | "local" | "other";
+        TroubleCode: "no_answer" | "unknown_host" | "wrong_login" | "refused" | "lost" | "not_this_service" | "too_old" | "unsupported" | "in_use" | "settings" | "local" | "hub" | "other";
         /**
          * UnavailableEffectDefinition
          * @description A saved effect that no light can run: a newer LedFx made it, say.
@@ -24007,93 +23963,6 @@ export interface operations {
             };
         };
     };
-    discover_openrgb: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["OpenRGBServer"];
-            };
-        };
-        responses: {
-            /** @description Accepted */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Job"];
-                };
-            };
-            /** @description Bad Request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Request Entity Too Large */
-            413: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Unsupported Media Type */
-            415: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Unprocessable Entity */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Internal Server Error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
     discover_sendspin_servers: {
         parameters: {
             query?: never;
@@ -26778,6 +26647,64 @@ export interface operations {
             };
             /** @description Unsupported Media Type */
             415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_hub_removal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                hub_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Removal"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

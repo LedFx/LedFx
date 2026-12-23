@@ -12187,7 +12187,6 @@
     "hidden": [],
     "secret": [],
     "discoverable": false,
-    "search_schema": null,
     "found_by_itself": false,
     "has_to_be_on": null,
     "ask_when_adding": [],
@@ -12381,7 +12380,6 @@
     "hidden": [],
     "secret": [],
     "discoverable": false,
-    "search_schema": null,
     "found_by_itself": false,
     "has_to_be_on": null,
     "ask_when_adding": [],
@@ -12511,7 +12509,6 @@
     "hidden": [],
     "secret": [],
     "discoverable": false,
-    "search_schema": null,
     "found_by_itself": false,
     "has_to_be_on": null,
     "ask_when_adding": [],
@@ -12618,7 +12615,6 @@
     "hidden": [],
     "secret": [],
     "discoverable": false,
-    "search_schema": null,
     "found_by_itself": false,
     "has_to_be_on": null,
     "ask_when_adding": [],
@@ -12799,7 +12795,6 @@
     "hidden": [],
     "secret": [],
     "discoverable": false,
-    "search_schema": null,
     "found_by_itself": false,
     "has_to_be_on": null,
     "ask_when_adding": [],
@@ -12926,7 +12921,6 @@
     "hidden": [],
     "secret": [],
     "discoverable": false,
-    "search_schema": null,
     "found_by_itself": false,
     "has_to_be_on": null,
     "ask_when_adding": [],
@@ -13009,12 +13003,6 @@
             125
           ]
         },
-        "ip_address": {
-          "title": "Ip Address",
-          "description": "Hostname or IP address of the Hue bridge",
-          "type": "string",
-          "minLength": 1
-        },
         "group_name": {
           "title": "Group Name",
           "description": "Entertainment zone group name",
@@ -13043,7 +13031,6 @@
       },
       "required": [
         "name",
-        "ip_address",
         "group_name"
       ],
       "additionalProperties": true
@@ -13057,12 +13044,8 @@
       "refresh_rate"
     ],
     "hidden": [],
-    "secret": [
-      "clientkey",
-      "username"
-    ],
+    "secret": [],
     "discoverable": false,
-    "search_schema": null,
     "found_by_itself": true,
     "has_to_be_on": null,
     "ask_when_adding": [],
@@ -13194,7 +13177,6 @@
     "hidden": [],
     "secret": [],
     "discoverable": true,
-    "search_schema": null,
     "found_by_itself": true,
     "has_to_be_on": null,
     "ask_when_adding": [
@@ -13380,7 +13362,6 @@
     "hidden": [],
     "secret": [],
     "discoverable": true,
-    "search_schema": null,
     "found_by_itself": true,
     "has_to_be_on": null,
     "ask_when_adding": [],
@@ -13525,7 +13506,6 @@
       "auth_token"
     ],
     "discoverable": false,
-    "search_schema": null,
     "found_by_itself": false,
     "has_to_be_on": null,
     "ask_when_adding": [],
@@ -13647,7 +13627,6 @@
     "hidden": [],
     "secret": [],
     "discoverable": false,
-    "search_schema": null,
     "found_by_itself": false,
     "has_to_be_on": null,
     "ask_when_adding": [],
@@ -13725,12 +13704,6 @@
             125
           ]
         },
-        "ip_address": {
-          "title": "Ip Address",
-          "description": "Hostname or IP address of the device",
-          "type": "string",
-          "minLength": 1
-        },
         "name": {
           "title": "Name",
           "description": "What you want to call it.",
@@ -13750,14 +13723,6 @@
           "default": 1,
           "minimum": 1
         },
-        "port": {
-          "title": "Port",
-          "description": "Port for the UDP device",
-          "type": "integer",
-          "default": 6742,
-          "minimum": 1,
-          "maximum": 65535
-        },
         "create_segments": {
           "title": "Also make a light for each zone",
           "description": "Only when you add the device, and if it has more than one zone.",
@@ -13766,7 +13731,6 @@
         }
       },
       "required": [
-        "ip_address",
         "name"
       ],
       "additionalProperties": true
@@ -13781,31 +13745,7 @@
     ],
     "hidden": [],
     "secret": [],
-    "discoverable": true,
-    "search_schema": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "title": "OpenRGBServer",
-      "description": "Turn on the SDK server in OpenRGB first.",
-      "type": "object",
-      "properties": {
-        "ip_address": {
-          "title": "Address",
-          "description": "The computer that OpenRGB runs on: its host name or IPv4 address. 127.0.0.1 is the one LedFx runs on.",
-          "type": "string",
-          "default": "127.0.0.1",
-          "minLength": 1,
-          "maxLength": 253
-        },
-        "port": {
-          "title": "Port",
-          "type": "integer",
-          "default": 6742,
-          "minimum": 1,
-          "maximum": 65535
-        }
-      },
-      "additionalProperties": false
-    },
+    "discoverable": false,
     "found_by_itself": true,
     "has_to_be_on": "Start the SDK server in OpenRGB, on the computer that runs LedFx",
     "ask_when_adding": [
@@ -13954,7 +13894,6 @@
     "hidden": [],
     "secret": [],
     "discoverable": false,
-    "search_schema": null,
     "found_by_itself": false,
     "has_to_be_on": null,
     "ask_when_adding": [],
@@ -14100,7 +14039,6 @@
     "hidden": [],
     "secret": [],
     "discoverable": false,
-    "search_schema": null,
     "found_by_itself": false,
     "has_to_be_on": null,
     "ask_when_adding": [],
@@ -14243,7 +14181,6 @@
     "hidden": [],
     "secret": [],
     "discoverable": false,
-    "search_schema": null,
     "found_by_itself": false,
     "has_to_be_on": null,
     "ask_when_adding": [],
@@ -14357,7 +14294,6 @@
     "hidden": [],
     "secret": [],
     "discoverable": false,
-    "search_schema": null,
     "found_by_itself": false,
     "has_to_be_on": null,
     "ask_when_adding": [],
@@ -14507,7 +14443,6 @@
     "hidden": [],
     "secret": [],
     "discoverable": false,
-    "search_schema": null,
     "found_by_itself": false,
     "has_to_be_on": null,
     "ask_when_adding": [],
@@ -14641,7 +14576,6 @@
     ],
     "secret": [],
     "discoverable": true,
-    "search_schema": null,
     "found_by_itself": true,
     "has_to_be_on": null,
     "ask_when_adding": [
@@ -14757,7 +14691,6 @@
     "hidden": [],
     "secret": [],
     "discoverable": false,
-    "search_schema": null,
     "found_by_itself": false,
     "has_to_be_on": null,
     "ask_when_adding": [],
@@ -15096,7 +15029,6 @@
     "schema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "title": "HueBridgeSettings",
-      "description": "What people enter for a Hue bridge.",
       "type": "object",
       "properties": {
         "name": {
@@ -15139,7 +15071,7 @@
     "schema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "title": "OpenRGBServerSettings",
-      "description": "What people enter for an OpenRGB server.",
+      "description": "Turn on the SDK server in OpenRGB first.",
       "type": "object",
       "properties": {
         "name": {
@@ -15151,7 +15083,7 @@
         },
         "address": {
           "title": "Address",
-          "description": "Its IPv4 address or host name, without a port",
+          "description": "The computer that OpenRGB runs on: its host name or IPv4 address. 127.0.0.1 is the one LedFx runs on",
           "type": "string",
           "examples": [
             "192.0.2.20"
@@ -15177,7 +15109,7 @@
     "name": "OpenRGB server",
     "word": "server",
     "summary": "Lights up the RGB parts of a computer that runs OpenRGB.",
-    "nothing_behind": "OpenRGB has found no devices on this computer. Look for them in OpenRGB first.",
+    "nothing_behind": "OpenRGB has found no devices on its computer. Look for them in OpenRGB there first.",
     "can_add": true,
     "advanced": [
       "port"

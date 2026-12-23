@@ -11,7 +11,6 @@ from ledfx.configuration.fields import JobId
 from ledfx.launchpad_discovery import FoundLaunchpad
 from ledfx.lifx_discovery import FoundLIFX
 from ledfx.mqtt_discovery import FoundBroker, FoundHomeAssistant
-from ledfx.openrgb_discovery import FoundOpenRGB
 from ledfx.pairing import Paired, WaitingFor
 from ledfx.sendspin.discovery import FoundSendspinServer
 from ledfx.wled_discovery import FoundWLED
@@ -20,7 +19,6 @@ JobKind = Literal[
     "discover-wled",
     "discover-lifx",
     "discover-launchpad",
-    "discover-openrgb",
     "discover-sendspin",
     "discover-mqtt",
     "refresh-audio-devices",
@@ -29,7 +27,7 @@ JobKind = Literal[
 JobStatus = Literal["running", "succeeded", "failed", "cancelled"]
 
 FoundDevice = Annotated[
-    FoundWLED | FoundLIFX | FoundLaunchpad | FoundOpenRGB,
+    FoundWLED | FoundLIFX | FoundLaunchpad,
     Field(discriminator="type"),
 ]
 FoundForMQTT = Annotated[FoundBroker | FoundHomeAssistant, Field(discriminator="found")]

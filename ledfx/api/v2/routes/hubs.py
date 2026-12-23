@@ -11,7 +11,9 @@ from ledfx.api.v2.models.hubs import (
     HubUpdateView,
 )
 from ledfx.api.v2.models.ids import HubIdParam
+from ledfx.api.v2.models.removal import Removal
 from ledfx.behind_hubs import what_is_behind
+from ledfx.configuration.fields import DeviceIdStr
 from ledfx.configuration.models import HubEntry
 from ledfx.core import LedFxCore
 from ledfx.devices.addresses import normalise_host
@@ -103,6 +105,19 @@ async def update_hub(
     return _shown(ledfx, hub)
 
 
+@router.get("/hubs/{hub_id}/removal")
+async def get_hub_removal(hub_id: HubIdParam, ledfx: LedFxDep) -> Removal:
+    """Get what removing a hub with its devices would take with it, and change.
+
+    As GET /devices/{device_id}/removal, for all devices behind it. It changes
+    nothing. A hub without devices takes nothing with it.
+    """
+    ledfx.hubs.get_or_raise(hub_id)
+    behind = map(DeviceIdStr, ledfx.hubs.device_ids_behind(hub_id))
+    removal = ledfx.virtuals.plan_removal_of_devices(behind)
+    return Removal.of(removal, ledfx.virtuals.references_to(removal.virtuals_to_remove))
+
+
 @router.delete("/hubs/{hub_id}", status=204)
 async def remove_hub(
     hub_id: HubIdParam, ledfx: LedFxDep, with_devices: bool = False
@@ -110,7 +125,8 @@ async def remove_hub(
     """Remove a bridge or a server, and its login.
 
     While devices are behind it that is a 409 that names one, unless with_devices
-    is true: they go first then, as DELETE /devices/{device_id} removes them.
+    is true: they go first then, as DELETE /devices/{device_id} removes them. See
+    GET /hubs/{hub_id}/removal.
     """
     ensure_writable(ledfx)
     ledfx.hubs.remove(hub_id, with_devices=with_devices)

@@ -31,7 +31,6 @@ from ledfx.api.v2.models.config import (
     MelbankSettingsUpdate,
     MelbanksSettingsUpdate,
 )
-from ledfx.api.v2.models.discovery import SEARCH_BODIES
 from ledfx.api.v2.models.hubs import HueBridgeSettings, OpenRGBServerSettings
 from ledfx.api.v2.models.now_playing import (
     NowPlayingAlbumArtUpdate,
@@ -59,6 +58,7 @@ from ledfx.configuration.fields import (
 )
 from ledfx.configuration.jsonshape import as_dict, as_list
 from ledfx.configuration.models import (
+    HUB_SETTINGS,
     RESTART_FIELDS,
     MelbankConfig,
     NowPlayingConfig,
@@ -233,8 +233,13 @@ _E131_CONDITION = {
 
 def _with_the_address_required(type_id: str, schema: dict[str, object]) -> object:
     """A device's schema, with what only v2 says about its address: it is not
-    empty, always or on a condition."""
+    empty, always or on a condition. A device behind a hub has none."""
     settings = as_dict(schema["properties"])
+    if type_id in HUB_SETTINGS:  # its hub has it
+        of_hub = HUB_SETTINGS[type_id]
+        own = {name: s for name, s in settings.items() if name not in of_hub}
+        needed = [name for name in as_list(schema["required"]) if name not in of_hub]
+        return {**schema, "properties": own, "required": needed}
     if type_id == "e131":  # v1 says it in a keyword of its own
         address = dict(as_dict(settings["ip_address"]))
         assert address.pop(X_REQUIRED_WHEN) == {"transmission": "unicast"}
@@ -248,8 +253,8 @@ def _with_the_address_required(type_id: str, schema: dict[str, object]) -> objec
 
 async def test_every_schema_says_what_v1_says(v2_client: Client) -> None:
     """But for MQTT's topic (test_mqtt_needs_a_topic), and hubs, audio servers and now
-    playing, which v1 has no schemas for. A keyword that SchemaNode doesn't have is a 500 here: add
-    it."""
+    playing, which v1 has no schemas for. A keyword that SchemaNode doesn't have is a
+    500 here: add it."""
     v1 = build_schemas()
     listed = [
         item
@@ -787,46 +792,10 @@ async def test_discoverable_is_true_of_the_devices_that_have_a_search(
         if spec.path.startswith("/discovery/")
     }
     assert discoverable == searches - {"sendspin", "mqtt"}  # these are no devices
+    # GET /hubs/{hub_id}/behind lists these.
+    assert "openrgb" not in discoverable
     assert "wled" in discoverable
     assert "e131" not in discoverable
-
-
-async def test_a_device_type_says_what_its_search_takes(v2_client: Client) -> None:
-    devices = await _get(v2_client, f"{SCHEMAS}/device")
-    takes = {d["type"]: d["search_schema"] for d in devices if d["search_schema"]}
-    assert list(takes) == ["openrgb"]
-    schema = as_dict(takes["openrgb"])
-    settings = as_dict(schema["properties"])
-    assert {name: as_dict(s)["default"] for name, s in settings.items()} == {
-        "ip_address": "127.0.0.1",
-        "port": 6742,
-    }
-    assert "required" not in schema
-    assert schema["additionalProperties"] is False
-
-
-def test_the_search_schemas_are_of_what_the_searches_take() -> None:
-    builtins, _extensions = discover_routers()
-    taken = {
-        spec.path.removeprefix("/discovery/"): signature.parameters["body"].annotation
-        for router in builtins
-        for spec in router.routes
-        if spec.path.startswith("/discovery/")
-        and "body" in (signature := inspect.signature(spec.handler)).parameters
-    }
-    assert taken == SEARCH_BODIES
-
-
-async def test_the_search_of_openrgb_says_what_to_do_first(v2_client: Client) -> None:
-    openrgb = await _get_one(v2_client, "device/openrgb")
-    search = as_dict(openrgb["search_schema"])
-    assert search["description"] == "Turn on the SDK server in OpenRGB first."
-    address = as_dict(as_dict(search["properties"])["ip_address"])
-    assert address["title"] == "Address"
-    # A form starts with the address that the text names, and may not send "".
-    assert address["default"] == "127.0.0.1"
-    assert str(address["default"]) in str(address["description"])
-    assert address["minLength"] == 1
 
 
 async def test_an_integration_says_which_search_finds_what_it_connects_to(
@@ -896,7 +865,6 @@ async def test_other_kinds_say_what_a_form_needs(v2_client: Client) -> None:
         "hidden": [],
         "secret": [],
         "discoverable": False,
-        "search_schema": None,
         "found_by_itself": False,
         "has_to_be_on": None,
         "ask_when_adding": [],
@@ -1089,7 +1057,6 @@ async def test_secret_names_the_passwords_and_tokens(v2_client: Client) -> None:
         if item["secret"]
     }
     assert named == {
-        "hue": ["clientkey", "username"],
         "nanoleaf": ["auth_token"],
         "mqtt": ["password"],
         "mqtt_hass": ["password"],

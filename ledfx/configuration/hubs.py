@@ -55,10 +55,10 @@ def all_settings(entry: DeviceEntry, config: LedFxConfig) -> dict[str, object] |
     hub = hub_of(entry, config)
     if hub is None:
         return None
-    return own_settings(entry, entry.config) | _settings_from(hub)
+    return own_settings(entry, entry.config) | settings_from(hub)
 
 
-def _settings_from(hub: HubEntry) -> dict[str, object]:
+def settings_from(hub: HubEntry) -> dict[str, object]:
     """What a device behind hub has in its config from it."""
     if hub.type == "openrgb":
         return {"ip_address": hub.address, "port": hub.port}
@@ -111,7 +111,7 @@ def hub_with_same(
         if name in HUB_SETTINGS.get(hub_type, ()) and value is not None
     }
     for hub in config.hubs:
-        if hub.type == hub_type and _settings_from(hub) == from_hub:
+        if hub.type == hub_type and settings_from(hub) == from_hub:
             return hub
     return None
 

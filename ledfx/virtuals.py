@@ -3395,7 +3395,11 @@ class VirtualManager:
             and self._ledfx.config_store.device_entry(device_id) is None
         ):
             raise NotFound("Device", device_id)
-        removal = Removal(device_id)
+        return self.plan_removal_of_devices([device_id])
+
+    def plan_removal_of_devices(self, device_ids: Iterable[DeviceIdStr]) -> Removal:
+        """plan_device_removal for devices that are removed one after the other."""
+        removal = Removal(*device_ids)
         # A removed virtual can take another device with it, which can leave
         # more virtuals empty: look again until nothing more goes.
         found_more = True

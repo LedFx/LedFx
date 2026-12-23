@@ -26,7 +26,7 @@ from ledfx.configuration.fields import (
 )
 from ledfx.configuration.models import Venue, VirtualEntry
 from ledfx.configuration.plugin import PluginConfig
-from ledfx.devices import MatrixShape
+from ledfx.devices import Device, MatrixShape
 from ledfx.drafts import Drafts
 from ledfx.effect_builder.pictures import PictureLibrary
 from ledfx.effects import EffectRegistry
@@ -134,6 +134,10 @@ class FakeDeviceManager:
 
     def destroy(self, device_id: str) -> None:
         del self._objects[device_id]
+
+    def classes(self) -> dict[str, type[Device]]:
+        """The found list looks for no types here."""
+        return {}
 
     def end_patterns(self) -> None:
         """A FakeDevice shows no test pattern."""

@@ -23,6 +23,7 @@ class TroubleCode(StrEnum):
     - in_use: something else is using it
     - settings: its settings in LedFx can't work, or name what isn't there
     - local: the fault is on the computer that LedFx runs on
+    - hub: the bridge or server that a device is behind can't be used, and says why
     - other: anything else
     """
 
@@ -37,6 +38,7 @@ class TroubleCode(StrEnum):
     IN_USE = "in_use"
     SETTINGS = "settings"
     LOCAL = "local"
+    HUB = "hub"
     OTHER = "other"
 
 
@@ -50,7 +52,7 @@ class Trouble:
     reason: str
     # When it stopped working, in UTC.
     since: datetime
-    # None for a device, until devices say it.
+    # None for a device's own trouble, until devices say it.
     code: TroubleCode | None = None
 
 

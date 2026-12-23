@@ -19,16 +19,26 @@ from ledfx.api.v2.models.plugins import (
     checked_config,
     partial_variant,
     plugin_checks_config,
+    refuse_settings_of_hub,
     registered_variant,
+    settings_of_hub,
 )
 from ledfx.api.v2.models.removal import Removal
-from ledfx.configuration.models import DeviceEntry, PatternPart
+from ledfx.configuration.models import DeviceEntry, HubEntry, PatternPart
 from ledfx.core import LedFxCore
 from ledfx.devices import Device as DeviceObject
-from ledfx.errors import NeedsPairing, NotReady, Unavailable, ensure_writable
+from ledfx.errors import (
+    Invalid,
+    NeedsPairing,
+    NotFound,
+    NotReady,
+    Unavailable,
+    ensure_writable,
+)
 from ledfx.events import Resource
 
 router = Router(tag="devices")
+_HUB_IN_BODY = ("body", "hub_id")
 
 
 def _shown(ledfx: LedFxCore, device: DeviceObject) -> Device:
@@ -37,11 +47,34 @@ def _shown(ledfx: LedFxCore, device: DeviceObject) -> Device:
 
 
 def _with_its_virtuals(ledfx: LedFxCore, device: DeviceObject) -> Device:
+    hub_id = ledfx.hubs.id_for_device(device.id)
+    of_hub = None if hub_id is None else ledfx.hubs.trouble_for_devices(hub_id)
     return shown_device(
         device,
         ledfx.virtuals.on_device(device.id),
         ledfx.virtuals.own_virtual(device.id),
+        hub_id=hub_id,
+        trouble=device.trouble if of_hub is None else of_hub,
     )
+
+
+def _hub_to_add_behind(ledfx: LedFxCore, body: DeviceCreate) -> HubEntry | None:
+    if not settings_of_hub("device", body.type):
+        if body.hub_id is not None:
+            raise Invalid("A device of this type is behind no hub", loc=_HUB_IN_BODY)
+        return None
+    if body.hub_id is None:
+        raise Invalid(
+            "Name the bridge or server that the device is behind", loc=_HUB_IN_BODY
+        )
+    for hub in ledfx.hubs.all():
+        if (hub.id, hub.type) == (body.hub_id, body.type):
+            return hub
+    raise _no_such_hub(body)
+
+
+def _no_such_hub(body: DeviceCreate) -> Invalid:
+    return Invalid(f"LedFx has no such {body.type} hub", loc=_HUB_IN_BODY)
 
 
 def _not_loaded(ledfx: LedFxCore, entry: DeviceEntry) -> Device:
@@ -72,16 +105,25 @@ async def create_device(body: DeviceCreate, ledfx: LedFxDep) -> Device:
     can take some seconds, as LedFx asks the device about itself.
 
     An address that another device uses is a 409 that names that device, and
-    so is a name in use. A device that does not answer is a 503. A Hue bridge
-    and a Nanoleaf without credentials are paired with LedFx first: until their
-    button is pressed that is a 409 of the type needs-pairing, whose detail says
-    what to do before trying again.
+    so is a name in use. A device that does not answer is a 503. A Nanoleaf
+    without credentials is paired with LedFx first: until its button is pressed
+    that is a 409 of the type needs-pairing, whose detail says what to do before
+    trying again.
+
+    A device behind a bridge or a server needs its hub_id, and has no address of
+    its own: add in GET /hubs/{hub_id}/behind is the body to send. A Hue bridge
+    has to be paired with LedFx first, see POST /pairing.
     """
     ensure_writable(ledfx)  # safe mode answers before a 422
     variant = partial_variant(registered_variant("device", body.type))
+    refuse_settings_of_hub(body.type, body.config)
+    hub = _hub_to_add_behind(ledfx, body)
     config = checked_config(variant, body.config, body.config)
-    with plugin_checks_config():
-        device = await ledfx.devices.add(body.type, config)
+    try:
+        with plugin_checks_config():
+            device = await ledfx.devices.add(body.type, config, hub)
+    except NotFound as error:  # the hub was deleted meanwhile
+        raise _no_such_hub(body) from error
     return _shown(ledfx, device)
 
 
@@ -108,6 +150,7 @@ async def update_device(
     ensure_writable(ledfx)  # safe mode answers before a 404 or a 422
     device = ledfx.devices.get_or_raise(device_id)
     variant = registered_variant("device", device.type)
+    refuse_settings_of_hub(device.type, body.config)
     changes = checked_change(variant, device.config, body.config)
     with plugin_checks_config():
         ledfx.devices.update_device_config(device, changes)

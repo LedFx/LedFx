@@ -5,7 +5,7 @@ import copy
 import json
 from collections.abc import AsyncIterator, Iterator
 from pathlib import Path
-from unittest.mock import MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
@@ -230,6 +230,23 @@ async def test_another_bridge_gets_no_device_and_the_reason_is_for_people(
     with pytest.raises(NotReady) as refused:
         await core.devices.add("hue", hall)
     assert str(refused.value) == ANOTHER_BRIDGE
+
+
+async def test_a_login_that_a_bridge_makes_while_a_device_is_added_is_its_hubs(
+    core: MagicMock, bridge: FakeBridge, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The bridge forgot LedFx just after it was asked."""
+    core.virtuals.remove_device("Hall")
+    monkeypatch.setattr(core.hubs, "ensure_usable", AsyncMock())
+    (hub,) = core.config.hubs
+    bridge.revoked_usernames = {"user"}
+    config = {"name": "Hall", "group_name": "Hall"}
+    device = await core.devices.add("hue", config, hub)
+
+    (now,) = core.config.hubs
+    assert (now.id, now.login.username) == (hub.id, "paired")
+    assert core.hubs.id_for_device(device.id) == hub.id
+    assert {d.config.username for d in core.devices.values()} == {"paired"}
 
 
 async def test_a_device_added_behind_a_known_bridge_keeps_to_it(
