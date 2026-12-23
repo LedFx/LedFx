@@ -1,4 +1,6 @@
 // What this browser remembers. No ids: LedFx's migration to opaque ids can't rewrite them here.
+import { readStored, store } from '$lib/stored';
+
 const PAUSED = 'ledfx-ui:previews-paused';
 const CRASH_REPORTS_CLOSED = 'ledfx-ui:crash-reports-closed';
 const FIRST_STEPS_CLOSED = 'ledfx-ui:first-steps-closed';
@@ -30,21 +32,11 @@ class Preferences {
 	}
 }
 
-function write(key: string, value: boolean): void {
-	try {
-		localStorage.setItem(key, String(value));
-	} catch {
-		// Storage is off: it holds until the page closes.
-	}
-}
+const write = (key: string, value: boolean) => store(key, String(value));
 
 function read(key: string): boolean | undefined {
-	try {
-		const value = localStorage.getItem(key);
-		return value === null ? undefined : value === 'true';
-	} catch {
-		return undefined;
-	}
+	const value = readStored(key);
+	return value === null ? undefined : value === 'true';
 }
 
 export const preferences = new Preferences();
