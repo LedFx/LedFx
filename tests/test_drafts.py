@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import queue
 import threading
 import time
 import timeit
@@ -1005,6 +1006,53 @@ async def test_a_definition_is_tried_on_the_light_that_a_later_request_chose(
     assert (draft.virtual_id, draft.name) == (BIRD, None)
     assert draft.description == _solid("#ff0000")
     assert _next_color(_light(core)) == RED
+
+
+async def test_a_light_that_the_draft_has_left_refuses_nothing(
+    core: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Blue is too slow for BIRD, where the draft is only while blue is tried."""
+    blue, on_bird, on_matrix = _solid("#0000ff"), threading.Event(), threading.Event()
+    is_tried = queue.SimpleQueue[int]()
+
+    def try_out(version: Version, grid: Grid, *_arguments: object) -> Pace:
+        if version.description == blue:
+            is_tried.put(grid.columns)
+            assert (on_bird if grid.columns == 50 else on_matrix).wait(5)
+            if grid.columns == 50:
+                raise TooHeavy("a")
+        return Pace.FULL
+
+    draft = await _start(core, virtual_id=MATRIX)
+    monkeypatch.setattr(drafts, "try_out", try_out)
+    monkeypatch.setattr("ledfx.effect_builder.effect.try_out", try_out)
+    change = asyncio.create_task(core.drafts.change(draft.id, description=blue))
+    assert await asyncio.to_thread(is_tried.get, timeout=5) == 64
+    await core.drafts.change(draft.id, virtual_id=BIRD)
+    on_matrix.set()
+    assert await asyncio.to_thread(is_tried.get, timeout=5) == 50
+    await core.drafts.change(draft.id, virtual_id=MATRIX)
+    on_bird.set()
+    await change
+    assert (draft.virtual_id, draft.description) == (MATRIX, blue)
+
+
+async def test_a_definition_is_tried_though_the_one_before_was_stopped_meanwhile(
+    core: MagicMock, assets: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The one before turned out too slow on the screen while a picture was read."""
+    draft = await core.drafts.create(_solid("#ff0000"), duration_s=60, shape=STRIP)
+    load = core.pictures.load
+
+    async def stops_it_meanwhile(srcs: set[str]) -> object:
+        core.drafts._stop_on_screen(draft.id, draft.effect)
+        return await load(srcs)
+
+    monkeypatch.setattr(core.pictures, "load", stops_it_meanwhile)
+    monkeypatch.setattr(drafts, "try_out", MagicMock(side_effect=TooHeavy("a")))
+    with pytest.raises(Invalid):
+        await core.drafts.change(draft.id, description=_node("picture", image="a.png"))
+    assert draft.description == _solid("#ff0000")
 
 
 async def test_a_move_tries_the_definition_that_came_meanwhile(

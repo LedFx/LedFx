@@ -292,6 +292,8 @@ class _Outcome:
     has_new_shape: bool
     # Of the definition that it has already. None: the request brings a new one.
     revision: int | None
+    # What takes too long there is stopped.
+    is_on_screen: bool
 
 
 @dataclass(eq=False)
@@ -740,17 +742,26 @@ class Drafts:
         self, draft: Draft, changes: DraftChanges, number: int
     ) -> _Trial | None:
         """Try out what request number makes of draft, and once more when others have
-        changed that meanwhile: then it was tried in the wrong place.
+        changed that meanwhile: then it was tried in the wrong place, and what that
+        refused says nothing.
 
         None when there is nothing to try. Raises NotFound when the draft ends
         meanwhile."""
         with self._checking(changes.get("description", draft.description)) as sent:
             while True:
                 outcome = self._outcome(draft, changes, number)
-                trial = await self._try_outcome(draft, outcome, sent)
+                trial: _Trial | None = None
+                refusal: LedFxError | None = None
+                try:
+                    trial = await self._try_outcome(draft, outcome, sent)
+                except LedFxError as error:
+                    refusal = error
                 self.get_or_raise(draft.id)
-                if self._outcome(draft, changes, number) == outcome:
-                    return trial
+                if self._outcome(draft, changes, number) != outcome:
+                    continue
+                if refusal is not None:
+                    raise refusal
+                return trial
 
     def _outcome(self, draft: Draft, changes: DraftChanges, number: int) -> _Outcome:
         """A later request may have set the same thing: then that stays."""
@@ -762,7 +773,8 @@ class Drafts:
             own_shape = changes["shape"]
         is_new = "description" in changes and draft.may_set("definition", number)
         revision = None if is_new else draft.revision
-        return _Outcome(virtual_id, own_shape, has_new_shape, revision)
+        is_on_screen = draft.frames is not None
+        return _Outcome(virtual_id, own_shape, has_new_shape, revision, is_on_screen)
 
     async def _try_outcome(
         self, draft: Draft, outcome: _Outcome, sent: _Sent
