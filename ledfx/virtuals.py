@@ -2429,6 +2429,10 @@ class VirtualManager:
                 part_of=entry.part_of,
                 ledfx=self._ledfx,
             )
+            # The global pause, not the virtual's own. Before its effect starts:
+            # that is drawn from then on, on another thread.
+            if pause_all:
+                new_virtual._paused = True
 
             # Update the entry with the validated config in case initialization
             # adjusted frequencies
@@ -2482,10 +2486,6 @@ class VirtualManager:
             # Restore persisted DMX Input device-level pause flag.
             if entry.dmx_paused:
                 new_virtual.set_dmx_paused(True)
-
-            # global pause is handled differently to virtual pause
-            if pause_all:
-                new_virtual._paused = True
 
             self._ledfx.events.fire_event(
                 VirtualConfigUpdateEvent(entry.id, new_virtual.config)
