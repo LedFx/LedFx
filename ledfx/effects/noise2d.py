@@ -1,5 +1,6 @@
 import logging
 import random
+from typing import Annotated
 
 import numpy as np
 from numpy.typing import NDArray
@@ -7,7 +8,12 @@ from PIL import Image
 from pydantic import Field
 from pyfastnoiselite import pyfastnoiselite as fnl
 
-from ledfx.configuration.fields import X_V1_DESCRIPTION, CoercedFloat, CoercedInt
+from ledfx.configuration.fields import (
+    X_V1_DESCRIPTION,
+    CoercedFloat,
+    CoercedInt,
+    InForms,
+)
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.effects.gradient import GradientEffect
 from ledfx.effects.twod import Twod
@@ -41,7 +47,10 @@ class Noise2d(Twod, GradientEffect):
     ADVANCED_KEYS = Twod.ADVANCED_KEYS + []
 
     class Config(Twod.Config, GradientEffect.Config):
-        speed: CoercedFloat = Field(1, description="Speed of the effect", ge=0, le=5)
+        speed: Annotated[
+            CoercedFloat,
+            InForms(help="How fast the pattern flows. At 0, only the bass moves it."),
+        ] = Field(1, description="Speed of the effect", ge=0, le=5)
         intensity: CoercedInt = Field(
             128,
             description="How much of the last picture stays in the next: higher is softer and slower",

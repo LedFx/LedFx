@@ -6,7 +6,7 @@ from numpy.typing import NDArray
 from PIL import Image
 from pydantic import Field
 
-from ledfx.configuration.fields import CoercedFloat, CoercedInt, OneOf
+from ledfx.configuration.fields import CoercedFloat, CoercedInt, InForms, OneOf
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.effects.audio import AudioReactiveEffect
 from ledfx.effects.gradient import GradientEffect
@@ -47,7 +47,14 @@ class Plasmawled(Twod, GradientEffect):
         ] = Field(
             "Lows (beat+bass)", description="Frequency range for the beat detection"
         )
-        speed: CoercedInt = Field(128, description="Speed multiplier", ge=0, le=255)
+        speed: Annotated[
+            CoercedInt,
+            InForms(
+                help="Higher is slower: at 255 the plasma moves half as fast as at "
+                "127. Without sound it stands still, unless Speed "
+                "multiplication is 0."
+            ),
+        ] = Field(128, description="Speed multiplier", ge=0, le=255)
         stretch_horizontal: CoercedInt = Field(
             128,
             description="Smaller is less block in horizontal dimension",

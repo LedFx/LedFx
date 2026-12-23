@@ -303,7 +303,13 @@ class TemporalGradientEffect(TemporalEffect, GradientEffect, ModulateEffect):
     """
 
     class Config(TemporalEffect.Config, GradientEffect.Config, ModulateEffect.Config):
-        pass
+        speed: Annotated[
+            CoercedFloat,
+            InForms(
+                help="How fast the colors and the brightness move. You see no change "
+                "while Color speed is 0 and Modulate is off."
+            ),
+        ] = Field(1.0, description="Speed of the effect", ge=0.1, le=10)
 
     config = TypedConfig(Config)
 

@@ -7,7 +7,7 @@ from PIL import Image
 from pydantic import Field
 from pyfastnoiselite import pyfastnoiselite as fnl
 
-from ledfx.configuration.fields import CoercedFloat, OneOf
+from ledfx.configuration.fields import CoercedFloat, InForms, OneOf
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.effects import USUAL_FRAME_RATE
 from ledfx.effects.audio import AudioReactiveEffect
@@ -40,7 +40,13 @@ class Soap2D(Twod, GradientEffect):
         density: CoercedFloat = Field(
             0.5, description="Smear amplitude [0..1]", ge=0.0, le=1.0
         )
-        speed: CoercedFloat = Field(
+        speed: Annotated[
+            CoercedFloat,
+            InForms(
+                help="How fast the colors flow: twice the number is four times as "
+                "fast. Without sound they stand still, unless Intensity is 0."
+            ),
+        ] = Field(
             0.5, description="Motion speed (time-invariant) [0..1]", ge=0.0, le=1.0
         )
         intensity: CoercedFloat = Field(

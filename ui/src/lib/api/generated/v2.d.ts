@@ -9230,12 +9230,12 @@ export interface components {
             mirror?: boolean;
             /**
              * Reactivity
-             * @description Audio Reactive modifier
+             * @description How far the stripes and their colors move with the bass.
              */
             reactivity?: number;
             /**
              * Speed
-             * @description Effect Speed modifier
+             * @description How fast the stripes drift and change by themselves.
              */
             speed?: number;
         };
@@ -9683,12 +9683,12 @@ export interface components {
             mirror?: boolean;
             /**
              * Reactivity
-             * @description Audio Reactive modifier
+             * @description How much faster the stripes move while the bass is loud.
              */
             reactivity?: number;
             /**
              * Speed
-             * @description Effect Speed modifier
+             * @description How fast the stripes crawl and sway. Higher also lets the bass speed them up more.
              */
             speed?: number;
             /**
@@ -10048,12 +10048,12 @@ export interface components {
             mirror?: boolean;
             /**
              * Reactivity
-             * @description Audio Reactive modifier
+             * @description How far the wave swings with the bass, and how much of it turns white.
              */
             reactivity?: number;
             /**
              * Speed
-             * @description Effect Speed modifier
+             * @description How fast the wave drifts and changes color by itself. At 1, one round takes about a minute.
              */
             speed?: number;
         };
@@ -10371,7 +10371,7 @@ export interface components {
             mirror?: boolean;
             /**
              * Speed
-             * @description Rate of change of color
+             * @description How fast the light goes through the gradient. At 1 it takes about a minute from one end to the other.
              */
             speed?: number;
         };
@@ -11022,7 +11022,7 @@ export interface components {
             mirror?: boolean;
             /**
              * Reactivity
-             * @description Audio Reactive modifier
+             * @description How much speed the bass adds to the stripes. It is as much at every Speed.
              */
             reactivity?: number;
             /**
@@ -11032,7 +11032,7 @@ export interface components {
             saturation_threshold?: number;
             /**
              * Speed
-             * @description Effect Speed modifier
+             * @description How fast the stripes move by themselves. What the bass adds is up to Reactivity.
              */
             speed?: number;
         };
@@ -11119,7 +11119,7 @@ export interface components {
             modulation_speed?: number;
             /**
              * Speed
-             * @description Speed of the effect
+             * @description How fast the colors and the brightness move. You see no change while Color speed is 0 and Modulate is off.
              */
             speed?: number;
         };
@@ -11559,12 +11559,12 @@ export interface components {
             mirror?: boolean;
             /**
              * Reactivity
-             * @description Audio Reactive modifier
+             * @description How quickly the blobs light up with the bass. With lower, a short beat shows less.
              */
             reactivity?: number;
             /**
              * Speed
-             * @description Effect Speed modifier
+             * @description How fast the blobs drift.
              */
             speed?: number;
         };
@@ -11712,12 +11712,12 @@ export interface components {
             mirror?: boolean;
             /**
              * Reactivity
-             * @description Audio Reactive modifier
+             * @description How far the bass pushes the stripes. At 0.5, the loudest bass pushes them by the length of the light.
              */
             reactivity?: number;
             /**
              * Speed
-             * @description Effect Speed modifier
+             * @description How fast the stripes drift along the light.
              */
             speed?: number;
         };
@@ -11793,12 +11793,12 @@ export interface components {
             mirror?: boolean;
             /**
              * Reactivity
-             * @description Audio Reactive modifier
+             * @description How much speed the bass adds to the bands. It is as much at every Speed.
              */
             reactivity?: number;
             /**
              * Speed
-             * @description Effect Speed modifier
+             * @description How fast the bands flow by themselves. What the bass adds is up to Reactivity.
              */
             speed?: number;
         };
@@ -11884,12 +11884,12 @@ export interface components {
             mirror?: boolean;
             /**
              * Reactivity
-             * @description Audio Reactive modifier
+             * @description How much the bass speeds up the bright bands, shifts their colors and makes them swell.
              */
             reactivity?: number;
             /**
              * Speed
-             * @description Effect Speed modifier
+             * @description How fast the bright bands flow. The white flashes do not follow it.
              */
             speed?: number;
             /**
@@ -12184,7 +12184,7 @@ export interface components {
             rotate?: number;
             /**
              * Speed
-             * @description Speed of the effect
+             * @description How fast the pattern flows. At 0, only the bass moves it.
              */
             speed?: number;
             /**
@@ -12789,7 +12789,7 @@ export interface components {
             size_multiplication?: number;
             /**
              * Speed
-             * @description Speed multiplier
+             * @description Higher is slower: at 255 the plasma moves half as fast as at 127. Without sound it stands still, unless Speed multiplication is 0.
              */
             speed?: number;
             /**
@@ -13160,7 +13160,7 @@ export interface components {
             mirror?: boolean;
             /**
              * Speed
-             * @description Speed of the effect
+             * @description How fast the colors run along the light. At 1, each color comes back after 10 seconds.
              */
             speed?: number;
         };
@@ -13468,7 +13468,7 @@ export interface components {
             scan_width?: number;
             /**
              * Speed
-             * @description Scan base % per second
+             * @description How fast the bar runs. The louder the sound it follows, the faster; silence stops it.
              */
             speed?: number;
             /**
@@ -13596,7 +13596,7 @@ export interface components {
             sparkles_time?: number;
             /**
              * Speed
-             * @description Scan base % per second
+             * @description How fast the bar runs. The louder the sound it follows, the faster; silence stops it.
              */
             speed?: number;
             /**
@@ -13731,7 +13731,7 @@ export interface components {
             scan_width?: number;
             /**
              * Speed
-             * @description Scan base % per second
+             * @description How fast the bars run. Each is faster the louder its own part of the sound is, and silence stops it.
              */
             speed?: number;
             /**
@@ -13808,7 +13808,7 @@ export interface components {
             mirror?: boolean;
             /**
              * Speed
-             * @description Speed of the effect
+             * @description How fast the streaks run along the light. Higher is faster, and they reach further before they fade.
              */
             speed?: number;
             /**
@@ -13961,7 +13961,7 @@ export interface components {
             modulation_speed?: number;
             /**
              * Speed
-             * @description Speed of the effect
+             * @description How fast the brightness moves. You see no change while Modulate is off.
              */
             speed?: number;
         };
@@ -14068,7 +14068,7 @@ export interface components {
             rotate?: number;
             /**
              * Speed
-             * @description Speed of movement through noise space
+             * @description How fast the smoke drifts. At 0, only the bass moves it.
              */
             speed?: number;
             /**
@@ -14196,7 +14196,7 @@ export interface components {
             rotate?: number;
             /**
              * Speed
-             * @description Motion speed (time-invariant) [0..1]
+             * @description How fast the colors flow: twice the number is four times as fast. Without sound they stand still, unless Intensity is 0.
              */
             speed?: number;
             /**
@@ -14904,7 +14904,7 @@ export interface components {
             mirror?: boolean;
             /**
              * Speed
-             * @description Effect Speed modifier
+             * @description How fast the ripples spread: 1, 2 or 3 times as fast. A number between two counts as the lower one.
              */
             speed?: number;
             /**

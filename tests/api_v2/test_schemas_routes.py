@@ -777,6 +777,21 @@ async def test_every_setting_in_a_form_has_a_help_text(v2_client: Client) -> Non
     ] == []
 
 
+@pytest.mark.parametrize("setting", ["speed", "reactivity"])
+async def test_a_setting_that_does_something_else_in_each_effect_says_what(
+    v2_client: Client, setting: str
+) -> None:
+    """In each effect it moves something of its own."""
+    effects_by_text: dict[object, list[str]] = {}
+    for name, shown in (await _settings_in_forms(v2_client)).items():
+        if name.startswith("effect/") and name.endswith(f".{setting}"):
+            effects_by_text.setdefault(shown["description"], []).append(name)
+    assert len(effects_by_text) > 5
+    shared = [names for names in effects_by_text.values() if len(names) > 1]
+    the_same = [["effect/scan.speed", "effect/scan_and_flare.speed"]]
+    assert shared == (the_same if setting == "speed" else [])
+
+
 async def test_every_time_in_a_form_says_its_unit(v2_client: Client) -> None:
     a_time = re.compile(r"_(time|duration|period|delay|timeout|interval|secs|ms)$")
     unit = re.compile(r"\b(seconds|secs|ms)\b", re.IGNORECASE)

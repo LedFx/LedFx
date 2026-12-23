@@ -1,7 +1,9 @@
+from typing import Annotated
+
 import numpy as np
 from pydantic import Field
 
-from ledfx.configuration.fields import CoercedFloat
+from ledfx.configuration.fields import CoercedFloat, InForms
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.effects.audio import AudioReactiveEffect
 from ledfx.effects.hsv_effect import HSVEffect
@@ -14,15 +16,20 @@ class Lavalamp(AudioReactiveEffect, HSVEffect):
     SEARCH_WORDS = ("retro", "calm", "relax", "chill", "ambient", "liquid")
 
     class Config(HSVEffect.Config):
-        speed: CoercedFloat = Field(
-            7, description="Effect Speed modifier", ge=0.1, le=15.0
-        )
+        speed: Annotated[
+            CoercedFloat,
+            InForms(help="How fast the blobs drift."),
+        ] = Field(7, description="Effect Speed modifier", ge=0.1, le=15.0)
         contrast: CoercedFloat = Field(
             0.6, description="Difference between lighter and darker spots", ge=0, le=1
         )
-        reactivity: CoercedFloat = Field(
-            0.3, description="Audio Reactive modifier", ge=0.00001, le=0.9
-        )
+        reactivity: Annotated[
+            CoercedFloat,
+            InForms(
+                help="How quickly the blobs light up with the bass. With lower, a "
+                "short beat shows less."
+            ),
+        ] = Field(0.3, description="Audio Reactive modifier", ge=0.00001, le=0.9)
 
     config = TypedConfig(Config)
 

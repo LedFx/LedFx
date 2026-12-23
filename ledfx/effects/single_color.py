@@ -1,8 +1,10 @@
+from typing import Annotated
+
 import numpy as np
 from pydantic import Field
 
 from ledfx.color import parse_color
-from ledfx.configuration.fields import Color
+from ledfx.configuration.fields import CoercedFloat, Color, InForms
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.effects.modulate import ModulateEffect
 from ledfx.effects.temporal import TemporalEffect
@@ -15,6 +17,13 @@ class SingleColorEffect(TemporalEffect, ModulateEffect):
     SEARCH_WORDS = ("solid", "static", "plain", "white", "lamp")
 
     class Config(TemporalEffect.Config, ModulateEffect.Config):
+        speed: Annotated[
+            CoercedFloat,
+            InForms(
+                help="How fast the brightness moves. You see no change while "
+                "Modulate is off."
+            ),
+        ] = Field(1.0, description="Speed of the effect", ge=0.1, le=10)
         color: Color = Field("#FF0000", description="Color of strip")
 
     config = TypedConfig(Config)

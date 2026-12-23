@@ -1,7 +1,9 @@
+from typing import Annotated
+
 import numpy as np
 from pydantic import Field
 
-from ledfx.configuration.fields import CoercedFloat
+from ledfx.configuration.fields import CoercedFloat, InForms
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.effects import USUAL_FRAME_RATE, smooth
 from ledfx.effects.audio import AudioReactiveEffect
@@ -21,12 +23,20 @@ class MeltSparkle(AudioReactiveEffect, HSVEffect):
     USES_MELBANK_RANGE = True
 
     class Config(HSVEffect.Config):
-        speed: CoercedFloat = Field(
-            0.5, description="Effect Speed modifier", ge=0.001, le=1
-        )
-        reactivity: CoercedFloat = Field(
-            0.5, description="Audio Reactive modifier", ge=0.0001, le=1
-        )
+        speed: Annotated[
+            CoercedFloat,
+            InForms(
+                help="How fast the bright bands flow. The white flashes do not "
+                "follow it."
+            ),
+        ] = Field(0.5, description="Effect Speed modifier", ge=0.001, le=1)
+        reactivity: Annotated[
+            CoercedFloat,
+            InForms(
+                help="How much the bass speeds up the bright bands, shifts their "
+                "colors and makes them swell."
+            ),
+        ] = Field(0.5, description="Audio Reactive modifier", ge=0.0001, le=1)
         bg_bright: CoercedFloat = Field(
             0.4, description="Brightness of the melt effect", ge=0, le=1
         )

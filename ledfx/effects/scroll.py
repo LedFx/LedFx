@@ -1,8 +1,10 @@
+from typing import Annotated
+
 import numpy as np
 from pydantic import Field
 
 from ledfx.color import parse_color
-from ledfx.configuration.fields import CoercedFloat, CoercedInt, Color
+from ledfx.configuration.fields import CoercedFloat, CoercedInt, Color, InForms
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.effects import Mirror
 from ledfx.effects.audio import AudioReactiveEffect
@@ -23,7 +25,13 @@ class ScrollAudioEffect(AudioReactiveEffect):
             3.0, description="Amount to blur the effect", ge=0.0, le=10
         )
         mirror: Mirror = Field(True, description="Mirror the effect")
-        speed: CoercedInt = Field(3, description="Speed of the effect", ge=1, le=10)
+        speed: Annotated[
+            CoercedInt,
+            InForms(
+                help="How fast the streaks run along the light. Higher is faster, "
+                "and they reach further before they fade."
+            ),
+        ] = Field(3, description="Speed of the effect", ge=1, le=10)
         decay: CoercedFloat = Field(
             0.97, description="Decay rate of the scroll", ge=0.8, le=1.0
         )

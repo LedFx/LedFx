@@ -1,9 +1,10 @@
 from collections import deque
+from typing import Annotated
 
 import numpy as np
 from pydantic import Field
 
-from ledfx.configuration.fields import CoercedFloat
+from ledfx.configuration.fields import CoercedFloat, InForms
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.effects import smooth
 from ledfx.effects.audio import AudioReactiveEffect
@@ -33,7 +34,13 @@ class Water(AudioReactiveEffect, HSVEffect):
     USES_MELBANK_RANGE = True
 
     class Config(HSVEffect.Config):
-        speed: CoercedFloat = Field(1, description="Effect Speed modifier", ge=1, le=3)
+        speed: Annotated[
+            CoercedFloat,
+            InForms(
+                help="How fast the ripples spread: 1, 2 or 3 times as fast. A number "
+                "between two counts as the lower one."
+            ),
+        ] = Field(1, description="Effect Speed modifier", ge=1, le=3)
         vertical_shift: CoercedFloat = Field(
             0.12, description="Vertical Shift", ge=-0.2, le=1
         )

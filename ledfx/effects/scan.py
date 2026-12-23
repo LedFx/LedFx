@@ -4,7 +4,7 @@ import numpy as np
 from pydantic import Field
 
 from ledfx.color import parse_color
-from ledfx.configuration.fields import CoercedFloat, CoercedInt, Color, OneOf
+from ledfx.configuration.fields import CoercedFloat, CoercedInt, Color, InForms, OneOf
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.effects import Mirror
 from ledfx.effects.audio import AudioReactiveEffect
@@ -39,9 +39,13 @@ class ScanAudioEffect(AudioReactiveEffect, GradientEffect, ModulateEffect):
         scan_width: CoercedInt = Field(
             30, description="Width of scan eye in %", ge=1, le=100
         )
-        speed: CoercedInt = Field(
-            50, description="Scan base % per second", ge=0, le=100
-        )
+        speed: Annotated[
+            CoercedInt,
+            InForms(
+                help="How fast the bar runs. The louder the sound it follows, the "
+                "faster; silence stops it."
+            ),
+        ] = Field(50, description="Scan base % per second", ge=0, le=100)
         color_scan: Color = Field("#FF0000", description="Color of scan")
         frequency_range: Annotated[
             str, OneOf(list(AudioReactiveEffect.POWER_FUNCS_MAPPING.keys()))

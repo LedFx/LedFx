@@ -1,7 +1,9 @@
+from typing import Annotated
+
 import numpy as np
 from pydantic import Field
 
-from ledfx.configuration.fields import CoercedFloat
+from ledfx.configuration.fields import CoercedFloat, InForms
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.effects import USUAL_FRAME_RATE
 from ledfx.effects.audio import AudioReactiveEffect
@@ -17,12 +19,20 @@ class Glitch(AudioReactiveEffect, HSVEffect):
     SEARCH_WORDS = ("distortion", "broken", "psychedelic", "pattern")
 
     class Config(HSVEffect.Config):
-        speed: CoercedFloat = Field(
-            0.5, description="Effect Speed modifier", ge=0.00001, le=10.0
-        )
-        reactivity: CoercedFloat = Field(
-            0.2, description="Audio Reactive modifier", ge=0.00001, le=1.0
-        )
+        speed: Annotated[
+            CoercedFloat,
+            InForms(
+                help="How fast the stripes move by themselves. What the bass adds is "
+                "up to Reactivity."
+            ),
+        ] = Field(0.5, description="Effect Speed modifier", ge=0.00001, le=10.0)
+        reactivity: Annotated[
+            CoercedFloat,
+            InForms(
+                help="How much speed the bass adds to the stripes. It is as much at "
+                "every Speed."
+            ),
+        ] = Field(0.2, description="Audio Reactive modifier", ge=0.00001, le=1.0)
         saturation_threshold: CoercedFloat = Field(
             1, description="Ensure the saturation is above this value", ge=0.0, le=1.0
         )

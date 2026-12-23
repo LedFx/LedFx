@@ -1268,7 +1268,10 @@
     "maximum": 1.0,
     "minimum": 1e-05,
     "title": "Speed",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How fast the stripes drift and change by themselves."
+    }
    },
    "reactivity": {
     "default": 0.5,
@@ -1276,7 +1279,10 @@
     "maximum": 1.0,
     "minimum": 1e-05,
     "title": "Reactivity",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How far the stripes and their colors move with the bass."
+    }
    }
   },
   "type": "object"
@@ -2113,7 +2119,10 @@
     "maximum": 1.0,
     "minimum": 1e-05,
     "title": "Speed",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How fast the stripes crawl and sway. Higher also lets the bass speed them up more."
+    }
    },
    "reactivity": {
     "default": 0.25,
@@ -2121,7 +2130,10 @@
     "maximum": 1.0,
     "minimum": 1e-05,
     "title": "Reactivity",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How much faster the stripes move while the bass is loud."
+    }
    },
    "sway": {
     "default": 20,
@@ -2806,7 +2818,10 @@
     "maximum": 1.0,
     "minimum": 1e-05,
     "title": "Speed",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How fast the wave drifts and changes color by itself. At 1, one round takes about a minute."
+    }
    },
    "reactivity": {
     "default": 0.2,
@@ -2814,7 +2829,10 @@
     "maximum": 1.0,
     "minimum": 1e-05,
     "title": "Reactivity",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How far the wave swings with the bass, and how much of it turns white."
+    }
    }
   },
   "type": "object"
@@ -3411,7 +3429,10 @@
     "maximum": 10,
     "minimum": 0.1,
     "title": "Speed",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How fast the light goes through the gradient. At 1 it takes about a minute from one end to the other."
+    }
    }
   },
   "type": "object"
@@ -4614,7 +4635,10 @@
     "maximum": 10.0,
     "minimum": 1e-05,
     "title": "Speed",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How fast the stripes move by themselves. What the bass adds is up to Reactivity."
+    }
    },
    "reactivity": {
     "default": 0.2,
@@ -4622,7 +4646,10 @@
     "maximum": 1.0,
     "minimum": 1e-05,
     "title": "Reactivity",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How much speed the bass adds to the stripes. It is as much at every Speed."
+    }
    },
    "saturation_threshold": {
     "default": 1,
@@ -4801,7 +4828,10 @@
     "maximum": 10,
     "minimum": 0.1,
     "title": "Speed",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How fast the colors and the brightness move. You see no change while Color speed is 0 and Modulate is off."
+    }
    }
   },
   "type": "object"
@@ -5553,7 +5583,10 @@
     "maximum": 15.0,
     "minimum": 0.1,
     "title": "Speed",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How fast the blobs drift."
+    }
    },
    "contrast": {
     "default": 0.6,
@@ -5569,7 +5602,10 @@
     "maximum": 0.9,
     "minimum": 1e-05,
     "title": "Reactivity",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How quickly the blobs light up with the bass. With lower, a short beat shows less."
+    }
    }
   },
   "type": "object"
@@ -5878,7 +5914,10 @@
     "maximum": 1.0,
     "minimum": 1e-05,
     "title": "Speed",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How fast the stripes drift along the light."
+    }
    },
    "reactivity": {
     "default": 0.2,
@@ -5886,7 +5925,10 @@
     "maximum": 1.0,
     "minimum": 1e-05,
     "title": "Reactivity",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How far the bass pushes the stripes. At 0.5, the loudest bass pushes them by the length of the light."
+    }
    }
   },
   "type": "object"
@@ -6043,7 +6085,10 @@
     "maximum": 1,
     "minimum": 0.001,
     "title": "Speed",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How fast the bands flow by themselves. What the bass adds is up to Reactivity."
+    }
    },
    "reactivity": {
     "default": 0.5,
@@ -6051,7 +6096,10 @@
     "maximum": 1,
     "minimum": 0.0001,
     "title": "Reactivity",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How much speed the bass adds to the bands. It is as much at every Speed."
+    }
    }
   },
   "type": "object"
@@ -6208,7 +6256,10 @@
     "maximum": 1,
     "minimum": 0.001,
     "title": "Speed",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How fast the bright bands flow. The white flashes do not follow it."
+    }
    },
    "reactivity": {
     "default": 0.5,
@@ -6216,7 +6267,10 @@
     "maximum": 1,
     "minimum": 0.0001,
     "title": "Reactivity",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How much the bass speeds up the bright bands, shifts their colors and makes them swell."
+    }
    },
    "bg_bright": {
     "default": 0.4,
@@ -6765,7 +6819,10 @@
     "maximum": 5,
     "minimum": 0,
     "title": "Speed",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How fast the pattern flows. At 0, only the bass moves it."
+    }
    },
    "intensity": {
     "default": 128,
@@ -7886,7 +7943,10 @@
     "maximum": 255,
     "minimum": 0,
     "title": "Speed",
-    "type": "integer"
+    "type": "integer",
+    "x-ledfx-v2": {
+     "description": "Higher is slower: at 255 the plasma moves half as fast as at 127. Without sound it stands still, unless Speed multiplication is 0."
+    }
    },
    "stretch_horizontal": {
     "default": 128,
@@ -8554,7 +8614,10 @@
     "maximum": 20,
     "minimum": 0.1,
     "title": "Speed",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How fast the colors run along the light. At 1, each color comes back after 10 seconds."
+    }
    },
    "frequency": {
     "default": 1.0,
@@ -9102,7 +9165,10 @@
     "maximum": 100,
     "minimum": 0,
     "title": "Speed",
-    "type": "integer"
+    "type": "integer",
+    "x-ledfx-v2": {
+     "description": "How fast the bar runs. The louder the sound it follows, the faster; silence stops it."
+    }
    },
    "color_scan": {
     "default": "#FF0000",
@@ -9317,7 +9383,10 @@
     "maximum": 100,
     "minimum": 0,
     "title": "Speed",
-    "type": "integer"
+    "type": "integer",
+    "x-ledfx-v2": {
+     "description": "How fast the bar runs. The louder the sound it follows, the faster; silence stops it."
+    }
    },
    "sparkles_max": {
     "default": 10,
@@ -9550,7 +9619,10 @@
     "maximum": 100,
     "minimum": 0,
     "title": "Speed",
-    "type": "integer"
+    "type": "integer",
+    "x-ledfx-v2": {
+     "description": "How fast the bars run. Each is faster the louder its own part of the sound is, and silence stops it."
+    }
    },
    "color_low": {
     "default": "#FF0000",
@@ -9719,7 +9791,10 @@
     "maximum": 10,
     "minimum": 1,
     "title": "Speed",
-    "type": "integer"
+    "type": "integer",
+    "x-ledfx-v2": {
+     "description": "How fast the streaks run along the light. Higher is faster, and they reach further before they fade."
+    }
    },
    "decay": {
     "default": 0.97,
@@ -10009,7 +10084,10 @@
     "maximum": 10,
     "minimum": 0.1,
     "title": "Speed",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How fast the brightness moves. You see no change while Modulate is off."
+    }
    },
    "color": {
     "default": "#FF0000",
@@ -10207,7 +10285,10 @@
     "maximum": 5,
     "minimum": 0,
     "title": "Speed",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How fast the smoke drifts. At 0, only the bass moves it."
+    }
    },
    "stretch": {
     "default": 1.5,
@@ -10438,7 +10519,10 @@
     "maximum": 1.0,
     "minimum": 0.0,
     "title": "Speed",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How fast the colors flow: twice the number is four times as fast. Without sound they stand still, unless Intensity is 0."
+    }
    },
    "intensity": {
     "default": 1.0,
@@ -11752,7 +11836,10 @@
     "maximum": 3,
     "minimum": 1,
     "title": "Speed",
-    "type": "number"
+    "type": "number",
+    "x-ledfx-v2": {
+     "description": "How fast the ripples spread: 1, 2 or 3 times as fast. A number between two counts as the lower one."
+    }
    },
    "vertical_shift": {
     "default": 0.12,

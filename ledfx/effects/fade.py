@@ -1,9 +1,9 @@
-from typing import ClassVar
+from typing import Annotated, ClassVar
 
 import numpy as np
 from pydantic import Field
 
-from ledfx.configuration.fields import CoercedFloat
+from ledfx.configuration.fields import CoercedFloat, InForms
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.effects.gradient import GradientEffect
 from ledfx.effects.temporal import TemporalEffect
@@ -24,9 +24,13 @@ class FadeEffect(TemporalEffect, GradientEffect):
     HIDDEN_KEYS: ClassVar[list[str]] = ["gradient_roll", "gradient_roll_bass"]
 
     class Config(TemporalEffect.Config, GradientEffect.Config):
-        speed: CoercedFloat = Field(
-            0.5, description="Rate of change of color", ge=0.1, le=10
-        )
+        speed: Annotated[
+            CoercedFloat,
+            InForms(
+                help="How fast the light goes through the gradient. At 1 it takes "
+                "about a minute from one end to the other."
+            ),
+        ] = Field(0.5, description="Rate of change of color", ge=0.1, le=10)
 
     config = TypedConfig(Config)
 
