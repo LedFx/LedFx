@@ -15,8 +15,10 @@
 
 	const id = $derived(light.id);
 	const of = $derived({ light: id });
-	/** What somebody tries out shows also on a light that has no effect. */
-	const isLit = $derived(light.active || !!light.draft);
+	/** What somebody tries out, and a pad's colour, show also on a light that has no effect. */
+	const isLit = $derived(
+		light.active || !!light.draft || (!light.effect && light.color_override !== null)
+	);
 
 	/** LedFx sends what the effect draws, also where there is no LED. */
 	const gaps = $derived.by(() => {

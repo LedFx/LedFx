@@ -84,13 +84,16 @@ test('make a set of pads, colour its lights, change its pads, size and lights, a
 	await request.delete(activePad);
 	await expect(pad).toHaveAttribute('aria-pressed', 'false');
 
-	// A pad needs something to colour.
-	const dark = page.getByText('None of these lights is on');
-	await expect(dark).toBeHidden();
+	// One that is switched off stays dark, and the page says which.
 	await request.patch(`/api/v2/virtuals/${SHELF}`, { data: { active: false } });
-	await expect(dark).toBeVisible();
+	const off = page.getByText('Shelf strip is switched off, and stays dark.');
+	await expect(off).toBeHidden();
+	await pad.click();
+	await expect(off).toBeVisible();
 	await request.patch(`/api/v2/virtuals/${SHELF}`, { data: { active: true } });
-	await expect(dark).toBeHidden();
+	await expect(off).toBeHidden();
+	await expect.poll(() => isGreen(preview)).toBe(true);
+	await back.click();
 
 	// A light that is in another venue moves.
 	const bar = await (await request.post('/api/v2/pad-sets', { data: { name: 'Bar' } })).json();
@@ -119,4 +122,32 @@ test('make a set of pads, colour its lights, change its pads, size and lights, a
 	await page.getByRole('menuitem', { name: 'Remove…' }).click();
 	await dialog.getByRole('button', { name: 'Remove' }).click();
 	await expect(page.getByText('No colour pads yet')).toBeVisible();
+});
+
+test('a pad lights a light that has no effect too', async ({ page, request }) => {
+	const venue = await (await request.post('/api/v2/pad-sets', { data: { name: 'Bar' } })).json();
+	const green = { rows: 1, columns: 1, pads: [{ color: '#00ff00' }] };
+	await request.patch(`/api/v2/pad-sets/${venue.id}`, {
+		data: { virtual_ids: [DESK], grid: green }
+	});
+	await page.goto(`/#/pads/${venue.id}`);
+	const preview = page.getByLabel('Live preview of Desk');
+	const pad = page.getByRole('group', { name: 'Pads' }).getByRole('button');
+	await pad.click();
+	await expect(pad).toHaveAttribute('aria-pressed', 'true');
+	await expect(preview).toBeVisible();
+	await expect.poll(() => isGreen(preview)).toBe(true);
+
+	// An effect that somebody tries out there goes first.
+	const definition = { version: 1, nodes: [], output: null };
+	const draft = await request.post('/api/v2/effect-drafts', {
+		data: { virtual_id: DESK, definition }
+	});
+	const tried = page.getByText('Desk doesn’t show it: somebody tries out an effect there.');
+	await expect(tried).toBeVisible();
+	await request.delete(`/api/v2/effect-drafts/${(await draft.json()).id}`);
+	await expect(tried).toBeHidden();
+	await page.getByRole('button', { name: 'Back to their own colours' }).click();
+	await expect(preview).toBeHidden();
+	await request.delete(`/api/v2/pad-sets/${venue.id}`);
 });

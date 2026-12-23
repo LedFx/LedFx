@@ -1564,14 +1564,83 @@
 	"variant_control_unsent": "Nothing has changed yet. Fill in the rest first.",
 	"venue_pads_colour": "Colour",
 	"venue_pads_colour_failed": "The lights didn’t take the colour",
-	"venue_pads_dark": "None of these lights is on, so a pad changes nothing. Choose an effect for one of them first.",
+	"venue_pads_desk_colour": [
+		{
+			"declarations": ["input count", "input names", "local many = count: plural"],
+			"selectors": ["many"],
+			"match": {
+				"many=one": "{names} doesn’t show it: the lighting desk sets its colour.",
+				"many=other": "{names} don’t show it: the lighting desk sets their colour."
+			}
+		}
+	],
+	"venue_pads_desk_paused": [
+		{
+			"declarations": ["input count", "input names", "local many = count: plural"],
+			"selectors": ["many"],
+			"match": {
+				"many=one": "{names} doesn’t show it: the lighting desk is paused for it.",
+				"many=*": "{names} don’t show it: the lighting desk is paused for them."
+			}
+		}
+	],
+	"venue_pads_draft": [
+		{
+			"declarations": ["input count", "input names", "local many = count: plural"],
+			"selectors": ["many"],
+			"match": {
+				"many=one": "{names} doesn’t show it: somebody tries out an effect there.",
+				"many=other": "{names} don’t show it: somebody tries out an effect there."
+			}
+		}
+	],
 	"venue_pads_gradient": "Gradient",
+	"venue_pads_in_use": [
+		{
+			"declarations": ["input count", "input names", "local many = count: plural"],
+			"selectors": ["many"],
+			"match": {
+				"many=one": "{names} doesn’t show it: another light uses its LEDs now.",
+				"many=*": "{names} don’t show it: other lights use their LEDs now."
+			}
+		}
+	],
 	"venue_pads_kind": "Kind",
 	"venue_pads_kind_gradient": "Gradient",
 	"venue_pads_mode": "Pressing a pad",
+	"venue_pads_no_leds": [
+		{
+			"declarations": ["input count", "input names", "local many = count: plural"],
+			"selectors": ["many"],
+			"match": {
+				"many=one": "{names} has no LEDs to show it on.",
+				"many=*": "{names} have no LEDs to show it on."
+			}
+		}
+	],
 	"venue_pads_one_colour": "One colour",
 	"venue_pads_release": "Back to their own colours",
 	"venue_pads_release_failed": "The lights didn’t get their own colours back",
+	"venue_pads_silence": [
+		{
+			"declarations": ["input count", "input names", "local many = count: plural"],
+			"selectors": ["many"],
+			"match": {
+				"many=one": "{names} stays dark while there is no sound, as you set it for silence.",
+				"many=*": "{names} stay dark while there is no sound, as you set it for silence."
+			}
+		}
+	],
+	"venue_pads_switched_off": [
+		{
+			"declarations": ["input count", "input names", "local many = count: plural"],
+			"selectors": ["many"],
+			"match": {
+				"many=one": "{names} is switched off, and stays dark.",
+				"many=*": "{names} are switched off, and stay dark."
+			}
+		}
+	],
 	"venue_pads_use": "Use",
 	"venue_page_choose": "Choose lights…",
 	"venue_page_columns": "Pads in a row",
@@ -1581,7 +1650,7 @@
 	"venue_page_no_lights": "It has no lights yet.",
 	"venue_page_rows": "Rows of pads",
 	"venue_page_size": "Name and size",
-	"venue_page_summary": "Press a pad to give all its lights that colour. Their effects go on.",
+	"venue_page_summary": "Press a pad to give all its lights that colour. Their effects go on. A light without one shows the plain colour.",
 	"venues_page_about": "A set of pads gives several lights a colour together at the press of a pad, while their effects go on.",
 	"venues_page_needs_light": "Pads colour lights, so add a device first.",
 	"venues_page_none": "No colour pads yet",
