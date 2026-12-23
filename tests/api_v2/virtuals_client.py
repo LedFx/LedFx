@@ -34,6 +34,7 @@ class ProblemErrorJson(TypedDict):
     loc: list[str | int]
     msg: str
     type: str
+    params: dict[str, object]
 
 
 class InUseByJson(TypedDict):

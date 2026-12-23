@@ -11,6 +11,7 @@ import pytest
 import serial
 from icmplib import Host
 
+from ledfx.api.v2.models.devices import DeviceNotLoaded
 from ledfx.configuration.hubs import all_settings
 from ledfx.configuration.jsonshape import as_dict
 from ledfx.configuration.models import DeviceEntry
@@ -19,6 +20,7 @@ from ledfx.devices.addresses import LOOKUP_TIMEOUT_S
 from ledfx.devices.dummy import DummyDevice
 from ledfx.errors import SafeMode
 from ledfx.ids import IdKind, is_id
+from ledfx.messages import Message
 from ledfx.utils import WLED
 from tests.api_v2.live_client import greeted
 from tests.api_v2.virtuals_client import (
@@ -331,6 +333,14 @@ async def test_a_device_that_did_not_load_shows_no_settings(v2_client: Client) -
         "reason": "This LedFx doesn't have its type",
         "message": None,
     }
+
+
+def test_a_device_that_did_not_load_has_the_key_of_its_reason() -> None:
+    gone = DeviceEntry.model_validate({"id": GONE, "type": "gone", "config": {}})
+    shown = DeviceNotLoaded.because(gone, Message("type_gone", "It is gone"))
+    assert shown.reason == "It is gone"
+    assert shown.message is not None
+    assert shown.message.key == "type_gone"
 
 
 async def test_a_device_without_its_bridge_says_so(v2_client: Client) -> None:
