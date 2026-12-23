@@ -135,6 +135,27 @@ test('a bridge that forgot LedFx is paired again, from its page', async ({ page 
 	expect(hubs.posted).toEqual(['/api/v2/hubs/hub_hue/pairing']);
 });
 
+test('a bridge from an old config without an address asks for it', async ({ page }) => {
+	const hubs = await answerHubs(page, [{ ...AWAY, address: '' }]);
+	await page.route(`**/api/v2/hubs/${HUE.id}`, async (route) => {
+		expect(route.request().postDataJSON()).toEqual({ address: HUE.address });
+		await route.fulfill({ json: HUE });
+		hubs.change([HUE]);
+	});
+	await page.goto('/#/devices');
+	const group = page.getByRole('region', { name: 'Kitchen bridge' });
+	await expect(group).toContainText('Needs its address');
+	await expect(group).not.toContainText('·');
+	await group.getByRole('link', { name: 'Enter its address' }).click();
+	await expect(page.getByText('LedFx doesn’t know its address any more.')).toBeVisible();
+	// It can’t be paired before that.
+	await expect(page.getByRole('button', { name: 'Pair again' })).toBeHidden();
+	await page.getByRole('textbox', { name: 'Address' }).fill(HUE.address);
+	await page.getByRole('button', { name: 'Save' }).click();
+	await expect(page.getByText('LedFx doesn’t know its address any more.')).toBeHidden();
+	await expect(page.getByRole('heading', { name: 'What is behind it' })).toBeVisible();
+});
+
 test('a device behind a bridge in trouble leads to the bridge', async ({ page }) => {
 	await page.route('**/api/v2/devices', async (route) => {
 		const answer = await route.fetch();
