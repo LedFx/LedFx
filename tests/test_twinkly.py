@@ -33,7 +33,10 @@ from ledfx.devices.twinkly_client import (
 )
 from ledfx.errors import RefusedConfig
 from ledfx.events import DeviceGeometryChangedEvent
-from tests.test_utilities.device_context import device_context, device_context_parts
+from tests.test_utilities.device_context import (
+    device_context,
+    device_context_parts,
+)
 from tests.test_utilities.device_output import reason_offline, settle
 from tests.test_utilities.fake_twinkly import FakeTwinkly
 
@@ -547,6 +550,69 @@ async def test_a_brightness_it_refuses_does_not_keep_it_from_going_back(
     assert light.mode == "playlist"
 
 
+@pytest.mark.parametrize("chosen_since", ["playlist", "movie"])
+async def test_a_brightness_it_refused_is_put_back_next_time(
+    light: FakeTwinkly, frames: Frames, chosen_since: str
+) -> None:
+    light.mode = "playlist"
+    light.brightness = {"mode": "enabled", "value": 30}
+    async with running(lamp()) as device:
+        light.refuses_with = {"led/out/brightness": 400}
+        device.deactivate()
+        await settle(device)
+        assert light.mode == "playlist"
+        assert light.brightness == {"mode": "enabled", "value": 100}
+        light.refuses_with = {}
+        light.mode = chosen_since
+        device.activate()
+        await settle(device)
+        assert light.brightness == {"mode": "enabled", "value": 100}
+    assert light.mode == chosen_since
+    assert light.brightness == {"mode": "enabled", "value": 30}
+
+
+async def test_a_light_turned_off_and_on_again_by_somebody_is_left_alone(
+    light: FakeTwinkly, frames: Frames
+) -> None:
+    """At its button, say: then LedFx's login still counts."""
+    light.brightness = {"mode": "enabled", "value": 30}
+    async with running(lamp()) as device:
+        output = device._supervisor.output
+        assert output is not None
+        light.turn_off()
+        assert await output.sender.ask_for_real_time() is SessionAnswer.GIVEN_AWAY
+        light.mode = "playlist"
+    assert light.modes_asked == ["rt"]
+    assert light.mode == "playlist"
+
+
+async def test_a_light_that_ledfx_got_back_is_put_back(
+    light: FakeTwinkly, frames: Frames
+) -> None:
+    light.mode = "playlist"
+    async with running(lamp()) as device:
+        output = device._supervisor.output
+        assert output is not None
+        light.turn_off()
+        assert await output.sender.ask_for_real_time() is SessionAnswer.GIVEN_AWAY
+        light.mode = "rt"
+        assert await output.sender.ask_for_real_time() is SessionAnswer.STREAMS
+    assert light.mode == "playlist"
+
+
+async def test_a_light_that_may_be_turned_off_is_left_alone_for_now(
+    light: FakeTwinkly, frames: Frames
+) -> None:
+    light.mode = "playlist"
+    async with running(lamp()) as device:
+        light.turn_off()
+        light.leaves_out_the_answer_to = "gestalt"
+        device.deactivate()
+        await settle(device)
+        assert light.mode == "off"
+        assert device._before is not None
+
+
 async def test_dimming_that_was_off_is_off_again(
     light: FakeTwinkly, frames: Frames
 ) -> None:
@@ -627,6 +693,24 @@ async def test_what_the_user_set_since_wins_over_what_could_not_be_put_back(
         assert light.mode == "rt"
     assert light.mode == mode
     assert light.brightness == {"mode": "enabled", "value": percent}
+
+
+async def test_another_effect_chosen_since_wins_over_the_one_not_put_back(
+    light: FakeTwinkly, frames: Frames
+) -> None:
+    light.mode = "effect"
+    light.effect_id = 3
+    async with running(lamp()) as device:
+        light.is_reachable = False
+        device.deactivate()
+        await settle(device)
+        light.is_reachable = True
+        light.mode = "effect"
+        light.effect_id = 7
+        device.activate()
+        await settle(device)
+        assert light.mode == "rt"
+    assert (light.mode, light.effect_id) == ("effect", 7)
 
 
 async def test_each_time_it_goes_back_to_what_it_did_then(
@@ -740,6 +824,36 @@ async def test_a_login_that_cannot_be_renewed_opens_the_output_anew(
         stream.client._login = replace(stream.client.login, renew_at=0.0)
         light.refuses_with = {"login": 400}
         assert await device._ask_and_renew(stream) is SessionAnswer.FORGOT
+
+
+@pytest.mark.parametrize("lost", ["login", "verify"])
+async def test_a_renewal_that_got_no_answer_is_no_other_apps_login(
+    monkeypatch: pytest.MonkeyPatch, light: FakeTwinkly, frames: Frames, lost: str
+) -> None:
+    usual_reply = light.reply
+
+    def log_in_without_a_word(
+        path: str, asked: dict[str, str] | None
+    ) -> dict[str, object]:
+        answer = usual_reply(path, asked)
+        return {"code": 1000} if path == "login" else answer
+
+    light.mode = "playlist"
+    light.brightness = {"mode": "enabled", "value": 30}
+    async with running(lamp()) as device:
+        output = device._supervisor.output
+        assert output is not None
+        stream = output.sender
+        stream.client._login = replace(stream.client.login, renew_at=0.0)
+        if lost == "login":
+            monkeypatch.setattr(light, "reply", log_in_without_a_word)
+        else:
+            light.refuses_with = {"verify": 503}
+        assert await device._ask_and_renew(stream) is SessionAnswer.FORGOT
+        monkeypatch.setattr(light, "reply", usual_reply)
+        light.refuses_with = {}
+    assert light.mode == "playlist"
+    assert light.brightness == {"mode": "enabled", "value": 30}
 
 
 @pytest.mark.parametrize("unit_s", [0.001, 1.0])

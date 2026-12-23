@@ -270,6 +270,7 @@
 	"less_than_equal": "Input should be less than or equal to {le}",
 	"lifx_strip_not_supported": "This LIFX strip has no extended multizone mode, which LedFx needs.",
 	"lifx_tiles_not_found": "The LIFX device has not found its tiles yet.",
+	"lifx_tiles_of_different_size": "LedFx can't drive LIFX tiles of different sizes together.",
 	"light_cannot_run": "LedFx can't run this light. The log has the details.",
 	"light_effect_not_started": "LedFx could not start the effect of this light. The log has the details.",
 	"light_gaps_too_long": "a light's gaps take at most {most} pixels",

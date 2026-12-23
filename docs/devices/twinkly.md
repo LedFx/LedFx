@@ -29,7 +29,10 @@ where they are.
 | Layout | **Automatic**: a matrix if the light's LEDs form a grid, as those of a curtain do, otherwise a strip. **Strip**: always a strip, in the order of the cable |
 | White mode | How the white LEDs of an RGB+W light are used. **Accurate** takes what red, green and blue have in common and shows it with white. **Brighter** adds white to it. **Zero** leaves white off. Other lights have no white LEDs |
 
-A tree or a string is a strip for now, also if you mapped it with your phone.
+LedFx goes by where the LEDs are, not by what the light is called. Most trees and
+strings form no grid, and are a strip for now, also if you mapped them with your phone.
+A string whose LEDs do form a grid becomes a matrix: choose **Strip** if you want the
+order of the cable.
 
 ## What to know
 
@@ -39,7 +42,9 @@ A tree or a string is a strip for now, also if you mapped it with your phone.
   the effect in LedFx and start it again. Switch Home Assistant's integration off
   meanwhile: it logs in again and again.
 - **What it did before.** When LedFx stops, the light goes back to its own effect and
-  brightness, unless somebody else took it over or turned it off.
+  brightness, unless somebody else took it over or turned it off. If LedFx was killed
+  or its computer lost power, the light may stay at full brightness: set it in the
+  Twinkly app.
 - **Speed.** LedFx sends no more frames a second than the light says it can show.
   Lights with many LEDs may show only 12 to 25.
 - **Groups.** Each light of a group is a device of its own in LedFx. Add them all, and

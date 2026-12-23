@@ -194,6 +194,18 @@ async def test_a_matrix_that_has_lost_its_tiles_has_no_order_yet() -> None:
             await read_led_order(device)
 
 
+@pytest.mark.parametrize("side", ["width", "height"])
+async def test_tiles_of_different_sizes_are_refused(side: str) -> None:
+    """Every frame would name one size for all of them."""
+    light = turned_tiles()
+    light.state.tile_devices[0][side] = 5
+    async with on_the_network(light) as port, streaming_to(port) as device:
+        assert (
+            reason_offline(device)
+            == "LedFx can't drive LIFX tiles of different sizes together."
+        )
+
+
 async def test_lost_tiles_are_no_bug(
     monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
