@@ -282,6 +282,39 @@ def test_safe_urlopen_within_adds_up_what_is_read(answer: bytes) -> None:
         resp.read()
 
 
+@pytest.mark.parametrize(
+    ("code", "drip", "seconds", "error"),
+    [
+        pytest.param(302, FLOOD, 5, DownloadTooLarge, id="too large"),
+        pytest.param(308, b"", 0.3, TimeoutError, id="stalls"),
+    ],
+)
+@pytest.mark.usefixtures("public_port")
+def test_a_redirect_that_cannot_be_read_is_closed(
+    monkeypatch: pytest.MonkeyPatch,
+    code: int,
+    drip: bytes,
+    seconds: float,
+    error: type[Exception],
+) -> None:
+    sockets: list[socket.socket] = []
+    connect = socket.socket.connect
+
+    def connect_and_note(sock: socket.socket, address: tuple[str, int]) -> None:
+        sockets.append(sock)
+        connect(sock, address)
+
+    monkeypatch.setattr(security_utils._DeadlineSocket, "connect", connect_and_note)
+    redirect = b"HTTP/1.1 %d Moved\r\nLocation: /b.png\r\n\r\n" % code
+    with (
+        slow_server(redirect, drip) as port,
+        pytest.raises(error),
+        safe_urlopen_within(seconds, f"http://127.0.0.1:{port}/a.png", max_bytes=1000),
+    ):
+        pass
+    assert [sock.fileno() for sock in sockets] == [-1]
+
+
 @pytest.mark.usefixtures("public_port")
 def test_safe_urlopen_within_tries_the_next_address_in_time(
     monkeypatch: pytest.MonkeyPatch,
