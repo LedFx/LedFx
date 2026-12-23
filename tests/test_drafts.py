@@ -2,7 +2,6 @@
 
 import asyncio
 import json
-import queue
 import threading
 import time
 import timeit
@@ -51,6 +50,7 @@ RED = [255.0, 0.0, 0.0]
 BLACK = [0.0, 0.0, 0.0]
 GREEN = [0.0, 255.0, 0.0]
 BLUE = [0.0, 0.0, 255.0]
+STRIP = Shape(pixel_count=10, rows=1)
 # running_core stops the drawing thread from calling it: here a test asks for each
 # frame.
 draw_frame = Virtual.draw_frame
@@ -1008,31 +1008,244 @@ async def test_a_definition_is_tried_on_the_light_that_a_later_request_chose(
     assert _next_color(_light(core)) == RED
 
 
-async def test_a_light_that_the_draft_has_left_refuses_nothing(
+async def test_a_move_does_not_wait_until_somebody_stops_dragging(
     core: MagicMock, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Blue is too slow for BIRD, where the draft is only while blue is tried."""
-    blue, on_bird, on_matrix = _solid("#0000ff"), threading.Event(), threading.Event()
-    is_tried = queue.SimpleQueue[int]()
+    """Each definition that is taken makes the move try its light again. That takes
+    longer than the time until the next one."""
 
-    def try_out(version: Version, grid: Grid, *_arguments: object) -> Pace:
+    def try_out(_version: Version, grid: Grid, *_arguments: object) -> Pace:
+        if grid.columns == 50:
+            time.sleep(0.05)
+        return Pace.FULL
+
+    draft = await _start(core, virtual_id=MATRIX)
+    monkeypatch.setattr(drafts, "try_out", try_out)
+    monkeypatch.setattr("ledfx.effect_builder.effect.try_out", try_out)
+    move = asyncio.create_task(core.drafts.change(draft.id, virtual_id=BIRD))
+    shade = 0
+    async with asyncio.timeout(3):
+        while not move.done():
+            shade = (shade + 1) % 256
+            await core.drafts.change(draft.id, description=_solid(f"#0000{shade:02x}"))
+    assert draft.virtual_id == BIRD
+    assert draft.description == _solid(f"#0000{shade:02x}")
+
+
+async def test_a_definition_does_not_wait_until_the_shape_stays(
+    core: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    blue = _solid("#0000ff")
+
+    def try_out(version: Version, *_arguments: object) -> Pace:
         if version.description == blue:
-            is_tried.put(grid.columns)
-            assert (on_bird if grid.columns == 50 else on_matrix).wait(5)
-            if grid.columns == 50:
-                raise TooHeavy("a")
+            time.sleep(0.05)
         return Pace.FULL
 
     draft = await _start(core, virtual_id=MATRIX)
     monkeypatch.setattr(drafts, "try_out", try_out)
     monkeypatch.setattr("ledfx.effect_builder.effect.try_out", try_out)
     change = asyncio.create_task(core.drafts.change(draft.id, description=blue))
-    assert await asyncio.to_thread(is_tried.get, timeout=5) == 64
+    shape = Shape(pixel_count=1, rows=1)
+    async with asyncio.timeout(3):
+        while not change.done():
+            shape = Shape(shape.pixel_count + 1, rows=1)
+            await core.drafts.change(draft.id, shape=shape)
+    assert (draft.description, draft.own_shape) == (blue, shape)
+
+
+async def test_what_was_tried_on_another_light_meanwhile_does_not_count(
+    core: MagicMock, assets: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The draft goes away and comes back while a definition for BIRD is checked,
+    which is too slow there."""
+    picture = _node("picture", image="a.png")
+    has_moved, on_matrix, is_tried = (
+        asyncio.Event(),
+        threading.Event(),
+        threading.Event(),
+    )
+    load = core.pictures.load
+
+    async def slowly(srcs: set[str]) -> object:
+        if srcs:
+            await has_moved.wait()
+        return await load(srcs)
+
+    def try_out(version: Version, grid: Grid, *_arguments: object) -> Pace:
+        if version.description == picture:
+            if grid.columns == 50:
+                raise TooHeavy("a")
+            is_tried.set()
+            assert on_matrix.wait(5)
+        return Pace.FULL
+
+    draft = await _start(core)
+    monkeypatch.setattr(core.pictures, "load", slowly)
+    monkeypatch.setattr(drafts, "try_out", try_out)
+    monkeypatch.setattr("ledfx.effect_builder.effect.try_out", try_out)
+    change = asyncio.create_task(core.drafts.change(draft.id, description=picture))
+    await asyncio.sleep(0)
+    await core.drafts.change(draft.id, virtual_id=MATRIX)
+    has_moved.set()
+    assert await asyncio.to_thread(is_tried.wait, 5)
     await core.drafts.change(draft.id, virtual_id=BIRD)
     on_matrix.set()
-    assert await asyncio.to_thread(is_tried.get, timeout=5) == 50
+    with pytest.raises(Invalid):
+        await change
+    assert draft.description == _solid("#ff0000")
+
+
+async def test_a_definition_is_tried_in_the_shape_that_the_last_light_had(
+    core: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The draft goes to MATRIX while one is checked that takes it off its light."""
+    blue, red_goes_on, blue_goes_on = (
+        _solid("#0000ff"),
+        threading.Event(),
+        threading.Event(),
+    )
+
+    def try_out(version: Version, grid: Grid, *_arguments: object) -> Pace:
+        if version.description != blue:
+            assert red_goes_on.wait(5)
+        elif grid.columns == 64:
+            raise TooHeavy("a")
+        else:
+            assert blue_goes_on.wait(5)
+        return Pace.FULL
+
+    draft = await _start(core)
+    monkeypatch.setattr(drafts, "try_out", try_out)
+    move = asyncio.create_task(core.drafts.change(draft.id, virtual_id=MATRIX))
+    await asyncio.sleep(0)
+    change = asyncio.create_task(
+        core.drafts.change(draft.id, description=blue, virtual_id=None)
+    )
+    await asyncio.sleep(0)
+    red_goes_on.set()
+    await move
+    blue_goes_on.set()
+    with pytest.raises(Invalid):
+        await change
+    assert (draft.virtual_id, draft.description) == (MATRIX, _solid("#ff0000"))
+
+
+@pytest.mark.parametrize(
+    ("earlier", "later"),
+    [
+        ({"description": _solid("#0000ff")}, {"description": _solid("#00ff00")}),
+        ({"shape": STRIP}, {"shape": None}),
+    ],
+    ids=["definition", "shape"],
+)
+async def test_what_a_later_request_has_replaced_is_not_refused(
+    core: MagicMock,
+    monkeypatch: pytest.MonkeyPatch,
+    earlier: DraftChanges,
+    later: DraftChanges,
+) -> None:
+    draft = await _start(core)
+    go_on, is_tried = threading.Event(), threading.Event()
+
+    def try_out(version: Version, grid: Grid, *_arguments: object) -> Pace:
+        if version.description == earlier.get("description") or grid.columns == 10:
+            is_tried.set()
+            assert go_on.wait(5)
+            raise TooHeavy("a")
+        return Pace.FULL
+
+    monkeypatch.setattr(drafts, "try_out", try_out)
+    monkeypatch.setattr("ledfx.effect_builder.effect.try_out", try_out)
+    change = asyncio.create_task(core.drafts.change(draft.id, **earlier))
+    assert await asyncio.to_thread(is_tried.wait, 5)
+    await core.drafts.change(draft.id, **later)
+    go_on.set()
+    await change
+    assert draft.description == later.get("description", _solid("#ff0000"))
+    assert draft.own_shape is None
+
+
+async def test_a_draft_can_end_while_it_is_tried_on_a_new_light(
+    core: MagicMock, checking_takes_long: threading.Event
+) -> None:
+    checking_takes_long.set()
+    draft = await _start(core, virtual_id=None)
+    checking_takes_long.clear()
+    move = asyncio.create_task(core.drafts.change(draft.id, virtual_id=BIRD))
+    await asyncio.sleep(0.01)
+    core.drafts.end(draft.id)
+    checking_takes_long.set()
+    with pytest.raises(NotFound):
+        await move
+    assert _light(core).draft is None
+
+
+async def test_a_draft_can_end_while_it_is_tried_again(
+    core: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    blue = _solid("#0000ff")
+    goes_on = {50: threading.Event(), 64: threading.Event()}
+    is_tried = {50: threading.Event(), 64: threading.Event()}
+
+    def try_out(version: Version, grid: Grid, *_arguments: object) -> Pace:
+        if version.description == blue:
+            is_tried[grid.columns].set()
+            assert goes_on[grid.columns].wait(5)
+        return Pace.FULL
+
+    draft = await _start(core)
+    monkeypatch.setattr(drafts, "try_out", try_out)
+    monkeypatch.setattr("ledfx.effect_builder.effect.try_out", try_out)
+    change = asyncio.create_task(core.drafts.change(draft.id, description=blue))
+    assert await asyncio.to_thread(is_tried[50].wait, 5)
     await core.drafts.change(draft.id, virtual_id=MATRIX)
-    on_bird.set()
+    goes_on[50].set()
+    assert await asyncio.to_thread(is_tried[64].wait, 5)
+    core.drafts.end(draft.id)
+    goes_on[64].set()
+    with pytest.raises(NotFound):
+        await change
+    assert draft.description == _solid("#ff0000")
+
+
+async def test_a_color_that_is_deleted_while_a_change_waits_for_its_turn(
+    core: MagicMock,
+) -> None:
+    color = core.palette.colors.create("Mine", "#0000ff")
+    draft = await _start(core)
+    async with draft.turn:
+        change = asyncio.create_task(
+            core.drafts.change(draft.id, description=_solid(color.id))
+        )
+        while not draft.turn._waiters:
+            await asyncio.sleep(0.001)
+        core.palette.colors.delete(color.id)
+    await change
+    assert draft.description == _solid("#0000ff")
+    assert _next_color(_light(core)) == BLUE
+
+
+async def test_a_light_that_the_draft_has_left_refuses_nothing(
+    core: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Blue is too slow for BIRD, where the draft was when blue came."""
+    blue, go_on, is_tried = _solid("#0000ff"), threading.Event(), threading.Event()
+
+    def try_out(version: Version, grid: Grid, *_arguments: object) -> Pace:
+        if version.description == blue and grid.columns == 50:
+            is_tried.set()
+            assert go_on.wait(5)
+            raise TooHeavy("a")
+        return Pace.FULL
+
+    draft = await _start(core)
+    monkeypatch.setattr(drafts, "try_out", try_out)
+    monkeypatch.setattr("ledfx.effect_builder.effect.try_out", try_out)
+    change = asyncio.create_task(core.drafts.change(draft.id, description=blue))
+    assert await asyncio.to_thread(is_tried.wait, 5)
+    await core.drafts.change(draft.id, virtual_id=MATRIX)
+    go_on.set()
     await change
     assert (draft.virtual_id, draft.description) == (MATRIX, blue)
 
@@ -1720,8 +1933,6 @@ async def test_nothing_of_a_draft_is_stored(core: MagicMock) -> None:
 
 
 # ---- on no light ---------------------------------------------------------------
-
-STRIP = Shape(pixel_count=10, rows=1)
 
 
 def _too_slow_at_this_size() -> Message:

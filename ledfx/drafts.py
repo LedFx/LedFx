@@ -11,7 +11,7 @@ import logging
 import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from enum import StrEnum
 from functools import partial
 from typing import TYPE_CHECKING, TypedDict
@@ -229,6 +229,8 @@ class Draft:
     # request that set it: one whose definition took longer to check comes too late.
     changes_sent: int = field(default=0, repr=False)
     set_by: dict[str, int] = field(default_factory=dict, repr=False)
+    # The request that has it is about to be taken, or refused. Others wait.
+    turn: asyncio.Lock = field(default_factory=asyncio.Lock, repr=False)
 
     def may_set(self, thing: str, number: int) -> bool:
         """Whether no later request than number has set a thing."""
@@ -285,15 +287,35 @@ class _Trial:
 
 @dataclass(frozen=True)
 class _Outcome:
-    """What a draft will be, once a request is taken that is still being checked."""
+    """What a request makes of a draft, as far as its trial depends on it."""
 
-    virtual_id: VirtualIdStr | None
-    own_shape: Shape | None
-    has_new_shape: bool
-    # Of the definition that it has already. None: the request brings a new one.
+    # Of the definition that the draft has already. None: the request brings a new one.
     revision: int | None
-    # What takes too long there is stopped.
-    is_on_screen: bool
+    virtual_id: VirtualIdStr | None
+    # To that light, from another or from none.
+    moves: bool
+    # The shape for the time without a light.
+    on_screen: Shape | None
+    is_new_shape: bool
+    # It is on no light, and drawn in that shape already.
+    is_shown_so: bool
+
+    @property
+    def is_new(self) -> bool:
+        return self.revision is None
+
+    @property
+    def is_to_be_tried(self) -> bool:
+        return self.is_new or self.moves or self.is_new_shape
+
+
+@dataclass(frozen=True)
+class _Tried:
+    """How it went with an outcome. Neither: there was nothing to try."""
+
+    outcome: _Outcome
+    trial: _Trial | None = None
+    refusal: LedFxError | None = None
 
 
 @dataclass(eq=False)
@@ -741,91 +763,104 @@ class Drafts:
     async def _try_change(
         self, draft: Draft, changes: DraftChanges, number: int
     ) -> _Trial | None:
-        """Try out what request number makes of draft, and once more when others have
-        changed that meanwhile: then it was tried in the wrong place, and what that
-        refused says nothing.
+        """Try out what request number makes of draft. When others have changed that
+        meanwhile, it was tried in the wrong place, and what that refused says
+        nothing: then it is tried once more, and the others wait. So nobody who keeps
+        changing a draft holds another up.
 
         None when there is nothing to try. Raises NotFound when the draft ends
-        meanwhile."""
+        meanwhile. Nothing else runs between the last look at the draft and the
+        caller, which has to take the change before it awaits anything."""
         with self._checking(changes.get("description", draft.description)) as sent:
-            while True:
-                outcome = self._outcome(draft, changes, number)
-                trial: _Trial | None = None
-                refusal: LedFxError | None = None
-                try:
-                    trial = await self._try_outcome(draft, outcome, sent)
-                except LedFxError as error:
-                    refusal = error
+            tried = await self._try_out(draft, changes, number, sent)
+            async with draft.turn:
                 self.get_or_raise(draft.id)
-                if self._outcome(draft, changes, number) != outcome:
-                    continue
-                if refusal is not None:
-                    raise refusal
-                return trial
+                # More than once only when the draft loses its light, say.
+                while self._outcome(draft, changes, number) != tried.outcome:
+                    tried = await self._try_out(draft, changes, number, sent)
+                    self.get_or_raise(draft.id)
+        if tried.refusal is not None:
+            raise tried.refusal
+        if tried.trial is None:
+            return None
+        return replace(tried.trial, description=sent.description)
 
     def _outcome(self, draft: Draft, changes: DraftChanges, number: int) -> _Outcome:
         """A later request may have set the same thing: then that stays."""
-        virtual_id, own_shape = draft.virtual_id, draft.own_shape
+        is_new = "description" in changes and draft.may_set("definition", number)
+        virtual_id = draft.virtual_id
         if "virtual_id" in changes and draft.may_set("light", number):
             virtual_id = changes["virtual_id"]
-        has_new_shape = "shape" in changes and draft.may_set("shape", number)
-        if "shape" in changes and has_new_shape:
-            own_shape = changes["shape"]
-        is_new = "description" in changes and draft.may_set("definition", number)
-        revision = None if is_new else draft.revision
-        is_on_screen = draft.frames is not None
-        return _Outcome(virtual_id, own_shape, has_new_shape, revision, is_on_screen)
-
-    async def _try_outcome(
-        self, draft: Draft, outcome: _Outcome, sent: _Sent
-    ) -> _Trial | None:
-        """Try out a new definition where the draft is to be, and in the shape that it
-        has for the time without a light, so that nothing is drawn there unmeasured. A
-        new light and a new shape are tried in any case. None when there is none of
-        these."""
-        is_new = outcome.revision is None
-        virtual_id = outcome.virtual_id
-        on_light = virtual_id is not None
-        moves = virtual_id != draft.virtual_id
-        on_screen = outcome.own_shape
-        if on_screen is None and not on_light:
+        on_screen, sets_shape = draft.own_shape, False
+        if "shape" in changes and draft.may_set("shape", number):
+            on_screen, sets_shape = changes["shape"], True
+        if on_screen is None and virtual_id is None:
             on_screen = draft.effect.status.shape
         is_shown_so = (
-            not on_light and draft.frames is not None and on_screen == draft.shape
+            virtual_id is None and draft.frames is not None and on_screen == draft.shape
         )
-        is_new_shape = (
-            outcome.has_new_shape and on_screen is not None and not is_shown_so
+        return _Outcome(
+            revision=None if is_new else draft.revision,
+            virtual_id=virtual_id,
+            moves=virtual_id is not None and virtual_id != draft.virtual_id,
+            on_screen=on_screen,
+            is_new_shape=sets_shape and on_screen is not None and not is_shown_so,
+            is_shown_so=is_shown_so,
         )
-        if not is_new and not (moves and on_light) and not is_new_shape:
-            return None
-        pace: Pace | None = None
-        screen_problem: Told | None = None
-        if not is_new:
+
+    async def _try_out(
+        self, draft: Draft, changes: DraftChanges, number: int, sent: _Sent
+    ) -> _Tried:
+        outcome = self._outcome(draft, changes, number)
+        if not outcome.is_to_be_tried:
+            return _Tried(outcome)
+        if not outcome.is_new:
             sent.description = draft.description
         pictures = await self._ledfx.pictures.load(picture_srcs(sent.description))
-        self.get_or_raise(draft.id)
-        if not is_new:
-            sent.description = draft.description  # it can have changed meanwhile
+        # The draft can have changed meanwhile, also its definition.
+        outcome = self._outcome(draft, changes, number)
+        if not outcome.is_to_be_tried:
+            return _Tried(outcome)
+        if not outcome.is_new:
+            sent.description = draft.description
             # One that was missing can have been uploaded since. One that is shown
             # and was deleted stays.
             pictures = without_missing(pictures)
+        try:
+            trial = await self._try_outcome(draft, outcome, sent, pictures)
+        except LedFxError as refusal:
+            return _Tried(outcome, refusal=refusal)
+        return _Tried(outcome, trial)
+
+    async def _try_outcome(
+        self, draft: Draft, outcome: _Outcome, sent: _Sent, pictures: Pictures
+    ) -> _Trial:
+        """Try out a new definition where the draft is to be, and in the shape that it
+        has for the time without a light, so that nothing is drawn there unmeasured. A
+        new light and a new shape are tried in any case."""
+        is_new, virtual_id = outcome.is_new, outcome.virtual_id
+        on_light = virtual_id is not None
         with_its_own = {**draft.effect.pictures, **pictures}
         version = version_of(sent.description, self._ledfx.palette)
-        if virtual_id is not None and moves:
+        pace: Pace | None = None
+        screen_problem: Told | None = None
+        if virtual_id is not None and outcome.moves:
             refusal = _in_definition if is_new else _on_this_light
             pace = await self._try_on_light(virtual_id, version, with_its_own, refusal)
-        elif is_new and (on_light or is_shown_so):
+        elif is_new and (on_light or outcome.is_shown_so):
             pace = await self._try_where_it_is(draft, version, with_its_own)
-        is_tried_on_screen = is_new_shape or (is_new and not is_shown_so)
-        if on_screen is not None and is_tried_on_screen:
+        is_tried_on_screen = outcome.is_new_shape or (
+            is_new and not outcome.is_shown_so
+        )
+        if outcome.on_screen is not None and is_tried_on_screen:
             is_to_blame = is_new and not on_light
             refusal = _in_definition_on_screen if is_to_blame else _in_shape
             try:
                 screen_pace = await self._try_on(
-                    Screen(on_screen), version, with_its_own, refusal
+                    Screen(outcome.on_screen), version, with_its_own, refusal
                 )
             except LedFxError as refused:
-                if is_new_shape or not on_light:
+                if outcome.is_new_shape or not on_light:
                     raise
                 screen_problem = refused.told
             else:
@@ -835,10 +870,8 @@ class Drafts:
     async def _try_where_it_is(
         self, draft: Draft, version: Version, pictures: Pictures
     ) -> Pace | None:
-        """Try version out where the draft is now. Without a light or a shape, nothing
-        can be measured."""
-        if draft.virtual_id is None and draft.frames is None:
-            return None
+        """Try version out where the draft is drawn now. None when it is taken from
+        there meanwhile."""
         with self._between_frames(draft):
             effect = draft.effect  # not one that is still in a long frame
         try:
