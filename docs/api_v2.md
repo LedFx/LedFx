@@ -777,7 +777,8 @@ Behaviour worth knowing:
   `needs_matrix` is mostly a plain colour on a segment without `is_matrix`. If no segment is
   a matrix, such effects are left out.
 - `PATCH …/wled-effect` with a `segment_id` and a `wled_effect_id` chooses another for one
-  segment, and changes nothing else of it: not its speed, colours or palette. If
+  segment, and LedFx changes nothing else of it: not its speed, colours or palette. (A few of
+  WLED's effects set some of the segment's other sliders themselves while they run.) If
   `runs_playlist` is true, say first that this ends the playlist. The WLED also no longer
   counts as showing its preset, and doesn't save the effect. It doesn't pass this change on
   to other WLEDs, but its next change of its own, of the brightness for example, brings the

@@ -118,6 +118,9 @@ class WledSetUp:
 
 # Each is whole, so that it can be said in other languages.
 NO_ANSWER = Sentence("wled_not_answering", "This WLED does not answer.")
+_NO_WHOLE_ANSWER = Sentence(
+    "wled_answer_not_whole", "This WLED is busy, or its answer was cut off. Try again."
+)
 ANOTHER_WLED = Sentence(
     "another_wled_at_address", "Another WLED answers at the address of this one."
 )
@@ -281,17 +284,26 @@ async def read(wled: WLED) -> Reading:
         raise UnknownSettings(version) from error
 
 
-async def ask(asked: Awaitable[_Said]) -> _Said:
+class _NoWholeAnswer(WLEDNoAnswer):
     """A WLED that is busy says so (503), or gives half an answer. That is as good as
     none: a later one will do."""
+
+
+async def ask(asked: Awaitable[_Said]) -> _Said:
+    """Raises WLEDNoAnswer also for a WLED that is busy, and for half an answer."""
     try:
         return await asked
     except json.JSONDecodeError as error:
-        raise WLEDNoAnswer("half an answer") from error
+        raise _NoWholeAnswer("half an answer") from error
     except WLEDRefused as error:
         if error.status == 503:
-            raise WLEDNoAnswer("it is busy") from error
+            raise _NoWholeAnswer("it is busy") from error
         raise
+
+
+def why_not_ready(error: WLEDNoAnswer) -> Message:
+    """For a person who waits for the answer."""
+    return _NO_WHOLE_ANSWER() if isinstance(error, _NoWholeAnswer) else NO_ANSWER()
 
 
 def _gets_sound(info: _Info) -> bool:
@@ -319,7 +331,7 @@ async def filled_in_page(wled: WLED, reading: Reading, port: int) -> Form:
         raise UnknownSettings(reading.version) from error
     pins = {name: int(pin) for name, pin in _PIN.findall(script)}
     if pins.keys() != _PINS:
-        raise WLEDNoAnswer("half an answer")
+        raise _NoWholeAnswer("half an answer")
     try:
         if reading.is_esp8266:
             _check_spi_pins(pins, script)
@@ -430,7 +442,7 @@ async def set_up(
     except UnknownSettings as error:
         raise Conflict(error.told(port)) from error
     except WLEDNoAnswer as error:
-        raise NotReady(NO_ANSWER()) from error
+        raise NotReady(why_not_ready(error)) from error
 
     async def where_it_was() -> WLED:
         return wled

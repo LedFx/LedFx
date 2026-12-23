@@ -474,11 +474,46 @@ async def test_something_else_answers_at_the_address(
     assert problem["detail"] == "What answers at the address of this WLED is none."
 
 
-@pytest.mark.parametrize("answer", ["busy", "half"])
-async def test_a_wled_that_does_not_tell_its_effects_now(
-    v2_client: Client, shelf: StandInWled, answer: Literal["busy", "half"]
+async def test_a_list_of_effects_that_ends_early_is_asked_for_again(
+    v2_client: Client, shelf: StandInWled
 ) -> None:
-    shelf.next_answers = ["good", answer]
+    """WLED 16 cuts json/fxdata now and then. It comes after json/info and
+    json/effects."""
+    whole = await (await v2_client.get(WLED_EFFECT_URL)).json()
+    cut_four_times: list[Literal["good", "busy", "half"]]
+    cut_four_times = ["good", "good", "half", "half", "half", "half"]
+    shelf.next_answers = cut_four_times.copy()
+    assert await (await v2_client.get(WLED_EFFECT_URL)).json() == whole
+    assert shelf.next_answers == []
+
+    shelf.next_answers = cut_four_times.copy()
+    choice = {"segment_id": 0, "wled_effect_id": 6}
+    assert (await v2_client.patch(WLED_EFFECT_URL, json=choice)).status == 200
+    assert len(shelf.state_writes) == 1
+
+
+@pytest.mark.parametrize(
+    "answers", [["good", "busy"], ["good", "half"], ["good", "good", *["half"] * 5]]
+)
+async def test_a_wled_that_does_not_tell_its_effects_now(
+    v2_client: Client,
+    shelf: StandInWled,
+    answers: list[Literal["good", "busy", "half"]],
+) -> None:
+    """It answers, so LedFx doesn't say that it does not."""
+    shelf.next_answers = answers
+    problem = await expect_problem(
+        await v2_client.get(WLED_EFFECT_URL), 503, "unavailable"
+    )
+    assert problem["detail"] == (
+        "This WLED is busy, or its answer was cut off. Try again."
+    )
+
+
+async def test_a_wled_that_is_gone_does_not_answer(
+    v2_client: Client, shelf: StandInWled
+) -> None:
+    shelf.is_there = False
     problem = await expect_problem(
         await v2_client.get(WLED_EFFECT_URL), 503, "unavailable"
     )

@@ -266,6 +266,10 @@ async def test_an_odd_answer_is_none(
     wled.next_answers = [odd]
     with pytest.raises(WLEDNoAnswer):
         await filled_in_page(HERE, before, PORT)
+    wled.next_answers = [odd]
+    with pytest.raises(NotReady, match="is busy, or its answer was cut off"):
+        await set_up(HERE, "shelf", PORT)
+    assert wled.written == []
 
 
 async def test_odd_answers_after_the_restart_are_passed_over(

@@ -21,10 +21,10 @@ from ledfx.messages import Message
 from ledfx.utils import WLED, WLEDNoAnswer
 from ledfx.wled_audio_reactive import (
     ANOTHER_WLED,
-    NO_ANSWER,
     NO_WLED,
     ask,
     is_known_version,
+    why_not_ready,
 )
 from ledfx.wled_discovery import mac_or_none
 
@@ -153,7 +153,7 @@ def _said_for_people() -> Iterator[None]:
     try:
         yield
     except WLEDNoAnswer as error:
-        raise NotReady(NO_ANSWER()) from error
+        raise NotReady(why_not_ready(error)) from error
     except ValueError as error:  # it refuses, or answers with something else
         raise Conflict(NO_WLED()) from error
 

@@ -415,7 +415,13 @@ class WLED:
     async def get_effect_data(self) -> object:
         """What each of them needs and follows, in the same order. Raises as get_info
         does."""
-        return await self._read_json("json/fxdata", timeout=WLED_INFO_TIMEOUT_S)
+        # WLED 16 (respondModeData) sends as many texts at a time as there is room for,
+        # and ends its answer early when there is room for none. A real one did so with
+        # one answer in eight, and with one in four while it was busy.
+        for _ in range(4):
+            with suppress(json.JSONDecodeError):
+                return await self._read_json("json/fxdata", WLED_INFO_TIMEOUT_S)
+        return await self._read_json("json/fxdata", WLED_INFO_TIMEOUT_S)
 
     async def get_whole_state(self) -> object:
         """What it shows, as it sent it. Raises as get_info does."""
