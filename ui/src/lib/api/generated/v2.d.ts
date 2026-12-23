@@ -1012,8 +1012,11 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * Hold a flash for hold_ms from now, also when it is fading out.
-         * @description With 0 it fades out now. 404 when it has ended: start another one.
+         * Hold a flash for hold_ms from now.
+         * @description One that is fading out comes up again from where it is: as fast as its ramp, or as
+         *     its fade if it has no ramp. With 0 it fades out now from where it is, also while it
+         *     is still coming up. fade_ms is the time from full, so it is gone sooner then. 404
+         *     when it has ended: start another one.
          */
         patch: operations["update_flash"];
         trace?: never;
@@ -17514,7 +17517,7 @@ export interface components {
         FlashUpdate: {
             /**
              * Hold (ms)
-             * @description Counts from now. 0: it fades out
+             * @description Counts from now. 0: it fades out now, from where it is
              */
             hold_ms: number;
         };
