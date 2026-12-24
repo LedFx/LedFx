@@ -31,8 +31,14 @@
         "Ok": {
           "$ref": "#/components/messages/Ok"
         },
+        "OpenPictureStream": {
+          "$ref": "#/components/messages/OpenPictureStream"
+        },
         "OpenSoundStream": {
           "$ref": "#/components/messages/OpenSoundStream"
+        },
+        "Picture": {
+          "$ref": "#/components/messages/Picture"
         },
         "PreviewFrame": {
           "$ref": "#/components/messages/PreviewFrame"
@@ -158,6 +164,14 @@
         },
         "summary": "The message with this id was accepted."
       },
+      "OpenPictureStream": {
+        "description": "The effect fits a picture to its lights. It shows one stream at a time: the first\nthat sends a picture, until that has sent none for 3 seconds and another one does.\nIt keeps the last picture when the stream ends, by a close of this id or with its\nconnection.\n\nSend at most 60 pictures a second of up to 65536 pixels, and no larger ones than the\nlights need. LedFx leaves out what is over that, and says so with an error once a\nsecond at most.",
+        "name": "open_picture_stream",
+        "payload": {
+          "$ref": "#/components/schemas/OpenPictureStream"
+        },
+        "summary": "Send pictures to the lights that have the Frontend effect."
+      },
       "OpenSoundStream": {
         "description": "GET /audio/devices lists it as an input of the kind web, with this name, until\nthe client closes this id or its connection ends. LedFx listens to it if it is\nthe chosen input and something needs sound. When a chosen input is back under\nits name, LedFx listens to it again. If several streams have one name, LedFx hears\nthe one that opened last, and the one before it once that has ended.\n\nSend the sound as it is made. LedFx takes blocks of up to a tenth of a second,\nas much sound as is played and a tenth more, and a quarter of a second at once\nafter a pause. It leaves out what is over that, and says so with an error once a\nsecond at most.",
         "name": "open_sound_stream",
@@ -165,6 +179,47 @@
           "$ref": "#/components/schemas/OpenSoundStream"
         },
         "summary": "Be one of LedFx's sound inputs, and send it sound."
+      },
+      "Picture": {
+        "contentType": "application/octet-stream",
+        "description": "Little-endian. Byte 0: 4, the kind, whose layout never changes. 1: reserved. 2-3: rows. 4-5: columns. 6-7: reserved. 8-11: the id of the message that opened it. From 12: the red, green and blue of each pixel, row by row from the top left: at most 65536 pixels, such as 256 rows of 256.",
+        "name": "Picture",
+        "payload": {
+          "format": "binary",
+          "type": "string"
+        },
+        "summary": "The next picture.",
+        "x-ledfx-binary-data": {
+          "type": "uint8",
+          "values_per_cell": 3
+        },
+        "x-ledfx-binary-header": {
+          "byte_order": "little",
+          "fields": [
+            {
+              "name": "kind",
+              "offset": 0,
+              "type": "uint8"
+            },
+            {
+              "name": "rows",
+              "offset": 2,
+              "type": "uint16"
+            },
+            {
+              "name": "columns",
+              "offset": 4,
+              "type": "uint16"
+            },
+            {
+              "name": "id",
+              "offset": 8,
+              "type": "uint32"
+            }
+          ],
+          "length": 12
+        },
+        "x-ledfx-binary-kind": 4
       },
       "PreviewFrame": {
         "contentType": "application/octet-stream",
@@ -1088,6 +1143,39 @@
           "fps"
         ],
         "title": "Ok",
+        "type": "object"
+      },
+      "OpenPictureStream": {
+        "additionalProperties": false,
+        "description": "Send pictures to the lights that have the Frontend effect.\n\nThe effect fits a picture to its lights. It shows one stream at a time: the first\nthat sends a picture, until that has sent none for 3 seconds and another one does.\nIt keeps the last picture when the stream ends, by a close of this id or with its\nconnection.\n\nSend at most 60 pictures a second of up to 65536 pixels, and no larger ones than the\nlights need. LedFx leaves out what is over that, and says so with an error once a\nsecond at most.",
+        "properties": {
+          "id": {
+            "description": "Chosen by the client. It names what this message opens until a close or the end of the connection; used again, it replaces that.",
+            "maximum": 4294967295,
+            "minimum": 0,
+            "title": "ID",
+            "type": "integer"
+          },
+          "name": {
+            "description": "What people call this stream",
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]*$",
+            "title": "Name",
+            "type": "string"
+          },
+          "type": {
+            "const": "open_picture_stream",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "name"
+        ],
+        "title": "OpenPictureStream",
         "type": "object"
       },
       "OpenSoundStream": {
@@ -2169,6 +2257,53 @@
       "tags": [
         {
           "name": "clients"
+        }
+      ]
+    },
+    "open_picture_stream": {
+      "action": "receive",
+      "channel": {
+        "$ref": "#/channels/websocket"
+      },
+      "messages": [
+        {
+          "$ref": "#/channels/websocket/messages/OpenPictureStream"
+        }
+      ],
+      "reply": {
+        "channel": {
+          "$ref": "#/channels/websocket"
+        },
+        "messages": [
+          {
+            "$ref": "#/channels/websocket/messages/Ok"
+          },
+          {
+            "$ref": "#/channels/websocket/messages/Refused"
+          }
+        ]
+      },
+      "summary": "Send pictures to the lights that have the Frontend effect.",
+      "tags": [
+        {
+          "name": "pictures"
+        }
+      ]
+    },
+    "open_picture_stream.takes": {
+      "action": "receive",
+      "channel": {
+        "$ref": "#/channels/websocket"
+      },
+      "messages": [
+        {
+          "$ref": "#/channels/websocket/messages/Picture"
+        }
+      ],
+      "summary": "What the client sends into the stream of open_picture_stream.",
+      "tags": [
+        {
+          "name": "pictures"
         }
       ]
     },

@@ -137,6 +137,7 @@ CASES = {
     "close": Case({}),
     "join_clients": Case(TABLET, another_client_writes),
     "open_sound_stream": Case({"name": "Tablet", "sample_rate": 48000}),
+    "open_picture_stream": Case({"name": "Visualizer"}),
     "send_client_message": Case(
         {
             "topic": "custom",

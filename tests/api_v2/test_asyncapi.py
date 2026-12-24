@@ -152,6 +152,7 @@ def test_every_message_of_the_table_is_in_it(document: Document) -> None:
         "log",
         "client_messages",
         "SoundBlock",
+        "Picture",
     }
     assert len(names) == len(set(names))
     websocket = as_dict(as_dict(document["channels"])["websocket"])
