@@ -1,6 +1,5 @@
 import asyncio
 import inspect
-import json
 import logging
 import struct
 import time
@@ -11,9 +10,7 @@ from typing import (
     TYPE_CHECKING,
     Annotated,
     ClassVar,
-    Literal,
     SupportsInt,
-    TypedDict,
     get_args,
 )
 
@@ -23,7 +20,19 @@ from aiohttp import WSMsgType, web
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from ledfx.api import RestEndpoint
-from ledfx.api.jsonutil import default, dumps
+from ledfx.api.client_messages import (
+    MAX_PAYLOAD_SIZE,
+    BroadcastType,
+    ClientMetadata,
+    ClientType,
+    TargetConfig,
+    TargetMode,
+    default_name,
+    filter_targets,
+    name_taken,
+    payload_size,
+)
+from ledfx.api.jsonutil import dumps
 from ledfx.api.websocket_stop import call_on_stop, close_socket
 from ledfx.configuration.fields import coerce
 from ledfx.events import (
@@ -38,7 +47,6 @@ from ledfx.events import (
     SongDetectedEvent,
     VisualisationUpdateEvent,
 )
-from ledfx.fsutil import HALF_AN_EMOJI_AS_JSON
 from ledfx.old_effect_types import filter_with_current_type
 
 if TYPE_CHECKING:
@@ -128,29 +136,10 @@ def pcm16_to_float32(pcm: bytes) -> np.ndarray:
     return samples.astype(np.float32)
 
 
-# Phase 2: Client metadata constants
-ClientType = Literal[
-    "controller", "visualiser", "mobile", "display", "api", "not-set", "unknown"
-]
 VALID_CLIENT_TYPES: tuple[ClientType, ...] = get_args(ClientType)
-
-# Phase 3: Broadcasting constants and message models
-BroadcastType = Literal["visualiser_control", "scene_sync", "color_palette", "custom"]
-TargetMode = Literal["all", "type", "names", "uuids"]
 BROADCAST_TYPES: list[str] = list(get_args(BroadcastType))
 TARGET_MODES: list[str] = list(get_args(TargetMode))
-MAX_PAYLOAD_SIZE = 2048
 NonEmptyStr = Annotated[str, Field(min_length=1)]
-
-
-class ClientMetadata(TypedDict):
-    """What LedFx knows about a connected websocket client."""
-
-    ip: str | None
-    name: str | None
-    type: ClientType
-    device_id: str | None
-    connected_at: float | None
 
 
 class BaseMessage(BaseModel):
@@ -740,10 +729,7 @@ class WebsocketConnection:
     # Phase 1: Metadata utility methods
     def _name_taken(self, name: str) -> bool:
         """Whether another client already uses name (loop only)."""
-        return any(
-            client_uuid != self.uid and metadata["name"] == name
-            for client_uuid, metadata in WebsocketConnection.client_metadata.items()
-        )
+        return name_taken(name, WebsocketConnection.client_metadata, self.uid)
 
     def _reserve_and_set_client_name(self, desired_name: str) -> tuple[str, bool]:
         """Atomically check for name conflicts, resolve them, and persist metadata.
@@ -807,7 +793,7 @@ class WebsocketConnection:
 
         # Generate default name if not provided
         if not name:
-            name = f"Client-{self.uid[:8]}"
+            name = default_name(self.uid)
 
         # Store device_id and type before atomic name reservation
         self.device_id = device_id
@@ -905,57 +891,13 @@ class WebsocketConnection:
 
     # Phase 3: Broadcasting methods
     def _filter_targets(
-        self, target_config: dict, clients: dict, sender_uuid: str
+        self,
+        target_config: TargetConfig,
+        clients: Mapping[str, ClientMetadata],
+        sender_uuid: str,
     ) -> list[str]:
-        """Filter clients based on target configuration (fail-closed validation).
-
-        Args:
-            target_config: Targeting specification with mode and parameters
-            clients: Dictionary of connected clients {uuid: metadata}
-            sender_uuid: UUID of sender (excluded from mode='all' to prevent self-echo)
-
-        Returns:
-            List of target client UUIDs (sender excluded from mode='all')
-        """
-        mode = target_config.get("mode")
-
-        if mode == "all":
-            # Exclude sender to prevent self-echo
-            return [uuid for uuid in clients if uuid != sender_uuid]
-
-        elif mode == "type":
-            value = target_config.get("value")
-            if not value:
-                _LOGGER.warning("Target mode 'type' requires 'value' field")
-                return []
-            return [
-                client_uuid
-                for client_uuid, meta in clients.items()
-                if meta.get("type") == value
-            ]
-
-        elif mode == "names":
-            names = target_config.get("names")
-            if not names or not isinstance(names, list):
-                _LOGGER.warning("Target mode 'names' requires 'names' list")
-                return []
-            return [
-                client_uuid
-                for client_uuid, meta in clients.items()
-                if meta.get("name") in names
-            ]
-
-        elif mode == "uuids":
-            uuids = target_config.get("uuids")
-            if not uuids or not isinstance(uuids, list):
-                _LOGGER.warning("Target mode 'uuids' requires 'uuids' list")
-                return []
-            # Only return UUIDs that exist in connected clients
-            return [client_uuid for client_uuid in uuids if client_uuid in clients]
-
-        else:
-            _LOGGER.warning("Invalid target mode: %s", mode)
-            return []
+        """The ids of the clients that a message is for."""
+        return filter_targets(target_config, clients, sender_uuid)
 
     @websocket_handler("broadcast")
     def broadcast_handler(self, message):
@@ -971,14 +913,11 @@ class WebsocketConnection:
 
         # Validate payload size
         payload = validated_data["payload"]
-        payload_bytes = json.dumps(payload, ensure_ascii=False, default=default).encode(
-            errors=HALF_AN_EMOJI_AS_JSON
-        )
-        payload_size = len(payload_bytes)
-        if payload_size > MAX_PAYLOAD_SIZE:
+        size = payload_size(payload)
+        if size > MAX_PAYLOAD_SIZE:
             self.send_error(
                 message["id"],
-                f"Payload size ({payload_size} bytes) exceeds maximum ({MAX_PAYLOAD_SIZE} bytes)",
+                f"Payload size ({size} bytes) exceeds maximum ({MAX_PAYLOAD_SIZE} bytes)",
             )
             return
 
@@ -987,7 +926,7 @@ class WebsocketConnection:
 
         # Derive sender identity from WebSocket connection (server-side)
         sender_uuid = self.uid
-        sender_name = self.client_name or f"Client-{sender_uuid[:8]}"
+        sender_name = self.client_name or default_name(sender_uuid)
         sender_type = self.client_type
 
         # Filter targets based on target configuration

@@ -407,26 +407,6 @@
     },
     {
       "path": "ledfx/api/websocket.py",
-      "name": "implicit-any-type-argument",
-      "concise_description": "Cannot determine the type parameter `_KT` for generic class `dict[_KT, _VT]`"
-    },
-    {
-      "path": "ledfx/api/websocket.py",
-      "name": "implicit-any-type-argument",
-      "concise_description": "Cannot determine the type parameter `_VT` for generic class `dict[_KT, _VT]`"
-    },
-    {
-      "path": "ledfx/api/websocket.py",
-      "name": "implicit-any-type-argument",
-      "concise_description": "Cannot determine the type parameter `_KT` for generic class `dict[_KT, _VT]`"
-    },
-    {
-      "path": "ledfx/api/websocket.py",
-      "name": "implicit-any-type-argument",
-      "concise_description": "Cannot determine the type parameter `_VT` for generic class `dict[_KT, _VT]`"
-    },
-    {
-      "path": "ledfx/api/websocket.py",
       "name": "implicit-any-parameter",
       "concise_description": "`broadcast_handler` is missing an annotation for parameter `message`"
     },
