@@ -3721,7 +3721,8 @@ class VirtualManager:
         can be repeated. Does not save, and does not fire
         VirtualRemovedEvent: the caller fires it once the change is saved."""
         virtual.clear_color_override()  # or it would show its venue's pad
-        self._stop_effect(virtual)
+        with self._ledfx.events.automated():  # or it would end a silence scene
+            self._stop_effect(virtual)
         # After that, as the virtuals which the draft displaced get their pixels back.
         self._take_draft_from(virtual, LightLost.GONE)
         # Finish the clear now: a deferred clear_frame would run after destroy
