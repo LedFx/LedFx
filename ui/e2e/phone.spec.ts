@@ -61,8 +61,9 @@ test('no page is wider than a phone, whatever things are called', async ({ page,
 	const desk = page.getByRole('region', { name: 'What the desk does' });
 	await desk.getByRole('button', { name: 'Add', exact: true }).click();
 	const dialog = page.getByRole('dialog');
-	await dialog.getByLabel('Set of pads').click();
-	await page.getByRole('option', { name: long('Stage') }).click();
+	// Playwright's phone in Firefox sends no pointer events for a click, only for a tap.
+	await dialog.getByLabel('Set of pads').tap();
+	await page.getByRole('option', { name: long('Stage') }).tap();
 	await expect(dialog.getByLabel('Set of pads')).toContainText('Stage');
 	expect(await dialog.evaluate((it) => it.scrollWidth - it.clientWidth)).toBeLessThanOrEqual(0);
 

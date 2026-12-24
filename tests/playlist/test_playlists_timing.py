@@ -1,4 +1,6 @@
 import asyncio
+import itertools
+from collections.abc import Sequence
 from types import SimpleNamespace
 
 import pytest
@@ -33,6 +35,18 @@ class DummyCore:
             },
         )()
         self.scenes = DummySceneManager()
+
+
+@pytest.fixture
+def never_the_same_order(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Each shuffle of four items gives another order. A real one can give the
+    same order again by chance, which looks as if there was no new shuffle."""
+    orders = itertools.permutations(range(4))
+
+    def another_order(_items: Sequence[int], _count: int) -> list[int]:
+        return list(next(orders))
+
+    monkeypatch.setattr("ledfx.playlists.random.sample", another_order)
 
 
 @pytest.mark.asyncio
@@ -77,6 +91,7 @@ async def test_shuffle_per_cycle(tmp_path):
 
 
 @pytest.mark.asyncio
+@pytest.mark.usefixtures("never_the_same_order")
 async def test_shuffle_regenerates_on_natural_cycle_completion(tmp_path):
     """Test that shuffle generates a new random order after completing a full
     cycle via natural timer progression (not manual next/prev)."""
@@ -112,9 +127,6 @@ async def test_shuffle_regenerates_on_natural_cycle_completion(tmp_path):
     assert order2 is not None
     assert sorted(order2) == [0, 1, 2, 3]
 
-    # With 4! = 24 possible permutations, verify we got a different order
-    # In extremely rare cases (<5%) this might fail, but it's very unlikely
-    # We run this multiple cycles to increase confidence
     orders_seen = [tuple(order1), tuple(order2)]
 
     # Wait for 2 more cycles
@@ -125,7 +137,7 @@ async def test_shuffle_regenerates_on_natural_cycle_completion(tmp_path):
         assert order is not None
         orders_seen.append(tuple(order))
 
-    # With 4 samples from 24 permutations, we should see at least 2 different orders
+    # Not 4: on a slow machine, a cycle may end after its order was read.
     unique_orders = set(orders_seen)
     assert len(unique_orders) >= 2, (
         f"Expected shuffle to generate different orders but got: {orders_seen}"
@@ -135,6 +147,7 @@ async def test_shuffle_regenerates_on_natural_cycle_completion(tmp_path):
 
 
 @pytest.mark.asyncio
+@pytest.mark.usefixtures("never_the_same_order")
 async def test_next_regenerates_shuffle_on_wrap(tmp_path):
     """Test that calling next() regenerates shuffle order when wrapping from
     last item back to first."""
@@ -182,10 +195,8 @@ async def test_next_regenerates_shuffle_on_wrap(tmp_path):
         assert order is not None
         orders_seen.append(tuple(order))
 
-    # With 4! = 24 permutations and 4 samples, should see at least 2 different
-    unique_orders = set(orders_seen)
-    assert len(unique_orders) >= 2, (
-        f"Expected next() to generate different shuffle orders but got: {orders_seen}"
+    assert len(set(orders_seen)) == 4, (
+        f"Expected next() to generate a new shuffle order each time but got: {orders_seen}"
     )
 
     await manager.stop()
