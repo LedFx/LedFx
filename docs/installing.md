@@ -29,12 +29,12 @@ Here is a list of tested ESP8266 firmware that works with LedFx:
 
 ## Which processor
 
-An Intel or AMD computer needs a processor with SSE4.2 (the level x86-64-v2). Intel's have
-it since about 2009, AMD's since about 2011. Computers with ARM, such as a Raspberry Pi or
+An Intel or AMD computer needs a processor of the level x86-64-v2, which has SSE4.2, POPCNT
+and a few more. Intel's have it since about 2009, AMD's since about 2011. Computers with ARM, such as a Raspberry Pi or
 a Mac with Apple silicon, aren't affected.
 
 A virtual machine can hide it. In Proxmox, set the machine's processor type to `host` or
-`x86-64-v2-AES` instead of `kvm64`, then shut the machine down and start it again. A
+`x86-64-v2` instead of `kvm64`, then shut the machine down and start it again. A
 restart from inside isn't enough.
 
 Without it LedFx doesn't start, and the log says `NumPy was built with baseline
