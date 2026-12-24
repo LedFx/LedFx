@@ -21,7 +21,7 @@ const track = {
 	track_id: null,
 	position_ms: null,
 	duration_ms: null,
-	is_playing: null,
+	is_playing: null
 };
 
 test('says nothing about what does not play', () => {
@@ -37,10 +37,28 @@ test('says nothing about what does not play', () => {
 test('names a track by what its source knows', () => {
 	const named = (known: object) =>
 		readNowPlaying({ ...nothing, config, track: { ...track, ...known } }).track;
-	expect(named({})).toEqual({ title: 'Steady Beat', about: 'Test Bed' });
+	expect(named({})).toMatchObject({ title: 'Steady Beat', about: 'Test Bed' });
 	expect(named({ album: 'Generated' })?.about).toBe('Test Bed · Generated');
-	expect(named({ title: null })).toEqual({ title: 'Test Bed', about: '' });
+	expect(named({ title: null })).toMatchObject({ title: 'Test Bed', about: '' });
 	expect(named({ title: null, artist: null })).toBeUndefined();
+});
+
+test('says where in the track it is, if its player does', () => {
+	const read = (known: object) =>
+		readNowPlaying({ ...nothing, config, track: { ...track, ...known } }).track;
+	const readAt = expect.any(Number);
+	expect(read({})).toMatchObject({ isPaused: false, progress: undefined });
+	expect(read({ is_playing: false })).toMatchObject({ isPaused: true, progress: undefined });
+	expect(read({ position_ms: 0, duration_ms: 90_000, is_playing: true })).toMatchObject({
+		isPaused: false,
+		progress: { position: 0, duration: 90_000, isPlaying: true, readAt }
+	});
+	expect(read({ position_ms: 5000 })?.progress).toEqual({
+		position: 5000,
+		duration: undefined,
+		isPlaying: false,
+		readAt
+	});
 });
 
 test('asks for the picture again when the cover is another', () => {

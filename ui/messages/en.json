@@ -1488,6 +1488,8 @@
 		}
 	],
 	"track_nothing": "Nothing that LedFx knows the name of. A Sendspin server says what it plays. LedFx can also ask the players on its own computer, once you allow it.",
+	"track_paused": "Paused",
+	"track_paused_at": "Paused at {time}",
 	"trouble_text_since": "{reason} Since {#time}{when}{/time}.",
 	"update_check_button": "Check for updates",
 	"update_check_failed": "LedFx couldn’t reach GitHub to find out.",

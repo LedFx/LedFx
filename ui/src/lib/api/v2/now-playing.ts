@@ -3,6 +3,7 @@ import { thumbnailUrl } from '../address';
 import { renaming } from '../errors';
 import type { components } from '../generated/v2';
 import { answer, v2 } from '../http';
+import type { Progress } from '../../progress';
 import type { VirtualId } from '../types';
 
 type Answer = components['schemas']['NowPlaying'];
@@ -20,7 +21,13 @@ export type NowPlayingUses = {
 	};
 };
 export interface NowPlaying {
-	track?: { title: string; about: string };
+	track?: {
+		title: string;
+		about: string;
+		isPaused: boolean;
+		/** Not every player says where in the track it is. */
+		progress?: Progress;
+	};
 	/** The address of a small picture of the cover. */
 	cover?: string;
 	/** Made from the cover. */
@@ -38,7 +45,15 @@ export function readNowPlaying({ track, artwork, config, local_players }: Answer
 	const known = [track?.title, track?.artist, track?.album].filter((text) => text) as string[];
 	const [title, ...about] = known;
 	return {
-		track: title === undefined ? undefined : { title, about: about.join(' · ') },
+		track:
+			track && title !== undefined
+				? {
+						title,
+						about: about.join(' · '),
+						isPaused: track.is_playing === false,
+						progress: progressOf(track)
+					}
+				: undefined,
 		// Every cover has the same address in LedFx, so its hash makes a browser ask again.
 		cover: artwork?.src
 			? thumbnailUrl(artwork.src, { size: 256, version: artwork.hash ?? undefined })
@@ -46,6 +61,16 @@ export function readNowPlaying({ track, artwork, config, local_players }: Answer
 		gradients: artwork?.gradients ?? {},
 		uses: config as NowPlayingUses,
 		asksPlayers: local_players
+	};
+}
+
+function progressOf(track: NonNullable<Answer['track']>): Progress | undefined {
+	if (track.position_ms === null) return undefined;
+	return {
+		position: track.position_ms,
+		duration: track.duration_ms ?? undefined,
+		isPlaying: track.is_playing === true,
+		readAt: performance.now()
 	};
 }
 
