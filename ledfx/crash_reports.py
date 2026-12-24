@@ -187,9 +187,14 @@ def take_answer_of_setup(config_dir: str, can_be_stored: bool) -> bool | None:
 
 
 class _ReportSender(HttpTransport):
-    """Sends reports in a thread, and none that still waits once stopped is set."""
+    """Sends reports in a thread, and none that still waits once it is killed."""
 
     stopped = False
+
+    @override
+    def kill(self) -> None:
+        self.stopped = True
+        super().kill()
 
     @override
     def _send_envelope(self, envelope: "Envelope") -> None:
@@ -224,6 +229,8 @@ def _reporter(transport: type[Transport] | Transport) -> sentry_sdk.Client:
     return sentry_sdk.Client(
         _RELEASES_DSN if released else _DEVELOPMENT_DSN,
         transport=transport,
+        # The SDK takes this from a variable of the environment if it isn't given.
+        environment="production",
         release=f"ledfx@{PROJECT_VERSION}" + ("" if released else f"-{_commit()}"),
         # Only what finds errors. The others add the installed packages and the
         # command line, and headers of Sentry's to every request LedFx makes.
@@ -239,6 +246,9 @@ def _reporter(transport: type[Transport] | Transport) -> sentry_sdk.Client:
         # These would go out without any error.
         auto_session_tracking=False,
         send_client_reports=False,
+        # A copy of each report for a program on this computer. Without this, a
+        # variable of the environment turns it on.
+        spotlight=False,
         # A peer dropping its socket (a browser tab reloading, a script
         # exiting mid-request) is expected; Windows reports it as these.
         # Applies to captured exceptions and to error logs with exc_info.
@@ -263,8 +273,8 @@ def stop_crash_reports() -> None:
     client = sentry_sdk.get_client()
     if not client.is_active():
         return
-    if isinstance(client.transport, _ReportSender):
-        client.transport.stopped = True
+    if client.transport is not None:
+        client.transport.kill()  # first: close() sends what the SDK has collected
     sentry_sdk.get_global_scope().set_client(None)
     client.close(timeout=0)
     _LOGGER.info("Crash reports are off.")
