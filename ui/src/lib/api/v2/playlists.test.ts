@@ -105,8 +105,7 @@ test('counts the scene that plays from 1', async () => {
 		place: 2,
 		count: 3,
 		paused: true,
-		duration: 30_000,
-		left: 12_000
+		progress: { position: 18_000, duration: 30_000, isPlaying: false, readAt: expect.any(Number) }
 	});
 });
 
