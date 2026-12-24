@@ -2511,10 +2511,9 @@ class DeviceManager(RegistryLoader[Device]):
         if device_type == "wled":
             if resolved_dest is None:
                 raise RefusedConfig(
-                    Message(
-                        "wled_address_missing", "WLED devices require an ip_address"
-                    ),
+                    Message("wled_address_missing", "Enter the address of the WLED."),
                     setting="ip_address",
+                    with_ids="WLED devices require an ip_address",
                 )
             # Here: that module needs this one.
             from ledfx.devices.wled import reported_matrix

@@ -154,7 +154,12 @@ class E131Device(AddressLookupDevice[ConnectionlessOutput[E131Output]]):
             RequiredWhen(
                 "transmission",
                 "unicast",
-                Message("e131_address_missing", "unicast needs an ip_address"),
+                Message(
+                    "e131_address_missing",
+                    "Enter the address of the device. Or choose "
+                    '"To the whole network (multicast)" under "Send to".',
+                ),
+                v1_text="unicast needs an ip_address",
             ),
             InForms(
                 title="Address",

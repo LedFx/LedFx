@@ -586,7 +586,10 @@ async def test_a_missing_address_is_told_with_the_other_mistakes(
     problem = await expect_problem(resp, 422, "validation")
     told = {error["loc"][-1]: error for error in problem["errors"]}
     assert set(told) == {"ip_address", "pixel_count"}
-    assert told["ip_address"]["msg"] == "unicast needs an ip_address"
+    assert told["ip_address"]["msg"] == (
+        "Enter the address of the device. Or choose "
+        '"To the whole network (multicast)" under "Send to".'
+    )
     assert told["ip_address"]["type"] == "e131_address_missing"
 
 

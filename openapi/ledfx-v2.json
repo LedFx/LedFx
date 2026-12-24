@@ -28654,6 +28654,7 @@
           "ip_address": {
             "default": "127.0.0.1",
             "description": "The host name or IP address of Music Assistant. 127.0.0.1 is the computer LedFx runs on.",
+            "minLength": 1,
             "title": "Address",
             "type": "string"
           },
@@ -29075,6 +29076,7 @@
           "ip_address": {
             "description": "The host name or IP address of Music Assistant. 127.0.0.1 is the computer LedFx runs on.",
             "maxLength": 253,
+            "minLength": 1,
             "title": "Address",
             "type": "string"
           },

@@ -90,7 +90,7 @@ test('a refusal goes when its setting is no longer needed', async ({ page }) => 
 	await page.goto('/#/add-device/e131');
 	await page.getByRole('textbox', { name: 'Name' }).fill('Stage');
 	await page.getByRole('button', { name: 'Add', exact: true }).click();
-	const reason = page.getByText('unicast needs an ip_address');
+	const reason = page.getByText('Enter the address of the device.');
 	await expect(reason).toBeVisible();
 	await page.getByRole('combobox', { name: 'Send to' }).click();
 	await page.getByRole('option', { name: 'multicast' }).click();

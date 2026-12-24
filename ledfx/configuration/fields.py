@@ -84,9 +84,9 @@ REQUIRED_WHEN_ERROR = "required_when"
 class RequiredWhen:
     """Annotated metadata: the field needs a value while setting is value, as in
     ``ip_address: Annotated[str | None, RequiredWhen("transmission", "unicast",
-    "unicast needs an ip_address")]``. None and "" are no value, and message is
-    the refusal. The JSON Schema says it to forms: v2's with if and then, v1's with
-    x-ledfx-required-when.
+    "Enter the address")]``. None and "" are no value, and message is the refusal.
+    v1_text: what v1 and the log say, where v1 has said it in another way. The JSON
+    Schema says it to forms: v2's with if and then, v1's with x-ledfx-required-when.
 
     The model declares setting before the field, and validates defaults
     (LedFxModel does), or a field that is left out goes unnoticed."""
@@ -94,16 +94,18 @@ class RequiredWhen:
     setting: str
     value: bool | int | str
     message: Told
+    v1_text: str | None = None
 
     def _check(self, own_value: object, info: ValidationInfo) -> object:
         # info.data lacks a setting that is refused itself.
         if own_value in (None, "") and info.data.get(self.setting) == self.value:
+            error = BadValue(self.message, v1_text=self.v1_text)
             raise PydanticCustomError(
                 REQUIRED_WHEN_ERROR,
                 "{told}",
                 # v2 reads the sentence with its key from error, as it does for a
                 # ValueError. v1 shows told.
-                {"told": str(self.message), "error": BadValue(self.message)},
+                {"told": str(error), "error": error},
             )
         return own_value
 

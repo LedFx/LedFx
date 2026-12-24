@@ -15838,7 +15838,8 @@
           "title": "Address",
           "description": "The host name or IP address of Music Assistant. 127.0.0.1 is the computer LedFx runs on.",
           "type": "string",
-          "default": "127.0.0.1"
+          "default": "127.0.0.1",
+          "minLength": 1
         },
         "port": {
           "title": "Port",
