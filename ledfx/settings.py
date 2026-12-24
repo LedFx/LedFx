@@ -321,7 +321,8 @@ class Settings:
         """Replace the whole config with raw, a config LedFx exported, and
         restart LedFx. A config of an older version is migrated; a value that
         is not valid takes its default. What the migration changed is in a
-        report of its own. Leaves safe mode. LedFx keeps its own crash_reports.
+        report of its own. Leaves safe mode. LedFx keeps its own crash_reports,
+        and takes the file's instance_id, if it has one.
 
         LedFx keeps its own ACCESS_SETTINGS, and gets the secrets back that the
         export left out and it still has. When its own config did not load, it
@@ -383,6 +384,8 @@ class Settings:
         config.migration_report = report_file
         # A file, maybe someone else's, is no answer to whether to send them.
         config.crash_reports = own.crash_reports
+        # A file with an id moves that LedFx here; one without can't name another.
+        config.instance_id = config.instance_id or own.instance_id
         kept: list[AccessSetting] = []
         if not take_access_settings:
             # When config.json did not load, LedFx's own host is the default,
@@ -420,10 +423,11 @@ class Settings:
 
     async def reset(self) -> None:
         """Bring every setting back to its default, without any device,
-        virtual or scene, and restart LedFx. Leaves safe mode. Raises
+        virtual or scene, and restart LedFx. It keeps its instance_id: whoever
+        knows it by that finds it again. Leaves safe mode. Raises
         ConfigNotWritten."""
         await asyncio.to_thread(self._back_up, "DELETE")
-        await self._replace(LedFxConfig())
+        await self._replace(LedFxConfig(instance_id=self._ledfx.config.instance_id))
 
     def _back_up(self, reason: str) -> str | None:
         """Copy config.json, and return the path of the copy, or None when

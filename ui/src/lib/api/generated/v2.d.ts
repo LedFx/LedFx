@@ -338,6 +338,9 @@ export interface paths {
          *     changes them. Only when config.json did not load does LedFx take the
          *     file's host, if it is a loopback address.
          *
+         *     LedFx takes the file's id, which GET /system shows, so on another computer it
+         *     is the same LedFx to its clients. If the file has none, LedFx keeps its own.
+         *
          *     The file's integrations replace LedFx's, with the servers they connect
          *     to, such as an MQTT broker. Warn the user before importing a file from
          *     someone else.
@@ -362,8 +365,8 @@ export interface paths {
         put?: never;
         /**
          * Bring every setting back to its default, and restart LedFx.
-         * @description Devices, virtuals, scenes and everything else go. LedFx backs up the
-         *     config it has. It also works in safe mode, and ends it.
+         * @description Devices, virtuals, scenes and everything else go. Only the id in GET /system
+         *     stays. LedFx backs up the config it has. It also works in safe mode, and ends it.
          */
         post: operations["reset_config"];
         delete?: never;
@@ -21949,6 +21952,11 @@ export interface components {
              * @description The IP addresses of LedFx's computer
              */
             hosts: string[];
+            /**
+             * ID
+             * @description Which LedFx this is, to know it again at another address. It stays the same after a restart, an update and POST /config/reset; POST /config/import takes the one in the file, if there is one. It is no proof: whoever reaches LedFx can read it. null in safe mode
+             */
+            id: string | null;
             /** Is release */
             is_release: boolean;
             /**

@@ -104,6 +104,15 @@ class SystemInfo(BaseModel):
 
     model_config = _CLOSED
 
+    id: Annotated[
+        str | None,
+        Field(
+            description="Which LedFx this is, to know it again at another address. It "
+            "stays the same after a restart, an update and POST /config/reset; POST "
+            "/config/import takes the one in the file, if there is one. It is no "
+            "proof: whoever reaches LedFx can read it. null in safe mode"
+        ),
+    ]
     name: str
     version: str
     api_versions: list[Literal["v1", "v2"]]
@@ -160,6 +169,8 @@ class SystemInfo(BaseModel):
         silence_scene = ledfx.silence_scene
         safe_mode_reason = ledfx.settings.safe_mode_reason
         return cls(
+            # Without its config LedFx makes one up, for this run only.
+            id=ledfx.settings.stored.instance_id if safe_mode_reason is None else None,
             name="LedFx Controller",
             version=PROJECT_VERSION,
             api_versions=["v1", "v2"],

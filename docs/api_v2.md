@@ -326,6 +326,18 @@ LedFx's own settings:
 | `POST /config/import` | Replace the whole config with an exported file, and restart LedFx. A file that is not a LedFx config is a 422, and nothing changes |
 | `POST /config/reset` | Back to the defaults, without devices, virtuals or scenes, and restart LedFx |
 
+A client that stores something about a LedFx knows it again by the `id` in `GET /system`, also
+at another address:
+
+- It stays the same after a restart, an update and `POST /config/reset`. In safe mode it is
+  `null`: LedFx doesn't know its config then, so keep the id that you have.
+- `POST /config/import` takes the id in the file. After a move to another computer, clients
+  find the same LedFx there. A file without an id leaves LedFx its own.
+- Two computers that were set up from one export therefore have the same id, and a client
+  takes them for one LedFx. The API can't give LedFx a new id. By hand it works: stop one
+  of them, take the line `instance_id` out of its `config.json`, and start it again.
+- It proves nothing. Whoever reaches LedFx can read it, and the exported file has it.
+
 Pictures:
 
 | Method and path | What it does |
@@ -373,7 +385,7 @@ LedFx itself:
 
 | Method and path | What it does |
 |---|---|
-| `GET /system` | The version and build, the Python version, the platform and whether LedFx runs as an app or in a container (for a report), the address, what this LedFx can do, why it is in safe mode, whether the lights are off (`lights_off`) or the sending to them is paused (`sending_paused`), what the silence scene is doing, and whether the silence let go of the lights (`lights_let_go`) |
+| `GET /system` | Which LedFx this is (`id`), the version and build, the Python version, the platform and whether LedFx runs as an app or in a container (for a report), the address, what this LedFx can do, why it is in safe mode, whether the lights are off (`lights_off`) or the sending to them is paused (`sending_paused`), what the silence scene is doing, and whether the silence let go of the lights (`lights_let_go`) |
 | `PATCH /system` | Turn the lights off or on: `{"lights_off": true}`. Pause the sending to them, or go on: `{"sending_paused": true}`. LedFx saves neither |
 | `GET /system/update` | Whether there is a newer release. `status` is `turned_off` when the setting `check_for_updates` is off |
 | `GET /system/crash-report-example` | A crash report as LedFx would send it, for an error that did not happen, to show before you ask |
