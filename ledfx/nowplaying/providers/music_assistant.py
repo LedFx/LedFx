@@ -47,7 +47,10 @@ class Player(BaseModel):
     """A speaker, or a group of them."""
 
     player_id: str
+    name: str
     playback_state: str
+    available: bool = True
+    hide_in_ui: bool = False
     # The speaker or group that it plays along with.
     synced_to: str | None = None
     active_group: str | None = None
@@ -118,6 +121,10 @@ class MusicAssistantProvider:
         self._players.pop(player_id, None)
         self._show_what_plays()
 
+    @property
+    def players(self) -> list[Player]:
+        return list(self._players.values())
+
     def clear(self) -> None:
         """The connection ended."""
         self._players = {}
@@ -183,14 +190,22 @@ class MusicAssistantProvider:
     def _candidates(self) -> dict[str, Player]:
         """Those that LedFx may follow, by their ids. Speakers that play together count
         as one: only the first of them surely tells the right song."""
-        picked = self._players.get(self._picked)
+        that_count = {
+            self._first_of(player).player_id
+            for player in self._players.values()
+            if (
+                player.player_id == self._picked
+                if self._picked
+                else not player.hide_in_ui  # that of a browser or an app is hidden
+            )
+        }
         return {
             player.player_id: player
             for player in self._players.values()
             if self._first_of(player) is player
             and player.current_media is not None
             and player.current_media.title
-            and (not self._picked or (picked and self._first_of(picked) is player))
+            and player.player_id in that_count
         }
 
     def _first_of(self, player: Player) -> Player:

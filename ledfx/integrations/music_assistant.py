@@ -24,6 +24,7 @@ from ledfx.configuration.fields import (
 from ledfx.configuration.plugin import PluginConfig, TypedConfig
 from ledfx.connecting import stay_connected
 from ledfx.devices.addresses import ADDRESS_NOT_FOUND, Host
+from ledfx.errors import Conflict
 from ledfx.integrations import Integration, Status, StoredData, told_of
 from ledfx.loop_thread import log_failure_of
 from ledfx.messages import Message, Sentence, Told
@@ -202,6 +203,19 @@ class MusicAssistant(Integration):
     def address(self) -> str:
         return self.config.ip_address
 
+    def speakers(self) -> list[Player]:
+        """Those that people see in Music Assistant, by name. Raises Conflict when it
+        is not connected."""
+        if self.status != Status.CONNECTED:
+            raise Conflict(
+                Message(
+                    "music_assistant_not_connected",
+                    "The integration is not connected to Music Assistant.",
+                )
+            )
+        shown = [player for player in self._speakers.players if not player.hide_in_ui]
+        return sorted(shown, key=lambda player: player.name.casefold())
+
     @override
     async def connect(self, msg: str | None = None) -> None:
         await self._stop_following()
@@ -332,14 +346,16 @@ class MusicAssistant(Integration):
             message = _Message.model_validate_json(text)
             match message:
                 case _Message(message_id=_Asked.LOGIN, error_code=None):
-                    self._show_connected(True)
                     await _ask(websocket, _Asked.PLAYERS, "players/all")
-                case _Message(message_id=_Asked.LOGIN, error_code=code):
-                    if code in _LOGIN_ERRORS:
-                        raise _TokenNotAccepted
-                    raise _NotMusicAssistant
                 case _Message(message_id=_Asked.PLAYERS, result=list() as players):
                     self._speakers.hear_all(map(Player.model_validate, players))
+                    self._show_connected(True)
+                case _Message(message_id=_Asked.LOGIN, error_code=code) if (
+                    code in _LOGIN_ERRORS
+                ):
+                    raise _TokenNotAccepted
+                case _Message(message_id=_Asked.LOGIN | _Asked.PLAYERS):
+                    raise _NotMusicAssistant
                 case _Message(event="player_added" | "player_updated"):
                     self._speakers.hear(Player.model_validate(message.data))
                 case _Message(event="player_removed", object_id=str() as player_id):

@@ -326,6 +326,7 @@
 	"mqtt_tls_not_accepted": "The MQTT broker at {address} did not accept TLS.",
 	"mqtt_topic_has_wildcard": "The topic can't have + or # in it: a broker takes no message for it then",
 	"music_assistant_certificate_not_trusted": "LedFx's computer does not trust the certificate of Music Assistant at {address}.",
+	"music_assistant_not_connected": "The integration is not connected to Music Assistant.",
 	"music_assistant_not_recognised": "{address} did not answer as Music Assistant does.",
 	"music_assistant_tls_not_accepted": "Music Assistant at {address} did not accept TLS.",
 	"music_assistant_token_missing": "Enter an access token of Music Assistant.",

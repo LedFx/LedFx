@@ -16,6 +16,7 @@ from ledfx.api.v2.models.integrations import (
     shown_integration,
 )
 from ledfx.api.v2.models.jobs import Job
+from ledfx.api.v2.models.music_assistant import Speaker
 from ledfx.api.v2.models.plugins import (
     check_secrets_came_along,
     checked_change,
@@ -28,6 +29,7 @@ from ledfx.errors import Conflict, Invalid, NotReady, ensure_writable
 from ledfx.events import Resource
 from ledfx.integrations import Integration as IntegrationObject
 from ledfx.integrations.dmx_input import DMXInput
+from ledfx.integrations.music_assistant import MusicAssistant
 from ledfx.integrations.wled_audio_sync import WledAudioSync
 from ledfx.messages import Message, Sentence
 from ledfx.wled_effects import WledEffects
@@ -90,6 +92,20 @@ async def get_integration(
         if entry.id == integration_id:
             return IntegrationNotLoaded.of(entry)
     return _shown(ledfx, jobs, ledfx.integrations.get_or_raise(integration_id))
+
+
+@router.get("/integrations/{integration_id}/speakers", errors=[Conflict])
+async def list_speakers(
+    integration_id: IntegrationIdParam, ledfx: LedFxDep
+) -> list[Speaker]:
+    """List the speakers of a Music Assistant server, by name.
+
+    For the integration's setting speaker. Read them when a person chooses one: there
+    is no notice when they change. A 409 when the integration is not connected. An
+    integration of another type has none: a 404.
+    """
+    integration = ledfx.integrations.loaded_of_type(integration_id, MusicAssistant)
+    return [Speaker.of(player) for player in integration.speakers()]
 
 
 @router.patch("/integrations/{integration_id}")
