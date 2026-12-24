@@ -441,6 +441,11 @@ NOT_CALLED = frozenset(
         "POST /integrations/{integration_id}/devices/{device_id}/set-up",
         # It changes the WLED, and nothing that LedFx keeps
         "PATCH /integrations/{integration_id}/devices/{device_id}/wled-effect",
+        # They change nothing in LedFx: the player tells what comes of them
+        "POST /now-playing/play",
+        "POST /now-playing/pause",
+        "POST /now-playing/next",
+        "POST /now-playing/previous",
         "POST /system/restart",  # every websocket ends
         "POST /system/shutdown",  # the same
     }

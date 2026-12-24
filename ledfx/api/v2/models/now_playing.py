@@ -1,7 +1,7 @@
 """v2 models of what plays now, and of what LedFx does with it."""
 
 from datetime import UTC, datetime
-from typing import TYPE_CHECKING, Annotated, Literal, Self
+from typing import TYPE_CHECKING, Annotated, Literal, Self, get_args
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
@@ -18,7 +18,12 @@ from ledfx.configuration.models import (
     NowPlayingGradient,
     NowPlayingTrackText,
 )
-from ledfx.nowplaying.models import ArtworkReference, NowPlayingState, TrackMetadata
+from ledfx.nowplaying.models import (
+    ArtworkReference,
+    NowPlayingState,
+    PlayerAction,
+    TrackMetadata,
+)
 from ledfx.nowplaying.service import NowPlayingService
 
 if TYPE_CHECKING:
@@ -299,6 +304,10 @@ class Track(BaseModel):
         description="Spotify's id of the song, as a song trigger of the Spotify "
         "integration has it; null when the source doesn't tell it"
     )
+    url: str | None = Field(
+        description="A page of the song, for people to open; null when there is none",
+        examples=["https://open.spotify.com/track/2JRo0gjbX4GrCqBYdRohoo"],
+    )
     position_ms: int | None = Field(
         description="Where the track is at the time of this answer. While is_playing "
         "is true, count on from here: a change notice comes after a pause, a resume "
@@ -321,6 +330,7 @@ class Track(BaseModel):
             album=metadata.album,
             track_id=metadata.track_id,
             song_id=metadata.song_id,
+            url=metadata.url,
             position_ms=_in_ms(metadata.position_now()),
             duration_ms=_in_ms(metadata.duration),
             is_playing=metadata.playing,
@@ -374,13 +384,24 @@ class Artwork(BaseModel):
         )
 
 
+def _actions_of(track: TrackMetadata | None) -> list[PlayerAction]:
+    """Always in the same order."""
+    if track is None:
+        return []
+    return [action for action in get_args(PlayerAction) if action in track.controls]
+
+
 class NowPlaying(BaseModel):
     """What plays now, and what LedFx does with it."""
 
     model_config = _CLOSED
 
     source: str | None = Field(
-        description="Who says so, such as sendspin, mpris or smtc; null when nothing plays"
+        description="Who says so: sendspin, spotify, mpris or smtc; null when nothing plays"
+    )
+    actions: list[PlayerAction] = Field(
+        description="What the player can do now: each is a POST, such as "
+        "/now-playing/pause. Empty for a player that LedFx can't control"
     )
     track: Track | None
     artwork: Artwork | None
@@ -398,6 +419,7 @@ class NowPlaying(BaseModel):
         state: NowPlayingState = ledfx.now_playing.get_current()
         return cls(
             source=state.active_source_id,
+            actions=_actions_of(state.metadata),
             track=Track.of(state.metadata) if state.metadata else None,
             artwork=Artwork.of(state.artwork) if state.artwork else None,
             gradient=state.current_gradient,

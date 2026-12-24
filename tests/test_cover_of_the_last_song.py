@@ -3,7 +3,7 @@
 import asyncio
 from collections.abc import AsyncIterator, Callable
 from pathlib import Path
-from unittest.mock import MagicMock
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
@@ -60,7 +60,7 @@ async def test_a_song_whose_cover_is_not_found_shows_none(core: MagicMock) -> No
 
 
 async def test_a_podcast_does_not_keep_the_cover_of_a_song(core: MagicMock) -> None:
-    soloist = SoloistProvider(core)
+    soloist = SoloistProvider(core, send=AsyncMock())
     song = PlaybackState.model_validate(playback_state(SONG, at(0)))
     podcast = entity("spotify:episode:1", "Episode 1")
 
@@ -89,7 +89,7 @@ async def test_a_podcast_does_not_get_the_cover_that_a_song_waits_for(
         return png_bytes(4, 4)
 
     monkeypatch.setattr(MusicBrainzArtProvider, "resolve", slow_search)
-    soloist = SoloistProvider(core)
+    soloist = SoloistProvider(core, send=AsyncMock())
     podcast = entity("spotify:episode:1", "Episode 1")
     soloist.hear(PlaybackState.model_validate(playback_state(SONG, at(0))))
     await asyncio.sleep(0)  # the search starts

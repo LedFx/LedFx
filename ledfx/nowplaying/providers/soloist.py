@@ -3,11 +3,13 @@ https://developer.spotify.com/personal/documentation/soloist/reference/websocket
 """
 
 import time
+from collections.abc import Awaitable, Callable
+from functools import partial
 from typing import TYPE_CHECKING, Literal, Protocol
 
 from pydantic import BaseModel, Field
 
-from ledfx.nowplaying.models import TrackMetadata
+from ledfx.nowplaying.models import PlayerAction, TrackMetadata
 
 if TYPE_CHECKING:
     from ledfx.nowplaying.service import NowPlayingService
@@ -16,6 +18,13 @@ SOURCE_ID = "spotify"
 _TRACK_URI = "spotify:track:"
 # It buffers for up to half a second at each skip and seek: no pause.
 _PLAYING = ("playing", "buffering")
+# Soloist's names, of what it can do and of the command for it.
+_COMMANDS: dict[PlayerAction, str] = {
+    "play": "play",
+    "pause": "pause",
+    "next": "skip_next",
+    "previous": "skip_prev",
+}
 
 
 class _Identity(BaseModel):
@@ -81,6 +90,7 @@ class PlaybackState(BaseModel):
     item: _Entity | None = None
     position: _Position | None = None
     is_active: bool
+    available_actions: dict[str, object] = {}
 
 
 class PositionSync(BaseModel):
@@ -101,8 +111,12 @@ class LedFxNowPlaying(Protocol):
 class SoloistProvider:
     """Tells the now-playing service what Soloist plays. Loop only."""
 
-    def __init__(self, ledfx: LedFxNowPlaying) -> None:
+    def __init__(
+        self, ledfx: LedFxNowPlaying, send: Callable[[str], Awaitable[None]]
+    ) -> None:
+        """send gives Soloist a command."""
         self._ledfx = ledfx
+        self._send = send
         # Soloist also tells what the account plays on another speaker. When it takes
         # over from one, it says that it is the active one after what plays.
         self._playback: PlaybackState | None = None
@@ -134,6 +148,12 @@ class SoloistProvider:
         track = None
         if self._is_active and self._playback is not None:
             track = _track_in(self._playback)
+            if track is not None:
+                track.controls = {
+                    action: partial(self._send, command)
+                    for action, command in _COMMANDS.items()
+                    if command in self._playback.available_actions
+                }
         if track is None:
             if self._is_shown:
                 self._is_shown = False

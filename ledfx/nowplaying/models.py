@@ -1,8 +1,12 @@
 """Data models for the Now Playing Service."""
 
 import re
+from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass, field
 from time import monotonic
+from typing import Literal
+
+PlayerAction = Literal["play", "pause", "next", "previous"]
 
 
 @dataclass
@@ -31,6 +35,11 @@ class TrackMetadata:
 
     updated_at: float | None = None
 
+    # What the player takes at the moment, and how to tell it.
+    controls: Mapping[PlayerAction, Callable[[], Awaitable[None]]] = field(
+        default_factory=dict, repr=False, compare=False
+    )
+
     # When position was right, on a clock that nobody sets: as this was made.
     _position_as_of: float = field(
         default_factory=lambda: monotonic(), init=False, repr=False, compare=False
@@ -52,6 +61,12 @@ class TrackMetadata:
         /com/spotify/track/…. None for a track that isn't Spotify's."""
         found = re.search(r"spotify[:/]track[:/](\w+)$", self.track_id or "")
         return found[1] if found else None
+
+    @property
+    def url(self) -> str | None:
+        """Spotify's page of the song."""
+        song_id = self.song_id
+        return song_id and f"https://open.spotify.com/track/{song_id}"
 
     def track_identity(self) -> tuple:
         """Return a tuple representing the track identity for change detection.
