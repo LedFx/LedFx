@@ -144,8 +144,7 @@ def test_a_started_core_has_its_saved_servers(
         "HttpServer",
         "init_image_cache",
         "IntegrationManager",
-        "SMTCNowPlayingProvider",
-        "MPRISNowPlayingProvider",
+        "local_players",
         "create_monitor",
         "register_enum_source",  # the sources are shared by every test
     ):

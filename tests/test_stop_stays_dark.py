@@ -92,8 +92,7 @@ def make_core(
     monkeypatch.setattr(LogQueue, "install", MagicMock())
     for name in (
         "HttpServer",
-        "SMTCNowPlayingProvider",
-        "MPRISNowPlayingProvider",
+        "local_players",
         "WLEDDiscovery",
         # The sources are shared by every test.
         "register_enum_source",

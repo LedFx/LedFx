@@ -6,6 +6,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
+import ledfx.core
 import ledfx.nowplaying.service
 from ledfx.nowplaying import sources
 from ledfx.nowplaying.models import TrackMetadata
@@ -49,3 +50,8 @@ def test_the_service_names_no_source() -> None:
     text = Path(ledfx.nowplaying.service.__file__).read_text(encoding="utf-8")
     assert sources._known.keys() == {"sendspin", "spotify", "mpris", "smtc"}
     assert [name for name in sources._known if f'"{name}"' in text] == []
+
+
+def test_the_core_names_no_player() -> None:
+    text = Path(ledfx.core.__file__).read_text(encoding="utf-8").lower()
+    assert [name for name in ("smtc", "mpris", "soloist") if name in text] == []

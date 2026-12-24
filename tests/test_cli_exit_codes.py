@@ -355,8 +355,7 @@ def _core_with_tray_menu(icon: FakeTrayIcon) -> LedFxCore:
     core.config_store = MagicMock(data=LedFxConfig())
     # What async_stop shuts down: nothing is running, so stand-ins will do.
     core.audio_device_monitor = None
-    core._smtc_now_playing = None
-    core._mpris_now_playing = None
+    core._local_players = []
     core.preview_sampler = MagicMock()
     core.drawing = Drawing()
     core.events = MagicMock()

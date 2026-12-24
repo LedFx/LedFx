@@ -72,8 +72,7 @@ async def test_shutdown_flush_survives_stop_failure() -> None:
     core.loop = MagicMock()
     core.events = MagicMock()
     core.audio_device_monitor = None
-    core._smtc_now_playing = None
-    core._mpris_now_playing = None
+    core._local_players = []
     core.audio_service = MagicMock(spec=AudioService)
     core.http = MagicMock(stop=AsyncMock(side_effect=RuntimeError("boom")))
     core.devices = MagicMock(async_shutdown_devices=AsyncMock())
@@ -100,8 +99,7 @@ async def test_shutdown_completes_when_flush_raises() -> None:
     core.events = MagicMock()
     core.preview_sampler = MagicMock()
     core.audio_device_monitor = None
-    core._smtc_now_playing = None
-    core._mpris_now_playing = None
+    core._local_players = []
     core.audio_service = MagicMock(spec=AudioService)
     core.http = MagicMock(stop=AsyncMock())
     core.devices = MagicMock(async_shutdown_devices=AsyncMock())

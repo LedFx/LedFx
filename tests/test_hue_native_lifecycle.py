@@ -1748,7 +1748,7 @@ async def test_core_drains_owned_hue_work_after_earlier_shutdown_failure(
     core.events = MagicMock()
     core.preview_sampler = MagicMock()
     core.audio_device_monitor = None
-    core._smtc_now_playing = core._mpris_now_playing = None
+    core._local_players = []
     core.audio_service = MagicMock(spec=AudioService)
     core.http = MagicMock(stop=AsyncMock())
     core.devices = MagicMock(

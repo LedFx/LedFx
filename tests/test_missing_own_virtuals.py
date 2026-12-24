@@ -342,8 +342,7 @@ def start_core(
     for name in (
         "HttpServer",
         "init_image_cache",
-        "SMTCNowPlayingProvider",
-        "MPRISNowPlayingProvider",
+        "local_players",
         "WLEDDiscovery",
         # The sources are shared by every test.
         "register_enum_source",

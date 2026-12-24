@@ -124,8 +124,7 @@ def config_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setattr("ledfx.core.HttpServer", MagicMock(return_value=http))
     for name in (
         "init_image_cache",
-        "SMTCNowPlayingProvider",
-        "MPRISNowPlayingProvider",
+        "local_players",
         "WLEDDiscovery",
         # The sources are shared by every test.
         "register_enum_source",

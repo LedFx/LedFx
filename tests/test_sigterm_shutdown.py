@@ -111,8 +111,7 @@ async def test_second_stop_does_not_shut_down_again() -> None:
     core.preview_sampler = MagicMock()
     core.drawing = Drawing()
     core.audio_device_monitor = None
-    core._smtc_now_playing = None
-    core._mpris_now_playing = None
+    core._local_players = []
     core.audio_service = MagicMock(spec=AudioService)
     core.http = MagicMock(stop=AsyncMock())
     core.devices = MagicMock(async_shutdown_devices=AsyncMock())
