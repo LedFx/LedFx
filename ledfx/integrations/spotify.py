@@ -293,7 +293,7 @@ class Spotify(Integration):
     def status_in_v1(self) -> Status:
         """LedFx's old page follows Spotify by itself, and starts the scenes. It
         only does so while this says connected, with Soloist or without."""
-        return Status.CONNECTED if self.active else self.status
+        return Status.CONNECTED if self.active else Status.DISCONNECTED
 
     @override
     async def connect(self, msg=None):

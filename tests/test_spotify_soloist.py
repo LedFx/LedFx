@@ -281,4 +281,4 @@ async def test_v1_calls_it_connected_without_soloist(core: MagicMock) -> None:
     assert spotify.status == Status.CONNECTING
     assert spotify.status_in_v1 == Status.CONNECTED
     await core.integrations.set_active("spotify", False)
-    await until(lambda: spotify.status_in_v1 == Status.DISCONNECTED)
+    assert spotify.status_in_v1 == Status.DISCONNECTED  # while it still closes
