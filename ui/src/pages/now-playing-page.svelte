@@ -3,7 +3,7 @@
 	import CoverStyle from '$lib/components/cover-style.svelte';
 	import NowPlayingUse from '$lib/components/now-playing-use.svelte';
 	import PageHeader from '$lib/components/page-header.svelte';
-	import QuickSwitch from '$lib/components/quick-switch.svelte';
+	import SwitchBox from '$lib/components/switch-box.svelte';
 	import OptionControl from '$lib/components/schema-form/option-control.svelte';
 	import Track from '$lib/components/track.svelte';
 	import { Label } from '$lib/components/ui/label';
@@ -12,7 +12,6 @@
 
 	const ledfx = useLedFx();
 
-	const PLAYERS = m.now_playing_players();
 	/** On a Mac, LedFx asks no players, but the switch also counts for the covers of Soloist's songs. */
 	const hasPlayers = $derived(
 		ledfx.system?.features.local_players ||
@@ -34,20 +33,12 @@
 	<div class="grid max-w-xl grid-cols-1 gap-6">
 		<div class="panel p-4 md:p-5"><Track /></div>
 		{#if hasPlayers}
-			<section class="flex items-center gap-4 panel p-4 md:p-5" aria-label={PLAYERS}>
-				<div class="min-w-0 flex-1 text-sm">
-					<h2 class="text-base font-medium">{PLAYERS}</h2>
-					<p id="players-about" class="text-muted-foreground">
-						{m.now_playing_players_about()}
-					</p>
-				</div>
-				<QuickSwitch
-					name={PLAYERS}
-					describedby="players-about"
-					isOn={ledfx.nowPlaying.asksPlayers}
-					turn={ledfx.api.setPlayersAsked}
-				/>
-			</section>
+			<SwitchBox
+				title={m.now_playing_players()}
+				about={m.now_playing_players_about()}
+				isOn={ledfx.nowPlaying.asksPlayers}
+				turn={ledfx.api.setPlayersAsked}
+			/>
 		{/if}
 		<NowPlayingUse
 			use="gradient"

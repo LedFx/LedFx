@@ -8,8 +8,8 @@
 	import { byName } from '$lib/text';
 	import Checklist from './checklist.svelte';
 	import ErrorText from './error-text.svelte';
-	import QuickSwitch from './quick-switch.svelte';
 	import NumberInput from './schema-form/number-input.svelte';
+	import SwitchBox from './switch-box.svelte';
 	import { Label } from './ui/label';
 
 	interface Props {
@@ -56,20 +56,12 @@
 	}
 </script>
 
-<section aria-labelledby="{uid}-title" class="panel">
-	<div class="flex items-center justify-between gap-6 p-4 md:px-5">
-		<div>
-			<h2 id="{uid}-title" class="font-medium">{title}</h2>
-			<p id="{uid}-about" class="text-sm text-muted-foreground">{about}</p>
-		</div>
-		<QuickSwitch
-			name={title}
-			describedby="{uid}-about"
-			isOn={ledfx.nowPlaying!.uses[use].enabled}
-			turn={(on) =>
-				ledfx.api.updateNowPlaying(use, { enabled: on } as Partial<NowPlayingUses[Use]>)}
-		/>
-	</div>
+<SwitchBox
+	{title}
+	{about}
+	isOn={ledfx.nowPlaying!.uses[use].enabled}
+	turn={(on) => ledfx.api.updateNowPlaying(use, { enabled: on } as Partial<NowPlayingUses[Use]>)}
+>
 	{#if values.enabled}
 		<div class="grid gap-4 border-t p-4 md:p-5">
 			{#if lights.length > 0}
@@ -114,4 +106,4 @@
 	{#each Object.entries(draft.errors) as [key, message] (key)}
 		<ErrorText {message} class="px-4 pb-4 md:px-5" />
 	{/each}
-</section>
+</SwitchBox>
