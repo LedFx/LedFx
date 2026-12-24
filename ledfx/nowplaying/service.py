@@ -258,10 +258,7 @@ class NowPlayingService:
         shown_before, cover_before = self._state.active_source_id, self._state.artwork
         waiting: _Waiting | None = None
 
-        if self._state.active_source_id is None or (
-            _names_a_track(metadata)
-            and (self._shows_nothing() or self._may_take_over(source_id, metadata))
-        ):
+        if self._may_show(source_id, metadata):
             waiting = self._activate(source_id, metadata)
 
         # Only update state if this provider is the active source
@@ -276,7 +273,9 @@ class NowPlayingService:
 
         self._state.metadata = metadata
         self._state.updated_at = now
-        if _plays(metadata):
+        if self._shows_nothing():
+            pass  # the wait after an ended song goes on
+        elif _plays(metadata):
             self._forget_pause()
         elif self._pause is None:
             paused_for = time.monotonic() - self._paused_since[source_id]
@@ -460,14 +459,28 @@ class NowPlayingService:
     def _show_what_plays_elsewhere(self) -> None:
         tracks = {source_id: each.track for source_id, each in self._elsewhere.items()}
         playing = {s: track for s, track in tracks.items() if _plays(track)}
-        if self._shows_nothing():
-            choice = playing or tracks
-        else:
-            choice = playing if self._makes_room else {}
+        shows_nothing = self._shows_nothing()
+        choice = playing if shows_nothing or self._makes_room else {}
+        if shows_nothing and not playing:
+            if self._makes_room:
+                choice = tracks
+            elif tracks and self._pause is None:
+                # The song that ended often has a next one, in a moment.
+                self._pause = self._ledfx.loop.call_later(
+                    PAUSE_COUNTS_AFTER_S, self._make_room
+                )
         if choice:
             source_id = max(choice, key=lambda each: source_of(each).rank)
             track = choice[source_id]
             self.set_metadata(source_id, replace(track, position=track.position_now()))
+
+    def _may_show(self, source_id: str, track: TrackMetadata) -> bool:
+        if not self._shows_nothing():
+            return _names_a_track(track) and self._may_take_over(source_id, track)
+        if self._state.active_source_id is not None and not _names_a_track(track):
+            return False
+        # A song has just ended: a paused one waits.
+        return _plays(track) or self._pause is None or self._makes_room
 
     def _may_take_over(self, source_id: str, track: TrackMetadata | None) -> bool:
         """Whether a source comes before the active one, or before none. One that is

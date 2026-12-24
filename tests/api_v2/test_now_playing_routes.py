@@ -181,8 +181,10 @@ async def test_a_song_of_spotify_has_its_id_and_a_link(
     v2_client: Client, track_id: str, song_id: str | None
 ) -> None:
     song = TrackMetadata(source_id="mpris", title="Song", track_id=track_id)
-    core_of(v2_client).now_playing.set_metadata("mpris", song)
-    track = (await (await v2_client.get(NOW_PLAYING)).json())["track"]
+    core_of(v2_client).now_playing.set_metadata("mpris:1.42", song)
+    body = await (await v2_client.get(NOW_PLAYING)).json()
+    track = body["track"]
+    assert body["source"] == "mpris"  # the same for all players
     assert (track["track_id"], track["song_id"]) == (track_id, song_id)
     link = f"https://open.spotify.com/track/{song_id}" if song_id else None
     assert track["url"] == link

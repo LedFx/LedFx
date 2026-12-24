@@ -154,7 +154,7 @@ A source whose track is paused never pre-empts another. When the active one has 
 
 A source can have several players, as `mpris` has. Each is a source of its own to the service, with an id such as `mpris:1.42`, the same rank and its own cover. `source_of()` and `NowPlayingState.source` give the part before the colon, and events and both APIs show only that.
 
-A source that names no track, such as a Sendspin server that is connected and silent, never pre-empts another, and gives way to any that names one. The service remembers what the other sources play: when the active one ends or falls silent, the one of them with the highest rank shows at once.
+A source that names no track, such as a Sendspin server that is connected and silent, never pre-empts another, and gives way to any that names one. The service remembers what the other sources play: when the active one ends or falls silent, the one of them that plays and has the highest rank shows at once. With only paused ones left, nothing plays for `PAUSE_COUNTS_AFTER_S`, and then one of those shows: some players say between two songs that they are stopped. A paused one that comes when nothing showed before shows at once.
 
 A source that doesn't show goes on as before: it tells of its track, publishes its cover and takes it off. The service keeps the last of each, and shows both together when the source's turn comes. `state_of(source_id)` is what a source has, whether it shows or waits.
 
