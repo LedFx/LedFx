@@ -469,6 +469,41 @@ def test_redirect_to_internal_host_is_blocked(
         safe_urlopen(url, timeout=5)
 
 
+@pytest.fixture
+def own_port() -> Iterator[int]:
+    """Of a server on LedFx's computer, whose address nothing makes public."""
+    yield from _serve(ThreadingHTTPServer(("127.0.0.1", 0), _Handler))
+
+
+def test_a_server_that_the_user_entered_may_be_anywhere(own_port: int) -> None:
+    url, server = f"http://127.0.0.1:{own_port}/a.png", ("127.0.0.1", own_port)
+    assert validate_url_safety(url, own_server=server) == (True, "")
+    with safe_urlopen(url, timeout=5, own_server=server) as response:
+        assert response.read() == b"ok"
+    with safe_urlopen_within(5, url, own_server=server) as response:
+        assert response.read() == b"ok"
+
+
+@pytest.mark.parametrize(
+    "own_server", [None, ("127.0.0.1", 1), ("localhost", None)], ids=str
+)
+def test_nothing_else_there_is_reached(
+    own_port: int, own_server: tuple[str, int | None] | None
+) -> None:
+    """Not another port of it, and not another name for it."""
+    url = f"http://127.0.0.1:{own_port}/a.png"
+    server = None if own_server is None else (own_server[0], own_server[1] or own_port)
+    assert not validate_url_safety(url, own_server=server)[0]
+    with pytest.raises(urllib.error.URLError, match="blocked"):
+        safe_urlopen(url, timeout=5, own_server=server)
+
+
+def test_a_server_that_the_user_entered_leads_nowhere_else(own_port: int) -> None:
+    url = f"http://127.0.0.1:{own_port}/redirect?to=http://127.0.0.1:1/a.png"
+    with pytest.raises(urllib.error.URLError, match="blocked"):
+        safe_urlopen(url, timeout=5, own_server=("127.0.0.1", own_port))
+
+
 def test_redirect_to_non_http_scheme_is_refused(public_port: int) -> None:
     url = f"http://127.0.0.1:{public_port}/redirect?to=ftp://127.0.0.1/a.png"
     with pytest.raises(urllib.error.URLError, match="unknown url type"):

@@ -58,6 +58,7 @@ class FakeWeb:
         seconds: float,
         request: urllib.request.Request,
         allow_private: bool = False,
+        own_server: tuple[str, int] | None = None,
     ) -> FakeResponse:
         url = request.full_url
         self.fetched.append(url)
@@ -72,7 +73,9 @@ class FakeWeb:
         )
 
 
-def public_url(url: str, allow_private: bool = False) -> tuple[bool, str]:
+def public_url(
+    url: str, allow_private: bool = False, own_server: tuple[str, int] | None = None
+) -> tuple[bool, str]:
     """validate_url_safety for the fake web's hosts, which have no DNS."""
     return True, ""
 
