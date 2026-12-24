@@ -59,9 +59,17 @@ def _moment(
     hits: AbstractSet[SourceName] = frozenset(),
     spectrum: Floats = SILENCE,
     worked_out: dict[int, Numbers] | None = None,
+    bar: float | None = None,
 ) -> Moment:
     return Moment(
-        grid, passed, hits, spectrum, worked_out or {}, PALETTE, {"a.png": PICTURE}
+        grid,
+        passed,
+        hits,
+        spectrum,
+        worked_out or {},
+        PALETTE,
+        {"a.png": PICTURE},
+        bar,
     )
 
 
@@ -543,6 +551,7 @@ def test_every_image_is_a_proper_one(node_type: str, grid: Grid) -> None:
             rng.choice((0, 0.016, 0.2)),
             hits,
             spectrum,
+            bar=rng.choice((None, 0, rng.random(), 1)),
         )
         with np.errstate(all="raise", under="ignore"):
             image = _draw(drawer, node_type, moment, **params)

@@ -161,6 +161,9 @@ class Moment:
     palette: Mapping[str, str]
     # The pictures that are there by now, by src.
     pictures: "Pictures" = field(default_factory=dict)
+    # Where the music is in its bar of four beats, 0 to 1. None: nothing is heard,
+    # or no node asks for it.
+    bar: float | None = None
 
     def number(self, setting: Setting) -> float:
         """A setting that is one number for the whole light."""

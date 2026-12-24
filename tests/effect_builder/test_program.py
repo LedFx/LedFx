@@ -428,6 +428,17 @@ def test_it_says_what_it_hears() -> None:
     assert not _light(1).hears_spectrum
 
 
+def test_colour_steps_hear_the_beat() -> None:
+    program = _program(_node("a", "steps", params={"gradient": BLACK_TO_WHITE}))
+    assert program.sources == {"bar"}
+    memory = Memory()
+    colors = [
+        float(program.draw(memory, 0.5, _hears({"bar": bar}))[0, 0, 0])
+        for bar in (0.1, 0.2, 0.3)
+    ]
+    assert colors[0] == colors[1] < colors[2]
+
+
 def test_the_palette_ids_that_it_uses() -> None:
     document: Json = {
         "version": 1,

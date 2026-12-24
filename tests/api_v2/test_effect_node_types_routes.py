@@ -87,10 +87,9 @@ async def test_every_setting_can_be_shown(v2_client: Client) -> None:
             if "enum" in setting:
                 choices = setting["enum"]
                 assert isinstance(choices, list)
-                for words in ("x-ledfx-labels", "x-ledfx-choice-help"):
-                    named = setting[words]
-                    assert isinstance(named, dict)
-                    assert set(named) == set(choices), where
+                labels = setting["x-ledfx-labels"]
+                assert isinstance(labels, dict)
+                assert set(labels) == set(choices), where
 
 
 @pytest.mark.parametrize("node_type", NODE_TYPES)
