@@ -6,6 +6,7 @@ import asyncio
 import logging
 import re
 from collections.abc import Awaitable, Callable, Sequence
+from functools import partial
 from typing import TYPE_CHECKING, Annotated, ClassVar, Literal, NamedTuple
 
 import aiohttp
@@ -14,6 +15,7 @@ from typing_extensions import override
 
 from ledfx.configuration.fields import ADVANCED, HIDDEN, X_REQUIRED, CoercedInt, InForms
 from ledfx.configuration.plugin import PluginConfig, TypedConfig
+from ledfx.connecting import stay_connected
 from ledfx.devices.addresses import ADDRESS_NOT_FOUND, address_text, look_up
 from ledfx.devices.output_supervisor import OutputNotReady
 from ledfx.effects import Effect
@@ -666,12 +668,8 @@ class QLC(Integration):
             return
         if generation != self._connect_generation:
             return
-        client = QLCWebsocketClient(domain, self._find_domain, self._connect_failed)
-        self._client = client
-        self._connect_task = asyncio.create_task(client.connect())
-        if await self._connect_task and generation == self._connect_generation:
-            await super().connect(f"Connected to QLC+ websocket at {domain}")
-            self._connect_task = asyncio.create_task(self._stay_connected(client))
+        self._client = QLCWebsocketClient(domain, self._find_domain)
+        self._connect_task = asyncio.create_task(self._stay_connected(self._client))
 
     async def _find_domain(self) -> str:
         """The address and port of QLC+, for a URL. Raises OutputNotReady."""
@@ -679,27 +677,54 @@ class QLC(Integration):
         return f"{address_text(ip)}:{self.config.port}"
 
     async def _stay_connected(self, client: "QLCWebsocketClient") -> None:
-        """Connect again each time the connection is lost, until cancelled."""
+        """Connect, and again each time that fails or the connection is lost, until
+        cancelled."""
         try:
-            while True:
-                await client.wait_until_closed()
-                _LOGGER.warning(
-                    "QLC+ %s: the connection was lost. Connecting again in %ss",
-                    self.name,
-                    RETRY_AFTER,
-                )
-                self._show_connected(False)
-                await asyncio.sleep(RETRY_AFTER)
-                if not await client.connect():  # cancelled
-                    return
-                _LOGGER.info("QLC+ %s is connected again", self.name)
-                self._show_connected(True)
+            await stay_connected(
+                partial(self._connect_once, client),
+                partial(self._connection_ended, client),
+                failures=(
+                    OutputNotReady,
+                    NoConsole,
+                    aiohttp.ClientError,
+                    TimeoutError,
+                ),
+                retry_after=RETRY_AFTER,
+            )
         except Exception:
             _LOGGER.exception("QLC+ %s does not connect again", self.name)
             self._give_up(TroubleCode.OTHER, told_of(self.address, NOT_CONNECTED))
 
+    async def _connect_once(self, client: "QLCWebsocketClient") -> None:
+        """Returns once the connection is closed or lost."""
+        await client.connect()
+        _LOGGER.info("QLC+ %s is connected at %s", self.name, client.domain)
+        self._show_connected(True)
+        await client.wait_until_closed()
+
+    def _connection_ended(
+        self, client: "QLCWebsocketClient", failure: Exception | None
+    ) -> None:
+        if failure is None:
+            _LOGGER.warning(
+                "QLC+ %s: the connection was lost. Connecting again in %ss",
+                self.name,
+                RETRY_AFTER,
+            )
+            self._show_connected(False)
+            return
+        # The text of a failed look-up names the address as it was entered.
+        why = failure.__cause__ if isinstance(failure, OutputNotReady) else failure
+        _LOGGER.info(
+            "Connection to %s failed (%r). Retrying in %ss...",
+            client.domain,
+            why,
+            RETRY_AFTER,
+        )
+        self._connect_failed(failure)
+
     def _connect_failed(self, error: Exception) -> None:
-        """An attempt to connect failed; the client tries again."""
+        """Say why, for people."""
         match error:
             case NoConsole():
                 code, sentence = TroubleCode.TOO_OLD, _TOO_OLD
@@ -760,15 +785,12 @@ class QLCWebsocketClient:
         self,
         domain: str,
         find_domain: Callable[[], Awaitable[str]],
-        connect_failed: Callable[[Exception], None],
     ) -> None:
         """domain is the address and port to try first. Each later attempt asks
-        find_domain, as a computer can come back with another address.
-        connect_failed hears of each attempt that failed."""
+        find_domain, as a computer can come back with another address."""
         super().__init__()
         self.websocket = None
         self._find_domain = find_domain
-        self._connect_failed = connect_failed
         self.domain = domain
         self._domain_was_tried = False
         self.session = aiohttp.ClientSession()
@@ -776,38 +798,17 @@ class QLCWebsocketClient:
     def is_connected(self) -> bool:
         return self.websocket is not None and not self.websocket.closed
 
-    async def connect(self):
+    async def connect(self) -> None:
         """Connect to the WebSocket, once what answers is a QLC+ that LedFx can
         work with."""
-        while True:
-            try:
-                if self._domain_was_tried:
-                    self.domain = await self._find_domain()
-                self._domain_was_tried = True
-                await self.read_console()
-                async with asyncio.timeout(WEBSOCKET_OPEN_TIMEOUT):
-                    self.websocket = await self.session.ws_connect(
-                        f"http://{self.domain}/qlcplusWS", heartbeat=HEARTBEAT
-                    )
-                return True
-            except (
-                OutputNotReady,
-                NoConsole,
-                aiohttp.ClientError,
-                TimeoutError,
-            ) as e:
-                self._connect_failed(e)
-                # The text of a failed look-up names the address as it was entered.
-                why = e.__cause__ if isinstance(e, OutputNotReady) else e
-                _LOGGER.info(
-                    "Connection to %s failed (%r). Retrying in %ss...",
-                    self.domain,
-                    why,
-                    RETRY_AFTER,
-                )
-                await asyncio.sleep(RETRY_AFTER)
-            except asyncio.CancelledError:
-                return False
+        if self._domain_was_tried:
+            self.domain = await self._find_domain()
+        self._domain_was_tried = True
+        await self.read_console()
+        async with asyncio.timeout(WEBSOCKET_OPEN_TIMEOUT):
+            self.websocket = await self.session.ws_connect(
+                f"http://{self.domain}/qlcplusWS", heartbeat=HEARTBEAT
+            )
 
     async def wait_until_closed(self) -> None:
         """Return once the connection is closed or lost. Until then QLC+ sends

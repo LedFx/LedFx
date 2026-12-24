@@ -1,6 +1,7 @@
 import asyncio
 import json
 import logging
+from functools import partial
 from typing import Annotated, NamedTuple
 
 import aiohttp
@@ -9,6 +10,7 @@ from typing_extensions import override
 
 from ledfx.configuration.fields import ADVANCED, HIDDEN, X_REQUIRED, CoercedInt, InForms
 from ledfx.configuration.plugin import PluginConfig, TypedConfig
+from ledfx.connecting import stay_connected
 from ledfx.errors import Conflict, NotFound, ensure_writable
 from ledfx.integrations import Integration, Status
 from ledfx.loop_thread import log_failure_of
@@ -316,24 +318,26 @@ class Spotify(Integration):
     async def _follow_soloist(self) -> None:
         """Connect again each time the connection ends, until cancelled."""
         async with aiohttp.ClientSession() as session:
-            while True:
-                try:
-                    await self._listen_to_soloist(session)
-                except (aiohttp.ClientError, TimeoutError) as error:
-                    _LOGGER.debug("Soloist does not answer: %r", error)
-                finally:
-                    self._soloist.clear()
-                self._show_connected(False)
-                self._failed(
-                    TroubleCode.NO_ANSWER,
-                    Message(
-                        "spotify_soloist_not_answering",
-                        "Soloist, Spotify's speaker program, does not answer on LedFx's "
-                        "computer at port {port}.",
-                        port=self.config.port,
-                    ),
-                )
-                await asyncio.sleep(RETRY_AFTER)
+            await stay_connected(
+                partial(self._listen_to_soloist, session),
+                self._connection_ended,
+                failures=(aiohttp.ClientError, TimeoutError),
+                retry_after=RETRY_AFTER,
+            )
+
+    def _connection_ended(self, failure: Exception | None) -> None:
+        if failure is not None:
+            _LOGGER.debug("Soloist does not answer: %r", failure)
+        self._show_connected(False)
+        self._failed(
+            TroubleCode.NO_ANSWER,
+            Message(
+                "spotify_soloist_not_answering",
+                "Soloist, Spotify's speaker program, does not answer on LedFx's "
+                "computer at port {port}.",
+                port=self.config.port,
+            ),
+        )
 
     async def _listen_to_soloist(self, session: aiohttp.ClientSession) -> None:
         """Returns when Soloist ends the connection."""
@@ -343,15 +347,18 @@ class Spotify(Integration):
                 timeout=aiohttp.ClientWSTimeout(ws_close=1),
             )
         self._websocket = websocket
-        async with websocket:
-            async for message in websocket:
-                if message.type is not aiohttp.WSMsgType.TEXT:
-                    continue
-                event = event_in(message.data)
-                if isinstance(event, AuthState):
-                    self._show_login(event)
-                if event is not None:
-                    self._soloist.hear(event)
+        try:
+            async with websocket:
+                async for message in websocket:
+                    if message.type is not aiohttp.WSMsgType.TEXT:
+                        continue
+                    event = event_in(message.data)
+                    if isinstance(event, AuthState):
+                        self._show_login(event)
+                    if event is not None:
+                        self._soloist.hear(event)
+        finally:
+            self._soloist.clear()
 
     async def _send(self, command: str) -> None:
         # Without a connection no song is shown, so nobody can ask for one.
