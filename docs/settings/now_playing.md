@@ -38,7 +38,8 @@ Assistant 2.7 or newer.
 LedFx takes the song and the cover from the first speaker that plays, and stays with that
 one until it stops, or is paused for more than a few seconds while another one plays. If
 several people listen in your home, choose the speaker that counts. Speakers that play as
-a group count as one.
+a group count as one. One that Music Assistant hides, such as the player of a browser,
+doesn't count.
 
 LedFx gives the token to that address only. If you change the address, it asks for the
 token again.

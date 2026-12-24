@@ -89,6 +89,7 @@ _INTEGRATION_WITH: dict[str, str] = {
     "/integrations/{integration_id}/listeners": "int_desk000000",
     "/integrations/{integration_id}/event-types": "int_desk000000",
     "/integrations/{integration_id}/widgets": "int_desk000000",
+    "/integrations/{integration_id}/speakers": "int_r00ms00000",
     "/integrations/{integration_id}/mappings": "int_11ghts0000",
     "/integrations/{integration_id}/mappings/{mapping_id}": "int_11ghts0000",
     "/integrations/{integration_id}/dmx": "int_11ghts0000",
@@ -204,6 +205,9 @@ async def _seed(app: web.Application, monkeypatch: pytest.MonkeyPatch) -> None:
         IntegrationEntry(
             id="int_s0vnd00000", type="wled_audio_sync", config={"name": "Sound"}
         ),
+        IntegrationEntry(
+            id="int_r00ms00000", type="music_assistant", config={"name": "Rooms"}
+        ),
     ]
     core.integrations = IntegrationManager(core)
     core.integrations.create_from_config(core.config.integrations)
@@ -211,6 +215,8 @@ async def _seed(app: web.Application, monkeypatch: pytest.MonkeyPatch) -> None:
     desk = core.integrations.get("int_desk000000")
     assert isinstance(desk, QLC)
     desk._client = MagicMock(read_console=AsyncMock(return_value=[]))
+    rooms = core.integrations.get("int_r00ms00000")
+    monkeypatch.setattr(rooms, "speakers", MagicMock(return_value=[]))
     # A WLED, which has no effects.
     sound = core.integrations.get("int_s0vnd00000")
     nothing_to_choose = WledEffects(

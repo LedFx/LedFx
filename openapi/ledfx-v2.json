@@ -38970,6 +38970,37 @@
         "title": "SourceKind",
         "type": "string"
       },
+      "Speaker": {
+        "description": "A speaker of Music Assistant, or a group of them.",
+        "properties": {
+          "id": {
+            "description": "What the integration's setting speaker takes, to follow this one",
+            "title": "ID",
+            "type": "string"
+          },
+          "is_playing": {
+            "title": "Is playing",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "online": {
+            "description": "Whether Music Assistant can reach it at the moment",
+            "title": "Online",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "online",
+          "is_playing"
+        ],
+        "title": "Speaker",
+        "type": "object"
+      },
       "StopRequest": {
         "additionalProperties": false,
         "properties": {
@@ -51837,6 +51868,92 @@
           }
         },
         "summary": "Put another mapping in the place of one, under its id.",
+        "tags": [
+          "integrations"
+        ]
+      }
+    },
+    "/api/v2/integrations/{integration_id}/speakers": {
+      "get": {
+        "description": "For the integration's setting speaker. Read them when a person chooses one: there\nis no notice when they change. A 409 when the integration is not connected. An\nintegration of another type has none: a 404.",
+        "operationId": "list_speakers",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "integration_id",
+            "required": true,
+            "schema": {
+              "pattern": "^int_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Speaker"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "List the speakers of a Music Assistant server, by name.",
         "tags": [
           "integrations"
         ]

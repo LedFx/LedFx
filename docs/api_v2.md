@@ -478,6 +478,7 @@ Integrations:
 | `PATCH /integrations/{integration_id}` | Change only what you send: `config` settings, `active`, and `dmx_paused` of a DMX input |
 | `DELETE /integrations/{integration_id}` | Delete an integration |
 | `POST /integrations/{integration_id}/devices/{device_id}/set-up` | Sound for WLED: change what a chosen WLED needs before it can follow the sound, and restart it; answers 202 with a job. Only when a person asks for it |
+| `GET /integrations/{integration_id}/speakers` | Music Assistant: the speakers to choose from for the setting `speaker` |
 | `GET`, `POST /integrations/{integration_id}/triggers` | Spotify: list the song triggers, or let a moment of a song activate a scene (`{"scene_id": "scn_5h2k9w7qxc", "song_id": "…", "song_name": "…", "position_ms": 43764}`) |
 | `PATCH`, `DELETE …/triggers/{trigger_id}` | Spotify: change a trigger's `scene_id` or `song_name`, or delete it |
 | `GET`, `POST /integrations/{integration_id}/listeners` | QLC+: list the event listeners, or send values to QLC+ at each event (`{"event_type": "scene_activated", "filters": [{"name": "scene_id", "value": "scn_5h2k9w7qxc"}], "values": [{"widget_id": "3", "action": "press"}, {"widget_id": "4", "value": 128}]}`) |
@@ -824,8 +825,9 @@ Behaviour worth knowing:
   itself.
 - A Music Assistant integration follows what plays on the speakers of that server: the song
   is in `GET /now-playing`. It needs an `ip_address` and a long-lived access `token`.
-  `speaker` is the id of the player that counts. Empty, it is the first one that plays,
-  until that stops.
+  `speaker` is the id of the one that counts, from `GET …/speakers`. Empty, it is the first
+  one that plays, until that stops. That list is a 409 while the integration is not
+  connected, so let the user add it first, and choose a speaker then.
 - LedFx starts the scene of a song trigger when the song that plays now
   (`GET /now-playing`) gets to its `position_ms`, so the player must tell its
   position. It knows the song by Spotify's id. Where the player has none, it goes by

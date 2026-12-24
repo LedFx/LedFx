@@ -316,6 +316,33 @@ async def test_speakers_that_play_together_count_as_one(
         assert title(core) == "Red Song"
 
 
+async def test_a_speaker_that_music_assistant_hides_only_counts_when_picked(
+    core: MagicMock,
+) -> None:
+    """The player of a browser or an app is one, and those that people hide."""
+    async with FakeMusicAssistant(
+        player("Browser", "playing", media("Blue Song"), hide_in_ui=True),
+        player("Kitchen", "idle", media()),
+    ) as server:
+        integration = await switched_on(core, server.port)
+        await until(lambda: integration.status == Status.CONNECTED)
+        assert shown(core) is None
+        await server.change(player("Kitchen", "playing", media()))
+        await until(lambda: title(core) == "Red Song")
+
+        await switched_on(core, server.port, speaker="browser")
+        await until(lambda: title(core) == "Blue Song")
+
+
+async def test_a_hidden_group_counts_for_the_speakers_in_it(core: MagicMock) -> None:
+    async with FakeMusicAssistant(
+        player("Kitchen", "playing", media("Old Song"), active_group="house"),
+        player("House", "playing", media(), hide_in_ui=True),
+    ) as server:
+        await switched_on(core, server.port)
+        await until(lambda: title(core) == "Red Song")
+
+
 async def test_people_can_pick_a_speaker(core: MagicMock) -> None:
     async with FakeMusicAssistant(
         player("Kitchen", "playing", media("Red Song")),

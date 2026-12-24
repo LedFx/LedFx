@@ -1678,6 +1678,28 @@ export interface paths {
         patch: operations["update_mapping"];
         trace?: never;
     };
+    "/api/v2/integrations/{integration_id}/speakers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the speakers of a Music Assistant server, by name.
+         * @description For the integration's setting speaker. Read them when a person chooses one: there
+         *     is no notice when they change. A 409 when the integration is not connected. An
+         *     integration of another type has none: a 404.
+         */
+        get: operations["list_speakers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/integrations/{integration_id}/triggers": {
         parameters: {
             query?: never;
@@ -22231,6 +22253,26 @@ export interface components {
          * @enum {string}
          */
         SourceKind: "level" | "ramp" | "hit";
+        /**
+         * Speaker
+         * @description A speaker of Music Assistant, or a group of them.
+         */
+        Speaker: {
+            /**
+             * ID
+             * @description What the integration's setting speaker takes, to follow this one
+             */
+            id: string;
+            /** Is playing */
+            is_playing: boolean;
+            /** Name */
+            name: string;
+            /**
+             * Online
+             * @description Whether Music Assistant can reach it at the moment
+             */
+            online: boolean;
+        };
         /** StopRequest */
         StopRequest: {
             /** Delay (seconds) */
@@ -30570,6 +30612,73 @@ export interface operations {
             };
             /** @description Unsupported Media Type */
             415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_speakers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                integration_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Speaker"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

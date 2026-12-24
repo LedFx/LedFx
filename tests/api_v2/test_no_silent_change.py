@@ -128,6 +128,7 @@ NO_NOTICE = frozenset(
         "/integrations/{integration_id}/dmx",  # many times a second
         "/integrations/{integration_id}/event-types",  # it follows the scenes
         "/integrations/{integration_id}/mappings/{mapping_id}",  # the list has it
+        "/integrations/{integration_id}/speakers",  # read when a person chooses one
         "/integrations/{integration_id}/widgets",  # LedFx asks QLC+ each time
         "/scenes/{scene_id}/removal",  # it follows what uses the scene
         "/serial-ports",  # LedFx looks when it is asked
