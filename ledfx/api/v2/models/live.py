@@ -3,7 +3,7 @@ of one family are beside its handlers, in ledfx/api/v2/live/."""
 
 import json
 import struct
-from collections.abc import Collection
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from typing import Annotated, Literal, Self
 
@@ -328,6 +328,12 @@ class ClientMessages(ServerMessage):
         description="How many messages before these were left out, as the client was"
         " too slow for them"
     )
+
+    @classmethod
+    def json_of(cls, id: int, messages: Sequence[str], missed: int) -> str:
+        """The text of one, from messages that are JSON already."""
+        without = cls(id=id, messages=[], missed=missed).as_json()
+        return without.replace('"messages":[]', f'"messages":[{",".join(messages)}]')
 
 
 class Changes(ServerMessage):

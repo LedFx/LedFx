@@ -3,6 +3,7 @@
 import asyncio
 import json
 import struct
+from itertools import pairwise
 from typing import Literal, cast
 from unittest.mock import AsyncMock, MagicMock
 
@@ -574,3 +575,21 @@ async def test_text_can_be_made_when_its_turn_comes() -> None:
         received = await drained(client)
 
     assert received[1:] == ["one two", b"last"]
+
+
+async def test_the_rest_of_ledfx_has_its_turn_between_two_messages() -> None:
+    async with serve_live(make_core(), ROUTERS) as server:
+        client = await server.connect()
+        closed_at_each_turn: list[int] = []
+
+        async def other_work() -> None:
+            while len(CLOSED) < 50:
+                await asyncio.sleep(0)
+                closed_at_each_turn.append(len(CLOSED))
+
+        work = asyncio.create_task(other_work())
+        for _ in range(51):  # all with one id: each closes the one before
+            await client.send("listen", 1)
+        await asyncio.wait_for(work, timeout=5)
+        steps = [b - a for a, b in pairwise([0, *closed_at_each_turn])]
+        assert max(steps) == 1

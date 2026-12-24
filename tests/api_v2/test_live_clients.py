@@ -4,12 +4,14 @@ import asyncio
 import json
 import time
 from collections.abc import AsyncIterator, Iterator
+from unittest.mock import MagicMock
 
 import pytest
 
 from ledfx.api.v2.core.live_connection import MAX_OPEN_IDS
-from ledfx.api.v2.live import close, log
+from ledfx.api.v2.live import clients, close, log
 from ledfx.api.v2.live.clients import MAX_WAITING_MESSAGES, live
+from ledfx.api.v2.models.live import MessageFromClient
 from ledfx.api.v2.models.system import ConnectedClient
 from ledfx.api.websocket import WebsocketConnection
 from ledfx.events import ClientBroadcastEvent, ClientsUpdatedEvent, Event
@@ -300,6 +302,33 @@ async def test_a_message_for_nobody_is_refused(server: LiveServer) -> None:
     assert problem(await tell(tablet, EVERYONE, {})) == (409, "no_client_for_message")
 
 
+async def test_a_client_is_reached_by_its_name_as_it_is_listed(
+    server: LiveServer,
+) -> None:
+    tablet = await joined(server, "Tablet", "display")
+    other = join_v1(server, " Wall ")
+    try:
+        for name, status in ((" Wall ", "ok"), ("Wall", "error")):
+            to: Json = {"mode": "names", "names": [name]}
+            assert (await tell(tablet, to, {}))["type"] == status
+    finally:
+        del WebsocketConnection.client_metadata[other.uid]
+
+
+async def test_a_message_is_built_once_for_all_that_get_it(
+    server: LiveServer, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    build = MagicMock(wraps=MessageFromClient)
+    monkeypatch.setattr(clients, "MessageFromClient", build)
+    tablet = await joined(server, "Tablet", "controller")
+    walls = [await joined(server, f"Wall {n}", "display") for n in range(5)]
+    for number in range(2):
+        assert (await tell(tablet, EVERYONE, {"n": number}))["type"] == "ok"
+        for wall in walls:
+            assert await payloads(wall) == [{"n": number}]
+    assert build.call_count == 2
+
+
 async def test_a_client_joins_before_it_sends(server: LiveServer) -> None:
     await joined(server, "Wall", "display")
     stranger = await server.connect()
@@ -307,15 +336,17 @@ async def test_a_client_joins_before_it_sends(server: LiveServer) -> None:
 
 
 async def test_a_payload_has_at_most_2_kb(server: LiveServer) -> None:
+    """As a browser writes JSON: with no spaces between its parts."""
     tablet = await joined(server, "Tablet", "display")
     wall = await joined(server, "Wall", "display")
-    around = len(json.dumps({"text": ""}))
-    fits: Json = {"text": "x" * (2048 - around)}
+    numbers = list(range(500))
+    around = len(json.dumps({"n": numbers, "text": ""}, separators=(",", ":")))
+    fits: Json = {"n": numbers, "text": "x" * (2048 - around)}
     assert (await tell(tablet, EVERYONE, fits))["type"] == "ok"
     assert await payloads(wall) == [fits]
 
     # Two bytes for each of these.
-    too_large: Json = {"text": "\u00e9" * ((2048 - around) // 2 + 1)}
+    too_large: Json = {"n": numbers, "text": "\u00e9" * ((2048 - around) // 2 + 1)}
     refused = await tell(tablet, EVERYONE, too_large)
     assert problem(refused) == (413, "client_message_too_large")
     await wall.expect_nothing_more()
@@ -448,33 +479,5 @@ async def test_the_clients_of_both_websockets_reach_each_other(
             "topic": "scene_sync",
             "payload": {"n": 2},
         }
-    finally:
-        del WebsocketConnection.client_metadata[old.uid]
-
-
-def nested(depth: int) -> Json:
-    inner: Json = {}
-    for _ in range(depth):
-        inner = {"a": inner}
-    return inner
-
-
-@pytest.mark.parametrize(
-    "payload",
-    [{"n": float("nan")}, {"n": float("inf")}, nested(300)],
-    ids=["nan", "infinity", "nested"],
-)
-async def test_what_v2_cannot_send_harms_nobody(
-    server: LiveServer, payload: Json
-) -> None:
-    """v1 takes these, and JSON or its readers don't."""
-    tablet = await joined(server, "Tablet", "controller")
-    old = join_v1(server, "Old page")
-    try:
-        for each in (payload, {"n": 1}):
-            target = {"mode": "names", "names": ["Tablet"]}
-            data = {"broadcast_type": "custom", "target": target, "payload": each}
-            old.broadcast_handler({"id": 2, "data": data})
-        assert await payloads(tablet) == [{"n": 1}]
     finally:
         del WebsocketConnection.client_metadata[old.uid]

@@ -1,8 +1,8 @@
 """Clients that say who they are, and send each other messages."""
 
-import logging
 import uuid
 from dataclasses import dataclass
+from functools import lru_cache
 from typing import Annotated, Literal
 
 from pydantic import (
@@ -22,10 +22,10 @@ from ledfx.api.client_messages import (
     default_name,
     filter_targets,
     name_taken,
-    payload_size,
 )
 from ledfx.api.v2.core.backlog import Backlog
 from ledfx.api.v2.core.binding import LedFxDep
+from ledfx.api.v2.core.encode import as_json
 from ledfx.api.v2.core.live import LiveRouter
 from ledfx.api.v2.core.live_connection import Connection
 from ledfx.api.v2.core.problem import ProblemError
@@ -43,19 +43,18 @@ from ledfx.errors import Conflict
 from ledfx.events import ClientBroadcastEvent, ClientsUpdatedEvent, Event
 from ledfx.messages import Message
 
-_LOGGER = logging.getLogger(__name__)
-
 live = LiveRouter(tag="clients")
 
 MAX_WAITING_MESSAGES = 64  # for a slow client
 MAX_TARGETS = 256
+MAX_NAME_LENGTH = 64
 
 ClientName = Annotated[
     str,
     StringConstraints(
         strip_whitespace=True,
         min_length=1,
-        max_length=64,
+        max_length=MAX_NAME_LENGTH,
         pattern=r"^[^\x00-\x1f\x7f-\x9f]*$",  # no control characters
     ),
 ]
@@ -67,7 +66,7 @@ class _Joined:
 
     message_id: int
     client: ClientMetadata
-    waiting: Backlog[MessageFromClient]
+    waiting: Backlog[str]  # each a MessageFromClient as JSON
 
 
 # By the id of the client. Loop only.
@@ -128,13 +127,13 @@ def join_clients(message: JoinClients, connection: Connection, ledfx: LedFxDep) 
     waiting = joined.waiting
 
     def receive(event: ClientBroadcastEvent) -> None:
-        if client_id in event.target_uuids and (told := _told(event)) is not None:
-            waiting.add(told)
+        if client_id in event.target_uuids:
+            waiting.add(_as_told(event))
             connection.send_newest(message.id, take_messages)
 
     def take_messages() -> str:
         messages, missed = waiting.take()
-        return ClientMessages(id=message.id, messages=messages, missed=missed).as_json()
+        return ClientMessages.json_of(message.id, messages, missed)
 
     def leave() -> None:
         if _JOINED.get(client_id) is joined:  # else it joined again, with this id
@@ -150,26 +149,18 @@ def join_clients(message: JoinClients, connection: Connection, ledfx: LedFxDep) 
     return Ok(id=message.id)
 
 
-def _told(event: ClientBroadcastEvent) -> MessageFromClient | None:
-    """What event carries, or None if JSON can't hold it: v1 takes a NaN, and
-    objects nested without end."""
-    try:
-        told = MessageFromClient(
-            sender=MessageSender(
-                id=event.sender_uuid,
-                name=as_text(event.sender_name) or default_name(event.sender_uuid),
-                client_type=event.sender_type,
-            ),
-            topic=event.broadcast_type,
-            payload=event.payload,
-        )
-        told.as_json()
-    except (ValueError, RecursionError) as error:
-        _LOGGER.debug(
-            "A message of client %s is not JSON: %s", event.sender_uuid, error
-        )
-        return None
-    return told
+@lru_cache(maxsize=1)  # all that get an event ask for it one after the other
+def _as_told(event: ClientBroadcastEvent) -> str:
+    """The MessageFromClient that event carries, as JSON."""
+    return MessageFromClient(
+        sender=MessageSender(
+            id=event.sender_uuid,
+            name=as_text(event.sender_name) or default_name(event.sender_uuid),
+            client_type=event.sender_type,
+        ),
+        topic=event.broadcast_type,
+        payload=event.payload,
+    ).as_json()
 
 
 class _Target(BaseModel):
@@ -196,10 +187,14 @@ class ClientsOfType(_Target):
 
 
 class ClientsByName(_Target):
-    """The clients with these names. A name that no client has is no error."""
+    """The clients with these names, each as GET /clients has it. A name that no
+    client has is no error."""
 
     mode: Literal["names"]
-    names: Annotated[list[ClientName], Field(min_length=1, max_length=MAX_TARGETS)]
+    names: Annotated[
+        list[Annotated[str, Field(min_length=1, max_length=MAX_NAME_LENGTH)]],
+        Field(min_length=1, max_length=MAX_TARGETS),
+    ]
 
     def as_config(self) -> TargetConfig:
         return {"mode": "names", "names": self.names}
@@ -224,7 +219,8 @@ class SendClientMessage(ClientMessage):
 
     The sender joins first (join_clients), so that the others know who it is. It is
     refused when no client gets it. The ok says that LedFx passed it on, not that a
-    client read it.
+    client read it. It is no secret: whoever listens to v1's client_broadcast hears
+    every message.
     """
 
     type: Literal["send_client_message"]
@@ -240,8 +236,8 @@ class SendClientMessage(ClientMessage):
     payload: Annotated[
         dict[str, JsonValue], JsonExtra({"x-ledfx-max-json-bytes": MAX_PAYLOAD_SIZE})
     ] = Field(
-        description="Whatever the clients agreed on, up to 2 KB as JSON. LedFx passes"
-        " it on, and doesn't look at it"
+        description="Whatever the clients agreed on, up to 2 KB as JSON without spaces"
+        " between its parts. LedFx passes it on, and doesn't look at it"
     )
 
 
@@ -249,7 +245,7 @@ class SendClientMessage(ClientMessage):
 def send_client_message(
     message: SendClientMessage, connection: Connection, ledfx: LedFxDep
 ) -> Ok:
-    size = payload_size(message.payload)
+    size = len(as_json(message.payload))
     if size > MAX_PAYLOAD_SIZE:
         raise ProblemError(
             413,

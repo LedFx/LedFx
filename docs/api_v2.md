@@ -1179,15 +1179,18 @@ LedFx   {"type": "client_messages", "id": 2, "messages": [{"sender": {"id": "0f3
 |---|---|
 | `{"mode": "all"}` | Every client but the sender |
 | `{"mode": "type", "client_type": "display"}` | The clients of that type, the sender too if it is one |
-| `{"mode": "names", "names": ["Wall"]}` | The clients with these names |
+| `{"mode": "names", "names": ["Wall"]}` | The clients with these names, as `GET /clients` has them |
 | `{"mode": "ids", "client_ids": ["0f3c…"]}` | The clients with these ids of `GET /clients` |
 
 LedFx passes the `payload` on without a look at it: an object of up to 2 KB as JSON
-(413 if it is larger). When nobody gets the message, the answer is a 409. For a
-slow client 64 messages wait, and `missed` says how many before them were left out.
-LedFx has no login, so a client takes a message for a hint and not for an order from
-someone it knows. The clients of v1's websocket take part: they send with `broadcast`
-and hear `client_broadcast`.
+without spaces between its parts, as `JSON.stringify` writes it (413 if it is larger).
+When nobody gets the message, the answer is a 409. For a slow client 64 messages wait,
+and `missed` says how many before them were left out. LedFx has no login, so a client
+takes a message for a hint and not for an order from someone it knows.
+
+The clients of v1's websocket take part: they send with `broadcast` and hear
+`client_broadcast`. Each of them hears every message, whoever it is for, and finds
+in `target_uuids` whether it is meant. So a message is no place for a secret.
 
 **A lighting desk** (`subscribe_dmx`): what a DMX input hears, so that a
 client can show which channels move. The first `dmx` comes at once. After

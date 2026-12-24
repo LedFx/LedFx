@@ -74,7 +74,8 @@ export interface components {
         };
         /**
          * ClientsByName
-         * @description The clients with these names. A name that no client has is no error.
+         * @description The clients with these names, each as GET /clients has it. A name that no
+         *     client has is no error.
          */
         ClientsByName: {
             /**
@@ -477,7 +478,8 @@ export interface components {
          *
          *     The sender joins first (join_clients), so that the others know who it is. It is
          *     refused when no client gets it. The ok says that LedFx passed it on, not that a
-         *     client read it.
+         *     client read it. It is no secret: whoever listens to v1's client_broadcast hears
+         *     every message.
          */
         SendClientMessage: {
             /**
@@ -487,7 +489,7 @@ export interface components {
             id: number;
             /**
              * Payload
-             * @description Whatever the clients agreed on, up to 2 KB as JSON. LedFx passes it on, and doesn't look at it
+             * @description Whatever the clients agreed on, up to 2 KB as JSON without spaces between its parts. LedFx passes it on, and doesn't look at it
              */
             payload: {
                 [key: string]: components["schemas"]["JsonValue"];

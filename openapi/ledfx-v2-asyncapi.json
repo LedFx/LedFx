@@ -201,7 +201,7 @@
         "summary": "A message was refused, and changed nothing. The connection stays open."
       },
       "SendClientMessage": {
-        "description": "The sender joins first (join_clients), so that the others know who it is. It is\nrefused when no client gets it. The ok says that LedFx passed it on, not that a\nclient read it.",
+        "description": "The sender joins first (join_clients), so that the others know who it is. It is\nrefused when no client gets it. The ok says that LedFx passed it on, not that a\nclient read it. It is no secret: whoever listens to v1's client_broadcast hears\nevery message.",
         "name": "send_client_message",
         "payload": {
           "$ref": "#/components/schemas/SendClientMessage"
@@ -487,7 +487,7 @@
       },
       "ClientsByName": {
         "additionalProperties": false,
-        "description": "The clients with these names. A name that no client has is no error.",
+        "description": "The clients with these names, each as GET /clients has it. A name that no\nclient has is no error.",
         "properties": {
           "mode": {
             "const": "names",
@@ -498,7 +498,6 @@
             "items": {
               "maxLength": 64,
               "minLength": 1,
-              "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]*$",
               "type": "string"
             },
             "maxItems": 256,
@@ -1278,7 +1277,7 @@
       },
       "SendClientMessage": {
         "additionalProperties": false,
-        "description": "Send a message to other clients that joined, of v2 or of v1.\n\nThe sender joins first (join_clients), so that the others know who it is. It is\nrefused when no client gets it. The ok says that LedFx passed it on, not that a\nclient read it.",
+        "description": "Send a message to other clients that joined, of v2 or of v1.\n\nThe sender joins first (join_clients), so that the others know who it is. It is\nrefused when no client gets it. The ok says that LedFx passed it on, not that a\nclient read it. It is no secret: whoever listens to v1's client_broadcast hears\nevery message.",
         "properties": {
           "id": {
             "description": "Chosen by the client. It names what this message opens until a close or the end of the connection; used again, it replaces that.",
@@ -1291,7 +1290,7 @@
             "additionalProperties": {
               "$ref": "#/components/schemas/JsonValue"
             },
-            "description": "Whatever the clients agreed on, up to 2 KB as JSON. LedFx passes it on, and doesn't look at it",
+            "description": "Whatever the clients agreed on, up to 2 KB as JSON without spaces between its parts. LedFx passes it on, and doesn't look at it",
             "title": "Payload",
             "type": "object",
             "x-ledfx-max-json-bytes": 2048
