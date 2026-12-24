@@ -1,4 +1,4 @@
-# Effects and colours
+# Effects and colors
 
 ## Choose an effect
 
@@ -31,27 +31,27 @@ flash.
 A preset is an effect with its settings, under a name. Many come with LedFx. Press
 **Save as preset** to keep yours: every light that uses this effect can then have it.
 
-## Your own colours
+## Your own colors
 
-Press **Colours** on the **Lights** page to keep colours and gradients under a name. You
+Press **Colors** on the **Lights** page to keep colors and gradients under a name. You
 find them again wherever an effect asks for one. If you change one there, every light
 with it follows.
 
-A gradient can also come from a picture: **Take the colours of a picture…**
+A gradient can also come from a picture: **Take the colors of a picture…**
 
 ## Make your own effect
 
 1. Press **Make your own**, on any light.
 2. Choose a ready-made effect. You get your own copy.
-3. Choose a light and press **Run it**. Change its colours and speed there.
+3. Choose a light and press **Run it**. Change its colors and speed there.
 
 **Blank**, after the ready-made ones, starts without a layer instead: the light shows what
 you add, and **Save** asks for a name.
 
 **Run on a light**, beside the effect on the same page, does that later.
 
-**Dancing colours**, one of the ready-made ones, gives the whole light the next colour of the
-rainbow on every beat, as in the Caramelldansen videos. **Beats for each colour** makes it
+**Dancing colors**, one of the ready-made ones, gives the whole light the next color of the
+rainbow on every beat, as in the Caramelldansen videos. **Beats for each color** makes it
 slower, or faster with parts of a beat, and **Fade** softer.
 
 Your effects are in the list of every light, under **My effects**. What you change on a
@@ -98,7 +98,7 @@ can tell them what it hears, so the WLED needs no microphone.
 
 **Set it up** and **Restart it** restart the WLED. That takes some seconds, or a few minutes
 until it is back in the Wi-Fi, and you can leave the page meanwhile. After that it shows what
-it shows whenever you switch it on: an effect or a colour that isn't saved in it is gone.
+it shows whenever you switch it on: an effect or a color that isn't saved in it is gone.
 **Choose its effect** doesn't save one either. You can do that in WLED, as a preset.
 
 [Let WLED's own sound effects follow LedFx](../howto/wled_sound_effects.md) says which WLEDs can

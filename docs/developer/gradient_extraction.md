@@ -142,9 +142,9 @@ palette = quantized.getpalette()[: n_colors * 3]  # RGB triplets
 - Convert to HSV for perceptual operations
 - Sort by frequency (most dominant first)
 
-**Large pictures**: colours are counted on the nearest pixels of a copy of at most 1024 x 1024 pixels in all, in the picture's own shape. That can give other colours than counting every pixel, as good on average. The copy isn't blended, because that makes colours the picture doesn't have.
+**Large pictures**: colors are counted on the nearest pixels of a copy of at most 1024 x 1024 pixels in all, in the picture's own shape. That can give other colors than counting every pixel, as good on average. The copy isn't blended, because that makes colors the picture doesn't have.
 
-**Transparent pictures**: only pixels that can be seen are counted. A transparent pixel has a colour too, which nobody sees. A pixel counts, and then in full, if it is at least half as opaque as the most opaque ones (the 95th percentile of the pixels that aren't wholly transparent, so that a few opaque ones don't decide for a faint picture). Weighing it by its opacity wouldn't do: with a dominant background, every other colour gets the same room in the gradient, however rare it is. A picture that is wholly transparent gives black.
+**Transparent pictures**: only pixels that can be seen are counted. A transparent pixel has a color too, which nobody sees. A pixel counts, and then in full, if it is at least half as opaque as the most opaque ones (the 95th percentile of the pixels that aren't wholly transparent, so that a few opaque ones don't decide for a faint picture). Weighing it by its opacity wouldn't do: with a dominant background, every other color gets the same room in the gradient, however rare it is. A picture that is wholly transparent gives black.
 
 **Two-pass extraction**:
 1. **Full-image pass** (12 colors): Robust background detection

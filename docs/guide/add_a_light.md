@@ -49,5 +49,5 @@ LEDs**: with too low a number, the last ones stay dark.
   [sound](../settings/directing_audio.md) next.
 - Two lights that use the same LEDs can't be on at once. The card of the one that is off
   says which one took over.
-- The colours are there, but they stutter: see
+- The colors are there, but they stutter: see
   [Network and performance](../troubleshoot/network.md).
