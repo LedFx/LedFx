@@ -326,7 +326,12 @@ test('Spotify: scenes start at moments of songs', async ({ page, request }) => {
 	await expect(moments).toContainText('Starts “Party”');
 	await moments.getByRole('button', { name: 'Remove “1:02:05 in Another - Band”' }).click();
 	await expect(moments).not.toContainText('Another');
+	await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
 	expect(await stored()).toMatchObject([{ scene_id: party }]);
+
+	await page.getByRole('button', { name: 'Remove', exact: true }).click();
+	await expect(dialog).toContainText('every moment that you chose in your songs');
+	await dialog.getByRole('button', { name: 'Cancel' }).click();
 
 	await request.delete(`/api/v2/integrations/${id}`);
 	for (const scene of [calm, party]) await removeScene(request, scene);

@@ -32,7 +32,7 @@
 		{#if integration.isLoaded}<IntegrationSwitch {integration} />{/if}
 		<RemoveButton
 			name={integration.name}
-			description={m.integration_page_remove_about()}
+			description={(guide?.removes ?? m.integration_page_remove_about)()}
 			remove={() => ledfx.api.removeIntegration(id)}
 			next={{ name: 'settings' }}
 		/>
@@ -40,7 +40,7 @@
 
 	{#if integration.isLoaded}
 		<IntegrationConnection {integration} checks={guide?.checks.map((check) => check())} />
-		<div class={['grid items-start gap-6', guide ? 'lg:grid-cols-2' : 'max-w-xl']}>
+		<div class={['grid grid-cols-1 items-start gap-6', guide ? 'lg:grid-cols-2' : 'max-w-xl']}>
 			{#if guide}
 				<section aria-labelledby="use">
 					<h2 id="use" class="mb-3 font-medium">{guide.use.title()}</h2>

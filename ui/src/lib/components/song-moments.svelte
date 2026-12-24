@@ -1,10 +1,12 @@
 <!-- The moments in songs at which LedFx starts a scene. The song that plays gives new ones. -->
 <script lang="ts">
+	import { ParaglideMessage } from '@inlang/paraglide-js-svelte';
 	import { messageOf } from '$lib/api/errors';
 	import type { Integration, NewSongMoment, SceneId, SongMoment } from '$lib/api/types';
 	import { Label } from '$lib/components/ui/label';
 	import { m } from '$lib/paraglide/messages.js';
 	import { asTime, positionAt } from '$lib/progress';
+	import { href } from '$lib/router.svelte';
 	import { latest } from '$lib/state/latest';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
 	import { byName } from '$lib/text';
@@ -75,7 +77,20 @@
 </script>
 
 <div class="panel">
-	{#if track}<div class="border-b p-4 md:px-5"><Track /></div>{/if}
+	{#if track}
+		<div class="grid grid-cols-1 gap-3 border-b p-4 md:px-5">
+			<Track />
+			{#if ledfx.audio.state === 'silent' && !track.isPaused}
+				<p class="text-sm text-muted-foreground">
+					<ParaglideMessage message={m.song_moments_deaf}>
+						{#snippet link({ children })}
+							<a href={href({ name: 'audio' })} class="text-link">{@render children?.()}</a>
+						{/snippet}
+					</ParaglideMessage>
+				</p>
+			{/if}
+		</div>
+	{/if}
 	<ErrorText message={problem} class="p-4" />
 	<LinkList
 		links={moments}

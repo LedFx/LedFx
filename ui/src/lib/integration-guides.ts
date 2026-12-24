@@ -44,6 +44,8 @@ export interface Guide {
 	use: { title: Text; part: Component<{ of: Integration }> };
 	/** The settings that are changed there, and in no form. */
 	settings?: string[];
+	/** What goes with it, where that is something a person made. */
+	removes?: Text;
 	/** What a new one starts with. */
 	start?: (ledfx: LedFx) => Settings;
 }
@@ -197,7 +199,7 @@ export const GUIDES: Partial<Record<string, Guide>> = {
 			{
 				title: m.integration_guides_spotify_key_title,
 				text: m.integration_guides_spotify_key_text,
-				command: 'soloist setup-api-key',
+				command: './soloist setup-api-key',
 				link: {
 					label: m.integration_guides_spotify_key_link,
 					url: 'https://developer.spotify.com/dashboard/soloist'
@@ -206,7 +208,7 @@ export const GUIDES: Partial<Record<string, Guide>> = {
 			{
 				title: m.integration_guides_spotify_start_title,
 				text: m.integration_guides_spotify_start_text,
-				command: 'soloist --device-name LedFx --ws 127.0.0.1:9090'
+				command: './soloist --device-name LedFx --ws 127.0.0.1:9090'
 			},
 			{
 				title: m.integration_guides_spotify_choose_title,
@@ -217,10 +219,10 @@ export const GUIDES: Partial<Record<string, Guide>> = {
 			m.integration_guides_spotify_check_running,
 			m.integration_guides_spotify_check_port,
 			m.integration_guides_spotify_check_old,
-			m.integration_guides_spotify_check_docker,
-			m.integration_guides_spotify_check_sound
+			m.integration_guides_spotify_check_docker
 		],
-		use: { title: m.integration_guides_spotify_use, part: SongMoments }
+		use: { title: m.integration_guides_spotify_use, part: SongMoments },
+		removes: m.integration_guides_spotify_removes
 	}
 };
 

@@ -4,6 +4,7 @@
 	import PlusIcon from '@lucide/svelte/icons/plus';
 	import XIcon from '@lucide/svelte/icons/x';
 	import { Button } from '$lib/components/ui/button';
+	import { keepFocus } from '$lib/focus';
 	import { m } from '$lib/paraglide/messages.js';
 	import { attempt } from '$lib/state/attempt';
 	import IconButton from './icon-button.svelte';
@@ -83,7 +84,10 @@
 			label={m.link_list_remove({ name: label })}
 			title={m.action_remove()}
 			icon={XIcon}
-			onclick={() => attempt(m.link_list_remove_failed(), () => remove(link))}
+			onclick={async () => {
+				await attempt(m.link_list_remove_failed(), () => remove(link));
+				await keepFocus();
+			}}
 		/>
 	</li>
 {/snippet}
