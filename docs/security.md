@@ -1,5 +1,11 @@
 # Security
 
+## LedFx has no login
+
+Whoever can open LedFx can change everything in it. Keep it on your home network, or put
+something in front that asks for a login. [LedFx over HTTPS](howto/https.md) says how to
+encrypt the connection and how to run LedFx behind a web server.
+
 ## TL;DR
 
 Use [Assets Workflow](settings/asset_workflow.md) for graphical assets management.

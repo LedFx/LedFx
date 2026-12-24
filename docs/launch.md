@@ -8,7 +8,7 @@ When launching LedFx from the command line, or by editing properties of a deskto
 - `-v, --verbose`: Set log level to INFO.
 - `-vv, --very-verbose`: Set log level to DEBUG.
 - `-p, --port <port>`: Specify the web interface port (HTTP). Default 8888
-- `-p_s, --port_secure <port>`: Specify the web interface port (HTTPS). Default 8443 SSL certs must be present in the ledfx config directory
+- `-p_s, --port_secure <port>`: Specify the web interface port (HTTPS). Default 8443. LedFx listens there only when it has a certificate: see [LedFx over HTTPS](howto/https.md)
 - `--host <address>`: Specify the address to host the LedFx web interface. Default localhost, 127.0.0.1
 - `--tray`: Force LedFx system tray icon.
 - `--no-tray`: Force no LedFx system tray icon.
