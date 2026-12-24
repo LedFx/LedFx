@@ -10,7 +10,7 @@ from unittest.mock import MagicMock
 import pytest
 from pydantic import JsonValue
 
-from ledfx.errors import Invalid
+from ledfx.errors import Conflict, Invalid
 from ledfx.integrations import IntegrationManager, Status
 from ledfx.integrations.music_assistant import MusicAssistant
 from ledfx.nowplaying.models import TrackMetadata
@@ -630,6 +630,49 @@ async def test_a_server_without_tls_says_so(core: MagicMock) -> None:
     assert integration.trouble.reason == (
         "Music Assistant at 127.0.0.1 did not accept TLS."
     )
+
+
+async def test_people_can_pause_and_skip(core: MagicMock) -> None:
+    async with FakeMusicAssistant(player("Kitchen", "playing", media())) as server:
+        await switched_on(core, server.port)
+        await until(lambda: shown(core) is not None)
+        track = shown(core)
+        assert track is not None
+        assert set(track.controls) == {"pause", "next", "previous"}
+        await core.now_playing.control("next")
+        await core.now_playing.control("pause")
+
+        await server.change(player("Kitchen", "paused", media()))
+        await until(lambda: "play" in getattr(shown(core), "controls", ()))
+        with pytest.raises(Conflict):
+            await core.now_playing.control("pause")
+        await core.now_playing.control("play")
+        await until(lambda: len(server.commands) == 3)
+        assert server.commands == [
+            [f"players/cmd/{command}", {"player_id": "kitchen"}]
+            for command in ("next", "pause", "play")
+        ]
+
+
+async def test_there_are_no_buttons_for_what_a_speaker_can_not_do(
+    core: MagicMock,
+) -> None:
+    """Such as sound that comes in through a cable."""
+    cable: JsonValue = {"id": "line-in", "name": "Line-in", "can_play_pause": False}
+    async with FakeMusicAssistant(
+        player(
+            "Kitchen",
+            "playing",
+            media(),
+            active_source="line-in",
+            source_list=[cable],
+        )
+    ) as server:
+        await switched_on(core, server.port)
+        await until(lambda: shown(core) is not None)
+        track = shown(core)
+        assert track is not None
+        assert track.controls == {}
 
 
 async def test_without_a_token_it_does_not_connect(core: MagicMock) -> None:

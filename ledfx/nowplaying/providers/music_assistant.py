@@ -4,7 +4,8 @@
 import asyncio
 import logging
 import time
-from collections.abc import Iterable
+from collections.abc import Awaitable, Callable, Iterable
+from functools import partial
 from typing import TYPE_CHECKING, Protocol
 
 from pydantic import BaseModel
@@ -14,7 +15,7 @@ from ledfx.errors import LedFxError
 from ledfx.loop_thread import log_failure_of
 from ledfx.nowplaying.album_art.resolver import prepare_off_the_loop
 from ledfx.nowplaying.cover_downloads import CoverDownloads
-from ledfx.nowplaying.models import TrackMetadata
+from ledfx.nowplaying.models import PlayerAction, TrackMetadata
 from ledfx.nowplaying.service import ARTWORK_DOWNLOAD_SECONDS, PAUSE_COUNTS_AFTER_S
 from ledfx.nowplaying.sources import Source, add_source
 from ledfx.utils import download_picture
@@ -43,6 +44,14 @@ class _Media(BaseModel):
     elapsed_time_last_updated: float | None = None
 
 
+class _Source(BaseModel):
+    """Where a speaker's sound comes from: Music Assistant's own queue, or a cable."""
+
+    id: str
+    can_play_pause: bool = False
+    can_next_previous: bool = False
+
+
 class Player(BaseModel):
     """A speaker, or a group of them."""
 
@@ -54,6 +63,8 @@ class Player(BaseModel):
     # The speaker or group that it plays along with.
     synced_to: str | None = None
     active_group: str | None = None
+    active_source: str | None = None
+    source_list: list[_Source] = []
     # Stays after the end of a song.
     current_media: _Media | None = None
 
@@ -65,6 +76,18 @@ class Player(BaseModel):
     def is_paused(self) -> bool:
         return self.playback_state == "paused"
 
+    @property
+    def actions(self) -> list[PlayerAction]:
+        """What it can do now."""
+        actions: list[PlayerAction] = []
+        for source in self.source_list:
+            if source.id == self.active_source:
+                if source.can_play_pause:
+                    actions.append("pause" if self.is_playing else "play")
+                if source.can_next_previous:
+                    actions += ["next", "previous"]
+        return actions
+
 
 class LedFxNowPlaying(Protocol):
     @property
@@ -75,9 +98,17 @@ class MusicAssistantProvider:
     """Tells the now-playing service what one of the speakers plays: the one that the
     user picked, or else one that plays, until it stops. Loop only."""
 
-    def __init__(self, ledfx: LedFxNowPlaying, server: URL, picked: str) -> None:
-        """picked is the id of a speaker, or empty for whichever plays."""
+    def __init__(
+        self,
+        ledfx: LedFxNowPlaying,
+        server: URL,
+        picked: str,
+        control: Callable[[PlayerAction, str], Awaitable[None]],
+    ) -> None:
+        """picked is the id of a speaker, or empty for whichever plays. control has the
+        speaker with this id do something."""
         self._ledfx = ledfx
+        self._control = control
         self._server = server
         self._picked = picked
         self._players: dict[str, Player] = {}
@@ -225,6 +256,10 @@ class MusicAssistantProvider:
             position=self._position_in(media, player.is_playing),
             duration=media.duration or None,
             playing=player.is_playing,
+            controls={
+                action: partial(self._control, action, player.player_id)
+                for action in player.actions
+            },
         )
 
     def _position_in(self, media: _Media, is_playing: bool) -> float | None:

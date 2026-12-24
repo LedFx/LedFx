@@ -28,6 +28,7 @@ from ledfx.errors import Conflict
 from ledfx.integrations import Integration, Status, StoredData, told_of
 from ledfx.loop_thread import log_failure_of
 from ledfx.messages import Message, Sentence, Told
+from ledfx.nowplaying.models import PlayerAction
 from ledfx.nowplaying.providers.music_assistant import (
     MusicAssistantProvider,
     Player,
@@ -72,6 +73,7 @@ class _Asked(StrEnum):
 
     LOGIN = "login"
     PLAYERS = "players"
+    CONTROL = "control"
 
 
 class _TooOld(Exception):
@@ -183,7 +185,10 @@ class MusicAssistant(Integration):
             host=self.config.ip_address,
             port=self.config.port,
         )
-        self._speakers = MusicAssistantProvider(ledfx, self._url, self.config.speaker)
+        self._speakers = MusicAssistantProvider(
+            ledfx, self._url, self.config.speaker, self._control
+        )
+        self._websocket: aiohttp.ClientWebSocketResponse | None = None
         self._following: asyncio.Task[None] | None = None
 
     @classmethod
@@ -306,6 +311,7 @@ class MusicAssistant(Integration):
                 timeout=aiohttp.ClientWSTimeout(ws_close=1),
             )
         self._speakers.connected(server_time)
+        self._websocket = websocket
         try:
             async with websocket, asyncio.timeout(ANSWER_TIMEOUT) as login:
                 await _ask(websocket, _Asked.LOGIN, "auth", token=self.config.token)
@@ -316,6 +322,16 @@ class MusicAssistant(Integration):
                         login.reschedule(None)  # no limit from here on
         finally:
             self._speakers.clear()
+
+    async def _control(self, action: PlayerAction, player_id: str) -> None:
+        # Without a connection no song is shown, so nobody can ask for one.
+        if self._websocket is not None:
+            await _ask(
+                self._websocket,
+                _Asked.CONTROL,
+                f"players/cmd/{action}",
+                player_id=player_id,
+            )
 
     async def _check_server(self, session: aiohttp.ClientSession) -> float:
         """The time by the server's clock. Raises when it is no Music Assistant that
@@ -356,6 +372,8 @@ class MusicAssistant(Integration):
                     raise _TokenNotAccepted
                 case _Message(message_id=_Asked.LOGIN | _Asked.PLAYERS):
                     raise _NotMusicAssistant
+                case _Message(message_id=_Asked.CONTROL, error_code=int() as code):
+                    _LOGGER.warning("A speaker of %s refused: %s", self.name, code)
                 case _Message(event="player_added" | "player_updated"):
                     self._speakers.hear(Player.model_validate(message.data))
                 case _Message(event="player_removed", object_id=str() as player_id):
