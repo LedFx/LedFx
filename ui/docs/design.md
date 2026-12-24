@@ -84,7 +84,7 @@ Wide screens have a side bar; phones have a bar at the bottom with the same item
   on. When LedFx can't listen, a banner on every page says why and links here.
   *Add a sound server* searches for Sendspin, or takes the address of a Sendspin server or a Snapserver, and LedFx listens to it at once. A server's settings are behind its input.
 - **Colour pads:** a page of its own (`#/pads`), reached from the header of *Scenes* and from the lighting desk's dialog. *New set of pads* → name it and pick its lights → its page: the grid of pads, and beside it the lights, live. The pad that is on is marked, wherever it was pressed,
-  and *Back to their own colours* can be used while there is one. A light can be in one set, so choosing it moves it. The API calls it a pad set; the code, API v1 and config.json call it a venue, and no text shows that.
+  and pressing it again gives the lights their own colours back. A light can be in one set, so choosing it moves it. The API calls it a pad set; the code, API v1 and config.json call it a venue, and no text shows that.
 - **What plays:** Audio names the track with its cover, when its source tells LedFx. Behind it is what the lights do with it: take the colours of the cover, run artist and title across a matrix, show the cover.
 - **Silence and bands:** on *Audio*, below the input: a scene for when the sound stops, and how LedFx splits the sound.
 - **Log:** from *Settings*. The newest line is at the bottom and stays in sight. It connects again by itself after LedFx was gone.
@@ -92,6 +92,27 @@ Wide screens have a side bar; phones have a bar at the bottom with the same item
  - **Backup:** an export leaves passwords and keys out unless asked. After an import, the page names what has to be entered again, and which settings LedFx kept. When LedFx couldn't read its config, every page says so and leads here.
 - **Migration to opaque ids:** when LedFx has a migration report, a banner says so and links to the report: a line of counts, then only what
   needs the user (names that got a number, references that lead nowhere), and the name of the backup. *Done* acknowledges it for every browser.
+
+### One way to do each thing
+
+The same action is the same control, at the same place, with the same word, icon and answer, whatever page it is on and whatever it acts on. A new page takes these parts and makes none of its own.
+
+| To | It is | Part |
+|---|---|---|
+| Play and pause | One button that changes between *Play* and *Pause*, never two. *Previous* is before it, *Next* after it, and *Stop* last, where there is one. The words are the same for a playlist, a song and the previews | `transport.svelte` |
+| Start something | Press its card or tile. It pulses until LedFx has done it, and then has the mark. Pressing it again: a playlist pauses or plays on, a pad lets go, and a scene or an effect starts again | `start-card.svelte`, `live-tile.svelte`, `picture-tile.svelte`, `pad-grid.svelte` |
+| Turn on and off | A switch, which counts at once. In a form with *Save* it waits for that. If LedFx refuses, it goes back and a message says why | `quick-switch.svelte` |
+| Change, rename, duplicate or remove a thing | In its menu (⋯), in this order, on its card, in its row and on its page. What a page or a row is for stays a button | `more-menu.svelte` |
+| Remove what LedFx has stored | It asks “Remove “X”?”, and says what else goes. Then a message says that it is removed. What isn't saved yet, or can be undone, goes without a question | `remove-dialog.svelte` |
+| Name and rename | A dialog with one field and *Save* | `name-dialog.svelte` |
+| Save | *Save*, which says *Saving…* until LedFx has it. Enter saves too | `save-form.svelte`, `confirm-dialog.svelte` |
+| Add | *New* for what a person makes, *Add* for what is there already. Filled in the header of the page that lists it, else with an outline | |
+| Search the network | *Search*, then *Search again*. What it finds are rows with *Add* | `find-panel.svelte`, `found-row.svelte` |
+| Filter a list | “Search 12 types”. With no match it says so and has *Show all* | `search-field.svelte`, `no-match.svelte` |
+| Say how something is | A dot in its colour, and a word | `status-text.svelte` |
+| Choose from a list | In the order of the alphabet, unless it has an order of its own | `byName` |
+
+The focus stays on a button that changes what it does. When a button goes with what it did, the page's title gets the focus (`keepFocus`).
 
 ## 4. Visual system
 

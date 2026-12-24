@@ -24,6 +24,7 @@
 	import { connection } from '$lib/state/connection.svelte';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
 	import { watchUnsaved } from '$lib/state/unsaved';
+	import { tellSwitchedOff } from '$lib/switched-off';
 	import { freeName } from '$lib/text';
 	import EditorLayout from './editor-layout.svelte';
 	import type { DraftState, NodeType, OnHeard } from './types';
@@ -180,7 +181,8 @@
 	const putBack = () => attempt(m.effect_editor_not_shown(), () => show(null));
 	const putOn = () =>
 		attempt(m.effect_editor_not_shown(), async () => {
-			if (session.draft?.lost === 'off') await ledfx.api.turn(lightId, true);
+			if (session.draft?.lost === 'off')
+				tellSwitchedOff(ledfx, await ledfx.api.turn(lightId, true));
 			await show(lightId);
 		});
 

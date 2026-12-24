@@ -1,12 +1,15 @@
-<!-- Where in the track its player is. -->
+<!-- Where in a song or in a scene of a playlist its player is, in numbers and as a bar. -->
 <script lang="ts">
 	import { m } from '$lib/paraglide/messages.js';
-	import type { NowPlaying } from '$lib/api/types';
-	import { asTime, positionAt } from '$lib/progress';
+	import { asTime, positionAt, type Progress } from '$lib/progress';
 	import TimeBar from './time-bar.svelte';
 
-	let { track }: { track: NonNullable<NowPlaying['track']> } = $props();
-	const progress = $derived(track.progress);
+	interface Props {
+		/** Not every player says it. */
+		progress: Progress | undefined;
+		isPaused: boolean;
+	}
+	let { progress, isPaused }: Props = $props();
 
 	let now = $state(performance.now());
 	$effect(() => {
@@ -24,19 +27,15 @@
 	);
 </script>
 
-{#if track.isPaused || time}
+{#if isPaused || time}
 	<p class="text-sm text-muted-foreground tabular-nums">
-		{#if !track.isPaused}
+		{#if !isPaused}
 			{time}
 		{:else if time}
-			{m.track_paused_at({ time })}
+			{m.play_time_paused_at({ time })}
 		{:else}
-			{m.track_paused()}
+			{m.play_time_paused()}
 		{/if}
 	</p>
 {/if}
-{#if progress?.duration}
-	<div class="relative mt-1.5 h-0.5 overflow-hidden rounded-full bg-muted">
-		<TimeBar {progress} />
-	</div>
-{/if}
+{#if progress?.duration}<TimeBar {progress} />{/if}

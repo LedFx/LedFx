@@ -1,11 +1,11 @@
-<!-- A playlist: its scenes side by side. Press it to play. -->
+<!-- A playlist: its scenes side by side. Press it to play or pause it. -->
 <script lang="ts">
 	import { m } from '$lib/paraglide/messages.js';
 	import type { Playlist } from '$lib/api/types';
 	import * as DropdownMenu from '$lib/components/ui/dropdown-menu';
 	import { goTo } from '$lib/router.svelte';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
-	import { playPlaylist } from '$lib/state/play-playlist';
+	import { togglePlaylist } from '$lib/state/toggle-playlist';
 	import ConfirmDialog from './confirm-dialog.svelte';
 	import ScenePicture from './scene-picture.svelte';
 	import StartCard from './start-card.svelte';
@@ -28,8 +28,9 @@
 <StartCard
 	name={playlist.name}
 	{summary}
-	current={ledfx.player?.playlist === playlist.id}
-	start={() => playPlaylist(ledfx, playlist.id)}
+	current={ledfx.isPlaying(playlist.id)}
+	start={() => togglePlaylist(ledfx, playlist.id)}
+	failure={m.player_failed()}
 >
 	<div class="flex h-full gap-0.5">
 		{#each scenes.slice(0, MOST_PICTURES) as scene, i (i)}

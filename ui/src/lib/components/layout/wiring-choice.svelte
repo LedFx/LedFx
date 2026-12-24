@@ -3,7 +3,7 @@
 	import { CORNER_NAMES } from '$lib/layout/corner-names';
 	import { CORNERS, isLine, isUseful, sampleOf, type Block, type Wiring } from '$lib/layout/layout';
 	import { m } from '$lib/paraglide/messages.js';
-	import Choice from './choice.svelte';
+	import Choice from '../choice.svelte';
 	import WiringPicture from './wiring-picture.svelte';
 
 	let {

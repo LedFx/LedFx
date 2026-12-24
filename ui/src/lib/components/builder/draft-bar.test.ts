@@ -35,7 +35,7 @@ test('a light that runs the effect as it was saved can show that to compare', ()
 
 test('a light without an effect is turned off again', () => {
 	show({});
-	expect(screen.getByRole('button', { name: 'Turn Shelf off again' })).toBeVisible();
+	expect(screen.getByRole('button', { name: 'Switch Shelf off again' })).toBeVisible();
 });
 
 test('off its light it says why, and offers the way back', async () => {

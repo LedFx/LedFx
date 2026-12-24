@@ -17,7 +17,8 @@ all of them show the same.
 
 ## What it has
 
-- **Scenes** and **Playlists**: press one to start it. The one that is on is marked. While a
+- **Scenes** and **Playlists**: press one to start it. The one that is on is marked. Press a
+  playlist again to pause it. While a
   playlist plays, you can go to the scene before or the next one, pause it and stop it.
 - **[Colour pads](colour_pads.md)**: each set is there under its name. Press a pad to give
   its lights that colour. Press the same pad again, and they have their own colours back.

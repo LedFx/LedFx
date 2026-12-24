@@ -8,9 +8,9 @@
 	import { byName } from '$lib/text';
 	import Checklist from './checklist.svelte';
 	import ErrorText from './error-text.svelte';
+	import QuickSwitch from './quick-switch.svelte';
 	import NumberInput from './schema-form/number-input.svelte';
 	import { Label } from './ui/label';
-	import { Switch } from './ui/switch';
 
 	interface Props {
 		use: Use;
@@ -60,12 +60,13 @@
 	<div class="flex items-center justify-between gap-6 p-4 md:px-5">
 		<div>
 			<h2 id="{uid}-title" class="font-medium">{title}</h2>
-			<p id="{uid}-about" class="text-sm text-muted-foreground">{about}</p>
+			<p class="text-sm text-muted-foreground">{about}</p>
 		</div>
-		<Switch
-			aria-labelledby="{uid}-title"
-			aria-describedby="{uid}-about"
-			bind:checked={() => values.enabled, (on) => set('enabled', on)}
+		<QuickSwitch
+			name={title}
+			isOn={ledfx.nowPlaying!.uses[use].enabled}
+			turn={(on) =>
+				ledfx.api.updateNowPlaying(use, { enabled: on } as Partial<NowPlayingUses[Use]>)}
 		/>
 	</div>
 	{#if values.enabled}

@@ -15,7 +15,7 @@
 	import { href } from '$lib/router.svelte';
 	import { Draft } from '$lib/state/draft.svelte';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
-	import { playPlaylist } from '$lib/state/play-playlist';
+	import { togglePlaylist } from '$lib/state/toggle-playlist';
 	import { startScene } from '$lib/state/start-scene';
 	import { byName } from '$lib/text';
 
@@ -68,8 +68,9 @@
 					<li>
 						<LiveTile
 							name={playlist.name}
-							current={ledfx.player?.playlist === playlist.id}
-							start={() => playPlaylist(ledfx, playlist.id)}
+							current={ledfx.isPlaying(playlist.id)}
+							start={() => togglePlaylist(ledfx, playlist.id)}
+							failure={m.player_failed()}
 						>
 							<span class="grid h-full place-content-center">
 								<ListMusicIcon class="size-8 text-muted-foreground" aria-hidden="true" />

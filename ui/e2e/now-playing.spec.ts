@@ -37,7 +37,7 @@ test('choose what the lights do with the track that plays', async ({ page, reque
 	await expect(colours.getByRole('checkbox', { name: 'Shelf strip' })).toBeChecked();
 	await colours.getByRole('checkbox', { name: 'Shelf strip' }).click();
 	await expect(colours.getByRole('checkbox', { name: 'Shelf strip' })).not.toBeChecked();
-	await colours.getByRole('radio', { name: 'Soft' }).check();
+	await colours.getByRole('button', { name: 'Soft' }).click();
 	await expect.poll(uses).toMatchObject({ gradient: { enabled: true, variant: 'led_safe' } });
 	const { virtual_ids } = (await uses()).gradient;
 	expect(virtual_ids).toHaveLength(3);
@@ -137,4 +137,54 @@ test('on a Mac, the switch for players is there with Spotify, for its covers', a
 	await expect(players).toBeVisible();
 	await request.delete(`/api/v2/integrations/${(await answer.json()).id}`);
 	await expect(players).toBeHidden();
+});
+
+test('a player that can be told what to do has buttons, and a Spotify song a link', async ({
+	page,
+	request
+}) => {
+	const url = 'https://open.spotify.com/track/2JRo0gjbX4GrCqBYdRohoo';
+	let is_playing = true;
+	await play(page, () => ({
+		track: { song_id: '2JRo0gjbX4GrCqBYdRohoo', url, is_playing },
+		actions: [is_playing ? 'pause' : 'play', 'next']
+	}));
+	const asked: string[] = [];
+	await page.route('**/api/v2/now-playing/*', async (route) => {
+		const action = route.request().url().split('/').at(-1)!;
+		asked.push(action);
+		if (action === 'next') {
+			const error = {
+				type: 'about:blank',
+				title: 'Conflict',
+				status: 409,
+				detail: 'No next song.'
+			};
+			return route.fulfill({ status: 409, json: error, contentType: 'application/problem+json' });
+		}
+		is_playing = action === 'play';
+		await route.fulfill({ status: 204 });
+	});
+	await page.goto('/#/now-playing');
+	const plays = page.getByRole('group', { name: 'What plays' });
+	await expect(plays.getByRole('link', { name: 'Open Spotify' })).toHaveAttribute('href', url);
+	await expect(plays.getByRole('button', { name: 'Previous song' })).toBeHidden();
+	await plays.getByRole('button', { name: 'Pause the song' }).click();
+	const again = plays.getByRole('button', { name: 'Play the song' });
+	await expect(again).toBeFocused();
+	await page.keyboard.press('Enter');
+	await expect(plays.getByRole('button', { name: 'Pause the song' })).toBeFocused();
+	await plays.getByRole('button', { name: 'Next song' }).click();
+	await expect(page.getByText('No next song.')).toBeVisible();
+	expect(asked).toEqual(['pause', 'play', 'next']);
+
+	await page.unroute('**/api/v2/now-playing');
+	await play(page, () => ({ actions: [] }));
+	await request.patch('/api/v2/now-playing', {
+		data: { config: { album_art: { enabled: false } } }
+	});
+	await page.reload();
+	await expect(plays).toContainText('Steady Beat');
+	await expect(plays.getByRole('button')).toHaveCount(0);
+	await expect(plays.getByRole('link')).toHaveCount(0);
 });

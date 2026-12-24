@@ -8,7 +8,7 @@
 	import { Button } from '$lib/components/ui/button';
 	import { m } from '$lib/paraglide/messages.js';
 	import type { LedPointer } from '$lib/state/led-pointer.svelte';
-	import Choice from './choice.svelte';
+	import Choice from '../choice.svelte';
 	import WiringPicture from './wiring-picture.svelte';
 
 	interface Props {

@@ -74,7 +74,7 @@ them. If nothing comes from the desk yet, you can type the numbers.
 
 - You can go on using the page beside the desk. A pad that you press by hand stays on
   when the button on the desk is let go.
-- To keep your lights for a moment without the desk, switch **The desk has the lights** off
+- To keep your lights for a moment without the desk, switch **Lighting desk** off
   on the page of the integration. SoundSwitch stays connected.
 - For one set of pads or one light, switch **Lighting desk** off on its page. For a set of
   pads that also ends the colour of its pad; for a light, a pad that you pressed by hand

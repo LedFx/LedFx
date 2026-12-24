@@ -186,7 +186,11 @@ export const GUIDES: Partial<Record<string, Guide>> = {
 	// https://developer.spotify.com/personal/documentation/soloist
 	spotify: {
 		icon: MusicIcon,
-		gives: [m.integration_guides_spotify_gives_song, m.integration_guides_spotify_gives_scenes],
+		gives: [
+			m.integration_guides_spotify_gives_song,
+			m.integration_guides_spotify_gives_scenes,
+			m.integration_guides_spotify_gives_buttons
+		],
 		needs: [
 			{
 				title: m.integration_guides_spotify_soloist_title,

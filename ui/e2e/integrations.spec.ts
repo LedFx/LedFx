@@ -296,6 +296,7 @@ test('Spotify: scenes start at moments of songs', async ({ page, request }) => {
 
 	const track = {
 		song_id: '2JRo0gjbX4GrCqBYdRohoo',
+		url: 'https://open.spotify.com/track/2JRo0gjbX4GrCqBYdRohoo',
 		position_ms: 65_000,
 		duration_ms: 225_000,
 		is_playing: true

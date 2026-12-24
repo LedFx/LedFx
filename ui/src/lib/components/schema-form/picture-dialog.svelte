@@ -12,6 +12,7 @@
 	import * as Dialog from '$lib/components/ui/dialog';
 	import { keepFocus } from '$lib/focus';
 	import type { PictureList } from '$lib/state/picture-list.svelte';
+	import { preferences } from '$lib/state/preferences.svelte';
 	import { Submission } from '$lib/state/submission.svelte';
 	import { isFound } from '$lib/text';
 	import ConfirmDialog from '../confirm-dialog.svelte';
@@ -188,7 +189,7 @@
 								<Thumbnail
 									path={item.path}
 									version={item.version}
-									moving={item.isMoving && item.path === path}
+									moving={item.isMoving && item.path === path && !preferences.previewsPaused}
 									class="aspect-square w-full"
 								/>
 							</PictureTile>

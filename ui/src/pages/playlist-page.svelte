@@ -1,6 +1,5 @@
 <script lang="ts">
 	import { m } from '$lib/paraglide/messages.js';
-	import PauseIcon from '@lucide/svelte/icons/pause';
 	import PlayIcon from '@lucide/svelte/icons/play';
 	import type { PlaylistId, Settings } from '$lib/api/types';
 	import { SECONDS_LIMITS } from '$lib/api/v2/playlists';
@@ -10,11 +9,12 @@
 	import RemoveButton from '$lib/components/remove-button.svelte';
 	import SettingsForm from '$lib/components/settings-form.svelte';
 	import { Button } from '$lib/components/ui/button';
+	import { keepFocus } from '$lib/focus';
 	import { href } from '$lib/router.svelte';
 	import { parseFields } from '$lib/schema/fields';
 	import { attempt } from '$lib/state/attempt';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
-	import { playPlaylist } from '$lib/state/play-playlist';
+	import { togglePlaylist } from '$lib/state/toggle-playlist';
 	import NotFoundPage from './not-found-page.svelte';
 
 	const share = { type: 'integer', minimum: 10, maximum: 300 };
@@ -61,11 +61,13 @@
 		}
 		await ledfx.api.savePlaylist(changes, id);
 	}
-	const isPlaying = $derived(ledfx.player?.playlist === id && !ledfx.player.paused);
-	const press = () =>
-		isPlaying
-			? attempt(m.player_failed(), () => ledfx.api.control('pause'))
-			: attempt(m.playlist_page_failed(), () => playPlaylist(ledfx, id));
+	/** The player has the button that pauses it and plays on, as on every page. */
+	const isLoaded = $derived(ledfx.player?.playlist === id);
+	let button = $state<HTMLElement | null>(null);
+	$effect.pre(() => {
+		if (isLoaded && button && button === document.activeElement)
+			void keepFocus(() => document.querySelector<HTMLElement>('[data-plays]')?.focus());
+	});
 </script>
 
 {#if playlist}
@@ -76,16 +78,18 @@
 			remove={() => ledfx.api.removePlaylist(id)}
 			next={{ name: 'scenes' }}
 		/>
-		<!-- One button, so that it keeps the focus. -->
-		<Button size="lg" onclick={press}>
-			{#if isPlaying}
-				<PauseIcon />{m.playlist_page_pause()}
-			{:else}
+		{#if !isLoaded}
+			<Button
+				bind:ref={button}
+				size="lg"
+				onclick={() =>
+					attempt(m.shared_not_started({ name: playlist.name }), () => togglePlaylist(ledfx, id))}
+			>
 				<PlayIcon />{m.playlist_page_play()}
-			{/if}
-		</Button>
+			</Button>
+		{/if}
 	</PageHeader>
-	<Player pageOf={id} />
+	<Player />
 
 	<div class="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
 		<section aria-labelledby="scenes">

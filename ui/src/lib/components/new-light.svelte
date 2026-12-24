@@ -7,7 +7,7 @@
 	import { goTo } from '$lib/router.svelte';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
 	import Checklist from './checklist.svelte';
-	import Choice from './layout/choice.svelte';
+	import Choice from './choice.svelte';
 	import NameDialog from './name-dialog.svelte';
 	import PlayPicture from './play-picture.svelte';
 

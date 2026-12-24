@@ -24,8 +24,10 @@ export interface SpotifySong {
 	id: string;
 	/** Its title and artist, as a song moment keeps them. */
 	name: string;
+	url: string;
 }
 
+export type SongAction = Answer['actions'][number];
 export interface NowPlaying {
 	track?: {
 		title: string;
@@ -36,6 +38,8 @@ export interface NowPlaying {
 		/** Not every player says where in the track it is. */
 		progress?: Progress;
 	};
+	/** What its player does now, if asked. */
+	actions: SongAction[];
 	/** The address of a small picture of the cover. */
 	cover?: string;
 	/** Made from the cover. */
@@ -49,7 +53,7 @@ export async function getNowPlaying(): Promise<NowPlaying> {
 	return readNowPlaying(await answer(v2.GET('/api/v2/now-playing')));
 }
 
-export function readNowPlaying({ track, artwork, config, local_players }: Answer): NowPlaying {
+export function readNowPlaying({ track, artwork, config, actions, local_players }: Answer): NowPlaying {
 	const known = [track?.title, track?.artist, track?.album].filter((text) => text) as string[];
 	const [title, ...about] = known;
 	return {
@@ -67,15 +71,16 @@ export function readNowPlaying({ track, artwork, config, local_players }: Answer
 		cover: artwork?.src
 			? thumbnailUrl(artwork.src, { size: 256, version: artwork.hash ?? undefined })
 			: undefined,
+		actions,
 		gradients: artwork?.gradients ?? {},
 		uses: config as NowPlayingUses,
 		asksPlayers: local_players
 	};
 }
 
-function spotifyOf({ song_id, title, artist }: NonNullable<Answer['track']>) {
-	if (song_id === null) return undefined;
-	return { id: song_id, name: [title, artist].filter((text) => text).join(' - ') };
+function spotifyOf({ song_id, url, title, artist }: NonNullable<Answer['track']>) {
+	if (song_id === null || url === null) return undefined;
+	return { id: song_id, name: [title, artist].filter((text) => text).join(' - '), url };
 }
 
 function progressOf(track: NonNullable<Answer['track']>): Progress | undefined {
@@ -96,6 +101,10 @@ export async function updateNowPlaying<Use extends keyof NowPlayingUses>(
 	const body = { config: { [use]: changes } };
 	const names = { [`config.${use}.*`]: '*' };
 	await renaming(names, answer(v2.PATCH('/api/v2/now-playing', { body: body as never })));
+}
+
+export async function controlSong(action: SongAction): Promise<void> {
+	await answer(v2.POST(`/api/v2/now-playing/${action}`));
 }
 
 export async function setPlayersAsked(local_players: boolean): Promise<void> {

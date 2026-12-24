@@ -27,7 +27,7 @@
 		{
 			id: 'previews',
 			label: preferences.previewsPaused
-				? m.app_shell_resume_previews()
+				? m.app_shell_play_previews()
 				: m.app_shell_pause_previews(),
 			icon: preferences.previewsPaused ? PlayIcon : PauseIcon,
 			onclick: () => preferences.togglePreviews()
@@ -145,7 +145,7 @@
 				>
 					<!-- The previews go on: they show what runs, not what is lit. -->
 					<p>{ledfx.paused ? m.lights_off_only() : m.lights_off_now()}</p>
-					<LightsOffButton size="sm" />
+					{#if router.current.name !== 'lights'}<LightsOffButton size="sm" />{/if}
 				</div>
 			{/if}
 		</div>

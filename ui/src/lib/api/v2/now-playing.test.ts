@@ -31,6 +31,7 @@ test('says nothing about what does not play', () => {
 	expect(readNowPlaying({ ...nothing, config })).toEqual({
 		track: undefined,
 		cover: undefined,
+		actions: [],
 		gradients: {},
 		uses: config,
 		asksPlayers: false
@@ -81,8 +82,9 @@ test('asks for the picture again when the cover is another', () => {
 test('names a song of Spotify as today’s page does', () => {
 	const read = (known: object) =>
 		readNowPlaying({ ...nothing, config, track: { ...track, ...known } }).track?.spotify;
+	const url = 'https://open.spotify.com/track/2JRo0gjbX4GrCqBYdRohoo';
 	const song_id = '2JRo0gjbX4GrCqBYdRohoo';
 	expect(read({})).toBeUndefined();
-	expect(read({ song_id })).toEqual({ id: song_id, name: 'Steady Beat - Test Bed' });
-	expect(read({ song_id, artist: null })?.name).toBe('Steady Beat');
+	expect(read({ song_id, url })).toEqual({ id: song_id, name: 'Steady Beat - Test Bed', url });
+	expect(read({ song_id, url, artist: null })?.name).toBe('Steady Beat');
 });

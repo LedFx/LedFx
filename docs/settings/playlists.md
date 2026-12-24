@@ -8,7 +8,7 @@ like.
 1. On the **Scenes** page, press **New playlist**.
 2. Give it a name and choose its scenes. Each plays for 30 seconds until you change that.
 
-Press a playlist to play it. The player then shows on the page, with the scene before,
+Press a playlist to play it, and press it again to pause it. The player then shows on the page, with the scene before,
 pause, the next scene and stop. To let LedFx begin with a playlist, choose it as
 **Playlist at the start** in the [settings](general.md).
 

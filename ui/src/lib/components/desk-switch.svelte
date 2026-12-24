@@ -16,6 +16,7 @@
 	<span aria-hidden="true">{m.desk_switch_label()}</span>
 	<QuickSwitch
 		name={m.desk_switch_name({ name: of })}
+		short={m.desk_switch_label()}
 		title={isPaused ? m.desk_switch_paused() : m.desk_switch_counts()}
 		isOn={!isPaused}
 		turn={(on) => pause(!on)}

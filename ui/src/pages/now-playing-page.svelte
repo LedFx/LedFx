@@ -1,13 +1,12 @@
 <script lang="ts">
 	import { m } from '$lib/paraglide/messages.js';
+	import CoverStyle from '$lib/components/cover-style.svelte';
 	import NowPlayingUse from '$lib/components/now-playing-use.svelte';
 	import PageHeader from '$lib/components/page-header.svelte';
 	import QuickSwitch from '$lib/components/quick-switch.svelte';
 	import OptionControl from '$lib/components/schema-form/option-control.svelte';
-	import { cssGradient } from '$lib/components/schema-form/palette';
 	import Track from '$lib/components/track.svelte';
 	import { Label } from '$lib/components/ui/label';
-	import { PICTURE_STYLES } from '$lib/picture-styles';
 	import { href } from '$lib/router.svelte';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
 
@@ -56,28 +55,11 @@
 			isForAll
 		>
 			{#snippet children(values, set)}
-				<div role="radiogroup" aria-label={m.now_playing_colours()} class="grid grid-cols-3 gap-3">
-					{#each PICTURE_STYLES as { key, label } (key)}
-						<label
-							class="grid cursor-pointer gap-2 rounded-lg border p-3 text-sm has-checked:border-primary has-focus-visible:ring-2"
-						>
-							<span
-								class="h-5 rounded-sm bg-muted"
-								style:background={cssGradient(ledfx.nowPlaying?.gradients[key] ?? '')}
-							></span>
-							<span class="flex items-center gap-2">
-								<input
-									type="radio"
-									name="style"
-									class="accent-primary"
-									checked={values.variant === key}
-									onchange={() => set('variant', key)}
-								/>
-								{label()}
-							</span>
-						</label>
-					{/each}
-				</div>
+				<CoverStyle
+					gradients={ledfx.nowPlaying?.gradients ?? {}}
+					chosen={values.variant}
+					onchoose={(style) => set('variant', style)}
+				/>
 			{/snippet}
 		</NowPlayingUse>
 		<NowPlayingUse

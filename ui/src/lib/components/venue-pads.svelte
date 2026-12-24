@@ -2,12 +2,11 @@
 <script lang="ts">
 	import { m } from '$lib/paraglide/messages.js';
 	import type { Venue } from '$lib/api/types';
-	import { Button } from '$lib/components/ui/button';
 	import { parseFields } from '$lib/schema/fields';
 	import { isGradient } from '$lib/schema/gradient';
-	import { attempt } from '$lib/state/attempt';
 	import { Draft } from '$lib/state/draft.svelte';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
+	import { togglePad } from '$lib/state/toggle-pad';
 	import ErrorText from './error-text.svelte';
 	import PadGrid from './pad-grid.svelte';
 	import PadsNotShown from './pads-not-shown.svelte';
@@ -63,18 +62,16 @@
 
 	function press(i: number) {
 		if (mode === 'change') selected = i;
-		else void attempt(m.venue_pads_colour_failed(), () => ledfx.api.pressPad(venue.id, i));
+		else void togglePad(ledfx, venue, i);
 	}
-	const release = () =>
-		attempt(m.venue_pads_release_failed(), () => ledfx.api.releasePads(venue.id));
 </script>
 
 <div class="grid gap-4 panel p-4 md:p-5">
 	<div class="flex flex-wrap items-center justify-between gap-3">
 		<Switcher bind:value={mode} label={m.venue_pads_mode()} options={MODES} />
-		<Button variant="outline" size="lg" disabled={venue.pressed === null} onclick={release}>
-			{m.venue_pads_release()}
-		</Button>
+		{#if mode === 'use' && venue.pressed !== null}
+			<p class="text-sm text-muted-foreground">{m.venue_pads_release()}</p>
+		{/if}
 	</div>
 	<PadGrid
 		grid={{ ...venue, pads }}

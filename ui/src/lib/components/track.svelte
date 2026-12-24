@@ -2,12 +2,25 @@
 <script lang="ts">
 	import { m } from '$lib/paraglide/messages.js';
 	import MusicIcon from '@lucide/svelte/icons/music';
+	import type { SongAction } from '$lib/api/types';
+	import { attempt } from '$lib/state/attempt';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
-	import TrackTime from './track-time.svelte';
+	import PlayTime from './play-time.svelte';
+	import SpotifyLink from './spotify-link.svelte';
+	import Transport from './transport.svelte';
 
 	const ledfx = useLedFx();
 	const track = $derived(ledfx.nowPlaying?.track);
+	const actions = $derived(ledfx.nowPlaying?.actions ?? []);
 	const cover = $derived(ledfx.nowPlaying?.cover);
+	const LABELS = {
+		previous: m.track_previous,
+		play: m.track_play,
+		pause: m.track_pause,
+		next: m.track_next
+	};
+	const press = (action: SongAction) =>
+		attempt(m.track_failed(), () => ledfx.api.controlSong(action));
 	/** The address of a cover that didn't come. */
 	let missing = $state<string>();
 </script>
@@ -29,7 +42,13 @@
 		<div class="min-w-0 flex-1">
 			<p class="truncate font-medium">{track.title}</p>
 			<p class="truncate text-sm text-muted-foreground">{track.about}</p>
-			<TrackTime {track} />
+			<PlayTime progress={track.progress} isPaused={track.isPaused} />
+			{#if actions.length > 0 || track.spotify}
+				<div class="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
+					<Transport can={actions} isPaused={track.isPaused} labels={LABELS} {press} />
+					{#if track.spotify}<SpotifyLink url={track.spotify.url} />{/if}
+				</div>
+			{/if}
 		</div>
 	{:else}
 		<p class="text-sm text-muted-foreground">
