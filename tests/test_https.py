@@ -1,24 +1,36 @@
-"""LedFx over HTTPS, with real TLS on this computer: what it serves there."""
+"""LedFx over HTTPS, with real TLS on this computer: what it serves there, and what
+it says about a certificate that it can't use."""
 
 import asyncio
 import signal
 import ssl
 import sys
 import time
-from collections.abc import AsyncIterator, Iterator
+from collections.abc import AsyncIterator, Callable, Iterator
 from contextlib import asynccontextmanager
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from unittest.mock import MagicMock
 
 import aiohttp
 import pytest
 import requests
+from cryptography import x509
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import ec
 
+from ledfx.configuration.models import LedFxConfig
+from ledfx.configuration.paths import get_ssl_certs
+from ledfx.http_manager import HttpServer
 from tests.api_v2.live_client import greeted
 from tests.test_utilities import mqtt_certificates as certificates
+from tests.test_utilities.ports import port_of_its_own
 from tests.test_utilities.running_ledfx import Certificate, RunningLedFx, start_ledfx
 
 HOST = "127.0.0.1"
 GOOD = Certificate(certificates.FOR_LOCALHOST, certificates.SERVER_KEY)
+OF_ANOTHER_KEY = Certificate(certificates.FOR_LOCALHOST, certificates.SELF_SIGNED_KEY)
+NOT_PEM = Certificate("not a certificate", "not a key")
 
 starts_ledfx = pytest.mark.skipif(
     sys.platform == "win32", reason="the tests that start LedFx run on POSIX only"
@@ -28,6 +40,33 @@ starts_ledfx = pytest.mark.skipif(
 def trusting() -> ssl.SSLContext:
     """As a browser that trusts the authority of these certificates."""
     return ssl.create_default_context(cadata=certificates.AUTHORITY)
+
+
+def valid_from(start: timedelta, password: bytes | None = None) -> Certificate:
+    """A certificate for a day, from start on, counted from now."""
+    key = ec.generate_private_key(ec.SECP256R1())
+    name = x509.Name([x509.NameAttribute(x509.NameOID.COMMON_NAME, HOST)])
+    begins = datetime.now(UTC) + start
+    chain = (
+        x509.CertificateBuilder()
+        .subject_name(name)
+        .issuer_name(name)
+        .public_key(key.public_key())
+        .serial_number(x509.random_serial_number())
+        .not_valid_before(begins)
+        .not_valid_after(begins + timedelta(days=1))
+        .sign(key, hashes.SHA256())
+    )
+    encryption = (
+        serialization.NoEncryption()
+        if password is None
+        else serialization.BestAvailableEncryption(password)
+    )
+    pem = serialization.Encoding.PEM
+    return Certificate(
+        chain.public_bytes(pem).decode(),
+        key.private_bytes(pem, serialization.PrivateFormat.PKCS8, encryption).decode(),
+    )
 
 
 @pytest.fixture(scope="module")
@@ -182,3 +221,162 @@ async def test_https_is_there_after_a_restart_and_does_not_hold_up_a_stop(
             assert await asyncio.to_thread(ledfx.process.wait, 15) == 0, ledfx.log()
     finally:
         ledfx.kill()
+
+
+def core() -> MagicMock:
+    return MagicMock(icon=None, config=LedFxConfig(), loop=asyncio.get_running_loop())
+
+
+@asynccontextmanager
+async def serving(
+    config_folder: Path, port_s: int
+) -> AsyncIterator[tuple[HttpServer, MagicMock]]:
+    """The web server of a LedFx with this folder of settings, and that LedFx."""
+    ledfx = core()
+    server = HttpServer(ledfx, HOST, port_of_its_own(), port_s)
+    await server.start(get_ssl_certs(str(config_folder)))
+    try:
+        yield server, ledfx
+    finally:
+        await server.stop()
+
+
+async def answers(url: str) -> bool:
+    context = ssl.create_default_context()
+    context.check_hostname = False
+    context.verify_mode = ssl.CERT_NONE
+    try:
+        async with (
+            aiohttp.ClientSession() as session,
+            session.get(f"{url}/api/v2/openapi.json", ssl=context) as answer,
+        ):
+            return answer.ok
+    except aiohttp.ClientConnectionError:
+        return False
+
+
+def without_key(chain: Path, key: Path) -> None:
+    key.unlink()
+
+
+def link_that_leads_nowhere(chain: Path, key: Path) -> None:
+    chain.unlink()
+    chain.symlink_to(chain.parent / "archive" / "fullchain1.pem")
+
+
+def not_readable(chain: Path, key: Path) -> None:
+    key.chmod(0)
+    try:
+        key.read_bytes()
+    except PermissionError:
+        return
+    pytest.skip("this user may read every file")
+
+
+def as_it_is(chain: Path, key: Path) -> None:
+    pass
+
+
+posix_files = pytest.mark.skipif(
+    sys.platform == "win32", reason="Windows has other permissions and links"
+)
+
+
+@pytest.mark.parametrize(
+    ("certificate", "change", "reason"),
+    [
+        pytest.param(OF_ANOTHER_KEY, as_it_is, "not the key of", id="another key"),
+        pytest.param(NOT_PEM, as_it_is, "no PEM file", id="not PEM"),
+        pytest.param(
+            valid_from(timedelta(), password=b"secret"),
+            as_it_is,
+            "privkey.pem has a password",
+            id="password",
+        ),
+        pytest.param(GOOD, without_key, "no privkey.pem", id="no key"),
+        pytest.param(
+            GOOD,
+            link_that_leads_nowhere,
+            "no fullchain.pem",
+            id="broken link",
+            marks=posix_files,
+        ),
+        pytest.param(
+            GOOD, not_readable, "privkey.pem", id="not readable", marks=posix_files
+        ),
+    ],
+)
+async def test_ledfx_starts_on_http_and_says_what_is_wrong_with_the_certificate(
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+    certificate: Certificate,
+    change: Callable[[Path, Path], None],
+    reason: str,
+) -> None:
+    change(*certificate.store(tmp_path))
+    port_s = port_of_its_own()
+
+    async with serving(tmp_path, port_s) as (server, ledfx):
+        assert await answers(f"http://{HOST}:{server.port}")
+        assert not await answers(f"https://{HOST}:{port_s}")
+
+    ledfx.stop.assert_not_called()
+    (said,) = [record for record in caplog.records if record.levelname == "ERROR"]
+    assert said.getMessage().startswith("HTTPS is off: ")
+    assert reason in said.getMessage()
+
+
+async def test_a_taken_https_port_is_named_and_http_goes_on(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    GOOD.store(tmp_path)
+    other_program = await asyncio.start_server(lambda _reader, _writer: None, HOST, 0)
+    async with other_program:
+        port_s: int = other_program.sockets[0].getsockname()[1]
+        async with serving(tmp_path, port_s) as (server, ledfx):
+            assert await answers(f"http://{HOST}:{server.port}")
+
+    ledfx.stop.assert_not_called()
+    assert f"HTTPS is off: port {port_s} " in caplog.text
+
+
+@pytest.mark.parametrize(
+    ("start", "trouble"),
+    [
+        pytest.param(timedelta(days=-2), "has expired", id="expired"),
+        pytest.param(timedelta(days=2), "is not valid yet", id="not yet valid"),
+    ],
+)
+async def test_a_certificate_out_of_its_time_is_used_and_named(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture, start: timedelta, trouble: str
+) -> None:
+    # A browser lets people go on after a warning.
+    valid_from(start).store(tmp_path)
+    port_s = port_of_its_own()
+
+    async with serving(tmp_path, port_s):
+        assert await answers(f"https://{HOST}:{port_s}")
+
+    assert trouble in caplog.text
+
+
+async def test_a_good_certificate_gives_no_warning(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    GOOD.store(tmp_path)
+    port_s = port_of_its_own()
+
+    async with serving(tmp_path, port_s):
+        assert await answers(f"https://{HOST}:{port_s}")
+
+    assert not [record for record in caplog.records if record.levelno > 20]
+
+
+@pytest.mark.parametrize("folder", ["", "ssl"])
+def test_no_certificate_is_nothing_to_tell(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture, folder: str
+) -> None:
+    (tmp_path / folder).mkdir(exist_ok=True)
+
+    assert get_ssl_certs(str(tmp_path)) is None
+    assert not caplog.records

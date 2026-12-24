@@ -10,6 +10,7 @@ from aiohttp import web, web_app
 from ledfx.api import RestApi
 from ledfx.api.origin_policy import origin_middleware
 from ledfx.api.v2 import mount_v2
+from ledfx.https import UnusableCertificate, out_of_its_time, tls_context
 from ledfx.web_pages import add_web_pages
 
 try:
@@ -78,12 +79,36 @@ class HttpServer:
 
         try:
             await self.start_tcpsite(runner)
-            if ssl_certs:
-                ssl_context = ssl.create_default_context(ssl.Purpose.CLIENT_AUTH)
-                ssl_context.load_cert_chain(*ssl_certs)
-                await self.start_tcpsite(runner, ssl_context)
         except OSError as error:
             await self.handle_start_error(error)
+            return
+        if ssl_certs:
+            await self._start_https(runner, *ssl_certs)
+
+    async def _start_https(self, runner: web.AppRunner, chain: str, key: str) -> None:
+        """Listen for HTTPS too. LedFx goes on without it if that fails: it is
+        reached over http, and the lights don't need either."""
+        try:
+            ssl_context = await asyncio.to_thread(tls_context, chain, key)
+            await self.start_tcpsite(runner, ssl_context)
+        except UnusableCertificate as error:
+            _LOGGER.error("HTTPS is off: %s.", error)
+            return
+        except OSError as error:
+            _LOGGER.error(
+                "HTTPS is off: port %d can't be used: %s. Another one can be chosen "
+                "with --port_secure.",
+                self.port_s,
+                error,
+            )
+            return
+        if trouble := await asyncio.to_thread(out_of_its_time, ssl_context, chain):
+            _LOGGER.warning(
+                "The certificate in %s %s, so browsers warn of LedFx's https page. "
+                "LedFx reads a new one when it starts.",
+                chain,
+                trouble,
+            )
 
     async def start_tcpsite(
         self, runner: web.AppRunner, ssl_context: ssl.SSLContext | None = None

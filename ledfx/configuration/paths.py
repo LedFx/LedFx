@@ -46,7 +46,8 @@ def get_log_file_location(config_dir: str) -> str:
 
 def get_ssl_certs(config_dir: str) -> tuple[str, str] | None:
     """
-    Finds ssl certificate files in the specified config directory.
+    Finds ssl certificate files in the specified config directory, and logs
+    what is missing if only some are there.
 
     Args:
         config_dir (str): The path to the config directory.
@@ -56,15 +57,33 @@ def get_ssl_certs(config_dir: str) -> tuple[str, str] | None:
     """
     ssl_dir = os.path.join(config_dir, "ssl")
 
-    if not os.path.exists(ssl_dir):
+    if not os.path.isdir(ssl_dir):
         return None
 
-    key_path = os.path.join(ssl_dir, PRIVATE_KEY_FILE)
-    chain_path = os.path.join(ssl_dir, CHAIN_KEY_FILE)
+    try:
+        files = os.listdir(ssl_dir)
+    except OSError as error:
+        _LOGGER.error("HTTPS is off: LedFx can't read %s: %s.", ssl_dir, error.strerror)
+        return None
+    if not files:
+        return None
 
-    if os.path.isfile(key_path) and os.path.isfile(chain_path):
-        return (chain_path, key_path)
-    return None
+    chain_path = os.path.join(ssl_dir, CHAIN_KEY_FILE)
+    key_path = os.path.join(ssl_dir, PRIVATE_KEY_FILE)
+    # False for a link too, if what it leads to is not there.
+    missing = [
+        os.path.basename(path)
+        for path in (chain_path, key_path)
+        if not os.path.isfile(path)
+    ]
+    if missing:
+        _LOGGER.error(
+            "HTTPS is off: LedFx finds no %s in %s, or only a link that leads nowhere.",
+            " and no ".join(missing),
+            ssl_dir,
+        )
+        return None
+    return (chain_path, key_path)
 
 
 def ensure_config_directory(config_dir: str) -> None:
