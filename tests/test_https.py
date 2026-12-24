@@ -144,6 +144,17 @@ def test_https_answers_as_http_does(
 
 @starts_ledfx
 @pytest.mark.timeout(120)
+def test_the_address_ledfx_tells_works_without_the_certificates_name(
+    ledfx: RunningLedFx,
+) -> None:
+    # LedFx doesn't know which name its certificate is for.
+    info = requests.get(f"http://{HOST}:{ledfx.port}/api/info", timeout=10).json()
+
+    assert info["url"] == f"http://localhost:{ledfx.port}"
+
+
+@starts_ledfx
+@pytest.mark.timeout(120)
 async def test_v1_sends_a_live_preview_over_wss(
     ledfx: RunningLedFx, light: str
 ) -> None:

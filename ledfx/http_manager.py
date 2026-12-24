@@ -132,8 +132,12 @@ class HttpServer:
                 _LOGGER.warning("Cannot publish HTTP health check address: %s", exc)
         scheme = "https" if ssl_context else "http"
         shown = "localhost" if self.host == "0.0.0.0" else host_in_url(self.host)
-        self.base_url = f"{scheme}://{shown}:{port}"
-        _LOGGER.info("Started webinterface at %s", self.base_url)
+        url = f"{scheme}://{shown}:{port}"
+        if not ssl_context:
+            # Never the https one: LedFx doesn't know the name that its
+            # certificate is for, and a browser refuses any other.
+            self.base_url = url
+        _LOGGER.info("Started webinterface at %s", url)
 
     async def handle_start_error(self, error: OSError) -> None:
         _LOGGER.error(
