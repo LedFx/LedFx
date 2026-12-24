@@ -106,8 +106,8 @@ export class Lights {
 		}));
 	}
 
-	/** Its colours as #rrggbb. Undefined: nothing came for it. */
-	colours(name: string): string[] | undefined {
+	/** Its colors as #rrggbb. Undefined: nothing came for it. */
+	colors(name: string): string[] | undefined {
 		const rgb = this.#lights.get(name)?.rgb;
 		if (!rgb) return undefined;
 		return Array.from(

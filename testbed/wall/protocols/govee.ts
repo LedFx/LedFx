@@ -9,12 +9,12 @@ export const PORT = 4003;
 export const REPLY_PORT = 4002;
 const NAME = 'govee';
 const START = 0xbb;
-const COLOURS = 0xb0;
+const COLORS = 0xb0;
 const ENABLE = 0xb1;
 
 /** Gives the answer to a packet, if there is one. */
 export function govee(lights: Lights): (packet: Buffer) => string | undefined {
-	/** Until then it shows its own effects, and no colours that are sent. */
+	/** Until then it shows its own effects, and no colors that are sent. */
 	let enabled = false;
 
 	/** Start, length (2), command, what the length counts, and all bytes so far as one XOR. */
@@ -24,7 +24,7 @@ export function govee(lights: Lights): (packet: Buffer) => string | undefined {
 		const data = bytes.subarray(4, -1);
 		if (bytes.readUInt16BE(1) !== data.length) return lights.malformed(NAME);
 		if (bytes[3] === ENABLE) enabled = data[0] === 1;
-		if (bytes[3] !== COLOURS || !enabled) return;
+		if (bytes[3] !== COLORS || !enabled) return;
 		const [, count = 0] = data; // after whether they flow into each other
 		if (data.length !== 2 + count * 3) return lights.malformed(NAME);
 		lights.show(NAME, 0, data.subarray(2));

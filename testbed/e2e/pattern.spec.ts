@@ -1,6 +1,6 @@
 // A device's test pattern: single LEDs that shine to find out where they are.
 import { COUNT, DEVICES } from './devices.ts';
-import { COLOUR, expect, type LedFx, test } from './fixtures.ts';
+import { COLOR, expect, type LedFx, test } from './fixtures.ts';
 import { longestGap } from './frames.ts';
 
 const show = (ledfx: LedFx, device: string, parts: object[], duration_s = 60) =>
@@ -38,7 +38,7 @@ test('it takes the place of an effect, goes on without a gap, and gives it back'
 }) => {
 	const id = await ledfx.addShelf();
 	const device = await deviceOf(ledfx, id);
-	await ledfx.setEffect(id, 'single_color', { ...COLOUR, color: '#0000ff' });
+	await ledfx.setEffect(id, 'single_color', { ...COLOR, color: '#0000ff' });
 	await wall.becomes('ddp', 50, '#0000ff');
 
 	const parts = [
@@ -93,7 +93,7 @@ test('it shows while the lights are off or paused, and as bright as the lights a
 
 test('the UI finds the wiring on the LEDs themselves', async ({ page, ledfx, wall }) => {
 	const id = await ledfx.addDevice('ddp', { name: 'Panel', ip_address: 'wall', pixel_count: 64 });
-	await ledfx.setEffect(id, 'single_color', { ...COLOUR, color: '#0000ff' });
+	await ledfx.setEffect(id, 'single_color', { ...COLOR, color: '#0000ff' });
 	await wall.becomes('ddp', 64, '#0000ff');
 	await page.goto(`/#/light-layout/${id}`);
 	const form = page.getByRole('form', { name: 'Where the LEDs are' });

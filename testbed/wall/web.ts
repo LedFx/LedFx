@@ -12,7 +12,7 @@ import type { WledDevice } from './wled-device.ts';
 const MOST_WAITING = 50_000_000;
 
 /**
- * GET /lights: every light. GET /lights/<name>: one, with its colours. DELETE /lights: forgets them all.
+ * GET /lights: every light. GET /lights/<name>: one, with its colors. DELETE /lights: forgets them all.
  *
  * GET /frames, or /frames/<name> for one light: every whole picture from now on, as a line of JSON
  * each, until whoever asked hangs up. "rgb" is base64, three bytes a pixel.
@@ -70,7 +70,7 @@ export function serveWall(
 			json(lights.list());
 		} else if (asked === 'GET /lights') {
 			const light = lights.list().find((each) => each.name === name);
-			if (light) json({ ...light, rgb: lights.colours(name!) });
+			if (light) json({ ...light, rgb: lights.colors(name!) });
 			else json({ error: 'Nothing came for this light.' }, 404);
 		} else if (asked === 'GET /frames') {
 			record(lights, name, response);

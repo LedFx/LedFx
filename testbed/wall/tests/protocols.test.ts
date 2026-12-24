@@ -29,7 +29,7 @@ function after(receiver: Receiver, ...packets: Buffer[]) {
 	const take = receiver(lights);
 	for (const packet of packets) take(packet);
 	const [light] = lights.list();
-	return { ...light, colours: light && lights.colours(light.name) };
+	return { ...light, colors: light && lights.colors(light.name) };
 }
 
 const u16 = (value: number) => [value >> 8, value & 0xff];
@@ -42,9 +42,9 @@ test('DDP: a frame in two packets', () => {
 	const first = Buffer.from([0x40, 1, 0x0b, 1, 0, 0, 0, 0, ...u16(6), ...RED, ...GREEN]);
 	const second = Buffer.from([0x41, 1, 0x0b, 1, 0, 0, 0, 6, ...u16(3), ...BLUE]);
 	assert.deepEqual(after(each(ddp), first).frames, 0);
-	const { frames, colours } = after(each(ddp), first, second);
+	const { frames, colors } = after(each(ddp), first, second);
 	assert.equal(frames, 1);
-	assert.deepEqual(colours, ['#ff0000', '#00ff00', '#0000ff']);
+	assert.deepEqual(colors, ['#ff0000', '#00ff00', '#0000ff']);
 });
 
 test('DDP: other kinds of data, settings, and a place that nobody has', () => {
@@ -63,9 +63,9 @@ test('DDP: other kinds of data, settings, and a place that nobody has', () => {
 
 test('DDP: with a timecode, and with a white', () => {
 	const timed = Buffer.from([0x51, 1, 0x0b, 1, 0, 0, 0, 0, ...u16(3), 9, 9, 9, 9, ...RED]);
-	assert.deepEqual(after(each(ddp), timed).colours, ['#ff0000']);
+	assert.deepEqual(after(each(ddp), timed).colors, ['#ff0000']);
 	const rgbw = Buffer.from([0x41, 1, 0x1b, 1, 0, 0, 0, 4, ...u16(4), ...RED, 7]);
-	assert.deepEqual(after(each(ddp), rgbw).colours, ['#000000', '#ff0000']);
+	assert.deepEqual(after(each(ddp), rgbw).colors, ['#000000', '#ff0000']);
 });
 
 /** An E1.31 data packet, field by field. */
@@ -86,13 +86,13 @@ function e131(universe: number, channels: number[], sync = 0): Buffer {
 	return packet;
 }
 
-const universeOf = (colour: number[]) => Array.from({ length: 170 }, () => colour).flat();
+const universeOf = (color: number[]) => Array.from({ length: 170 }, () => color).flat();
 
 test('sACN: the 171st pixel is the first of the second universe', () => {
-	const { colours } = after(sacn, e131(1, universeOf(RED)), e131(2, BLUE));
-	assert.equal(colours?.length, 171);
-	assert.equal(colours?.[169], '#ff0000');
-	assert.equal(colours?.[170], '#0000ff');
+	const { colors } = after(sacn, e131(1, universeOf(RED)), e131(2, BLUE));
+	assert.equal(colors?.length, 171);
+	assert.equal(colors?.[169], '#ff0000');
+	assert.equal(colors?.[170], '#0000ff');
 });
 
 test('sACN: data that waits for a sync shows when that comes', () => {
@@ -107,8 +107,8 @@ test('sACN: data that waits for a sync shows when that comes', () => {
 	const [first, second] = [e131(1, universeOf(RED), 63999), e131(2, BLUE, 63999)];
 	const discovery = extended(2, 0);
 	assert.equal(after(sacn, first, second, discovery, extended(1, 7)).name, undefined);
-	const { colours, malformed, frames } = after(sacn, first, second, extended(1, 63999));
-	assert.deepEqual([colours?.length, colours?.[170], malformed, frames], [171, '#0000ff', 0, 1]);
+	const { colors, malformed, frames } = after(sacn, first, second, extended(1, 63999));
+	assert.deepEqual([colors?.length, colors?.[170], malformed, frames], [171, '#0000ff', 0, 1]);
 
 	const lights = new Lights();
 	const recorded: number[] = [];
@@ -134,10 +134,10 @@ const artDmx = (universe: number, channels: number[]) =>
 
 test('Art-Net: universes count from 0, and two channels of 512 stay empty', () => {
 	const full = [...universeOf(RED), 1, 2];
-	const { colours, frames } = after(artnet, artDmx(0, full), artDmx(1, [...GREEN, 0]));
+	const { colors, frames } = after(artnet, artDmx(0, full), artDmx(1, [...GREEN, 0]));
 	assert.equal(frames, 1);
-	assert.equal(colours?.length, 171);
-	assert.equal(colours?.[170], '#00ff00');
+	assert.equal(colors?.length, 171);
+	assert.equal(colors?.[170], '#00ff00');
 });
 
 test('Art-Net: a poll is no picture', () => {
@@ -146,12 +146,12 @@ test('Art-Net: a poll is no picture', () => {
 });
 
 test('WLED UDP: each way to say it', () => {
-	const colours = (...packets: number[][]) =>
-		after(each(wledUdp), ...packets.map((bytes) => Buffer.from(bytes))).colours;
-	assert.deepEqual(colours([1, 2, 1, ...RED, 0, ...GREEN]), ['#00ff00', '#ff0000']); // WARLS
-	assert.deepEqual(colours([2, 2, ...RED, ...GREEN]), ['#ff0000', '#00ff00']); // DRGB
-	assert.deepEqual(colours([3, 2, ...RED, 0, ...GREEN, 9]), ['#ff0000', '#00ff00']); // DRGBW
-	assert.deepEqual(colours([4, 2, ...u16(0), ...RED], [4, 2, ...u16(1), ...BLUE]), [
+	const colors = (...packets: number[][]) =>
+		after(each(wledUdp), ...packets.map((bytes) => Buffer.from(bytes))).colors;
+	assert.deepEqual(colors([1, 2, 1, ...RED, 0, ...GREEN]), ['#00ff00', '#ff0000']); // WARLS
+	assert.deepEqual(colors([2, 2, ...RED, ...GREEN]), ['#ff0000', '#00ff00']); // DRGB
+	assert.deepEqual(colors([3, 2, ...RED, 0, ...GREEN, 9]), ['#ff0000', '#00ff00']); // DRGBW
+	assert.deepEqual(colors([4, 2, ...u16(0), ...RED], [4, 2, ...u16(1), ...BLUE]), [
 		'#ff0000',
 		'#0000ff'
 	]); // DNRGB
@@ -167,26 +167,26 @@ function message(address: string, kinds: string, ...numbers: number[]): Buffer {
 }
 
 test('OSC: each way to say it', () => {
-	const colours = (...packets: Buffer[]) => after(osc, ...packets).colours;
+	const colors = (...packets: Buffer[]) => after(osc, ...packets).colors;
 	const both = ['#ff0000', '#00ff00'];
 	assert.deepEqual(
-		colours(message('/0/dmx/0', ',[fff]', 1, 0, 0), message('/0/dmx/1', ',[fff]', 0, 1, 0)),
+		colors(message('/0/dmx/0', ',[fff]', 1, 0, 0), message('/0/dmx/1', ',[fff]', 0, 1, 0)),
 		both
 	); // One_Argument
 	assert.deepEqual(
-		colours(message('/0/dmx/0', ',fff', 1, 0, 0), message('/0/dmx/1', ',fff', 0, 1, 0)),
+		colors(message('/0/dmx/0', ',fff', 1, 0, 0), message('/0/dmx/1', ',fff', 0, 1, 0)),
 		both
 	); // Three_Arguments
 	assert.deepEqual(
-		colours(...[1, 0, 0, 0, 1, 0].map((value, i) => message(`/0/dmx/${i}`, ',f', value))),
+		colors(...[1, 0, 0, 0, 1, 0].map((value, i) => message(`/0/dmx/${i}`, ',f', value))),
 		both
 	); // Three_Addresses
-	assert.deepEqual(colours(message('/0/dmx/0', ',[fff][fff]', 1, 0, 0, 0, 1, 0)), both); // All_To_One
+	assert.deepEqual(colors(message('/0/dmx/0', ',[fff][fff]', 1, 0, 0, 0, 1, 0)), both); // All_To_One
 });
 
-test('Open Pixel Control: only "set the colours" is a picture', () => {
+test('Open Pixel Control: only "set the colors" is a picture', () => {
 	const packet = Buffer.from([0, 0, ...u16(6), ...RED, ...GREEN]);
-	assert.deepEqual(after(each(opc), packet).colours, ['#ff0000', '#00ff00']);
+	assert.deepEqual(after(each(opc), packet).colors, ['#ff0000', '#00ff00']);
 	assert.equal(after(each(opc), Buffer.from([0, 255, ...u16(2), 0, 1])).name, undefined);
 });
 
@@ -194,15 +194,15 @@ test('Open Pixel Control over TCP: messages that come in pieces, or two at once'
 	const red = Buffer.from([0, 0, ...u16(6), ...RED, ...RED]);
 	const green = Buffer.from([0, 0, ...u16(6), ...GREEN, ...GREEN]);
 	const pieces = [red.subarray(0, 3), red.subarray(3, 8), Buffer.concat([red.subarray(8), green])];
-	const { frames, malformed, colours } = after(opcStream, ...pieces);
-	assert.deepEqual([frames, malformed, colours], [2, 0, ['#00ff00', '#00ff00']]);
+	const { frames, malformed, colors } = after(opcStream, ...pieces);
+	assert.deepEqual([frames, malformed, colors], [2, 0, ['#00ff00', '#00ff00']]);
 });
 
 /** The second version: panels by number, each with a white and a time to change. */
-const panels = (...colours: [number, number[]][]) =>
+const panels = (...colors: [number, number[]][]) =>
 	Buffer.from([
-		...u16(colours.length),
-		...colours.flatMap(([id, colour]) => [...u16(id), ...colour, 0, ...u16(1)])
+		...u16(colors.length),
+		...colors.flatMap(([id, color]) => [...u16(id), ...color, 0, ...u16(1)])
 	]);
 
 const ask = (method: string, path: string, body?: unknown, headers = {}): Asked => ({
@@ -225,18 +225,18 @@ test('Nanoleaf: a picture over UDP once it was asked to listen, and one over HTT
 	assert.equal(write(listen, 'made-up'), 401);
 	assert.equal(write(listen), 204);
 	take(panels([101, RED], [102, GREEN]));
-	assert.deepEqual(lights.colours('nanoleaf'), ['#ff0000', '#00ff00']);
+	assert.deepEqual(lights.colors('nanoleaf'), ['#ff0000', '#00ff00']);
 	take(panels([101, BLUE], [110, BLUE]));
 	take(panels([101, BLUE]).subarray(0, -1));
-	assert.deepEqual(lights.colours('nanoleaf'), ['#ff0000', '#00ff00']);
+	assert.deepEqual(lights.colors('nanoleaf'), ['#ff0000', '#00ff00']);
 	assert.equal(lights.list()[0]?.malformed, 2);
 
 	const animData = '2 101 1 0 255 0 0 0 102 2 255 0 0 0 5 0 0 255 0 5';
 	assert.equal(write({ command: 'display', animType: 'custom', animData }), 204);
-	assert.deepEqual(lights.colours('nanoleaf'), ['#00ff00', '#0000ff']);
+	assert.deepEqual(lights.colors('nanoleaf'), ['#00ff00', '#0000ff']);
 	// It says that there are two pictures, and has one.
 	write({ command: 'display', animType: 'custom', animData: '1 101 2 255 0 0 0 0' });
-	assert.deepEqual(lights.colours('nanoleaf'), ['#00ff00', '#0000ff']);
+	assert.deepEqual(lights.colors('nanoleaf'), ['#00ff00', '#0000ff']);
 	assert.equal(lights.list()[0]?.malformed, 3);
 });
 
@@ -263,7 +263,7 @@ test('Govee: a picture once it is enabled, and the answer to "how are you"', () 
 	const strip = (...packets: Buffer[]) => {
 		const lights = new Lights();
 		packets.forEach(govee(lights));
-		return [lights.colours('govee'), lights.list()[0]?.malformed];
+		return [lights.colors('govee'), lights.list()[0]?.malformed];
 	};
 	assert.deepEqual(strip(enable, picture), [['#ff0000', '#00ff00'], 0]);
 	assert.deepEqual(strip(picture), [undefined, undefined]);
@@ -303,30 +303,30 @@ test('Twinkly: a picture in two parts, with its token, and in real time only', (
 	assert.equal(lights.list()[0]?.frames, 0);
 	take(part(1, pixels.slice(900)));
 	assert.equal(lights.list()[0]?.frames, 1);
-	const colours = lights.colours('twinkly');
-	assert.deepEqual([colours?.length, colours?.[299], colours?.[300]], [400, '#ff0000', '#0000ff']);
+	const colors = lights.colors('twinkly');
+	assert.deepEqual([colors?.length, colors?.[299], colors?.[300]], [400, '#ff0000', '#0000ff']);
 });
 
 /** With the sum of its bytes at the end. */
 const summed = (...bytes: number[]) =>
 	Buffer.from([...bytes, bytes.reduce((sum, byte) => sum + byte, 0) & 0xff]);
 
-test('Zengge: it says what it is, turns on, and takes a colour, also in one go', () => {
+test('Zengge: it says what it is, turns on, and takes a color, also in one go', () => {
 	const lights = new Lights();
 	const talk = zengge(lights);
 	const [state] = talk(summed(0x81, 0x8a, 0x8b));
 	assert.equal(state?.length, 14);
 	assert.deepEqual(talk(summed(0x71, 0x23, 0x0f)), [summed(0x0f, 0x71, 0x23)]);
-	const colour = summed(0x31, ...RED, 0, 0, 0x0f);
-	assert.deepEqual(talk(Buffer.concat([colour, colour.subarray(0, 5)])), []);
-	assert.deepEqual(lights.colours('zengge'), ['#ff0000']);
-	talk(colour.subarray(5));
+	const color = summed(0x31, ...RED, 0, 0, 0x0f);
+	assert.deepEqual(talk(Buffer.concat([color, color.subarray(0, 5)])), []);
+	assert.deepEqual(lights.colors('zengge'), ['#ff0000']);
+	talk(color.subarray(5));
 	assert.equal(lights.list()[0]?.frames, 2);
 	talk(summed(0x71, 0x24, 0x0f));
-	assert.deepEqual(lights.colours('zengge'), ['#000000']);
+	assert.deepEqual(lights.colors('zengge'), ['#000000']);
 });
 
-test('Zengge: a colour with a wrong sum is counted, and not shown', () => {
+test('Zengge: a color with a wrong sum is counted, and not shown', () => {
 	const lights = new Lights();
 	zengge(lights)(Buffer.from([0x31, ...RED, 0, 0, 0x0f, 1]));
 	assert.deepEqual([lights.list()[0]?.malformed, lights.list()[0]?.pixels], [1, 0]);
@@ -336,7 +336,7 @@ test('Adalight: a header with a wrong check says no length', () => {
 	const lights = new Lights();
 	const picture = Buffer.from([...Buffer.from('Ada'), 0, 0, 0x55, ...RED]);
 	adalight(lights)(Buffer.concat([Buffer.from([...Buffer.from('Ada'), 0xff, 0xff, 0]), picture]));
-	assert.deepEqual(lights.colours('adalight'), ['#ff0000']);
+	assert.deepEqual(lights.colors('adalight'), ['#ff0000']);
 	assert.equal(lights.list()[0]?.malformed, 1);
 });
 
@@ -348,13 +348,13 @@ test('Adalight: a picture that comes in pieces, after something else', () => {
 	take(picture.subarray(4, 9));
 	assert.deepEqual(lights.list(), []);
 	take(Buffer.concat([picture.subarray(9), picture]));
-	assert.deepEqual(lights.colours('adalight'), ['#ff0000', '#00ff00']);
+	assert.deepEqual(lights.colors('adalight'), ['#ff0000', '#00ff00']);
 	assert.equal(lights.list()[0]?.frames, 2);
 });
 
 test('Hue: channels of an active zone, in a stream without packets', () => {
 	const zone = { id: '1a8d99cc-967b-44f2-9202-43f976c0fa6b', status: 'inactive' };
-	const channel = (id: number, colour: number[]) => [id, ...colour.flatMap((c) => [c, c])];
+	const channel = (id: number, color: number[]) => [id, ...color.flatMap((c) => [c, c])];
 	const pictureFor = (id: string) =>
 		Buffer.concat([
 			Buffer.from('HueStream'),
@@ -370,7 +370,7 @@ test('Hue: channels of an active zone, in a stream without packets', () => {
 	zone.status = 'active';
 	take(picture.subarray(0, 60));
 	take(Buffer.concat([picture.subarray(60), picture]));
-	assert.deepEqual(lights.colours('hue'), ['#ff0000', '#00ff00', '#0000ff']);
+	assert.deepEqual(lights.colors('hue'), ['#ff0000', '#00ff00', '#0000ff']);
 	take(pictureFor('6eaf3b98-418d-48f3-89e4-a374cf9ef290'));
 	const [light] = lights.list();
 	assert.deepEqual([light?.frames, light?.malformed], [2, 1]);

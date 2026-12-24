@@ -1,4 +1,4 @@
-import { COLOUR, expect, type LedFx, test } from './fixtures.ts';
+import { COLOR, expect, type LedFx, test } from './fixtures.ts';
 
 test('the search finds a WLED on the network, and its light can be used', async ({
 	page,
@@ -40,11 +40,11 @@ test('LedFx finds a LIFX by asking everyone', async ({ ledfx }) => {
 	}
 });
 
-test('a Nanoleaf gives its token, and takes colours with it', async ({ ledfx, wall }) => {
+test('a Nanoleaf gives its token, and takes colors with it', async ({ ledfx, wall }) => {
 	const place = { ip_address: 'wall', port: 16021 };
 	const { auth_token } = await ledfx.call('POST', '/api/get_nanoleaf_token', place);
 	expect(auth_token).toMatch(/^\w{32}$/);
 	const id = await ledfx.addDevice('nanoleaf', { name: 'Panels', ...place, auth_token });
-	await ledfx.setEffect(id, 'single_color', { ...COLOUR, color: '#00ff00' });
+	await ledfx.setEffect(id, 'single_color', { ...COLOR, color: '#00ff00' });
 	await wall.becomes('nanoleaf', 9, '#00ff00');
 });

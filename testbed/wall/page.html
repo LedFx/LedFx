@@ -61,9 +61,9 @@
 					title.append(name, facts);
 					const row = document.createElement('div');
 					row.className = 'pixels';
-					for (const colour of rgb) {
+					for (const color of rgb) {
 						const pixel = document.createElement('i');
-						pixel.style.background = colour;
+						pixel.style.background = color;
 						row.append(pixel);
 					}
 					return [title, row];
