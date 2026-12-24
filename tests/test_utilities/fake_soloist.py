@@ -3,6 +3,7 @@ https://developer.spotify.com/personal/documentation/soloist/reference/websocket
 says, and as the real 2.1.1.10 does (#3138)."""
 
 import time
+from collections.abc import Sequence
 from types import TracebackType
 from typing import Self
 
@@ -60,7 +61,12 @@ def position(at_ms: int, *, seconds_ago: float = 0, speed: float = 1) -> JsonVal
 
 
 def playback_state(
-    item: JsonValue, at: JsonValue, *, status: str = "playing", is_active: bool = True
+    item: JsonValue,
+    at: JsonValue,
+    *,
+    status: str = "playing",
+    is_active: bool = True,
+    takes: Sequence[str] = ("pause", "seek"),
 ) -> JsonValue:
     return {
         "type": "playback_state",
@@ -72,7 +78,7 @@ def playback_state(
         "volume": 65,
         "is_active": is_active,
         "options": {"shuffle": False, "repeat": "off", "playback_speed": 1.0},
-        "available_actions": {"pause": {}, "seek": {}},
+        "available_actions": {action: {} for action in takes},
     }
 
 
@@ -119,5 +125,5 @@ class FakeSoloist:
             await socket.send_json(message)
         self.clients.append(socket)
         async for message in socket:
-            self.received.append(message.data)
+            self.received.append(message.json())
         return socket

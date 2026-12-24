@@ -4,7 +4,7 @@ import io
 from collections.abc import Iterator
 from functools import partial
 from pathlib import Path
-from unittest.mock import MagicMock
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 from PIL import Image
@@ -16,7 +16,12 @@ from ledfx.configuration.fields import VirtualId
 from ledfx.configuration.models import NowPlayingConfig
 from ledfx.core import LedFxCore
 from ledfx.events import Event, Resource
-from ledfx.nowplaying.models import ArtworkReference, NowPlayingState, TrackMetadata
+from ledfx.nowplaying.models import (
+    ArtworkReference,
+    NowPlayingState,
+    PlayerAction,
+    TrackMetadata,
+)
 from ledfx.nowplaying.service import NowPlayingService
 from ledfx.utils import open_image
 from tests.api_v2.virtuals_client import IDS, Client, core_of, expect_problem
@@ -64,6 +69,7 @@ async def test_read_when_nothing_plays(v2_client: Client) -> None:
     resp = await v2_client.get(NOW_PLAYING)
     assert await resp.json() == {
         "source": None,
+        "actions": [],
         "track": None,
         "artwork": None,
         "gradient": None,
@@ -106,12 +112,14 @@ async def test_read_a_track_and_its_cover(v2_client: Client) -> None:
     # are.
     assert await resp.json() == {
         "source": "sendspin",
+        "actions": [],
         "track": {
             "title": "Song",
             "artist": "Artist",
             "album": None,
             "track_id": None,
             "song_id": None,
+            "url": None,
             "position_ms": None,
             "duration_ms": None,
             "is_playing": None,
@@ -169,13 +177,61 @@ async def test_the_position_is_as_of_the_answer(
         ("/org/mpris/track/1", None),
     ],
 )
-async def test_the_song_id_is_the_one_that_a_song_trigger_has(
+async def test_a_song_of_spotify_has_its_id_and_a_link(
     v2_client: Client, track_id: str, song_id: str | None
 ) -> None:
     song = TrackMetadata(source_id="mpris", title="Song", track_id=track_id)
     core_of(v2_client).now_playing.set_metadata("mpris", song)
     track = (await (await v2_client.get(NOW_PLAYING)).json())["track"]
     assert (track["track_id"], track["song_id"]) == (track_id, song_id)
+    link = f"https://open.spotify.com/track/{song_id}" if song_id else None
+    assert track["url"] == link
+
+
+async def test_a_player_takes_the_actions_that_are_listed(v2_client: Client) -> None:
+    pressed: list[PlayerAction] = []
+
+    async def press(action: PlayerAction) -> None:
+        pressed.append(action)
+
+    everything: list[PlayerAction] = ["play", "pause", "next", "previous"]
+    song = TrackMetadata("spotify", title="Song")
+    song.controls = {action: partial(press, action) for action in reversed(everything)}
+    core_of(v2_client).now_playing.set_metadata("spotify", song)
+    shown = await (await v2_client.get(NOW_PLAYING)).json()
+    assert shown["actions"] == everything
+    for action in everything:
+        assert (await v2_client.post(f"{NOW_PLAYING}/{action}")).status == 204
+    assert pressed == everything
+
+
+async def test_an_action_that_is_not_listed_is_a_409(v2_client: Client) -> None:
+    pause = AsyncMock()
+    song = TrackMetadata("spotify", title="Song", controls={"pause": pause})
+    core_of(v2_client).now_playing.set_metadata("spotify", song)
+    refused = await v2_client.post(f"{NOW_PLAYING}/previous")
+    problem = await expect_problem(refused, 409, "conflict")
+    assert problem["detail"] == "The player can't do that at the moment."
+    pause.assert_not_awaited()
+
+
+@pytest.mark.parametrize("action", ["play", "pause", "next", "previous"])
+async def test_an_action_when_nothing_plays_is_a_409(
+    v2_client: Client, action: str
+) -> None:
+    refused = await v2_client.post(f"{NOW_PLAYING}/{action}")
+    problem = await expect_problem(refused, 409, "conflict")
+    assert problem["detail"] == "Nothing plays now."
+
+
+async def test_clients_hear_of_other_actions(v2_client: Client) -> None:
+    service = core_of(v2_client).now_playing
+    service.set_metadata("spotify", TrackMetadata("spotify", title="Song"))
+    before = settings_told(v2_client)
+    takes_next = TrackMetadata("spotify", title="Song", controls={"next": AsyncMock()})
+    service.set_metadata("spotify", takes_next)
+    service.set_metadata("spotify", takes_next)
+    assert settings_told(v2_client) == before + 1
 
 
 async def test_a_cover_is_one_of_the_users_assets(

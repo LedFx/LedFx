@@ -117,7 +117,8 @@ class Spotify(Integration):
         # {scene_id: {trigger_id: [song_id, song_name, song_position]}},
         # persisted as this integration's entry data.
         self.restore_from_data(data)
-        self._soloist = SoloistProvider(ledfx)
+        self._soloist = SoloistProvider(ledfx, self._send)
+        self._websocket: aiohttp.ClientWebSocketResponse | None = None
         self._following: asyncio.Task[None] | None = None
 
     def restore_from_data(self, data):
@@ -341,6 +342,7 @@ class Spotify(Integration):
                 f"ws://{SOLOIST_HOST}:{self.config.port}",
                 timeout=aiohttp.ClientWSTimeout(ws_close=1),
             )
+        self._websocket = websocket
         async with websocket:
             async for message in websocket:
                 if message.type is not aiohttp.WSMsgType.TEXT:
@@ -350,6 +352,11 @@ class Spotify(Integration):
                     self._show_login(event)
                 if event is not None:
                     self._soloist.hear(event)
+
+    async def _send(self, command: str) -> None:
+        # Without a connection no song is shown, so nobody can ask for one.
+        if self._websocket is not None:
+            await self._websocket.send_json({"type": "command", "command": command})
 
     def _show_login(self, state: AuthState) -> None:
         """Soloist logs in when somebody chooses it in the Spotify app."""

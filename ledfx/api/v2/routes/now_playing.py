@@ -56,3 +56,42 @@ async def update_now_playing(
         ledfx.reconcile_now_playing_runtime("v2")
     ledfx.now_playing.update_config(settings.model_dump())
     return NowPlaying.of(ledfx)
+
+
+@router.post("/now-playing/play", status=204)
+async def play_song(ledfx: LedFxDep) -> None:
+    """Have the player go on with the song that it paused.
+
+    The player tells what comes of it: a change notice follows. When nothing plays,
+    or actions doesn't list it, it is a 409."""
+    await ledfx.now_playing.control("play")
+
+
+@router.post("/now-playing/pause", status=204)
+async def pause_song(ledfx: LedFxDep) -> None:
+    """Have the player pause the song.
+
+    The player tells what comes of it: a change notice follows. When nothing plays,
+    or actions doesn't list it, it is a 409."""
+    await ledfx.now_playing.control("pause")
+
+
+@router.post("/now-playing/next", status=204)
+async def play_next_song(ledfx: LedFxDep) -> None:
+    """Have the player go to the next song.
+
+    The player tells what comes of it: a change notice follows. When nothing plays,
+    or actions doesn't list it, it is a 409."""
+    await ledfx.now_playing.control("next")
+
+
+@router.post("/now-playing/previous", status=204)
+async def play_previous_song(ledfx: LedFxDep) -> None:
+    """Have the player go to the song before.
+
+    It may go to the start of this song first, as the previous button of most players
+    does.
+
+    The player tells what comes of it: a change notice follows. When nothing plays,
+    or actions doesn't list it, it is a 409."""
+    await ledfx.now_playing.control("previous")

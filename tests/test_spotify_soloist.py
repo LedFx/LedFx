@@ -8,6 +8,7 @@ from unittest.mock import MagicMock
 import pytest
 from pydantic import JsonValue
 
+from ledfx.errors import Conflict
 from ledfx.integrations import IntegrationManager, Status
 from ledfx.integrations.spotify import Spotify
 from ledfx.nowplaying.album_art.resolver import AlbumArtResolver
@@ -187,6 +188,29 @@ async def test_a_pause_and_a_seek_are_followed(core: MagicMock) -> None:
         track = shown(core)
         assert track is not None
         assert track.title == "My Song"
+
+
+async def test_soloist_gets_the_commands_that_it_takes_now(core: MagicMock) -> None:
+    start = playback_state(
+        SONG, position(45000), takes=("skip_next", "skip_prev", "pause", "shuffle")
+    )
+    async with FakeSoloist(CHOSEN, start) as soloist:
+        await switched_on(core, soloist.port)
+        await until(lambda: shown(core) is not None)
+        for action in ("pause", "next", "previous"):
+            await core.now_playing.control(action)
+        with pytest.raises(Conflict):
+            await core.now_playing.control("play")
+
+        paused = position(50000, speed=0)
+        await soloist.say(playback_state(SONG, paused, status="paused", takes=["play"]))
+        await until(lambda: where(core) == (50, False))
+        await core.now_playing.control("play")
+        await until(lambda: len(soloist.received) == 4)
+    assert soloist.received == [
+        {"type": "command", "command": command}
+        for command in ("pause", "skip_next", "skip_prev", "play")
+    ]
 
 
 async def test_a_skip_is_no_pause(core: MagicMock) -> None:

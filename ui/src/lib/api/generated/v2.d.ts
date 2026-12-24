@@ -1867,6 +1867,93 @@ export interface paths {
         patch: operations["update_now_playing"];
         trace?: never;
     };
+    "/api/v2/now-playing/next": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Have the player go to the next song.
+         * @description The player tells what comes of it: a change notice follows. When nothing plays,
+         *     or actions doesn't list it, it is a 409.
+         */
+        post: operations["play_next_song"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/now-playing/pause": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Have the player pause the song.
+         * @description The player tells what comes of it: a change notice follows. When nothing plays,
+         *     or actions doesn't list it, it is a 409.
+         */
+        post: operations["pause_song"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/now-playing/play": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Have the player go on with the song that it paused.
+         * @description The player tells what comes of it: a change notice follows. When nothing plays,
+         *     or actions doesn't list it, it is a 409.
+         */
+        post: operations["play_song"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/now-playing/previous": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Have the player go to the song before.
+         * @description It may go to the start of this song first, as the previous button of most players
+         *     does.
+         *
+         *     The player tells what comes of it: a change notice follows. When nothing plays,
+         *     or actions doesn't list it, it is a 409.
+         */
+        post: operations["play_previous_song"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/openapi.json": {
         parameters: {
             query?: never;
@@ -17929,7 +18016,7 @@ export interface components {
         Features: {
             /**
              * Local players
-             * @description Whether it can ask the media players on its computer what they play (Windows and Linux). If not, local_players of /now-playing has no effect, so don't show that switch.
+             * @description Whether it can ask the media players on its computer what they play (Windows and Linux). If not, as on a Mac, local_players of /now-playing only says whether LedFx searches for the covers of songs that Soloist plays.
              */
             local_players: boolean;
             /** Sendspin */
@@ -20124,6 +20211,11 @@ export interface components {
          * @description What plays now, and what LedFx does with it.
          */
         NowPlaying: {
+            /**
+             * Actions
+             * @description What the player can do now: each is a POST, such as /now-playing/pause. Empty for a player that LedFx can't control
+             */
+            actions: ("play" | "pause" | "next" | "previous")[];
             artwork: components["schemas"]["Artwork"] | null;
             config: components["schemas"]["NowPlayingSettings"];
             /**
@@ -20133,12 +20225,12 @@ export interface components {
             gradient: string | null;
             /**
              * Local players
-             * @description Whether LedFx asks the media players on this computer what they play (Windows and Linux). It then sends artist and title to MusicBrainz to find a cover. A Sendspin server sets the track also when this is off
+             * @description Whether LedFx asks the media players on this computer what they play (Windows and Linux). It then sends artist and title to MusicBrainz to find a cover, on every computer also for songs that Soloist plays. A Sendspin server and Soloist set the track also when this is off
              */
             local_players: boolean;
             /**
              * Source
-             * @description Who says so, such as sendspin, mpris or smtc; null when nothing plays
+             * @description Who says so: sendspin, spotify, mpris or smtc; null when nothing plays
              */
             source: string | null;
             track: components["schemas"]["Track"] | null;
@@ -20398,7 +20490,7 @@ export interface components {
             config: components["schemas"]["NowPlayingSettingsUpdate"];
             /**
              * Local players
-             * @description Whether LedFx asks the media players on this computer what they play (Windows and Linux). It then sends artist and title to MusicBrainz to find a cover. A Sendspin server sets the track also when this is off
+             * @description Whether LedFx asks the media players on this computer what they play (Windows and Linux). It then sends artist and title to MusicBrainz to find a cover, on every computer also for songs that Soloist plays. A Sendspin server and Soloist set the track also when this is off
              */
             local_players: boolean;
         };
@@ -20410,7 +20502,7 @@ export interface components {
             config?: components["schemas"]["NowPlayingSettingsUpdatePartial"];
             /**
              * Local players
-             * @description Whether LedFx asks the media players on this computer what they play (Windows and Linux). It then sends artist and title to MusicBrainz to find a cover. A Sendspin server sets the track also when this is off
+             * @description Whether LedFx asks the media players on this computer what they play (Windows and Linux). It then sends artist and title to MusicBrainz to find a cover, on every computer also for songs that Soloist plays. A Sendspin server and Soloist set the track also when this is off
              */
             local_players?: boolean;
         };
@@ -22199,6 +22291,12 @@ export interface components {
             title: string | null;
             /** Track */
             track_id: string | null;
+            /**
+             * URL
+             * @description A page of the song, for people to open; null when there is none
+             * @example https://open.spotify.com/track/2JRo0gjbX4GrCqBYdRohoo
+             */
+            url: string | null;
         };
         /**
          * Translation
@@ -31198,6 +31296,222 @@ export interface operations {
             };
             /** @description Unprocessable Entity */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    play_next_song: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unsupported Media Type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    pause_song: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unsupported Media Type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    play_song: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unsupported Media Type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    play_previous_song: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unsupported Media Type */
+            415: {
                 headers: {
                     [name: string]: unknown;
                 };

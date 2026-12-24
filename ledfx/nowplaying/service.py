@@ -43,6 +43,7 @@ from ledfx.events import (
     SongDetectedEvent,
 )
 from ledfx.loop_thread import assert_loop_thread
+from ledfx.messages import Message
 from ledfx.now_playing_references import (
     ALBUM_ART_EFFECT_TYPE,
     TRACK_TEXT_EFFECT_TYPE,
@@ -52,6 +53,7 @@ from ledfx.nowplaying.album_art.resolver import AlbumArtResolver
 from ledfx.nowplaying.models import (
     ArtworkReference,
     NowPlayingState,
+    PlayerAction,
     TrackMetadata,
 )
 from ledfx.nowplaying.normalise import (
@@ -165,12 +167,13 @@ def _differ(shown: float | None, told: float | None, by_more_than: float) -> boo
 
 def _counts_wrong(told: TrackMetadata, metadata: TrackMetadata) -> bool:
     """Whether a client of v2 that counts on from told shows another position,
-    length or state than metadata has. Both are of the same track.
+    length, state or actions than metadata has. Both are of the same track.
 
     v1's clients count on the clock on the wall: see _timing_diverged."""
     drift = _POSITION_DRIFT_PLAYING if metadata.playing else _POSITION_DRIFT_PAUSED
     return (
         told.playing != metadata.playing
+        or told.controls.keys() != metadata.controls.keys()
         or _differ(told.duration, metadata.duration, _LENGTH_DRIFT)
         or _differ(told.position_now(), metadata.position_now(), drift)
     )
@@ -302,6 +305,20 @@ class NowPlayingService:
             self._emit_song_detected()
 
         return track_changed
+
+    async def control(self, action: PlayerAction) -> None:
+        """Have the player that plays now do this. It tells by itself what comes of it.
+
+        Raises Conflict when nothing plays, or when the player can't do it now."""
+        track = self._state.metadata
+        if track is None:
+            raise Conflict(Message("nothing_plays_now", "Nothing plays now."))
+        do = track.controls.get(action)
+        if do is None:
+            raise Conflict(
+                Message("player_cannot_now", "The player can't do that at the moment.")
+            )
+        await do()
 
     def _may_take_over(self, source_id: str) -> bool:
         """Whether a source comes before the active one, or before none."""

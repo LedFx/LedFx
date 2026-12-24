@@ -8,6 +8,7 @@ const config = {
 };
 const nothing = {
 	source: null,
+	actions: [],
 	track: null,
 	artwork: null,
 	gradient: null,
@@ -20,6 +21,7 @@ const track = {
 	album: null,
 	track_id: null,
 	song_id: null,
+	url: null,
 	position_ms: null,
 	duration_ms: null,
 	is_playing: null

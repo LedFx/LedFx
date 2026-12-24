@@ -26983,7 +26983,7 @@
         "description": "What this LedFx can do beyond what every LedFx can.",
         "properties": {
           "local_players": {
-            "description": "Whether it can ask the media players on its computer what they play (Windows and Linux). If not, local_players of /now-playing has no effect, so don't show that switch.",
+            "description": "Whether it can ask the media players on its computer what they play (Windows and Linux). If not, as on a Mac, local_players of /now-playing only says whether LedFx searches for the covers of songs that Soloist plays.",
             "title": "Local players",
             "type": "boolean"
           },
@@ -31308,6 +31308,20 @@
       "NowPlaying": {
         "description": "What plays now, and what LedFx does with it.",
         "properties": {
+          "actions": {
+            "description": "What the player can do now: each is a POST, such as /now-playing/pause. Empty for a player that LedFx can't control",
+            "items": {
+              "enum": [
+                "play",
+                "pause",
+                "next",
+                "previous"
+              ],
+              "type": "string"
+            },
+            "title": "Actions",
+            "type": "array"
+          },
           "artwork": {
             "anyOf": [
               {
@@ -31334,7 +31348,7 @@
             "title": "Gradient"
           },
           "local_players": {
-            "description": "Whether LedFx asks the media players on this computer what they play (Windows and Linux). It then sends artist and title to MusicBrainz to find a cover. A Sendspin server sets the track also when this is off",
+            "description": "Whether LedFx asks the media players on this computer what they play (Windows and Linux). It then sends artist and title to MusicBrainz to find a cover, on every computer also for songs that Soloist plays. A Sendspin server and Soloist set the track also when this is off",
             "title": "Local players",
             "type": "boolean"
           },
@@ -31347,7 +31361,7 @@
                 "type": "null"
               }
             ],
-            "description": "Who says so, such as sendspin, mpris or smtc; null when nothing plays",
+            "description": "Who says so: sendspin, spotify, mpris or smtc; null when nothing plays",
             "title": "Source"
           },
           "track": {
@@ -31376,6 +31390,7 @@
         },
         "required": [
           "source",
+          "actions",
           "track",
           "artwork",
           "gradient",
@@ -31909,7 +31924,7 @@
             "$ref": "#/components/schemas/NowPlayingSettingsUpdate"
           },
           "local_players": {
-            "description": "Whether LedFx asks the media players on this computer what they play (Windows and Linux). It then sends artist and title to MusicBrainz to find a cover. A Sendspin server sets the track also when this is off",
+            "description": "Whether LedFx asks the media players on this computer what they play (Windows and Linux). It then sends artist and title to MusicBrainz to find a cover, on every computer also for songs that Soloist plays. A Sendspin server and Soloist set the track also when this is off",
             "title": "Local players",
             "type": "boolean"
           }
@@ -31929,7 +31944,7 @@
             "$ref": "#/components/schemas/NowPlayingSettingsUpdatePartial"
           },
           "local_players": {
-            "description": "Whether LedFx asks the media players on this computer what they play (Windows and Linux). It then sends artist and title to MusicBrainz to find a cover. A Sendspin server sets the track also when this is off",
+            "description": "Whether LedFx asks the media players on this computer what they play (Windows and Linux). It then sends artist and title to MusicBrainz to find a cover, on every computer also for songs that Soloist plays. A Sendspin server and Soloist set the track also when this is off",
             "title": "Local players",
             "type": "boolean"
           }
@@ -39108,6 +39123,21 @@
               }
             ],
             "title": "Track"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A page of the song, for people to open; null when there is none",
+            "examples": [
+              "https://open.spotify.com/track/2JRo0gjbX4GrCqBYdRohoo"
+            ],
+            "title": "URL"
           }
         },
         "required": [
@@ -39116,6 +39146,7 @@
           "album",
           "track_id",
           "song_id",
+          "url",
           "position_ms",
           "duration_ms",
           "is_playing"
@@ -52604,6 +52635,226 @@
           }
         },
         "summary": "Change where LedFx gets the track from, and what it does with it.",
+        "tags": [
+          "now-playing"
+        ]
+      }
+    },
+    "/api/v2/now-playing/next": {
+      "post": {
+        "description": "The player tells what comes of it: a change notice follows. When nothing plays,\nor actions doesn't list it, it is a 409.",
+        "operationId": "play_next_song",
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Have the player go to the next song.",
+        "tags": [
+          "now-playing"
+        ]
+      }
+    },
+    "/api/v2/now-playing/pause": {
+      "post": {
+        "description": "The player tells what comes of it: a change notice follows. When nothing plays,\nor actions doesn't list it, it is a 409.",
+        "operationId": "pause_song",
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Have the player pause the song.",
+        "tags": [
+          "now-playing"
+        ]
+      }
+    },
+    "/api/v2/now-playing/play": {
+      "post": {
+        "description": "The player tells what comes of it: a change notice follows. When nothing plays,\nor actions doesn't list it, it is a 409.",
+        "operationId": "play_song",
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Have the player go on with the song that it paused.",
+        "tags": [
+          "now-playing"
+        ]
+      }
+    },
+    "/api/v2/now-playing/previous": {
+      "post": {
+        "description": "It may go to the start of this song first, as the previous button of most players\ndoes.\n\nThe player tells what comes of it: a change notice follows. When nothing plays,\nor actions doesn't list it, it is a 409.",
+        "operationId": "play_previous_song",
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Have the player go to the song before.",
         "tags": [
           "now-playing"
         ]
