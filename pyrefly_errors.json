@@ -7247,11 +7247,6 @@
     },
     {
       "path": "ledfx/nowplaying/providers/mpris.py",
-      "name": "no-matching-overload",
-      "concise_description": "No matching overload found for function `dict.get` called with arguments: (Any | None, Literal[0])"
-    },
-    {
-      "path": "ledfx/nowplaying/providers/mpris.py",
       "name": "implicit-any-empty-container",
       "concise_description": "Cannot infer type of empty container; it will be treated as containing `Any`"
     },
@@ -7259,11 +7254,6 @@
       "path": "ledfx/nowplaying/providers/mpris.py",
       "name": "implicit-any-empty-container",
       "concise_description": "Cannot infer type of empty container; it will be treated as containing `Any`"
-    },
-    {
-      "path": "ledfx/nowplaying/providers/mpris.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`_get_playback_status` is missing an annotation for parameter `player_bus_name`"
     },
     {
       "path": "ledfx/nowplaying/providers/mpris.py",
@@ -10804,11 +10794,6 @@
       "path": "tests/test_now_playing_mpris.py",
       "name": "implicit-any-parameter",
       "concise_description": "`clear_artwork` is missing an annotation for parameter `source_id`"
-    },
-    {
-      "path": "tests/test_now_playing_mpris.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`_status` is missing an annotation for parameter `name`"
     },
     {
       "path": "tests/test_now_playing_musicbrainz.py",

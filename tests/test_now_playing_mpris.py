@@ -3,7 +3,7 @@
 import asyncio
 import logging
 import sys
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, patch
 
 import pytest
 
@@ -57,6 +57,13 @@ def _provider():
     return MPRISNowPlayingProvider(_DummyLedFx())
 
 
+async def _push(p: MPRISNowPlayingProvider) -> None:
+    """Has one player change, and waits until LedFx knows."""
+    p._players[":1.5"] = "mpris:spotify"
+    p._changed.add(":1.5")
+    await p._push_until_current()
+
+
 class TestMPRISLifecycle:
     def test_start_non_linux_noop(self):
         p = _provider()
@@ -64,66 +71,10 @@ class TestMPRISLifecycle:
             p.start()
         assert p._init_task is None
 
-    def test_clear_resets_provider_state(self):
-        p = _provider()
-        p._active_player_name = "org.mpris.MediaPlayer2.spotify"
-        p._active_player_owner = ":1.123"
-
-        p.clear()
-
-        assert p._active_player_name is None
-        assert p._active_player_owner is None
-        assert p._ledfx.now_playing.cleared_sources == [SOURCE_ID]
-
-
-class TestMPRISSelection:
-    async def test_select_best_player_prefers_playing(
-        self, monkeypatch: pytest.MonkeyPatch
-    ):
-        p = _provider()
-        monkeypatch.setattr(
-            p,
-            "_list_mpris_players",
-            AsyncMock(
-                return_value=[
-                    "org.mpris.MediaPlayer2.firefox",
-                    "org.mpris.MediaPlayer2.spotify",
-                ]
-            ),
-        )
-
-        async def _status(name):
-            return "Playing" if name.endswith("spotify") else "Paused"
-
-        monkeypatch.setattr(p, "_get_playback_status", _status)
-        monkeypatch.setattr(p, "_get_name_owner", AsyncMock(return_value=":1.55"))
-        push_metadata = MagicMock()
-        monkeypatch.setattr(p, "_schedule_push_metadata", push_metadata)
-
-        await p._select_best_player()
-
-        assert p._active_player_name == "org.mpris.MediaPlayer2.spotify"
-        assert p._active_player_owner == ":1.55"
-        assert push_metadata.called
-
-    async def test_select_best_player_clears_when_none(
-        self, monkeypatch: pytest.MonkeyPatch
-    ):
-        p = _provider()
-        p._active_player_name = "org.mpris.MediaPlayer2.spotify"
-        monkeypatch.setattr(p, "_list_mpris_players", AsyncMock(return_value=[]))
-
-        await p._select_best_player()
-
-        assert p._active_player_name is None
-        assert p._ledfx.now_playing.cleared_sources == [SOURCE_ID]
-
 
 class TestMPRISMetadata:
     async def test_push_metadata_forwards_track(self, monkeypatch: pytest.MonkeyPatch):
         p = _provider()
-        p._active_player_name = "org.mpris.MediaPlayer2.spotify"
-
         props = {
             "PlaybackStatus": _Variant("Playing"),
             "Metadata": _Variant(
@@ -140,10 +91,11 @@ class TestMPRISMetadata:
             p, "_call_method", AsyncMock(return_value=_Reply(body=[props]))
         )
 
-        await p._push_metadata()
+        await _push(p)
 
-        source_id, metadata = p._ledfx.now_playing.last_metadata
-        assert source_id == SOURCE_ID
+        player_id, metadata = p._ledfx.now_playing.last_metadata
+        assert player_id == "mpris:spotify"
+        assert metadata.source_id == SOURCE_ID
         assert metadata.title == "Song"
         assert metadata.artist == "Artist"
         assert metadata.album == "Album"
@@ -158,7 +110,6 @@ class TestMPRISMetadata:
         self, status: str, playing: bool, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         p = _provider()
-        p._active_player_name = "org.mpris.MediaPlayer2.mpv"
         track = {
             "xesam:title": _Variant("Song"),
             "mpris:length": _Variant(120_500_000),
@@ -168,29 +119,36 @@ class TestMPRISMetadata:
             p, "_call_method", AsyncMock(return_value=_Reply(body=[props]))
         )
 
-        await p._push_metadata()
+        await _push(p)
 
         assert p._ledfx.now_playing.last_metadata is not None
         _, metadata = p._ledfx.now_playing.last_metadata
         assert (metadata.duration, metadata.playing) == (120.5, playing)
 
-    async def test_push_metadata_stopped_with_no_content_clears(
+    async def test_a_stopped_player_clears_its_track(
         self, monkeypatch: pytest.MonkeyPatch
     ):
         p = _provider()
-        p._active_player_name = "org.mpris.MediaPlayer2.spotify"
-
-        props = {
-            "PlaybackStatus": _Variant("Stopped"),
-            "Metadata": _Variant({}),
-        }
+        track = {"xesam:title": _Variant("The last one")}
+        props = {"PlaybackStatus": _Variant("Stopped"), "Metadata": _Variant(track)}
         monkeypatch.setattr(
             p, "_call_method", AsyncMock(return_value=_Reply(body=[props]))
         )
 
-        await p._push_metadata()
+        await _push(p)
 
-        assert p._ledfx.now_playing.cleared_sources == [SOURCE_ID]
+        assert p._ledfx.now_playing.cleared_sources == ["mpris:spotify"]
+
+    async def test_a_player_that_does_not_answer_keeps_its_track(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        p = _provider()
+        monkeypatch.setattr(p, "_call_method", AsyncMock(return_value=None))
+
+        await _push(p)
+
+        assert p._ledfx.now_playing.last_metadata is None
+        assert p._ledfx.now_playing.cleared_sources == []
 
 
 class TestMPRISArtworkRouting:
@@ -198,8 +156,6 @@ class TestMPRISArtworkRouting:
         self, monkeypatch: pytest.MonkeyPatch
     ):
         p = _provider()
-        p._active_player_name = "org.mpris.MediaPlayer2.spotify"
-
         props = {
             "PlaybackStatus": _Variant("Playing"),
             "Metadata": _Variant(
@@ -215,7 +171,7 @@ class TestMPRISArtworkRouting:
             p, "_call_method", AsyncMock(return_value=_Reply(body=[props]))
         )
 
-        await p._push_metadata()
+        await _push(p)
 
         np = p._ledfx.now_playing
         assert np.covers_prepared == []
@@ -239,31 +195,16 @@ class TestMPRISFailures:
 
         assert "start broke" in caplog.text
 
-    async def test_a_failed_choice_of_player_is_logged(
-        self, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
-    ) -> None:
-        provider = _provider()
-        provider._loop = asyncio.get_running_loop()
-        broken = AsyncMock(side_effect=RuntimeError("choice broke"))
-        monkeypatch.setattr(provider, "_list_mpris_players", broken)
-
-        with caplog.at_level(logging.ERROR):
-            provider._schedule_select_best_player()
-            await asyncio.sleep(0.01)
-
-        assert "choice broke" in caplog.text
-
     async def test_failed_metadata_is_logged(
         self, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
     ) -> None:
         provider = _provider()
         provider._loop = asyncio.get_running_loop()
-        provider._active_player_name = "org.mpris.MediaPlayer2.spotify"
         broken = AsyncMock(side_effect=RuntimeError("metadata broke"))
         monkeypatch.setattr(provider, "_call_method", broken)
 
         with caplog.at_level(logging.ERROR):
-            provider._schedule_push_metadata()
+            provider._schedule_push_metadata(":1.5")
             await asyncio.sleep(0.01)
 
         assert "metadata broke" in caplog.text
@@ -275,20 +216,20 @@ class TestMPRISFailures:
         provider = _provider()
         provider._loop = asyncio.get_running_loop()
         asked, may_answer = asyncio.Event(), asyncio.Event()
-        push = AsyncMock()
+        read = AsyncMock()
 
-        async def slow_push() -> None:
+        async def slow_read(_owner: str) -> None:
             asked.set()
             await may_answer.wait()
 
-        push.side_effect = slow_push
-        monkeypatch.setattr(provider, "_push_metadata", push)
+        read.side_effect = slow_read
+        monkeypatch.setattr(provider, "_read_properties", read)
 
-        provider._schedule_push_metadata()
+        provider._schedule_push_metadata(":1.5")
         await asked.wait()
-        provider._schedule_push_metadata()
+        provider._schedule_push_metadata(":1.5")
         may_answer.set()
         assert provider._push_task is not None
         await provider._push_task
 
-        assert push.await_count == 2
+        assert read.await_count == 2

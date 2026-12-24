@@ -6,6 +6,8 @@ from dataclasses import dataclass, field
 from time import monotonic
 from typing import Literal
 
+from ledfx.nowplaying.sources import source_of
+
 PlayerAction = Literal["play", "pause", "next", "previous"]
 
 
@@ -115,7 +117,7 @@ class ArtworkReference:
     def to_dict(self) -> dict:
         """Serialize to a plain dict for API responses."""
         return {
-            "source_id": self.source_id,
+            "source_id": source_of(self.source_id).id,
             "url": self.url,
             "cache_key": self.cache_key,
             "content_type": self.content_type,
@@ -140,10 +142,15 @@ class NowPlayingState:
 
     updated_at: float | None = None
 
+    @property
+    def source(self) -> str | None:
+        """What clients call it: the same for all of its players."""
+        return source_of(self.active_source_id).id or None
+
     def to_dict(self) -> dict:
         """Serialize to a plain dict for API responses."""
         return {
-            "active_source_id": self.active_source_id,
+            "active_source_id": self.source,
             "metadata": self.metadata.to_dict() if self.metadata else None,
             "artwork": self.artwork.to_dict() if self.artwork else None,
             "selected_gradient_variant": self.selected_gradient_variant,

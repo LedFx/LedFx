@@ -25,9 +25,8 @@ Platform guard: provider starts only when `sys.platform == "linux"`
 Lifecycle contract:
 
 ```
-start()   -> connect, subscribe, discover active player
+start()   -> connect, subscribe, follow the players that are open
 stop()    -> cancel tasks, remove handlers, disconnect bus
-clear()   -> reset provider-local state and call now_playing.clear("mpris")
 ```
 
 Core wiring:
@@ -63,44 +62,44 @@ Metadata mappings:
 
 ---
 
-## Active Player Selection
+## Several players
 
-Selection flow:
-1. Query `ListNames` and keep names matching `org.mpris.MediaPlayer2.*`
-2. Query each candidate's `PlaybackStatus`
-3. Rank by status:
-   - `Playing` > `Paused` > `Stopped` > unknown
-4. Use lexicographic bus-name order as current tie-breaker
-5. Store active player bus name and unique owner name (`GetNameOwner`)
-6. Trigger immediate metadata refresh after active-player change
+The provider tells the service of every player. Each has an id of its own, the source ID
+with the player's bus name, such as `"mpris:firefox.instance_1_42"`. The service chooses
+which one shows with the same rule as for all sources (see
+[Source rank](now_playing_architecture.md#source-rank)). All players have the same rank:
+one takes over only when the one on show has been paused for a few seconds, or ends.
+Clients see `"mpris"` for all of them.
 
-Re-selection triggers:
-- provider initialization
-- every relevant `NameOwnerChanged` signal
-
-If no players remain, provider clears mpris state in `NowPlayingService`.
+- At the start, `ListNames` and `GetNameOwner` find the players that are open. Those that
+  play are told first, so that one of them shows at once.
+- `NameOwnerChanged` tells of each that opens or closes. A closed one is cleared.
+- A player with two bus names counts once. `playerctld` is left out: it repeats what
+  another player says.
+- A player that doesn't answer within `PLAYER_ANSWERS_IN_S` doesn't hold up the others.
 
 ---
 
 ## Metadata Flow
 
 Metadata refresh source:
-- On each relevant `PropertiesChanged` or `Seeked` signal (filtered to active player owner)
-- On active-player switch (forced immediate refresh)
+- On each relevant `PropertiesChanged` or `Seeked` signal of a player
+- When a player opens
 
 Refresh operation:
 1. Call `GetAll("org.mpris.MediaPlayer2.Player")`
 2. Read `PlaybackStatus`, `Metadata` and `Position`. A player that leaves `Position` out
    has none
 3. Normalize title/artist/album/track_id, and give the length and the position in seconds
-4. Forward `TrackMetadata(source_id="mpris", ...)` via `now_playing.set_metadata(...)`
+4. Forward `TrackMetadata(source_id="mpris", ...)` via
+   `now_playing.set_metadata("mpris:<player>", ...)`
 
 Nothing asks for the position as the track goes on: `TrackMetadata.position_now()` counts
 from the last one, and a pause or a jump brings the next.
 
 Clear behavior:
-- If status is `Stopped` and metadata has no content fields, provider calls
-  `now_playing.clear("mpris")`.
+- If status is `Stopped`, the provider clears that player, also if it still names its last
+  track.
 
 ---
 
@@ -148,14 +147,13 @@ Unit tests:
 
 Covered behaviors:
 - lifecycle no-op/reset behavior
-- active-player ranking/selection
 - metadata forwarding and clear behavior
-- the position with a player on a D-Bus of its own (`tests/test_now_playing_mpris_bus.py`)
+- the position, and several players, on a D-Bus of their own (`tests/test_now_playing_mpris_bus.py`)
 - provider does not set artwork directly (resolver-driven artwork path)
 
 Outstanding operational check:
-- manual Linux smoke test with at least two simultaneous MPRIS sources
-  (for example Spotify + Firefox) to validate real-world arbitration behavior.
+- manual Linux smoke test with at least two real MPRIS players
+  (for example Spotify + Firefox).
 
 ---
 

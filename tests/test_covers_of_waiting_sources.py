@@ -18,7 +18,14 @@ from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.fake_web import png_bytes
 
 # The width of each source's cover.
-WIDTHS = {"sendspin": 11, "spotify": 5, "mpris": 3, "smtc": 2}
+WIDTHS = {
+    "sendspin": 11,
+    "spotify": 5,
+    "mpris": 3,
+    "smtc": 2,
+    "mpris:app": 7,
+    "mpris:video": 13,
+}
 
 
 @pytest.fixture
@@ -222,6 +229,29 @@ async def test_the_switch_deletes_the_covers_that_it_rules(
     service.clear("sendspin")
     current = service.get_current()
     assert (current.active_source_id, current.artwork) == ("spotify", None)
+
+
+async def test_each_player_on_this_computer_has_its_own_cover(
+    service: NowPlayingService, look_up: MagicMock, tmp_path: Path
+) -> None:
+    app, video = "mpris:app", "mpris:video"
+    for source, other in ((app, video), (video, app)):
+        play(service, source)
+        bring_cover(service, source)
+        song = f"Song of {source}"
+        paused = TrackMetadata(source, title=song, artist="Artist", playing=False)
+        service.set_metadata(source, paused)
+        service._make_room()
+        play(service, other)
+    look_up.reset_mock()
+    play(service, app)
+    assert width_shown(service) == WIDTHS[app]
+    assert len(files(service, tmp_path)) == 2
+    look_up.assert_not_called()
+
+    service.purge()
+    assert service.get_current().active_source_id is None
+    assert files(service, tmp_path) == []
 
 
 async def test_a_servers_cover_that_waits_survives_the_switch(

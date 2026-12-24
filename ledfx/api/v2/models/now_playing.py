@@ -419,7 +419,7 @@ class NowPlaying(BaseModel):
     def of(cls, ledfx: "LedFxCore") -> Self:
         state: NowPlayingState = ledfx.now_playing.get_current()
         return cls(
-            source=state.active_source_id,
+            source=state.source,
             actions=_actions_of(state.metadata),
             track=Track.of(state.metadata) if state.metadata else None,
             artwork=Artwork.of(state.artwork) if state.artwork else None,
