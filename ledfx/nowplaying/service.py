@@ -146,6 +146,14 @@ class PreparedArtwork:
 # ordinary jitter and turn an event-driven feed into a de facto poll.
 _POSITION_DRIFT_PLAYING = 2.0
 _POSITION_DRIFT_PAUSED = 1.0
+# A length can wander a little from one report to the next.
+_LENGTH_DRIFT = 1.0
+
+
+def _differ(shown: float | None, told: float | None, by_more_than: float) -> bool:
+    if shown is None or told is None:
+        return shown is not told
+    return abs(told - shown) > by_more_than
 
 
 def _counts_wrong(told: TrackMetadata, metadata: TrackMetadata) -> bool:
@@ -153,13 +161,12 @@ def _counts_wrong(told: TrackMetadata, metadata: TrackMetadata) -> bool:
     length or state than metadata has. Both are of the same track.
 
     v1's clients count on the clock on the wall: see _timing_diverged."""
-    if told.playing != metadata.playing or told.duration != metadata.duration:
-        return True
-    shown, position = told.position_now(), metadata.position_now()
-    if shown is None or position is None:
-        return shown is not position
     drift = _POSITION_DRIFT_PLAYING if metadata.playing else _POSITION_DRIFT_PAUSED
-    return abs(position - shown) > drift
+    return (
+        told.playing != metadata.playing
+        or _differ(told.duration, metadata.duration, _LENGTH_DRIFT)
+        or _differ(told.position_now(), metadata.position_now(), drift)
+    )
 
 
 class NowPlayingService:
