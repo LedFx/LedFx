@@ -20,9 +20,11 @@ from ledfx.configuration.schema import V2_ONLY_SETTINGS
 from ledfx.consts import LEGACY_CONFIGURATION_VERSION
 from ledfx.devices import Device
 from ledfx.errors import Invalid
+from ledfx.messages import Message
 from ledfx.power import RESTART_EXIT_CODE
 from ledfx.settings import ConfigNotWritten, MigrationFailed
 
+LAST_PORT = 65_535
 RUNTIME_KEYS = ("hosts", "ledfx_presets", "configuration_version", "schema_version")
 # People export their whole config with GET, so it has their saved effects too.
 CONFIG_KEYS = frozenset((*LedFxConfig.model_fields, *RUNTIME_KEYS)) - (
@@ -44,6 +46,22 @@ def _refuse_v2_settings(patch: Mapping[str, object]) -> None:
     silence_scene = patch.get("silence_scene")
     if isinstance(silence_scene, dict) and "let_go" in silence_scene:
         raise Invalid("Unknown/forbidden silence_scene config key: 'let_go'")
+
+
+def _refuse_impossible_ports(patch: Mapping[str, object]) -> None:
+    """LedFx could not listen there, and would find out only at its next start."""
+    for setting in ("port", "port_s"):
+        port = patch.get(setting)
+        if isinstance(port, int) and not 0 <= port <= LAST_PORT:
+            raise Invalid(
+                Message(
+                    "port_out_of_range",
+                    "{setting} {port} is out of range (0-{last})",
+                    setting=setting,
+                    port=port,
+                    last=LAST_PORT,
+                )
+            )
 
 
 def _as_v1_shows(entry: DeviceEntry, config: LedFxConfig) -> dict[str, object]:
@@ -149,6 +167,7 @@ class ConfigEndpoint(RestEndpoint):
             return await self.internal_error(str(e))
         try:
             _refuse_v2_settings(patch)
+            _refuse_impossible_ports(patch)
             changed = self._ledfx.settings.update(patch)
         except Invalid as e:
             # The quotes: this text was a KeyError's, which shows its repr.

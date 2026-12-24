@@ -10,6 +10,7 @@ from aiohttp import web, web_app
 from ledfx.api import RestApi
 from ledfx.api.origin_policy import origin_middleware
 from ledfx.api.v2 import mount_v2
+from ledfx.https import UnusableCertificate, tls_context, trouble_for_browsers
 from ledfx.web_pages import add_web_pages
 
 try:
@@ -62,6 +63,8 @@ class HttpServer:
         # Set by start(); None until then, so a stop before it has nothing
         # to clean up (#2260).
         self.runner: web.AppRunner | None = None
+        # A stop can come while start() still waits.
+        self._stopped = False
 
     def register_routes(self):
         self.api.register_routes(self.app)
@@ -78,12 +81,45 @@ class HttpServer:
 
         try:
             await self.start_tcpsite(runner)
-            if ssl_certs:
-                ssl_context = ssl.create_default_context(ssl.Purpose.CLIENT_AUTH)
-                ssl_context.load_cert_chain(*ssl_certs)
-                await self.start_tcpsite(runner, ssl_context)
         except OSError as error:
             await self.handle_start_error(error)
+            return
+        if ssl_certs and not self._stopped:
+            await self._start_https(runner, *ssl_certs)
+
+    async def _start_https(self, runner: web.AppRunner, chain: str, key: str) -> None:
+        """Listen for HTTPS too. LedFx goes on without it if that fails: it is
+        reached over http, and the lights don't need either.
+
+        Reads the files on the loop: a wait for a thread would let a stop come in
+        the middle of the start."""
+        try:
+            ssl_context = tls_context(chain, key)
+        except UnusableCertificate as error:
+            _LOGGER.error("HTTPS is off: %s.", error)
+            return
+        try:
+            await self.start_tcpsite(runner, ssl_context)
+        except (OSError, OverflowError) as error:  # OverflowError: no such port
+            _LOGGER.error(
+                "HTTPS is off: port %d can't be used (%s). Another one can be chosen "
+                "with --port_secure.",
+                self.port_s,
+                error,
+            )
+            return
+        try:
+            trouble = trouble_for_browsers(ssl_context, chain)
+        except Exception:
+            # Only a courtesy: HTTPS works without it.
+            _LOGGER.debug("Could not check the certificate %s", chain, exc_info=True)
+            return
+        if trouble:
+            _LOGGER.warning(
+                "The certificate in %s %s. LedFx reads a new one when it starts.",
+                chain,
+                trouble,
+            )
 
     async def start_tcpsite(
         self, runner: web.AppRunner, ssl_context: ssl.SSLContext | None = None
@@ -107,8 +143,12 @@ class HttpServer:
                 _LOGGER.warning("Cannot publish HTTP health check address: %s", exc)
         scheme = "https" if ssl_context else "http"
         shown = "localhost" if self.host == "0.0.0.0" else host_in_url(self.host)
-        self.base_url = f"{scheme}://{shown}:{port}"
-        _LOGGER.info("Started webinterface at %s", self.base_url)
+        url = f"{scheme}://{shown}:{port}"
+        if not ssl_context:
+            # Never the https one: LedFx doesn't know the name that its
+            # certificate is for, and a browser refuses any other.
+            self.base_url = url
+        _LOGGER.info("Started webinterface at %s", url)
 
     async def handle_start_error(self, error: OSError) -> None:
         _LOGGER.error(
@@ -125,6 +165,7 @@ class HttpServer:
         self._ledfx.stop(1)
 
     async def stop(self):
+        self._stopped = True
         if self.runner is None:
             # Never started: aiohttp refuses to shut down an app that was
             # never set up, and there is nothing to clean up (#2260).
