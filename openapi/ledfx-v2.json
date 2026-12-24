@@ -4301,6 +4301,14 @@
             "title": "Number of LEDs",
             "type": "integer"
           },
+          "port": {
+            "default": 7890,
+            "description": "Port of the Open Pixel Control server",
+            "maximum": 65535,
+            "minimum": 1,
+            "title": "Port",
+            "type": "integer"
+          },
           "refresh_rate": {
             "default": 62,
             "description": "How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.",
@@ -4354,6 +4362,20 @@
             ],
             "title": "Frames per second",
             "type": "integer"
+          },
+          "sync_mode": {
+            "default": "TCP",
+            "description": "Nearly every server takes TCP, and few take UDP.",
+            "enum": [
+              "TCP",
+              "UDP"
+            ],
+            "title": "How LedFx sends",
+            "type": "string",
+            "x-ledfx-labels": {
+              "TCP": "TCP",
+              "UDP": "UDP"
+            }
           }
         },
         "required": [
@@ -6730,6 +6752,13 @@
             "title": "Number of LEDs",
             "type": "integer"
           },
+          "port": {
+            "description": "Port of the Open Pixel Control server",
+            "maximum": 65535,
+            "minimum": 1,
+            "title": "Port",
+            "type": "integer"
+          },
           "refresh_rate": {
             "description": "How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.",
             "examples": [
@@ -6784,6 +6813,19 @@
             "minimum": 1,
             "title": "Frames per second",
             "type": "integer"
+          },
+          "sync_mode": {
+            "description": "Nearly every server takes TCP, and few take UDP.",
+            "enum": [
+              "TCP",
+              "UDP"
+            ],
+            "title": "How LedFx sends",
+            "type": "string",
+            "x-ledfx-labels": {
+              "TCP": "TCP",
+              "UDP": "UDP"
+            }
           }
         },
         "title": "DeviceConfig_open_pixel_control_Partial",

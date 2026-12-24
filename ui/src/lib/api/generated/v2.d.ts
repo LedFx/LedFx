@@ -5720,6 +5720,12 @@ export interface components {
              */
             pixel_count?: number;
             /**
+             * Port
+             * @description Port of the Open Pixel Control server
+             * @default 7890
+             */
+            port?: number;
+            /**
              * Frames per second
              * @description How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.
              * @default 62
@@ -5771,6 +5777,13 @@ export interface components {
              * @example 125
              */
             refresh_rate?: number;
+            /**
+             * How LedFx sends
+             * @description Nearly every server takes TCP, and few take UDP.
+             * @default TCP
+             * @enum {string}
+             */
+            sync_mode?: "TCP" | "UDP";
         };
         /** DeviceConfigView_openrgb */
         DeviceConfigView_openrgb: {
@@ -7618,6 +7631,11 @@ export interface components {
              */
             pixel_count?: number;
             /**
+             * Port
+             * @description Port of the Open Pixel Control server
+             */
+            port?: number;
+            /**
              * Frames per second
              * @description How often LedFx sends new colors. More looks smoother; take fewer if the device can't keep up.
              * @example 10
@@ -7668,6 +7686,12 @@ export interface components {
              * @example 125
              */
             refresh_rate?: number;
+            /**
+             * How LedFx sends
+             * @description Nearly every server takes TCP, and few take UDP.
+             * @enum {string}
+             */
+            sync_mode?: "TCP" | "UDP";
         };
         /** DeviceConfig_openrgb_Partial */
         DeviceConfig_openrgb_Partial: {

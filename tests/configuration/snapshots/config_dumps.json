@@ -141,7 +141,7 @@
   "effects:wavelength": "de287acec4c16e350b380c13ad7c01aece6f1c29bd0dff5a604a5ea0b87f1a6a"
  },
  "v2_3_6_every_plugin.json": {
-  "config": "c7eef7f14d47031b9b90abc45ed39cdbbc4f368482a4cc034e541946003f5ad9",
+  "config": "f05d4bdf37ec9ce0838d0a6c6e62ed821e96a626b1580e744999e4c621ccdf93",
   "devices:adalight": "944b53cb6d8909c2df126556be95bcc08e933f686dc910eb7e85dc44f5818dfa",
   "devices:artnet": "cd6b1a205bfda0b1f069f66da774066cf51a068790911d80f708409cb688bb59",
   "devices:ddp": "fcebb542c3f8eabe6ff136236dae9d09f167f057d44548f53c624d5e8f14fca0",
@@ -151,7 +151,7 @@
   "devices:launchpad": "276611837ea12b8776215c8bcf5fefc581a089b44637d4606f7792af02ed6e50",
   "devices:lifx": "87d0cf0fab421b292adbfeda74b8893d9d7c774b728d86354d3be1021e634e4e",
   "devices:nanoleaf": "c2e1b1e7cf16384e84f4f6e4a974b8a68143e739c1bee05895fa94c9b3aeb23e",
-  "devices:open_pixel_control": "d0dd46602b003dcee0372f5153fb15e6d2640137022ed21002db911d90c092bc",
+  "devices:open_pixel_control": "2089f5a23070549f4de68ea3e6a6b6914262b3e9b8784354bb31849b1db7824c",
   "devices:openrgb": "3b1254428a2486e652cf3e86d92922bb72c3db2395eb080ad9d61db60c84f938",
   "devices:osc": "3ed74e5b7d1720e1a78882366eae795f9c3b2661c01bc20f16e21b145f2b602a",
   "devices:rpi_ws281x": "fbc4a8d7c5fd66c024210a36fb7121c0ab92d5a0867c4ed34051a3187a472736",

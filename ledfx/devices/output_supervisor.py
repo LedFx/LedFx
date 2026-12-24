@@ -158,8 +158,9 @@ class OutputLost(OutputError):
 
 class FrameDropped(Exception):
     """Raised by Output.send for a frame it did not send: one rendered for
-    an earlier config, with another pixel count. Not a failure: the frame
-    is dropped, and does not count as one that went through."""
+    an earlier config, with another pixel count. Also for one that may never
+    arrive, as with a server that had stopped reading (OpcTcpOutput). Not a
+    failure: the frame does not count as one that went through."""
 
 
 class PeerCheck(Enum):
