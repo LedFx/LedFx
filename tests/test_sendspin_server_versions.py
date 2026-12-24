@@ -235,7 +235,9 @@ async def test_an_updated_server_is_no_problem_any_more(
     speak_as_an_old_one: Callable[[pytest.MonkeyPatch], None],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr("ledfx.sendspin.stream._TOO_OLD_RETRY_SECONDS", 0.05)
+    # Long enough for the server to stop: aiohttp drops what comes in then, and a
+    # client that connects at that moment holds the server up for a minute.
+    monkeypatch.setattr("ledfx.sendspin.stream._TOO_OLD_RETRY_SECONDS", 1)
     with monkeypatch.context() as before_the_update:
         speak_as_an_old_one(before_the_update)
         await host.start()
