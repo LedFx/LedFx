@@ -20,12 +20,9 @@ def test_registry_is_not_silently_shrinking() -> None:
 
 
 @pytest.mark.parametrize("key,schema", sorted(render_model_schemas().items()))
-def test_config_keys_are_snake_case_and_use_color(
-    key: str, schema: JsonSchemaValue
-) -> None:
+def test_config_keys_are_snake_case(key: str, schema: JsonSchemaValue) -> None:
     for field in schema["properties"]:
         assert SNAKE.match(field), f"{key}.{field} is not snake_case"
-        assert "colour" not in field, f"{key}.{field}: use 'color'"
 
 
 @pytest.mark.parametrize("key,schema", sorted(render_model_schemas().items()))

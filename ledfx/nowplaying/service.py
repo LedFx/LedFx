@@ -952,7 +952,7 @@ class NowPlayingService:
         """Apply the current gradient to the target virtuals' running effects.
 
         Goes through :meth:`~ledfx.virtuals.VirtualManager.apply_global_config`, which
-        resolves the gradient, samples its colours and saves. Configured ids
+        resolves the gradient, samples its colors and saves. Configured ids
         that no longer exist are dropped; an empty list means every virtual.
         A refusal or failure is logged and answers 0: this runs from event
         handlers, which must not raise.

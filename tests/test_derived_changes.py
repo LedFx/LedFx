@@ -76,7 +76,7 @@ class Lights:
         self.core.virtuals.patch_effect(BIRD, cfg({"speed": speed}))
 
     def save_effect(self) -> str:
-        """One that somebody built, with a colour to set. Its type."""
+        """One that somebody built, with a color to set. Its type."""
         built = read_description(
             {
                 "version": 1,

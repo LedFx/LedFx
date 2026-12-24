@@ -1,4 +1,4 @@
-"""The step to the palette: saved colours and gradients get ids, and lights that
+"""The step to the palette: saved colors and gradients get ids, and lights that
 show one of the user's gradients refer to it."""
 
 import copy
@@ -120,7 +120,7 @@ def test_any_other_gradient_stays_as_it_is() -> None:
 LEDFX_GRADIENTS_CSS = "linear-gradient(90deg, rgb(0, 255, 255) 0%, rgb(0, 0, 255) 100%)"
 
 
-def test_a_colour_that_equals_a_saved_one_stays_as_it_is() -> None:
+def test_a_color_that_equals_a_saved_one_stays_as_it_is() -> None:
     effect = {"type": "singleColor", "config": {"color": "#ff0000"}}
     raw: Raw = {
         "user_colors": {"mine": "#ff0000"},

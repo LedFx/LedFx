@@ -13,7 +13,7 @@ section tracker (AudioAnalysisSource.sections).
   breakdown is no drop, and one drop hits once: the next is at least DROP_GAP_S
   later. The drop look ends when the bass has been gone for two seconds, or the
   tracker has said breakdown or build for BACK_S.
-- In the drop, the strip is dark between kicks; each kick sends a hot-coloured
+- In the drop, the strip is dark between kicks; each kick sends a hot-colored
   ring out from the middle (on the filtered kick where LedFx reads one, else on
   a low-end jump), as bright as the music's energy, and snares and hi-hats
   (or onsets, where LedFx reads no drums) sparkle in white.
@@ -169,7 +169,7 @@ class DropPulse(AudioReactiveEffect):
         self.last_kick = -9.0
         self.drop_look = False
         self.hit_t = -99.0  # when the drop's shockwave started
-        self.rings: list[tuple[float, int]] = []  # (start, colour) of each kick's ring
+        self.rings: list[tuple[float, int]] = []  # (start, color) of each kick's ring
         self.spark_t = np.full(pixel_count, -9.0)  # when each LED last sparkled
         self.rng = np.random.default_rng(2)
         # each LED's distance from the middle: 0 there, 1 at the ends
@@ -345,7 +345,7 @@ class DropPulse(AudioReactiveEffect):
             reach = 0.45 * self.bass - self.near  # as the build's bars reach
             bar = np.clip(reach / 0.1, 0, 1) * self.bass
             out = np.maximum(out, bar[:, None] * hot * level)
-            for start, colour in self.rings:
+            for start, color in self.rings:
                 # a kick heard after this frame's time starts now, not earlier
                 since = max(0.0, now - start)
                 age = min(1.0, since / RING_S)
@@ -353,7 +353,7 @@ class DropPulse(AudioReactiveEffect):
                 # the kick's own flash: most of the strip but its ends, fading
                 # out over KICK_S
                 core = np.clip((0.7 - idx) / 0.15, 0, 1) * max(0.0, 1 - since / KICK_S)
-                glow = np.maximum(ring, core)[:, None] * HOT[colour % len(HOT)] * level
+                glow = np.maximum(ring, core)[:, None] * HOT[color % len(HOT)] * level
                 out = np.maximum(out, glow)
             sparks = np.clip(1 - (now - self.spark_t) / SPARK_S, 0, 1)
             out = np.maximum(out, sparks[:, None] * WHITE * 0.9)

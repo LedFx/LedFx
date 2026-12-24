@@ -2,7 +2,7 @@
 
 A Govee frame counts its segments in one byte, so a light stored with more
 never streamed, and the setting now refuses more. Without this step such a
-light would load with the default of 1, one colour on the whole lamp. It
+light would load with the default of 1, one color on the whole lamp. It
 gets 255 instead, which keeps most of the effect, and the report says so.
 
 The step is idempotent: a light with 255 or fewer is left alone.

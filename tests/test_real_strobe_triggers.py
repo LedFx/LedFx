@@ -208,7 +208,7 @@ def test_the_bass_strobe_waits_a_fifth_of_a_second() -> None:
     ]
 
 
-def test_the_colour_shifts_once_in_each_delay() -> None:
+def test_the_color_shifts_once_in_each_delay() -> None:
     effect = _strobe(color_step=0.25, color_shift_delay=0.5)
     music = _Analysis()
 

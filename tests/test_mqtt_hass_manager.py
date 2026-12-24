@@ -52,7 +52,7 @@ def running(ledfx: MagicMock, virtual_id: str) -> str | None:
     return effect.type if effect else None
 
 
-def test_a_colour_sets_the_effect_and_the_state(
+def test_a_color_sets_the_effect_and_the_state(
     ledfx: MagicMock, integration: MQTT_HASS
 ) -> None:
     send(integration, "dj bird", {"state": "on", "color": [255, 0, 0]})
@@ -172,7 +172,7 @@ def test_home_assistants_off_switches_the_virtual_off(
     bird = ledfx.virtuals.get_or_raise(BIRD)
     assert bird.active is True
 
-    # HA's command_off_template: no colour, no effect.
+    # HA's command_off_template: no color, no effect.
     send(integration, "dj bird", {"state": "off"})
 
     assert bird.active is False
@@ -215,8 +215,8 @@ def test_a_malformed_effect_does_not_skip_off(
     assert bird.entry is not None and bird.entry.active is False
 
 
-@pytest.mark.parametrize("color", ["not a colour", [None, 1, 2]])
-def test_a_malformed_colour_does_not_skip_off(
+@pytest.mark.parametrize("color", ["not a color", [None, 1, 2]])
+def test_a_malformed_color_does_not_skip_off(
     ledfx: MagicMock,
     integration: MQTT_HASS,
     caplog: pytest.LogCaptureFixture,
@@ -234,7 +234,7 @@ def test_a_malformed_colour_does_not_skip_off(
     assert bird.entry is not None and bird.entry.active is False
 
 
-def test_a_colour_without_a_state_keeps_the_virtual_on(
+def test_a_color_without_a_state_keeps_the_virtual_on(
     ledfx: MagicMock, integration: MQTT_HASS
 ) -> None:
     send(integration, "dj bird", {"state": "on", "effect": "rainbow"})
@@ -312,7 +312,7 @@ def test_on_with_an_effect_sets_the_effect_before_the_state(
         ("on", False, True, True),
     ],
 )
-def test_a_refused_colour_does_not_skip_the_state(
+def test_a_refused_color_does_not_skip_the_state(
     ledfx: MagicMock,
     integration: MQTT_HASS,
     monkeypatch: pytest.MonkeyPatch,
@@ -329,7 +329,7 @@ def test_a_refused_colour_does_not_skip_the_state(
     stored_effect = bird.entry.effect
     if restore:
         ledfx.virtuals.clear_effect(BIRD, store=False)
-    # The real manager refuses this colour without replacing the old effect.
+    # The real manager refuses this color without replacing the old effect.
     monkeypatch.delitem(ledfx.effects.classes(), "single_color")
     ledfx.config_store.request_save.reset_mock()
     payload: dict[str, object] = {"color": [255, 0, 0]}
@@ -379,7 +379,7 @@ def test_an_effect_activation_refusal_does_not_skip_off(
 
 
 @pytest.mark.parametrize("state", ["off", "on"])
-def test_an_error_after_starting_a_colour_does_not_skip_the_state(
+def test_an_error_after_starting_a_color_does_not_skip_the_state(
     ledfx: MagicMock,
     integration: MQTT_HASS,
     monkeypatch: pytest.MonkeyPatch,
@@ -555,18 +555,18 @@ def test_a_refusing_virtual_leaks_no_effect(
         for r in caplog.records
         if r.name == hass_module.__name__ and r.levelno >= logging.WARNING
     ]
-    # The colour and the effect, each followed by the refused "on".
+    # The color and the effect, each followed by the refused "on".
     assert [r.levelno for r in warnings] == [logging.WARNING] * 4
 
 
-def test_a_bad_colour_is_a_warning_and_changes_nothing(
+def test_a_bad_color_is_a_warning_and_changes_nothing(
     ledfx: MagicMock, integration: MQTT_HASS, caplog: pytest.LogCaptureFixture
 ) -> None:
-    # Running, so the "on" that HA sends with every colour is accepted.
+    # Running, so the "on" that HA sends with every color is accepted.
     send(integration, "dj bird", {"state": "on", "effect": "rainbow"})
 
     with caplog.at_level(logging.WARNING):
-        send(integration, "dj bird", {"state": "on", "color": "not a colour"})
+        send(integration, "dj bird", {"state": "on", "color": "not a color"})
 
     assert running(ledfx, "dj bird") == "rainbow"
     assert ledfx.virtuals.get_or_raise(BIRD).active is True
@@ -676,8 +676,8 @@ LONG = "x" * 100_000
         "transition type",
         "transition time",
         "scene",
-        "colour",
-        "colour as an object",
+        "color",
+        "color as an object",
         "effect",
         "effect settings",
         "an effect setting",
@@ -731,7 +731,7 @@ def test_commands_go_through_the_manager(
     )
 
     assert managed["set_effect"].call_count == 2
-    # The colour and the effect each carry HA's "state": "on".
+    # The color and the effect each carry HA's "state": "on".
     assert managed["set_active"].call_count == 2
     assert managed["set_config"].call_count == len(ledfx.virtuals.values())
     # Each manager call reaches the virtual once; nothing reaches it directly.
@@ -802,10 +802,10 @@ def test_a_value_error_from_the_manager_is_not_a_refusal(
     assert "state of virtual dj bird" in caplog.records[2].getMessage()
 
 
-def test_a_colour_list_with_a_non_number_is_one_warning(
+def test_a_color_list_with_a_non_number_is_one_warning(
     ledfx: MagicMock, integration: MQTT_HASS, caplog: pytest.LogCaptureFixture
 ) -> None:
-    # Running, so the "on" that HA sends with every colour is accepted.
+    # Running, so the "on" that HA sends with every color is accepted.
     send(integration, "dj bird", {"state": "on", "effect": "rainbow"})
 
     with caplog.at_level(logging.WARNING):

@@ -6,7 +6,7 @@ the drop itself. This draws the rest.
 Three bars from the middle for the lows, mids and highs, as Energy draws them.
 They jump to the music's level on the beat, at most twice a second, and between
 jumps every hit runs outwards through them as a ripple. As a build climbs the
-bars tighten, their colours go from cool to hot, and a faint glow fills the strip
+bars tighten, their colors go from cool to hot, and a faint glow fills the strip
 around them. Small white marks step in from the ends, one step a beat, then an
 eighth, then a sixteenth note.
 
@@ -20,7 +20,7 @@ import numpy as np
 
 from ledfx.effects.audio import AudioAnalysisSource, AudioReactiveEffect
 
-# The bars' colours for the lows, mids and highs: cool in calm parts, warming
+# The bars' colors for the lows, mids and highs: cool in calm parts, warming
 # towards CLIMAX as a build comes to its top
 CALM = np.array([[150, 0, 255], [0, 255, 120], [0, 40, 255]], dtype=float)
 CLIMAX = np.array([[255, 0, 0], [255, 110, 0], [255, 0, 110]], dtype=float)
@@ -101,8 +101,8 @@ def steps_per_beat(build: float) -> int:
     return next(k for top, k in SUBDIVISIONS if build < top)
 
 
-def bar_colours(build: float) -> np.ndarray:
-    """The bars' colours this far into a build, each at full brightness and
+def bar_colors(build: float) -> np.ndarray:
+    """The bars' colors this far into a build, each at full brightness and
     saturated on the way (a plain mix of cool and hot goes grey)."""
     mix = (1 - build) * CALM + build * CLIMAX
     mix -= 0.8 * mix.min(-1, keepdims=True)
@@ -186,7 +186,7 @@ class BuildUp:
         """The strip (LEDs x RGB, 0 to 255) at now, which moves on between
         audio blocks. Called only after audio(), and not in the drop."""
         idx, r = self.idx, self.build
-        colours = bar_colours(r)
+        colors = bar_colors(r)
         frames = 60 * float(np.clip(now - self.drawn, 0.0, 0.1))
         self.drawn = now
         steady = float(np.clip((r - STEADY[0]) / (STEADY[1] - STEADY[0]), 0, 1))
@@ -197,7 +197,7 @@ class BuildUp:
         within = np.clip((reach[:, None] - self.near) / BAR_EDGE, 0.0, 1.0)
         bars = np.zeros((len(idx), 3))
         for band in np.argsort(-reach, kind="stable"):  # the shortest on top
-            bars += within[band, :, None] * (colours[band] - bars)
+            bars += within[band, :, None] * (colors[band] - bars)
         bars *= CALM_LEVEL + (TOP_LEVEL - CALM_LEVEL) * r
         keep = np.where(bars > self.bars, 1 - BAR_RISE, 1 - BAR_DECAY) ** frames
         self.bars = bars + keep * (self.bars - bars)
@@ -215,7 +215,7 @@ class BuildUp:
         peak = rippled.max(-1, keepdims=True)
         white = (1 - steady) * (0.15 + 0.35 * r) + steady * STEADY_WHITE
         out = rippled + flare * white * (peak - rippled)
-        out = np.maximum(out, r * (GLOW + FLARE * flare) * colours[0])
+        out = np.maximum(out, r * (GLOW + FLARE * flare) * colors[0])
         step = (self.mark_i % MARK_STEPS + 0.5) / MARK_STEPS
         place = 1 - (1 - MARK_END) * step
         mark = np.abs(idx - place) < MARK_WIDTH / 2

@@ -49,8 +49,8 @@ class PictureGradients(TypedDict):
     metadata: GradientFacts
 
 
-# Colours are counted on at most this many pixels: all those of a large picture
-# take seconds. A picture over the limit can get other colours than from all its
+# Colors are counted on at most this many pixels: all those of a large picture
+# take seconds. A picture over the limit can get other colors than from all its
 # pixels, as good on average. Usual album covers are under it.
 SAMPLED_PIXELS = 1024 * 1024
 
@@ -834,7 +834,7 @@ def extract_gradient_metadata(
 
 def _small_copy(pil_image: Image.Image) -> Image.Image:
     """The picture itself, or its nearest pixels at SAMPLED_PIXELS in all.
-    Blending pixels would make colours that the picture doesn't have."""
+    Blending pixels would make colors that the picture doesn't have."""
     width, height = pil_image.size
     if width * height <= SAMPLED_PIXELS:
         return pil_image
@@ -845,11 +845,11 @@ def _small_copy(pil_image: Image.Image) -> Image.Image:
 
 def _visible_pixels(picture: Image.Image) -> Image.Image:
     """The picture itself, or a row of the pixels that can be seen in it when some
-    can't: a transparent pixel has a colour too, that of its palette index, say.
+    can't: a transparent pixel has a color too, that of its palette index, say.
 
     A pixel counts, and then in full, if it is at least half as opaque as the most
     opaque ones: the 95th percentile, so that a few sparks in thin smoke don't decide.
-    Its frequency times its opacity would not do: with a background, each other colour
+    Its frequency times its opacity would not do: with a background, each other color
     gets the same room in the gradient, however rare it is."""
     if not picture.has_transparency_data:
         return picture

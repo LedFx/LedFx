@@ -505,8 +505,8 @@ SCENARIOS: dict[str, list[Step]] = {
             },
         ),
     ],
-    # A colour with a negative channel is refused (v1 used to apply garbage).
-    "apply_global_colour": [
+    # A color with a negative channel is refused (v1 used to apply garbage).
+    "apply_global_color": [
         ("POST", f"{BIRD}/effects", {"type": "rainbow"}),
         (
             "PUT",
@@ -657,7 +657,7 @@ SCENARIOS: dict[str, list[Step]] = {
         ("PUT", f"{V}/matrix/effects", {"config": {"color": "red"}, "fallback": True}),
         # A stale stored config on POST without config.
         ("POST", f"{BIRD}/effects", {"type": "rainbow"}),
-        # A colour change with a fallback restarts the effect as a fallback.
+        # A color change with a fallback restarts the effect as a fallback.
         ("POST", f"{BIRD}/effects", SINGLE),
         ("PUT", f"{BIRD}/effects", {"config": {"color": "#00ff00"}, "fallback": 30}),
         ("GET", f"{BIRD}/effects", None),
@@ -672,7 +672,7 @@ SCENARIOS: dict[str, list[Step]] = {
             f"{BIRD}/effects",
             {"type": "single_color", "config": {"color": "red"}, "fallback": 30},
         ),
-        ("PUT", f"{BIRD}/effects", {"config": {"color": "nocolour"}}),
+        ("PUT", f"{BIRD}/effects", {"config": {"color": "nocolor"}}),
         ("GET", f"{BIRD}/effects", None),
         ("POST", f"{BIRD}/effects", SINGLE),
         # The bulk effect: counts for a bad config, unknown and refusing ids.
@@ -780,7 +780,7 @@ SCENARIOS: dict[str, list[Step]] = {
         ("POST", f"{BIRD}/effects", {"type": "rainbow", "config": {"speed": "x"}}),
         ("GET", f"{BIRD}/effects", None),
     ],
-    # Colour lists and oneshot brightness, which the manager no longer repairs,
+    # Color lists and oneshot brightness, which the manager no longer repairs,
     # and deleting a type the virtual never ran.
     "colors_and_history": [
         ("POST", f"{BIRD}/effects", SINGLE),
@@ -829,7 +829,7 @@ SCENARIOS: dict[str, list[Step]] = {
         ("GET", V, None),
     ],
     # Starting an effect on a paused virtual: what /api/config stores as active.
-    # Then a colour change and RANDOMIZE on a paused virtual's running effect.
+    # Then a color change and RANDOMIZE on a paused virtual's running effect.
     "start_effect_active": [
         ("PUT", BIRD, {"active": False}),
         ("GET", "/api/config", None),
@@ -846,7 +846,7 @@ SCENARIOS: dict[str, list[Step]] = {
         ("GET", BIRD, None),
         ("GET", "/api/config", None),
     ],
-    # v1 /api/colors: colours (and gradients) as strings and [r, g, b] lists.
+    # v1 /api/colors: colors (and gradients) as strings and [r, g, b] lists.
     "user_colors": [
         ("POST", "/api/colors", {"hexed": "#102030"}),
         ("POST", "/api/colors", {"named": "teal"}),

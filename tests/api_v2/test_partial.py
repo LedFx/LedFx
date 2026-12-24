@@ -19,22 +19,20 @@ from ledfx.configuration.fields import EnumSource, FromSource, register_enum_sou
 from tests.api_v2.conftest import ServeRoutes
 
 
-def _check_colour(value: object) -> object:
+def _check_color(value: object) -> object:
     if value == "mauve":
-        raise ValueError("not a live colour")
+        raise ValueError("not a live color")
     return value
 
 
-register_enum_source(
-    "v2_patch_colours", EnumSource(options=list, validate=_check_colour)
-)
+register_enum_source("v2_patch_colors", EnumSource(options=list, validate=_check_color))
 
 
 class Inner(BaseModel):
     model_config = ConfigDict(extra="forbid")
     pixel_count: int = Field(ge=1)
     name: str = "strip"
-    colour: Annotated[str, FromSource("v2_patch_colours")] = "red"
+    color: Annotated[str, FromSource("v2_patch_colors")] = "red"
 
 
 class Outer(BaseModel):
@@ -115,18 +113,18 @@ def test_apply_validates_strictly() -> None:
 
 
 def test_sourced_fields_are_checked_only_when_changed() -> None:
-    # Stored before the colour went away: loading doesn't run the source check.
-    stored = Outer.model_validate({"config": {"pixel_count": 3, "colour": "mauve"}})
-    assert _patch({"config": {"pixel_count": 4}}).apply(stored).config.colour == "mauve"
+    # Stored before the color went away: loading doesn't run the source check.
+    stored = Outer.model_validate({"config": {"pixel_count": 3, "color": "mauve"}})
+    assert _patch({"config": {"pixel_count": 4}}).apply(stored).config.color == "mauve"
     with pytest.raises(PatchValidationError) as info:
-        _patch({"config": {"colour": "mauve"}}).apply(_current())
+        _patch({"config": {"color": "mauve"}}).apply(_current())
     assert info.value.errors is not None
-    assert info.value.errors[0].loc == ["body", "config", "colour"]
+    assert info.value.errors[0].loc == ["body", "config", "color"]
 
 
 def test_an_invalid_unchanged_stored_field_is_a_conflict() -> None:
     stored = Outer.model_construct(
-        config=Inner.model_construct(pixel_count=0, name="s", colour="red"),
+        config=Inner.model_construct(pixel_count=0, name="s", color="red"),
         segments=[],
         note=None,
     )
@@ -202,7 +200,7 @@ async def test_a_patch_route_gets_a_patch(serve_routes: ServeRoutes) -> None:
     assert (await response.json())["config"] == {
         "pixel_count": 10,
         "name": "b",
-        "colour": "red",
+        "color": "red",
     }
     response = await client.patch("/things/x", json={"bogus": 1})
     assert response.status == 422
@@ -226,7 +224,7 @@ async def test_a_stored_field_conflict_is_a_409_problem(
     @router.patch("/broken")
     async def patch_broken(body: Partial[Outer]) -> Outer:
         stored = Outer.model_construct(
-            config=Inner.model_construct(pixel_count=0, name="s", colour="red"),
+            config=Inner.model_construct(pixel_count=0, name="s", color="red"),
             segments=[],
             note=None,
         )
@@ -306,7 +304,7 @@ def test_partial_schema_item_only_def_keeps_its_name() -> None:
 class Paint(BaseModel):
     model_config = ConfigDict(extra="forbid")
     type: Literal["paint"]
-    colour: Annotated[str, FromSource("v2_patch_colours")]
+    color: Annotated[str, FromSource("v2_patch_colors")]
 
 
 class Nothing(BaseModel):
@@ -331,7 +329,7 @@ def _choose(body: object, stored: Paint | Nothing) -> Chooser:
 
 
 def test_one_of_a_union_replaces_the_other_whole() -> None:
-    red = Paint(type="paint", colour="red")
+    red = Paint(type="paint", color="red")
 
     chosen = _choose({"action": {"type": "nothing"}}, red)
 
@@ -341,20 +339,20 @@ def test_one_of_a_union_replaces_the_other_whole() -> None:
 
 def test_one_of_a_union_is_sent_whole() -> None:
     with pytest.raises(PatchValidationError) as info:
-        _choose({"action": {"type": "paint"}}, Paint(type="paint", colour="red"))
+        _choose({"action": {"type": "paint"}}, Paint(type="paint", color="red"))
     assert info.value.errors is not None
     assert [e.loc for e in info.value.errors] == [
-        ["body", "chooser", "action", "paint", "colour"]
+        ["body", "chooser", "action", "paint", "color"]
     ]
 
 
 def test_a_sourced_field_in_a_union_is_checked_only_when_sent() -> None:
-    gone = Paint.model_validate({"type": "paint", "colour": "mauve"})
+    gone = Paint.model_validate({"type": "paint", "color": "mauve"})
     assert _choose({"enabled": False}, gone).action == gone
     with pytest.raises(PatchValidationError) as info:
-        _choose({"action": {"type": "paint", "colour": "mauve"}}, gone)
+        _choose({"action": {"type": "paint", "color": "mauve"}}, gone)
     assert info.value.errors is not None
-    assert info.value.errors[0].msg.endswith("not a live colour")
+    assert info.value.errors[0].msg.endswith("not a live color")
 
 
 def test_partial_schema_keeps_required_in_a_union() -> None:
@@ -362,4 +360,4 @@ def test_partial_schema_keeps_required_in_a_union() -> None:
     defs = schema["$defs"]
     assert isinstance(defs, dict)
     assert "required" not in defs["Chooser"]
-    assert defs["Paint"]["required"] == ["type", "colour"]
+    assert defs["Paint"]["required"] == ["type", "color"]

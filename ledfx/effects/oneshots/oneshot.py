@@ -117,7 +117,7 @@ class FlashTimes:
 
 
 class Flash(Oneshot):
-    """A colour over all pixels of one light."""
+    """A color over all pixels of one light."""
 
     def __init__(self, color, ramp, hold, fade, brightness):
         """

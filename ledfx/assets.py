@@ -962,7 +962,7 @@ class ListedAsset(NamedTuple):
     is_animated: bool
 
 
-class AssetWithColours(TypedDict):
+class AssetWithColors(TypedDict):
     """A ListedAsset and its gradients, as v1 lists it."""
 
     path: str
@@ -990,7 +990,7 @@ def _modified(stat_info: os.stat_result) -> str:
 
 
 def _file_version(path: str) -> str:
-    """Changes when an upload replaces the picture. Its colours are kept with it:
+    """Changes when an upload replaces the picture. Its colors are kept with it:
     they are worked out once for each version of a file. Raises OSError.
 
     The time alone is not enough: two files written within one tick of the clock,
@@ -1021,9 +1021,9 @@ def _picture_files(root_dir: str) -> Iterator[tuple[str, str]]:
 @_with_metadata_cache
 def _list_assets_from_directory(
     root_dir: str, log_prefix: str = "assets", cache_dir: str | None = None
-) -> list[AssetWithColours]:
+) -> list[AssetWithColors]:
     """
-    List all pictures in a folder, as v1 does: with their colours. Those of a
+    List all pictures in a folder, as v1 does: with their colors. Those of a
     new picture are worked out first.
 
     Args:
@@ -1035,7 +1035,7 @@ def _list_assets_from_directory(
     Returns:
         List of dicts, sorted by path: the fields of ListedAsset, and gradients
     """
-    assets: list[AssetWithColours] = []
+    assets: list[AssetWithColors] = []
     cache_location = cache_dir if cache_dir is not None else root_dir
     metadata_cache = _load_asset_metadata_cache(cache_location)
     cache_updated = False
@@ -1047,9 +1047,9 @@ def _list_assets_from_directory(
                 with asset_files_lock:
                     asset = _describe_asset(abs_path, rel_path)
                     version = _file_version(abs_path)
-                    colours_are_known = cached_entry.get("version") == version
+                    colors_are_known = cached_entry.get("version") == version
                     picture = None
-                    if not colours_are_known:
+                    if not colors_are_known:
                         try:
                             picture = _read_file(abs_path)
                         except OSError:
@@ -1145,7 +1145,7 @@ def describe_assets(config_dir: str, source: AssetSource) -> list[ListedAsset]:
 
 
 def asset_gradients(config_dir: str, src: str) -> PictureGradients:
-    """The colours of a picture that find_asset() finds: those that v1's list
+    """The colors of a picture that find_asset() finds: those that v1's list
     keeps, or worked out now, and then kept for both."""
     absolute_path = find_asset(config_dir, src)
     path = listed_src(src)
@@ -1175,7 +1175,7 @@ def asset_gradients(config_dir: str, src: str) -> PictureGradients:
 @contextlib.contextmanager
 def _metadata_cache_unless_busy() -> Generator[bool, None, None]:
     """Hold _metadata_cache_lock, or give False after a second: v1's list holds
-    it for as long as it works out the colours of new pictures."""
+    it for as long as it works out the colors of new pictures."""
     held = _metadata_cache_lock.acquire(timeout=1)
     try:
         yield held
@@ -1184,12 +1184,12 @@ def _metadata_cache_unless_busy() -> Generator[bool, None, None]:
             _metadata_cache_lock.release()
 
 
-def list_assets(config_dir: str) -> list[AssetWithColours]:
+def list_assets(config_dir: str) -> list[AssetWithColors]:
     """The user's pictures, as v1 lists them."""
     return _list_assets_from_directory(get_assets_directory(config_dir), "assets")
 
 
-def list_builtin_assets(config_dir: str) -> list[AssetWithColours]:
+def list_builtin_assets(config_dir: str) -> list[AssetWithColors]:
     """LedFx's own pictures, as v1 lists them."""
     folder = _asset_folder(config_dir, "builtin")
     return _list_assets_from_directory(

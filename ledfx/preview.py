@@ -69,7 +69,7 @@ _Stream = PreviewStream | _EventStream
 
 
 class PreviewFrame(NamedTuple):
-    """The colours as the light gets them, row by row, a byte each for red,
+    """The colors as the light gets them, row by row, a byte each for red,
     green and blue."""
 
     rows: int
@@ -425,13 +425,13 @@ class PreviewSampler:
         if config.ui_brightness_boost != 0:
             pixels = pixels_boost(pixels, config.ui_brightness_boost, 100)
 
-        colours = pixels.astype(np.uint8, copy=False)
-        rgb = colours.tobytes()
+        colors = pixels.astype(np.uint8, copy=False)
+        rgb = colors.tobytes()
         encoded: str | list[list[int]]
         if config.transmission_mode == Transmission.BASE64_COMPRESSED:
             encoded = pybase64.b64encode(rgb).decode("ASCII")
         else:
-            encoded = colours.T.tolist()
+            encoded = colors.T.tolist()
 
         is_device = kind is PreviewKind.DEVICE
         return VisualisationUpdateEvent(is_device, source_id, encoded, shape, rgb)
@@ -444,7 +444,7 @@ class _WholeFrame:
         """Pixels after the last full row are left out."""
         self._rows = max(1, min(rows, len(pixels)))
         self._columns = len(pixels) // self._rows
-        self._colours = (
+        self._colors = (
             pixels[: self._rows * self._columns]
             .astype(np.uint8, copy=False)
             .reshape(self._rows, self._columns, 3)
@@ -453,14 +453,14 @@ class _WholeFrame:
     @cached_property
     def _image(self) -> Image.Image:
         """One for every size: it takes a while for a big light."""
-        return Image.fromarray(self._colours)
+        return Image.fromarray(self._colors)
 
     def to_fit(self, max_pixels: int | None) -> PreviewFrame:
         """The frame with at most max_pixels pixels, in its own proportions.
         Never enlarged."""
         rows, columns = _shape_to_fit(self._rows, self._columns, max_pixels)
         if (rows, columns) == (self._rows, self._columns):
-            return PreviewFrame(rows, columns, self._colours.tobytes())
+            return PreviewFrame(rows, columns, self._colors.tobytes())
         # A gap of 1.0 averages whole blocks first: up to three times as fast.
         smaller = self._image.resize(
             (columns, rows), Image.Resampling.BILINEAR, reducing_gap=1.0

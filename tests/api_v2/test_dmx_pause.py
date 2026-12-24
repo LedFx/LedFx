@@ -124,7 +124,7 @@ async def test_pausing_a_venue_clears_the_pad_that_is_on(v2_client: Client) -> N
     assert (await shown(v2_client, BIRD))["color_override"] is None
 
 
-async def test_a_virtual_that_joins_as_the_venue_is_paused_gets_no_colour(
+async def test_a_virtual_that_joins_as_the_venue_is_paused_gets_no_color(
     v2_client: Client,
 ) -> None:
     await v2_client.put(f"{STAGE}/active-pad", json={"pad_index": 1})

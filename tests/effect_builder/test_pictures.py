@@ -195,7 +195,7 @@ def test_a_picture_as_it_is_read() -> None:
         picture.sizes[0].frames[0] = 0
 
 
-def test_the_colour_of_what_is_see_through_leaves_no_fringe() -> None:
+def test_the_color_of_what_is_see_through_leaves_no_fringe() -> None:
     green_unseen = (0, 255, 0, 0)
     picture = decode_picture(_file(_of([[RED, green_unseen]] * 2)))
     [[[half]]] = picture.sizes[1].frames.tolist()

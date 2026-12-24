@@ -105,7 +105,7 @@ async def test_the_port_opens_with_a_write_timeout() -> None:
     await device.async_shutdown()
 
 
-async def test_a_new_colour_order_applies_without_reopening_the_port() -> None:
+async def test_a_new_color_order_applies_without_reopening_the_port() -> None:
     # Reopening a serial port resets an Arduino board.
     device = adalight()
     ports = LoopbackPorts()

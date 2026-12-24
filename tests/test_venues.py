@@ -245,7 +245,7 @@ def test_a_virtual_added_while_a_pad_is_on_gets_its_color(
     late.set_color_override.assert_called_once_with("#ff0000")
 
     # A changed pad counts from the next press: until then a virtual gets the
-    # colour that the others have.
+    # color that the others have.
     blue = VenueColorPads(rows=1, cols=1, pads=[VenuePad(color="#0000ff")])
     mgr.update(venue_id, color_pads=blue)
     mgr.add_virtual(venue_id, VirtualId("later"))
@@ -388,7 +388,7 @@ def test_invalid_override_falls_back_to_white_for_gradient_effects() -> None:
     from ledfx.effects.gradient import GradientEffect
 
     virtual = object.__new__(Virtual)
-    virtual._color_override = "not-a-colour"
+    virtual._color_override = "not-a-color"
     virtual._active_effect = MagicMock(spec=GradientEffect)
     with patch.object(Virtual, "log_name", "v"):
         virtual._apply_color_override_to_effect()
@@ -398,7 +398,7 @@ def test_invalid_override_falls_back_to_white_for_gradient_effects() -> None:
 @pytest.mark.parametrize(
     "pad",
     [
-        {"color": "not a colour"},
+        {"color": "not a color"},
         {"gradient": "linear-gradient(90deg,)"},
     ],
 )
@@ -525,7 +525,7 @@ def test_a_move_takes_a_virtual_out_of_its_venue(
     ledfx.config_store.request_save.assert_called_once_with()
 
 
-def test_a_moved_virtual_gets_the_colour_of_its_new_venue(
+def test_a_moved_virtual_gets_the_color_of_its_new_venue(
     mgr: VenueManager, ledfx: MagicMock
 ) -> None:
     lights = _stage_and_bar(mgr, ledfx)
@@ -535,7 +535,7 @@ def test_a_moved_virtual_gets_the_colour_of_its_new_venue(
     lights["far"].clear_color_override.assert_not_called()
     assert mgr.active_pad("bar") == 0
 
-    # Straight from one colour to the other, with no frame in between.
+    # Straight from one color to the other, with no frame in between.
     mgr.activate_override("stage", 1)
     lights["far"].set_color_override.reset_mock()
     mgr.update("stage", virtual_ids=[VirtualId("far")], move=True)
@@ -633,7 +633,7 @@ def test_the_active_pad_is_the_one_pressed_last(mgr: VenueManager) -> None:
     mgr.activate_override(stage_id, 0)
     mgr.activate_override(stage_id, 1)
     assert mgr.active_pad(stage_id) == 1
-    # The lights keep the colour, so the pad is still on.
+    # The lights keep the color, so the pad is still on.
     mgr.update(stage_id, color_pads=rainbow_pads(1, 1))
     assert mgr.active_pad(stage_id) == 1
     mgr.clear_override(stage_id)

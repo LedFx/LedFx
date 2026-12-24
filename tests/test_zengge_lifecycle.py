@@ -40,7 +40,7 @@ class FakeBulb:
         # Each thread that connected a bulb.
         self.connected_on = connected_on
         self.calls: list[str] = []
-        self.colours: list[tuple[int, int, int]] = []
+        self.colors: list[tuple[int, int, int]] = []
         # Raised by setRgb, if set: the connection failed.
         self.send_error: OSError | None = None
         # Raised by turnOn, if set.
@@ -67,7 +67,7 @@ class FakeBulb:
             raise self.send_error
         if not self.connected:
             self.connect()
-        self.colours.append((red, green, blue))
+        self.colors.append((red, green, blue))
 
     def close(self) -> None:
         self.calls.append("close")
@@ -118,7 +118,7 @@ async def test_zengge_connects_when_activated_off_the_loop() -> None:
     assert [bulb.address for bulb in bulbs.bulbs] == ["127.0.0.1"]
     assert bulbs.connected_on != [threading.current_thread()]
     assert bulbs.bulbs[0].calls == ["on"]
-    assert bulbs.bulbs[0].colours == [(10, 20, 30)]
+    assert bulbs.bulbs[0].colors == [(10, 20, 30)]
     assert device.online
     await device.async_shutdown()
 
@@ -132,7 +132,7 @@ async def test_zengge_sends_a_frame_without_connecting() -> None:
         device.activate()
         await settle(device)
         flush_and_wait(device, np.array([[10.0, 20.0, 30.0]]))
-        assert bulbs.bulbs[0].colours == [(10, 20, 30)]
+        assert bulbs.bulbs[0].colors == [(10, 20, 30)]
         assert threading.current_thread() not in bulbs.connected_on
         await device.async_shutdown()
 
@@ -175,7 +175,7 @@ class LoopbackBulb:
                 writer.write(with_checksum(bytes([0x0F, 0x71, message[1]])))
 
 
-async def test_a_bulb_is_not_asked_to_store_the_colour_of_a_frame() -> None:
+async def test_a_bulb_is_not_asked_to_store_the_color_of_a_frame() -> None:
     bulb = LoopbackBulb()
     server = await asyncio.start_server(bulb.serve, "127.0.0.1", 0)
     port = server.sockets[0].getsockname()[1]
@@ -185,10 +185,10 @@ async def test_a_bulb_is_not_asked_to_store_the_colour_of_a_frame() -> None:
         device.activate()
         await settle(device)
         flush_and_wait(device, np.array([[10.0, 20.0, 30.0]]))
-        # 0x41 shows a colour, 0x31 also stores it. Then red, green, blue, two
-        # whites, 0xF0 for the colours alone, and the end.
-        show_colour = with_checksum(bytes([0x41, 10, 20, 30, 0, 0, 0xF0, 0x0F]))
-        await wait_until(lambda: show_colour in bulb.messages)
+        # 0x41 shows a color, 0x31 also stores it. Then red, green, blue, two
+        # whites, 0xF0 for the colors alone, and the end.
+        show_color = with_checksum(bytes([0x41, 10, 20, 30, 0, 0, 0xF0, 0x0F]))
+        await wait_until(lambda: show_color in bulb.messages)
         await device.async_shutdown()
     server.close()
     assert not [message for message in bulb.messages if message[0] == 0x31]
@@ -237,7 +237,7 @@ async def test_zengge_turns_the_bulb_off_when_it_stops() -> None:
         await settle(device)
         flush_and_wait(device, np.array([[10.0, 20.0, 30.0]]))
     assert bulbs.bulbs[0].calls == ["on", "off", "close"]
-    assert bulbs.bulbs[0].colours == []
+    assert bulbs.bulbs[0].colors == []
 
 
 async def test_zengge_a_new_address_turns_the_old_bulb_off_then_connects() -> None:

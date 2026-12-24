@@ -1,4 +1,4 @@
-"""v1 goldens for saved colours and gradients, and for the settings of effects
+"""v1 goldens for saved colors and gradients, and for the settings of effects
 that hold one.
 
 Recorded before the collections became a manager; every later change must
@@ -72,7 +72,7 @@ SCENARIOS: dict[str, list[Step]] = {
         ("POST", COLORS, {"mine": DAWN}),
         # Names are told apart by capitals, and kept as they are.
         ("POST", COLORS, {"MINE": "#000001", " mine ": "#000002", "": "#000003"}),
-        # A built-in gradient's name is a gradient; a CSS colour is a colour.
+        # A built-in gradient's name is a gradient; a CSS color is a color.
         ("POST", COLORS, {"party": "Dancefloor"}),
         ("POST", COLORS, {"tomato": "rgb(255, 99, 71)"}),
         # Only names of its own kind are taken.
@@ -95,7 +95,7 @@ SCENARIOS: dict[str, list[Step]] = {
         ("DELETE", COLORS, ["other", "ghost"]),
         # A name that both have goes from both.
         ("DELETE", COLORS, ["both"]),
-        # A built-in colour's name is free for a gradient, which can go.
+        # A built-in color's name is free for a gradient, which can go.
         ("POST", COLORS, {"red": DAWN}),
         ("DELETE", COLORS, ["red"]),
         ("DELETE", COLORS, []),
@@ -110,10 +110,10 @@ SCENARIOS: dict[str, list[Step]] = {
         ("DELETE", f"{COLORS}/Dawn", None),
         ("DELETE", f"{COLORS}/red", None),
         ("DELETE", f"{COLORS}/Rainbow", None),
-        # The colour goes first, then the gradient.
+        # The color goes first, then the gradient.
         ("DELETE", f"{COLORS}/both", None),
         ("DELETE", f"{COLORS}/both", None),
-        # Here the built-in colour hides the user's gradient, which stays.
+        # Here the built-in color hides the user's gradient, which stays.
         ("POST", COLORS, {"red": DAWN}),
         ("DELETE", f"{COLORS}/red", None),
         ("GET", COLORS, None),

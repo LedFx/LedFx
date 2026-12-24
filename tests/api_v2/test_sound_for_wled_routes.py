@@ -335,7 +335,7 @@ async def test_an_effect_is_chosen_for_one_segment(
     # Nothing else goes along, and this change isn't passed on to other WLEDs.
     [write] = shelf.state_writes
     assert write == {"seg": {"id": 2, "fx": 4, "fxdef": True}, "udpn": {"nn": True}}
-    # Its colours, the other segment, the brightness and on or off stay.
+    # Its colors, the other segment, the brightness and on or off stay.
     before["seg"][1].update({"fx": 4, "sx": 128, "ix": 128})
     before["ps"] = -1  # it no longer shows its preset as it is saved
     assert shelf.state == before

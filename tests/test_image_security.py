@@ -622,7 +622,7 @@ class TestPathTraversalNaughtyStrings:
 
 
 def _animated_gif(n_frames, size=(1, 1)):
-    # Alternate colours so Pillow does not merge identical frames.
+    # Alternate colors so Pillow does not merge identical frames.
     frames = [
         Image.new("RGB", size, color=(255 * (i % 2), 0, 0)) for i in range(n_frames)
     ]

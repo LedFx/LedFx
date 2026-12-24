@@ -50,7 +50,7 @@ class BehindHub:
     name: str
     # None for a device of an OpenRGB server, which doesn't say.
     light_count: int | None
-    # The colours that LedFx sends: one for each pixel of the device.
+    # The colors that LedFx sends: one for each pixel of the device.
     led_count: int
     # The device that LedFx has for it.
     device_id: str | None

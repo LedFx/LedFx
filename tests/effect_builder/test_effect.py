@@ -216,7 +216,7 @@ def test_it_is_no_type_that_people_can_choose(core: MagicMock) -> None:
     assert BuiltEffect not in Effect.registry().values()
 
 
-def test_colours_from_the_palette(
+def test_colors_from_the_palette(
     core: MagicMock, strip: Virtual, clock: _Clock
 ) -> None:
     red = core.palette.colors.create("My red", "#ff0000").id
@@ -224,7 +224,7 @@ def test_colours_from_the_palette(
     np.testing.assert_array_equal(_frame(strip, clock)[0], [255, 0, 0])
 
 
-def test_white_stands_in_for_a_colour_that_is_gone(
+def test_white_stands_in_for_a_color_that_is_gone(
     core: MagicMock, strip: Virtual, clock: _Clock
 ) -> None:
     effect = _run(
@@ -779,7 +779,7 @@ def test_a_slow_first_frame_does_not_count_in_a_trial(
     slow_shapes: list[float],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """It makes the tables of colours."""
+    """It makes the tables of colors."""
     effect = _run(core, strip, _light(core, 1))
     slow = DRAWERS["shape"].draw
 

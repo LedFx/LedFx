@@ -196,7 +196,7 @@ class DraftEffect(BuiltEffect):
 
     @override
     def _put(self, frame: Floats, quarter_turns: int) -> None:
-        """Previews get its own colours, before a light turns or dims them."""
+        """Previews get its own colors, before a light turns or dims them."""
         super()._put(frame, quarter_turns)
         sampler = self._ledfx.preview_sampler
         if sampler.wants_draft(self._draft_id):
@@ -551,7 +551,7 @@ class Drafts:
         return change
 
     def redraw_users_of(self, palette_id: str) -> None:
-        """A colour or gradient changed: the drafts with it draw its new value."""
+        """A color or gradient changed: the drafts with it draw its new value."""
         assert_loop_thread(self._ledfx.loop)
         for draft in self._drafts.values():
             if palette_id in palette_ids(draft.description):
@@ -563,7 +563,7 @@ class Drafts:
                     self._changed(draft)
 
     def replace_in_definitions(self, palette_id: str, value: str) -> None:
-        """A colour or gradient is about to be deleted: the drafts with it keep its
+        """A color or gradient is about to be deleted: the drafts with it keep its
         value, also in a node that isn't drawn. A definition with an id that is gone
         would be refused."""
         assert_loop_thread(self._ledfx.loop)
@@ -581,7 +581,7 @@ class Drafts:
 
     @contextmanager
     def _checking(self, description: Description) -> Generator[_Sent, None, None]:
-        """While this runs, a colour that is deleted is replaced in description too."""
+        """While this runs, a color that is deleted is replaced in description too."""
         sent = _Sent(description)
         self._being_checked.append(sent)
         try:
@@ -592,7 +592,7 @@ class Drafts:
     def _with_present_colors(
         self, version: Version, description: Description
     ) -> Version:
-        """version, or a new one of description if a colour of the palette in it has
+        """version, or a new one of description if a color of the palette in it has
         changed, or was deleted, while it was checked."""
         present = version_of(description, self._ledfx.palette)
         return version if version.has_colors_of(present) else present

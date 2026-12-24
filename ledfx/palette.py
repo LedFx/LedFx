@@ -1,4 +1,4 @@
-"""The palette: the built-in colours and gradients and the user's own, and the
+"""The palette: the built-in colors and gradients and the user's own, and the
 one place that changes the user's.
 
 An entry has an id, a name and a value. A setting of an effect may hold the id
@@ -79,7 +79,7 @@ Saved = TypeVar("Saved", SavedColor, SavedGradient)
 
 @dataclass(frozen=True)
 class PaletteEntry:
-    """A colour or a gradient."""
+    """A color or a gradient."""
 
     id: str
     name: str
@@ -94,7 +94,7 @@ def _built_in(values: Mapping[str, str], ids: Mapping[str, str]) -> list[Palette
 
 
 class PaletteEntries(ABC, Generic[Saved]):
-    """The colours, or the gradients. The built-in ones are read-only.
+    """The colors, or the gradients. The built-in ones are read-only.
 
     Every change is saved, reaches the lights that use the entry, and is
     announced. The methods that take a name are for API v1. For it a name of a
@@ -328,7 +328,7 @@ class PaletteEntries(ABC, Generic[Saved]):
 
 
 class Colors(PaletteEntries[SavedColor]):
-    """The colours, as hex."""
+    """The colors, as hex."""
 
     kind = "color"
     id_kind = IdKind.COLOR
@@ -374,7 +374,7 @@ class Gradients(PaletteEntries[SavedGradient]):
 
 
 class Palette:
-    """Owns the user's own colours and gradients (config.user_colors and
+    """Owns the user's own colors and gradients (config.user_colors and
     config.user_gradients)."""
 
     def __init__(self, ledfx: "LedFxCore") -> None:
@@ -383,12 +383,12 @@ class Palette:
         self.gradients = Gradients(ledfx)
 
     def colors_to_cycle_through(self) -> list[str]:
-        """The values of the user's own colours, or of the built-in ones when
+        """The values of the user's own colors, or of the built-in ones when
         there are none."""
         return list((self.colors.own or self.colors.built_in).values())
 
     def value_of(self, entry_id: str) -> str | None:
-        """The value of a colour or a gradient, or None for an unknown id."""
+        """The value of a color or a gradient, or None for an unknown id."""
         entry = self.colors.get(entry_id) or self.gradients.get(entry_id)
         return None if entry is None else entry.value
 

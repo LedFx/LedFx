@@ -161,7 +161,7 @@ def test_a_light_runs_it_and_keeps_it_over_a_restart(
     assert _color(reload_virtual(core, STRIP)) == [0, 0, 255]
 
 
-def test_a_new_colour_does_not_start_it_again(core: MagicMock, strip: Virtual) -> None:
+def test_a_new_color_does_not_start_it_again(core: MagicMock, strip: Virtual) -> None:
     effect_id = _save(core, "Mine", "color")
     core.virtuals.set_effect(STRIP, effect_id, cfg({}))
     effect = _effect(strip)
@@ -201,7 +201,7 @@ def test_a_stored_dial_that_no_longer_fits_takes_its_default(
     assert _color(strip) == [255, 0, 0]
 
 
-def test_a_palette_colour_in_it_is_in_use_and_redraws(
+def test_a_palette_color_in_it_is_in_use_and_redraws(
     core: MagicMock, strip: Virtual
 ) -> None:
     colors = core.palette.colors
@@ -227,7 +227,7 @@ def test_a_palette_colour_in_it_is_in_use_and_redraws(
         ),
     ],
 )
-async def test_a_node_that_is_not_drawn_keeps_a_deleted_colour(
+async def test_a_node_that_is_not_drawn_keeps_a_deleted_color(
     core: MagicMock, palette: str, node_type: str, setting: str, value: str
 ) -> None:
     """Else the definition would be refused when it is sent back."""
@@ -248,7 +248,7 @@ async def test_a_node_that_is_not_drawn_keeps_a_deleted_colour(
     core.drafts.end(draft.id)
 
 
-async def test_a_text_that_reads_like_the_id_of_a_colour_is_only_a_text(
+async def test_a_text_that_reads_like_the_id_of_a_color_is_only_a_text(
     core: MagicMock,
 ) -> None:
     color = core.palette.colors.create("Mine", "#ff0000")

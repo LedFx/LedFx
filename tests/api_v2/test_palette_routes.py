@@ -288,7 +288,7 @@ async def test_safe_mode_refuses_changes_but_serves_reads(
         "linear-gradient(90deg, #ff0000 nan%, #0000ff 100%)",
         "linear-gradient(90deg, #ff0000 0%, #0000ff inf%)",
     ],
-    ids=["no colour", "nan", "infinity"],
+    ids=["no color", "nan", "infinity"],
 )
 async def test_a_gradient_that_cannot_be_drawn_is_refused(
     v2_client: Client, value: str

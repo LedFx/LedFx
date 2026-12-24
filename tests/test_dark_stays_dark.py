@@ -406,7 +406,7 @@ async def test_a_changed_setting_leaves_the_others_in_the_dark(
     _, other, controller = await two_dark_lights(ledfx, lamps)
     ledfx.virtuals.set_effect(STRIP, "single_color", cfg({}))
     await settle()
-    # Not a colour: that starts the effect anew.
+    # Not a color: that starts the effect anew.
     ledfx.virtuals.patch_effect(STRIP, cfg({"brightness": 0.5}))
     await settle()
     assert controller.shown.state == "silence_active"
@@ -573,7 +573,7 @@ async def test_a_pause_without_the_setting_sends_nothing(
     assert await lamp.is_quiet()
 
 
-async def test_a_colour_given_in_the_pause_stays_too(
+async def test_a_color_given_in_the_pause_stays_too(
     ledfx: MagicMock, lamps: Callable[..., Lamp]
 ) -> None:
     ledfx.config.flush_on_deactivate = True

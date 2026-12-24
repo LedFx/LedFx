@@ -21,7 +21,7 @@ from ledfx.configuration.fields import EnumSource, FromSource, register_enum_sou
 from tests.api_v2.conftest import ServeRoutes
 
 
-class Colour(Enum):
+class Color(Enum):
     RED = "red"
     BLUE = "blue"
 
@@ -51,20 +51,18 @@ class Dog(BaseModel):
 Pet = Annotated[Cat | Dog, Field(discriminator="kind")]
 
 
-def _check_colour(value: object) -> object:
+def _check_color(value: object) -> object:
     if value == "mauve":
-        raise ValueError("not a live colour")
+        raise ValueError("not a live color")
     return value
 
 
-register_enum_source(
-    "v2_test_colours", EnumSource(options=list, validate=_check_colour)
-)
+register_enum_source("v2_test_colors", EnumSource(options=list, validate=_check_color))
 
 
 class Paint(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    colour: Annotated[str, FromSource("v2_test_colours")]
+    color: Annotated[str, FromSource("v2_test_colors")]
 
 
 # --- binding rows ------------------------------------------------------------
@@ -96,24 +94,24 @@ async def test_query_params_defaults_lists_literals_and_enums(
         tag: list[str] | None = None,
         limit: Annotated[int, Field(ge=1, le=10)] = 5,
         order: Literal["asc", "desc"] = "asc",
-        colour: Colour = Colour.RED,
+        color: Color = Color.RED,
     ) -> dict[str, object]:
         return {
             "q": q,
             "tag": tag,
             "limit": limit,
             "order": order,
-            "colour": colour.value,
+            "color": color.value,
         }
 
     client = await serve_routes(router)
-    response = await client.get("/search?q=x&tag=a&tag=b&limit=3&colour=blue")
+    response = await client.get("/search?q=x&tag=a&tag=b&limit=3&color=blue")
     assert await response.json() == {
         "q": "x",
         "tag": ["a", "b"],
         "limit": 3,
         "order": "asc",
-        "colour": "blue",
+        "color": "blue",
     }
     response = await client.get("/search?q=x")
     assert (await response.json())["tag"] is None
@@ -187,10 +185,10 @@ async def test_body_validation_uses_the_runtime_context(
         return body
 
     client = await serve_routes(router)
-    assert (await client.post("/paint", json={"colour": "teal"})).status == 200
-    response = await client.post("/paint", json={"colour": "mauve"})
+    assert (await client.post("/paint", json={"color": "teal"})).status == 200
+    response = await client.post("/paint", json={"color": "mauve"})
     assert response.status == 422
-    assert (await response.json())["errors"][0]["loc"] == ["body", "colour"]
+    assert (await response.json())["errors"][0]["loc"] == ["body", "color"]
 
 
 async def test_a_body_with_a_default_can_be_left_out(

@@ -72,7 +72,7 @@ class PaletteLookup(Protocol):
         ...
 
     def colors_to_cycle_through(self) -> list[str]:
-        """The values of the user's own colours, or of the built-in ones when
+        """The values of the user's own colors, or of the built-in ones when
         there are none. Safe from any thread."""
         ...
 
@@ -179,5 +179,5 @@ class EffectHost(Protocol):
 
     @property
     def palette(self) -> PaletteLookup:
-        """The saved colours, for effects that cycle through them."""
+        """The saved colors, for effects that cycle through them."""
         ...

@@ -109,7 +109,7 @@ def test_one_end_of_a_setting_that_follows() -> None:
     assert _schema(saved_type, "loud")["default"] == 0.9
 
 
-def test_choices_switches_whole_numbers_and_colours() -> None:
+def test_choices_switches_whole_numbers_and_colors() -> None:
     names = ("color_by", "bands", "mirrored", "gradient")
     dials: list[Json] = [{"param": name} for name in names]
     saved_type = _type(_document("spectrum", {}, *dials))
@@ -236,7 +236,7 @@ def test_a_changed_dial_keeps_the_time_and_the_pace(
     assert effect._pace is pace
 
 
-def test_the_colours_of_the_palette(core: MagicMock, strip: Virtual) -> None:
+def test_the_colors_of_the_palette(core: MagicMock, strip: Virtual) -> None:
     """One is a dial, the other in the document itself."""
     red = core.palette.colors.create("Red one", "#ff0000").id
     dial_type = _type(_document("solid", {}, {"param": "color"}))

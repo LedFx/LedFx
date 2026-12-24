@@ -23,7 +23,7 @@ SEND_TIMEOUT_S = 0.5
 
 
 class ZenggeOutput:
-    """A connected bulb, turned on: each frame sets it to the colour of
+    """A connected bulb, turned on: each frame sets it to the color of
     the frame's first pixel. Closing it turns the bulb off."""
 
     def __init__(self, bulb: flux_led.WifiLedBulb, address: str) -> None:
@@ -32,12 +32,12 @@ class ZenggeOutput:
 
     def send(self, frame: NDArray[np.generic]) -> None:
         """Set the bulb to the frame's first pixel. Raises OutputLost if
-        the connection failed: the supervisor reconnects with backoff. A colour the library rejects
+        the connection failed: the supervisor reconnects with backoff. A color the library rejects
         drops that frame only."""
         first_pixel = frame[0].astype(np.dtype("B"))
         red, green, blue = first_pixel.tolist()
         try:
-            # persist: whether the bulb stores the colour, to show it again
+            # persist: whether the bulb stores the color, to show it again
             # after a power cut. Not for one of many frames a second.
             # retry: not tried again here, the supervisor reconnects.
             self.bulb.setRgb(red, green, blue, persist=False, retry=0)

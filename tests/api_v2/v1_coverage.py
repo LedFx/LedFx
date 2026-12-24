@@ -190,7 +190,7 @@ COVERAGE: Mapping[str, ReplacedBy | NotCarriedOver] = {
         "DELETE /pad-sets/{pad_set_id}/active-pad"
     ),
     "PUT /api/venues/{venue_id}/pause": by("PATCH /pad-sets/{pad_set_id}"),
-    # Colours and gradients
+    # Colors and gradients
     "GET /api/colors": by("GET /colors", "GET /gradients"),
     "POST /api/colors": by(
         "POST /colors",

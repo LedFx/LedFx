@@ -69,7 +69,7 @@ class _MadeOf(NamedTuple):
 @dataclass(frozen=True, eq=False)
 class DrawnPresets:
     """The presets of an effect type as they are drawn. PresetManager.drawn
-    answers the same object until a preset, the type or a saved colour or
+    answers the same object until a preset, the type or a saved color or
     gradient changes: what somebody works out with it holds that long."""
 
     effect_type: str
@@ -122,7 +122,7 @@ class PresetManager:
         )
 
     def using(self, uses_it: "UsesIt") -> dict[PresetKey, str]:
-        """The names of the user's presets that use something, such as a colour."""
+        """The names of the user's presets that use something, such as a color."""
         return {
             PresetKey(effect_type, preset_id): preset.name
             for effect_type, presets in self._user_presets.items()
@@ -211,7 +211,7 @@ class PresetManager:
         self, preset: ListedPreset, settings: Mapping[str, object] | PluginConfig
     ) -> bool:
         """Whether an effect of the preset's type with these settings, as drawn,
-        looks as the preset does. A saved colour or gradient is compared by its
+        looks as the preset does. A saved color or gradient is compared by its
         value, and the settings that only the UI uses don't count."""
         drawn = self._ledfx.palette.plain_settings(preset.effect_type, preset.config)
         return configs_match(drawn, settings)
@@ -225,7 +225,7 @@ class PresetManager:
         self, effect_type: str, settings: Mapping[str, object]
     ) -> dict[str, object]:
         """settings as an effect of a registered type draws them: with the value
-        of each saved colour and gradient, and the defaults of the settings they
+        of each saved color and gradient, and the defaults of the settings they
         leave out."""
         defaults = generate_default_config(self._ledfx.effects, effect_type)
         drawn = self._ledfx.palette.plain_settings(effect_type, settings)

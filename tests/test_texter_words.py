@@ -1,4 +1,4 @@
-"""How Texter's words are painted: turned, sized and coloured."""
+"""How Texter's words are painted: turned, sized and colored."""
 
 import numpy as np
 import pytest

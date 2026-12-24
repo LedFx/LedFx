@@ -43,7 +43,7 @@ What's new?
 - **Facelift.**
 
   - More polished interface.
-  - New colour scheme.
+  - New color scheme.
   - More icons.
 
 - **Device Auto Discovery:** WLED devices on the network are automatically found at launch if no devices are present. Scan for WLED devices in Device Management.
@@ -92,7 +92,7 @@ Coming up...
 
 - **Spotify Support [Beta]**
 
-- **Effects Rewrite:** Build and customise your own effects from a palette of effect sources and colour mappings.
+- **Effects Rewrite:** Build and customise your own effects from a palette of effect sources and color mappings.
 
 - **ColorChord effect:** Clone of `cnlohr's ColorChord <https://github.com/cnlohr/colorchord>`_ notefinding algorithm.
 
@@ -150,7 +150,7 @@ Version 0.8.0
     - *Presets:* Effects have presets, with different settings to demo how the effect can be configured. You can save your own effect configurations as a *custom preset*.
 - **Facelift.**
     - More polished interface.
-    - New colour scheme.
+    - New color scheme.
     - More icons.
 - **Device Auto Discovery.** WLED devices on the network are automatically found at launch if no devices are present. Scan for WLED devices in Device Management.
 - **Improved Documentation.** better guides for installation across Win, Mac, and Linux

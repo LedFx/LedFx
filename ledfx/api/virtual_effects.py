@@ -46,7 +46,7 @@ class EffectsEndpoint(RestEndpoint):
         self, virtual: Virtual, effect_type: str, sent: dict[str, object]
     ) -> PluginConfig:
         """The settings a client sent for an effect. One that has the value of
-        the saved colour or gradient the virtual last used there stays linked to
+        the saved color or gradient the virtual last used there stays linked to
         it. Raises ValidationError."""
         checked = self._ledfx.effects.validate_plain_config(effect_type, sent)
         values = checked.as_dict()
@@ -161,7 +161,7 @@ class EffectsEndpoint(RestEndpoint):
                     )
                 )
                 if fallback is not None and restarts_effect(running, patch):
-                    # v1-compat: a colour change with a fallback restarts the
+                    # v1-compat: a color change with a fallback restarts the
                     # effect as a fallback; the manager's patch has no fallback.
                     virtual = virtuals.set_effect(
                         vid,

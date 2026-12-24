@@ -20,7 +20,7 @@ MAX_SCENE_DELAY = 86400
 
 
 def plain_scene(ledfx: "LedFxCore", scene: Scene) -> Scene:
-    """scene as v1 shows it: with the value of each saved colour and gradient."""
+    """scene as v1 shows it: with the value of each saved color and gradient."""
     virtuals = {
         virtual_id: effect.model_copy(
             update={"config": ledfx.palette.plain_settings(effect.type, effect.config)}
@@ -338,7 +338,7 @@ class ScenesEndpoint(RestEndpoint):
         self, scene_id: str | None, virtual_id: str, sent: dict[str, object]
     ) -> object:
         """The settings a client sent for a virtual. One that has the value of
-        the saved colour or gradient it had before stays linked to that: before
+        the saved color or gradient it had before stays linked to that: before
         in this scene, or for a new entry in the effect that runs."""
         config = sent["config"]
         if not isinstance(config, dict):

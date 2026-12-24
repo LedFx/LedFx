@@ -136,13 +136,13 @@ def test_a_gradient_after_the_user_changed_an_unstored_effect_is_stored(
 
 
 def test_a_restarted_temporary_effect_stays_temporary(core: MagicMock) -> None:
-    """A colour change and a reset restart the effect; that changes neither
+    """A color change and a reset restart the effect; that changes neither
     what comes back nor when."""
     _show(core, "single_color", 30.0)
     timers = core.loop.call_later.call_count
 
-    colour = PluginConfig.model_validate({"color": "#00ff00"})
-    virtual = core.virtuals.patch_effect(BIRD, colour)
+    color = PluginConfig.model_validate({"color": "#00ff00"})
+    virtual = core.virtuals.patch_effect(BIRD, color)
     assert virtual.active_effect.config.color == "#00ff00"
     assert virtual.get_effects_config("single_color")["color"] == "#00ff00"
     core.virtuals.reset_effect(BIRD)

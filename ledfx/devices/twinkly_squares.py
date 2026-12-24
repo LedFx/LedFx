@@ -145,7 +145,7 @@ class TwinklyLayout:
     pixel_count: int
     width: int
     height: int
-    # Where each LED's colour is in a row-major frame.
+    # Where each LED's color is in a row-major frame.
     gather: RGBGather
 
 

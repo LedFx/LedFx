@@ -185,7 +185,7 @@ def test_runtime_audio_hook_sees_the_coerced_int(
 
 
 @pytest.mark.parametrize("short", ["#ABC", "#abc", "#AbC"])
-def test_a_short_hex_colour_doubles_each_digit(short: str) -> None:
+def test_a_short_hex_color_doubles_each_digit(short: str) -> None:
     """As in CSS: #abc is #aabbcc."""
     from ledfx.color import coerce_color, get_color_at_position, validate_color
 
@@ -213,7 +213,7 @@ def test_validate_color_takes_only_a_string() -> None:
 @pytest.mark.parametrize(
     "bad", [[1, 2, 256], [-1, 0, 0], [True, 0, 0], [1.0, 2, 3], [1, 2], (1, 2, 300)]
 )
-def test_a_list_colour_needs_three_int_channels_in_range(bad: object) -> None:
+def test_a_list_color_needs_three_int_channels_in_range(bad: object) -> None:
     from ledfx.color import coerce_color, parse_color
 
     for fn in (parse_color, coerce_color):
@@ -235,7 +235,7 @@ def test_the_v2_color_type_refuses_a_list() -> None:
         TypeAdapter(ColorStr).validate_python([1, 2, 3])
 
 
-def test_a_stored_out_of_range_list_colour_is_dropped_with_a_record() -> None:
+def test_a_stored_out_of_range_list_color_is_dropped_with_a_record() -> None:
     from ledfx.configuration.lenient import lenient_validate
     from ledfx.configuration.models import LedFxConfig
 

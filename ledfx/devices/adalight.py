@@ -29,8 +29,8 @@ COLOR_ORDERS = [
 
 class AdalightOutput:
     """An open serial port that frames are written to in the Adalight
-    protocol, in the device's colour order at the time of each frame: a
-    new colour order needs no reopen, which would reset an Arduino."""
+    protocol, in the device's color order at the time of each frame: a
+    new color order needs no reopen, which would reset an Arduino."""
 
     def __init__(self, port: serial.Serial, color_order: Callable[[], str]) -> None:
         self.port = port

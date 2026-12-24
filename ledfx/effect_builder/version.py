@@ -1,4 +1,4 @@
-"""One version of a built effect: a description with the colours it uses, and
+"""One version of a built effect: a description with the colors it uses, and
 trying it out before a light shows it."""
 
 import logging
@@ -26,7 +26,7 @@ _WHITE = "#ffffff"
 
 
 class Version:
-    """A description with its colours, compiled for the light it is on. Used by
+    """A description with its colors, compiled for the light it is on. Used by
     one thread at a time: whoever tries it out, and then the effect that shows
     it."""
 
@@ -66,7 +66,7 @@ class TooHeavy(Exception):
 
 
 _TRIAL_STEP_S = 1 / 60
-# The first makes the tables of colours, and any can be held up by something else.
+# The first makes the tables of colors, and any can be held up by something else.
 _TRIAL_FRAMES = 5
 # How far time.thread_time goes on at once. Python says 100 ns on Windows too, but
 # there it counts the ticks of the system.

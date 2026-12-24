@@ -3,7 +3,7 @@
 The Mirror reports a 4x13 matrix, but its 52 buffer positions hold two
 interleaved 25-zone rings plus two unused positions. LedFx drives it as a
 50-pixel strip (front ring, then back ring reversed so both run the same
-way) and scatters each frame into the buffer, so each pixel's colour must
+way) and scatters each frame into the buffer, so each pixel's color must
 land at the buffer position lifx-async's layout gives its zone.
 
 The end-to-end test swaps the session's emulated Ceiling for a Mirror on
@@ -157,7 +157,7 @@ def test_mirror_end_to_end(emulated_mirror: EmulatedLifxDevice) -> None:
         assert virtual["pixel_count"] == 25
         assert virtual["segments"] == [[device["id"], start, end, False]]
 
-    # Scatter: each ring's colour lands at its buffer positions, and the
+    # Scatter: each ring's color lands at its buffer positions, and the
     # two unused positions stay black
     for name, color in ((FRONT_NAME, "#ff0000"), (BACK_NAME, "#0000ff")):
         resp = requests.post(

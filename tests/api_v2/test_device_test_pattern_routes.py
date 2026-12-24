@@ -77,7 +77,7 @@ def sent(monkeypatch: pytest.MonkeyPatch) -> list[NDArray[np.float64]]:
     return frames
 
 
-def colours(frame: NDArray[np.float64]) -> list[tuple[int, ...]]:
+def colors(frame: NDArray[np.float64]) -> list[tuple[int, ...]]:
     return [tuple(int(channel) for channel in pixel) for pixel in frame]
 
 
@@ -87,10 +87,10 @@ def device_of(client: Client, device_id: str) -> Device:
     return device
 
 
-def draw(client: Client, colour: tuple[int, int, int]) -> None:
+def draw(client: Client, color: tuple[int, int, int]) -> None:
     """The desk's light draws one frame, as its render thread does."""
     light = core_of(client).virtuals.get_or_raise(DESK_LIGHT)
-    light.flush(np.full((light.pixel_count, 3), colour, dtype=float))
+    light.flush(np.full((light.pixel_count, 3), color, dtype=float))
 
 
 async def put(
@@ -105,11 +105,11 @@ async def put(
 async def expect_shown(
     sent: list[NDArray[np.float64]], shown: Sequence[tuple[int, ...]]
 ) -> None:
-    """The device is sent these colours soon: a pattern goes out on another
+    """The device is sent these colors soon: a pattern goes out on another
     thread, again and again."""
     with suppress(TimeoutError):  # then the assert says what it was sent
-        await wait_until(lambda: bool(sent) and colours(sent[-1]) == shown)
-    assert [colours(frame) for frame in sent[-1:]] == [shown]
+        await wait_until(lambda: bool(sent) and colors(sent[-1]) == shown)
+    assert [colors(frame) for frame in sent[-1:]] == [shown]
 
 
 async def end(client: Client, device_id: str) -> None:
@@ -150,13 +150,13 @@ async def test_it_covers_what_runs_on_the_device(
     sent.clear()
 
     draw(v2_client, WHITE)
-    assert colours(sent[-1]) == [BLACK, RED, RED, BLACK, BLACK]
+    assert colors(sent[-1]) == [BLACK, RED, RED, BLACK, BLACK]
 
     # What was drawn last shows at once: while LedFx is paused nothing draws.
     await end(v2_client, DESK)
-    assert colours(sent[-1]) == [WHITE] * 5
+    assert colors(sent[-1]) == [WHITE] * 5
     draw(v2_client, GREEN)
-    assert colours(sent[-1]) == [GREEN] * 5
+    assert colors(sent[-1]) == [GREEN] * 5
 
 
 @pytest.mark.parametrize("paused", [False, True])
@@ -170,7 +170,7 @@ async def test_it_is_sent_again_and_again(
         await put(v2_client, device_id, RED_PART)
         sent.clear()
         await wait_until(lambda: len(sent) > 2)
-        assert colours(sent[-1])[:3] == [BLACK, RED, RED]
+        assert colors(sent[-1])[:3] == [BLACK, RED, RED]
         await end(v2_client, device_id)
 
 
@@ -186,7 +186,7 @@ async def test_a_device_nothing_runs_on_is_on_for_as_long(
 
     await end(v2_client, LAMP)
 
-    assert colours(sent[-1]) == [BLACK] * 4
+    assert colors(sent[-1]) == [BLACK] * 4
     assert not lamp.is_active()
     await end(v2_client, LAMP)  # nothing shows: still a 204
 
@@ -200,7 +200,7 @@ async def test_a_light_that_stops_under_it_leaves_it(
     await expect_shown(sent, [BLACK, RED, RED, BLACK, BLACK])
 
     await end(v2_client, DESK)
-    assert colours(sent[-1]) == [BLACK] * 5
+    assert colors(sent[-1]) == [BLACK] * 5
     assert not device_of(v2_client, DESK).is_active()
 
 
@@ -211,11 +211,11 @@ async def test_a_light_that_starts_under_it_shows_after_it(
     await put(v2_client, DESK, RED_PART)
     core_of(v2_client).virtuals.set_effect(DESK_LIGHT, "single_color", cfg({}))
     draw(v2_client, WHITE)
-    assert colours(sent[-1]) == [BLACK, RED, RED, BLACK, BLACK]
+    assert colors(sent[-1]) == [BLACK, RED, RED, BLACK, BLACK]
 
     await end(v2_client, DESK)
     assert device_of(v2_client, DESK).is_active()
-    assert colours(sent[-1]) == [WHITE] * 5
+    assert colors(sent[-1]) == [WHITE] * 5
 
 
 async def test_it_ends_by_itself_unless_it_is_sent_again(
@@ -226,7 +226,7 @@ async def test_it_ends_by_itself_unless_it_is_sent_again(
     sent.clear()
     await asyncio.sleep(1.1)  # past the end of the first
     await expect_shown(sent, [BLACK, RED, RED, BLACK])
-    assert {tuple(colours(frame)) for frame in sent} == {(BLACK, RED, RED, BLACK)}
+    assert {tuple(colors(frame)) for frame in sent} == {(BLACK, RED, RED, BLACK)}
 
     await put(v2_client, LAMP, RED_PART, duration_s=1)
 
@@ -270,7 +270,7 @@ async def test_no_frame_has_the_old_number_of_pixels(
     resp = await v2_client.patch(f"{D}/{DESK}", json={"config": {"pixel_count": 3}})
     assert resp.status == 200, await resp.text()
     draw(v2_client, WHITE)
-    assert colours(sent[-1]) == [WHITE] * 3
+    assert colors(sent[-1]) == [WHITE] * 3
 
 
 @pytest.mark.parametrize(
@@ -325,7 +325,7 @@ async def test_it_ends_with_its_device(
 ) -> None:
     await put(v2_client, LAMP, RED_PART)
     assert (await v2_client.delete(f"{D}/{LAMP}")).status == 204
-    assert colours(sent[-1]) == [BLACK] * 4
+    assert colors(sent[-1]) == [BLACK] * 4
     sent.clear()
     await asyncio.sleep(0.05)
     assert not sent

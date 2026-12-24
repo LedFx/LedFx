@@ -1,5 +1,5 @@
 """Pictures with see-through parts: what LedFx makes of them is on black, as on
-LEDs. A see-through pixel has a colour too, which must not show."""
+LEDs. A see-through pixel has a color too, which must not show."""
 
 import io
 import os
@@ -53,7 +53,7 @@ PICTURES = [
     pytest.param(saved(with_an_alpha_channel(0), "PNG"), id="alpha channel"),
     pytest.param(
         saved(in_a_palette().convert("RGB"), "PNG", transparency=BLUE),
-        id="one transparent colour",
+        id="one transparent color",
     ),
     pytest.param(saved(in_a_palette(), "PNG", transparency=0), id="palette index"),
     pytest.param(
@@ -82,8 +82,8 @@ def test_a_frame_is_on_black(picture: io.BytesIO) -> None:
         assert np.asarray(frame)[8, 8].max() < 10  # a JPEG isn't exact
 
 
-def test_a_colour_that_shows_is_not_see_through_in_a_still_thumbnail() -> None:
-    """A GIF can have the same colour twice: see-through, and to be seen."""
+def test_a_color_that_shows_is_not_see_through_in_a_still_thumbnail() -> None:
+    """A GIF can have the same color twice: see-through, and to be seen."""
     picture = Image.new("P", (64, 64), 1)
     picture.putpalette([*RED, *RED])
 
@@ -121,8 +121,8 @@ def test_half_see_through_is_half_as_bright() -> None:
     assert on_black(with_an_alpha_channel(128)).getpixel((0, 0)) == (0, 0, 128)
 
 
-def test_a_colour_profile_stays() -> None:
-    """A browser shows other colours without it."""
+def test_a_color_profile_stays() -> None:
+    """A browser shows other colors without it."""
     picture = with_an_alpha_channel(0)
     picture.info["icc_profile"] = b"a profile"
 

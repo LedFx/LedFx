@@ -152,7 +152,7 @@ class LightInfo:
 
     product_code: str
     led_count: int
-    # Its LEDs' colours: "RGB", "RGBW", or "AWW" of a Gold and Silver light.
+    # Its LEDs' colors: "RGB", "RGBW", or "AWW" of a Gold and Silver light.
     led_profile: str
     # Which of the three kinds of real-time frame it takes.
     frame_version: int

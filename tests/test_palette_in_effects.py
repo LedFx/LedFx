@@ -235,7 +235,7 @@ def test_a_saved_gradient_for_all_lights_stays_linked(
     assert shown(bird).as_dict()["gradient"] == DAWN
 
 
-def test_a_colour_given_beside_a_gradient_wins_over_the_sampled_one(
+def test_a_color_given_beside_a_gradient_wins_over_the_sampled_one(
     ledfx: MagicMock,
 ) -> None:
     bird = ledfx.virtuals.set_effect(BIRD, "energy", cfg({}))
@@ -247,7 +247,7 @@ def test_a_colour_given_beside_a_gradient_wins_over_the_sampled_one(
     assert settings["color_high"] == "#ffff00"
 
 
-def test_energys_colour_cycler_takes_the_users_own_colours(ledfx: MagicMock) -> None:
+def test_energys_color_cycler_takes_the_users_own_colors(ledfx: MagicMock) -> None:
     bird = ledfx.virtuals.set_effect(BIRD, "energy", cfg({"color_cycler": True}))
     energy = bird.active_effect
     for _ in range(3):  # the lows, the mids and the highs in turn

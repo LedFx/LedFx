@@ -215,7 +215,7 @@ async def test_a_good_definition_passes_the_check_and_is_not_saved(
     assert await _own(v2_client) == []
 
 
-async def test_a_colour_in_it_must_exist(v2_client: Client) -> None:
+async def test_a_color_in_it_must_exist(v2_client: Client) -> None:
     solid: Json = {"id": "a", "type": "solid", "params": {"color": "col_abcdefghjk"}}
     body: Json = {"definition": {"version": 1, "nodes": [solid], "output": "a"}}
     resp = await v2_client.post(f"{PATH}/validate", json=body)

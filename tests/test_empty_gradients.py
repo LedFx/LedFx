@@ -1,4 +1,4 @@
-"""A gradient with no colours: there is nothing to draw. In a setting it counts
+"""A gradient with no colors: there is nothing to draw. In a setting it counts
 as not set, wherever it comes from. LedFx saves none under a name."""
 
 import json
@@ -63,7 +63,7 @@ def test_a_setting_has_its_default(
 
 
 def test_a_scene_with_one_starts(ledfx: MagicMock) -> None:
-    """A Scan that draws its colour needs no gradient."""
+    """A Scan that draws its color needs no gradient."""
     settings: dict[str, object] = {"gradient": EMPTY, "speed": 12}
     entry = SceneVirtual(type="scan", config=settings)
     scene_id = ledfx.scenes.create(Scene(name="Party", virtuals={STRIP: entry}))

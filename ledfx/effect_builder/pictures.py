@@ -47,7 +47,7 @@ class Size:
     """A picture in one size. Shared by all that show it, so read only."""
 
     # Frames, rows, columns, and red, green, blue and how much each pixel covers.
-    # The colours are dimmed by that already.
+    # The colors are dimmed by that already.
     frames: Pixels
     # The mean of each column of each frame, 0 to 1: what a strip shows.
     on_a_strip: Floats
@@ -102,7 +102,7 @@ def decode_picture(data: io.BytesIO) -> Picture:
         frames = np.empty((frame_count, kept_as[1], kept_as[0], _CHANNELS), np.uint8)
         milliseconds = np.full(frame_count, _USUAL_FRAME_MS, dtype=np.float64)
         for index, frame in enumerate(ImageSequence.Iterator(image)):
-            # RGBa has the colours dimmed by what the pixel covers, so that a
+            # RGBa has the colors dimmed by what the pixel covers, so that a
             # smaller picture has no fringe of what can't be seen.
             dimmed = frame.convert("RGBA").convert("RGBa")
             if dimmed.size != kept_as:

@@ -88,14 +88,14 @@ class DeviceStruct(ctypes.Structure):
 
 
 class StripWithoutAPi(PixelStrip):
-    """A strip whose begin gives the library plain memory for the colours,
+    """A strip whose begin gives the library plain memory for the colors,
     the bytes for the wire and the DMA registers, in place of ws2811_init."""
 
     @override
     def begin(self) -> None:
         count = self.numPixels()
         self.leds = (ctypes.c_uint32 * count)()
-        # Four colours of 3 bytes for each LED, for each of two channels.
+        # Four colors of 3 bytes for each LED, for each of two channels.
         self.wire = (ctypes.c_uint8 * (count * 4 * 3 * 2 + 64))()
         self.dma = (ctypes.c_uint32 * 9)()
         self.device = DeviceStruct(
@@ -156,16 +156,16 @@ def show_as_before(
     frame: NDArray[np.float64],
 ) -> None:
     """How LedFx showed a frame until it wrote to the library's memory."""
-    for index, colour in enumerate(OutputMode(color_order, white_mode).apply(frame)):
-        packed = (round(colour[0]) << 16) | (round(colour[1]) << 8) | round(colour[2])
+    for index, color in enumerate(OutputMode(color_order, white_mode).apply(frame)):
+        packed = (round(color[0]) << 16) | (round(color[1]) << 8) | round(color[2])
         if white_mode != "None":
-            packed |= round(colour[3]) << 24
+            packed |= round(color[3]) << 24
         strip.setPixelColor(index, packed)
     strip.show()
 
 
 def random_frame(pixels: int) -> NDArray[np.float64]:
-    """Colours of all kinds, halves among them: they round to even."""
+    """Colors of all kinds, halves among them: they round to even."""
     frame = np.random.default_rng(1).uniform(0, 255, (pixels, 3))
     frame[::3] = np.floor(frame[::3]) + 0.5
     frame[0] = 0

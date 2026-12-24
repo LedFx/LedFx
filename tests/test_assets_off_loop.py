@@ -689,21 +689,21 @@ async def test_a_picture_that_cannot_be_read_is_listed_all_the_same(
         assert entry["gradients"]["metadata"]["extracted_color_count"] == 0
 
 
-async def test_a_replaced_picture_is_listed_with_its_own_colours(
+async def test_a_replaced_picture_is_listed_with_its_own_colors(
     client: Client, pictures: Path
 ) -> None:
     (pictures / "moving.gif").unlink()
     still = pictures / "still.png"
 
-    async def listed_colours() -> str:
+    async def listed_colors() -> str:
         (entry,) = (await (await client.get("/api/assets")).json())["assets"]
         return entry["gradients"]["led_safe"]["gradient"]
 
-    red = await listed_colours()
+    red = await listed_colors()
     still.write_bytes(png("blue"))
     os.utime(still, (1, 1))  # another time than the red one, whatever the clock
 
-    assert await listed_colours() != red
+    assert await listed_colors() != red
 
 
 @pytest.mark.parametrize(

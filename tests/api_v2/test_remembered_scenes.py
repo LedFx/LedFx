@@ -106,7 +106,7 @@ CHANGES: dict[str, Callable[[Party], object]] = {
     "that preset is deleted": lambda party: party.core.presets.delete(
         "rainbow", party.preset
     ),
-    "a saved colour": lambda party: party.core.palette.colors.update(
+    "a saved color": lambda party: party.core.palette.colors.update(
         party.color, value="#0000ff"
     ),
     "the default of a saved effect": lambda party: party.core.saved_effects.update(
@@ -140,7 +140,7 @@ def test_a_change_is_in_the_next_answer(
     assert after == party.worked_out_anew()
 
 
-def test_a_scene_is_active_by_the_colour_as_it_is_now(party: Party) -> None:
+def test_a_scene_is_active_by_the_color_as_it_is_now(party: Party) -> None:
     party.core.config.scenes[PARTY].virtuals = {
         MATRIX: party.entries[MATRIX],
     }

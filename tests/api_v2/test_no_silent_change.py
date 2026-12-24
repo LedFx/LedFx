@@ -593,9 +593,9 @@ CONFIG: dict[str, object] = {
 async def v2_ledfx(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> AsyncIterator[MagicMock]:
-    """dj bird runs a rainbow, for a while in the place of a colour, and is
+    """dj bird runs a rainbow, for a while in the place of a color, and is
     being calibrated. It is in a set of pads where one is on. empty remembers a
-    colour. A playlist plays. A migration left a report. The user has one
+    color. A playlist plays. A migration left a report. The user has one
     picture."""
     pictures, built_in = tmp_path / "assets", tmp_path / "built_in"
     pictures.mkdir()

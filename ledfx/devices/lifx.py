@@ -369,8 +369,8 @@ async def read_led_order(device: MatrixLight | MultiZoneLight) -> LedOrder:
         canvas = await FrameBuffer.for_multizone(device)
     else:
         canvas = await FrameBuffer.for_matrix(device)
-    # apply puts the colours of a canvas in the light's order. Each place's
-    # number, sent through it as a colour, tells that order.
+    # apply puts the colors of a canvas in the light's order. Each place's
+    # number, sent through it as a color, tells that order.
     numbered = [(place, 0, 0, 0) for place in range(canvas.canvas_size)]
     places = tuple(place for place, _, _, _ in canvas.apply(numbered))
     return LedOrder(tile_size, places)
@@ -396,15 +396,15 @@ class LifxFrames:
 
 
 class LossReports(Protocol):
-    """Where a bulb's output reports that its colours cannot be sent: the
+    """Where a bulb's output reports that its colors cannot be sent: the
     device's OutputSupervisor."""
 
     def report_lost(self, output: "LifxLightOutput", reason: str, /) -> None: ...
 
 
 class LifxLightOutput:
-    """A single bulb: each frame's first pixel is sent as its colour, from
-    the loop, without waiting for an answer. A colour that cannot be sent
+    """A single bulb: each frame's first pixel is sent as its color, from
+    the loop, without waiting for an answer. A color that cannot be sent
     reports the output lost."""
 
     def __init__(
@@ -418,10 +418,10 @@ class LifxLightOutput:
         self.device = device
         self.loop = loop
         self.name = name
-        # How long the bulb fades to each colour, read for each frame.
+        # How long the bulb fades to each color, read for each frame.
         self.fade_ms = fade_ms
         self.losses = losses
-        # The colours being sent, and whether the output closed. Loop
+        # The colors being sent, and whether the output closed. Loop
         # only.
         self._sending: set[asyncio.Task[None]] = set()
         self._closed = False
@@ -450,7 +450,7 @@ class LifxLightOutput:
                 self._sending.discard(this_send)
 
     def close(self) -> None:
-        """Cancel the colours still being sent. LifxDevice._disconnect
+        """Cancel the colors still being sent. LifxDevice._disconnect
         then powers the bulb off and closes its connection. Loop only."""
         self._closed = True
         for still_sending in list(self._sending):
@@ -767,7 +767,7 @@ class LifxDevice(NetworkedDevice[LifxOutput]):
         self, destination: IPv4Address, attempt: OpenAttempt
     ) -> LifxOutput:
         """Connect to the device as the class it was detected as, power it
-        on, and stream to it: a colour per frame for a single bulb, or the
+        on, and stream to it: a color per frame for a single bulb, or the
         whole frame through a LifxSender. Break-before-make: the supervisor
         powers the old connection off first."""
         with self.device_lock:
@@ -934,5 +934,5 @@ class LifxDevice(NetworkedDevice[LifxOutput]):
         return max(1, int(1000 / self.effective_refresh_rate) - 2)
 
     def _fade_ms(self) -> int:
-        """How long a bulb fades to each frame's colour: a frame's duration."""
+        """How long a bulb fades to each frame's color: a frame's duration."""
         return self.frame_duration_ms

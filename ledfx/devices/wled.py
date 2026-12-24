@@ -455,7 +455,7 @@ class WLEDDevice(NativePacketDevice[WLEDSender]):
     async def _prepare_at(
         self, destination: IPv4Address, preparation: Preparation
     ) -> None:
-        """Read the LED count, colour mode and matrix from the device, and
+        """Read the LED count, color mode and matrix from the device, and
         store them: a new LED count reopens the output, and refits the
         virtuals on the device. Raises OutputNotReady if the device does
         not answer, or the preparation went stale meanwhile: the probe runs

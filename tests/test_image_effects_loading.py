@@ -166,18 +166,18 @@ class Rendering:
         raise AssertionError("the effect never drew anything")
 
     def frame_once_it_shows(
-        self, effect: ImageEffect, colour: tuple[int, int, int]
+        self, effect: ImageEffect, color: tuple[int, int, int]
     ) -> np.ndarray:
         for _ in range(500):
             frame = self.frame(effect)
-            if _shows(frame, colour):
+            if _shows(frame, color):
                 return frame
             threading.Event().wait(0.01)
-        raise AssertionError(f"the effect never showed {colour}")
+        raise AssertionError(f"the effect never showed {color}")
 
 
-def _shows(frame: np.ndarray, colour: tuple[int, int, int]) -> bool:
-    return bool(np.any(np.all(frame == colour, axis=1)))
+def _shows(frame: np.ndarray, color: tuple[int, int, int]) -> bool:
+    return bool(np.any(np.all(frame == color, axis=1)))
 
 
 def _gifplayer(location: str) -> Callable[[MagicMock], ImageEffect]:
@@ -283,7 +283,7 @@ def test_the_image_is_opened_in_the_executor(
 def test_see_through_pixels_are_black(
     kind: str, rendering: Rendering, config_dir: Path
 ) -> None:
-    """And not in the colour that they have in the palette."""
+    """And not in the color that they have in the palette."""
     half_see_through = Image.new("P", (4, 4), 0)
     half_see_through.putpalette([*BLUE, *RED])
     half_see_through.paste(1, (2, 0, 4, 4))
@@ -327,7 +327,7 @@ def test_the_previous_image_stays_until_the_new_one_arrives(
 
 
 def _three_frame_gif(path: Path) -> None:
-    frames = [Image.new("RGB", (4, 4), colour) for colour in (RED, BLUE, RED)]
+    frames = [Image.new("RGB", (4, 4), color) for color in (RED, BLUE, RED)]
     frames[0].save(path, save_all=True, append_images=frames[1:], format="GIF")
 
 

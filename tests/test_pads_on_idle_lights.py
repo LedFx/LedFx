@@ -1,4 +1,4 @@
-"""A pad on a light without an effect: the light shows the pad's plain colour, and is
+"""A pad on a light without an effect: the light shows the pad's plain color, and is
 dark again after it. One that is switched off stays off."""
 
 import json
@@ -173,7 +173,7 @@ def test_safe_mode_allows_it(core: MagicMock) -> None:
     assert _next_color(_light(core)) == RED
 
 
-def test_an_effect_that_starts_is_tinted_and_leaves_the_plain_colour(
+def test_an_effect_that_starts_is_tinted_and_leaves_the_plain_color(
     core: MagicMock,
 ) -> None:
     light = _light(core)
@@ -212,10 +212,10 @@ def test_an_effect_runs_on_after_the_pad(core: MagicMock) -> None:
     assert _next_color(light) == [0.0, 255.0, 0.0]
 
 
-def test_a_gradient_effect_that_is_cleared_leaves_the_plain_colour(
+def test_a_gradient_effect_that_is_cleared_leaves_the_plain_color(
     core: MagicMock,
 ) -> None:
-    """Such an effect took the pad's colour itself, so no frame was made of it."""
+    """Such an effect took the pad's color itself, so no frame was made of it."""
     core.virtuals.set_effect(MATRIX, "rainbow", cfg({}))
     core.virtuals.set_effect(MATRIX, "gradient", cfg({}))
     core.venues.activate_override(STAGE, 0)
@@ -282,8 +282,8 @@ def test_the_dmx_wash_goes_first(core: MagicMock) -> None:
     assert _next_color(light) == RED
 
 
-def test_a_colour_without_a_pad_lights_nothing(core: MagicMock) -> None:
-    """A DMX mapping's own colour or wash does what it did."""
+def test_a_color_without_a_pad_lights_nothing(core: MagicMock) -> None:
+    """A DMX mapping's own color or wash does what it did."""
     light = _light(core)
     light.set_color_override("#ff0000")
     light.set_dmx_wash((255, 0, 0), 1.0)
@@ -573,7 +573,7 @@ def test_a_light_that_joins_and_lets_dmx_in_at_once_shows_the_pad(
     ],
     ids=["color", "wash"],
 )
-def test_a_light_that_a_desk_gives_another_colour_is_named(
+def test_a_light_that_a_desk_gives_another_color_is_named(
     core: MagicMock, mapping: dict[str, object]
 ) -> None:
     """And whoever watches the pads hears of it."""
@@ -604,7 +604,7 @@ def test_a_light_that_a_desk_gives_another_colour_is_named(
     assert len(told) == 1
 
 
-def test_a_desk_that_sends_the_colour_of_the_pad(core: MagicMock) -> None:
+def test_a_desk_that_sends_the_color_of_the_pad(core: MagicMock) -> None:
     """The desk still sets it, so nobody has to hear of a shade that is the same."""
     core.venues.activate_override(STAGE, 0)
     mapping = {"type": "color", "channels": [1, 2, 3], "virtual_id": MATRIX}

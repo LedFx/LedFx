@@ -298,7 +298,7 @@ class TestExtractGradientMetadata:
     @pytest.mark.parametrize(
         ("variant", "red"), [("led_safe", 255), ("led_punchy", 242), ("led_max", 255)]
     )
-    def test_a_plain_cover_gives_its_own_colour(
+    def test_a_plain_cover_gives_its_own_color(
         self, variant: Literal["led_safe", "led_punchy", "led_max"], red: int
     ) -> None:
         """led_punchy caps the brightness at 95%."""
@@ -401,7 +401,7 @@ class TestExtractGradientMetadata:
     def test_a_large_picture_is_read_from_a_small_copy(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """Bands of colour come out as they are, without counting every pixel."""
+        """Bands of color come out as they are, without counting every pixel."""
         large = Image.new("RGB", (3000, 2000))
         for i, color in enumerate(("red", "lime", "blue")):
             large.paste(color, (i * 1000, 0, (i + 1) * 1000, 2000))
@@ -458,7 +458,7 @@ def purple_with_red(alpha_of_purple: int, alpha_of_red: int = 255) -> Image.Imag
 
 
 def in_a_palette() -> Image.Image:
-    """The same colours. Purple has index 0."""
+    """The same colors. Purple has index 0."""
     image = Image.new("P", (40, 40), 0)
     image.putpalette([*PURPLE, *RED])
     image.paste(1, (0, 0, 40, 10))
@@ -484,7 +484,7 @@ def an_animation() -> io.BytesIO:
         pytest.param(purple_with_red(0), id="alpha channel"),
         pytest.param(
             saved(purple_with_red(255).convert("RGB"), "PNG", transparency=PURPLE),
-            id="one transparent colour",
+            id="one transparent color",
         ),
         pytest.param(saved(in_a_palette(), "PNG", transparency=0), id="palette index"),
         pytest.param(
@@ -494,7 +494,7 @@ def an_animation() -> io.BytesIO:
         pytest.param(an_animation(), id="animated gif"),
     ],
 )
-def test_a_colour_that_nobody_sees_is_not_in_the_gradient(
+def test_a_color_that_nobody_sees_is_not_in_the_gradient(
     picture: Image.Image | io.BytesIO,
 ) -> None:
     found = extract_gradient_metadata(picture)
@@ -514,7 +514,7 @@ def test_a_colour_that_nobody_sees_is_not_in_the_gradient(
         pytest.param(20, 60, {"255,0,0"}, id="faint, and fainter"),
     ],
 )
-def test_a_colour_counts_from_half_the_opacity_of_the_most_opaque_one(
+def test_a_color_counts_from_half_the_opacity_of_the_most_opaque_one(
     alpha_of_purple: int, alpha_of_red: int, colors: set[str]
 ) -> None:
     found = extract_gradient_metadata(purple_with_red(alpha_of_purple, alpha_of_red))
@@ -531,7 +531,7 @@ def test_one_opaque_pixel_does_not_decide_for_a_faint_picture() -> None:
     assert {"163,33,171", "255,0,0"} <= css_colors(found["led_safe"]["gradient"])
 
 
-def test_a_small_sign_in_a_large_transparent_picture_gives_its_colour() -> None:
+def test_a_small_sign_in_a_large_transparent_picture_gives_its_color() -> None:
     picture = Image.new("RGBA", (100, 100), (*PURPLE, 0))
     picture.paste((*RED, 255), (40, 40, 50, 50))
 
@@ -552,10 +552,10 @@ def test_a_picture_that_shows_nothing_is_black() -> None:
 
 def test_an_opaque_alpha_channel_changes_nothing() -> None:
     picture = Image.effect_mandelbrot((64, 64), (-2, -1.5, 1, 1.5), 50)
-    colourful = Image.merge("RGB", (picture, picture.rotate(90), picture.rotate(180)))
+    colorful = Image.merge("RGB", (picture, picture.rotate(90), picture.rotate(180)))
 
-    with_alpha = extract_gradient_metadata(colourful.convert("RGBA"))
-    without = extract_gradient_metadata(colourful)
+    with_alpha = extract_gradient_metadata(colorful.convert("RGBA"))
+    without = extract_gradient_metadata(colorful)
 
     assert with_alpha["led_safe"] == without["led_safe"]
     assert with_alpha["led_punchy"] == without["led_punchy"]

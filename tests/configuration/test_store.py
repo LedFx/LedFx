@@ -303,7 +303,7 @@ def test_half_an_emoji_in_a_key_stops_no_save(
             "venues.hall.color_pads.pads.0.gradient",
         ),
     ],
-    ids=["address", "colour", "gradient"],
+    ids=["address", "color", "gradient"],
 )
 def test_a_refused_value_with_half_an_emoji_is_quarantined(
     tmp_path: Path, holder: dict[str, object], path: str

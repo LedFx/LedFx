@@ -26,7 +26,7 @@ def v1_presets(
     ledfx: "LedFxCore", effect_type: str, presets: Iterable[ListedPreset]
 ) -> dict[PresetCategory, dict[str, dict[str, object]]]:
     """Presets of an effect type as v1 shows them: by category, then by id,
-    with the value of each saved colour and gradient."""
+    with the value of each saved color and gradient."""
     shown: dict[PresetCategory, dict[str, dict[str, object]]] = {
         "ledfx_presets": {},
         "user_presets": {},

@@ -1552,7 +1552,7 @@ async def test_what_changes_while_a_failed_draft_is_checked_counts(
 async def test_a_failed_draft_moves_with_the_present_colors(
     core: MagicMock, checking_takes_long: threading.Event
 ) -> None:
-    """A colour changed while it was checked for the new light, and it failed again."""
+    """A color changed while it was checked for the new light, and it failed again."""
     color = core.palette.colors.create("Mine", "#ff0000")
     draft = await core.drafts.create(_solid(color.id), duration_s=60)
     move = asyncio.create_task(core.drafts.change(draft.id, virtual_id=BIRD))

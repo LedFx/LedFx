@@ -153,7 +153,7 @@ class RedGreenPads:
     def lit(self) -> dict[int, tuple[int, int]]:
         """The red and the green of each LED that is on, 0 to 3."""
         shown = self.buffers[self.shown]
-        return {led: colour for led, colour in enumerate(shown) if colour != (0, 0)}
+        return {led: color for led, color in enumerate(shown) if color != (0, 0)}
 
     def send_message(self, message: list[int]) -> None:
         status, first, second = message
@@ -173,13 +173,13 @@ class RedGreenPads:
             self.buffers[self.updated] = list(self.buffers[self.shown])
 
     def _set_next_led(self, velocity: int) -> None:
-        colour = (velocity & 3, velocity >> 4 & 3)
+        color = (velocity & 3, velocity >> 4 & 3)
         copy, clear = velocity & 4, velocity & 8
         if self.next_led < 80:
-            self.buffers[self.updated][self.next_led] = colour
+            self.buffers[self.updated][self.next_led] = color
             if copy or clear:
                 other = self.buffers[1 - self.updated]
-                other[self.next_led] = colour if copy else (0, 0)
+                other[self.next_led] = color if copy else (0, 0)
         self.next_led += 1
 
     def close_port(self) -> None:

@@ -217,7 +217,7 @@ class Area:
     id: str
     name: str
     light_count: int
-    # A light can have several, each with a colour of its own: a gradient strip.
+    # A light can have several, each with a color of its own: a gradient strip.
     channel_count: int
     # Whether an app streams to it now, LedFx or another one.
     is_active: bool

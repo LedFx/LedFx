@@ -117,9 +117,9 @@ def test_a_value_of_another_kind_starts_at_the_dials_default(
 ) -> None:
     effect_id = _save(core, _bars(COUNT))
     core.virtuals.set_effect(STRIP, effect_id, cfg({"count": 7}))
-    colours: Json = {"id": "count", "param": "gradient"}
+    colors: Json = {"id": "count", "param": "gradient"}
     core.saved_effects.update(
-        effect_id, description=_bars(colours, gradient="grd_0000000004")
+        effect_id, description=_bars(colors, gradient="grd_0000000004")
     )
     assert _running(strip) == {"count": "grd_0000000004"}
 

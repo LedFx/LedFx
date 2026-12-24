@@ -87,7 +87,7 @@ def test_the_sizes_are_cleared_once_the_new_config_is_in_place(
     assert groupings == [5]
 
 
-def test_a_forced_colour_waits_for_the_frame_being_drawn(
+def test_a_forced_color_waits_for_the_frame_being_drawn(
     strip: Virtual, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     sent: list[np.ndarray] = []

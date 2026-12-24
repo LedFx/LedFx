@@ -55,7 +55,7 @@ _R = TypeVar("_R")
 
 
 def png(color: str = "red", width: int = 32, height: int = 32) -> bytes:
-    """Not compressed, so that every colour takes the same number of bytes. What
+    """Not compressed, so that every color takes the same number of bytes. What
     a compressor makes of them differs from one system to the next."""
     data = io.BytesIO()
     Image.new("RGB", (width, height), color).save(data, "PNG", compress_level=0)
@@ -205,7 +205,7 @@ async def test_a_picture_that_cannot_be_read_is_listed_without_a_size(
     assert (broken.width, broken.height, broken.format) == (None, None, None)
 
 
-async def test_the_list_works_out_no_colours(
+async def test_the_list_works_out_no_colors(
     v2_client: Client, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     extract = MagicMock()
@@ -340,7 +340,7 @@ async def test_a_client_can_ask_what_an_upload_may_be(v2_client: Client) -> None
 
 
 @pytest.mark.parametrize("uploaded_as", ["icons/led.png", "./icons//led.png"])
-async def test_a_replaced_picture_has_a_new_thumbnail_and_new_colours(
+async def test_a_replaced_picture_has_a_new_thumbnail_and_new_colors(
     v2_client: Client, uploaded_as: str
 ) -> None:
     async def shown() -> tuple[object, str]:
@@ -361,14 +361,14 @@ async def test_a_replaced_picture_has_a_new_thumbnail_and_new_colours(
     assert await shown() == ((0, 0, 255), "#0000ff")
 
 
-async def main_colour_in_v2(client: Client, _config_dir: str) -> str | None:
+async def main_color_in_v2(client: Client, _config_dir: str) -> str | None:
     response = await client.get(
         f"{V}/images/gradients", params={"src": "icons/led.png"}
     )
     return (await response.json())["background_color"]
 
 
-async def main_colour_in_v1(_client: Client, config_dir: str) -> str | None:
+async def main_color_in_v1(_client: Client, config_dir: str) -> str | None:
     listed_in_v1 = await asyncio.to_thread(ledfx.assets.list_assets, config_dir)
     [gradients] = [
         asset["gradients"] for asset in listed_in_v1 if asset["path"] == "icons/led.png"
@@ -385,27 +385,27 @@ def write_at_the_same_time(picture: Path, data: bytes | None = None) -> None:
     os.utime(picture, (1_700_000_000, 1_700_000_000))
 
 
-@pytest.mark.parametrize("main_colour", [main_colour_in_v1, main_colour_in_v2])
-async def test_a_picture_replaced_within_a_tick_of_the_clock_has_new_colours(
+@pytest.mark.parametrize("main_color", [main_color_in_v1, main_color_in_v2])
+async def test_a_picture_replaced_within_a_tick_of_the_clock_has_new_colors(
     v2_client: Client,
     v2_ledfx: MagicMock,
     pictures: Path,
-    main_colour: Callable[[Client, str], Awaitable[str | None]],
+    main_color: Callable[[Client, str], Awaitable[str | None]],
 ) -> None:
     """Of the same size, too."""
     old, new = png("lime"), png("blue")
     assert len(old) == len(new)
     picture = pictures / "icons" / "led.png"
     write_at_the_same_time(picture, old)
-    assert await main_colour(v2_client, v2_ledfx.config_dir) == "#00ff00"
+    assert await main_color(v2_client, v2_ledfx.config_dir) == "#00ff00"
 
     await v2_ledfx.assets.store("icons/led.png", new, allow_overwrite=True)
     write_at_the_same_time(picture)
 
-    assert await main_colour(v2_client, v2_ledfx.config_dir) == "#0000ff"
+    assert await main_color(v2_client, v2_ledfx.config_dir) == "#0000ff"
 
 
-async def test_colours_worked_out_during_an_upload_are_not_kept_for_the_new_picture(
+async def test_colors_worked_out_during_an_upload_are_not_kept_for_the_new_picture(
     v2_client: Client,
     v2_ledfx: MagicMock,
     pictures: Path,
@@ -426,12 +426,12 @@ async def test_colours_worked_out_during_an_upload_are_not_kept_for_the_new_pict
         during_an_upload.setattr(
             "ledfx.assets.extract_gradient_metadata", upload_meanwhile
         )
-        assert await main_colour_in_v2(v2_client, v2_ledfx.config_dir) == "#00ff00"
+        assert await main_color_in_v2(v2_client, v2_ledfx.config_dir) == "#00ff00"
 
-    assert await main_colour_in_v2(v2_client, v2_ledfx.config_dir) == "#0000ff"
+    assert await main_color_in_v2(v2_client, v2_ledfx.config_dir) == "#0000ff"
 
 
-async def test_a_deleted_picture_leaves_no_colours_however_its_path_is_written(
+async def test_a_deleted_picture_leaves_no_colors_however_its_path_is_written(
     v2_client: Client, v2_ledfx: MagicMock, pictures: Path
 ) -> None:
     await v2_client.get(f"{V}/images/gradients", params={"src": "icons/led.png"})
@@ -784,7 +784,7 @@ async def test_a_picture_has_gradients(v2_client: Client, src: str) -> None:
     assert colors["led_safe"].startswith("linear-gradient(90deg, rgb(")
 
 
-async def test_colours_are_worked_out_once_and_shared_with_v1(
+async def test_colors_are_worked_out_once_and_shared_with_v1(
     v2_client: Client, v2_ledfx: MagicMock, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     extract = MagicMock(side_effect=ledfx.assets.extract_gradient_metadata)
@@ -798,7 +798,7 @@ async def test_colours_are_worked_out_once_and_shared_with_v1(
     assert extract.call_count == 2  # moving.gif
 
 
-async def test_the_colours_of_a_picture_from_the_web_are_kept_with_it(
+async def test_the_colors_of_a_picture_from_the_web_are_kept_with_it(
     v2_client: Client, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     extract = MagicMock()
@@ -809,7 +809,7 @@ async def test_the_colours_of_a_picture_from_the_web_are_kept_with_it(
     extract.assert_not_called()
 
 
-async def test_colours_do_not_wait_for_a_list_of_v1(v2_client: Client) -> None:
+async def test_colors_do_not_wait_for_a_list_of_v1(v2_client: Client) -> None:
     """It can hold the metadata cache for longer than a client waits."""
     with ledfx.assets._metadata_cache_lock:
         response = await v2_client.get(
