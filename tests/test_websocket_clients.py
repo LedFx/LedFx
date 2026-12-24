@@ -292,6 +292,78 @@ class TestPhase2ClientMetadata:
         assert websocket_connection.client_name == "TestClient (4)"
 
     @pytest.mark.asyncio
+    async def test_a_name_is_cut_to_64_characters(
+        self, monkeypatch: pytest.MonkeyPatch, websocket_connection: WebsocketConnection
+    ) -> None:
+        send = MagicMock()
+        monkeypatch.setattr(websocket_connection, "send", send)
+        for letter, set_name in (
+            ("x", websocket_connection.set_client_info_handler),
+            ("y", websocket_connection.update_client_info_handler),
+        ):
+            set_name({"id": 1, "data": {"name": letter * 65}})
+            assert websocket_connection.client_name == letter * 64
+            response = send.call_args[0][0]
+            assert response["name"] == letter * 64
+            assert not response.get("name_conflict")
+            [listed] = WebsocketConnection.get_all_clients_metadata().values()
+            assert listed["name"] == letter * 64
+
+    @pytest.mark.asyncio
+    async def test_the_counter_of_a_taken_name_fits(
+        self, monkeypatch: pytest.MonkeyPatch, websocket_connection: WebsocketConnection
+    ) -> None:
+        """Names that are the same once they are cut are the same name."""
+        WebsocketConnection.client_metadata["uuid-1"] = _metadata("x" * 64)
+        WebsocketConnection.client_metadata["uuid-2"] = _metadata("x" * 60 + " (2)")
+        send = MagicMock()
+        monkeypatch.setattr(websocket_connection, "send", send)
+        websocket_connection.set_client_info_handler(
+            {"id": 1, "data": {"name": "x" * 64 + "y"}}
+        )
+        assert websocket_connection.client_name == "x" * 60 + " (3)"
+        assert send.call_args[0][0]["name_conflict"] is True
+
+    @pytest.mark.asyncio
+    async def test_a_new_name_that_is_taken_once_it_is_cut(
+        self, monkeypatch: pytest.MonkeyPatch, websocket_connection: WebsocketConnection
+    ) -> None:
+        WebsocketConnection.client_metadata["uuid-1"] = _metadata("x" * 64)
+        send_error = MagicMock()
+        monkeypatch.setattr(websocket_connection, "send_error", send_error)
+        websocket_connection.update_client_info_handler(
+            {"id": 1, "data": {"name": "x" * 65}}
+        )
+        [_, error] = send_error.call_args[0]
+        assert error == f"Name '{'x' * 64}' is already taken by another client"
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        ("name", "kept"),
+        [
+            (5, 5),
+            (["a"], ["a"]),
+            (["x" * 64], "['" + "x" * 62),
+        ],
+        ids=["number", "list", "long list"],
+    )
+    async def test_a_name_that_is_not_text(
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+        websocket_connection: WebsocketConnection,
+        name: object,
+        kept: object,
+    ) -> None:
+        send = MagicMock()
+        monkeypatch.setattr(websocket_connection, "send", send)
+        for set_name in (
+            websocket_connection.set_client_info_handler,
+            websocket_connection.update_client_info_handler,
+        ):
+            set_name({"id": 1, "data": {"name": name}})
+            assert websocket_connection.client_name == kept
+
+    @pytest.mark.asyncio
     async def test_update_client_info_name_only(self, websocket_connection, mock_ledfx):
         """Test update_client_info updates name only"""
         # Pre-set initial metadata

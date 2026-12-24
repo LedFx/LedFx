@@ -4,7 +4,7 @@ both websockets share. The list itself is WebsocketConnection.client_metadata.""
 import json
 import logging
 from collections.abc import Mapping
-from typing import Literal, TypedDict
+from typing import Literal, TypedDict, TypeVar
 
 from ledfx.api.jsonutil import default
 from ledfx.fsutil import HALF_AN_EMOJI_AS_JSON
@@ -17,6 +17,7 @@ ClientType = Literal[
 BroadcastType = Literal["visualiser_control", "scene_sync", "color_palette", "custom"]
 TargetMode = Literal["all", "type", "names", "uuids"]
 MAX_PAYLOAD_SIZE = 2048
+MAX_NAME_LENGTH = 64
 
 
 class ClientMetadata(TypedDict):
@@ -41,6 +42,16 @@ class TargetConfig(TypedDict, total=False):
 def default_name(client_id: str) -> str:
     """The name of a client that gave none."""
     return f"Client-{client_id[:8]}"
+
+
+NameT = TypeVar("NameT")
+
+
+def cut_name(name: NameT, most: int = MAX_NAME_LENGTH) -> NameT | str:
+    """The first characters of name, most of them at most. v1 takes any JSON for a
+    name: what isn't text stays as it is, unless its text is longer."""
+    text = str(name)
+    return text[:most] if len(text) > most else name
 
 
 def name_taken(

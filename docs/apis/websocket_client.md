@@ -72,6 +72,7 @@ Each WebSocket connection should maintain a persistent identity with metadata th
 - **Conflict Resolution (Explicit Rename)**: When `update_client_info` is called with a taken name, reject with error
   - User-initiated renames require explicit acknowledgment - no silent auto-modification
   - Client must choose alternative name and retry
+- **Length**: A name is cut to 64 characters, with the counter if it has one. The confirmation has the name as it is then
 - **Auto-generation**: If no name provided, generate: `"Client-{first-8-chars-of-uuid}"`
 - **Persistence**: Name persists for the duration of the connection only
 - **Updates**: Clients can request name changes after connection via `update_client_info` (subject to uniqueness check)
