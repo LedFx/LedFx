@@ -12,6 +12,7 @@ from ledfx.configuration.fields import JobId
 from ledfx.launchpad_discovery import FoundLaunchpad
 from ledfx.lifx_discovery import FoundLIFX
 from ledfx.mqtt_discovery import FoundBroker, FoundHomeAssistant
+from ledfx.music_assistant_discovery import FoundMusicAssistant
 from ledfx.pairing import Paired
 from ledfx.pairing import WaitingFor as KnownStep
 from ledfx.sendspin.discovery import FoundSendspinServer
@@ -24,6 +25,7 @@ JobKind = Literal[
     "discover-launchpad",
     "discover-sendspin",
     "discover-mqtt",
+    "discover-music-assistant",
     "refresh-audio-devices",
     "pair",
     "set-up-wled",
@@ -35,9 +37,14 @@ FoundDevice = Annotated[
     Field(discriminator="type"),
 ]
 FoundForMQTT = Annotated[FoundBroker | FoundHomeAssistant, Field(discriminator="found")]
-# What the search of a job has found: devices, Sendspin servers, or MQTT brokers
-# and Home Assistants.
-Found = Sequence[FoundDevice] | Sequence[FoundSendspinServer] | Sequence[FoundForMQTT]
+# What the search of a job has found: devices, Sendspin servers, MQTT brokers and
+# Home Assistants, or Music Assistant servers.
+Found = (
+    Sequence[FoundDevice]
+    | Sequence[FoundSendspinServer]
+    | Sequence[FoundForMQTT]
+    | Sequence[FoundMusicAssistant]
+)
 
 
 def discoverable_types() -> frozenset[str]:

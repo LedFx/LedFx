@@ -16,6 +16,7 @@ from ledfx import (
 )
 from ledfx.events import Resource
 from ledfx.mqtt_discovery import BROKER_SERVICE, HOME_ASSISTANT_SERVICE
+from ledfx.music_assistant_discovery import MUSIC_ASSISTANT_SERVICE
 from ledfx.sendspin import discovery as sendspin_discovery
 from ledfx.utils import WLED
 from ledfx.wled_discovery import WLEDDiscovery
@@ -100,6 +101,7 @@ async def test_it_lists_the_wleds_it_finds_and_adds_none(
         ("launchpad", "find_launchpad"),
         ("sendspin", "find_sendspin_servers"),
         ("mqtt", "find_mqtt"),
+        ("music-assistant", "find_music_assistant"),
     ],
 )
 async def test_who_listens_hears_that_a_search_found_something(
@@ -133,6 +135,7 @@ def go_on_until_cancelled(client: Client, monkeypatch: pytest.MonkeyPatch) -> No
     monkeypatch.setattr(wled_discovery, "WLED_SEARCH_S", 60)
     monkeypatch.setattr("ledfx.api.v2.routes.discovery.SENDSPIN_SEARCH_S", 60)
     monkeypatch.setattr("ledfx.api.v2.routes.discovery.MQTT_SEARCH_S", 60)
+    monkeypatch.setattr("ledfx.api.v2.routes.discovery.MUSIC_ASSISTANT_SEARCH_S", 60)
     core_of(client).config.lifx_discovery_timeout = 60
 
 
@@ -141,7 +144,9 @@ async def cancel(client: Client, job: dict[str, object]) -> None:
     assert (await response.json())["status"] == "cancelled"
 
 
-@pytest.mark.parametrize("kind", ["wled", "lifx", "sendspin", "mqtt"])
+@pytest.mark.parametrize(
+    "kind", ["wled", "lifx", "sendspin", "mqtt", "music-assistant"]
+)
 async def test_a_second_request_joins_the_search_that_runs(
     v2_client: Client, monkeypatch: pytest.MonkeyPatch, kind: str
 ) -> None:
@@ -324,6 +329,32 @@ async def test_it_lists_mqtt_brokers_and_home_assistant(
     ]
 
 
+async def test_it_lists_music_assistant_servers(
+    v2_client: Client, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("ledfx.api.v2.routes.discovery.MUSIC_ASSISTANT_SEARCH_S", 0.1)
+    FakeMdns(
+        Advertised(
+            f"0123abcd.{MUSIC_ASSISTANT_SERVICE}",
+            "music.test.",
+            IPv4Address("127.0.0.2"),
+            port=8095,
+            properties={"name": "Our music"},
+        )
+    ).install(monkeypatch)
+    started = await start(v2_client, "/api/v2/discovery/music-assistant")
+    job = await when_ended(v2_client, started)
+    assert (job["kind"], job["status"]) == ("discover-music-assistant", "succeeded")
+    assert job["result"] == [
+        {
+            "found": "music_assistant",
+            "name": "Our music",
+            "address": "127.0.0.2",
+            "port": 8095,
+        }
+    ]
+
+
 @pytest.mark.parametrize(
     ("search", "can_cancel"),
     [
@@ -331,6 +362,7 @@ async def test_it_lists_mqtt_brokers_and_home_assistant(
         ("lifx", True),
         ("sendspin", True),
         ("mqtt", True),
+        ("music-assistant", True),
         ("launchpad", False),
     ],
 )

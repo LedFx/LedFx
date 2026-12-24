@@ -957,7 +957,11 @@ async def test_discoverable_is_true_of_the_devices_that_have_a_search(
         for spec in router.routes
         if spec.path.startswith("/discovery/")
     }
-    assert discoverable == searches - {"sendspin", "mqtt"}  # these are no devices
+    assert discoverable == searches - {
+        "sendspin",
+        "mqtt",
+        "music-assistant",
+    }  # these are no devices
     # GET /hubs/{hub_id}/available-devices lists these.
     assert "openrgb" not in discoverable
     assert "wled" in discoverable
@@ -972,6 +976,7 @@ async def test_an_integration_says_which_search_finds_what_it_connects_to(
     assert {t: search for t, search in searches.items() if search is not None} == {
         "mqtt": "mqtt",
         "mqtt_hass": "mqtt",
+        "music_assistant": "music-assistant",
     }
     paths = as_dict(build_standalone_spec()["paths"])
     for search in set(searches.values()) - {None}:

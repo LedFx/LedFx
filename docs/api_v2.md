@@ -378,6 +378,7 @@ Discovery and jobs:
 | `POST /discovery/launchpad` | The same for a Launchpad attached to LedFx's machine |
 | `POST /discovery/sendspin` | Start a search for Sendspin servers |
 | `POST /discovery/mqtt` | Start a search for MQTT brokers and Home Assistant |
+| `POST /discovery/music-assistant` | Start a search for Music Assistant servers |
 | `POST /audio/devices/refresh` | Look for the sound inputs of LedFx's machine again, for one that LedFx didn't notice by itself. Its job has no result: read `GET /audio/devices` when it has ended |
 | `GET /jobs/{job_id}` | Read a job: its status, and what it has found so far. The websocket tells of each change |
 | `POST /jobs/{job_id}/cancel` | End a job early; it keeps what it had found |
@@ -555,7 +556,8 @@ Settings schemas, for making forms (`?language=` for [their texts](#texts-for-pe
   reason.
 - An integration type's `discoverable_with` names the search that finds what it
   connects to: `mqtt` for `POST /discovery/mqtt`, with the types `mqtt` and
-  `mqtt_hass`. It is null for the others.
+  `mqtt_hass`, and `music-assistant` for `POST /discovery/music-assistant`. It is null
+  for the others.
 - A device type's `summary` says in one sentence what it is for. It is null for a
   type of an extension that doesn't say.
 - A device type's `discoverable` is true when a search built into LedFx finds such

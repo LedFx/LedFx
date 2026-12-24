@@ -20,6 +20,7 @@ from ledfx.hue_discovery import HUE_SERVICE
 from ledfx.lifx_discovery import LIFX_SERVICE
 from ledfx.mdns import Mdns
 from ledfx.mqtt_discovery import BROKER_SERVICE, HOME_ASSISTANT_SERVICE
+from ledfx.music_assistant_discovery import MUSIC_ASSISTANT_SERVICE
 from ledfx.nanoleaf_discovery import NANOLEAF_SERVICE
 from ledfx.palette import Palette
 from ledfx.preview import CoreDeviceFrames
@@ -37,6 +38,7 @@ MDNS_SERVICE_TYPES = (
     SENDSPIN_SERVICE,
     BROKER_SERVICE,
     HOME_ASSISTANT_SERVICE,
+    MUSIC_ASSISTANT_SERVICE,
 )
 
 
