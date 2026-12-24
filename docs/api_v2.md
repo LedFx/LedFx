@@ -330,7 +330,8 @@ A client that stores something about a LedFx knows it again by the `id` in `GET 
 at another address:
 
 - It stays the same after a restart, an update and `POST /config/reset`. In safe mode it is
-  `null`: LedFx doesn't know its config then, so keep the id that you have.
+  `null`: LedFx doesn't know its config then, so keep the id that you have. After a
+  reset out of safe mode it can be another one, as the old one is only in the broken file.
 - `POST /config/import` takes the id in the file. After a move to another computer, clients
   find the same LedFx there. A file without an id leaves LedFx its own.
 - Two computers that were set up from one export therefore have the same id, and a client
