@@ -11,8 +11,12 @@ import pytest
 
 pytest.importorskip("aiosendspin", exc_type=ImportError)
 
+from aiosendspin.client.models import AudioFormat, PCMFormat
+from aiosendspin.models import AudioCodec
+
 from ledfx.sendspin.playback import PlaybackBuffer
 from tests.test_utilities.fake_sendspin import (
+    PCM,
     PIECE,
     PIECE_US,
     RATE,
@@ -177,8 +181,46 @@ def test_a_failing_callback_does_not_end_the_audio(
         assert hear_all(server, heard) == [0.5]
 
 
+def test_plain_sound_from_the_lowest_to_the_highest_sample(server: FakeServer) -> None:
+    samples = [-32768, -1, 0, 1, 32767] * (PIECE // 5)
+    heard = Heard(server)
+    with open_stream(server, heard):
+        audio = np.array(samples, dtype="<i2").tobytes()
+        server.tell("audio_chunk", server.clock_us, audio, PCM, 0)
+        wait_until(lambda: bool(heard.pieces))
+    [(_, piece)] = heard.pieces
+    assert (piece * 32768).tolist() == samples
+
+
+@pytest.mark.parametrize(
+    ("codec", "channels", "bits"),
+    [
+        (AudioCodec.PCM, 2, 16),
+        (AudioCodec.PCM, 1, 24),
+        (AudioCodec.OPUS, 1, 16),
+    ],
+)
+def test_audio_that_ledfx_did_not_ask_for_is_no_noise(
+    server: FakeServer,
+    caplog: pytest.LogCaptureFixture,
+    codec: AudioCodec,
+    channels: int,
+    bits: int,
+) -> None:
+    """And told once a stream."""
+    heard = Heard(server)
+    with open_stream(server, heard):
+        audio_format = AudioFormat(codec, PCMFormat(RATE, channels, bits))
+        for _ in range(3):
+            server.tell("audio_chunk", server.clock_us, b"\1" * 9600, audio_format, 0)
+        server.send(0.5, PIECE, server.clock_us)
+        wait_until(lambda: bool(heard.pieces))
+    assert heard.values() == [0.5]
+    assert caplog.text.count("didn't ask for") == 1
+
+
 @pytest.mark.parametrize("libsndfile_is_there", [True, False])
-def test_flac_is_only_asked_for_if_ledfx_can_decode_it(
+def test_plain_sound_comes_first_and_flac_only_if_ledfx_can_decode_it(
     server: FakeServer, monkeypatch: pytest.MonkeyPatch, libsndfile_is_there: bool
 ) -> None:
     monkeypatch.setattr("ledfx.flac.FLAC_AVAILABLE", libsndfile_is_there)
@@ -186,7 +228,7 @@ def test_flac_is_only_asked_for_if_ledfx_can_decode_it(
         [hello] = server.hellos
 
     codecs = [audio.codec.value for audio in hello.player_support.supported_formats]
-    assert codecs == (["flac", "pcm"] if libsndfile_is_there else ["pcm"])
+    assert codecs == (["pcm", "flac"] if libsndfile_is_there else ["pcm"])
 
 
 def samples_from(first: int, count: int) -> NDArray[np.float32]:

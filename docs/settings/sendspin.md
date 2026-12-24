@@ -93,7 +93,7 @@ guarantee Music Assistant is sending it audio. When playback starts, LedFx logs
 When activated, LedFx will:
 
 1. Connect to the Sendspin server via WebSocket
-2. Negotiate for FLAC Mono, with a fallback to PCM Mono
+2. Ask for PCM Mono (about 0.8 Mbit/s), with FLAC Mono as a fallback
 3. Begin receiving audio chunks with timing information
 4. Feed the audio into the visualization pipeline synchronized with all other sendspin audio end points.
 5. If the connection drops, LedFx will automatically attempt to reconnect with exponential backoff.

@@ -98,27 +98,17 @@ def new_client(
     pairing_store: ClientPairingStore,
 ) -> SendspinClient:
     """A client that tells the server what LedFx can play."""
-    # Build supported format list — prefer FLAC (lower bandwidth)
-    # then fall back to PCM. Server picks the first mutually supported.
-    # Request mono since LedFx downmixes to mono anyway.
-    supported_formats: list[SupportedAudioFormat] = []
+    # The server takes the first it can send. Plain sound comes first: LedFx has
+    # nothing to decode, and one channel, all that LedFx uses, is only 0.8 Mbit/s.
+    codecs = [AudioCodec.PCM]
     if flac.FLAC_AVAILABLE:
-        supported_formats.append(
-            SupportedAudioFormat(
-                codec=AudioCodec.FLAC,
-                channels=1,
-                sample_rate=sample_rate,
-                bit_depth=16,
-            ),
-        )
-    supported_formats.append(
+        codecs.append(AudioCodec.FLAC)
+    supported_formats = [
         SupportedAudioFormat(
-            codec=AudioCodec.PCM,
-            channels=1,
-            sample_rate=sample_rate,
-            bit_depth=16,
-        ),
-    )
+            codec=codec, channels=1, sample_rate=sample_rate, bit_depth=16
+        )
+        for codec in codecs
+    ]
 
     player_support = ClientHelloPlayerSupport(
         supported_formats=supported_formats,

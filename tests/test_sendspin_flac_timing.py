@@ -168,7 +168,7 @@ def test_damaged_audio_is_told_once_a_stream(
     with caplog.at_level(logging.WARNING, logger="ledfx.sendspin.stream"):
         for number in range(20):
             player.send(RUBBISH, number)
-        assert caplog.text.count("damaged audio") == 1
+        assert caplog.text.count("audio that LedFx can't use") == 1
         player.server.start_stream()
         player.send(RUBBISH, 20)
-    assert caplog.text.count("damaged audio") == 2
+    assert caplog.text.count("audio that LedFx can't use") == 2
