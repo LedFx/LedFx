@@ -37,8 +37,8 @@ A virtual machine can hide it. In Proxmox, set the machine's processor type to `
 `x86-64-v2` instead of `kvm64`, then shut the machine down and start it again. A
 restart from inside isn't enough.
 
-Without it LedFx doesn't start, and the log says `NumPy was built with baseline
-optimizations: (X86_V2) but your machine doesn't support: (X86_V2)`.
+Without it LedFx doesn't start, and the terminal, or the container's log, says `NumPy was
+built with baseline optimizations: (X86_V2) but your machine doesn't support: (X86_V2)`.
 
 ## Windows Installation
 
