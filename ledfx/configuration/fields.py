@@ -418,7 +418,7 @@ class PaletteSetting:
         except GradientWithoutColors as err:
             # Stored settings are read again and again.
             _LOGGER.debug(
-                "The setting %s has its default gradient: the one given has no colours",
+                "The setting %s has its default gradient: the one given has no colors",
                 info.field_name,
             )
             raise PydanticUseDefault from err

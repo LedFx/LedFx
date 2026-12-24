@@ -19,11 +19,11 @@ outside the times in their data sheets.
 | Ground | A ground pin, such as pin 20, and the ground of the strip's power supply |
 | 5 V | The strip's own power supply |
 
-A strip on 5 V may not read the Pi's 3.3 V signal reliably. If colours are
+A strip on 5 V may not read the Pi's 3.3 V signal reliably. If colors are
 wrong or flicker, put a level shifter between the two, such as a 74AHCT125.
 
 Use bus 0 on every model before the Raspberry Pi 5. Bus 1 pauses after every
-3 bytes there, so the strip may show wrong colours.
+3 bytes there, so the strip may show wrong colors.
 
 ## Setup
 
@@ -46,7 +46,7 @@ Use bus 0 on every model before the Raspberry Pi 5. Bus 1 pauses after every
 4. On a Raspberry Pi 3 or Zero 2, add `core_freq=250` to
    `/boot/firmware/config.txt`. On a Raspberry Pi 4, add `core_freq=500` and
    `core_freq_min=500`. Then restart the Pi. Without these settings the SPI
-   clock changes with the load on the Pi, and the strip shows wrong colours. A
+   clock changes with the load on the Pi, and the strip shows wrong colors. A
    Raspberry Pi 5 needs nothing.
 5. In LedFx, add a device of the type **Raspberry Pi SPI (WS281x)**. Each SPI
    bus drives one strip: a second device on the same bus stays offline.
@@ -64,8 +64,8 @@ For bus 1, the device is `/dev/spidev1.0`.
 - **Color order**: `GRB` suits most strips. If red and green are swapped, try
   `RGB`.
 - **White mode**: `None` for a strip without white LEDs. For an RGBW strip,
-  `Zero` leaves the white LED off, `Brighter` adds it to the colours, and
-  `Accurate` replaces the white in the colours with it. `Brighter` lights all
+  `Zero` leaves the white LED off, `Brighter` adds it to the colors, and
+  `Accurate` replaces the white in the colors with it. `Brighter` lights all
   four LEDs at once: check that the power supply can take it.
 
 ## Strip length and frame rate

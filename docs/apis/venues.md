@@ -1,7 +1,7 @@
 # Venues API
 
-A **venue** is a named group of virtuals with a grid of colour pads. Activating a
-pad recolours everything the venue's virtuals show, while their effects keep
+A **venue** is a named group of virtuals with a grid of color pads. Activating a
+pad recolors everything the venue's virtuals show, while their effects keep
 running, until the override is cleared. A virtual belongs to one venue at most.
 
 **Base URL:** `http://<host>:<port>/api/venues`
@@ -42,7 +42,7 @@ running, until the override is cleared. A virtual belongs to one venue at most.
 | `POST /api/venues` | `{"name": "Main Stage", "rows": 4, "cols": 4}` | Creates a venue without virtuals, its pads filled with a rainbow. `rows` and `cols` are optional and default to 4 |
 | `GET /api/venues/{venue_id}` | | Returns one venue: `{"venue": {...}}` |
 | `PUT /api/venues/{venue_id}` | `{"name": "...", "color_pads": {...}}` | Changes the name, the pads or both |
-| `PUT /api/venues/{venue_id}` | `{"action": "add_virtual", "virtual_id": "vrt_7k2m9x4qwe"}` | Adds a virtual, which gets the colour of the pad that is on. Fails if it is in another venue |
+| `PUT /api/venues/{venue_id}` | `{"action": "add_virtual", "virtual_id": "vrt_7k2m9x4qwe"}` | Adds a virtual, which gets the color of the pad that is on. Fails if it is in another venue |
 | `PUT /api/venues/{venue_id}` | `{"action": "remove_virtual", "virtual_id": "vrt_7k2m9x4qwe"}` | Removes a virtual and clears its override |
 | `DELETE /api/venues/{venue_id}` | | Deletes the venue and clears its virtuals' overrides |
 | `POST /api/venues/{venue_id}/override` | `{"pad_index": 0}` | Activates a pad. Pads are counted from 0, row by row |
@@ -53,7 +53,7 @@ running, until the override is cleared. A virtual belongs to one venue at most.
 
 A failed request answers `"status": "failed"` with the reason in
 `payload.reason`, most of them with HTTP status 200, as elsewhere in v1. Values
-that don't validate, such as a grid that is too big or a pad colour that can't be
+that don't validate, such as a grid that is too big or a pad color that can't be
 read, are a 400. In safe mode venues can't be changed, but overrides still work.
 
 ### Changing the pads
@@ -63,19 +63,19 @@ To change pads, send `color_pads` with the whole `pads` list, one pad per cell.
 rainbow** and the request still succeeds. That is how a grid is resized: send the
 new `rows` and `cols`, and the custom pads are replaced.
 
-## What an override recolours
+## What an override recolors
 
-- **Effects with a gradient setting** draw with the pad's colour or gradient in
-  place of their own gradient. Only the gradient is replaced. Colours the effect
+- **Effects with a gradient setting** draw with the pad's color or gradient in
+  place of their own gradient. Only the gradient is replaced. Colors the effect
   has settings of its own for stay as they are: the text of `texter2d` and
   `number` (unless the text uses the gradient), the peak marks of
-  `equalizer2d`, the sparks of `power`, and the background colour of any of
+  `equalizer2d`, the sparks of `power`, and the background color of any of
   these effects.
-- **All other effects** are recoloured after they are drawn. Each pixel keeps its
-  brightness. A solid pad gives every pixel the pad's colour; a gradient pad picks
-  the colour from the pixel's hue.
+- **All other effects** are recolored after they are drawn. Each pixel keeps its
+  brightness. A solid pad gives every pixel the pad's color; a gradient pad picks
+  the color from the pixel's hue.
 
 An override stays on when the virtual's effect changes. A virtual added to the
-venue while a pad is on gets the colour the others have at once. A pad that is
-changed while it is on shows its new colour when a pad is activated again. An
+venue while a pad is on gets the color the others have at once. A pad that is
+changed while it is on shows its new color when a pad is activated again. An
 override is not saved, so a restart clears it.

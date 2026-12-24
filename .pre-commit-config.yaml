@@ -51,6 +51,15 @@ repos:
         language: pygrep
         entry: '\]\(/|^\[[^\]]+\]: +/'
         files: ^docs/.*\.md$
+  # What people read has one spelling: the docs, the texts of LedFx and the API.
+  - repo: local
+    hooks:
+      - id: color-not-colour
+        name: color, not colour
+        language: pygrep
+        entry: '(?i)colour'
+        files: ^(docs/|ledfx/translations/|openapi/|ui/api/)
+        types: [text]
   # Renovate bumps ledfx/api/v2/docs/SCALAR_VERSION; this rebuilds the vendored
   # bundle to match, and autofix commits the result to the PR. A no-op (and
   # offline) when the bundle is already in step.

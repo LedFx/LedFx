@@ -1038,7 +1038,7 @@ class MQTT_HASS(Integration):
                 color = payload.get("color", None)
 
                 if color is not None:
-                    what = f"colour of virtual {virtualid}"
+                    what = f"color of virtual {virtualid}"
                     settings = self._settings(
                         what, lambda: {"color": coerce_color(color)}
                     )

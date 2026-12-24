@@ -88,7 +88,7 @@ test('one effect can keep its gradient, or always take the colours of the cover'
 	await page.goto(`/#/lights/${SHELF}`);
 	await page.getByRole('button', { name: 'Advanced' }).click();
 	await page.getByRole('combobox', { name: 'When a track with a cover plays' }).click();
-	await page.getByRole('option', { name: 'Take the colours of the cover' }).click();
+	await page.getByRole('option', { name: 'Take the colors of the cover' }).click();
 	await expect.poll(async () => (await read(request, effect)).config.gradient_source).toBe('album');
 	await request.put(effect, { data: { type: before.type, config: before.config } });
 });

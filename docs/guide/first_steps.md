@@ -18,7 +18,7 @@ The **Lights** page starts with four steps, and ticks each one when it is done:
 2. **Choose the sound.** That is a microphone, what the computer plays, or a sound
    server in your home. [Where is your music?](where_is_your_music.md) helps you choose.
 3. **Choose an effect.** Press a light, then the picture of an effect. It starts at
-   once. See [Effects and colours](effects.md).
+   once. See [Effects and colors](effects.md).
 4. **Keep it as a scene.** One press brings your lights back to how they are now. See
    [Scenes](../settings/scenes.md).
 
@@ -27,7 +27,7 @@ The **Lights** page starts with four steps, and ticks each one when it is done:
 | Page | What it is for |
 |---|---|
 | **Lights** | Everything that shines: switch it on, give it an effect, change how bright it is |
-| **Scenes** | What several lights do together, playlists and colour pads |
+| **Scenes** | What several lights do together, playlists and color pads |
 | **Audio** | What LedFx listens to, and what happens in silence |
 | **Devices** | The hardware behind your lights |
 | **Explore** | All that LedFx can do, and the way there |

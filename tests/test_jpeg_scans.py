@@ -127,7 +127,7 @@ def test_its_colours_are_not_worked_out(
 ) -> None:
     found = extract_gradient_metadata(io.BytesIO(TOO_MANY))
     assert [(r.getMessage(), r.exc_info) for r in caplog.records] == [
-        ("No colours of a JPEG with too many scans", None)
+        ("No colors of a JPEG with too many scans", None)
     ]
     assert found["metadata"]["pattern"] == "fallback"
     nothing_is_decoded.assert_not_called()

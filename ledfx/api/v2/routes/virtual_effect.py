@@ -75,8 +75,8 @@ async def update_virtual_effect(
     started meanwhile. While a temporary effect runs, that is the one changed.
     The settings are checked against the running effect's type. A setting
     the change leaves alone is kept even if it lies outside the bounds v2
-    accepts in a request. A colour
-    change on an effect that blends colours restarts it, so it fades in.
+    accepts in a request. A color
+    change on an effect that blends colors restarts it, so it fades in.
     A restart keeps the virtual's pause state.
     """
     ensure_writable(ledfx)  # safe mode answers before a 404, a 409 or a 422

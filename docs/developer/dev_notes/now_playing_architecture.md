@@ -255,7 +255,7 @@ AlbumArtResolver.on_track_changed(metadata)  ->  async MusicBrainz lookup
 
 ### Gradient
 
-`apply_gradient_to_virtuals()` calls `VirtualManager.apply_global_config()` with the gradient, which resolves it, samples the colour groups, updates all matching active effects and persists the config. Configured ids that no longer exist are dropped; in safe mode nothing is applied.
+`apply_gradient_to_virtuals()` calls `VirtualManager.apply_global_config()` with the gradient, which resolves it, samples the color groups, updates all matching active effects and persists the config. Configured ids that no longer exist are dropped; in safe mode nothing is applied.
 
 Target scope: `gradient.virtual_ids` if non-empty, otherwise all virtuals.
 

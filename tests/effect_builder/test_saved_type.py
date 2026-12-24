@@ -87,7 +87,7 @@ def test_a_number_is_a_setting_with_its_range() -> None:
 
 def test_a_dial_without_a_label_has_the_title_of_the_nodes_setting() -> None:
     saved_type = _type(_document("solid", {}, {"param": "color"}))
-    assert _schema(saved_type, "color")["title"] == "Colour"
+    assert _schema(saved_type, "color")["title"] == "Color"
 
 
 def test_a_setting_that_the_document_leaves_out_has_its_own_default() -> None:

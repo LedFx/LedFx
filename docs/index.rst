@@ -10,7 +10,7 @@
    /guide/effects
    /settings/scenes
    /settings/playlists
-   /guide/colour_pads
+   /guide/color_pads
    /guide/play_live
    /howto/virtuals
    /howto/mapping

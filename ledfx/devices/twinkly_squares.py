@@ -423,7 +423,7 @@ class TwinklySquaresDevice(NetworkedDevice[ConnectionlessOutput[TwinklyOutput]])
                 "the Twinkly left real-time mode",
                 told=Message(
                     "twinkly_stopped_streaming",
-                    "The Twinkly stopped showing LedFx's colours.",
+                    "The Twinkly stopped showing LedFx's colors.",
                 ),
             ),
             unanswered_when_away=2,

@@ -1,6 +1,6 @@
 # What plays
 
-When LedFx knows which track plays, your lights can take the colours of its cover, show
+When LedFx knows which track plays, your lights can take the colors of its cover, show
 the cover, or run artist and title across.
 
 Open **Audio** and press **Show it on your lights**.
@@ -23,7 +23,7 @@ While a Sendspin server has a track, also a paused one, only that server counts.
 
 | Switch | What happens when a track starts |
 |---|---|
-| **Colours from the cover** | Effects with a gradient take the colours of the cover |
+| **Colors from the cover** | Effects with a gradient take the colors of the cover |
 | **Artist and title** | They run across the light, which then goes on with what it did |
 | **The cover** | The light shows it, and then goes on with what it did |
 
@@ -37,4 +37,4 @@ under **Advanced** in its settings, can keep its own gradient or always take the
 LedFx takes the cover that the player or the server gives. If a player on LedFx's computer
 gives none, LedFx searches with artist and title, which takes some seconds and can find
 another album of the same artist. If it finds none, the last song's cover goes, and the
-lights keep their colours.
+lights keep their colors.

@@ -1,4 +1,4 @@
-"""v2 models of the palette: saved and built-in colours and gradients."""
+"""v2 models of the palette: saved and built-in colors and gradients."""
 
 import math
 from typing import Annotated, Self
@@ -16,21 +16,21 @@ _CLOSED = ConfigDict(extra="forbid", frozen=True)
 
 
 def drawable_gradient(value: str) -> str:
-    """A gradient with colours, each at a position that is a number. A single
-    colour works too."""
+    """A gradient with colors, each at a position that is a number. A single
+    color works too."""
     parsed = parse_gradient(value)
     if isinstance(parsed, ParsedGradient):
         if not parsed.colors:
             raise BadValue(
                 Message(
-                    "gradient_without_colors", "A gradient needs at least one colour"
+                    "gradient_without_colors", "A gradient needs at least one color"
                 )
             )
         if not all(math.isfinite(position) for _, position in parsed.colors):
             raise BadValue(
                 Message(
                     "gradient_position_missing",
-                    "Each colour of a gradient needs a position",
+                    "Each color of a gradient needs a position",
                 )
             )
     return value
@@ -57,7 +57,7 @@ class _Entry(BaseModel):
 
 
 class Color(_Entry):
-    """A colour, as hex."""
+    """A color, as hex."""
 
 
 class Gradient(_Entry):

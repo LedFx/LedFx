@@ -20,8 +20,8 @@ all of them show the same.
 - **Scenes** and **Playlists**: press one to start it. The one that is on is marked. Press a
   playlist again to pause it. While a
   playlist plays, you can go to the scene before or the next one, pause it and stop it.
-- **[Colour pads](colour_pads.md)**: each set is there under its name. Press a pad to give
-  its lights that colour. Press the same pad again, and they have their own colours back.
+- **[Color pads](color_pads.md)**: each set is there under its name. Press a pad to give
+  its lights that color. Press the same pad again, and they have their own colors back.
 - **Flash**: all lights go white for as long as you hold it. Tap it for a short flash. If the
   phone loses its connection meanwhile, the flash ends by itself after two seconds. A light
   that is switched off, or has no effect, doesn't flash.
@@ -34,4 +34,4 @@ The cross at the top leads back to **Scenes**. What you started goes on.
 
 Make your scenes, playlists and pads before the party: this page only plays them. See
 [Scenes](../settings/scenes.md), [Playlists](../settings/playlists.md) and
-[Colour pads](colour_pads.md).
+[Color pads](color_pads.md).

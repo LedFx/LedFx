@@ -29,7 +29,7 @@ settings of a virtual, on the [classic page](../guide/classic_page.md). The sett
 how frames are sent.
 
 While you calibrate a virtual, each segment now always shows its moving pattern. With
-the setting on, it used to be one plain colour.
+the setting on, it used to be one plain color.
 
 ## See how long it takes
 

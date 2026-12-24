@@ -45,7 +45,7 @@ async def clear_effects(body: ClearEffects, ledfx: LedFxDep) -> None:
 async def apply_effect_config(body: ApplyConfig, ledfx: LedFxDep) -> ApplyConfigCounts:
     """Write settings into every running effect that has them.
 
-    A gradient also sets the colours sampled from it, except those given. Each
+    A gradient also sets the colors sampled from it, except those given. Each
     running effect is counted as updated, skipped (it has none of the settings)
     or failed (it refused them). 404 if an id in virtual_ids does not exist
     (nothing is written).
@@ -97,13 +97,13 @@ async def set_effect_on_virtuals(
 async def force_virtual_color(
     virtual_id: VirtualIdParam, body: ForceColor, ledfx: LedFxDep
 ) -> None:
-    """Fill the virtual with a colour until its effect draws again."""
+    """Fill the virtual with a color until its effect draws again."""
     ledfx.virtuals.force_color(virtual_id, body.color)
 
 
 @router.post("/virtuals/force-color", status=204)
 async def force_color(body: ForceColor, ledfx: LedFxDep) -> None:
-    """Fill every device's own virtual with a colour."""
+    """Fill every device's own virtual with a color."""
     ledfx.virtuals.force_color(None, body.color)
 
 

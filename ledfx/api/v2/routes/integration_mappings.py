@@ -96,7 +96,7 @@ async def create_mapping(
 ) -> Mapping:
     """Let DMX channels control lights.
 
-    A trigger presses a colour pad, a color mapping colours lights, and a
+    A trigger presses a color pad, a color mapping colors lights, and a
     fixture makes them a wash light. A pad_set_id or virtual_id names the lights,
     and must be there.
     """

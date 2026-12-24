@@ -9,7 +9,7 @@ export interface paths {
         };
         /**
          * List the pictures LedFx has: the user's, then the built-in ones.
-         * @description With source only those. A picture's colours are not in the list: read them
+         * @description With source only those. A picture's colors are not in the list: read them
          *     with /images/gradients. Nor is the cover of the track that plays, which GET
          *     /now-playing has.
          */
@@ -973,7 +973,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Flash these lights with a colour (default: all).
+         * Flash these lights with a color (default: all).
          * @description It ends by itself. For one that lasts while a finger holds it, ask for 2 seconds
          *     and renew it each second with a PATCH: then no light stays on when the client is
          *     gone. Of several flashes on a light the latest shows, and the one before comes
@@ -1356,7 +1356,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get gradients made of a picture's colours. */
+        /** Get gradients made of a picture's colors. */
         get: operations["get_image_gradients"];
         put?: never;
         post?: never;
@@ -1463,7 +1463,7 @@ export interface paths {
          * @description Only when a person asks for it, after they have seen the device's changes in GET
          *     /integrations/{integration_id}. LedFx writes those to the WLED and restarts it, and
          *     keeps all its other settings. The WLED then shows what it shows after being switched
-         *     on: an effect or a colour that nobody saved in it is gone. Say so before the press.
+         *     on: an effect or a color that nobody saved in it is gone. Say so before the press.
          *
          *     Answers at once with a job; read it with GET /jobs/{job_id}. It often takes about 20
          *     seconds, but some WLEDs need minutes to get back into their Wi-Fi. The job waits up
@@ -1514,7 +1514,7 @@ export interface paths {
          * Choose the effect that a segment of a WLED draws itself.
          * @description Only when a person asks for it. As in WLED, the effect comes with its own speed,
          *     intensity and other settings, and with its own palette if it has one: the segment
-         *     loses those that it had. If it shows this effect already, it keeps them. Its colours
+         *     loses those that it had. If it shows this effect already, it keeps them. Its colors
          *     stay, and so do the other segments, the brightness, and what is switched on or off.
          *
          *     A playlist that runs in the WLED ends (runs_playlist), and the WLED no longer counts
@@ -1640,7 +1640,7 @@ export interface paths {
         put?: never;
         /**
          * Let DMX channels control lights.
-         * @description A trigger presses a colour pad, a color mapping colours lights, and a
+         * @description A trigger presses a color pad, a color mapping colors lights, and a
          *     fixture makes them a wash light. A pad_set_id or virtual_id names the lights,
          *     and must be there.
          */
@@ -1857,7 +1857,7 @@ export interface paths {
          *     exist is a 422; a virtual_ids list may keep the ids it has of virtuals
          *     that are gone.
          *
-         *     The gradient colours every virtual when its virtual_ids is null. An empty
+         *     The gradient colors every virtual when its virtual_ids is null. An empty
          *     list is a 422 there: enabled = false stops the gradient. The track text and
          *     the cover show on the virtuals that are listed, so on none by default.
          *
@@ -1982,11 +1982,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List the sets of colour pads. */
+        /** List the sets of color pads. */
         get: operations["list_pad_sets"];
         put?: never;
         /**
-         * Create a set of colour pads.
+         * Create a set of color pads.
          * @description It has the virtuals sent, or none, and the hues of a rainbow on its pads.
          *     A name another set has, ignoring case and surrounding spaces, is a 409.
          *     A virtual in another set is a 409 that names that set; with move, it
@@ -2007,13 +2007,13 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get a set of colour pads. */
+        /** Get a set of color pads. */
         get: operations["get_pad_set"];
         put?: never;
         post?: never;
         /**
-         * Delete a set of colour pads.
-         * @description Its virtuals stay, and lose the colour of its pad.
+         * Delete a set of color pads.
+         * @description Its virtuals stay, and lose the color of its pad.
          */
         delete: operations["delete_pad_set"];
         options?: never;
@@ -2024,7 +2024,7 @@ export interface paths {
          *     or nothing: a 4xx means nothing changed. A name another set has, ignoring
          *     case and surrounding spaces, is a 409. A virtual in another set is a
          *     409 that names that set; with move, it leaves that set in the same
-         *     step. While a pad is on, a virtual that joins gets its colour at once, and
+         *     step. While a pad is on, a virtual that joins gets its color at once, and
          *     one that leaves loses it. Changed pads count from the next press.
          *
          *     To change some pads, send them in changed_pads: two clients that change
@@ -2032,7 +2032,7 @@ export interface paths {
          *     pad_index the grid does not have is a 422, and so is changed_pads beside grid.
          *
          *     With rows or columns and no pads, the pads that still fit stay at their row
-         *     and column, and new cells get a colour of the rainbow. A pads list that does
+         *     and column, and new cells get a color of the rainbow. A pads list that does
          *     not have one pad for each cell is a 422. In a grid that only gets another
          *     size, the pad that is on stays on at its row and column, or goes off with them.
          *
@@ -2051,20 +2051,20 @@ export interface paths {
         };
         get?: never;
         /**
-         * Press a pad: show its colour or gradient on all the set's virtuals.
-         * @description Their effects keep running, in that colour. A virtual without an effect shows
-         *     the plain colour, and is dark again after the pad, but takes no pixels from
+         * Press a pad: show its color or gradient on all the set's virtuals.
+         * @description Their effects keep running, in that color. A virtual without an effect shows
+         *     the plain color, and is dark again after the pad, but takes no pixels from
          *     another that runs. One that is switched off stays off: pad_not_shown_on in the
          *     answer names each that doesn't show the pad. It stays until another pad is
          *     pressed or this one is released, and is not saved, so it works in safe
          *     mode too. A virtual that joins the set meanwhile gets it as well; a pad
-         *     that is changed meanwhile shows its new colour when it is pressed again. A
+         *     that is changed meanwhile shows its new color when it is pressed again. A
          *     pad_index the grid does not have is a 422.
          */
         put: operations["press_pad"];
         post?: never;
         /**
-         * Release the pad that is on: the set's virtuals show their own colours again.
+         * Release the pad that is on: the set's virtuals show their own colors again.
          * @description 204 whether or not a pad is on.
          */
         delete: operations["release_pad"];
@@ -2774,7 +2774,7 @@ export interface paths {
         put?: never;
         /**
          * Write settings into every running effect that has them.
-         * @description A gradient also sets the colours sampled from it, except those given. Each
+         * @description A gradient also sets the colors sampled from it, except those given. Each
          *     running effect is counted as updated, skipped (it has none of the settings)
          *     or failed (it refused them). 404 if an id in virtual_ids does not exist
          *     (nothing is written).
@@ -2816,7 +2816,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Fill every device's own virtual with a colour. */
+        /** Fill every device's own virtual with a color. */
         post: operations["force_color"];
         delete?: never;
         options?: never;
@@ -3017,8 +3017,8 @@ export interface paths {
          *     started meanwhile. While a temporary effect runs, that is the one changed.
          *     The settings are checked against the running effect's type. A setting
          *     the change leaves alone is kept even if it lies outside the bounds v2
-         *     accepts in a request. A colour
-         *     change on an effect that blends colours restarts it, so it fades in.
+         *     accepts in a request. A color
+         *     change on an effect that blends colors restarts it, so it fades in.
          *     A restart keeps the virtual's pause state.
          */
         patch: operations["update_virtual_effect"];
@@ -3107,7 +3107,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Fill the virtual with a colour until its effect draws again. */
+        /** Fill the virtual with a color until its effect draws again. */
         post: operations["force_virtual_color"];
         delete?: never;
         options?: never;
@@ -3279,7 +3279,7 @@ export interface components {
          * ApplyConfig
          * @description POST /virtuals/apply-config: write these settings into every running
          *     effect that has them (default: on all virtuals). gradient is a gradient,
-         *     or the id or name of a saved or built-in one; background_color a colour or
+         *     or the id or name of a saved or built-in one; background_color a color or
          *     the id of one. flip and mirror are explicit booleans: v2 has no
          *     "toggle".
          */
@@ -3784,7 +3784,7 @@ export interface components {
             key: string;
             /**
              * LED count
-             * @description The LEDs that LedFx can give a colour of their own: a gradient light in an entertainment area has several
+             * @description The LEDs that LedFx can give a color of their own: a gradient light in an entertainment area has several
              */
             led_count: number;
             /**
@@ -4006,7 +4006,7 @@ export interface components {
         };
         /**
          * Color
-         * @description A colour, as hex.
+         * @description A color, as hex.
          */
         Color: {
             /**
@@ -4084,7 +4084,7 @@ export interface components {
         };
         /**
          * ColorMappingBody
-         * @description Three channels (red, green, blue) that colour a virtual, or every
+         * @description Three channels (red, green, blue) that color a virtual, or every
          *     virtual of a set of pads.
          */
         ColorMappingBody: {
@@ -8672,7 +8672,7 @@ export interface components {
         };
         /**
          * DevicePatternPart
-         * @description The device's pixels start..end (inclusive) in one colour.
+         * @description The device's pixels start..end (inclusive) in one color.
          */
         DevicePatternPart: {
             /** Color */
@@ -15924,7 +15924,7 @@ export interface components {
              */
             fill?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
             /**
-             * Colours
+             * Colors
              * Format: gradient
              * @description Along the light, from bar to bar
              */
@@ -15963,7 +15963,7 @@ export interface components {
              */
             fill?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
             /**
-             * Colours
+             * Colors
              * Format: gradient
              * @description Along the light, from bar to bar
              */
@@ -15992,7 +15992,7 @@ export interface components {
              */
             brightness?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
             /**
-             * Colours
+             * Colors
              * Format: gradient
              * @description The gradient
              */
@@ -16004,7 +16004,7 @@ export interface components {
             mirrored?: boolean;
             /**
              * Offset
-             * @description Moves the colours along the gradient
+             * @description Moves the colors along the gradient
              */
             offset?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
             /**
@@ -16031,7 +16031,7 @@ export interface components {
              */
             brightness?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
             /**
-             * Colours
+             * Colors
              * Format: gradient
              * @description The gradient
              */
@@ -16043,7 +16043,7 @@ export interface components {
             mirrored?: boolean;
             /**
              * Offset
-             * @description Moves the colours along the gradient
+             * @description Moves the colors along the gradient
              */
             offset?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
             /**
@@ -16118,7 +16118,7 @@ export interface components {
              */
             contrast?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
             /**
-             * Colours
+             * Colors
              * Format: gradient
              * @description From the lowest to the highest places
              */
@@ -16147,7 +16147,7 @@ export interface components {
              */
             contrast?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
             /**
-             * Colours
+             * Colors
              * Format: gradient
              * @description From the lowest to the highest places
              */
@@ -16254,7 +16254,7 @@ export interface components {
              */
             brightness?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
             /**
-             * Colours
+             * Colors
              * Format: gradient
              * @description From the middle to the edge
              */
@@ -16304,7 +16304,7 @@ export interface components {
              */
             brightness?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
             /**
-             * Colours
+             * Colors
              * Format: gradient
              * @description From the middle to the edge
              */
@@ -16349,9 +16349,9 @@ export interface components {
              */
             brightness?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
             /**
-             * Colour
+             * Color
              * Format: color
-             * @description The colour
+             * @description The color
              */
             color?: string;
         };
@@ -16363,9 +16363,9 @@ export interface components {
              */
             brightness?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
             /**
-             * Colour
+             * Color
              * Format: color
-             * @description The colour
+             * @description The color
              */
             color?: string;
         };
@@ -16387,7 +16387,7 @@ export interface components {
              */
             fade_ms?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
             /**
-             * Colours
+             * Colors
              * Format: gradient
              * @description Each spark takes one of these
              */
@@ -16427,7 +16427,7 @@ export interface components {
              */
             fade_ms?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
             /**
-             * Colours
+             * Colors
              * Format: gradient
              * @description Each spark takes one of these
              */
@@ -16462,8 +16462,8 @@ export interface components {
              */
             brightness?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
             /**
-             * Colours by
-             * @description What chooses the colour
+             * Colors by
+             * @description What chooses the color
              * @enum {string}
              */
             color_by?: "place" | "level";
@@ -16473,7 +16473,7 @@ export interface components {
              */
             fall_ms?: number;
             /**
-             * Colours
+             * Colors
              * Format: gradient
              * @description The gradient
              */
@@ -16502,8 +16502,8 @@ export interface components {
              */
             brightness?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
             /**
-             * Colours by
-             * @description What chooses the colour
+             * Colors by
+             * @description What chooses the color
              * @enum {string}
              */
             color_by?: "place" | "level";
@@ -16513,7 +16513,7 @@ export interface components {
              */
             fall_ms?: number;
             /**
-             * Colours
+             * Colors
              * Format: gradient
              * @description The gradient
              */
@@ -16533,7 +16533,7 @@ export interface components {
         "EffectNodeParams_steps-Input": {
             /**
              * Beats
-             * @description How long each colour stays. Quick changes of a whole light can harm people with photosensitive epilepsy
+             * @description How long each color stays. Quick changes of a whole light can harm people with photosensitive epilepsy
              * @enum {string}
              */
             beats?: "1/16" | "1/8" | "1/4" | "1/2" | "1" | "2" | "4" | "8" | "16";
@@ -16543,17 +16543,17 @@ export interface components {
              */
             brightness?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
             /**
-             * How many colours
+             * How many colors
              * @description It takes so many from the gradient, evenly spread
              */
             count?: number;
             /**
              * Fade
-             * @description How long a colour takes to go over into the next, in ms
+             * @description How long a color takes to go over into the next, in ms
              */
             fade_ms?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
             /**
-             * Colours
+             * Colors
              * Format: gradient
              * @description The light takes one after the other
              */
@@ -16563,7 +16563,7 @@ export interface components {
         "EffectNodeParams_steps-Output": {
             /**
              * Beats
-             * @description How long each colour stays. Quick changes of a whole light can harm people with photosensitive epilepsy
+             * @description How long each color stays. Quick changes of a whole light can harm people with photosensitive epilepsy
              * @enum {string}
              */
             beats?: "1/16" | "1/8" | "1/4" | "1/2" | "1" | "2" | "4" | "8" | "16";
@@ -16573,17 +16573,17 @@ export interface components {
              */
             brightness?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
             /**
-             * How many colours
+             * How many colors
              * @description It takes so many from the gradient, evenly spread
              */
             count?: number;
             /**
              * Fade
-             * @description How long a colour takes to go over into the next, in ms
+             * @description How long a color takes to go over into the next, in ms
              */
             fade_ms?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
             /**
-             * Colours
+             * Colors
              * Format: gradient
              * @description The light takes one after the other
              */
@@ -16608,7 +16608,7 @@ export interface components {
              */
             gap?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
             /**
-             * Colours
+             * Colors
              * Format: gradient
              * @description From one end of the text to the other
              */
@@ -16658,7 +16658,7 @@ export interface components {
              */
             gap?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
             /**
-             * Colours
+             * Colors
              * Format: gradient
              * @description From one end of the text to the other
              */
@@ -16707,7 +16707,7 @@ export interface components {
              */
             depth?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
             /**
-             * Colours
+             * Colors
              * Format: gradient
              * @description From between the waves to their crests
              */
@@ -16741,7 +16741,7 @@ export interface components {
              */
             depth?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
             /**
-             * Colours
+             * Colors
              * Format: gradient
              * @description From between the waves to their crests
              */
@@ -16833,7 +16833,7 @@ export interface components {
         };
         /**
          * EffectNode_gradient
-         * @description Colours that move along the light
+         * @description Colors that move along the light
          */
         "EffectNode_gradient-Input": {
             /** ID */
@@ -16853,7 +16853,7 @@ export interface components {
         };
         /**
          * EffectNode_gradient
-         * @description Colours that move along the light
+         * @description Colors that move along the light
          */
         "EffectNode_gradient-Output": {
             /** ID */
@@ -17033,7 +17033,7 @@ export interface components {
         };
         /**
          * EffectNode_solid
-         * @description One colour
+         * @description One color
          */
         "EffectNode_solid-Input": {
             /** ID */
@@ -17053,7 +17053,7 @@ export interface components {
         };
         /**
          * EffectNode_solid
-         * @description One colour
+         * @description One color
          */
         "EffectNode_solid-Output": {
             /** ID */
@@ -17153,7 +17153,7 @@ export interface components {
         };
         /**
          * EffectNode_steps
-         * @description One colour on the whole light, and the next on the beat
+         * @description One color on the whole light, and the next on the beat
          */
         "EffectNode_steps-Input": {
             /** ID */
@@ -17173,7 +17173,7 @@ export interface components {
         };
         /**
          * EffectNode_steps
-         * @description One colour on the whole light, and the next on the beat
+         * @description One color on the whole light, and the next on the beat
          */
         "EffectNode_steps-Output": {
             /** ID */
@@ -18121,7 +18121,7 @@ export interface components {
         };
         /**
          * Flash
-         * @description A colour over what the lights show.
+         * @description A color over what the lights show.
          */
         Flash: {
             /** Brightness */
@@ -18753,7 +18753,7 @@ export interface components {
              */
             description?: string;
             /**
-             * Keep the last colour when the desk stops
+             * Keep the last color when the desk stops
              * @description Otherwise the lights go back to their effects.
              * @default false
              */
@@ -18975,7 +18975,7 @@ export interface components {
              */
             description?: string;
             /**
-             * Keep the last colour when the desk stops
+             * Keep the last color when the desk stops
              * @description Otherwise the lights go back to their effects.
              */
             hold_last_look?: boolean;
@@ -20296,7 +20296,7 @@ export interface components {
         };
         /**
          * NowPlayingGradientSettings
-         * @description Colour the running effects with a gradient made from the cover.
+         * @description Color the running effects with a gradient made from the cover.
          */
         NowPlayingGradientSettings: {
             /** Enabled */
@@ -20308,45 +20308,45 @@ export interface components {
             variant: "led_safe" | "led_punchy" | "led_max";
             /**
              * Lights
-             * @description The virtuals to colour; null for every virtual
+             * @description The virtuals to color; null for every virtual
              */
             virtual_ids: string[] | null;
         };
         /** NowPlayingGradientUpdate */
         NowPlayingGradientUpdate: {
             /**
-             * Colour the lights like the cover
-             * @description Effects with a gradient take one made of the cover's colours.
+             * Color the lights like the cover
+             * @description Effects with a gradient take one made of the cover's colors.
              */
             enabled: boolean;
             /**
-             * Colours
-             * @description How much the cover's colours are changed to suit LEDs.
+             * Colors
+             * @description How much the cover's colors are changed to suit LEDs.
              * @enum {string}
              */
             variant: "led_safe" | "led_punchy" | "led_max";
             /**
              * Lights
-             * @description Choose none to colour every light.
+             * @description Choose none to color every light.
              */
             virtual_ids: string[] | null;
         };
         /** NowPlayingGradientUpdate */
         NowPlayingGradientUpdatePartial: {
             /**
-             * Colour the lights like the cover
-             * @description Effects with a gradient take one made of the cover's colours.
+             * Color the lights like the cover
+             * @description Effects with a gradient take one made of the cover's colors.
              */
             enabled?: boolean;
             /**
-             * Colours
-             * @description How much the cover's colours are changed to suit LEDs.
+             * Colors
+             * @description How much the cover's colors are changed to suit LEDs.
              * @enum {string}
              */
             variant?: "led_safe" | "led_punchy" | "led_max";
             /**
              * Lights
-             * @description Choose none to colour every light.
+             * @description Choose none to color every light.
              */
             virtual_ids?: string[] | null;
         };
@@ -20542,7 +20542,7 @@ export interface components {
         };
         /**
          * Pad
-         * @description What a pad gives the lights: a colour or a gradient.
+         * @description What a pad gives the lights: a color or a gradient.
          */
         Pad: {
             /**
@@ -20618,14 +20618,14 @@ export interface components {
          * @description A light that doesn't show the pad that is on.
          */
         PadNotShownOn: {
-            /** @description switched_off: it has an effect that doesn't run. pixels_in_use: another light runs on its pixels, or on a device that can't show both. no_pixels: it has none, or their devices are gone. silence: the silence scene keeps the lights dark until the sound is back. draft: it shows a draft of an effect. dmx_color: a DMX mapping sets its colour. dmx_paused: DMX pressed the pad, and is held off this light. */
+            /** @description switched_off: it has an effect that doesn't run. pixels_in_use: another light runs on its pixels, or on a device that can't show both. no_pixels: it has none, or their devices are gone. silence: the silence scene keeps the lights dark until the sound is back. draft: it shows a draft of an effect. dmx_color: a DMX mapping sets its color. dmx_paused: DMX pressed the pad, and is held off this light. */
             reason: components["schemas"]["PadNotShown"];
             /** Light */
             virtual_id: string;
         };
         /**
          * PadPut
-         * @description A pad: a colour or a gradient, not both.
+         * @description A pad: a color or a gradient, not both.
          */
         PadPut: {
             /** Color */
@@ -20635,7 +20635,7 @@ export interface components {
         };
         /**
          * PadSet
-         * @description A named set of colour pads, and the virtuals that they all recolour. A
+         * @description A named set of color pads, and the virtuals that they all recolor. A
          *     virtual is in one set at most.
          */
         PadSet: {
@@ -20750,28 +20750,28 @@ export interface components {
         };
         /**
          * PictureColors
-         * @description Gradients made of a picture's colours, as CSS linear-gradients, which is
+         * @description Gradients made of a picture's colors, as CSS linear-gradients, which is
          *     what gradient settings take.
          */
         PictureColors: {
             /**
              * Background color
-             * @description The colour that most of the picture has, as `#rrggbb`.
+             * @description The color that most of the picture has, as `#rrggbb`.
              */
             background_color: string | null;
             /**
              * LED max
-             * @description The strongest and brightest colours.
+             * @description The strongest and brightest colors.
              */
             led_max: string;
             /**
              * LED punchy
-             * @description Stronger colours.
+             * @description Stronger colors.
              */
             led_punchy: string;
             /**
              * LED safe
-             * @description The colours as they are in the picture.
+             * @description The colors as they are in the picture.
              */
             led_safe: string;
         };
@@ -21257,7 +21257,7 @@ export interface components {
             now_playing: ("gradient" | "track_text" | "album_art")[];
             /**
              * Pad sets
-             * @description The sets of colour pads that lose a virtual
+             * @description The sets of color pads that lose a virtual
              */
             pad_set_ids: string[];
             /**
@@ -22411,7 +22411,7 @@ export interface components {
         };
         /**
          * TriggerMappingBody
-         * @description A channel that presses a colour pad when it reaches on_threshold,
+         * @description A channel that presses a color pad when it reaches on_threshold,
          *     and releases it at off_threshold or below.
          */
         TriggerMappingBody: {
@@ -22602,7 +22602,7 @@ export interface components {
         Usage: {
             /**
              * Effects
-             * @description The saved effects that draw with a colour, a gradient or a picture, whatever their settings
+             * @description The saved effects that draw with a color, a gradient or a picture, whatever their settings
              */
             effect_ids: string[];
             /**
@@ -22637,7 +22637,7 @@ export interface components {
             auto_generated: boolean;
             /**
              * Color override
-             * @description The colour or gradient that recolours this virtual, from a colour pad or a DMX mapping, or null. A virtual without an effect shows a pad's as it is, though it is not active; one that is switched off shows nothing (pad_not_shown_on of its pad set)
+             * @description The color or gradient that recolors this virtual, from a color pad or a DMX mapping, or null. A virtual without an effect shows a pad's as it is, though it is not active; one that is switched off shows nothing (pad_not_shown_on of its pad set)
              */
             color_override: string | null;
             config: components["schemas"]["VirtualConfigView"];
@@ -23040,7 +23040,7 @@ export interface components {
             auto_generated: boolean;
             /**
              * Color override
-             * @description The colour or gradient that recolours this virtual, from a colour pad or a DMX mapping, or null. A virtual without an effect shows a pad's as it is, though it is not active; one that is switched off shows nothing (pad_not_shown_on of its pad set)
+             * @description The color or gradient that recolors this virtual, from a color pad or a DMX mapping, or null. A virtual without an effect shows a pad's as it is, though it is not active; one that is switched off shows nothing (pad_not_shown_on of its pad set)
              */
             color_override: string | null;
             config: components["schemas"]["VirtualConfigView"];
@@ -23168,7 +23168,7 @@ export interface components {
          * @description An effect that a WLED draws itself. follows says what of the sound it follows:
          *     volume is ♪ in WLED, frequencies is ♫. Empty for one that follows none.
          *     needs_matrix: on a segment that is no matrix (is_matrix) it is mostly a plain
-         *     colour.
+         *     color.
          */
         WledEffect: {
             /** Follows */

@@ -22,7 +22,7 @@ in the other pages of this section. v1 keeps working, and new work goes into v2.
   use, such as a name or an address, says what uses it in `in_use_by`:
   `{"kind": "device", "id": "dev_0c3r8t5hzn"}`. A preset's id is one of the effect type
   in the path, or for `save-preset` of the type that the virtual runs. When a
-  preset uses a colour or a gradient, that entry's `GET …/usage` has its type.
+  preset uses a color or a gradient, that entry's `GET …/usage` has its type.
 
 ## Texts for people
 
@@ -95,10 +95,10 @@ Virtuals:
 | `GET /virtuals/{virtual_id}/effect-history`, `DELETE …/effect-history/{effect_id}` | The effects this virtual remembers settings for |
 | `POST /virtuals/{virtual_id}/restore-effect` | Return now to the effect a timed effect replaced, and to the virtuals it paused |
 | `POST /virtuals/clear-effects`, `/virtuals/apply-config`, `/virtuals/set-effect` | Act on many virtuals (default: all) |
-| `POST /flashes` | Flash virtuals with a colour (default: all): `{"color": "red", "hold_ms": 2000, "fade_ms": 300, "virtual_ids": null}`. The answer has its `id`, the virtuals that took it, and when it ends |
+| `POST /flashes` | Flash virtuals with a color (default: all): `{"color": "red", "hold_ms": 2000, "fade_ms": 300, "virtual_ids": null}`. The answer has its `id`, the virtuals that took it, and when it ends |
 | `PATCH /flashes/{flash_id}` | Hold a flash for `hold_ms` from now; with 0 it fades out from where it is |
 | `DELETE /flashes/{flash_id}`, `DELETE /flashes` | End a flash, or all of them, at once |
-| `POST /virtuals/force-color`, `/virtuals/{virtual_id}/force-color` | Show one colour |
+| `POST /virtuals/force-color`, `/virtuals/{virtual_id}/force-color` | Show one color |
 | `PUT`/`DELETE /virtuals/{virtual_id}/calibration`, `PUT`/`DELETE …/highlight`, `POST …/copy-effect` | Calibration tools, and copying an effect to other virtuals |
 
 For a flash that lasts while a finger is on a button, ask for two seconds
@@ -161,16 +161,16 @@ Hubs, the bridges and servers that devices are behind:
 - Tried with [diyHue](https://github.com/diyhue/diyHue), not yet with a real Hue
   bridge.
 
-Colour pads. A pad set has a grid of them, and the virtuals that they all recolour (a
+Color pads. A pad set has a grid of them, and the virtuals that they all recolor (a
 venue in v1):
 
 | Method and path | What it does |
 |---|---|
-| `GET /pad-sets`, `GET /pad-sets/{pad_set_id}` | List the sets of pads, or read one: its virtuals, its colour pads, which pad is on (`active_pad_index`), and which virtuals don't show it (`pad_not_shown_on`) |
+| `GET /pad-sets`, `GET /pad-sets/{pad_set_id}` | List the sets of pads, or read one: its virtuals, its color pads, which pad is on (`active_pad_index`), and which virtuals don't show it (`pad_not_shown_on`) |
 | `POST /pad-sets` | Create a set of pads (`{"name": "Main Stage", "rows": 2, "columns": 4}`) with a rainbow on them, and with the virtuals in `virtual_ids`. A name another set has is a 409, also in a `PATCH` |
 | `PATCH /pad-sets/{pad_set_id}` | Change only what you send: `name`, `virtual_ids` (the whole list; with `"move": true` also those in another set), `grid` (`pads` has one pad for each cell; `rows` or `columns` without it keep the pads that still fit), `changed_pads` (only some pads: `[{"pad_index": 3, "color": "#ff0000"}]`, so that two people who change different pads don't undo each other), `dmx_paused` |
 | `DELETE /pad-sets/{pad_set_id}` | Delete a set of pads; its virtuals stay |
-| `PUT`, `DELETE /pad-sets/{pad_set_id}/active-pad` | Press a pad (`{"pad_index": 0}`), or release the one that is on. A virtual without an effect shows the plain colour meanwhile; one that is switched off, or whose pixels another one has, is in `pad_not_shown_on` with the `reason` |
+| `PUT`, `DELETE /pad-sets/{pad_set_id}/active-pad` | Press a pad (`{"pad_index": 0}`), or release the one that is on. A virtual without an effect shows the plain color meanwhile; one that is switched off, or whose pixels another one has, is in `pad_not_shown_on` with the `reason` |
 
 Presets:
 
@@ -197,13 +197,13 @@ Scenes:
 | `POST /scenes/{scene_id}/activate` | Give the virtuals what the scene has for them; `not_set` names those that could not be set, and why, and `switched_off` the lights that made room |
 | `POST /scenes/{scene_id}/deactivate` | Clear the effects of the virtuals that the scene sets |
 
-Colours and gradients:
+Colors and gradients:
 
 | Method and path | What it does |
 |---|---|
-| `GET`, `POST /colors` | List the colours, built-in ones first, or save one (`{"name": "Dusk", "value": "#4b0082"}`) |
-| `GET`, `PATCH`, `DELETE /colors/{color_id}` | Read a colour, change its name or value, or delete it |
-| `GET /colors/{color_id}/usage` | What uses a colour: the ids of the virtuals and scenes, and the presets |
+| `GET`, `POST /colors` | List the colors, built-in ones first, or save one (`{"name": "Dusk", "value": "#4b0082"}`) |
+| `GET`, `PATCH`, `DELETE /colors/{color_id}` | Read a color, change its name or value, or delete it |
+| `GET /colors/{color_id}/usage` | What uses a color: the ids of the virtuals and scenes, and the presets |
 | `GET`, `POST /gradients`, `GET`, `PATCH`, `DELETE /gradients/{gradient_id}`, and `GET /gradients/{gradient_id}/usage` | The same for gradients |
 
 An entry is `{"id", "name", "value", "builtin"}`. A built-in one can't be changed
@@ -213,7 +213,7 @@ before anything changes: `{"virtual_ids", "scene_ids", "presets",
 "effect_ids"}`, each preset as `{"effect_id", "preset_id", "name"}`.
 `effect_ids` has the saved effects that draw with it.
 
-A setting of an effect that holds a colour or a gradient takes a value (`#ff8800`,
+A setting of an effect that holds a color or a gradient takes a value (`#ff8800`,
 `linear-gradient(90deg, …)`) or the id of a saved or built-in one
 (`"gradient": "grd_7k2m9q4xwz"`). With an id the light follows the entry: when
 that changes, the light changes too. Reads answer what is stored, so an id stays
@@ -251,7 +251,7 @@ Effects, and how people build their own:
 |---|---|
 | `GET`, `POST /effects` | List the effects: the built-in ones (`"builtin": true`), then those that people saved. Or save one (`{"name": "My bass wave", "definition": {…}}`) |
 | `GET`, `PUT`, `DELETE /effects/{effect_id}` | Read an effect, change it, or delete it with its presets. A built-in one has no `definition`, and changing or deleting it is a 409 |
-| `GET /effects/{effect_id}/usage` | What uses an effect, as for a colour |
+| `GET /effects/{effect_id}/usage` | What uses an effect, as for a color |
 | `POST /effects/validate` | Check a definition without saving it |
 | `GET /effect-node-types` | What a definition can be made of: the types of node with their settings and defaults, and what a setting can follow in the sound |
 | `GET /effect-recipes` | Ready-made definitions to start from. Save a copy to use one |
@@ -347,11 +347,11 @@ Pictures:
 | `GET /assets/accepted-types` | The file types and the size that an upload may have |
 | `POST /assets` | Store a picture: a form (`multipart/form-data`) with the parts `path` (`icons/led.png`) and `file`, up to 10 MB. When the path is taken it gets a free one, such as `icons/led (2).png`: use the `src` of the answer. The part `overwrite=true` replaces the picture instead |
 | `DELETE /assets?path=` | Delete a picture of the user's. Effects that use it lose it |
-| `GET /assets/usage?path=` | What uses a picture of the user's, as for a colour, and the playlists that have it as their image |
+| `GET /assets/usage?path=` | What uses a picture of the user's, as for a color, and the playlists that have it as their image |
 | `GET /images/content?src=` | The picture as it is stored |
 | `GET /images/thumbnail?src=` | A small copy, `size_px` (128) at its longer side; `dimension` and `animated` change that |
 | `GET /images/frames?src=` | The frames of an animated picture as JPEGs in base64, at most `max_frames`, made smaller than `size_px` (128) |
-| `GET /images/gradients?src=` | Gradients made of the picture's colours |
+| `GET /images/gradients?src=` | Gradients made of the picture's colors |
 | `GET /image-cache` | What LedFx keeps of pictures from the web, and of thumbnails |
 | `DELETE /image-cache` | Empty the cache, or with `?url=` drop one picture and its thumbnails |
 | `POST /image-cache/refresh` | Download a picture, for the first time or again (`{"url": "https://…"}`) |
@@ -428,8 +428,8 @@ Now playing:
   which v2's `/config` doesn't have. Where LedFx can't ask the players, as on a Mac,
   `features.local_players` in `GET /system` is false. The switch then counts only for
   the covers of Soloist's songs.
-- The gradient colours every virtual when its `virtual_ids` is `null`. A list
-  there names at least one: to colour none, send `"enabled": false`. The track
+- The gradient colors every virtual when its `virtual_ids` is `null`. A list
+  there names at least one: to color none, send `"enabled": false`. The track
   text and the cover show on the virtuals in their list only, so an empty one
   means none. (v1 has an empty list for the gradient's every virtual.)
 - `track_text.preset_id` is the `id` of one of `GET /effects/texter2d/presets`,
@@ -784,7 +784,7 @@ Behaviour worth knowing:
   often takes about 20 seconds. Some need minutes to get back into their Wi-Fi: the job waits up
   to 10 minutes, and the `state` is `restarting` meanwhile. `set_up_job_id` is the last such
   job, so a client that comes later can follow it too. The WLED then shows what it shows after being switched on: say
-  before the press that an unsaved effect or colour is gone. LedFx then compares all settings of the WLED with those
+  before the press that an unsaved effect or color is gone. LedFx then compares all settings of the WLED with those
   from before: `also_changed` in the job's `result` names each that differs and should
   not, and is normally empty. LedFx offers no `changes` for a WLED whose version it doesn't
   know (`unknown_settings`), or that it can't set up without changing something else
@@ -796,12 +796,12 @@ Behaviour worth knowing:
   for those with ♪ in WLED, and `frequencies` for those with ♫. `segments` says what each
   part of the WLED shows: its `wled_effect_id` is the `id` of one of these effects, and has
   nothing to do with `/effects`. A segment can be a strip beside a matrix: an effect with
-  `needs_matrix` is mostly a plain colour on a segment without `is_matrix`. If no segment is
+  `needs_matrix` is mostly a plain color on a segment without `is_matrix`. If no segment is
   a matrix, such effects are left out.
 - `PATCH …/wled-effect` with a `segment_id` and a `wled_effect_id` chooses another for one
   segment. As in WLED, the effect comes with its own speed, intensity and other settings, and
   with its own palette if it has one: the segment loses those that it had, unless it shows this
-  effect already. LedFx changes nothing else: not its colours, not the other segments, not the
+  effect already. LedFx changes nothing else: not its colors, not the other segments, not the
   brightness, and not what is switched on or off. If `runs_playlist` is true, say first that
   this ends the playlist. The WLED also no longer counts as showing its preset, and doesn't
   save the effect. It doesn't pass this change on to other WLEDs, but its next change of its
@@ -922,7 +922,7 @@ Behaviour worth knowing:
 - Activating a virtual that cannot run (no segments, no effect to restore, a
   stored setting that no longer passes) is a 409, on `PATCH` and on starting an
   effect alike. Starting an effect makes the virtual active. A restart of the
-  running effect (a colour change, randomize, reset) keeps the virtual's pause
+  running effect (a color change, randomize, reset) keeps the virtual's pause
   state.
 - `set-effect` without a `config` starts the effect type's defaults. In
   `set-effect`, `clear-effects` and `apply-config`, an unknown id in
@@ -1102,7 +1102,7 @@ layout gets a kind of its own, which comes only to a client that asks for it whe
 it subscribes. Bytes 1, 6 and 7 are reserved: LedFx sends them as 0, and a client
 ignores what they hold.
 
-The colours are those the lights get. The settings of v1's previews
+The colors are those the lights get. The settings of v1's previews
 (`transmission_mode`, `visualisation_fps`, `visualisation_maxlen` and
 `ui_brightness_boost`) do nothing here, and of v2 only `GET /config/export` has
 them, so that an import brings them back. The setting
@@ -1116,7 +1116,7 @@ second for the network and the browser. A slow client gets only the newest frame
 The first frame comes at once: what the light shows now. A light that is not
 being drawn, as while the sending is paused, sends no more. While the lights are
 off, the previews show what the effects are at. The preview of a draft has the
-draft's own colours: before the light's brightness, and not turned as the light is.
+draft's own colors: before the light's brightness, and not turned as the light is.
 
 **Diagnostics** (`subscribe_virtual_diagnostics`) come about once a second while
 the virtual is drawn, for every effect. LedFx measures only while someone

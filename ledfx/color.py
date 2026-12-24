@@ -292,7 +292,7 @@ def parse_color(color: str | list[int] | tuple[int, ...]) -> RGB:
             raise BadValue(
                 Message(
                     "color_channels_not_valid",
-                    "colour channels must be integers from 0 to 255, got {channels}",
+                    "color channels must be integers from 0 to 255, got {channels}",
                     channels=str(list(color)),
                 )
             )
@@ -425,7 +425,7 @@ def validate_gradient(gradient: str) -> str:
     parse_gradient(gradient)
     if has_no_colors(gradient):
         raise GradientWithoutColors(
-            escape_half_an_emoji(f"Gradient has no colours: {gradient}")
+            escape_half_an_emoji(f"Gradient has no colors: {gradient}")
         )
     return gradient
 

@@ -80,18 +80,18 @@ class GeneratorParams(Params):
 
 
 class SolidParams(GeneratorParams):
-    color: Color = Field("#ffffff", title="Colour", description="The colour")
+    color: Color = Field("#ffffff", title="Color", description="The color")
 
 
 class GradientParams(GeneratorParams):
-    gradient: Gradient = Field(_RAINBOW, title="Colours", description="The gradient")
+    gradient: Gradient = Field(_RAINBOW, title="Colors", description="The gradient")
     repeat: Annotated[Setting, Number(0.1, 20)] = Field(
         1.0, title="Repeat", description="How often the gradient fits on the light"
     )
     speed: _Speed = Field(0.1, title="Speed")
     angle: _Angle = Field(0.0, title="Angle")
     offset: Annotated[Setting, Number(-1, 1, Varies.PIXEL)] = Field(
-        0.0, title="Offset", description="Moves the colours along the gradient"
+        0.0, title="Offset", description="Moves the colors along the gradient"
     )
     mirrored: bool = Field(
         False,
@@ -117,29 +117,29 @@ _BEATS: Mapping[Beats, str] = {
 
 class StepsParams(GeneratorParams):
     gradient: Gradient = Field(
-        _RAINBOW, title="Colours", description="The light takes one after the other"
+        _RAINBOW, title="Colors", description="The light takes one after the other"
     )
     count: Annotated[int, Field(ge=2, le=24), IS_PLAIN] = Field(
         8,
-        title="How many colours",
+        title="How many colors",
         description="It takes so many from the gradient, evenly spread",
     )
     beats: Annotated[Beats, JsonExtra({X_LABELS: dict(_BEATS)})] = Field(
         "1",
         title="Beats",
-        description="How long each colour stays. Quick changes of a whole light can harm"
+        description="How long each color stays. Quick changes of a whole light can harm"
         " people with photosensitive epilepsy",
     )
     fade_ms: Annotated[Setting, Number(0, 2000)] = Field(
         0.0,
         title="Fade",
-        description="How long a colour takes to go over into the next, in ms",
+        description="How long a color takes to go over into the next, in ms",
     )
 
 
 class WavesParams(GeneratorParams):
     gradient: Gradient = Field(
-        _OCEAN, title="Colours", description="From between the waves to their crests"
+        _OCEAN, title="Colors", description="From between the waves to their crests"
     )
     width: Annotated[Setting, Number(0.02, 4)] = Field(
         0.5, title="Width", description="How much of the light one wave takes"
@@ -153,7 +153,7 @@ class WavesParams(GeneratorParams):
 
 class BarsParams(GeneratorParams):
     gradient: Gradient = Field(
-        _RAINBOW, title="Colours", description="Along the light, from bar to bar"
+        _RAINBOW, title="Colors", description="Along the light, from bar to bar"
     )
     count: Annotated[Setting, Number(1, 32)] = Field(
         4.0, title="Bars", description="How many bars fit on the light"
@@ -180,7 +180,7 @@ _SPARKS_ON: Mapping[str, Choice] = {
 
 class SparksParams(GeneratorParams):
     gradient: Gradient = Field(
-        _WHITE, title="Colours", description="Each spark takes one of these"
+        _WHITE, title="Colors", description="Each spark takes one of these"
     )
     rate: Annotated[Setting, Number(0, 5)] = Field(
         0.1,
@@ -203,7 +203,7 @@ class SparksParams(GeneratorParams):
 
 class NoiseParams(GeneratorParams):
     gradient: Gradient = Field(
-        _OCEAN, title="Colours", description="From the lowest to the highest places"
+        _OCEAN, title="Colors", description="From the lowest to the highest places"
     )
     scale: Annotated[Setting, Number(0.1, 10)] = Field(
         2.0, title="Detail", description="How many patches fit on the light"
@@ -218,15 +218,15 @@ class NoiseParams(GeneratorParams):
 
 SpectrumColors = Literal["place", "level"]
 _SPECTRUM_COLORS: Mapping[str, Choice] = {
-    "place": Choice("Place", "Low tones have the first colours, high tones the last"),
-    "level": Choice("Loudness", "Quiet tones have the first colours, loud the last"),
+    "place": Choice("Place", "Low tones have the first colors, high tones the last"),
+    "level": Choice("Loudness", "Quiet tones have the first colors, loud the last"),
 }
 
 
 class SpectrumParams(GeneratorParams):
-    gradient: Gradient = Field(_RAINBOW, title="Colours", description="The gradient")
+    gradient: Gradient = Field(_RAINBOW, title="Colors", description="The gradient")
     color_by: Annotated[SpectrumColors, Choices(_SPECTRUM_COLORS)] = Field(
-        "place", title="Colours by", description="What chooses the colour"
+        "place", title="Colors by", description="What chooses the color"
     )
     bands: Annotated[int, Field(ge=0, le=128), IS_PLAIN] = Field(
         0, title="Bands", description="How many tones apart. 0: as many as fit"
@@ -257,7 +257,7 @@ class ShapeParams(GeneratorParams):
         "circle", title="Shape", description="The shape"
     )
     gradient: Gradient = Field(
-        _WHITE, title="Colours", description="From the middle to the edge"
+        _WHITE, title="Colors", description="From the middle to the edge"
     )
     x: Annotated[Setting, Number(0, 1)] = Field(
         0.5, title="Across", description="Where its middle is: 0 left, 1 right"
@@ -312,7 +312,7 @@ class TextParams(GeneratorParams):
         description="How tall a line is. 1: as tall as the light",
     )
     gradient: Gradient = Field(
-        _WHITE, title="Colours", description="From one end of the text to the other"
+        _WHITE, title="Colors", description="From one end of the text to the other"
     )
     speed: Annotated[Setting, Number(-5, 5)] = Field(
         0.25,
@@ -417,13 +417,13 @@ class NodeType:
 
 
 NODE_TYPES: Mapping[str, NodeType] = {
-    "solid": NodeType("Colour", "One colour", Suits.BOTH, SolidParams),
+    "solid": NodeType("Color", "One color", Suits.BOTH, SolidParams),
     "gradient": NodeType(
-        "Gradient", "Colours that move along the light", Suits.BOTH, GradientParams
+        "Gradient", "Colors that move along the light", Suits.BOTH, GradientParams
     ),
     "steps": NodeType(
-        "Colour steps",
-        "One colour on the whole light, and the next on the beat",
+        "Color steps",
+        "One color on the whole light, and the next on the beat",
         Suits.BOTH,
         StepsParams,
     ),

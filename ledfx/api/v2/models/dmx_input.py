@@ -72,7 +72,7 @@ class FixtureChannelsBody(BaseModel):
 
 
 class TriggerMappingBody(BaseModel):
-    """A channel that presses a colour pad when it reaches on_threshold,
+    """A channel that presses a color pad when it reaches on_threshold,
     and releases it at off_threshold or below."""
 
     model_config = _CLOSED
@@ -94,7 +94,7 @@ class TriggerMappingBody(BaseModel):
 
 
 class ColorMappingBody(BaseModel):
-    """Three channels (red, green, blue) that colour a virtual, or every
+    """Three channels (red, green, blue) that color a virtual, or every
     virtual of a set of pads."""
 
     model_config = _CLOSED

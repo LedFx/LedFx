@@ -1,6 +1,6 @@
 # Twinkly
 
-LedFx drives Twinkly lights that take a colour for each LED over the network:
+LedFx drives Twinkly lights that take a color for each LED over the network:
 strings, clusters, icicles, curtains, matrices, nets, garlands, pre-lit trees,
 light trees, Dots, Line, Flex, Festoon and more, in RGB and RGB+W, of the first
 and the second generation. Twinkly Squares have [a type of their own](twinkly_squares.md).
@@ -55,7 +55,7 @@ order of the cable.
 ## Lights that don't work
 
 - **Gold and Silver** lights have no red, green and blue LEDs.
-- The edition of 2018 with **red, warm white and blue** LEDs: the order of its colours
+- The edition of 2018 with **red, warm white and blue** LEDs: the order of its colors
   is not known.
 - **Pro and Plus** controllers and **Lightwall**: their LEDs can't be set one by one
   over the network.

@@ -44,7 +44,7 @@ class _SubscribePreview(ClientMessage):
 class SubscribeVirtualPreview(_SubscribePreview):
     """Watch what a virtual shows.
 
-    The colours are those its lights get, or would get if the lights weren't off
+    The colors are those its lights get, or would get if the lights weren't off
     (lights_off of GET /system). The first frame comes at once: what the virtual
     shows now, unless it has shown nothing since LedFx started. A light that is
     not being drawn, as while sending_paused is on, sends no more.
@@ -59,7 +59,7 @@ class SubscribeVirtualPreview(_SubscribePreview):
 class SubscribeDraftPreview(_SubscribePreview):
     """Watch an effect that is being made, on a light or on none.
 
-    The colours are the draft's own: before the light's brightness, and as it hangs
+    The colors are the draft's own: before the light's brightness, and as it hangs
     on the wall, whichever way the light is turned. The frames go on when the draft
     moves to a light and back, and may change their size then. On no light, the draft
     is drawn while somebody watches, in its shape (GET /effect-drafts/{draft_id}). When

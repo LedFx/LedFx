@@ -29,7 +29,7 @@ takes over once you give it an effect.
 **Where the LEDs are**, in the light settings, lists the parts of a light in their order.
 
 - Switch on **Show the parts on the LEDs** to see them on the wall: each part gets a
-  colour, and the one you are changing turns white.
+  color, and the one you are changing turns white.
 - The numbers are the first and the last LED of the part.
 - **Runs backwards** turns a part around, for a strip that is mounted the other way.
 - **Gap, no LEDs** skips some places, such as the space between two shelves. The effect

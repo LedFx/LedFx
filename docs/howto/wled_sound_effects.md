@@ -6,7 +6,7 @@ All your WLEDs then follow the same music, also those without a microphone, and 
 ESP8266, which can't use one.
 
 This is another way to light a WLED than adding it to LedFx as a device. There LedFx draws
-the effect and sends the colour of every LED. Here WLED draws, and LedFx only tells it how
+the effect and sends the color of every LED. Here WLED draws, and LedFx only tells it how
 loud the music is and which tones are in it. That is little to send, so it suits a weak
 Wi-Fi and very long strips.
 
@@ -40,7 +40,7 @@ it still needs. Let LedFx **set it up**, and it changes only that:
 
 Then it restarts the WLED. That often takes about 20 seconds, but some need a few minutes to get back
 into their Wi-Fi. LedFx waits up to 10 minutes for it. The WLED then shows what it shows after
-being switched on: an effect or a colour that you didn't save in it is gone. LedFx never does this by itself, and it
+being switched on: an effect or a color that you didn't save in it is gone. LedFx never does this by itself, and it
 checks afterwards that all other settings of the WLED are as they were.
 
 LedFx sets up WLED 0.14, 0.15 and 16.0. It changes nothing, and says so before you press, in
@@ -65,7 +65,7 @@ Choose it in one of two places:
   ready. The list has the effects that follow the sound, and with **All** the others too. If
   the WLED has several segments, choose the **Segment** first. An effect comes with its own
   speed and settings, as in WLED, and some with a palette. What you had set for that segment
-  before is gone, but its colours stay. A playlist that runs in the WLED ends. LedFx doesn't
+  before is gone, but its colors stay. A playlist that runs in the WLED ends. LedFx doesn't
   save the effect in the WLED: after a restart it shows what it is set to show then.
 - **In WLED itself**: choose one with ♪ or ♫ beside its name.
 

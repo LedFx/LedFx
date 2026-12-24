@@ -1,6 +1,6 @@
 # Home Assistant
 
-Each of your lights becomes a light in Home Assistant, with its colour and its effect.
+Each of your lights becomes a light in Home Assistant, with its color and its effect.
 Your scenes are there as a list to choose from. Automations and dashboards can use them
 all.
 
@@ -36,7 +36,7 @@ Home Assistant has a device called **LedFx** now, with:
 
 | Name | What it does |
 |---|---|
-| Your lights | On and off, a colour, an effect. New ones appear by themselves |
+| Your lights | On and off, a color, an effect. New ones appear by themselves |
 | **Lights** | Turns off the lights that LedFx lights, and on again with what runs then |
 | **Scene Selector** | Starts one of your scenes |
 | **Audio Selector** | Chooses what LedFx listens to |

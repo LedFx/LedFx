@@ -1147,7 +1147,7 @@ class NowPlayingConfig(LedFxModel):
 
 
 class SavedColor(LedFxModel):
-    """A colour the user saved, by its id in LedFxConfig.user_colors."""
+    """A color the user saved, by its id in LedFxConfig.user_colors."""
 
     name: str
     value: ColorValue

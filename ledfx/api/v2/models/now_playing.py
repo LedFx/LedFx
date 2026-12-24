@@ -43,14 +43,14 @@ StoredPresetId = Annotated[str, Field(min_length=1, max_length=256)]
 
 
 class NowPlayingGradientSettings(BaseModel):
-    """Colour the running effects with a gradient made from the cover."""
+    """Color the running effects with a gradient made from the cover."""
 
     model_config = _CLOSED
 
     enabled: bool
     variant: GradientVariant
     virtual_ids: list[VirtualId] | None = Field(
-        description="The virtuals to colour; null for every virtual"
+        description="The virtuals to color; null for every virtual"
     )
 
 
@@ -127,16 +127,16 @@ class NowPlayingGradientUpdate(NowPlayingGradientSettings):
     enabled: Annotated[
         bool,
         InForms(
-            title="Colour the lights like the cover",
-            help="Effects with a gradient take one made of the cover's colours.",
+            title="Color the lights like the cover",
+            help="Effects with a gradient take one made of the cover's colors.",
             leads=True,
         ),
     ]
     variant: Annotated[
         GradientVariant,
         InForms(
-            title="Colours",
-            help="How much the cover's colours are changed to suit LEDs.",
+            title="Colors",
+            help="How much the cover's colors are changed to suit LEDs.",
             labels={
                 "led_safe": "As on the cover",
                 "led_punchy": "Stronger",
@@ -147,7 +147,7 @@ class NowPlayingGradientUpdate(NowPlayingGradientSettings):
     ]
     virtual_ids: Annotated[
         SomeTargetIds | None,
-        InForms(title="Lights", help="Choose none to colour every light."),
+        InForms(title="Lights", help="Choose none to color every light."),
     ]
 
 

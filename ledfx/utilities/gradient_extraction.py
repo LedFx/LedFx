@@ -818,7 +818,7 @@ def extract_gradient_metadata(
                 refuse_too_many_scans(pil_image)
                 return _extract_gradient_metadata_from_image(pil_image, start_time)
         except TooManyScans:
-            _LOGGER.warning("No colours of a JPEG with too many scans")
+            _LOGGER.warning("No colors of a JPEG with too many scans")
             return _gradient_fallback_metadata(None, start_time)
         except Exception:
             _LOGGER.warning("Failed to open image", exc_info=True)
