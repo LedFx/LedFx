@@ -11,7 +11,7 @@ test('the search finds a WLED on the network, and its light can be used', async 
 
 	await page.getByRole('link', { name: 'Lights', exact: true }).click();
 	await page.getByRole('link', { name: /Wall WLED/ }).click();
-	await expect(page.getByText('100 pixels on')).toBeVisible();
+	await expect(page.getByText('100 LEDs on')).toBeVisible();
 	const virtuals: { id: string; name: string }[] = await ledfx.call('GET', '/api/v2/virtuals');
 	const light = virtuals.find(({ name }) => name === 'Wall WLED')!.id;
 	await ledfx.setEffect(light, 'single_color', { color: '#00ff00', brightness: 1 });

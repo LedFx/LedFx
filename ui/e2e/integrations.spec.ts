@@ -49,7 +49,7 @@ test('connect to Home Assistant, with a password that stays with LedFx', async (
 	await fill(/^Port/, String(broker.port));
 	await fill(/^Username/, 'ledfx');
 	await field.fill('wrong');
-	await form.getByRole('button', { name: 'Connect', exact: true }).click();
+	await form.getByRole('button', { name: 'Add', exact: true }).click();
 	await expect(page.getByRole('heading', { name: 'Home Assistant', level: 1 })).toBeVisible();
 	// The broker refuses it, and LedFx tries again.
 	const help = page.getByRole('status', { name: 'No connection to 127.0.0.1' });
@@ -106,7 +106,7 @@ test('MQTT: the name of a scene, to copy, starts it', async ({ page, request }) 
 	await port.fill(String(broker.port));
 	await page.getByRole('textbox', { name: 'Username' }).fill('ledfx');
 	await page.getByLabel('Password', { exact: true }).fill('open sesame');
-	await page.getByRole('button', { name: 'Connect', exact: true }).click();
+	await page.getByRole('button', { name: 'Add', exact: true }).click();
 	await expect(page.getByText('Connected', { exact: true })).toBeVisible();
 
 	const messages = page.getByRole('region', { name: 'Start a scene' });
@@ -134,7 +134,7 @@ test('a scene sets buttons and sliders in QLC+', async ({ page, request }) => {
 	await page.getByRole('button', { name: 'Advanced' }).click();
 	const port = page.getByRole('spinbutton', { name: /^Port/ });
 	await port.fill(String(qlc.port));
-	await page.getByRole('button', { name: 'Connect', exact: true }).click();
+	await page.getByRole('button', { name: 'Add', exact: true }).click();
 	await expect(page.getByText('Connected', { exact: true })).toBeVisible({ timeout: 15_000 });
 
 	const links = page.getByRole('region', { name: 'What starts what' }).getByRole('listitem');
@@ -161,7 +161,7 @@ test('a scene sets buttons and sliders in QLC+', async ({ page, request }) => {
 	await master.press('Tab');
 	await save.click();
 	await expect(dialog).toBeHidden();
-	await expect(links).toContainText('Strobe pressed, Master 128');
+	await expect(links).toContainText('“Strobe” pressed, “Master” 128');
 	await start();
 	await expect.poll(() => qlc.received).toEqual(['3|255', '7|128']);
 
@@ -169,7 +169,7 @@ test('a scene sets buttons and sliders in QLC+', async ({ page, request }) => {
 	await dialog.getByRole('combobox', { name: /^Strobe/ }).click();
 	await page.getByRole('option', { name: 'Let go' }).click();
 	await save.click();
-	await expect(links).toContainText('Strobe let go, Master 128');
+	await expect(links).toContainText('“Strobe” let go, “Master” 128');
 
 	// Off, it sends nothing. A switch shows the change at once, so wait for LedFx to have it.
 	const listening = async () => {

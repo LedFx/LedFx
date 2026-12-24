@@ -28,7 +28,7 @@ test('a ready-made effect becomes your own, and is an effect like any other', as
 	// Open all along: the new effect has to turn up without a reload.
 	const elsewhere = await context.newPage();
 	await elsewhere.goto(`/#/lights/${SHELF}`);
-	const theirs = elsewhere.getByRole('region', { name: 'My effects' });
+	const theirs = elsewhere.getByRole('region', { name: 'Your effects' });
 	await expect(elsewhere.getByRole('link', { name: 'Make your own' })).toBeVisible();
 	await expect(theirs).toHaveCount(0);
 
@@ -96,7 +96,7 @@ test('rename, duplicate and remove one of your own', async ({ page, request }) =
 	await expect(page.getByRole('heading', { name: 'Party 2' })).toBeVisible();
 	await expect(page.getByText('“Party 2” is saved')).toBeVisible();
 
-	await page.getByRole('button', { name: 'Run on a light: Party', exact: true }).click();
+	await page.getByRole('button', { name: 'Run on a light: “Party”', exact: true }).click();
 	const dialog = page.getByRole('dialog');
 	await dialog.getByRole('combobox', { name: 'Light' }).click();
 	await page.getByRole('option', { name: /^Shelf/ }).click();

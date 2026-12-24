@@ -46,7 +46,7 @@ Wide screens have a side bar; phones have a bar at the bottom with the same item
   *choose a type* (a list you can filter) → a form from that type's schema, required settings first, the rest under *Advanced* → LedFx makes the
   device and its light → the light's page opens. The id comes from the answer. A device's settings are saved together,
   not one by one as an effect's: half an address would send to the wrong place.
-- **A bridge or a server** (a *hub* in LedFx's API; people read "bridge" or "server"): *Set up* or *Connect* opens one dialog that says what to press while LedFx waits (`pair-dialog.svelte`), an OpenRGB server is added by its address, and both lead to the hub's page: how it is, what is behind it to add (`GET /hubs/{id}/available-devices`), its name and address. LedFx's words for what is wrong stand there once; a device behind it links to it. Closing the dialog cancels the pairing. *Devices* shows the devices of each hub below it.
+- **A bridge or a server** (a *hub* in LedFx's API; people read "bridge" or "server"): *Set up*, or *Add* with an address, opens one dialog that says what to press while LedFx waits (`pair-dialog.svelte`), an OpenRGB server is added by its address, and both lead to the hub's page: how it is, what is behind it to add (`GET /hubs/{id}/available-devices`), its name and address. LedFx's words for what is wrong stand there once; a device behind it links to it. Closing the dialog cancels the pairing. *Devices* shows the devices of each hub below it.
 - **A light of several devices:** Lights → *New light* → pick the devices → how should they play: *as one long strip*, *as one picture*, or *the same on each*, as three small pictures.
   *As one picture* goes on to the page below.
 - **Where the LEDs are:** one picture, seen from the front. Each device is a block that you drag to its place. Nobody makes gaps: a place without an LED is one. A device that says its rows and columns starts in that shape.
@@ -107,7 +107,7 @@ The same action is the same control, at the same place, with the same word, icon
 | Name and rename | A dialog with one field and *Save* | `name-dialog.svelte` |
 | Undo and redo | Two buttons, *Ctrl+Z* and *Ctrl+Shift+Z*, where changes aren’t saved yet | `undo-redo.svelte` |
 | Save | *Save*, which says *Saving…* until LedFx has it. Enter saves too | `save-form.svelte`, `confirm-dialog.svelte` |
-| Add | *New* for what a person makes, *Add* for what is there already. Filled in the header of the page that lists it, else with an outline | |
+| Add | *New* for what a person makes, *Add* for what is there already. Filled in the header of the page that lists it, else with an outline. A form that adds is headed “Add WLED”, say, and its button says *Add* | |
 | Search the network | *Search*, then *Search again*, with an outline where the page’s main action is another one. What it finds are rows with *Add*, or with what else comes next | `find-panel.svelte`, `found-row.svelte` |
 | Choose a type | A row each, which can have an icon, a sentence and a note such as *You have 2* | `type-list.svelte` |
 | Filter a list | “Search 12 types”. With no match it says so and has *Show all*, which clears the filter and goes back to the search | `search-field.svelte`, `no-match.svelte` |

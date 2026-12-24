@@ -82,7 +82,7 @@ If it isn't found, choose **Sendspin** below that, and type:
   certificate. If it doesn't, the Audio page says why.
 - **LedFx's name there**, under **Advanced**: what the server calls this LedFx.
 
-Then press **Add and listen**. The server is in the list of **Input** on the **Audio** page
+Then press **Add**. The server is in the list of **Input** on the **Audio** page
 from then on, beside the other sources.
 
 In Music Assistant, find the Sendspin player with the name you gave as **LedFx's name

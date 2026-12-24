@@ -193,7 +193,7 @@ test('says so for the parts of a light and where its LEDs are', async ({ page, r
 	const elsewhere = () => request.patch(at, { data: { segments: segments.slice(0, 1) } });
 
 	await page.goto(`/#/light-settings/${ROOM}`);
-	const parts = page.getByRole('form', { name: 'Pixels' });
+	const parts = page.getByRole('form', { name: 'LEDs' });
 	await meet(parts, () => parts.getByRole('button', { name: 'Add a part' }).click(), elsewhere);
 	await restore();
 

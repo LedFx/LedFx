@@ -49,7 +49,7 @@
 {:else if type}
 	<PageHeader
 		back={{ to: href({ name: 'add-integration' }), label: m.page_add_integration() }}
-		title={m.add_integration_page_connect({ name: type.name })}
+		title={m.action_add_name({ name: type.name })}
 		summary={type.summary}
 	/>
 	<div class="grid max-w-5xl grid-cols-1 items-start gap-8 lg:grid-cols-2">
@@ -63,7 +63,7 @@
 			<SettingsForm
 				bind:this={form}
 				label={m.shared_integration_settings()}
-				action={m.action_connect()}
+				action={m.action_add()}
 				fields={formFields(ledfx.fieldsOf(type), guide)}
 				save={add}
 			/>

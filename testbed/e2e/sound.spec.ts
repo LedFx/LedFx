@@ -44,7 +44,7 @@ test('LedFx finds a Sendspin server, by the name it gives itself, and hears it',
 	await wantSound(ledfx);
 	await page.goto('/#/add-sound-server');
 	await page.getByRole('button', { name: 'Search' }).click();
-	await page.getByRole('button', { name: 'Add and listen Test bed' }).click({ timeout: 15_000 });
+	await page.getByRole('button', { name: 'Add Test bed' }).click({ timeout: 15_000 });
 	const status = await listenTo(page, 'test-bed');
 	await expect(status).toContainText('hears sound', { timeout: 15_000 });
 });
@@ -54,7 +54,7 @@ test('LedFx hears what a Snapserver plays', async ({ page, ledfx }) => {
 	await page.goto('/#/add-sound-server/snapcast');
 	await page.getByRole('textbox', { name: 'Name', exact: true }).fill('Living room');
 	await page.getByRole('textbox', { name: 'Address' }).fill('snapcast');
-	await page.getByRole('button', { name: 'Add and listen' }).click();
+	await page.getByRole('button', { name: 'Add', exact: true }).click();
 	const status = await listenTo(page, 'living-room');
 	await expect(status).toContainText('hears sound', { timeout: 15_000 });
 });

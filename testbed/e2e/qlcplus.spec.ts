@@ -34,7 +34,7 @@ async function makeScenes(ledfx: LedFx, ...names: string[]) {
 async function connect(page: Page) {
 	await page.goto('/#/add-integration/qlc');
 	await page.getByRole('textbox', { name: 'Address of QLC+' }).fill('qlcplus');
-	await page.getByRole('button', { name: 'Connect', exact: true }).click();
+	await page.getByRole('button', { name: 'Add', exact: true }).click();
 	await expect(page.getByText('Connected', { exact: true })).toBeVisible({ timeout: 15_000 });
 }
 
@@ -90,7 +90,7 @@ test('a button in QLC+ presses a pad in LedFx, over Art-Net', async ({ page, led
 	await ledfx.call('PATCH', `/api/v2/pad-sets/${venue.id}`, { virtual_ids: [light] });
 
 	await page.goto('/#/add-integration/dmx_input');
-	await page.getByRole('button', { name: 'Connect', exact: true }).click();
+	await page.getByRole('button', { name: 'Add', exact: true }).click();
 	const part = page.getByRole('region', { name: 'What the desk does' });
 	await expect(part).toContainText('Comes in: universe 0', { timeout: 15_000 });
 

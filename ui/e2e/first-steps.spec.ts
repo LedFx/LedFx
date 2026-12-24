@@ -68,7 +68,7 @@ test('the first steps tick themselves off as they are done', async ({ page, ledf
 	await steps.getByRole('link', { name: 'Add a device' }).click();
 	await page.getByRole('link', { name: /^Dummy/ }).click();
 	await page.getByRole('textbox', { name: 'Name' }).fill('Shelf');
-	await page.getByRole('button', { name: 'Add device' }).click();
+	await page.getByRole('button', { name: 'Add', exact: true }).click();
 	await expect(page.getByRole('heading', { name: 'Shelf', level: 1 })).toBeVisible();
 	await back();
 	await done(0); // it has no LEDs, and the other steps can go on
@@ -126,7 +126,7 @@ test('a light on the screen shows what LedFx does, before there are any LEDs', a
 	await expect(page.getByText('LedFx hears sound, and effects move with it.')).toBeVisible();
 
 	// Real ones are the next step, and it goes as easily as it came.
-	await expect(page.getByRole('link', { name: 'Connect your LEDs' })).toBeVisible();
+	await expect(page.getByRole('main').getByRole('link', { name: 'Add a device' })).toBeVisible();
 	await page.getByRole('button', { name: 'Remove', exact: true }).click();
 	await page.getByRole('dialog').getByRole('button', { name: 'Remove' }).click();
 	await expect(tryIt).toBeVisible();

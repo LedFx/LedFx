@@ -28,7 +28,7 @@ LedFx and Home Assistant talk through MQTT.
    network unencrypted. With TLS, use the address that is in the broker's certificate, often
    a name and not a number. If you signed that certificate yourself, enter the path of
    your authority's file under **Certificate authority**.
-5. Press **Connect**.
+5. Press **Add**.
 
 ## What you get
 

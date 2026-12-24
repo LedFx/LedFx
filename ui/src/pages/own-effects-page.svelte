@@ -75,7 +75,7 @@
 />
 
 {#if saved.length > 0}
-	<PageSection title={m.own_effects_yours()} about={m.own_effects_yours_about()} class="mb-8">
+	<PageSection title={m.shared_your_effects()} about={m.own_effects_yours_about()} class="mb-8">
 		<ul class="grid gap-2">
 			{#each saved as effect (effect.id)}
 				<li>

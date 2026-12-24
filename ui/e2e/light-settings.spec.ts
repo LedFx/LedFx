@@ -19,33 +19,33 @@ test('make a light of two devices, trim it, show its parts, rename it, remove it
 	await make.click();
 
 	await expect(page.getByRole('heading', { name: 'Window', level: 1 })).toBeVisible();
-	await expect(page.getByText('168 pixels on Shelf strip, Desk')).toBeVisible();
+	await expect(page.getByText('168 LEDs on Shelf strip, Desk')).toBeVisible();
 	await page.getByRole('button', { name: 'Rainbow', exact: true }).click();
 	// It takes the pixels over.
 	await expect.poll(async () => (await lightNamed(request, 'Window')).active).toBe(true);
 	await expect.poll(async () => (await lightNamed(request, 'Shelf strip')).active).toBe(false);
 
 	await page.getByRole('link', { name: 'Light settings' }).click();
-	const pixels = page.getByRole('form', { name: 'Pixels' });
+	const pixels = page.getByRole('form', { name: 'LEDs' });
 	const save = pixels.getByRole('button', { name: 'Save' });
 	await expect(save).toBeDisabled();
 	await pixels.getByRole('button', { name: 'Move “Part 1” down' }).click();
 	await expect(pixels.getByRole('button', { name: 'Move “Part 2” up' })).toBeVisible();
 	await pixels.getByRole('button', { name: 'Move “Part 2” up' }).click();
 	await expect(pixels.getByRole('button', { name: 'Move “Part 1” down' })).toBeVisible();
-	const first = pixels.getByRole('spinbutton', { name: 'Part 1: first pixel' });
+	const first = pixels.getByRole('spinbutton', { name: 'Part 1: first LED' });
 	await first.fill('11');
 	await first.press('Tab');
-	await expect(pixels.getByRole('slider', { name: 'Part 1: first pixel' })).toHaveAttribute(
+	await expect(pixels.getByRole('slider', { name: 'Part 1: first LED' })).toHaveAttribute(
 		'aria-valuenow',
 		'11'
 	);
-	const last = pixels.getByRole('spinbutton', { name: 'Part 1: last pixel' });
+	const last = pixels.getByRole('spinbutton', { name: 'Part 1: last LED' });
 	await last.fill('500'); // the desk has 48
 	await last.press('Tab');
 	await expect(last).toHaveValue('48');
 	await pixels.getByRole('listitem').first().getByRole('switch').click();
-	await expect(pixels.getByRole('status')).toHaveText('158 pixels');
+	await expect(pixels.getByRole('status')).toHaveText('158 LEDs');
 
 	const isPattern = (each: Request, method: string) =>
 		each.url().endsWith('/test-pattern') && each.method() === method;
@@ -91,11 +91,11 @@ test('make a light of two devices, trim it, show its parts, rename it, remove it
 
 test('a number that was just typed is saved with one press', async ({ page, request }) => {
 	await page.goto(`/#/light-settings/${SHELF}`);
-	const pixels = page.getByRole('form', { name: 'Pixels' });
+	const pixels = page.getByRole('form', { name: 'LEDs' });
 	const save = pixels.getByRole('button', { name: 'Save' });
 	const end = async () =>
 		(await read(request, `/api/v2/virtuals/${SHELF}`)).segments.at(-1).end + 1;
-	const last = pixels.getByRole('spinbutton', { name: 'Part 1: last pixel' });
+	const last = pixels.getByRole('spinbutton', { name: 'Part 1: last LED' });
 	const before = await last.inputValue();
 	expect(await end()).toBe(Number(before));
 	await last.fill('60');
@@ -141,7 +141,7 @@ test('a light that somebody made can be removed on its own page', async ({ page,
 
 test("a device's own light goes with its device only", async ({ page }) => {
 	await page.goto(`/#/light-settings/${SHELF}`);
-	await expect(page.getByRole('form', { name: 'Pixels' })).toBeVisible();
+	await expect(page.getByRole('form', { name: 'LEDs' })).toBeVisible();
 	await page.getByRole('button', { name: 'More for “Shelf strip”' }).click();
 	await expect(page.getByRole('menuitem', { name: 'Duplicate…' })).toBeVisible();
 	await expect(page.getByRole('menuitem', { name: 'Remove…' })).toHaveCount(0);

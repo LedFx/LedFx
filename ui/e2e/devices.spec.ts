@@ -12,12 +12,12 @@ test('add a device, see its light, rename it, remove it', async ({ page, request
 
 	await page.getByRole('textbox', { name: 'Name' }).fill('Window');
 	await page.getByRole('spinbutton', { name: 'Number of LEDs' }).fill('30');
-	await page.getByRole('button', { name: 'Add device' }).click();
+	await page.getByRole('button', { name: 'Add', exact: true }).click();
 
 	// Its light opens.
 	await expect(page.getByRole('heading', { name: 'Window', level: 1 })).toBeVisible();
 	await expect(page).toHaveURL(/#\/lights\//);
-	await expect(page.getByText('30 pixels on Window')).toBeVisible();
+	await expect(page.getByText('30 LEDs on Window')).toBeVisible();
 	// Back skips the form that is done with.
 	await page.goBack();
 	await expect(page.getByRole('heading', { name: 'Add a device' })).toBeVisible();
@@ -56,7 +56,7 @@ test('says which light keeps going without the device', async ({ page }) => {
 	const lights = page.getByRole('dialog').getByRole('listitem');
 	await expect(lights).toHaveText([
 		'Its own light is removed with it.',
-		'“Whole room” stays, without the pixels of this device.'
+		'“Whole room” stays, without the LEDs of this device.'
 	]);
 	await page.getByRole('button', { name: 'Cancel' }).click();
 	await expect(page.getByRole('dialog')).toBeHidden();
@@ -67,11 +67,11 @@ test('a new device that LedFx refuses says why, at the setting or at the button'
 }) => {
 	await page.goto('/#/add-device/ddp');
 	await page.getByRole('textbox', { name: 'Name' }).fill('Nowhere');
-	await page.getByRole('button', { name: 'Add device' }).click();
+	await page.getByRole('button', { name: 'Add', exact: true }).click();
 	await expect(page.locator('[data-field=ip_address]').getByRole('alert')).toBeVisible();
 
 	await page.getByRole('textbox', { name: 'IP address' }).fill('no-such-host.invalid');
-	await page.getByRole('button', { name: 'Add device' }).click();
+	await page.getByRole('button', { name: 'Add', exact: true }).click();
 	await expect(page.getByRole('form').getByRole('alert')).toContainText('no-such-host.invalid');
 	// What was typed is still there.
 	await expect(page.getByRole('textbox', { name: 'Name' })).toHaveValue('Nowhere');
@@ -89,7 +89,7 @@ test('an address is marked as needed only while the way of sending needs one', a
 test('a refusal goes when its setting is no longer needed', async ({ page }) => {
 	await page.goto('/#/add-device/e131');
 	await page.getByRole('textbox', { name: 'Name' }).fill('Stage');
-	await page.getByRole('button', { name: 'Add device' }).click();
+	await page.getByRole('button', { name: 'Add', exact: true }).click();
 	const reason = page.getByText('unicast needs an ip_address');
 	await expect(reason).toBeVisible();
 	await page.getByRole('combobox', { name: 'Transmission' }).click();

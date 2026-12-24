@@ -63,7 +63,7 @@ Reserve a static IP address for your LIFX device in your router's DHCP settings.
 
 1. Open **Devices**, press **Add a device** and choose **LIFX**
 2. Type a name and the IP address
-3. Press **Add device**
+3. Press **Add**
 
 LedFx will automatically:
 

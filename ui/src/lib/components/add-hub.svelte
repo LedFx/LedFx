@@ -41,13 +41,13 @@
 <FoundList onlyOffers type={type.id} />
 {#if type.canAdd}
 	{#if type.about}<p class="text-sm">{type.about}</p>{/if}
-	<SettingsForm label={m.shared_server_settings()} action={m.add_hub_add()} {fields} save={add} />
+	<SettingsForm label={m.shared_server_settings()} action={m.action_add()} {fields} save={add} />
 {:else}
 	<p class="text-sm">{m.add_hub_pairs({ hub: type.word })}</p>
 	<!-- What was typed stays: nobody may press the button in time. -->
 	<SettingsForm
 		label={m.shared_connection()}
-		action={m.action_connect()}
+		action={m.action_add()}
 		fields={fields.filter(({ key }) => key === 'address')}
 		keeps
 		save={async ({ address }) => pairing!.pair({ type: 'hue', address: address as string })}

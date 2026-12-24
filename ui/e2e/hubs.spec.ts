@@ -92,7 +92,7 @@ test('a bridge at a typed address: a slip, nobody pressed, once more, stopped an
 	const hubs = await answerHubs(page, []);
 	await page.goto('/#/add-device/hue');
 	const address = page.getByRole('textbox', { name: 'Address' });
-	const connect = page.getByRole('button', { name: 'Connect' });
+	const connect = page.getByRole('button', { name: 'Add', exact: true });
 	const dialog = page.getByRole('dialog');
 	hubs.refuse('This is no address.');
 	await address.fill('192.0.2.');

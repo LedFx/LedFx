@@ -55,7 +55,7 @@
 					{name}
 					facts={address}
 					to={key ? href({ name: 'sound-server', id: key }) : undefined}
-					action={m.add_sound_server_add()}
+					action={m.action_add()}
 					add={() => add('sendspin', { name, server_url: address })}
 				/>
 			{/snippet}
@@ -81,7 +81,7 @@
 		{/if}
 		<SettingsForm
 			label={m.shared_server_settings()}
-			action={m.add_sound_server_add()}
+			action={m.action_add()}
 			fields={ledfx.fieldsOf(kind)}
 			save={(config) => add(kind.id, config)}
 		/>

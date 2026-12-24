@@ -64,7 +64,7 @@ test('a cancelled pairing lets nobody in, though the button is pressed later', a
 	try {
 		await page.goto('/#/add-device/hue');
 		await page.getByRole('textbox', { name: 'Address' }).fill('wall');
-		await page.getByRole('button', { name: 'Connect' }).click();
+		await page.getByRole('button', { name: 'Add', exact: true }).click();
 		await expect(dialog(page).getByRole('status')).toContainText(/button/i);
 		await dialog(page).getByRole('button', { name: 'Cancel' }).click();
 		await expect(dialog(page)).toBeHidden();

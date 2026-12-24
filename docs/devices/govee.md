@@ -137,7 +137,7 @@ Currently the default refresh rate is set to 40 on govee devices. This
 is from very limited testing, users are encouraged to test and provide
 feedback on the optimal refresh rate for their devices.
 
-Press **Add device**. Its light opens next.
+Press **Add**. Its light opens next.
 
 ## Connection refresh
 

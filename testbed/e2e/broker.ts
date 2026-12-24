@@ -25,7 +25,7 @@ export async function connectToBroker(
 		await form.getByLabel(new RegExp(`^${name}`)).fill(value);
 	}
 	await form.getByLabel('Password', { exact: true }).fill(password);
-	await form.getByRole('button', { name: 'Connect', exact: true }).click();
+	await form.getByRole('button', { name: 'Add', exact: true }).click();
 	if (password === ACCOUNT.password) {
 		await expect(page.getByText('Connected', { exact: true })).toBeVisible();
 	}

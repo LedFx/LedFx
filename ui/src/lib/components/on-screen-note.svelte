@@ -42,7 +42,7 @@
 		</p>
 	</div>
 	<div class="flex flex-wrap gap-2">
-		<Button size="lg" href={href({ name: 'add-device' })}>{m.on_screen_real()}</Button>
+		<Button size="lg" href={href({ name: 'add-device' })}>{m.page_add_device()}</Button>
 		<Button variant="destructive" size="lg" onclick={() => (removing = true)}>
 			<Trash2Icon />{m.action_remove()}
 		</Button>
