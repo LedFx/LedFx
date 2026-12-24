@@ -131,6 +131,16 @@ async def test_the_cover_goes_and_the_song_stays_when_people_stop_the_search(
         assert shown(core) is not None
 
 
+async def test_a_search_that_still_runs_ends_when_people_stop_it(
+    core: MagicMock,
+) -> None:
+    search = asyncio.create_task(asyncio.Event().wait())
+    core.now_playing._art_resolver._resolve_task = search
+    core.now_playing.purge()
+    await asyncio.wait([search], timeout=5)
+    assert search.cancelled()
+
+
 async def test_a_song_on_a_phone_shows_only_once_soloist_takes_over(
     core: MagicMock, monkeypatch: pytest.MonkeyPatch
 ) -> None:

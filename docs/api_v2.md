@@ -770,7 +770,7 @@ Behaviour worth knowing:
   | MQTT, Home Assistant | the broker accepted the login | the address can't be the name of a host, or `tls` is on and the `ca_certificate` can't be used. Else LedFx goes on trying, also after a wrong login |
   | QLC+ | QLC+ answered | the address was not found when it was switched on. Else LedFx goes on trying |
   | DMX input | LedFx listens. It doesn't say whether a desk sends: `GET …/dmx` does | LedFx can't listen, for example because another program has the port |
-  | Spotify | somebody has chosen Soloist as the speaker in the Spotify app. While it is `connecting`, the `trouble` says that Soloist does not answer (`no_answer`), or that nobody has chosen it yet (`wrong_login`) | never |
+  | Spotify | Soloist is logged in, as somebody has chosen it as the speaker in the Spotify app. It stays so while another speaker plays. While it is `connecting`, the `trouble` says that Soloist does not answer (`no_answer`), or that nobody has chosen it yet (`wrong_login`) | never |
   | Sound for WLED | LedFx has somewhere to send. Whether each chosen WLED can follow is in `devices` | `send_to` is `chosen`, and `device_ids` is empty. While it is `connecting`, the `trouble` says which WLED was not found, that the computer is on no network, or (`in_use`) that another device sends on the same port. LedFx sends to all it can reach meanwhile |
 
 - The `devices` of a Sound for WLED integration say of each chosen WLED whether it can

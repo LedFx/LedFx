@@ -534,6 +534,8 @@ class NowPlayingService:
         to stay. What a Sendspin server shows is not behind the switch, so it
         stays, with its cover, and so does a song on Spotify, without one."""
         assert_loop_thread(self._ledfx.loop)
+        # Else a search that still runs would bring its cover after all.
+        self._art_resolver.forget_track()
         active = self._state.active_source_id
         if active is not None and _source(active).is_switched:
             self.clear(active)
