@@ -13,7 +13,7 @@ you can try a matrix before you buy it.
 1. Open **Devices** and press **Add a device**, then **Dummy**.
 2. Give it a name and a **Number of LEDs**: 60 for a strip, or 1024 for a matrix of 32 by
    32.
-3. Press **Add device**. Its light opens.
+3. Press **Add**. Its light opens.
 
 For a matrix, press **Light settings**, then **Place them on a picture**. Type how many
 LEDs there are **Across** and **Down**, and press **Save**. Then choose an effect from

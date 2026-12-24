@@ -95,7 +95,6 @@
 			value={current.at}
 			min={0}
 			max={100}
-			step={1}
 			class="w-16"
 			keeps
 			onchange={(at) => change(current, { at: at! })}
