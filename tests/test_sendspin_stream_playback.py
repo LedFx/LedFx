@@ -250,6 +250,46 @@ def test_the_buffer_joins_audio_with_a_little_jitter(jitter_us: int) -> None:
     np.testing.assert_array_equal(piece, samples_from(0, PIECE))
 
 
+@pytest.mark.parametrize(
+    ("jitter_us", "joins"),
+    [(5_000, True), (-5_000, True), (5_001, False), (-5_001, False)],
+)
+def test_join_uses_the_exact_end_of_a_split_chunk(jitter_us: int, joins: bool) -> None:
+    buffer = PlaybackBuffer()
+    buffer.add(samples_from(0, 1_152), 1_000_000, RATE, now_us=0)
+    assert buffer.take_due(1_000_000) is not None
+
+    # The 800 queued samples and 352 remaining samples span exactly 24 ms.
+    play_us = 1_024_000 + jitter_us
+    buffer.add(samples_from(1_152, PIECE), play_us, RATE, now_us=0)
+    due_us = 1_000_000 + PIECE_US if joins else play_us
+    assert buffer.take_due(due_us - 1) is None
+    piece = buffer.take_due(due_us)
+    assert piece is not None
+    np.testing.assert_array_equal(piece, samples_from(PIECE if joins else 1_152, PIECE))
+
+
+def test_continuous_chunks_preserve_every_sample_without_timing_drift() -> None:
+    buffer = PlaybackBuffer()
+    chunk_size = 9_599
+    total = 700 * chunk_size
+    for start in range(0, total, chunk_size):
+        play_us = 1_000_000 + start * 1_000_000 // RATE
+        buffer.add(samples_from(start, chunk_size), play_us, RATE, now_us=0)
+
+    # Complete the last piece so the check includes the final leftover.
+    padding = PIECE - total % PIECE
+    end_us = 1_000_000 + total * 1_000_000 // RATE
+    buffer.add(samples_from(total, padding), end_us, RATE, now_us=0)
+    for start in range(0, total, PIECE):
+        due_us = 1_000_000 + start * 1_000_000 // RATE
+        assert buffer.take_due(due_us - 1) is None
+        piece = buffer.take_due(due_us)
+        assert piece is not None
+        np.testing.assert_array_equal(piece, samples_from(start, PIECE))
+    assert buffer.clear() == 0
+
+
 def test_the_buffer_does_not_join_audio_at_different_rates() -> None:
     buffer = PlaybackBuffer()
     buffer.add(samples_from(0, 480), SOON_US, RATE, now_us=0)

@@ -57,29 +57,41 @@ class PlaybackBuffer:
         if len(samples) == 0:
             return
         if len(self._leftover):
-            leftover_end_us = self._leftover_us + int(
-                len(self._leftover) / self._leftover_rate * 1_000_000
-            )
+            # Compare before dividing so fractional microseconds count at the boundary.
+            total_before = self._origin_samples + len(self._leftover)
             if (
                 sample_rate == self._leftover_rate
-                and abs(play_time_us - leftover_end_us) <= MAX_JOIN_ERROR_US
+                and abs(
+                    (play_time_us - self._origin_us) * sample_rate
+                    - total_before * 1_000_000
+                )
+                <= MAX_JOIN_ERROR_US * sample_rate
             ):
                 samples = np.concatenate([self._leftover, samples])
-                play_time_us = self._leftover_us
             else:
                 self.drop_leftover()
+        if not len(self._leftover):
+            self._origin_us = play_time_us
+            self._origin_samples = 0
+            self._leftover_rate = sample_rate
+
         whole = len(samples) - len(samples) % SUB_CHUNK_SAMPLES
         for start in range(0, whole, SUB_CHUNK_SAMPLES):
-            if play_time_us < now_us:
-                self._warn_late_drop(now_us - play_time_us)
+            chunk_play_us = self._origin_us + (
+                (self._origin_samples + start) * 1_000_000 // sample_rate
+            )
+            if chunk_play_us < now_us:
+                self._warn_late_drop(now_us - chunk_play_us)
             else:
                 self._number += 1
                 sub_chunk = samples[start : start + SUB_CHUNK_SAMPLES].copy()
-                heapq.heappush(self._queued, (play_time_us, self._number, sub_chunk))
-            play_time_us += int(SUB_CHUNK_SAMPLES / sample_rate * 1_000_000)
-        self._leftover = samples[whole:].copy()
-        self._leftover_us = play_time_us
-        self._leftover_rate = sample_rate
+                heapq.heappush(self._queued, (chunk_play_us, self._number, sub_chunk))
+
+        if whole < len(samples):
+            self._origin_samples += whole
+            self._leftover = samples[whole:].copy()
+        else:
+            self.drop_leftover()
 
     def take_due(self, now_us: int) -> NDArray[np.float32] | None:
         """The first sub-chunk whose play time has come, if there is one."""
@@ -90,9 +102,10 @@ class PlaybackBuffer:
 
     def drop_leftover(self) -> None:
         """For when the next audio doesn't follow the last."""
-        self._leftover = np.array([], dtype=np.float32)
-        self._leftover_us = 0
-        self._leftover_rate = 0
+        self._origin_us: int = 0
+        self._origin_samples: int = 0
+        self._leftover: NDArray[np.float32] = np.array([], dtype=np.float32)
+        self._leftover_rate: int = 0
 
     def clear(self, from_us: int | None = None) -> int:
         """Discard all audio, or what plays from this time on. Returns how many
