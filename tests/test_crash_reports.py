@@ -16,6 +16,7 @@ import sentry_sdk
 from aiohttp import web
 from aiohttp.test_utils import TestClient, TestServer
 from sentry_sdk.envelope import Envelope
+from sentry_sdk.spotlight import SpotlightClient
 from sentry_sdk.transport import HttpTransport, Transport
 from typing_extensions import override
 
@@ -304,6 +305,37 @@ def test_an_example_sends_nothing_later_either(sent: list[Envelope]) -> None:
     assert sent == []
 
 
+# ---- variables of Sentry's on the computer ----
+
+
+def test_the_name_of_an_environment_is_not_in_a_report(
+    sent: list[Envelope], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("SENTRY_ENVIRONMENT", "Anna's")
+    start_crash_reports()
+    fail(RuntimeError("boom"))
+    [report] = reports(sent)
+    assert report["environment"] == "production"
+
+
+def test_no_copy_of_a_report_goes_to_spotlight(
+    sent: list[Envelope], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A program for developers, which shows what the SDK sends."""
+    copies: list[Envelope] = []
+
+    def keep(_spotlight: SpotlightClient, envelope: Envelope) -> None:
+        copies.append(envelope)
+
+    monkeypatch.setattr(SpotlightClient, "capture_envelope", keep)
+    monkeypatch.setenv("SENTRY_SPOTLIGHT", "http://127.0.0.1:9/stream")
+    example_report()
+    start_crash_reports()
+    fail(RuntimeError("boom"))
+    assert len(sent) == 1
+    assert copies == []
+
+
 # ---- when one goes out ----
 
 
@@ -492,10 +524,13 @@ def test_the_command_line_has_the_last_word_over_the_setup(
     assert make_core().config.crash_reports is False
 
 
+@pytest.mark.parametrize("print_them", ["0", "1"])
 def test_what_waits_when_the_user_says_no_is_not_sent(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, print_them: str
 ) -> None:
-    """Closing Sentry's client alone would still send it."""
+    """Closing Sentry's client alone would still send it. The SDK can print what it
+    sends, for developers, and then has a transport of its own around LedFx's."""
+    monkeypatch.setenv("SENTRY_PRINT_ENVELOPES", print_them)
     sending, let_go = threading.Event(), threading.Event()
     requests: list[bytes] = []
 
