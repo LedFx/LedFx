@@ -5,6 +5,7 @@ Receives normalized metadata from providers and exposes a single
 source of truth for the rest of LedFx.
 """
 
+import asyncio
 import contextlib
 import hashlib
 import io
@@ -78,6 +79,10 @@ _EXTENSION_MAP = {
     "image/tiff": ".tiff",
 }
 
+# A track that loads or buffers is paused for a moment. A pause that lasts makes room
+# for what plays elsewhere.
+PAUSE_COUNTS_AFTER_S = 3.0
+
 # A cover is worth this long: the next one waits for it.
 ARTWORK_DOWNLOAD_SECONDS = 10.0
 
@@ -99,6 +104,11 @@ def _names_a_track(track: TrackMetadata) -> bool:
     return bool(track.title or track.artist or track.album)
 
 
+def _plays(track: TrackMetadata) -> bool:
+    """A source that doesn't tell whether its track is paused counts as playing."""
+    return track.playing is not False
+
+
 def _delete_covers(withdrawn: list[StagedAsset], paths: list[str]) -> None:
     """Delete covers that were taken away, and the thumbnails of these paths."""
     for cover in withdrawn:
@@ -118,6 +128,23 @@ class PreparedArtwork:
     def discard(self) -> None:
         if self.staged:
             self.staged.discard()
+
+
+@dataclass
+class _Waiting:
+    """What a source has while another one shows."""
+
+    track: TrackMetadata
+    cover: PreparedArtwork | None = None
+    # The track that the cover was published for.
+    cover_of: tuple[str | None, ...] | None = None
+    # It has no cover for its track, and asked LedFx to look for one.
+    needs_a_lookup: bool = False
+
+    def drop_cover(self) -> None:
+        if self.cover is not None:
+            self.cover.discard()
+            self.cover = None
 
 
 # How far a client's own extrapolation may drift, in seconds, before it is sent
@@ -173,9 +200,15 @@ class NowPlayingService:
         self._emitted_playing: bool | None = None
         # What clients of v2 count the position on from.
         self._told: TrackMetadata | None = None
-        # What sources play that are not the active one: one of them shows when
-        # that has nothing.
-        self._elsewhere: dict[str, TrackMetadata] = {}
+        # The sources that are not the active one: one of them shows when that has
+        # nothing.
+        self._elsewhere: dict[str, _Waiting] = {}
+        # Whether the active one has been paused for long enough to make room for
+        # those, and what waits for that.
+        self._makes_room = False
+        self._pause: asyncio.TimerHandle | None = None
+        # Since when each source is paused, also while another one shows.
+        self._paused_since: dict[str, float] = {}
         # The track that the cover in the state was published for.
         self._cover_of: tuple[str | None, ...] | None = None
 
@@ -215,14 +248,21 @@ class NowPlayingService:
         now = time.time()
         metadata.updated_at = now
 
+        if _plays(metadata):
+            self._paused_since.pop(source_id, None)
+        else:
+            self._paused_since.setdefault(source_id, time.monotonic())
+
         # Determine if this is a new track
         track_changed = self._detect_track_change(metadata)
+        shown_before, cover_before = self._state.active_source_id, self._state.artwork
+        waiting: _Waiting | None = None
 
         if self._state.active_source_id is None or (
             _names_a_track(metadata)
-            and (self._shows_nothing() or self._may_take_over(source_id))
+            and (self._shows_nothing() or self._may_take_over(source_id, metadata))
         ):
-            self._activate(source_id)
+            waiting = self._activate(source_id, metadata)
 
         # Only update state if this provider is the active source
         if source_id != self._state.active_source_id:
@@ -236,6 +276,13 @@ class NowPlayingService:
 
         self._state.metadata = metadata
         self._state.updated_at = now
+        if _plays(metadata):
+            self._forget_pause()
+        elif self._pause is None:
+            paused_for = time.monotonic() - self._paused_since[source_id]
+            self._pause = self._ledfx.loop.call_later(
+                PAUSE_COUNTS_AFTER_S - paused_for, self._make_room
+            )
 
         if track_changed or self._told is None:
             self._told = metadata  # the events of a new track tell of it
@@ -264,13 +311,21 @@ class NowPlayingService:
             )
             self._apply_track_text_to_virtuals()
             self._emit_song_detected()
-            source = source_of(source_id)
-            if not source.brings_covers:
-                self._look_for_a_cover(source, metadata)
         elif self._timing_diverged(metadata):
             # Same track, but a client extrapolating from the last anchor would
             # now be wrong - a seek, a pause, or a resume. Send a correction.
             self._emit_song_detected()
+
+        if self._state.artwork != cover_before:
+            self._tell_of_the_cover(source_id)
+        if track_changed or source_id != shown_before:
+            source = source_of(source_id)
+            if waiting is not None and waiting.needs_a_lookup:
+                self._art_resolver.on_track_changed(metadata)
+            elif not source.brings_covers and self._cover_fits_track():
+                self._art_resolver.forget_track()  # that of the song before
+            elif not source.brings_covers:
+                self._look_for_a_cover(source, metadata)
 
         self._show_what_plays_elsewhere()
         return track_changed
@@ -289,23 +344,100 @@ class NowPlayingService:
             )
         await do()
 
-    def _activate(self, source_id: str) -> None:
+    def _activate(self, source_id: str, metadata: TrackMetadata) -> _Waiting | None:
+        """Show this source, with its own cover. Returns what it had while it waited."""
+        if self._state.active_source_id == source_id:
+            return None
+        self._step_aside()
+        waiting = self._elsewhere.pop(source_id, None)
+        self._switch_to(source_id)
+        if waiting is not None:
+            self._show_own_cover(source_id, waiting, metadata)
+        return waiting
+
+    def _switch_to(self, source_id: str) -> None:
         previous = self._state.active_source_id
-        if previous == source_id:
-            return
         _LOGGER.info("Now Playing source: %s -> %s", previous, source_id)
-        if previous is not None and self._state.metadata is not None:
-            self._keep_for_later(previous, self._state.metadata)
-            # Its cover is looked up again when it comes back.
+        if previous is not None:
             self._art_resolver.forget_track()
-        self._elsewhere.pop(source_id, None)
+        self._forget_pause()
         self._state.active_source_id = source_id
 
-    def _keep_for_later(self, source_id: str, metadata: TrackMetadata) -> None:
-        if _names_a_track(metadata):
-            self._elsewhere[source_id] = metadata
+    def _step_aside(self) -> None:
+        """The active source's track and cover wait until it shows again."""
+        source_id, track = self._state.active_source_id, self._state.metadata
+        artwork, fits = self._state.artwork, self._cover_fits_track()
+        self._state.artwork = None
+        if source_id is None or track is None or not _names_a_track(track):
+            return
+        waiting = _Waiting(track, cover_of=self._cover_of)
+        if artwork is not None and fits:
+            waiting.cover = self._withdraw(artwork)
+        self._elsewhere[source_id] = waiting
+
+    def _step_back(self, artwork: ArtworkReference | None) -> None:
+        """Nothing took the place of the active source, which had this cover."""
+        aside = self._elsewhere.pop(self._state.active_source_id or "", None)
+        moved = None if aside is None else aside.cover
+        if moved is None or self._put_in_place(moved):
+            self._state.artwork = artwork
         else:
-            self._elsewhere.pop(source_id, None)
+            moved.discard()
+
+    def _withdraw(self, artwork: ArtworkReference) -> PreparedArtwork | None:
+        """Its file makes room for the next source's cover."""
+        config_dir = getattr(self._ledfx, "config_dir", None)
+        if not config_dir or artwork.asset_path is None:
+            return None
+        try:
+            staged = withdraw_asset(config_dir, artwork.asset_path)
+        except OSError as exc:
+            _LOGGER.warning("Could not keep the cover of the last source: %s", exc)
+            return None
+        if staged is None:
+            return None
+        self._ledfx.assets.say_changed(artwork.asset_path, "removed")
+        return PreparedArtwork(artwork, staged)
+
+    def _show_own_cover(
+        self, source_id: str, waiting: _Waiting, track: TrackMetadata
+    ) -> None:
+        if waiting.cover is None:
+            return
+        self._state.artwork = waiting.cover.reference
+        self._cover_of = waiting.cover_of
+        # A player's new track comes before its cover, also while it waits.
+        is_right = not source_of(source_id).covers_are_switched or (
+            waiting.cover_of == _names(track)
+        )
+        if not is_right or not self._put_in_place(waiting.cover):
+            self._state.artwork = None
+        waiting.drop_cover()
+
+    def _put_in_place(self, cover: PreparedArtwork) -> bool:
+        if cover.staged is None:
+            return False
+        try:
+            cover.staged.publish()
+        except OSError as exc:
+            _LOGGER.warning("Failed to publish artwork: %s", exc)
+            return False
+        self._ledfx.assets.say_changed(cover.staged.relative_path)
+        return True
+
+    def _keep_for_later(self, source_id: str, metadata: TrackMetadata) -> None:
+        if not _names_a_track(metadata):
+            self._forget_waiting(source_id)
+            return
+        waiting = self._elsewhere.setdefault(source_id, _Waiting(metadata))
+        if waiting.track.track_identity() != metadata.track_identity():
+            waiting.needs_a_lookup = False
+        waiting.track = metadata
+
+    def _forget_waiting(self, source_id: str) -> None:
+        waiting = self._elsewhere.pop(source_id, None)
+        if waiting is not None:
+            waiting.drop_cover()
 
     def _shows_nothing(self) -> bool:
         """A Sendspin server that is connected and silent names no track. One that
@@ -315,16 +447,35 @@ class NowPlayingService:
             artwork is not None and artwork.source_id == self._state.active_source_id
         )
 
+    def _make_room(self) -> None:
+        self._makes_room = True
+        self._show_what_plays_elsewhere()
+
+    def _forget_pause(self) -> None:
+        self._makes_room = False
+        if self._pause is not None:
+            self._pause.cancel()
+            self._pause = None
+
     def _show_what_plays_elsewhere(self) -> None:
-        if self._elsewhere and self._shows_nothing():
-            source_id = max(self._elsewhere, key=lambda each: source_of(each).rank)
-            track = self._elsewhere[source_id]
+        tracks = {source_id: each.track for source_id, each in self._elsewhere.items()}
+        playing = {s: track for s, track in tracks.items() if _plays(track)}
+        if self._shows_nothing():
+            choice = playing or tracks
+        else:
+            choice = playing if self._makes_room else {}
+        if choice:
+            source_id = max(choice, key=lambda each: source_of(each).rank)
+            track = choice[source_id]
             self.set_metadata(source_id, replace(track, position=track.position_now()))
 
-    def _may_take_over(self, source_id: str) -> bool:
-        """Whether a source comes before the active one, or before none."""
+    def _may_take_over(self, source_id: str, track: TrackMetadata | None) -> bool:
+        """Whether a source comes before the active one, or before none. One that is
+        paused comes before none that has a track."""
+        if track is not None and not _plays(track):
+            return False
         active = self._state.active_source_id
-        return source_of(source_id).rank > source_of(active).rank
+        return self._makes_room or source_of(source_id).rank > source_of(active).rank
 
     def _timing_diverged(self, metadata: TrackMetadata) -> bool:
         """Whether clients need a fresh timing anchor for the current track.
@@ -366,6 +517,8 @@ class NowPlayingService:
         covers, and the player had none."""
         assert_loop_thread(self._ledfx.loop)
         metadata = self._state.metadata
+        if source_id in self._elsewhere:
+            self._elsewhere[source_id].needs_a_lookup = True
         if source_id != self._state.active_source_id or metadata is None:
             return
         self._art_resolver.on_track_changed(metadata)
@@ -458,26 +611,35 @@ class NowPlayingService:
     def publish_artwork(
         self, prepared: PreparedArtwork, *, activate: bool = False
     ) -> bool:
-        """Commit a prepared cover and notify consumers on the owning loop."""
+        """Commit a prepared cover and notify consumers on the owning loop. That of a
+        source which doesn't show waits until it does. Returns whether the cover on
+        show has changed."""
         assert_loop_thread(self._ledfx.loop)
         artwork = prepared.reference
         source_id = artwork.source_id
-        try:
-            active = self._state.active_source_id
-            if source_id != active and not (
-                activate and self._may_take_over(source_id)
-            ):
+        active = self._state.active_source_id
+        waiting = self._elsewhere.get(source_id)
+        if source_id != active:
+            track = None if waiting is None else waiting.track
+            if not (activate and self._may_take_over(source_id, track)):
+                self._keep_cover(waiting, prepared)
                 return False
-            if prepared.staged:
-                prepared.staged.publish()
-                self._ledfx.assets.say_changed(prepared.staged.relative_path)
-            elif not self._state.artwork or self._state.artwork.hash != artwork.hash:
+            # An early channel frame may pre-empt a platform provider only once its
+            # bytes are live. Failed writes leave it, and its resolver, alone.
+            on_show = self._state.artwork
+            self._step_aside()
+            if not self._put_in_place(prepared):
+                prepared.discard()
+                self._step_back(on_show)
                 return False
-        except OSError as exc:
-            _LOGGER.warning("Failed to publish artwork: %s", exc)
+            self._forget_waiting(source_id)
+            self._switch_to(source_id)
+        elif prepared.staged is not None:
+            if not self._put_in_place(prepared):
+                prepared.discard()
+                return False
+        elif not self._state.artwork or self._state.artwork.hash != artwork.hash:
             return False
-        finally:
-            prepared.discard()
         did_fit = self._cover_fits_track()
         self._cover_of = _names(self._state.metadata)
         if artwork == self._state.artwork:
@@ -486,24 +648,56 @@ class NowPlayingService:
             return False
         self._state.artwork = artwork
         if source_id != active:
-            # An early channel frame may pre-empt a platform provider only
-            # once its bytes are live. Failed writes leave its resolver alone.
-            self._activate(source_id)
             self.set_metadata(source_id, TrackMetadata(source_id=source_id))
-        self._state.updated_at = time.time()
-        self._update_current_gradient()
-        self._apply_album_art_to_virtuals()
+        self._tell_of_the_cover(source_id)
         # Artwork often resolves after the track event (MusicBrainz lookup), so
         # re-emit to deliver the thumbnail the first event could not carry.
         self._emit_song_detected()
-
-        _LOGGER.info(
-            "Artwork bytes updated from %s (hash: %s)", source_id, artwork.hash
-        )
-        self._fire_event(
-            NowPlayingArtworkChangedEvent(source_id, self._state.artwork.to_dict())
-        )
         return True
+
+    def _keep_cover(self, waiting: _Waiting | None, cover: PreparedArtwork) -> None:
+        if waiting is None:
+            cover.discard()
+            return
+        waiting.cover_of = _names(waiting.track)
+        waiting.needs_a_lookup = False
+        if cover.staged is not None:
+            waiting.drop_cover()
+            waiting.cover = cover
+
+    def _tell_of_the_cover(self, source_id: str) -> None:
+        artwork = self._state.artwork
+        self._state.updated_at = time.time()
+        if artwork is None:
+            # The lights keep the last cover's colors until this source has its own.
+            # Not every source says that a song has none.
+            self._ledfx.loop.call_later(
+                ARTWORK_DOWNLOAD_SECONDS, self._update_current_gradient
+            )
+        else:
+            self._update_current_gradient()
+            self._apply_album_art_to_virtuals()
+            _LOGGER.info(
+                "Artwork bytes updated from %s (hash: %s)", source_id, artwork.hash
+            )
+        self._fire_event(
+            NowPlayingArtworkChangedEvent(
+                source_id, {} if artwork is None else artwork.to_dict()
+            )
+        )
+
+    def state_of(self, source_id: str) -> NowPlayingState:
+        """The track and cover of this source, whether it shows or waits."""
+        assert_loop_thread(self._ledfx.loop)
+        if source_id == self._state.active_source_id:
+            return self._state
+        waiting = self._elsewhere.get(source_id)
+        if waiting is None:
+            return NowPlayingState()
+        cover = waiting.cover
+        return NowPlayingState(
+            metadata=waiting.track, artwork=None if cover is None else cover.reference
+        )
 
     def clear_artwork(self, source_id: str) -> None:
         """Clear artwork for the active source without resetting track metadata.
@@ -516,8 +710,11 @@ class NowPlayingService:
         """
         assert_loop_thread(self._ledfx.loop)
         if self._state.active_source_id != source_id:
+            if source_id in self._elsewhere:
+                self._elsewhere[source_id].drop_cover()
             return
         if self._state.artwork is None:
+            self._update_current_gradient()
             return
         self._art_resolver.cancel_pending()
         self._state.artwork = None
@@ -567,15 +764,17 @@ class NowPlayingService:
             source_id: Provider identifier to clear.
         """
         assert_loop_thread(self._ledfx.loop)
+        self._paused_since.pop(source_id, None)
         if self._state.active_source_id == source_id:
             _LOGGER.info("Clearing Now Playing state for active source: %s", source_id)
             prev_variant = self._state.selected_gradient_variant
             self._state = NowPlayingState(selected_gradient_variant=prev_variant)
+            self._forget_pause()
             self._art_resolver.forget_track()
             self._fire_event(NowPlayingClearedEvent(source_id))
             self._show_what_plays_elsewhere()
         else:
-            self._elsewhere.pop(source_id, None)
+            self._forget_waiting(source_id)
             _LOGGER.debug(
                 "Clear requested for inactive source: %s (active: %s)",
                 source_id,
@@ -590,8 +789,11 @@ class NowPlayingService:
         assert_loop_thread(self._ledfx.loop)
         # Else a search that still runs would bring its cover after all.
         self._art_resolver.forget_track()
-        for source_id in [s for s in self._elsewhere if source_of(s).is_switched]:
-            del self._elsewhere[source_id]
+        for source_id, waiting in list(self._elsewhere.items()):
+            if source_of(source_id).is_switched:
+                self._forget_waiting(source_id)
+            elif source_of(source_id).covers_are_switched:
+                waiting.drop_cover()
         active = self._state.active_source_id
         if active is not None and source_of(active).is_switched:
             self.clear(active)

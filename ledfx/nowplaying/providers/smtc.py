@@ -46,7 +46,6 @@ add_source(
         rank=1,
         brings_covers=True,  # and asks for a lookup when a player has none
         is_switched=True,
-        covers_are_switched=True,
     )
 )
 
@@ -549,7 +548,8 @@ class SMTCNowPlayingProvider:
         if cover is None:
             now_playing.request_album_art_lookup(SOURCE_ID)
             return
-        now_playing.cancel_album_art_lookup()
+        if now_playing.get_current().active_source_id == SOURCE_ID:
+            now_playing.cancel_album_art_lookup()
         now_playing.publish_artwork(cover)
         _LOGGER.debug("SMTC: embedded artwork applied")
 

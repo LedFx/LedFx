@@ -15,6 +15,7 @@ from typing_extensions import override
 
 from ledfx.assets import Assets
 from ledfx.core import LedFxCore
+from ledfx.nowplaying.models import TrackMetadata
 from ledfx.nowplaying.providers.smtc import (
     SOURCE_ID,
     SMTCNowPlayingProvider,
@@ -670,6 +671,52 @@ class TestBackgroundTasks:
         lookup.assert_not_called()
         artwork = ledfx.now_playing.get_current().artwork
         assert artwork is not None and (artwork.width, artwork.height) == (100, 90)
+
+    async def test_a_track_that_shows_after_another_sources_brings_its_cover(
+        self,
+        provider: SMTCNowPlayingProvider,
+        ledfx: _DummyLedFx,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        monkeypatch.setattr(ledfx, "loop", asyncio.get_running_loop())
+        cover = png_bytes(100, 90)
+        read = AsyncMock(return_value=(cover, "image/png"))
+        monkeypatch.setattr(provider, "_read_thumbnail", read)
+        service = ledfx.now_playing
+        song = TrackMetadata("spotify", title="Song", playing=True)
+        service.set_metadata("spotify", song)
+
+        await _started(provider, monkeypatch, _FakeSession(_FakeProps("T", "A")))
+        assert provider._artwork_task is not None
+        await provider._artwork_task
+        assert service.get_current().artwork is None
+
+        service.clear("spotify")
+        await _let_tasks_run()
+        artwork = service.get_current().artwork
+        assert artwork is not None and artwork.source_id == SOURCE_ID
+        assert read.await_count == 1
+
+    async def test_its_cover_does_not_end_the_search_for_another_sources(
+        self,
+        provider: SMTCNowPlayingProvider,
+        ledfx: _DummyLedFx,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """Spotify's own app shows its song to Windows too."""
+        monkeypatch.setattr(ledfx, "loop", asyncio.get_running_loop())
+        read = AsyncMock(return_value=(png_bytes(100, 90), "image/png"))
+        monkeypatch.setattr(provider, "_read_thumbnail", read)
+        service = ledfx.now_playing
+        cancel = MagicMock()
+        service.set_metadata("spotify", TrackMetadata("spotify", title="T"))
+        monkeypatch.setattr(service._art_resolver, "cancel_pending", cancel)
+
+        await _started(provider, monkeypatch, _FakeSession(_FakeProps("T", "A")))
+        assert provider._artwork_task is not None
+        await provider._artwork_task
+        assert service.state_of(SOURCE_ID).artwork is not None
+        cancel.assert_not_called()
 
     async def test_the_thumbnail_of_a_video_is_no_cover(
         self,
