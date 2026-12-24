@@ -36,4 +36,5 @@ under **Advanced** in its settings, can keep its own gradient or always take the
 
 LedFx takes the cover that the player or the server gives. If a player on LedFx's computer
 gives none, LedFx searches with artist and title, which takes some seconds and can find
-another album of the same artist. Without a cover, the lights keep their colours.
+another album of the same artist. If it finds none, the last song's cover goes, and the
+lights have their own colours again.

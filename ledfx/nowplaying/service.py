@@ -84,8 +84,8 @@ class _Source:
 
 _SOURCES = {
     "sendspin": _Source(priority=10, brings_covers=True),
-    # Asks for a lookup itself, only with the switch on.
-    "spotify": _Source(priority=5, brings_covers=True, covers_are_switched=True),
+    # Its own covers are for looking at only, not for colours.
+    "spotify": _Source(priority=5, covers_are_switched=True),
     "mpris": _Source(priority=2, is_switched=True, covers_are_switched=True),
     "smtc": _Source(
         priority=1, brings_covers=True, is_switched=True, covers_are_switched=True
@@ -293,8 +293,9 @@ class NowPlayingService:
             )
             self._apply_track_text_to_virtuals()
             self._emit_song_detected()
-            if not _source(source_id).brings_covers:
-                self._art_resolver.on_track_changed(metadata)
+            source = _source(source_id)
+            if not source.brings_covers:
+                self._look_for_a_cover(source, metadata)
         elif self._timing_diverged(metadata):
             # Same track, but a client extrapolating from the last anchor would
             # now be wrong - a seek, a pause, or a resume. Send a correction.
@@ -505,6 +506,27 @@ class NowPlayingService:
         self._update_current_gradient()
         _LOGGER.info("Artwork cleared by %s", source_id)
         self._fire_event(NowPlayingArtworkChangedEvent(source_id, {}))
+
+    def drop_the_last_tracks_cover(self) -> None:
+        """The current track gets no cover. While that wasn't known, the one of
+        the last track stayed, so that the lights don't change twice."""
+        assert_loop_thread(self._ledfx.loop)
+        active = self._state.active_source_id
+        if active is not None and not self._cover_fits_track():
+            self.clear_artwork(active)
+
+    def _look_for_a_cover(self, source: _Source, metadata: TrackMetadata) -> None:
+        """A search sends artist and title to MusicBrainz, which people switch on."""
+        is_allowed = (
+            source.is_switched  # it only plays with the switch on
+            or not source.covers_are_switched
+            or self._ledfx.config.now_playing_enabled
+        )
+        if metadata.is_song and is_allowed:
+            self._art_resolver.on_track_changed(metadata)
+        else:
+            self._art_resolver.forget_track()
+            self.drop_the_last_tracks_cover()
 
     def clear(self, source_id: str) -> None:
         """Clear state for a provider.
