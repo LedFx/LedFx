@@ -18016,7 +18016,7 @@ export interface components {
         Features: {
             /**
              * Local players
-             * @description Whether it can ask the media players on its computer what they play (Windows and Linux). If not, local_players of /now-playing has no effect, so don't show that switch.
+             * @description Whether it can ask the media players on its computer what they play (Windows and Linux). If not, as on a Mac, local_players of /now-playing only says whether LedFx searches for the covers of songs that Soloist plays.
              */
             local_players: boolean;
             /** Sendspin */
@@ -20225,7 +20225,7 @@ export interface components {
             gradient: string | null;
             /**
              * Local players
-             * @description Whether LedFx asks the media players on this computer what they play (Windows and Linux). It then sends artist and title to MusicBrainz to find a cover. A Sendspin server sets the track also when this is off
+             * @description Whether LedFx asks the media players on this computer what they play (Windows and Linux). It then sends artist and title to MusicBrainz to find a cover, on every computer also for songs that Soloist plays. A Sendspin server and Soloist set the track also when this is off
              */
             local_players: boolean;
             /**
@@ -20490,7 +20490,7 @@ export interface components {
             config: components["schemas"]["NowPlayingSettingsUpdate"];
             /**
              * Local players
-             * @description Whether LedFx asks the media players on this computer what they play (Windows and Linux). It then sends artist and title to MusicBrainz to find a cover. A Sendspin server sets the track also when this is off
+             * @description Whether LedFx asks the media players on this computer what they play (Windows and Linux). It then sends artist and title to MusicBrainz to find a cover, on every computer also for songs that Soloist plays. A Sendspin server and Soloist set the track also when this is off
              */
             local_players: boolean;
         };
@@ -20502,7 +20502,7 @@ export interface components {
             config?: components["schemas"]["NowPlayingSettingsUpdatePartial"];
             /**
              * Local players
-             * @description Whether LedFx asks the media players on this computer what they play (Windows and Linux). It then sends artist and title to MusicBrainz to find a cover. A Sendspin server sets the track also when this is off
+             * @description Whether LedFx asks the media players on this computer what they play (Windows and Linux). It then sends artist and title to MusicBrainz to find a cover, on every computer also for songs that Soloist plays. A Sendspin server and Soloist set the track also when this is off
              */
             local_players?: boolean;
         };

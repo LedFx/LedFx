@@ -253,7 +253,8 @@ LocalPlayers = Annotated[
     Field(
         description="Whether LedFx asks the media players on this computer what they "
         "play (Windows and Linux). It then sends artist and title to MusicBrainz to "
-        "find a cover. A Sendspin server sets the track also when this is off"
+        "find a cover, on every computer also for songs that Soloist plays. A Sendspin "
+        "server and Soloist set the track also when this is off"
     ),
 ]
 

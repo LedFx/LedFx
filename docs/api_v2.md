@@ -422,11 +422,12 @@ Now playing:
   the picture came from is not shown: it can hold a token.
 - `local_players` says whether LedFx asks the media players on this computer what
   they play (Windows and Linux). It is off until the user turns it on, because
-  artist and title then go to MusicBrainz to find a cover. A Sendspin server sets
-  the track also when it is off, so `false` doesn't mean that nothing plays. It
-  is v1's setting `now_playing_enabled`, which v2's `/config` doesn't have. Where
-  LedFx can't ask them, as on a Mac, `features.local_players` in `GET /system` is
-  false: don't show the switch there.
+  artist and title then go to MusicBrainz to find a cover, also those of a song that
+  Soloist plays. A Sendspin server and Soloist set the track also when it is off, so
+  `false` doesn't mean that nothing plays. It is v1's setting `now_playing_enabled`,
+  which v2's `/config` doesn't have. Where LedFx can't ask the players, as on a Mac,
+  `features.local_players` in `GET /system` is false. The switch then counts only for
+  the covers of Soloist's songs.
 - The gradient colours every virtual when its `virtual_ids` is `null`. A list
   there names at least one: to colour none, send `"enabled": false`. The track
   text and the cover show on the virtuals in their list only, so an empty one

@@ -47,8 +47,9 @@ class Features(BaseModel):
         bool,
         Field(
             description="Whether it can ask the media players on its computer what "
-            "they play (Windows and Linux). If not, local_players of /now-playing "
-            "has no effect, so don't show that switch."
+            "they play (Windows and Linux). If not, as on a Mac, local_players of "
+            "/now-playing only says whether LedFx searches for the covers of songs "
+            "that Soloist plays."
         ),
     ]
 
