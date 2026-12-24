@@ -39,6 +39,7 @@ export function startOf(ledfx: LedFx): Settings {
 const TONES: Partial<Record<WledWithSound['state'], 'good' | 'neutral'>> = {
 	ready: 'good',
 	lit_by_ledfx: 'neutral',
+	restarting: 'neutral',
 	not_checked: 'neutral'
 };
 

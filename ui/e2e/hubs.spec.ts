@@ -127,6 +127,12 @@ test('a bridge that forgot LedFx is paired again, from its page', async ({ page 
 	await expect(group).toContainText('Needs pairing');
 	// Pressed on Devices it begins at once, as on the bridge's own page.
 	const again = group.getByRole('button', { name: 'Pair again' });
+	// A second press before LedFx has begun is no second pairing.
+	await page.route('**/api/v2/hubs/*/pairing', async (route) => {
+		await page.waitForTimeout(500);
+		await route.fallback();
+	});
+	await again.click();
 	await again.click();
 	const dialog = page.getByRole('dialog');
 	await expect(dialog.getByRole('status')).toHaveText(PRESS);

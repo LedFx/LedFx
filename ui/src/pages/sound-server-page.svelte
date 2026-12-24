@@ -23,9 +23,8 @@
 		title={server.name}
 		summary={kind?.name}
 	>
-		{#if ledfx.audio.inputs.find(({ id }) => id === server.input)?.available}
-			<StatusText tone="good" text={m.device_status_online()} />
-		{:else}
+		<!-- An input that is there says nothing about its server: LedFx connects when it listens. -->
+		{#if !ledfx.audio.inputs.find(({ id }) => id === server.input)?.available}
 			<StatusText tone="bad" text={m.shared_not_there()} />
 		{/if}
 		<RemoveButton

@@ -59,7 +59,8 @@ test('a Sendspin server that the search finds is added with a click', async ({ p
 	await page.getByRole('button', { name: 'Search' }).click();
 	await page.getByRole('link', { name: 'Added. Open Kitchen' }).click();
 	await expect(page.getByRole('heading', { name: server.id, level: 1 })).toBeVisible();
-	await expect(page.getByRole('main').getByText('Online', { exact: true })).toBeVisible();
+	// Nothing answers at its address, and LedFx has not tried it.
+	await expect(page.getByRole('main').getByText('Online', { exact: true })).toHaveCount(0);
 	await page.goBack();
 	await page.goto('/#/audio');
 
