@@ -566,6 +566,13 @@ class NowPlayingService:
         if active is not None and not self._cover_fits_track():
             self.clear_artwork(active)
 
+    def look_for_the_cover(self) -> None:
+        """People have switched the search on while a song plays."""
+        assert_loop_thread(self._ledfx.loop)
+        source, metadata = _source(self._state.active_source_id), self._state.metadata
+        if metadata is not None and not source.brings_covers:
+            self._look_for_a_cover(source, metadata)
+
     def _look_for_a_cover(self, source: _Source, metadata: TrackMetadata) -> None:
         """A search sends artist and title to MusicBrainz, which people switch on."""
         is_allowed = (

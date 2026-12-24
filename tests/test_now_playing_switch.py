@@ -269,3 +269,20 @@ def test_on_again_looks_for_the_cover_of_the_same_track(core: MagicMock) -> None
     core.settings.update({"now_playing_enabled": False})
 
     assert resolver._last_key is None
+
+
+@pytest.mark.parametrize(
+    ("source", "looked_up"), [("spotify", True), ("sendspin", False)]
+)
+def test_on_looks_for_the_cover_of_the_song_that_plays(
+    core: MagicMock, monkeypatch: pytest.MonkeyPatch, source: str, looked_up: bool
+) -> None:
+    """A Sendspin server brings its own."""
+    track = TrackMetadata(source_id=source, title="T")
+    core.now_playing.set_metadata(source, track)
+    look_up = MagicMock()
+    monkeypatch.setattr(core.now_playing._art_resolver, "on_track_changed", look_up)
+
+    core.settings.update({"now_playing_enabled": True})
+
+    assert [call.args for call in look_up.call_args_list] == [(track,)] * looked_up
