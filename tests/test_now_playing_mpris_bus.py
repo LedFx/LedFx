@@ -26,7 +26,9 @@ from dbus_fast.service import (
 from ledfx.nowplaying.models import TrackMetadata
 from ledfx.nowplaying.providers.mpris import MPRISNowPlayingProvider
 from ledfx.nowplaying.service import NowPlayingService
+from tests.test_utilities.covers import show_cover
 from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.fake_web import png_bytes
 
 SECOND = 1_000_000  # MPRIS counts in microseconds
 
@@ -407,7 +409,13 @@ async def test_clients_hear_of_one_source(
     await players.open("app", player)
     await players.until_shown("Song")
     state = service.get_current()
-    assert (state.source, state.to_dict()["active_source_id"]) == ("mpris", "mpris")
+    assert state.active_source_id is not None
+    assert show_cover(service, state.active_source_id, png_bytes(4, 4), "image/png")
+    told = state.to_dict()
+    assert (told["active_source_id"], told["artwork"]["source_id"]) == (
+        "mpris",
+        "mpris",
+    )
     players.close(player)
     await players.until_shown(None)
 

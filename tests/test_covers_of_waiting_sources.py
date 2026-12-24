@@ -264,6 +264,7 @@ async def test_a_servers_cover_that_waits_survives_the_switch(
     service._make_room()
     play(service, "mpris")
     service.purge()
+    service._make_room()
     assert service.get_current().active_source_id == "sendspin"
     assert width_shown(service) == WIDTHS["sendspin"]
 
