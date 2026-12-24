@@ -68,7 +68,7 @@ mapping, an id of another form in a path is a 422.
 
 Other ids have forms of their own. A built-in preset, color or gradient has a
 word, such as `reset`, and a Sendspin or Snapcast server an id made from its
-name. Those of now-playing triggers, event listeners and jobs look different
+first name. Those of now-playing triggers, event listeners and jobs look different
 again. Take an id as LedFx gives it, and don't build or check one yourself.
 
 Request bodies are JSON and are checked strictly: unknown keys, wrong types
@@ -440,8 +440,8 @@ Sendspin servers:
 | Method and path | What it does |
 |---|---|
 | `GET /sendspin-servers`, `GET /sendspin-servers/{server_id}` | List the servers LedFx can take its audio from, or read one |
-| `POST /sendspin-servers` | Add a server (`{"name": "Kitchen", "server_url": "ws://music.local:8927/sendspin"}`); the id comes from the name (`kitchen`) and stays the same |
-| `PATCH /sendspin-servers/{server_id}` | Change `server_url` or `client_name`; audio from the server starts again with them |
+| `POST /sendspin-servers` | Add a server (`{"name": "Kitchen", "server_url": "ws://music.local:8927/sendspin"}`); the id is made from the name (`kitchen`) and stays the same |
+| `PATCH /sendspin-servers/{server_id}` | Change `name`, `server_url` or `client_name`; audio from the server starts again with a new `server_url` or `client_name` |
 | `DELETE /sendspin-servers/{server_id}` | Remove a server |
 
 These answer 503 (`urn:ledfx:problem:unavailable`) when LedFx can't use
@@ -461,8 +461,8 @@ Snapcast servers:
 | Method and path | What it does |
 |---|---|
 | `GET /snapcast-servers`, `GET /snapcast-servers/{server_id}` | List the servers LedFx can take its audio from, or read one |
-| `POST /snapcast-servers` | Add a server (`{"name": "Living Room", "host": "music.local"}`); the id comes from the name (`living-room`) and stays the same |
-| `PATCH /snapcast-servers/{server_id}` | Change `host`, `port` or `client_name`; audio from the server starts again with them |
+| `POST /snapcast-servers` | Add a server (`{"name": "Living Room", "host": "music.local"}`); the id is made from the name (`living-room`) and stays the same |
+| `PATCH /snapcast-servers/{server_id}` | Change `name`, `host`, `port` or `client_name`; audio from the server starts again with a new `host`, `port` or `client_name` |
 | `DELETE /snapcast-servers/{server_id}` | Remove a server |
 
 A snapserver sends flac unless it is set to another codec. When

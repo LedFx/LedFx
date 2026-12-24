@@ -16063,12 +16063,12 @@
     "schema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "title": "SendspinServerCreate",
-      "description": "A Sendspin server to add. Its id comes from its name.",
+      "description": "A Sendspin server to add. Its id is made from its name.",
       "type": "object",
       "properties": {
         "name": {
           "title": "Name",
-          "description": "What you call the server. It can't be changed later.",
+          "description": "What you call the server",
           "type": "string",
           "minLength": 1,
           "maxLength": 128
@@ -16107,6 +16107,7 @@
       "client_name"
     ],
     "changeable": [
+      "name",
       "server_url",
       "client_name"
     ],
@@ -16118,12 +16119,12 @@
     "schema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "title": "SnapcastServerCreate",
-      "description": "A Snapcast server to add. Its id comes from its name.",
+      "description": "A Snapcast server to add. Its id is made from its name.",
       "type": "object",
       "properties": {
         "name": {
           "title": "Name",
-          "description": "What you call the server. It can't be changed later.",
+          "description": "What you call the server",
           "type": "string",
           "minLength": 1,
           "maxLength": 128
@@ -16170,6 +16171,7 @@
       "client_name"
     ],
     "changeable": [
+      "name",
       "host",
       "port",
       "client_name"
@@ -18683,6 +18685,18 @@
           "type": "object",
           "additionalProperties": false,
           "properties": {
+            "server_name": {
+              "title": "Server name",
+              "default": null,
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
             "server_url": {
               "title": "Address",
               "type": "string",
@@ -18700,6 +18714,18 @@
           "type": "object",
           "additionalProperties": false,
           "properties": {
+            "server_name": {
+              "title": "Server name",
+              "default": null,
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
             "host": {
               "title": "Address",
               "type": "string"

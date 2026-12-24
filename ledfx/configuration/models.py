@@ -1104,13 +1104,19 @@ class MelbankCollectionEntry(LedFxModel):
     config: MelbankConfig
 
 
-class SendspinServerConfig(LedFxModel):
+class _NetworkAudioServerConfig(LedFxModel):
+    # What people call it. None until somebody names it: one from before the names, or
+    # from v1. v1's schemas don't have it (V2_ONLY_SETTINGS).
+    server_name: str | None = Field(None, json_schema_extra={X_OMIT_DEFAULT: True})
+
+
+class SendspinServerConfig(_NetworkAudioServerConfig):
     # Literals (not imported): ledfx.sendspin pulls optional deps. Pinned by a test.
     server_url: str = "ws://192.168.1.12:8927/sendspin"
     client_name: str = "LedFx"
 
 
-class SnapcastServerConfig(LedFxModel):
+class SnapcastServerConfig(_NetworkAudioServerConfig):
     # Checked here too: a config.json edited by hand skips the API's checks.
     host: Annotated[str, AfterValidator(checked_host)]
     port: int = Field(DEFAULT_PORT, ge=1, le=65535)

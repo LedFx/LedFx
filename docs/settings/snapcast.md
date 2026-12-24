@@ -38,7 +38,8 @@ The same settings can also be written directly into `config.json` while LedFx is
   "living-room": {
     "host": "192.168.1.20",
     "port": 1704,
-    "client_name": "Living Room LEDs"
+    "client_name": "Living Room LEDs",
+    "server_name": "Living Room"
   }
 }
 ```
@@ -48,6 +49,7 @@ The same settings can also be written directly into `config.json` while LedFx is
 | `host` | — | Hostname or IP address of the snapserver, without a port |
 | `port` | `1704` | Snapserver stream port |
 | `client_name` | `LedFx` | Name LedFx shows up as in the snapserver's client list |
+| `server_name` | — | What you call the server. Without one, it is `living-room` here |
 
 LedFx checks these settings when it starts too. A server without a valid `host` is left out and kept in `config.quarantine.jsonl`.
 

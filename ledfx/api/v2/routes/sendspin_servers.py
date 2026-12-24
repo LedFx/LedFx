@@ -37,8 +37,8 @@ async def create_sendspin_server(
 ) -> SendspinServer:
     """Add a Sendspin server. It then is one of the audio devices.
 
-    Its id is made from the name (lowercase, other characters as "-") and
-    stays the same. A name that gives the id of another server is a 409.
+    Its id is made from the name (lowercase, other characters as "-") and stays the
+    same when the name changes. A name that another Sendspin server has is a 409.
     """
     ensure_sendspin_available()
     ensure_writable(ledfx)
@@ -62,22 +62,26 @@ async def update_sendspin_server(
     body: Partial[SendspinServerUpdate],
     ledfx: LedFxDep,
 ) -> SendspinServer:
-    """Change a Sendspin server's url, or the name it knows this LedFx by.
+    """Change a Sendspin server's name, its url, or the name it knows this LedFx by.
 
-    Only the fields sent change. A server_url as GET shows it keeps the stored
-    one, with its login or token. If LedFx is taking its audio from the
-    server, it connects again with the new settings.
+    Only the fields sent change. A name that another Sendspin server has is a 409.
+    A server_url as GET shows it keeps the stored one, with its login or token. If
+    LedFx is taking its audio from the server, it connects again with a new url or
+    client_name.
     """
     ensure_sendspin_available()
     ensure_writable(ledfx)  # safe mode answers before a 404 or a 422
     servers = ledfx.sendspin_servers
     stored = servers.get_or_raise(server_id)
-    update = body.apply(stored, view=SendspinServerUpdateView).model_dump()
+    update = body.apply(
+        SendspinServerUpdateView.of(server_id, stored), view=SendspinServerUpdateView
+    ).model_dump()
     changes = {path[0]: update[path[0]] for path in body.changed}
+    new_name = changes.pop("name", None)
     sent = changes.get("server_url")
     if isinstance(sent, str) and sends_back_shown_url(sent, stored.server_url):
         del changes["server_url"]
-    servers.update(server_id, changes)
+    servers.update(server_id, changes, name=new_name)
     return SendspinServer.of(server_id, servers.get_or_raise(server_id))
 
 

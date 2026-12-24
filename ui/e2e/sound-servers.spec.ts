@@ -13,23 +13,32 @@ test('add a Snapcast server, listen to it, move it, remove it', async ({ page, r
 	await form.getByRole('textbox', { name: 'Address' }).fill('127.0.0.1');
 	await form.getByRole('button', { name: 'Add', exact: true }).click();
 
-	const input = page.getByRole('radio', { name: /living-room/ });
+	const input = page.getByRole('radio', { name: 'Living Room' });
 	await expect(input).toBeChecked();
-	await page.getByRole('link', { name: 'Settings of “living-room”' }).click();
-	await expect(page.getByRole('heading', { name: 'living-room', level: 1 })).toBeVisible();
+	await page.getByRole('link', { name: 'Settings of “Living Room”' }).click();
+	await expect(page.getByRole('heading', { name: 'Living Room', level: 1 })).toBeVisible();
+	await form.getByRole('textbox', { name: 'Name', exact: true }).fill('Lounge');
 	await form.getByRole('button', { name: 'Advanced' }).click();
 	await form.getByRole('spinbutton', { name: 'Port' }).fill('1');
 	await form.getByRole('button', { name: 'Save' }).click();
 	const input_id = expect.any(String);
-	await expect
-		.poll(server)
-		.toEqual([{ id: 'living-room', input_id, host: '127.0.0.1', port: 1, client_name: 'LedFx' }]);
+	await expect.poll(server).toEqual([
+		{
+			id: 'living-room',
+			input_id,
+			name: 'Lounge',
+			host: '127.0.0.1',
+			port: 1,
+			client_name: 'LedFx'
+		}
+	]);
+	await expect(page.getByRole('heading', { name: 'Lounge', level: 1 })).toBeVisible();
 
 	await removeAndConfirm(page);
 	await expect(page.getByRole('heading', { name: 'Audio', level: 1 })).toBeVisible();
 	// LedFx still names what was chosen, which nobody can choose again.
-	await expect(input).toBeDisabled();
-	await expect(page.getByRole('link', { name: 'Settings of “living-room”' })).toBeHidden();
+	await expect(page.getByRole('radio', { name: 'living-room' })).toBeDisabled();
+	await expect(page.getByRole('link', { name: 'Settings of “Lounge”' })).toBeHidden();
 	expect(await server()).toEqual([]);
 });
 
@@ -46,19 +55,19 @@ test('a Sendspin server that the search finds is added with a click', async ({ p
 	searches.sendspin = { result: [{ ...found, server_id: null }] };
 	await page.getByRole('button', { name: 'Search again' }).click();
 	await page.getByRole('button', { name: 'Add Kitchen' }).click();
-	await expect(page.getByRole('radio', { name: /kitchen/ })).toBeChecked();
+	await expect(page.getByRole('radio', { name: 'Kitchen' })).toBeChecked();
 
 	const [server] = await (await request.get('/api/v2/sendspin-servers')).json();
 	expect(server).toMatchObject({ server_url: address, client_name: 'LedFx' });
 	await page.reload();
-	await expect(page.getByRole('radio', { name: /kitchen/ })).toBeChecked();
+	await expect(page.getByRole('radio', { name: 'Kitchen' })).toBeChecked();
 
 	// One that LedFx has already leads to its page.
 	searches.sendspin = { result: [{ ...found, server_id: server.id }] };
 	await page.goto('/#/add-sound-server');
 	await page.getByRole('button', { name: 'Search' }).click();
 	await page.getByRole('link', { name: 'Added. Open Kitchen' }).click();
-	await expect(page.getByRole('heading', { name: server.id, level: 1 })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Kitchen', level: 1 })).toBeVisible();
 	// Nothing answers at its address, and LedFx has not tried it.
 	await expect(page.getByRole('main').getByText('Online', { exact: true })).toHaveCount(0);
 	await page.goBack();

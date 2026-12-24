@@ -104,13 +104,28 @@ def test_a_sendspin_server_that_is_gone(
     problem = core.audio_service.input_problem()
     assert problem == Message(
         "audio_server_not_available",
-        "{kind} audio source '{id}' is not available. Check your {kind} server "
+        "{kind} audio source '{name}' is not available. Check your {kind} server "
         "configuration or select a different audio source.",
         kind="Sendspin",
-        id="kitchen",
+        name="kitchen",
     )
     assert str(problem) == last.message
     assert "audio device 'SENDSPIN: kitchen' is not available. Not" in caplog.text
+
+
+@pytest.mark.usefixtures("portaudio")
+def test_a_server_that_does_not_open_is_called_by_its_name(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    server = {"host": "192.0.2.7", "server_name": "Bath Room"}
+    monkeypatch.setattr("ledfx.effects.audio.SNAPCAST_SERVERS", {"kitchen": server})
+    monkeypatch.setattr(
+        "ledfx.effects.audio.SnapcastAudioStream", MagicMock(side_effect=OSError)
+    )
+    kitchen = AudioConfig(audio_device=0, audio_device_name="SNAPCAST: kitchen")
+    core = a_core(always_on=False, audio=kitchen)
+    listen(core)
+    assert "'Bath Room' is not available" in str(core.audio_service.input_problem())
 
 
 def test_choosing_another_input_ends_the_problem(

@@ -18,6 +18,7 @@ URL = "ws://192.0.2.7:8927/sendspin"
 STORED: dict[str, object] = {
     "id": "kitchen",
     "input_id": input_id("SENDSPIN: kitchen"),
+    "name": "kitchen",
     "server_url": "ws://192.0.2.1:8927/sendspin",
     "client_name": "LedFx",
     "secrets_set": [],
@@ -51,6 +52,7 @@ async def test_add(v2_client: Client) -> None:
     added: dict[str, object] = {
         "id": "bath-room",
         "input_id": input_id("SENDSPIN: bath-room"),
+        "name": "Bath Room",
         "server_url": URL,
         "client_name": "LedFx",
         "secrets_set": [],
@@ -62,13 +64,6 @@ async def test_add(v2_client: Client) -> None:
     core.config_store.request_save.assert_called_once()
     core.sendspin_servers.load.assert_called_once()
     assert told(v2_client) == [(Resource.SENDSPIN_SERVER, "bath-room", "changed")]
-
-
-async def test_a_name_that_gives_a_used_id_is_a_409(v2_client: Client) -> None:
-    resp = await v2_client.post(SERVERS, json={"name": "Kitchen!", "server_url": URL})
-    problem = await expect_problem(resp, 409, "conflict")
-    assert problem["in_use_by"] == {"kind": "sendspin_server", "id": "kitchen"}
-    assert await (await v2_client.get(KITCHEN)).json() == STORED
 
 
 @pytest.mark.parametrize(
@@ -133,6 +128,7 @@ async def test_a_change_keeps_a_stored_value_v2_would_refuse(
     kept = {
         "id": "kitchen",
         "input_id": STORED["input_id"],
+        "name": "kitchen",
         "server_url": "",
         "client_name": "Oven",
         "secrets_set": ["server_url"],

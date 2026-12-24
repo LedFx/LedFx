@@ -11,6 +11,7 @@ from ledfx.api.v2.models.network_audio_servers import (
     input_id_of,
 )
 from ledfx.configuration.models import SnapcastServerConfig
+from ledfx.network_audio_servers import name_of
 from ledfx.snapcast.config import (
     DEFAULT_CLIENT_NAME,
     DEFAULT_PORT,
@@ -43,6 +44,7 @@ class SnapcastServer(BaseModel):
 
     id: str
     input_id: InputId
+    name: str
     host: str
     port: int
     client_name: str
@@ -52,6 +54,7 @@ class SnapcastServer(BaseModel):
         return cls(
             id=server_id,
             input_id=input_id_of("Snapcast", server_id),
+            name=name_of(server_id, server),
             host=server.host,
             port=server.port,
             client_name=server.client_name,
@@ -59,7 +62,7 @@ class SnapcastServer(BaseModel):
 
 
 class SnapcastServerCreate(BaseModel):
-    """A Snapcast server to add. Its id comes from its name."""
+    """A Snapcast server to add. Its id is made from its name."""
 
     model_config = _CLOSED
 
@@ -74,6 +77,7 @@ class SnapcastServerUpdate(BaseModel):
 
     model_config = _CLOSED
 
+    name: ServerName
     host: Host
     port: Port
     client_name: ClientName
@@ -83,6 +87,16 @@ class SnapcastServerUpdateView(SnapcastServerUpdate):
     """SnapcastServerUpdate without the request bounds: what a PATCH is
     checked against for the settings it does not change."""
 
+    name: str
     host: str
     port: int
     client_name: str
+
+    @classmethod
+    def of(cls, server_id: str, server: SnapcastServerConfig) -> Self:
+        return cls(
+            name=name_of(server_id, server),
+            host=server.host,
+            port=server.port,
+            client_name=server.client_name,
+        )

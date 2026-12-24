@@ -7,10 +7,11 @@ import { runJob } from './v2/jobs';
 import type { SoundServerType } from './v2/schemas';
 
 export interface SoundServer {
-	/** Where its page is. Servers of two types can have one name. */
+	/** Where its page is. Servers of two types can have one `id`. */
 	key: string;
-	type: SoundServerType;
 	/** LedFx makes it when the server is added, and it stays. */
+	id: string;
+	type: SoundServerType;
 	name: string;
 	/** The `id` of its input. */
 	input: string;
@@ -31,7 +32,7 @@ const LISTS = {
 	snapcast: '/api/v2/snapcast-servers'
 } as const satisfies Record<SoundServerType, string>;
 const keyOf = (type: SoundServerType, id: string) => `${type}:${id}`;
-const at = ({ name }: SoundServer) => ({ params: { path: { server_id: name } } });
+const at = ({ id }: SoundServer) => ({ params: { path: { server_id: id } } });
 
 export async function getSoundServers(): Promise<SoundServer[]> {
 	const types = Object.keys(LISTS) as SoundServerType[];
@@ -45,7 +46,8 @@ async function serversOf(type: SoundServerType): Promise<SoundServer[]> {
 			const { id, input_id: input, secrets_set = [], ...config } = server as typeof server & {
 				secrets_set?: string[];
 			};
-			return { key: keyOf(type, id), type, name: id, input, config, secrets: secrets_set };
+			const { name } = config;
+			return { key: keyOf(type, id), id, type, name, input, config, secrets: secrets_set };
 		});
 	} catch (error) {
 		if (error instanceof ApiError && error.status === 503) return []; // this LedFx can't use it

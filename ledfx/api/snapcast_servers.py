@@ -20,7 +20,10 @@ class SnapcastServersEndpoint(RestEndpoint):
 
     async def get(self, request: web.Request) -> web.Response:
         """Return all configured Snapcast servers."""
-        servers = self._ledfx.snapcast_servers.all()
+        servers = {
+            server_id: server.model_dump(exclude={"server_name"})
+            for server_id, server in self._ledfx.snapcast_servers.all().items()
+        }
         return await self.bare_request_success({"servers": servers})
 
     async def post(self, request: web.Request) -> web.Response:
@@ -33,10 +36,10 @@ class SnapcastServersEndpoint(RestEndpoint):
         if not isinstance(data.get("id"), str):
             return await self.invalid_request("Required key not provided: 'id'")
 
+        # v1-compat: a blank id is "default".
+        server_id = server_id_of(data["id"])
         try:
-            # v1-compat: a blank id is "default". The manager refuses a blank name.
-            name = server_id_of(data["id"])
-            server_id = self._ledfx.snapcast_servers.add(name, data)
+            self._ledfx.snapcast_servers.add_unnamed(server_id, data)
         except Invalid as err:
             _LOGGER.warning("POST /api/snapcast/servers: %s", err.detail)
             return await self.invalid_request(err.detail)

@@ -313,6 +313,20 @@ def test_a_server_added_during_the_open_does_not_stop_it(
     assert hosts_opened(streams) == ["192.0.2.12"]
 
 
+def test_a_new_name_keeps_the_sound_and_the_beat(streams: MagicMock) -> None:
+    core = make_core(always_on=True)
+    core.audio_service.subscribe(an_effect_callback)
+    source = core.audio_service.source
+    beat_tracker = source._tempo
+
+    core.snapcast_servers.update("living-room", {}, name="Lounge")
+
+    assert SNAPCAST_SERVERS["living-room"]["server_name"] == "Lounge"
+    assert source._tempo is beat_tracker  # a new one looks for the beat for seconds
+    assert hosts_opened(streams) == ["192.0.2.12"]
+    streams.return_value.close.assert_not_called()
+
+
 def test_a_change_to_another_server_leaves_the_stream_alone(
     streams: MagicMock,
 ) -> None:

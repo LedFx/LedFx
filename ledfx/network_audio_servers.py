@@ -7,11 +7,12 @@ from __future__ import annotations
 import logging
 import re
 from abc import ABC, abstractmethod
+from itertools import chain, count
 from typing import TYPE_CHECKING, ClassVar, Generic, TypeVar
 
 from ledfx.configuration.models import SendspinServerConfig, SnapcastServerConfig
 from ledfx.effects.audio import AudioInputSource, NetworkSourceKind
-from ledfx.errors import InUse, NotFound
+from ledfx.errors import Conflict, NotFound
 from ledfx.events import (
     AudioDeviceListChangedEvent,
     Resource,
@@ -20,7 +21,7 @@ from ledfx.events import (
 )
 from ledfx.loop_thread import assert_loop_thread
 from ledfx.messages import Message
-from ledfx.names import NAME_IN_BODY, ensure_named
+from ledfx.names import NAME_IN_BODY, ensure_unique_name, name_and_id
 
 if TYPE_CHECKING:
     from ledfx.core import LedFxCore
@@ -31,11 +32,15 @@ ServerConfigT = TypeVar("ServerConfigT", SendspinServerConfig, SnapcastServerCon
 
 
 def server_id_of(name: str) -> str:
-    """What a server of this name is stored and chosen by: "Living Room!" is
-    "living-room". The selected audio device names it, so it has no other
-    id."""
+    """The id made from the first name of a server: "Living Room!" is "living-room".
+    It stays when the name changes: the chosen audio input is stored with it."""
     words = re.sub("[^a-zA-Z0-9]", " ", name).lower().split()
     return "-".join(words) or "default"
+
+
+def name_of(server_id: str, server: SendspinServerConfig | SnapcastServerConfig) -> str:
+    """What people call a server: its id until somebody names it."""
+    return server.server_name or server_id
 
 
 class NetworkAudioServers(ABC, Generic[ServerConfigT]):
@@ -69,7 +74,11 @@ class NetworkAudioServers(ABC, Generic[ServerConfigT]):
         for server_id, server in self.all().items():
             self.listed[server_id] = server.model_dump()
         if self.listed:
-            _LOGGER.info("Loaded %s servers: %s", self.kind, ", ".join(self.listed))
+            shown = (
+                name_and_id(s.server_name, server_id)
+                for server_id, s in self.all().items()
+            )
+            _LOGGER.info("Loaded %s servers: %s", self.kind, ", ".join(shown))
         if AudioInputSource.valid_device_indexes() != devices_before:
             self._ledfx.events.fire_event(AudioDeviceListChangedEvent())
         self._reconcile_always_on()
@@ -89,25 +98,35 @@ class NetworkAudioServers(ABC, Generic[ServerConfigT]):
         self._ledfx.audio_service.close_server_stream(self.kind, server_id)
         self._tell(server_id, "removed")
 
-    def _free_id(self, name: str) -> str:
-        """The id of a new server of this name. Raises Invalid for a blank name,
-        and InUse when a server has the id."""
-        ensure_named(f"{self.kind} server", name, loc=NAME_IN_BODY)
-        server_id = server_id_of(name)
+    def _ensure_free_name(self, name: str, renamed_id: str | None = None) -> None:
+        """Raise Invalid for a blank name, and NameInUse when a server other than
+        renamed_id has it."""
+        names = {
+            server_id: name_of(server_id, s) for server_id, s in self.all().items()
+        }
+        ensure_unique_name(
+            self.resource.value, name, names, renamed_id, loc=NAME_IN_BODY
+        )
+
+    def _new_id(self, name: str) -> str:
+        """The id of a new server of this name. "-1" and so on follow when another
+        server has it: one that has a new name since, or one whose name differs only
+        in what an id leaves out."""
+        wanted = server_id_of(name)
+        ids = chain([wanted], (f"{wanted}-{number}" for number in count(1)))
+        return next(server_id for server_id in ids if server_id not in self.all())
+
+    def _ensure_free_id(self, server_id: str) -> None:
+        """Raise Conflict when a server has this id, which v1 gives itself."""
         if server_id in self.all():
-            raise InUse(
+            raise Conflict(
                 Message(
-                    "audio_server_id_taken",
-                    '"{name}" gives the id "{id}", which another {kind} server has',
-                    name=name,
-                    id=server_id,
+                    "audio_server_exists",
+                    "{kind} server '{id}' already exists",
                     kind=self.kind,
-                ),
-                self.resource.value,
-                server_id,
-                with_ids=f"{self.kind} server '{server_id}' already exists",
+                    id=server_id,
+                )
             )
-        return server_id
 
     def _store_new(self, server_id: str, server: ServerConfigT) -> None:
         """Add a server. If it is the chosen input, its stream opens when
@@ -117,16 +136,34 @@ class NetworkAudioServers(ABC, Generic[ServerConfigT]):
         self._ledfx.audio_service.open_server_stream(self.kind, server_id)
         self._tell(server_id, "changed")
 
-    def _replace(self, server_id: str, new: ServerConfigT) -> None:
-        """Give a server its new settings. An open stream of the server starts
-        again with them."""
+    def _replace(self, server_id: str, new: ServerConfigT, name: str | None) -> None:
+        """Give a server its new settings, and a name unless that is None. An open
+        stream of the server starts again with new settings, not for a name."""
         old = self.get_or_raise(server_id)
+        if name is not None:
+            self._ensure_free_name(name, server_id)
+            new = new.model_copy(update={"server_name": name})
         self.all()[server_id] = new
-        self._save_and_load()
-        if new != old:
+        has_new_settings = (
+            new.model_copy(update={"server_name": old.server_name}) != old
+        )
+        if new != old and not has_new_settings:
+            # Not load: with always-on it starts the search for the beat again.
+            self._ledfx.config_store.request_save()
+            if server_id in self.listed:
+                self.listed[server_id] = new.model_dump()
+        else:
+            self._save_and_load()
+        if has_new_settings:
             # The stream reads its server's settings when it opens.
             self._ledfx.audio_service.restart_server_stream(self.kind, server_id)
+        if new != old:
             self._tell(server_id, "changed")
+        if new.server_name != old.server_name:
+            # The list of audio inputs shows it.
+            self._ledfx.events.fire_event(
+                ResourceChangedEvent(Resource.AUDIO_DEVICE, None)
+            )
 
     def _tell(self, server_id: str, change: ResourceChange) -> None:
         self._ledfx.events.fire_event(

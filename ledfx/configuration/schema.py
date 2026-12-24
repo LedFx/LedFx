@@ -68,6 +68,8 @@ V2_ONLY_SETTINGS = (
     "hub_id",
     "HubEntry",
     "HubLogin",
+    # v1 knows a Sendspin or Snapcast server by its id.
+    "server_name",
 )
 # v2 has if and then in place of X_REQUIRED_WHEN (_with_conditions).
 _NOT_IN_V2 = (*BACKEND_ONLY_KEYS, X_REQUIRED_WHEN)

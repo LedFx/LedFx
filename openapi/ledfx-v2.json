@@ -37718,6 +37718,10 @@
             "title": "Input",
             "type": "string"
           },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
           "secrets_set": {
             "description": "server_url when the stored one has a login, a query or a fragment",
             "items": {
@@ -37736,6 +37740,7 @@
         "required": [
           "id",
           "input_id",
+          "name",
           "server_url",
           "client_name",
           "secrets_set"
@@ -37745,7 +37750,7 @@
       },
       "SendspinServerCreate": {
         "additionalProperties": false,
-        "description": "A Sendspin server to add. Its id comes from its name.",
+        "description": "A Sendspin server to add. Its id is made from its name.",
         "properties": {
           "client_name": {
             "description": "What the server calls this LedFx",
@@ -37755,7 +37760,7 @@
             "type": "string"
           },
           "name": {
-            "description": "What you call the server. It can't be changed later.",
+            "description": "What you call the server",
             "maxLength": 128,
             "minLength": 1,
             "title": "Name",
@@ -37791,6 +37796,13 @@
             "title": "LedFx's name there",
             "type": "string"
           },
+          "name": {
+            "description": "What you call the server",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
           "server_url": {
             "description": "Where the server listens, as ws:// or wss://",
             "examples": [
@@ -37803,6 +37815,7 @@
           }
         },
         "required": [
+          "name",
           "server_url",
           "client_name"
         ],
@@ -37818,6 +37831,13 @@
             "maxLength": 128,
             "minLength": 1,
             "title": "LedFx's name there",
+            "type": "string"
+          },
+          "name": {
+            "description": "What you call the server",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Name",
             "type": "string"
           },
           "server_url": {
@@ -38590,6 +38610,10 @@
             "title": "Input",
             "type": "string"
           },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
           "port": {
             "title": "Port",
             "type": "integer"
@@ -38598,6 +38622,7 @@
         "required": [
           "id",
           "input_id",
+          "name",
           "host",
           "port",
           "client_name"
@@ -38607,7 +38632,7 @@
       },
       "SnapcastServerCreate": {
         "additionalProperties": false,
-        "description": "A Snapcast server to add. Its id comes from its name.",
+        "description": "A Snapcast server to add. Its id is made from its name.",
         "properties": {
           "client_name": {
             "description": "What the server calls this LedFx",
@@ -38627,7 +38652,7 @@
             "type": "string"
           },
           "name": {
-            "description": "What you call the server. It can't be changed later.",
+            "description": "What you call the server",
             "maxLength": 128,
             "minLength": 1,
             "title": "Name",
@@ -38669,6 +38694,13 @@
             "title": "Address",
             "type": "string"
           },
+          "name": {
+            "description": "What you call the server",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
           "port": {
             "description": "Where the snapserver listens for its clients",
             "maximum": 65535,
@@ -38678,6 +38710,7 @@
           }
         },
         "required": [
+          "name",
           "host",
           "port",
           "client_name"
@@ -38704,6 +38737,13 @@
             "maxLength": 255,
             "minLength": 1,
             "title": "Address",
+            "type": "string"
+          },
+          "name": {
+            "description": "What you call the server",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Name",
             "type": "string"
           },
           "port": {
@@ -55811,7 +55851,7 @@
         ]
       },
       "post": {
-        "description": "Its id is made from the name (lowercase, other characters as \"-\") and\nstays the same. A name that gives the id of another server is a 409.",
+        "description": "Its id is made from the name (lowercase, other characters as \"-\") and stays the\nsame when the name changes. A name that another Sendspin server has is a 409.",
         "operationId": "create_sendspin_server",
         "requestBody": {
           "content": {
@@ -56098,7 +56138,7 @@
         ]
       },
       "patch": {
-        "description": "Only the fields sent change. A server_url as GET shows it keeps the stored\none, with its login or token. If LedFx is taking its audio from the\nserver, it connects again with the new settings.",
+        "description": "Only the fields sent change. A name that another Sendspin server has is a 409.\nA server_url as GET shows it keeps the stored one, with its login or token. If\nLedFx is taking its audio from the server, it connects again with a new url or\nclient_name.",
         "operationId": "update_sendspin_server",
         "parameters": [
           {
@@ -56224,7 +56264,7 @@
             "description": "Service Unavailable"
           }
         },
-        "summary": "Change a Sendspin server's url, or the name it knows this LedFx by.",
+        "summary": "Change a Sendspin server's name, its url, or the name it knows this LedFx by.",
         "tags": [
           "sendspin-servers"
         ]
@@ -56318,7 +56358,7 @@
         ]
       },
       "post": {
-        "description": "Its id is made from the name (lowercase, other characters as \"-\") and\nstays the same. A name that gives the id of another server is a 409.\n\nWhen `features.snapcast_flac` in GET /system is false, the server's stream\nmust use the pcm codec: this LedFx can't decode flac, which is what\nsnapserver uses unless it is set to another one.",
+        "description": "Its id is made from the name (lowercase, other characters as \"-\") and stays the\nsame when the name changes. A name that another Snapcast server has is a 409.\n\nWhen `features.snapcast_flac` in GET /system is false, the server's stream\nmust use the pcm codec: this LedFx can't decode flac, which is what\nsnapserver uses unless it is set to another one.",
         "operationId": "create_snapcast_server",
         "requestBody": {
           "content": {
@@ -56575,7 +56615,7 @@
         ]
       },
       "patch": {
-        "description": "Only the fields sent change. If LedFx is taking its audio from the\nserver, it connects again with the new settings.",
+        "description": "Only the fields sent change. A name that another Snapcast server has is a 409.\nIf LedFx is taking its audio from the server, it connects again with a new host,\nport or client_name.",
         "operationId": "update_snapcast_server",
         "parameters": [
           {
@@ -56691,7 +56731,7 @@
             "description": "Internal Server Error"
           }
         },
-        "summary": "Change a Snapcast server's address, or the name it knows this LedFx by.",
+        "summary": "Change a Snapcast server's name, its address, or the name it knows this LedFx by.",
         "tags": [
           "snapcast-servers"
         ]
