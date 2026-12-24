@@ -52,7 +52,7 @@ The `features` object provides boolean flags for optional backend capabilities t
 | Feature | Description | Requirement |
 |---------|-------------|-------------|
 | `sendspin` | Sendspin synchronized multi-room audio integration | Python 3.12+ and `aiosendspin` package |
-| `snapcast` | Snapcast client audio source | Always available (FLAC streams need pyFLAC) |
+| `snapcast` | Snapcast client audio source | Always available (FLAC streams need libsndfile) |
 | `now_playing` | LedFx can read this computer's media players, so the `now_playing_enabled` setting has an effect | Windows or Linux, and not `LEDFX_SENDSPIN_ONLY=1` |
 | `now_playing_enabled` | The user turned that on | The `now_playing_enabled` setting |
 

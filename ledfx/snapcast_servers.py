@@ -12,11 +12,11 @@ from ledfx.configuration.models import SnapcastServerConfig
 from ledfx.effects.audio import SNAPCAST_SERVERS, NetworkSourceKind
 from ledfx.errors import Invalid
 from ledfx.events import Resource
+from ledfx.flac import FLAC_AVAILABLE
 from ledfx.loop_thread import assert_loop_thread
 from ledfx.messages import BadValue
 from ledfx.network_audio_servers import NetworkAudioServers
 from ledfx.snapcast.config import build_server_config
-from ledfx.snapcast.stream import FLAC_AVAILABLE
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -37,7 +37,7 @@ class SnapcastServers(NetworkAudioServers[SnapcastServerConfig]):
         super().load()
         if self.listed and not FLAC_AVAILABLE:
             _LOGGER.warning(
-                "pyFLAC is not installed, so a Snapcast stream must use the pcm "
+                "LedFx can't find libsndfile, so a Snapcast stream must use the pcm "
                 "codec. snapserver's default is flac."
             )
 

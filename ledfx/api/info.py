@@ -6,9 +6,9 @@ from aiohttp import web
 from ledfx.api import RestEndpoint
 from ledfx.configuration.models import MigrationReportFile
 from ledfx.consts import PROJECT_VERSION
+from ledfx.flac import FLAC_AVAILABLE
 from ledfx.nowplaying.local_players import can_read_local_players
 from ledfx.sendspin import SENDSPIN_AVAILABLE
-from ledfx.snapcast.stream import FLAC_AVAILABLE
 
 _LOGGER = logging.getLogger(__name__)
 

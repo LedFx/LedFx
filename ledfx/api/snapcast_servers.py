@@ -7,8 +7,8 @@ from aiohttp import web
 
 from ledfx.api import RestEndpoint
 from ledfx.errors import Conflict, Invalid
+from ledfx.flac import FLAC_AVAILABLE
 from ledfx.network_audio_servers import server_id_of
-from ledfx.snapcast.stream import FLAC_AVAILABLE
 
 _LOGGER = logging.getLogger(__name__)
 

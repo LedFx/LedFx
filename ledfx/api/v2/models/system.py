@@ -12,11 +12,11 @@ from ledfx.api.v2.core.message import WHICH_SENTENCE, MessageKey, message_key
 from ledfx.api.websocket import ClientType, WebsocketConnection
 from ledfx.client_log import MAX_LINE_LENGTH
 from ledfx.consts import PROJECT_VERSION
+from ledfx.flac import FLAC_AVAILABLE
 from ledfx.nowplaying.local_players import can_read_local_players
 from ledfx.power import MAX_STOP_DELAY_S
 from ledfx.sendspin import SENDSPIN_AVAILABLE
 from ledfx.silence_scene import SilenceSceneState
-from ledfx.snapcast.stream import FLAC_AVAILABLE
 from ledfx.updates import UpdateCheck, UpdateStatus, is_release
 from ledfx.utils import currently_frozen, runs_in_container
 

@@ -1,9 +1,4 @@
-"""Tests for FLAC decoder lifecycle in SendspinAudioStream.
-
-Verifies that _finish_flac_decoder is called in all required code paths
-(stream/clear, stream/start, close) and that PCM-only sessions never
-touch the decoder.
-"""
+"""What a start, a clear and the silence reports do to SendspinAudioStream."""
 
 import uuid
 from typing import TYPE_CHECKING
@@ -40,56 +35,13 @@ def stream(_skip_if_no_aiosendspin) -> "SendspinAudioStream":
     return s
 
 
-class TestFinishFlacDecoderHelper:
-    """Tests for _finish_flac_decoder helper method."""
-
-    def test_noop_when_no_decoder(self, stream: "SendspinAudioStream"):
-        """Calling _finish_flac_decoder with no active decoder is a no-op."""
-        assert stream._flac_decoder is None
-        stream._finish_flac_decoder("test")  # should not raise
-        assert stream._flac_decoder is None
-
-    def test_finishes_and_nulls_decoder(self, stream: "SendspinAudioStream"):
-        mock_decoder = MagicMock()
-        stream._flac_decoder = mock_decoder
-        stream._flac_fmt_logged = True
-        stream._flac_play_times_us.append(99999)
-
-        stream._finish_flac_decoder("test reason")
-
-        mock_decoder.finish.assert_called_once()
-        assert stream._flac_decoder is None
-        assert stream._flac_fmt_logged is False
-        assert not stream._flac_play_times_us
-
-    def test_exception_in_finish_is_swallowed(self, stream: "SendspinAudioStream"):
-        mock_decoder = MagicMock()
-        mock_decoder.finish.side_effect = RuntimeError("libFLAC error")
-        stream._flac_decoder = mock_decoder
-
-        stream._finish_flac_decoder("error test")  # should not raise
-
-        assert stream._flac_decoder is None
-        mock_decoder.finish.assert_called_once()
-
-
-class TestStreamClearFinishesDecoder:
-    """_stream_clear_handler must finish the FLAC decoder."""
-
-    def test_flac_decoder_finished_on_stream_clear(self, stream: "SendspinAudioStream"):
-        mock_decoder = MagicMock()
-        stream._flac_decoder = mock_decoder
-
-        stream._stream_clear_handler(clear_of("player"))
-
-        mock_decoder.finish.assert_called_once()
-        assert stream._flac_decoder is None
+class TestPartialAudio:
+    """What waits to be played goes at a clear and at a start."""
 
     def test_buffers_cleared_on_stream_clear(self, stream: "SendspinAudioStream"):
         stream._leftover = np.ones(100, dtype=np.float32)
         stream._leftover_ts = 12345
-        with stream._buffer_lock:
-            stream._chunk_buffer.append((0, 0, np.zeros(10, dtype=np.float32)))
+        stream._chunk_buffer.append((0, 0, np.zeros(10, dtype=np.float32)))
 
         stream._stream_clear_handler(clear_of("player"))
 
@@ -97,20 +49,16 @@ class TestStreamClearFinishesDecoder:
         assert stream._leftover_ts == 0
         assert len(stream._chunk_buffer) == 0
 
-
-class TestStreamStartFinishesDecoder:
-    """_stream_start_handler must finish the FLAC decoder."""
-
-    def test_flac_decoder_finished_on_stream_start(self, stream: "SendspinAudioStream"):
-        mock_decoder = MagicMock()
-        stream._flac_decoder = mock_decoder
+    def test_partial_audio_cleared_on_stream_start(self, stream: "SendspinAudioStream"):
+        stream._leftover = np.ones(25, dtype=np.float32)
+        stream._leftover_ts = 12345
 
         msg = MagicMock()
         msg.payload.player = MagicMock()
         stream._stream_start_handler(msg)
 
-        mock_decoder.finish.assert_called_once()
-        assert stream._flac_decoder is None
+        assert len(stream._leftover) == 0
+        assert stream._leftover_ts == 0
 
 
 class _SilenceSceneStub:
@@ -233,49 +181,3 @@ class TestSendspinSilenceClassification:
             ("unknown", "sendspin_playback_resumed"),
             ("unknown", "sendspin_unmuted"),
         ]
-
-
-class TestCloseFinishesDecoder:
-    """close() must finish the FLAC decoder."""
-
-    def test_flac_decoder_finished_on_close(self, stream: "SendspinAudioStream"):
-        mock_decoder = MagicMock()
-        stream._flac_decoder = mock_decoder
-
-        stream.close()
-
-        mock_decoder.finish.assert_called_once()
-        assert stream._flac_decoder is None
-
-
-class TestPcmPathNoDecoderCleanup:
-    """PCM path should only clear buffers, never touch FLAC decoder."""
-
-    def test_stream_clear_pcm_only(self, stream: "SendspinAudioStream"):
-        """When no decoder exists, stream/clear just clears buffers."""
-        assert stream._flac_decoder is None
-        stream._leftover = np.ones(50, dtype=np.float32)
-        with stream._buffer_lock:
-            stream._chunk_buffer.append((0, 0, np.zeros(10, dtype=np.float32)))
-
-        stream._stream_clear_handler(clear_of("player"))
-
-        assert stream._flac_decoder is None
-        assert len(stream._leftover) == 0
-        assert len(stream._chunk_buffer) == 0
-
-    def test_stream_start_pcm_only(self, stream: "SendspinAudioStream"):
-        """When no decoder exists, stream/start just resets leftover state."""
-        assert stream._flac_decoder is None
-
-        # Set up leftover state to verify it is cleared
-        stream._leftover = np.ones(25, dtype=np.float32)
-        stream._leftover_ts = 12345
-
-        msg = MagicMock()
-        msg.payload.player = MagicMock()
-        stream._stream_start_handler(msg)
-
-        assert stream._flac_decoder is None
-        assert len(stream._leftover) == 0
-        assert stream._leftover_ts == 0
