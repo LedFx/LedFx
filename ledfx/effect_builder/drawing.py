@@ -101,7 +101,7 @@ class SolidDrawer(Drawer):
 
 @dataclass
 class GradientDrawer(Drawer):
-    # How far the colours have moved, in whole gradients: 0 to 2, since there
+    # How far the colors have moved, in whole gradients: 0 to 2, since there
     # and back takes two.
     moved: float = 0.0
 
@@ -128,7 +128,7 @@ class GradientDrawer(Drawer):
 class StepsDrawer(Drawer):
     count: BeatCount = field(default_factory=BeatCount)
     step: int = 0
-    # The colour of the last frame: during a fade, one between two steps.
+    # The color of the last frame: during a fade, one between two steps.
     shown: Floats | None = None
 
     def draw(

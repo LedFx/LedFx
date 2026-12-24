@@ -108,7 +108,7 @@ def test_v1_color_turns_lists_into_hex() -> None:
         v1_color([1, 2])
 
 
-async def test_v1_apply_global_accepts_a_colour_list(ledfx: MagicMock) -> None:
+async def test_v1_apply_global_accepts_a_color_list(ledfx: MagicMock) -> None:
     ledfx.virtuals.set_effect(BIRD, "rainbow", cfg({}))
     app = build_app(ledfx, (EffectsEndpoint,))
     async with TestClient(TestServer(app)) as client:
@@ -140,7 +140,7 @@ async def test_v1_apply_global_reports_a_refusing_effect_as_skipped(
         assert "to 0 effects (skipped 1)" in await response.text()
 
 
-async def test_v1_put_colour_with_a_fallback_arms_the_fallback(
+async def test_v1_put_color_with_a_fallback_arms_the_fallback(
     ledfx: MagicMock,
 ) -> None:
     ledfx.virtuals.set_effect(BIRD, "single_color", cfg({}))
@@ -152,7 +152,7 @@ async def test_v1_put_colour_with_a_fallback_arms_the_fallback(
         response = await client.put(path, json={"config": {"speed": 4}, "fallback": 30})
         assert (await response.json())["status"] == "success"
         assert temporary_effects_of(ledfx).running_on(virtual) is None
-        # A colour change restarts the effect as a fallback.
+        # A color change restarts the effect as a fallback.
         response = await client.put(
             path, json={"config": {"color": "#00ff00"}, "fallback": 30}
         )

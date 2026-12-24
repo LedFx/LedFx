@@ -23,10 +23,10 @@ _LOGGER = logging.getLogger(__name__)
 
 
 def stops_from_0_to_1(gradient: ParsedGradient) -> list[tuple[RGB, float]]:
-    """The gradient's colour stops from 0 to 1, where the curve is drawn: one at
+    """The gradient's color stops from 0 to 1, where the curve is drawn: one at
     each end, and those between.
     CSS allows stops outside 0-100%: they shape the part that shows, so one
-    outside gives way to the colour the gradient has at that end. Of several
+    outside gives way to the color the gradient has at that end. Of several
     stops at one end, only the innermost shows."""
     stops = list(gradient.colors)
     if not all(math.isfinite(position) for _, position in stops):
@@ -109,7 +109,7 @@ class GradientEffect(Effect):
     # Read only while gradient_roll_bass uses it.
     _gradient_roll_lows: float = 0
     _gradient_roll_lows_at: float = 0
-    _gradient_override: str | None = None  # venue colour override
+    _gradient_override: str | None = None  # venue color override
 
     def _ease(self, chunk_len, start_val, end_val, slope=1.5):
         x = np.linspace(0, 1, chunk_len)

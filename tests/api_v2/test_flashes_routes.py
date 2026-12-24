@@ -1,4 +1,4 @@
-"""/api/v2/flashes: a colour over what the lights show, for a moment or as long as
+"""/api/v2/flashes: a color over what the lights show, for a moment or as long as
 somebody holds it."""
 
 from collections.abc import Iterator
@@ -92,7 +92,7 @@ async def renew(client: Client, flash_id: str, hold_ms: float) -> FlashJson:
 
 
 def shown(client: Client, virtual_id: str = IDS.bird) -> list[float]:
-    """The colour that a light sends for a black frame of its effect."""
+    """The color that a light sends for a black frame of its effect."""
     virtual = core_of(client).virtuals.get_or_raise(VirtualId(virtual_id))
     sent: list[SegmentPixels] = []
 
@@ -165,7 +165,7 @@ async def test_a_flash_let_go_while_it_comes_up_fades_from_there(
     clock.now += 1.0
     before = datetime.now(UTC)
     ends_at = (await renew(client, held["id"], 0))["ends_at"]
-    # Half of the colour takes half of the fade.
+    # Half of the color takes half of the fade.
     assert datetime.fromisoformat(ends_at) - before < timedelta(seconds=0.9)
     assert shown(client) == [127.5, 0.0, 0.0]
     clock.now += 0.25
@@ -377,7 +377,7 @@ async def test_a_light_that_stops_under_a_flash_goes_black(
     path: str,
     body: dict[str, object] | None,
 ) -> None:
-    """It sends nothing after that frame, so it would stay in the colour."""
+    """It sends nothing after that frame, so it would stay in the color."""
     held = await flash(client, color="red", hold_ms=5000)
     assert shown(client) == RED
     bird = core_of(client).virtuals.get_or_raise(VirtualId(IDS.bird))
@@ -402,7 +402,7 @@ async def test_a_flash_is_over_when_its_only_light_stops(client: Client) -> None
     await expect_problem(resp, 404, "not-found")
 
 
-async def test_a_forced_colour_goes_below_a_flash(client: Client) -> None:
+async def test_a_forced_color_goes_below_a_flash(client: Client) -> None:
     held = await flash(client, color="red", hold_ms=5000, brightness=0.5)
     resp = await client.post(f"{BIRD}/force-color", json={"color": "blue"})
     assert resp.status == 204, await resp.text()

@@ -53,8 +53,8 @@ def _dial(
     }
 
 
-def _main_colours(node: str, label: str) -> dict[str, object]:
-    """Has the name of the setting that the colours of an album, and a change of
+def _main_colors(node: str, label: str) -> dict[str, object]:
+    """Has the name of the setting that the colors of an album, and a change of
     all effects at once, go to."""
     return _dial(node, "gradient", label, "gradient")
 
@@ -88,7 +88,7 @@ RECIPES: Sequence[Recipe] = (
             ),
             _layer("waves_layer", "waves"),
             dials=[
-                _main_colours("waves", "Colors"),
+                _main_colors("waves", "Colors"),
                 _dial("waves", "width", "Width"),
                 _dial("waves", "speed", "Speed"),
             ],
@@ -105,7 +105,7 @@ RECIPES: Sequence[Recipe] = (
             _layer("clouds_layer", "clouds"),
             _layer("sparks_layer", "sparks", below="clouds_layer", mode="add"),
             dials=[
-                _main_colours("clouds", "Clouds"),
+                _main_colors("clouds", "Clouds"),
                 _dial("sparks", "gradient", "Sparks"),
                 _dial("sparks", "burst", "Sparks in a burst"),
             ],
@@ -128,7 +128,7 @@ RECIPES: Sequence[Recipe] = (
             ),
             _layer("colors_layer", "colors"),
             dials=[
-                _main_colours("colors", "Colors"),
+                _main_colors("colors", "Colors"),
                 _dial("colors", "speed", "Speed"),
             ],
         ),
@@ -152,7 +152,7 @@ RECIPES: Sequence[Recipe] = (
             _layer("dark_layer", "dark"),
             _layer("bar_layer", "bar", below="dark_layer"),
             dials=[
-                _main_colours("bar", "Bar"),
+                _main_colors("bar", "Bar"),
                 _dial("dark", "color", "Behind it"),
                 _dial("bar", "angle", "Angle"),
             ],
@@ -169,7 +169,7 @@ RECIPES: Sequence[Recipe] = (
             _layer("sky_layer", "sky"),
             _layer("stars_layer", "stars", below="sky_layer", mode="add"),
             dials=[
-                _main_colours("stars", "Stars"),
+                _main_colors("stars", "Stars"),
                 _dial("sky", "color", "Sky"),
                 _dial("stars", "rate", "How many stars"),
             ],
@@ -184,9 +184,9 @@ RECIPES: Sequence[Recipe] = (
             _node("tones", "spectrum", "Tones", gradient=_RAINBOW, mirrored=True),
             _layer("tones_layer", "tones"),
             dials=[
-                _main_colours("tones", "Colors"),
+                _main_colors("tones", "Colors"),
                 _dial("tones", "mirrored", "Mirrored"),
-                _dial("tones", "fall_ms", "Fall"),
+                _dial("tones", "fall_ms", "Fall (ms)"),
             ],
         ),
     ),
@@ -208,7 +208,7 @@ RECIPES: Sequence[Recipe] = (
             ),
             _layer("ring_layer", "colors", mask="ring"),
             dials=[
-                _main_colours("colors", "Colors"),
+                _main_colors("colors", "Colors"),
                 _dial("ring", "thickness", "Thickness"),
                 _dial("colors", "speed", "Speed"),
             ],
@@ -223,10 +223,10 @@ RECIPES: Sequence[Recipe] = (
             _node("steps", "steps", "Colors", gradient=_RAINBOW),
             _layer("steps_layer", "steps"),
             dials=[
-                _main_colours("steps", "Colors"),
+                _main_colors("steps", "Colors"),
                 _dial("steps", "beats", "Beats for each color"),
                 _dial("steps", "count", "How many colors"),
-                _dial("steps", "fade_ms", "Fade"),
+                _dial("steps", "fade_ms", "Fade (ms)"),
             ],
         ),
     ),

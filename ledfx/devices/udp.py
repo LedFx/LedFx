@@ -148,7 +148,7 @@ def check_udp_realtime_config(config: UDPRealtimeDevice.Config) -> None:
         raise BadValue(
             Message(
                 "udp_realtime_too_many_pixels",
-                "The UDP realtime protocol takes {most} pixels at most.",
+                "The UDP realtime protocol takes {most} LEDs at most.",
                 most=MOST_REALTIME_PIXELS,
             ),
             v1_text="Realtime pixel count exceeds 16-bit pixel index range",

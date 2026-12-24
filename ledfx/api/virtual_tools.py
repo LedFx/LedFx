@@ -71,7 +71,7 @@ class VirtualToolsEndpoint(RestEndpoint):
                 )
             try:
                 # Every device's own virtual
-                # v1-compat: a colour may be an [r, g, b] list.
+                # v1-compat: a color may be an [r, g, b] list.
                 self._ledfx.virtuals.force_color(None, v1_color(color))
             except ValueError as e:
                 return await self.invalid_request(str(e))

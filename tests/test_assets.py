@@ -94,7 +94,7 @@ CORNERS = {(0, 0): "red", (1, 0): "lime", (0, 1): "blue", (1, 1): "white"}
 
 
 def photo(orientation: int, picture_format: str = "JPEG", **options: object) -> bytes:
-    """64 x 32 with a colour in each corner when it is shown the right way up."""
+    """64 x 32 with a color in each corner when it is shown the right way up."""
     shown = Image.new("RGB", (64, 32))
     for (column, row), color in CORNERS.items():
         shown.paste(color, (32 * column, 16 * row, 32 * column + 32, 16 * row + 16))
@@ -141,14 +141,14 @@ class TestPhotosAreStoredUpright:
             assert_corners(image)
 
     def test_a_turned_photo_is_as_good_as_it_was(self, temp_config_dir: str) -> None:
-        data = photo(6, quality=93, subsampling=0, icc_profile=b"a colour profile")
+        data = photo(6, quality=93, subsampling=0, icc_profile=b"a color profile")
         before = Image.open(io.BytesIO(data))
         after = Image.open(io.BytesIO(stored_photo(temp_config_dir, data)))
         assert isinstance(before, JpegImageFile)
         assert isinstance(after, JpegImageFile)
         assert after.quantization == before.quantization
         assert get_sampling(after) == get_sampling(before)
-        assert after.info["icc_profile"] == b"a colour profile"
+        assert after.info["icc_profile"] == b"a color profile"
 
     @pytest.mark.parametrize("orientation", [1, 6])
     def test_the_first_of_several_pictures_is_stored(
@@ -171,19 +171,19 @@ class TestPhotosAreStoredUpright:
         assert (listed["width"], listed["height"]) == (64, 32)
 
     @pytest.mark.parametrize("name", ["photo.jpg", "photo.webp"])
-    def test_of_what_the_camera_noted_only_the_colour_profile_is_kept(
+    def test_of_what_the_camera_noted_only_the_color_profile_is_kept(
         self, temp_config_dir: str, name: str
     ) -> None:
         picture_format = "JPEG" if name.endswith(".jpg") else "WEBP"
         data = photo(
             6,
             picture_format,
-            icc_profile=b"a colour profile",
+            icc_profile=b"a color profile",
             comment=b"at home",
             xmp=b"<x:xmpmeta/>",
         )
         after = Image.open(io.BytesIO(stored_photo(temp_config_dir, data, name)))
-        assert after.info["icc_profile"] == b"a colour profile"
+        assert after.info["icc_profile"] == b"a color profile"
         assert not {"comment", "exif", "xmp"} & after.info.keys()
 
     def test_a_png_stays_a_png(self, temp_config_dir: str) -> None:

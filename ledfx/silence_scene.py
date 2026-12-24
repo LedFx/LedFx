@@ -900,7 +900,7 @@ class SilenceSceneController:
 
     def someone_asks_for_light(self) -> None:
         """Take the lights back for something a person asks to see that is no
-        effect, scene or playlist: a flash, a forced colour, a DMX wash. A
+        effect, scene or playlist: a flash, a forced color, a DMX wash. A
         silence scene stays on, as LedFx sends then and it shows. Loop only."""
         assert_loop_thread(self._ledfx.loop)
         if self._lights_let_go:

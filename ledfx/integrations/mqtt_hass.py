@@ -105,7 +105,7 @@ command_template = """{
 
 def _color_template(position: int) -> str:
     """Red, green or blue of a light's state. "None", for a state without a
-    colour, tells Home Assistant that the light has none."""
+    color, tells Home Assistant that the light has none."""
     return (
         "{{ value_json.color[" + str(position) + "]"
         " if value_json.color is defined else none }}"
@@ -362,7 +362,7 @@ class MQTT_HASS(Integration):
         self._publish_virtual_state(client, virtual_id, "meta", dumps(virtual.config))
 
     def publish_light_state(self, virtual_id: str, client: mqtt.Client) -> None:
-        """Whether the virtual is on, and its colour when it has just one."""
+        """Whether the virtual is on, and its color when it has just one."""
         virtual = self._ledfx.virtuals.get(virtual_id)
         if virtual is None:  # deleted since the event was fired
             _LOGGER.debug("Virtual %s is gone, not publishing its state", virtual_id)
@@ -525,7 +525,7 @@ class MQTT_HASS(Integration):
         )
 
         def publish_color(event: EffectSetEvent | EffectClearedEvent) -> None:
-            # Any effect, or none: a light loses its colour when Single Color
+            # Any effect, or none: a light loses its color when Single Color
             # ends.
             self.publish_light_state(event.virtual_id, client)
 
@@ -928,7 +928,7 @@ class MQTT_HASS(Integration):
     @staticmethod
     def _settings(what: str, values: Callable[[], object]) -> PluginConfig | None:
         """Parse the settings of an HA payload; a bad payload is one warning
-        (a colour list with a non-number raises TypeError)."""
+        (a color list with a non-number raises TypeError)."""
         try:
             return PluginConfig.model_validate(values())
         except (ValueError, TypeError) as err:
@@ -1113,7 +1113,7 @@ class MQTT_HASS(Integration):
                                     )
 
                 # SET VIRTUAL ACTIVE. Only a command with a state changes it,
-                # whatever became of the colour or effect. It comes last, so
+                # whatever became of the color or effect. It comes last, so
                 # "off" wins over an effect that activated the virtual, and
                 # "on" with a new effect does not first restore the old one.
                 if "state" in payload:

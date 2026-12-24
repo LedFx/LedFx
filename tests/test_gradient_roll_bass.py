@@ -16,7 +16,7 @@ from ledfx.effects.magnitude import MagnitudeAudioEffect
 from ledfx.effects.melt import Melt
 from tests.test_utilities.fake_ledfx import fake_ledfx
 
-# As many as the gradient has colours: a roll of 1 shifts it by 1 a frame.
+# As many as the gradient has colors: a roll of 1 shifts it by 1 a frame.
 PIXELS = 256
 
 
@@ -48,7 +48,7 @@ def gradient_of(effect: MagnitudeAudioEffect | Melt) -> NDArray[np.float64]:
 def rolled_after(
     effect: MagnitudeAudioEffect | Melt, frames: int, audio_stopped: bool = False
 ) -> int:
-    """How many colours the gradient has moved after so many frames, each
+    """How many colors the gradient has moved after so many frames, each
     with its block of audio unless the audio has stopped."""
     start = gradient_of(effect)
     for _ in range(frames):

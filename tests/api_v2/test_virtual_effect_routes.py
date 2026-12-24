@@ -306,7 +306,7 @@ async def test_patch_for_a_type_means_the_temporary_effect_while_it_runs(
 async def test_patch_for_a_type_means_the_effect_under_a_pad(
     v2_client: Client,
 ) -> None:
-    """A pad gives the effect its colour; the effect runs on."""
+    """A pad gives the effect its color; the effect runs on."""
     await _put(v2_client, {"type": "rainbow"})
     core = core_of(v2_client)
     core.venues = VenueManager(core)
@@ -585,7 +585,7 @@ async def test_a_built_in_gradients_name_is_answered_as_its_id(
     ("setting", "value"),
     [
         ("gradient", "grd_zzzzzzzzzz"),  # no such entry
-        ("gradient", LEDFX_COLOR_IDS["red"]),  # a colour
+        ("gradient", LEDFX_COLOR_IDS["red"]),  # a color
         ("background_color", "col_zzzzzzzzzz"),
         ("background_color", LEDFX_GRADIENT_IDS["Dancefloor"]),
     ],

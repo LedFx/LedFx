@@ -54,7 +54,7 @@ def panel_config(panel: FakeNanoleaf) -> dict[str, object]:
 
 
 def anim_data(red: int) -> str:
-    """The animData of a one-panel frame (panel 7) in this colour."""
+    """The animData of a one-panel frame (panel 7) in this color."""
     return f"1 7 1 {red} 0 0 0 0"
 
 

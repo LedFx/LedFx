@@ -284,13 +284,13 @@ async def test_a_new_size_keeps_the_pads_that_still_fit(v2_client: Client) -> No
 
     assert await pads_after({"columns": 1}) == (["#000001", "#000003"], 1)
 
-    # The pad that is on goes, and takes its colour off the lights.
+    # The pad that is on goes, and takes its color off the lights.
     assert await pads_after({"rows": 1}) == (["#000001"], None)
     assert await color_override(v2_client) is None
 
 
 async def test_the_pads_read_can_be_sent_back(v2_client: Client) -> None:
-    """Also the ones stored with both a colour and a gradient, or neither."""
+    """Also the ones stored with both a color and a gradient, or neither."""
     core = core_of(v2_client)
     pads = [VenuePad(color="red", gradient=GRADIENT), VenuePad(), VenuePad(color="red")]
     core.config.venues[STAGE_ID] = Venue(

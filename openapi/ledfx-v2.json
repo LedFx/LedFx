@@ -19510,7 +19510,7 @@
             "x-ledfx-varies": "pixel"
           },
           "gradient": {
-            "description": "The gradient",
+            "description": "What moves along the light",
             "format": "gradient",
             "maxLength": 4096,
             "minLength": 1,
@@ -19625,7 +19625,7 @@
             "x-ledfx-varies": "pixel"
           },
           "gradient": {
-            "description": "The gradient",
+            "description": "What moves along the light",
             "format": "gradient",
             "maxLength": 4096,
             "minLength": 1,
@@ -20310,7 +20310,7 @@
             "type": "string"
           },
           "shape": {
-            "description": "The shape",
+            "description": "What it draws",
             "enum": [
               "circle",
               "square",
@@ -20486,7 +20486,7 @@
             "type": "string"
           },
           "shape": {
-            "description": "The shape",
+            "description": "What it draws",
             "enum": [
               "circle",
               "square",
@@ -20629,7 +20629,7 @@
             "x-ledfx-varies": "pixel"
           },
           "color": {
-            "description": "The color",
+            "description": "What the whole light shows",
             "format": "color",
             "maxLength": 256,
             "minLength": 1,
@@ -20661,7 +20661,7 @@
             "x-ledfx-varies": "pixel"
           },
           "color": {
-            "description": "The color",
+            "description": "What the whole light shows",
             "format": "color",
             "maxLength": 256,
             "minLength": 1,
@@ -20731,8 +20731,8 @@
                 "unevaluatedProperties": false
               }
             ],
-            "description": "How long a spark takes to go out, in ms",
-            "title": "Fade",
+            "description": "How long a spark takes to go out",
+            "title": "Fade (ms)",
             "x-ledfx-varies": "time"
           },
           "gradient": {
@@ -20790,7 +20790,7 @@
             "x-ledfx-varies": "time"
           },
           "size": {
-            "description": "How much of the light a spark takes. 0: a pixel",
+            "description": "How much of the light a spark takes. 0: one LED",
             "maximum": 0.25,
             "minimum": 0,
             "title": "Size",
@@ -20853,8 +20853,8 @@
                 "$ref": "#/components/schemas/ByFormula"
               }
             ],
-            "description": "How long a spark takes to go out, in ms",
-            "title": "Fade",
+            "description": "How long a spark takes to go out",
+            "title": "Fade (ms)",
             "x-ledfx-varies": "time"
           },
           "gradient": {
@@ -20910,7 +20910,7 @@
             "x-ledfx-varies": "time"
           },
           "size": {
-            "description": "How much of the light a spark takes. 0: a pixel",
+            "description": "How much of the light a spark takes. 0: one LED",
             "maximum": 0.25,
             "minimum": 0,
             "title": "Size",
@@ -20953,7 +20953,7 @@
             "x-ledfx-varies": "pixel"
           },
           "color_by": {
-            "description": "What chooses the color",
+            "description": "What decides which color a tone has",
             "enum": [
               "place",
               "level"
@@ -20970,15 +20970,15 @@
             }
           },
           "fall_ms": {
-            "description": "How long a tone takes to go down, in ms",
+            "description": "How long a tone takes to go down",
             "maximum": 5000,
             "minimum": 0,
-            "title": "Fall",
+            "title": "Fall (ms)",
             "type": "number",
             "x-ledfx-varies": "never"
           },
           "gradient": {
-            "description": "The gradient",
+            "description": "The tones take theirs from it",
             "format": "gradient",
             "maxLength": 4096,
             "minLength": 1,
@@ -20991,10 +20991,10 @@
             "type": "boolean"
           },
           "rise_ms": {
-            "description": "How long a tone takes to come up, in ms",
+            "description": "How long a tone takes to come up",
             "maximum": 5000,
             "minimum": 0,
-            "title": "Rise",
+            "title": "Rise (ms)",
             "type": "number",
             "x-ledfx-varies": "never"
           }
@@ -21031,7 +21031,7 @@
             "x-ledfx-varies": "pixel"
           },
           "color_by": {
-            "description": "What chooses the color",
+            "description": "What decides which color a tone has",
             "enum": [
               "place",
               "level"
@@ -21048,15 +21048,15 @@
             }
           },
           "fall_ms": {
-            "description": "How long a tone takes to go down, in ms",
+            "description": "How long a tone takes to go down",
             "maximum": 5000,
             "minimum": 0,
-            "title": "Fall",
+            "title": "Fall (ms)",
             "type": "number",
             "x-ledfx-varies": "never"
           },
           "gradient": {
-            "description": "The gradient",
+            "description": "The tones take theirs from it",
             "format": "gradient",
             "maxLength": 4096,
             "minLength": 1,
@@ -21069,10 +21069,10 @@
             "type": "boolean"
           },
           "rise_ms": {
-            "description": "How long a tone takes to come up, in ms",
+            "description": "How long a tone takes to come up",
             "maximum": 5000,
             "minimum": 0,
-            "title": "Rise",
+            "title": "Rise (ms)",
             "type": "number",
             "x-ledfx-varies": "never"
           }
@@ -21154,8 +21154,8 @@
                 "unevaluatedProperties": false
               }
             ],
-            "description": "How long a color takes to go over into the next, in ms",
-            "title": "Fade",
+            "description": "How long a color takes to go over into the next",
+            "title": "Fade (ms)",
             "x-ledfx-varies": "time"
           },
           "gradient": {
@@ -21239,8 +21239,8 @@
                 "$ref": "#/components/schemas/ByFormula"
               }
             ],
-            "description": "How long a color takes to go over into the next, in ms",
-            "title": "Fade",
+            "description": "How long a color takes to go over into the next",
+            "title": "Fade (ms)",
             "x-ledfx-varies": "time"
           },
           "gradient": {
@@ -28554,7 +28554,7 @@
           },
           "update_fps": {
             "default": 60,
-            "description": "At most.",
+            "description": "How often LedFx takes over what the desk sends, at most.",
             "maximum": 120,
             "minimum": 1,
             "title": "Changes per second",
@@ -28874,7 +28874,7 @@
             "type": "number"
           },
           "update_fps": {
-            "description": "At most.",
+            "description": "How often LedFx takes over what the desk sends, at most.",
             "maximum": 120,
             "minimum": 1,
             "title": "Changes per second",

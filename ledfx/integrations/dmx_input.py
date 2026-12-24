@@ -130,7 +130,7 @@ def check_thresholds(on_threshold: int, off_threshold: int) -> None:
 
 
 class TriggerSettings(_MappingBase):
-    """A channel that presses a venue's colour pad."""
+    """A channel that presses a venue's color pad."""
 
     type: Literal["trigger"]
     channels: list[Channel] = Field([1], min_length=1)
@@ -145,7 +145,7 @@ class TriggerSettings(_MappingBase):
 
 
 class ColorSettings(_MappingBase):
-    """Three channels (R, G, B) that recolour a virtual or a venue."""
+    """Three channels (R, G, B) that recolor a virtual or a venue."""
 
     type: Literal["color"]
     channels: list[Channel] = Field([1, 2, 3], min_length=3)
@@ -209,11 +209,11 @@ class _Mapping:
     triggered: bool = False
     # Which press of a pad it made last (VenueManager.press_that_is_on)
     press: int | None = None
-    # color: the colour that each virtual got from it, by virtual id
+    # color: the color that each virtual got from it, by virtual id
     colored: dict[str, str] = field(default_factory=dict)
     # fixture
     washed: set[str] = field(default_factory=set)
-    # The colour and the dimmer of the last packet
+    # The color and the dimmer of the last packet
     wash: tuple[int, int, int, float] | None = None
     strobe_pulse_on: bool = False
     strobe_pulse_render: bool = True
@@ -591,7 +591,11 @@ class DMXInput(Integration):
         )
         update_fps: Annotated[
             CoercedInt,
-            InForms(title="Changes per second", help="At most.", advanced=True),
+            InForms(
+                title="Changes per second",
+                help="How often LedFx takes over what the desk sends, at most.",
+                advanced=True,
+            ),
         ] = Field(
             60,
             description="How often incoming DMX is applied to LedFx",
@@ -1057,7 +1061,7 @@ class DMXInput(Integration):
 
     def _follow_pauses(self, mapping: _Mapping, venue_id: str) -> None:
         """While the button is down: a virtual that is paused loses the pad's
-        colour, and has it again when it is not paused any more."""
+        color, and has it again when it is not paused any more."""
         venues = self._ledfx.venues
         if not self._holds_the_pad(mapping, venue_id):
             return
@@ -1192,7 +1196,7 @@ class DMXInput(Integration):
                 yield virtual
 
     def _release_mapping(self, mapping: _Mapping) -> None:
-        """Let go of the lights that a mapping holds. Someone else's colour on
+        """Let go of the lights that a mapping holds. Someone else's color on
         them stays."""
         if isinstance(mapping.settings, TriggerSettings) and mapping.triggered:
             self._release_pad(mapping, mapping.settings)

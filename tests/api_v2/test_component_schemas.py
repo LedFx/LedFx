@@ -7,7 +7,7 @@ from ledfx.api.v2.core.binding import BuildError
 from ledfx.api.v2.core.component_schemas import component_schemas
 
 
-class Colour(BaseModel):
+class Color(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     name: str
@@ -15,30 +15,30 @@ class Colour(BaseModel):
 
 def test_each_input_refers_to_a_component() -> None:
     schemas, components = component_schemas(
-        [("sent", "serialization", TypeAdapter[object](Colour))]
+        [("sent", "serialization", TypeAdapter[object](Color))]
     )
     assert schemas == {
-        ("sent", "serialization"): {"$ref": "#/components/schemas/Colour"}
+        ("sent", "serialization"): {"$ref": "#/components/schemas/Color"}
     }
-    assert components["Colour"]["required"] == ["name"]
+    assert components["Color"]["required"] == ["name"]
 
 
 def test_what_ledfx_sends_is_open_and_what_it_takes_is_closed() -> None:
-    adapter = TypeAdapter[object](Colour)
+    adapter = TypeAdapter[object](Color)
     _, sent = component_schemas([("sent", "serialization", adapter)])
     _, taken = component_schemas([("taken", "validation", adapter)])
-    assert "additionalProperties" not in sent["Colour"]
-    assert taken["Colour"]["additionalProperties"] is False
+    assert "additionalProperties" not in sent["Color"]
+    assert taken["Color"]["additionalProperties"] is False
 
 
 def test_two_models_with_one_name_are_refused() -> None:
-    first = Colour
+    first = Color
 
     class Other(BaseModel):
         value: int
 
-    Other.__name__ = "Colour"
-    with pytest.raises(BuildError, match="component name 'Colour' is used by"):
+    Other.__name__ = "Color"
+    with pytest.raises(BuildError, match="component name 'Color' is used by"):
         component_schemas(
             [
                 ("a", "validation", TypeAdapter[object](first)),

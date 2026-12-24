@@ -73,7 +73,7 @@ def test_it_has_something_to_turn(recipe: Recipe) -> None:
     dials = read_description(recipe.definition).dials
     assert len(dials) >= 2
     assert all(dial.label for dial in dials)
-    # What the colours of an album go to.
+    # What the colors of an album go to.
     assert dials[0].id == "gradient"
 
 

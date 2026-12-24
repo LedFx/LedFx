@@ -1,5 +1,5 @@
 """Names: the labels users give their devices, virtuals, scenes, presets,
-playlists, integrations, sound servers, venues, colours, gradients and saved effects.
+playlists, integrations, sound servers, venues, colors, gradients and saved effects.
 
 A name is unique within its kind, compared ignoring case and surrounding
 spaces: "Kitchen" and " kitchen " are the same name. A device and a

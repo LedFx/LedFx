@@ -60,7 +60,7 @@ GRAVITY = {
 
 
 def index_on_the_tile(column: int, row: int, turned: str) -> int:
-    """Which of the 64 colours a tile gets is seen at column and row:
+    """Which of the 64 colors a tile gets is seen at column and row:
     rotated_index on LIFX's page."""
     last = TILE - 1
     if turned == "UpsideDown":
@@ -107,7 +107,7 @@ async def on_the_network(light: EmulatedLifxDevice) -> AsyncGenerator[int, None]
 
 
 def shown_by(light: EmulatedLifxDevice, tile: int) -> list[RGB]:
-    """The 64 colours a tile got last."""
+    """The 64 colors a tile got last."""
     colors: list[RGB] = []
     for color in light.state.tile_devices[tile]["colors"]:
         hsv = (color.hue / 65535, color.saturation / 65535, color.brightness / 65535)
@@ -117,7 +117,7 @@ def shown_by(light: EmulatedLifxDevice, tile: int) -> list[RGB]:
 
 
 def color_at(column: int, row: int) -> RGB:
-    """Another colour at each place of the picture."""
+    """Another color at each place of the picture."""
     return (column, 5 * row, 255)
 
 
@@ -193,7 +193,7 @@ async def test_the_widest_picture_is_not_a_row(
 async def check_the_picture(
     light: EmulatedLifxDevice, places: list[At], rows: int, columns: int
 ) -> None:
-    """Show light a picture of this size: each LED has the colour of its place,
+    """Show light a picture of this size: each LED has the color of its place,
     if the tiles hang at places."""
     async with on_the_network(light) as port:
         config = {"name": "Tiles", "ip_address": "127.0.0.1", "port": port}
@@ -287,7 +287,7 @@ async def started_with(
 
 
 async def until_lit(light: EmulatedLifxDevice, *colors: RGB) -> None:
-    """Wait until each tile is wholly in its colour. Effects fade in."""
+    """Wait until each tile is wholly in its color. Effects fade in."""
     wanted = [[color] * TILE**2 for color in colors]
     async with asyncio.timeout(5):
         while [shown_by(light, tile) for tile in range(len(colors))] != wanted:

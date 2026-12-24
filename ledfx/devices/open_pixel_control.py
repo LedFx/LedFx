@@ -52,13 +52,13 @@ SERVER_STOPPED_READING = Sentence(
 
 
 def opc_message(frame: NDArray[np.generic], channel: int) -> bytes:
-    """The message that sets a channel's pixels, with the colours that OPCSender
+    """The message that sets a channel's pixels, with the colors that OPCSender
     makes of them."""
     if not np.isfinite(frame).all():
         raise ValueError("nonfinite channel level")
-    colours = np.clip(frame, 0, 255).astype(np.uint8).tobytes()
+    colors = np.clip(frame, 0, 255).astype(np.uint8).tobytes()
     set_pixels = 0
-    return struct.pack(">BBH", channel, set_pixels, len(colours)) + colours
+    return struct.pack(">BBH", channel, set_pixels, len(colors)) + colors
 
 
 class OpcTcpOutput:
@@ -216,7 +216,7 @@ class OpenPixelControl(NetworkedDevice[OpcOutput]):
             raise BadValue(
                 Message(
                     "opc_too_many_pixels",
-                    "Open Pixel Control takes {most} pixels at most.",
+                    "Open Pixel Control takes {most} LEDs at most.",
                     most=most,
                 ),
                 v1_text="OPC frame exceeds UDP payload ceiling"

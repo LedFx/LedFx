@@ -212,7 +212,7 @@ async def test_colors_post_of_a_built_in_name_fails() -> None:
     assert "new" not in ledfx.palette.colors.own
 
 
-async def test_colors_post_takes_a_colour_as_a_list() -> None:
+async def test_colors_post_takes_a_color_as_a_list() -> None:
     ledfx = _with_colors()
     await call_v1(ColorEndpoint(ledfx), "POST", {"listed": [1, 2, 3]})
     assert ledfx.palette.colors.own["listed"] == "#010203"

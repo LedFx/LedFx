@@ -331,8 +331,8 @@ def test_frames_are_made_off_the_loop_one_of_each_light_at_a_time() -> None:
     whole, _ = watch(sampler)
     small, _ = watch(sampler, max_pixels=1)
 
-    def show(colour: int) -> None:
-        sampler.submit(VIRTUAL, "light", np.full((4, 3), colour, float), 2)
+    def show(color: int) -> None:
+        sampler.submit(VIRTUAL, "light", np.full((4, 3), color, float), 2)
         host.loop.advance(1)
 
     show(1)
@@ -365,7 +365,7 @@ def test_a_frame_that_cannot_be_made_is_logged_and_the_next_one_comes(
     assert [frame.rgb for frame in frames] == [bytes(3)]
 
 
-def test_a_watcher_gets_the_true_colours_whatever_v1s_settings_say() -> None:
+def test_a_watcher_gets_the_true_colors_whatever_v1s_settings_say() -> None:
     sampler, host = make_sampler(visualisation_maxlen=2, ui_brightness_boost=0.5)
     frames, _ = watch(sampler)
     assert sampler.wants_virtual("light")

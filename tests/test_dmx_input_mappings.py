@@ -50,7 +50,7 @@ WASH: Stored = {
     "virtual_id": "dj bird",
 }
 COLOR: Stored = {
-    "name": "Colour",
+    "name": "Color",
     "type": "color",
     "channels": [2, 3, 4],
     "virtual_id": "dj bird",
@@ -198,7 +198,7 @@ def test_the_button_releases_its_pad_after_a_new_size_moved_it(
     assert bird(core).color_override is None
 
 
-def test_a_mapping_that_ends_leaves_someone_elses_colour(core: MagicMock) -> None:
+def test_a_mapping_that_ends_leaves_someone_elses_color(core: MagicMock) -> None:
     integration = listening(core, COLOR)
     send(integration, RED)
     bird(core).set_color_override("#123456")
@@ -206,7 +206,7 @@ def test_a_mapping_that_ends_leaves_someone_elses_colour(core: MagicMock) -> Non
     assert bird(core).color_override == "#123456"
 
 
-def test_the_venues_colour_is_back_when_the_live_colour_ends(
+def test_the_venues_color_is_back_when_the_live_color_ends(
     core: MagicMock, clock: Clock
 ) -> None:
     core.venues.activate_override("stage", 1)
@@ -219,7 +219,7 @@ def test_the_venues_colour_is_back_when_the_live_colour_ends(
     assert bird(core).color_override == pad_color
 
 
-def test_a_pad_pressed_by_hand_shows_until_the_live_colour_changes(
+def test_a_pad_pressed_by_hand_shows_until_the_live_color_changes(
     core: MagicMock,
 ) -> None:
     integration = listening(core, COLOR)
@@ -233,7 +233,7 @@ def test_a_pad_pressed_by_hand_shows_until_the_live_colour_changes(
     assert bird(core).color_override == "#ff0000"
 
 
-def test_a_live_colour_does_not_tell_of_every_shade(core: MagicMock) -> None:
+def test_a_live_color_does_not_tell_of_every_shade(core: MagicMock) -> None:
     integration = listening(core, COLOR)
     core.events.fire_event.reset_mock()
     for shade in range(1, 50):
@@ -243,7 +243,7 @@ def test_a_live_colour_does_not_tell_of_every_shade(core: MagicMock) -> None:
     assert [(e.resource, e.id) for e in changes] == [(Resource.VIRTUAL, "dj bird")]
 
 
-def test_neither_colour_nor_wash_waits_for_a_frame(core: MagicMock) -> None:
+def test_neither_color_nor_wash_waits_for_a_frame(core: MagicMock) -> None:
     """The render holds the virtual's lock; the loop must not wait for it."""
     integration = listening(core, COLOR, WASH)
     with bird(core).lock:
@@ -300,7 +300,7 @@ def test_fixture_channels_may_be_a_list(core: MagicMock) -> None:
     assert wash_of(bird(core)) == [30, 20, 10]
 
 
-def test_a_frame_shows_the_live_colour_and_the_wash_wins(
+def test_a_frame_shows_the_live_color_and_the_wash_wins(
     core: MagicMock, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     virtual = object.__new__(Virtual)
@@ -392,8 +392,8 @@ def test_pausing_a_virtual_leaves_a_pad_that_was_pressed_by_hand(
     assert bird(core).color_override == pad_color
 
 
-def test_pausing_a_virtual_under_a_dmx_pad_and_a_live_colour(core: MagicMock) -> None:
-    """Whichever mapping comes first, neither puts its colour back."""
+def test_pausing_a_virtual_under_a_dmx_pad_and_a_live_color(core: MagicMock) -> None:
+    """Whichever mapping comes first, neither puts its color back."""
     for mappings in ((COLOR, BUTTON), (BUTTON, COLOR)):
         integration = listening(core, *mappings)
         send(integration, BLUE)  # the pad is red

@@ -341,7 +341,7 @@ class Effect(BaseRegistry):
     USES_MELBANK_RANGE = False
     # Whether the effect draws on the virtual's rows, so is made for a matrix
     USES_ROWS = False
-    # Whether new colours need no restart: it goes over to them itself
+    # Whether new colors need no restart: it goes over to them itself
     CHANGES_COLORS_ITSELF = False
     _config = None
     _stored_config: PluginConfig
@@ -397,13 +397,13 @@ class Effect(BaseRegistry):
 
     @property
     def stored_config(self) -> PluginConfig:
-        """config as it is stored: a colour or gradient may be the id of a
+        """config as it is stored: a color or gradient may be the id of a
         palette entry, where config has its value. Whoever stores or copies the
         effect takes this; whoever draws, compares or answers v1 takes config."""
         return self._stored_config
 
     def uses_palette_entry(self, palette_id: str) -> bool:
-        """Whether it draws the saved colour or gradient with this id."""
+        """Whether it draws the saved color or gradient with this id."""
         return palette_id in self._stored_config.as_dict().values()
 
     def __init__(self, ledfx, config):
@@ -718,7 +718,7 @@ class EffectRegistry(RegistryLoader[Effect]):
         self, type_id: str, settings: Mapping[str, object]
     ) -> PluginConfig:
         """validate_config for an API v1 client, which knows no palette ids: a
-        colour or gradient must be a value."""
+        color or gradient must be a value."""
         model = self.get_class(type_id).config_model()
         return model.model_validate(settings, context=PLAIN_COLORS_ONLY)
 

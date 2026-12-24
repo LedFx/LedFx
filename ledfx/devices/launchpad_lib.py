@@ -803,16 +803,16 @@ class LaunchpadMk2(LaunchpadPro):
             # There is only one layout implied for LEDs:
             #
             # Host => Launchpad MK2:
-            # Hex: F0h 00h 20h 29h 02h 18h 08h <colourspec> [<colourspec> […]] F7h
-            # Dec: 240 0   32  41  2   24  11  <colourspec> [<colourspec> […]] 247
+            # Hex: F0h 00h 20h 29h 02h 18h 08h <colorspec> [<colorspec> […]] F7h
+            # Dec: 240 0   32  41  2   24  11  <colorspec> [<colorspec> […]] 247
             #
-            # the <colourspec> is structured as follows:
+            # the <colorspec> is structured as follows:
             # - LED index (1 byte)  ---- WARNING, each row starts at 11, 21, 31 etc
             # - Lighting data (1 – 3 bytes)
-            # - 3: RGB colour, 3 bytes for Red, Green and Blue 6 bit (63: Max, 0: Min).
+            # - 3: RGB color, 3 bytes for Red, Green and Blue 6 bit (63: Max, 0: Min).
             # Final top row starts at 104 for control buttons and is only 8 wide
             #
-            # The message may contain up to 80 <colourspec> entries to light up the entire
+            # The message may contain up to 80 <colorspec> entries to light up the entire
             # Launchpad Mk2 surface.
 
             # stuff the send buffer with the command preamble
@@ -1531,20 +1531,20 @@ class LaunchpadLPX(LaunchpadPro):
             # Programmer mode, regardless of the layout selected:
             #
             # Host => Launchpad X:
-            # Hex: F0h 00h 20h 29h 02h 0Ch 03h <colourspec> [<colourspec> […]] F7h
-            # Dec: 240 0   32  41  2   12   3  <colourspec> [<colourspec> […]] 247
+            # Hex: F0h 00h 20h 29h 02h 0Ch 03h <colorspec> [<colorspec> […]] F7h
+            # Dec: 240 0   32  41  2   12   3  <colorspec> [<colorspec> […]] 247
             #
-            # the <colourspec> is structured as follows:
+            # the <colorspec> is structured as follows:
             # - Lighting type (1 byte)
             # - LED index (1 byte)  ---- WARNING, each row starts at 11, 21, 31 etc
             # - Lighting data (1 – 3 bytes)
             # Lighting types:
-            # - 0: Static colour from palette 1 byte specifying palette entry.
-            # - 1: Flashing colour, 2 bytes specifying Colour B and Colour A.
-            # - 2: Pulsing colour, 1 byte specifying palette entry.
-            # - 3: RGB colour, 3 bytes for Red, Green and Blue (127: Max, 0: Min).
+            # - 0: Static color from palette 1 byte specifying palette entry.
+            # - 1: Flashing color, 2 bytes specifying Color B and Color A.
+            # - 2: Pulsing color, 1 byte specifying palette entry.
+            # - 3: RGB color, 3 bytes for Red, Green and Blue (127: Max, 0: Min).
             #
-            # The message may contain up to 81 <colourspec> entries to light up the entire
+            # The message may contain up to 81 <colorspec> entries to light up the entire
             # Launchpad X surface.
             # Example:
 

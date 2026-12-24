@@ -833,7 +833,7 @@ async def test_a_duplicate_shares_nothing_with_the_original(v2_client: Client) -
     await v2_client.put(f"{BIRD}/effect", json={"type": "rainbow"})
     copy_id = str((await _duplicate(v2_client, BIRD, "Bird 2"))["id"])
     before = (await _all_shown(v2_client))[IDS.bird]
-    # A colour that is deleted is replaced inside these.
+    # A color that is deleted is replaced inside these.
     stored = {entry.id: entry for entry in core_of(v2_client).config.virtuals}
     original, copy = stored[IDS.bird], stored[copy_id]
     assert original.effect == copy.effect and original.effect is not copy.effect

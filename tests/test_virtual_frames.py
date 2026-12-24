@@ -106,7 +106,7 @@ def red_light(core: MagicMock) -> tuple[Virtual, RecordingDevice]:
     )
     effect = virtual.active_effect
     assert isinstance(effect, TemporalEffect)
-    effect.step()  # its colour is worked out in a step
+    effect.step()  # its color is worked out in a step
     return virtual, device
 
 

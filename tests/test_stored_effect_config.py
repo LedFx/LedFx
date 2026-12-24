@@ -2,7 +2,7 @@
 stored_config, as they are stored. What stores or copies a running effect uses
 the second, and so does API v2; what draws, compares or answers v1 the first.
 
-The two are equal until a setting can refer to a saved colour. These tests
+The two are equal until a setting can refer to a saved color. These tests
 make them differ, so that each reader shows which one it takes."""
 
 from collections.abc import Iterator

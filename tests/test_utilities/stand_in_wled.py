@@ -179,7 +179,7 @@ class StandInWled:
         self.restarts = 0
         self.written: list[Form] = []
         self.changes_by_itself: dict[str, object] = {}  # with the next write
-        # As WLED has them: name@sliders;colours;palette;flags
+        # As WLED has them: name@sliders;colors;palette;flags
         self.effects = list(EFFECTS)
         self.state = _new_state()
         self.with_a_choice: Literal[

@@ -1,4 +1,4 @@
-"""Pictures, their thumbnails, frames and colours.
+"""Pictures, their thumbnails, frames and colors.
 
 A picture is named by its src: a path in the user's asset folder
 ("icons/led.png"), a built-in picture ("builtin://skull.gif") or an http(s) URL.
@@ -250,7 +250,7 @@ async def frames(
 
 
 async def gradients(ledfx: "LedFxCore", src: str) -> PictureGradients:
-    """The gradients made of the picture's colours. They are kept, so they are
+    """The gradients made of the picture's colors. They are kept, so they are
     worked out once for each picture."""
     async with _time_limit(src):
         path = await _find(ledfx, src)
@@ -380,7 +380,7 @@ def _gradients(config_dir: str, src: str, path: str) -> PictureGradients:
 
 
 def _refuse_slow_picture(path: str) -> None:
-    """Raise TooManyScans if that is why the picture has no colours."""
+    """Raise TooManyScans if that is why the picture has no colors."""
     with Image.open(assets.read_picture(path)) as image:
         refuse_too_many_scans(image)
 

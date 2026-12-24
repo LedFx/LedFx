@@ -129,7 +129,7 @@ if not TYPE_CHECKING:
 ColorStr = Annotated[
     str, Field(min_length=1, max_length=256), AfterValidator(validate_color)
 ]
-# A colour, or the id of a saved or built-in one.
+# A color, or the id of a saved or built-in one.
 ColorSetting = Annotated[
     str,
     Field(min_length=1, max_length=256),

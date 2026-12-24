@@ -156,7 +156,7 @@ def ledfx(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
 
 
 async def _replay(ledfx: MagicMock, steps: list[Step]) -> list[object]:
-    """Each answer, then the colour each virtual is overridden with."""
+    """Each answer, then the color each virtual is overridden with."""
     app = build_app(ledfx, ENDPOINTS)
     records: list[object] = []
     for step in steps:

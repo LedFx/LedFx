@@ -145,7 +145,7 @@ class EffectsEndpoint(RestEndpoint):
                             f'Invalid value for "{key}": must be true, false, or "toggle"'
                         )
                 elif key == "background_color":
-                    # v1-compat: a colour may be an [r, g, b] list.
+                    # v1-compat: a color may be an [r, g, b] list.
                     update = replace(update, background_color=v1_color(value))
                 elif key == "background_brightness":
                     update = replace(update, background_brightness=_fraction(value))

@@ -76,7 +76,7 @@ STACK = _document(
     _node("spare", "noise"),
     output="top",
     dials=[
-        {"id": "colour", "node": "blue", "param": "color", "label": "Night"},
+        {"id": "color", "node": "blue", "param": "color", "label": "Night"},
         {"id": "width", "node": "wave", "param": "width", "part": "to"},
     ],
 )
@@ -131,9 +131,9 @@ def test_a_setting_can_follow_or_be_a_formula() -> None:
 
 
 def test_dials_are_read() -> None:
-    colour, width = read_description(STACK).dials
-    assert (colour.id, colour.node, colour.param, colour.part) == (
-        "colour",
+    color, width = read_description(STACK).dials
+    assert (color.id, color.node, color.param, color.part) == (
+        "color",
         "blue",
         "color",
         None,

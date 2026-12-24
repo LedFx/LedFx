@@ -790,14 +790,14 @@ class SceneManager:
         if not entry.type or getattr(virtual.active_effect, "type", None) != entry.type:
             return False
         # None for an entry that starts nothing. A setting that the entry leaves
-        # out counts as its default, and a saved colour or gradient is compared
+        # out counts as its default, and a saved color or gradient is compared
         # by its value.
         started = self.started_effect(scene_id, virtual.id, now.presets_of)
         return started is not None and started.drawn == now.settings_on(virtual)
 
     def using(self, uses_it: "UsesIt") -> dict[str, str]:
         """The names, by id, of the scenes with an effect that uses something,
-        such as a colour."""
+        such as a color."""
         return {
             scene_id: scene.name
             for scene_id, scene in self._scenes.items()

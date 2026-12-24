@@ -120,7 +120,7 @@ class ColorEndpoint(RestEndpoint):
         for key, val in data.items():
             entries: Colors | Gradients
             try:
-                # v1-compat: a colour may be an [r, g, b] list.
+                # v1-compat: a color may be an [r, g, b] list.
                 value = v1_color(val)
                 entries = palette.colors
             except ValueError:

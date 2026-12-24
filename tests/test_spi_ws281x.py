@@ -200,13 +200,13 @@ async def wire_for(
 
 
 def every_value() -> NDArray[np.float64]:
-    """256 LEDs, on which each colour takes every value."""
+    """256 LEDs, on which each color takes every value."""
     values = np.arange(256.0)
     return np.stack([values, values[::-1], np.roll(values, 100)], axis=1)
 
 
 @pytest.mark.parametrize("bus_clock_hz", BUS_CLOCKS_HZ)
-async def test_an_rgb_strip_reads_the_colours_by_its_data_sheet(
+async def test_an_rgb_strip_reads_the_colors_by_its_data_sheet(
     bus_clock_hz: float,
 ) -> None:
     frame = every_value()
@@ -217,7 +217,7 @@ async def test_an_rgb_strip_reads_the_colours_by_its_data_sheet(
 
 @pytest.mark.parametrize("sheet", [SK6812, SK6812_2025])
 @pytest.mark.parametrize("bus_clock_hz", BUS_CLOCKS_HZ)
-async def test_an_rgbw_strip_reads_the_colours_by_its_data_sheets(
+async def test_an_rgbw_strip_reads_the_colors_by_its_data_sheets(
     bus_clock_hz: float, sheet: DataSheet
 ) -> None:
     frame = every_value()
@@ -238,7 +238,7 @@ async def test_an_rgbw_strip_reads_the_colours_by_its_data_sheets(
         ({"color_order": "RGB", "white_mode": "Accurate"}, [150, 50, 0, 50]),
     ],
 )
-async def test_the_colour_order_and_white_mode(
+async def test_the_color_order_and_white_mode(
     changes: dict[str, object], read: list[int]
 ) -> None:
     sent, asked_hz = await wire_for(np.array([[200.0, 100.0, 50.0]]), **changes)
@@ -246,7 +246,7 @@ async def test_the_colour_order_and_white_mode(
     assert read_by_a_strip(sent, real_clock_hz(PI_5_HZ, asked_hz), sheet) == read
 
 
-async def test_colours_are_rounded_and_stay_within_a_byte() -> None:
+async def test_colors_are_rounded_and_stay_within_a_byte() -> None:
     sent, asked_hz = await wire_for(np.array([[254.6, -3.0, 300.0]]), color_order="RGB")
     clock_hz = real_clock_hz(PI_5_HZ, asked_hz)
     assert read_by_a_strip(sent, clock_hz, WS2812B) == [255, 0, 255]

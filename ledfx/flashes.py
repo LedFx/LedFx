@@ -1,4 +1,4 @@
-"""Flashes that a client can hold: a colour over what the lights show.
+"""Flashes that a client can hold: a color over what the lights show.
 
 They live in memory only. Each ends by itself, unless its client renews it, so
 none stays on when that client is gone. A light draws its flashes one over

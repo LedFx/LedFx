@@ -68,7 +68,7 @@ def _levels(
 # ---- a frame ---------------------------------------------------------------
 
 
-def test_a_frame_has_a_colour_for_every_pixel() -> None:
+def test_a_frame_has_a_color_for_every_pixel() -> None:
     program = _program(_node("a", params={"color": "#ff8000"}), grid=Grid(3, 4))
     frame = program.draw(Memory(), 0.01, SILENCE)
     assert frame.shape == (3, 4, 3)
@@ -428,7 +428,7 @@ def test_it_says_what_it_hears() -> None:
     assert not _light(1).hears_spectrum
 
 
-def test_colour_steps_hear_the_beat() -> None:
+def test_color_steps_hear_the_beat() -> None:
     program = _program(_node("a", "steps", params={"gradient": BLACK_TO_WHITE}))
     assert program.sources == {"bar"}
     memory = Memory()
@@ -494,7 +494,7 @@ def test_a_failed_frame_uses_up_no_time_and_no_hit(
     assert good.draw(memory, 0.1, kick)[0, 0, 0] == 1
 
 
-def test_a_program_keeps_its_colours() -> None:
+def test_a_program_keeps_its_colors() -> None:
     palette = {"col_abcdefghjk": "#ff0000"}
     document: Json = {
         "version": 1,

@@ -40,10 +40,10 @@ async def live(v2_client: Client, v2_ledfx: MagicMock) -> AsyncIterator[LiveClie
     v2_ledfx.events.fire_event(LedFxShutdownEvent())
 
 
-def render(ledfx: MagicMock, colour: int, rows: int = 1, count: int = 50) -> None:
+def render(ledfx: MagicMock, color: int, rows: int = 1, count: int = 50) -> None:
     """What dj bird's render thread does with a frame it made."""
     ledfx.preview_sampler.submit(
-        PreviewKind.VIRTUAL, IDS.bird, np.full((count, 3), colour, float), rows
+        PreviewKind.VIRTUAL, IDS.bird, np.full((count, 3), color, float), rows
     )
 
 
@@ -181,8 +181,8 @@ async def test_the_settings_cap_is_in_the_answer_and_holds_at_once(
     await live.ask("subscribe_virtual_preview", 1, virtual_id=IDS.bird, fps=60)
 
     v2_ledfx.config.preview_max_fps = 1
-    for colour in (1, 2):
-        render(v2_ledfx, colour)
+    for color in (1, 2):
+        render(v2_ledfx, color)
         await asyncio.sleep(0.1)
     _, rgb = await receive_frame(live)
     assert rgb[0] == 1
@@ -241,10 +241,10 @@ async def test_an_ended_preview_costs_nothing_more(
     await until(lambda: not v2_ledfx.preview_sampler.wants_virtual(IDS.bird))
 
 
-def shown(ledfx: MagicMock, colour: int) -> Virtual:
-    """dj bird, which showed this colour with the last frame it sent."""
+def shown(ledfx: MagicMock, color: int) -> Virtual:
+    """dj bird, which showed this color with the last frame it sent."""
     virtual: Virtual = ledfx.virtuals.get_or_raise(VirtualId(IDS.bird))
-    virtual._fire_update_event(np.full((virtual.pixel_count, 3), colour, float))
+    virtual._fire_update_event(np.full((virtual.pixel_count, 3), color, float))
     return virtual
 
 

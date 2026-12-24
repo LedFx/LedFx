@@ -397,13 +397,13 @@ PLAIN_COLORS_ONLY = {"plain_colors_only": True}
 
 @dataclass(frozen=True)
 class PaletteSetting:
-    """The validator of a setting that holds a colour or a gradient: a plain
+    """The validator of a setting that holds a color or a gradient: a plain
     value, or the id of a palette entry (ledfx.palette).
 
     As with FromSource, only an API write must name an entry that exists. A
     stored id whose entry is gone loads, and the setting's default is drawn.
 
-    A gradient with no colours counts as not set, wherever it comes from: the
+    A gradient with no colors counts as not set, wherever it comes from: the
     setting has its default then."""
 
     id_kind: IdKind
@@ -445,7 +445,7 @@ _PALETTE_SETTINGS: WeakKeyDictionary[type[BaseModel], dict[str, PaletteSetting]]
 
 
 def palette_settings(model: type[BaseModel]) -> dict[str, PaletteSetting]:
-    """The fields of model that hold a colour or a gradient, by name."""
+    """The fields of model that hold a color or a gradient, by name."""
     settings = _PALETTE_SETTINGS.get(model)
     if settings is None:
         settings = _PALETTE_SETTINGS[model] = {
@@ -488,7 +488,7 @@ register_enum_source("fps", EnumSource(options=lambda: list(_utils.AVAILABLE_FPS
 
 CoercedInt = Annotated[int, coerce(int)]
 CoercedFloat = Annotated[float, coerce(float)]
-# A saved colour or gradient: never a reference to another one.
+# A saved color or gradient: never a reference to another one.
 ColorValue = Annotated[str, coerce(coerce_color)]
 GradientValue = Annotated[str, coerce(validate_gradient)]
 # A setting that takes one, or the id of a saved or built-in one.

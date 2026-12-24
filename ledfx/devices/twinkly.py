@@ -1,4 +1,4 @@
-"""Twinkly lights: strings, curtains, matrices and the others that take a colour
+"""Twinkly lights: strings, curtains, matrices and the others that take a color
 for each LED over the network. (Squares have a type of their own,
 twinkly_squares.)"""
 
@@ -68,7 +68,7 @@ WHITE_FIRST_ON_THE_WIRE = (3, 0, 1, 2)
 NOT_LED_BY_LED = re.compile(r"TWPRO|TWPLUS|TWP1000ETH|TWDJ")
 # The edition of 2018 with red, warm white and blue LEDs.
 RED_WHITE_BLUE = re.compile(r"TW\d+[GW]EUP")
-# How many colour bytes a frame of each version can carry: those of the 255 LEDs
+# How many color bytes a frame of each version can carry: those of the 255 LEDs
 # that a byte can count, one datagram, and 256 fragments of 900 bytes.
 MOST_COLOR_BYTES = {1: 255 * 3, 2: 65507 - 10, 3: 256 * 900}
 # The modes a light may be in that LedFx has left without putting it back, besides

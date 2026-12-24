@@ -7722,7 +7722,7 @@
     "kind": "effect",
     "type": "pixels",
     "name": "Pixels",
-    "summary": "Lights a few pixels after the other, to test the wiring, whatever the music does.",
+    "summary": "Lights a few LEDs after the other, to test the wiring, whatever the music does.",
     "search_words": [
       "diagnostic",
       "count",
@@ -11979,7 +11979,7 @@
     "kind": "effect",
     "type": "twinklefox",
     "name": "Twinklefox",
-    "summary": "Pixels that twinkle in random colors, more and faster with the bass.",
+    "summary": "LEDs that twinkle in random colors, more and faster with the bass.",
     "search_words": [
       "stars",
       "christmas",
@@ -15608,7 +15608,7 @@
         },
         "update_fps": {
           "title": "Changes per second",
-          "description": "At most.",
+          "description": "How often LedFx takes over what the desk sends, at most.",
           "type": "integer",
           "default": 60,
           "minimum": 1,

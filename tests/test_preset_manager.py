@@ -115,7 +115,7 @@ def test_matching_finds_the_first_preset_with_these_settings(
     assert presets.matching("single_color", {"color": "#654321"}) is None
 
 
-def test_a_preset_of_a_single_colour_shows_the_colour_it_is_named_after() -> None:
+def test_a_preset_of_a_single_color_shows_the_color_it_is_named_after() -> None:
     """Orange was yellow, so nobody could tell which of the two a light had."""
     shown = {
         preset_id: preset["config"]["color"]

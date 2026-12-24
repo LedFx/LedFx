@@ -1668,7 +1668,7 @@ async def test_recovery_resets_settings_naming_a_deleted_virtual(
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
     ("effect_type", "effect_config"),
-    [("singleColour", {}), ("rainbow", {"brightness": "high"})],
+    [("singleColor", {}), ("rainbow", {"brightness": "high"})],
 )
 async def test_a_refused_effect_leaves_no_journal_behind(
     core_with_real_virtuals: MagicMock,

@@ -1,16 +1,16 @@
-"""The step to the palette: saved colours and gradients get ids.
+"""The step to the palette: saved colors and gradients get ids.
 
 Until now each was a name with a value, and an effect kept only the value: a
 change of a saved gradient changed no light. From this version a saved one is
-an entry with an id, a name and a value, and a colour or gradient setting may
+an entry with an id, a name and a value, and a color or gradient setting may
 hold that id instead of a value (ledfx.palette).
 
 The step:
-1. Gives every saved colour and gradient an id. Names stay as they are, also
+1. Gives every saved color and gradient an id. Names stay as they are, also
    two that differ only in capitals.
 2. Makes each gradient setting that equals a gradient of the user's own refer
    to it. Of two equal ones the first in the file is taken, and the report says
-   so. A colour stays a value: an equal one is too often chance.
+   so. A color stays a value: an equal one is too often chance.
 3. Makes each gradient setting that has the name of a built-in gradient refer
    to that. (LedFx never stored the name of a user's own.)
 4. Removes "gradient_name", which an effect kept beside its gradient.

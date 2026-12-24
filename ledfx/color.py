@@ -404,23 +404,23 @@ class GradientWithoutColors(ValueError):
 
 
 def has_no_colors(gradient: str) -> bool:
-    """Whether it is a gradient without colour stops, so nothing to draw."""
+    """Whether it is a gradient without color stops, so nothing to draw."""
     try:
         return not Gradient.from_string(gradient).colors
     except ValueError:
-        return False  # a single colour, or no gradient at all
+        return False  # a single color, or no gradient at all
 
 
 def validate_gradient(gradient: str) -> str:
     """
-    Validates a gradient that is to be drawn. A single colour works too.
+    Validates a gradient that is to be drawn. A single color works too.
 
     Returns:
         str: gradient, unchanged.
 
     Raises:
-        GradientWithoutColors: If gradient has no colour stops.
-        ValueError: If gradient is not a colour or a gradient.
+        GradientWithoutColors: If gradient has no color stops.
+        ValueError: If gradient is not a color or a gradient.
     """
     parse_gradient(gradient)
     if has_no_colors(gradient):
@@ -436,7 +436,7 @@ def resolve_gradient(
     """The text to store for a gradient a user asked for, and the gradient.
 
     Args:
-        value: the name of a gradient, or its CSS. A single colour works too.
+        value: the name of a gradient, or its CSS. A single color works too.
         gradients: the CSS of each saved and built-in gradient, by name.
 
     Raises:
@@ -448,7 +448,7 @@ def resolve_gradient(
 
 
 class ColorGroup(TypedDict):
-    """Colour settings that get the same colour of a gradient."""
+    """Color settings that get the same color of a gradient."""
 
     # The position on the gradient (0.0-1.0), or None to leave them alone.
     value: float | None
@@ -509,7 +509,7 @@ def build_gradient_config(
     gradients: Mapping[str, str],
     skip_keys: Collection[str] = (),
 ) -> dict[str, str]:
-    """The settings that give an effect a gradient, and the colours sampled
+    """The settings that give an effect a gradient, and the colors sampled
     from it.
 
     Args:
@@ -596,7 +596,7 @@ LEDFX_GRADIENTS = {
     "Winamp": "linear-gradient(90deg, rgb(0, 255, 0) 0%, rgb(255, 200, 0) 25%, rgb(255, 120, 0) 50%, rgb(255, 40, 0) 75%, rgb(255, 0, 0) 100%)",
 }
 
-# The ids of the built-in colours and gradients (ledfx.ids). Stored settings
+# The ids of the built-in colors and gradients (ledfx.ids). Stored settings
 # refer to them, so an id never changes, and never goes to another one.
 LEDFX_COLOR_IDS = {
     "red": "col_0000000001",

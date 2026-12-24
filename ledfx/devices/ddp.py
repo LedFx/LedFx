@@ -84,7 +84,7 @@ def check_ddp_config(config: DDPDevice.Config) -> None:
         raise BadValue(
             Message(
                 "ddp_too_many_pixels",
-                "DDP takes {most} pixels at most.",
+                "DDP takes {most} LEDs at most.",
                 most=(2**32 - 1) // 3,
             ),
             v1_text="DDP channel count exceeds offset range",

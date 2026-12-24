@@ -114,7 +114,7 @@ def test_a_strip_has_one_direction() -> None:
 # ---- generators ------------------------------------------------------------
 
 
-def test_a_colour() -> None:
+def test_a_color() -> None:
     image = _draw(SolidDrawer(), "solid", _moment(STRIP), color="#ff8000")
     np.testing.assert_allclose(_color(image, STRIP)[0, 50], [1, 128 / 255, 0])
     assert image.covers is None
@@ -135,20 +135,20 @@ def test_a_gradient_is_drawn_as_css_does() -> None:
     np.testing.assert_allclose(_color(image, STRIP)[0, :, 1], STRIP.x[0], atol=1e-3)
 
 
-def test_a_gradient_that_starts_late_begins_with_its_first_colour() -> None:
+def test_a_gradient_that_starts_late_begins_with_its_first_color() -> None:
     table = color_table("linear-gradient(90deg, #ff0000 50%, #0000ff 100%)")
     np.testing.assert_allclose(table[0], [1, 0, 0])
     np.testing.assert_allclose(table[768], [0.5, 0, 0.5], atol=1e-2)
 
 
-def test_a_table_of_colours_is_shared_so_it_can_not_be_changed() -> None:
+def test_a_table_of_colors_is_shared_so_it_can_not_be_changed() -> None:
     table = color_table(BLACK_TO_WHITE)
     assert color_table(BLACK_TO_WHITE) is table
     with pytest.raises(ValueError, match="read-only"):
         table[0] = 1
 
 
-def test_a_place_outside_a_table_has_the_nearest_colour() -> None:
+def test_a_place_outside_a_table_has_the_nearest_color() -> None:
     colors = look_up(color_table(BLACK_TO_WHITE), np.array([-0.1, 1, 9], np.float32))
     np.testing.assert_array_equal(colors[:, 0], [0, 1, 1])
 
@@ -409,7 +409,7 @@ def test_a_shape_of_no_size_is_dark(shape: str) -> None:
 # ---- the layer -------------------------------------------------------------
 
 _BELOW = Image(np.array([[[0.2, 0.4, 0.8]]], np.float32))
-# Half covered, so its colour is (1, 0.5, 0) at full strength.
+# Half covered, so its color is (1, 0.5, 0) at full strength.
 _ABOVE = Image(np.array([[[0.5, 0.25, 0]]], np.float32), np.float32(0.5))
 
 

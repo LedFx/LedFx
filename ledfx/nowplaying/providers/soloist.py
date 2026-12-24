@@ -16,7 +16,7 @@ if TYPE_CHECKING:
     from ledfx.nowplaying.service import NowPlayingService
 
 SOURCE_ID = "spotify"
-# Its own covers are for looking at only, not for colours.
+# Its own covers are for looking at only, not for colors.
 add_source(Source(SOURCE_ID, rank=5))
 _TRACK_URI = "spotify:track:"
 # It buffers for up to half a second at each skip and seek: no pause.

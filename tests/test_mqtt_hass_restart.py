@@ -157,7 +157,7 @@ def light_states(client: MagicMock) -> list[dict[str, object]]:
     ]
 
 
-async def test_a_light_comes_back_with_its_colour() -> None:
+async def test_a_light_comes_back_with_its_color() -> None:
     core, integration, client = connected("homeassistant")
     core.virtuals.set_effect(FIRST, "single_color", cfg({"color": "#0000ff"}))
     core.virtuals.set_active(FIRST, False)
@@ -168,7 +168,7 @@ async def test_a_light_comes_back_with_its_colour() -> None:
     assert light_states(client) == [{"state": "OFF", "color": [0, 0, 255]}]
 
 
-async def test_a_light_has_a_colour_only_while_single_color_runs() -> None:
+async def test_a_light_has_a_color_only_while_single_color_runs() -> None:
     core, _integration, client = connected("homeassistant")
     client.reset_mock()
     core.virtuals.set_effect(FIRST, "single_color", cfg({"color": "#0000ff"}))
@@ -182,7 +182,7 @@ async def test_a_light_has_a_colour_only_while_single_color_runs() -> None:
     assert in_rainbow == {"state": "ON"}
 
 
-async def test_a_cleared_effect_takes_the_colour_along() -> None:
+async def test_a_cleared_effect_takes_the_color_along() -> None:
     core, _integration, client = connected("homeassistant")
     core.virtuals.set_effect(FIRST, "single_color", cfg({"color": "#0000ff"}))
     await asyncio.sleep(0)
@@ -195,9 +195,9 @@ async def test_a_cleared_effect_takes_the_colour_along() -> None:
     assert "color" not in states[-1]
 
 
-async def test_home_assistant_can_read_a_state_without_a_colour() -> None:
+async def test_home_assistant_can_read_a_state_without_a_color() -> None:
     """It logs an error for each template that names what isn't there. "None"
-    for all three parts says that the light has no colour."""
+    for all three parts says that the light has no color."""
     _core, _integration, client = connected("homeassistant")
     [announcement] = [
         json.loads(call.args[1])

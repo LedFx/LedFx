@@ -77,7 +77,7 @@ def test_the_first_frame_counts_from_the_activation(
 def test_the_gradient_rolls_as_far_at_any_frame_rate(
     wait: Callable[[float], None], frame_rate: float
 ) -> None:
-    """One colour in each usual frame, at gradient_roll 1 on 256 pixels."""
+    """One color in each usual frame, at gradient_roll 1 on 256 pixels."""
     effect = running(MagnitudeAudioEffect, gradient_roll=1)
     start = gradient_of(effect)
     for _ in range(round(frame_rate)):

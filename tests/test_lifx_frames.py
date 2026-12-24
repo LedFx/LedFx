@@ -105,7 +105,7 @@ async def streaming_to(port: int) -> AsyncGenerator[LifxDevice, None]:
 
 
 def shown(light: EmulatedLifxDevice) -> list[LightHsbk]:
-    """The colours of the light's LEDs, in its own order."""
+    """The colors of the light's LEDs, in its own order."""
     if light.state.tile_devices:
         tiles = [tile["colors"] for tile in light.state.tile_devices]
         return copy.deepcopy([color for colors in tiles for color in colors])
@@ -121,7 +121,7 @@ async def next_look(light: EmulatedLifxDevice, before: list[LightHsbk]) -> None:
 
 
 def protocol_colors(rgb: NDArray[np.uint8]) -> list[tuple[int, int, int, int]]:
-    """The colours as LedFx gave them to the Animator before it had a sender of
+    """The colors as LedFx gave them to the Animator before it had a sender of
     its own."""
     levels = rgb.astype(np.float32) / 255.0
     r, g, b = levels[:, 0], levels[:, 1], levels[:, 2]
@@ -142,7 +142,7 @@ def protocol_colors(rgb: NDArray[np.uint8]) -> list[tuple[int, int, int, int]]:
 
 async def show_with_the_animator(port: int, frame: NDArray[np.uint8]) -> frozenset[int]:
     """Send frame as LedFx did through lifx-async. Gives the places of the light
-    that have no LED: lifx-async keeps them dark, LedFx sends them a colour."""
+    that have no LED: lifx-async keeps them dark, LedFx sends them a color."""
     light_class = {120: MultiZoneLight, 50: MirrorLight}.get(len(frame), MatrixLight)
     async with light_class(serial=SERIAL, ip="127.0.0.1", port=port) as light:
         animator = await light.animator.prepare()

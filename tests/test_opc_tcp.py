@@ -56,7 +56,7 @@ def read_exactly(connection: socket.socket, count: int) -> bytes:
 
 class OpcServer:
     """Takes connections one after the other, and keeps each message: its channel
-    and its bytes of colour. It reads nothing while reads is clear."""
+    and its bytes of color. It reads nothing while reads is clear."""
 
     def __init__(self, port: int, *, reads: bool = True) -> None:
         self.messages: list[tuple[int, bytes]] = []
@@ -79,8 +79,8 @@ class OpcServer:
                     header = read_exactly(self._connection, 4)
                     channel, command, length = struct.unpack(">BBH", header)
                     assert command == 0
-                    colours = read_exactly(self._connection, length)
-                    self.messages.append((channel, colours))
+                    colors = read_exactly(self._connection, length)
+                    self.messages.append((channel, colors))
             except OSError:
                 continue
 
@@ -199,7 +199,7 @@ async def test_the_black_frame_arrives_before_the_connection_closes() -> None:
 
 
 @pytest.mark.parametrize("value", [float("nan"), float("inf")])
-async def test_a_colour_that_is_no_number_is_not_sent(value: float) -> None:
+async def test_a_color_that_is_no_number_is_not_sent(value: float) -> None:
     port = port_of_its_own()
     with opc_server(port) as server:
         async with opc_device(port) as device:

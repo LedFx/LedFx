@@ -3,7 +3,7 @@ through Linux's spidev driver. Works on a Raspberry Pi 5, whose pins the
 rpi_ws281x library can't drive.
 
 A strip has no clock wire: how long the data wire stays high says whether a
-bit is 0 or 1. Each bit of colour is sent as four SPI bits, high ones first,
+bit is 0 or 1. Each bit of color is sent as four SPI bits, high ones first,
 and the SPI clock sets how long each lasts (StripTiming). The strip shows a
 frame once the wire has been low for a while, so each frame ends in zeros.
 """
@@ -79,8 +79,8 @@ SK6812_RGBW = StripTiming(clock_hz=3_050_000, zero=0b1000, one=0b1100)
 # How long the wire is low after a frame. The data sheets ask for 50 or 280
 # us (WS2812B), and 80 or 200 us (SK6812).
 RESET_S = 300e-6
-# SPI bytes for one colour of one LED: 8 bits, at 4 SPI bits each.
-SPI_BYTES_PER_COLOUR = 4
+# SPI bytes for one color of one LED: 8 bits, at 4 SPI bits each.
+SPI_BYTES_PER_COLOR = 4
 # The bus's first chip select, as in /dev/spidev0.0: a strip has no wire for
 # it.
 SPI_DEVICE = 0
@@ -137,7 +137,7 @@ def largest_write() -> int:
 
 
 def spi_patterns(timing: StripTiming) -> NDArray[np.uint8]:
-    """The SPI bytes that send each of the 256 values of a colour, highest
+    """The SPI bytes that send each of the 256 values of a color, highest
     bit first: one row a value, two of its bits in each byte."""
     values = np.arange(256, dtype=np.uint8)[:, np.newaxis]
     sent = np.where(np.unpackbits(values, axis=1) == 1, timing.one, timing.zero)
@@ -159,8 +159,8 @@ class SpiStripOutput:
 
     def send(self, frame: NDArray[np.generic]) -> None:
         values = np.clip(np.rint(frame), 0, 255).astype(np.uint8)
-        colours = self.output_mode.apply(values)
-        sent = np.concatenate([self.patterns[colours].ravel(), self.reset])
+        colors = self.output_mode.apply(values)
+        sent = np.concatenate([self.patterns[colors].ravel(), self.reset])
         try:
             self.spi.writebytes2(sent)
         except (OSError, SystemError) as error:
@@ -302,7 +302,7 @@ class SPI_WS281X(Device[SpiStripOutput]):
                 f"{address} could not be opened: {error}",
                 told=Message("spi_bus_not_opened", "The SPI bus could not be opened."),
             ) from error
-        bytes_per_led = output_mode.channels_per_pixel * SPI_BYTES_PER_COLOUR
+        bytes_per_led = output_mode.channels_per_pixel * SPI_BYTES_PER_COLOR
         if config.pixel_count * bytes_per_led > limit:
             advice = ""
             if limit < RAISED_LARGEST_WRITE:

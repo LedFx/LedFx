@@ -64,7 +64,7 @@ class EffectDraftShape(BaseModel):
     def _no_more_rows_than_pixels(cls, rows: int, info: ValidationInfo) -> int:
         if rows > info.data.get("pixel_count", MAX_PIXEL):
             raise BadValue(
-                Message("more_rows_than_pixels", "There can't be more rows than pixels")
+                Message("more_rows_than_pixels", "There can't be more rows than LEDs")
             )
         return rows
 

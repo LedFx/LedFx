@@ -51,10 +51,10 @@ def running(virtual: Virtual) -> str | None:
 
 
 def lit_by(virtual: Virtual) -> list[float]:
-    """Flush a frame in which each pixel has its index + 1 as its colour, and
+    """Flush a frame in which each pixel has its index + 1 as its color, and
     return what the strip's first 10 pixels show."""
-    colours = np.arange(1.0, virtual.pixel_count + 1)
-    virtual.flush(np.repeat(colours[:, np.newaxis], 3, axis=1))
+    colors = np.arange(1.0, virtual.pixel_count + 1)
+    virtual.flush(np.repeat(colors[:, np.newaxis], 3, axis=1))
     return list(virtual._ledfx.devices.get("strip").assemble_frame()[:10, 0])
 
 

@@ -365,8 +365,8 @@ def test_the_end_of_a_temporary_effect_stores_no_pause(ledfx: MagicMock) -> None
     assert left.entry is not None and left.entry.active is True
 
 
-def test_a_new_colour_for_a_paused_virtual_takes_no_pixels(ledfx: MagicMock) -> None:
-    """Bug fix: a colour restarts the effect, which ran left for a moment and
+def test_a_new_color_for_a_paused_virtual_takes_no_pixels(ledfx: MagicMock) -> None:
+    """Bug fix: a color restarts the effect, which ran left for a moment and
     paused "kitchen-1" for good."""
     ledfx.virtuals.set_effect(LEFT, "single_color", cfg({}))
     start(ledfx, "kitchen-1")

@@ -63,9 +63,9 @@ async def test_a_listener_survives_its_effect_being_renamed(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     core, qlc = await qlc_core([["effect_set", BY_TYPE, True, BLACKOUT]])
-    monkeypatch.setattr(RainbowEffect, "NAME", "Colours")
+    monkeypatch.setattr(RainbowEffect, "NAME", "Colors")
     assert await sent_when_set(core, qlc, "rainbow") == ["1|255"]
-    renamed = {"effect_name": "Colours"}
+    renamed = {"effect_name": "Colors"}
     assert await shown_in_v1(core) == [["effect_set", renamed, True, BLACKOUT]]
 
 

@@ -995,7 +995,7 @@ _NOT_A_FRACTION = Sentence(
 @dataclass(frozen=True)
 class GlobalEffectUpdate:
     """Settings VirtualManager.apply_global_config writes into running effects
-    (None: leave as is). The fractions are 0..1 and background_color a colour
+    (None: leave as is). The fractions are 0..1 and background_color a color
     string or the id of a palette entry (Invalid at body.<field> otherwise); a
     gradient is resolved when it is applied."""
 
@@ -1021,7 +1021,7 @@ class GlobalEffectUpdate:
 
 @dataclass(frozen=True)
 class OneshotParams:
-    """A flash: a colour, an envelope in milliseconds and a brightness
+    """A flash: a color, an envelope in milliseconds and a brightness
     (0..1; Invalid otherwise)."""
 
     color: str = "white"
@@ -1050,7 +1050,7 @@ class Highlight:
 @dataclass(frozen=True)
 class PatternPart:
     """A device's pixel range (inclusive) that a test pattern shows in one
-    colour."""
+    color."""
 
     start: int
     end: int
@@ -1217,7 +1217,7 @@ class EffectDefinition(LedFxModel):
 
 
 # A pad is drawn as it is, so one that does not parse, or a gradient with no
-# colour stops, is refused here rather than when it is drawn.
+# color stops, is refused here rather than when it is drawn.
 PadColor = Annotated[str, AfterValidator(validate_gradient)]
 
 

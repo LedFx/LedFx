@@ -1,4 +1,4 @@
-"""Colour steps: one colour on the whole light, and the next in time with the beat."""
+"""Color steps: one color on the whole light, and the next in time with the beat."""
 
 from collections.abc import Iterable
 from fractions import Fraction
@@ -24,7 +24,7 @@ def _levels(
     **settings: object,
 ) -> list[float]:
     """How bright each frame is. music has the beat it is at in each, None where
-    nothing is heard. The colours go from black to white, so that each has its own
+    nothing is heard. The colors go from black to white, so that each has its own
     brightness."""
     params = StepsParams.model_validate({"gradient": BLACK_TO_WHITE, **settings})
     drawer = drawer or StepsDrawer()
@@ -35,7 +35,7 @@ def _levels(
         color = np.broadcast_to(
             drawer.draw(params, moment, {}).color, (grid.rows, grid.columns, 3)
         )
-        assert np.ptp(color) == 0, "the whole light has one colour"
+        assert np.ptp(color) == 0, "the whole light has one color"
         levels.append(float(color[0, 0, 0]))
     return levels
 
@@ -46,13 +46,13 @@ def _steady(bpm: float, fps: float, seconds: float) -> list[float]:
 
 
 def _changes(levels: list[float]) -> list[int]:
-    """The frames that have another colour than the one before."""
+    """The frames that have another color than the one before."""
     return [i for i, (one, two) in enumerate(pairwise(levels), 1) if one != two]
 
 
 @pytest.mark.parametrize("grid", [BULB, Grid(1, 300), Grid(16, 16)])
 @pytest.mark.parametrize("fps", [10, 30, 60, 144])
-def test_each_beat_brings_the_next_colour(grid: Grid, fps: int) -> None:
+def test_each_beat_brings_the_next_color(grid: Grid, fps: int) -> None:
     levels = _levels(_steady(120, fps, 2.2), fps, grid, count=4)
     assert list(dict.fromkeys(levels)) == pytest.approx(
         [0.125, 0.375, 0.625, 0.875], abs=2e-3
@@ -60,13 +60,13 @@ def test_each_beat_brings_the_next_colour(grid: Grid, fps: int) -> None:
     assert np.array(_changes(levels)) / fps == pytest.approx(
         [0.5, 1, 1.5, 2], abs=1 / fps
     )
-    # After the last colour comes the first.
+    # After the last color comes the first.
     assert levels[-1] == levels[0]
 
 
 @pytest.mark.parametrize("bpm", [60, 120, 170, 175, 190, 240])
 @pytest.mark.parametrize("beats", ["1/8", "1/4", "1/2", "1", "2", "4", "16"])
-def test_a_colour_stays_for_its_beats(beats: str, bpm: float) -> None:
+def test_a_color_stays_for_its_beats(beats: str, bpm: float) -> None:
     stays = Fraction(beats)
     music = _steady(bpm, 60, 20)
     changes = _changes(_levels(music, 60, beats=beats))
@@ -76,7 +76,7 @@ def test_a_colour_stays_for_its_beats(beats: str, bpm: float) -> None:
 
 
 def test_where_several_steps_fall_into_a_frame_the_newest_shows() -> None:
-    # 64 colours a second.
+    # 64 colors a second.
     for fps in (20, 60, 144):
         music = _steady(240, fps, 5)
         levels = _levels(music, fps, beats="1/16", count=24)
@@ -85,7 +85,7 @@ def test_where_several_steps_fall_into_a_frame_the_newest_shows() -> None:
 
 
 @pytest.mark.parametrize("fps", [60, 62, 120])
-def test_every_frame_has_a_new_colour_though_sound_comes_less_often(fps: int) -> None:
+def test_every_frame_has_a_new_color_though_sound_comes_less_often(fps: int) -> None:
     """The sound comes in blocks, about 60 a second, and never quite evenly."""
     rng = np.random.default_rng(1)
     blocks = np.arange(0, 6, 1 / 60) + rng.uniform(0, 0.01, 360)
@@ -100,7 +100,7 @@ def test_every_frame_has_a_new_colour_though_sound_comes_less_often(fps: int) ->
 
 
 def test_a_fade_takes_its_time_at_every_frame_rate() -> None:
-    # The second colour comes at 0.5 s.
+    # The second color comes at 0.5 s.
     for fps in (20, 60, 120):
         levels = _levels(_steady(120, fps, 0.9), fps, count=2, fade_ms=200)
         assert levels[round(0.45 * fps)] == pytest.approx(0.25, abs=2e-3)
@@ -115,7 +115,7 @@ def test_a_beat_that_is_taken_back_changes_nothing() -> None:
     assert _changes(levels) == [1]
 
 
-def test_without_any_sound_a_colour_stays() -> None:
+def test_without_any_sound_a_color_stays() -> None:
     levels = _levels([None] * 60, 30)
     assert levels[0] > 0
     assert not _changes(levels)
@@ -132,7 +132,7 @@ def test_other_settings_show_at_once() -> None:
     assert (before, fewer, white) == pytest.approx((0.25, 0.125, 1), abs=2e-3)
 
 
-def test_another_number_of_beats_goes_on_from_the_same_colour() -> None:
+def test_another_number_of_beats_goes_on_from_the_same_color() -> None:
     drawer = StepsDrawer()
     before = _levels([4.5, 5.5, 6.5], 60, drawer=drawer)
     after = _levels([6.6, 6.7], 60, drawer=drawer, beats="4")

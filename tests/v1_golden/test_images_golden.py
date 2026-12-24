@@ -99,7 +99,7 @@ def as_format(picture_format: str) -> bytes:
 
 
 def animation(frames: int, durations: list[int] | None) -> bytes:
-    """A GIF. Each frame has another colour than the one before, or Pillow would
+    """A GIF. Each frame has another color than the one before, or Pillow would
     make them one."""
     images = [
         Image.new("RGB", (2, 1), ("red", "lime", "blue")[i % 3]) for i in range(frames)
@@ -485,9 +485,9 @@ async def test_v1_lists_only_the_users_pictures(v1: V1) -> None:
 
 
 async def test_v1_lists_a_changed_picture(v1: V1) -> None:
-    """LedFx keeps the colours of each picture with the file's time. A picture
+    """LedFx keeps the colors of each picture with the file's time. A picture
     that is put in place of another one may be older, and may even have the same
-    time: then the list still shows the colours of the one before."""
+    time: then the list still shows the colors of the one before."""
     show: Step = ("GET", ASSETS, None)
     flag_png = v1.assets / "flag.png"
 
@@ -564,8 +564,8 @@ async def test_v1_when_a_download_cannot_be_stored(
 
 
 async def test_v1_shows_the_first_frame_when_it_may_not_move(v1: V1) -> None:
-    (v1.assets / "colours.gif").write_bytes(animation(3, None))
-    _, path, _ = thumbnail(path="colours.gif", size="16", animated="false")
+    (v1.assets / "colors.gif").write_bytes(animation(3, None))
+    _, path, _ = thumbnail(path="colors.gif", size="16", animated="false")
     async with TestClient(TestServer(v1.app())) as client:
         answer = await (await client.get(path)).read()
     with Image.open(io.BytesIO(answer)) as image:

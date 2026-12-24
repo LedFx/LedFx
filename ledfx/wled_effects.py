@@ -4,7 +4,7 @@ and choosing another. For WLEDs that LedFx sends the sound to.
 LedFx changes the effect of one segment, as WLED's own page does (fxdef): the segment
 gets the speed, the intensity and the other settings that the effect comes with, and its
 palette if it brings one. Without them some effects are dark: Pixelwave at half the
-volume. The segment keeps its colours, and LedFx changes nothing else in the WLED. For
+volume. The segment keeps its colors, and LedFx changes nothing else in the WLED. For
 the effect that it shows already, the WLED changes nothing.
 
 The WLED doesn't pass this change on to others (nn). It tells them all that it shows with

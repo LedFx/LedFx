@@ -1,7 +1,7 @@
 """The settings of a node, and what each can be.
 
 A number can be a plain value, can follow the sound or can be a formula, as far
-as its setting allows (Varies). A colour or a gradient is a value or the id of a
+as its setting allows (Varies). A color or a gradient is a value or the id of a
 palette entry. Each type here checks what was sent and says what is wrong where
 it is wrong; in a formula, at the character.
 """

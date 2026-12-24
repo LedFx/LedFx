@@ -164,7 +164,7 @@ def _hue_class(rgb: np.ndarray) -> int:
     return round(colorsys.rgb_to_hsv(*(rgb / 255.0))[0] * 12) % 12
 
 
-def test_each_held_note_is_a_segment_in_its_pitch_class_colour() -> None:
+def test_each_held_note_is_a_segment_in_its_pitch_class_color() -> None:
     px = _draw(_effect(), _notes((0.6, 0.6)))
     lit = px.max(-1) > 20
     assert lit[:5].all() and lit[-10:-5].all()

@@ -1,15 +1,15 @@
-"""Color Chord: every note being played, as a colour, after cnlohr's
+"""Color Chord: every note being played, as a color, after cnlohr's
 ColorChord (its linear output), from aubio-ledfx's note finder
 (AudioAnalysisSource.held_notes).
 
-Each held note owns one contiguous segment of the strip. Its colour is its
-pitch class on a colour wheel (C red, then round the hue circle), its length
+Each held note owns one contiguous segment of the strip. Its color is its
+pitch class on a color wheel (C red, then round the hue circle), its length
 follows its slow strength, and its brightness its fast strength against the
 loudest note lately, with a floor. How much of the strip lights follows the
 notes' total strength against the music's recent loudest, so a strum fills it
 and a fading chord shrinks back, leaving the rest dark. Segments keep their
 order while their notes last (the note finder's ids), so a held chord reads
-as steady blocks of colour.
+as steady blocks of color.
 """
 
 import colorsys

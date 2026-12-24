@@ -122,7 +122,7 @@ def test_a_file_in_the_folder_gets_no_thumbnail(tmp_path: Path) -> None:
         make_and_cache_thumbnail(str(path), options, None, "photo.jpg", replace=False)
 
 
-def test_its_colours_are_not_worked_out(
+def test_its_colors_are_not_worked_out(
     nothing_is_decoded: MagicMock, caplog: pytest.LogCaptureFixture
 ) -> None:
     found = extract_gradient_metadata(io.BytesIO(TOO_MANY))

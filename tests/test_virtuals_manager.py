@@ -417,7 +417,7 @@ def _paused_with(ledfx: MagicMock, type_id: str) -> Virtual:
     return virtual
 
 
-def test_a_colour_patch_keeps_a_paused_virtual_paused(ledfx: MagicMock) -> None:
+def test_a_color_patch_keeps_a_paused_virtual_paused(ledfx: MagicMock) -> None:
     virtual = _paused_with(ledfx, "single_color")
     ledfx.virtuals.patch_effect(BIRD, cfg({"color": "#00ff00"}))
     assert virtual.active is False
@@ -433,7 +433,7 @@ def test_a_speed_patch_keeps_a_paused_virtual_paused(ledfx: MagicMock) -> None:
     assert virtual.entry is not None and virtual.entry.active is False
 
 
-def test_a_colour_patch_keeps_an_active_virtual_active(ledfx: MagicMock) -> None:
+def test_a_color_patch_keeps_an_active_virtual_active(ledfx: MagicMock) -> None:
     ledfx.virtuals.set_effect(BIRD, "single_color", cfg({}))
     ledfx.virtuals.patch_effect(BIRD, cfg({"color": "#00ff00"}))
     virtual = ledfx.virtuals.get_or_raise(BIRD)
@@ -515,7 +515,7 @@ def test_a_stale_stored_config_is_a_conflict_naming_the_field(
     assert set(ledfx.effects) == before
 
 
-def test_restarts_effect_is_a_colour_change_on_a_blending_effect(
+def test_restarts_effect_is_a_color_change_on_a_blending_effect(
     ledfx: MagicMock,
 ) -> None:
     ledfx.virtuals.set_effect(BIRD, "single_color", cfg({}))
@@ -536,7 +536,7 @@ def test_patch_effect_updates_the_running_effect(ledfx: MagicMock) -> None:
     assert entry is not None and entry.effects["rainbow"].config["speed"] == 3.0
 
 
-def test_a_colour_change_restarts_the_effect(ledfx: MagicMock) -> None:
+def test_a_color_change_restarts_the_effect(ledfx: MagicMock) -> None:
     ledfx.virtuals.set_effect(BIRD, "single_color", cfg({}))
     started = _effect(ledfx)
     ledfx.virtuals.patch_effect(BIRD, cfg({"color": "#00ff00"}))
@@ -1134,7 +1134,7 @@ def test_set_effect_all_answers_an_unknown_id_before_an_unknown_type(
     assert ledfx.virtuals.get_or_raise(BIRD).active_effect is None
 
 
-def test_force_color_answers_an_unknown_virtual_before_a_bad_colour(
+def test_force_color_answers_an_unknown_virtual_before_a_bad_color(
     ledfx: MagicMock,
 ) -> None:
     """Existence before input."""
@@ -1173,7 +1173,7 @@ def test_set_effect_checks_the_config_before_the_stream(ledfx: MagicMock) -> Non
         ),
         (lambda: GlobalEffectUpdate(background_color="notacolor"), "background_color"),
     ],
-    ids=["high", "negative", "background-high", "nan", "colour"],
+    ids=["high", "negative", "background-high", "nan", "color"],
 )
 def test_a_bad_global_value_is_invalid_not_a_failed_count(
     update: Callable[[], GlobalEffectUpdate], field: str

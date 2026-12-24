@@ -22,7 +22,7 @@ class OneshotRequest(BaseModel):
     # An infinite fade never expires and turns the pixels to NaN.
     model_config = ConfigDict(allow_inf_nan=False)
 
-    # v1-compat: a colour may be an [r, g, b] list.
+    # v1-compat: a color may be an [r, g, b] list.
     color: Annotated[str | list[int], AfterValidator(v1_color)] = "white"
     ramp: float = Field(0, ge=0)
     hold: float = Field(0, ge=0)
@@ -146,7 +146,7 @@ class VirtualsToolsEndpoint(RestEndpoint):
                 )
 
             try:
-                # v1-compat: a colour may be an [r, g, b] list.
+                # v1-compat: a color may be an [r, g, b] list.
                 virtuals.force_color(vid, v1_color(color))
             except (ValueError, Invalid) as e:
                 return await self.invalid_request(str(e))

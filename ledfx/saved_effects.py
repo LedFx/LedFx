@@ -140,7 +140,7 @@ class SavedEffects:
         return self.get_or_raise(effect_id)
 
     def using(self, palette_id: str) -> dict[str, str]:
-        """The names, by id, of the saved effects that draw a colour or gradient
+        """The names, by id, of the saved effects that draw a color or gradient
         whatever their settings are."""
         return {
             effect_id: saved_type.NAME
@@ -233,7 +233,7 @@ class SavedEffects:
         self._changed(effect_id, "removed")
 
     def replace_in_definitions(self, palette_id: str, value: str) -> None:
-        """A colour or gradient that no saved effect draws is about to be deleted.
+        """A color or gradient that no saved effect draws is about to be deleted.
         Those with it in a node that isn't drawn keep its value: a definition with an
         id that is gone would be refused."""
         assert_loop_thread(self._ledfx.loop)

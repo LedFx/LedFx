@@ -240,8 +240,8 @@ def _settle(entry: VirtualEntry, type_id: str, change: "EffectChange") -> bool:
 
 
 def restarts_effect(effect: Effect, patch: PluginConfig) -> bool:
-    """Whether patch restarts the running effect: a colour change on an effect
-    that blends colours restarts it, so the change transitions."""
+    """Whether patch restarts the running effect: a color change on an effect
+    that blends colors restarts it, so the change transitions."""
     if effect.CHANGES_COLORS_ITSELF:
         return False
     return bool(getattr(effect.config, "color_blend", True)) and any(
@@ -293,7 +293,7 @@ class PadNotShown(StrEnum):
     NO_PIXELS = "no_pixels"
     SILENCE = "silence"  # the lights are dark until the sound is back
     DRAFT = "draft"  # it shows a draft, which nothing tints
-    DMX_COLOR = "dmx_color"  # a DMX mapping sets its colour, or makes it a wash
+    DMX_COLOR = "dmx_color"  # a DMX mapping sets its color, or makes it a wash
     DMX_PAUSED = "dmx_paused"  # DMX pressed the pad, and is held off this light
 
 
@@ -330,8 +330,8 @@ def segment_problem(
     problem = pixel_range_problem(device.pixel_count, start, end)
     if problem is None:
         return None
-    field, reason = problem
-    return Invalid(reason, loc=(*loc, field))
+    field, reason, reason_of_v1 = problem
+    return Invalid(reason, loc=(*loc, field), with_ids=reason_of_v1)
 
 
 def repaired_frequency(config: VirtualConfig) -> VirtualConfig:
@@ -373,11 +373,11 @@ def repaired_config(config: VirtualConfig) -> VirtualConfig:
 def _apply_gradient_override(
     frame: np.ndarray, lut: np.ndarray, lut_size: int
 ) -> np.ndarray:
-    """Recolour *frame* using a gradient LUT indexed by per-pixel hue.
+    """Recolor *frame* using a gradient LUT indexed by per-pixel hue.
 
     The effect's per-pixel **brightness** (HSV value = max RGB channel) is
     preserved so beats, scrolls, and animations continue to show motion.
-    The *hue* of each pixel is used to select which gradient colour to use,
+    The *hue* of each pixel is used to select which gradient color to use,
     so a scrolling rainbow remaps cleanly to the override gradient palette.
 
     Args:
@@ -386,7 +386,7 @@ def _apply_gradient_override(
         lut_size: number of LUT entries (L).
 
     Returns:
-        N×3 float array with gradient colours scaled by the effect's brightness.
+        N×3 float array with gradient colors scaled by the effect's brightness.
     """
     f = frame / 255.0  # (N, 3) in [0, 1]
     r, g, b = f[:, 0], f[:, 1], f[:, 2]
@@ -405,7 +405,7 @@ def _apply_gradient_override(
     hue /= 6.0  # normalise to [0, 1]
 
     indices = np.clip((hue * (lut_size - 1)).astype(int), 0, lut_size - 1)
-    # Scale gradient colour by the effect's per-pixel brightness
+    # Scale gradient color by the effect's per-pixel brightness
     return lut[indices] * maxc[:, np.newaxis]
 
 
@@ -442,7 +442,7 @@ class Virtual:
     _transition_effect = None
     # What it shows in place of its effect (show_draft).
     _draft: "BuiltEffect | None" = None
-    # Whether it runs without an effect, for the colour of its venue's pad only
+    # Whether it runs without an effect, for the color of its venue's pad only
     # (show_pad).
     _shows_pad_only = False
 
@@ -508,7 +508,7 @@ class Virtual:
         self._followed_color: str | None = None
 
         # DMX wash takeover (fixture mode): when set, the assembled frame is
-        # fully replaced by this solid colour (3 floats, 0-255) before flush, so
+        # fully replaced by this solid color (3 floats, 0-255) before flush, so
         # the virtual behaves like a dumb DMX wash fixture. The running effect is
         # suppressed (not removed) and is revealed again the moment the takeover
         # is cleared. Driven externally (e.g. the DMX input integration).
@@ -908,7 +908,7 @@ class Virtual:
                     self.log_name,
                 )
                 return
-            # Re-apply any active colour override to the new effect
+            # Re-apply any active color override to the new effect
             if self._color_override is not None:
                 self._apply_color_override_to_effect()
             self._ledfx.events.fire_event(
@@ -1180,7 +1180,7 @@ class Virtual:
             spatial = np.tile([parsed.red, parsed.green, parsed.blue], (n, 1)).astype(
                 float
             )
-            return spatial, None  # solid colour: no LUT needed
+            return spatial, None  # solid color: no LUT needed
 
         # Gradient: build spatial frame (for static pad preview) + LUT
         def _sample_hex(gradient: Gradient, pos: float) -> tuple[int, int, int]:
@@ -1206,7 +1206,7 @@ class Virtual:
 
     def _valid_color_override(self) -> str:
         """The override, or white if it does not parse or is a gradient with
-        no colours (same for every effect)."""
+        no colors (same for every effect)."""
         override = self._color_override or ""
         try:
             validate_gradient(override)
@@ -1231,7 +1231,7 @@ class Virtual:
             return
 
         if isinstance(self._active_effect, GradientEffect):
-            # The effect handles colour natively — inject the override gradient
+            # The effect handles color natively — inject the override gradient
             # so animations (roll, modulation, etc.) continue unaffected.
             self._active_effect.set_gradient_override(self._valid_color_override())
             # No post-processing needed
@@ -1239,30 +1239,30 @@ class Virtual:
             self._color_override_lut = None
         else:
             # Fallback: post-process the assembled frame for effects that don't
-            # expose a gradient config (e.g. Energy, custom solid-colour effects).
+            # expose a gradient config (e.g. Energy, custom solid-color effects).
             self._color_override_frame, self._color_override_lut = (
                 self._build_override_frame()
             )
 
     @property
     def color_override(self) -> str | None:
-        """The colour or gradient this virtual shows in place of its
+        """The color or gradient this virtual shows in place of its
         effect's own, or None."""
         return self._followed_color or self._color_override
 
     def set_color_override(self, color_or_gradient: str):
-        """Activate a persistent colour override on this virtual.
+        """Activate a persistent color override on this virtual.
 
         For GradientEffect-based effects the override is injected directly into
         the effect's gradient curve, so all animations continue in the new
-        colours (identical to changing the effect's colour via the UI).
+        colors (identical to changing the effect's color via the UI).
 
         For other effects the assembled frame is post-processed each cycle
         using a luminance-preserving tint.
         """
         assert_loop_thread(self._ledfx.loop)
         with self.lock:
-            # Also when it had this colour from DMX, and has it from a pad now.
+            # Also when it had this color from DMX, and has it from a pad now.
             changed = (
                 self._followed_color is not None
                 or self._color_override != color_or_gradient
@@ -1276,7 +1276,7 @@ class Virtual:
             )
 
     def clear_color_override(self):
-        """Remove the colour override; the running effect is immediately visible again."""
+        """Remove the color override; the running effect is immediately visible again."""
         assert_loop_thread(self._ledfx.loop)
         from ledfx.effects.gradient import GradientEffect
 
@@ -1294,7 +1294,7 @@ class Virtual:
             )
 
     def follow_color(self, color: str) -> None:
-        """Loop only: set_color_override for a colour that changes many times
+        """Loop only: set_color_override for a color that changes many times
         a second, such as live DMX. The next frame takes it up, so this never
         waits for a frame that is being rendered. It tells that the virtual
         changed when it takes over from nothing or from a pad, but not of every
@@ -1318,7 +1318,7 @@ class Virtual:
         """Take the virtual over as a solid DMX wash fixture.
 
         While active, the drawing thread replaces the assembled frame with a
-        solid ``rgb * dimmer`` colour, suppressing (but not removing) the
+        solid ``rgb * dimmer`` color, suppressing (but not removing) the
         running effect. Intended for external DMX control (e.g. SoundSwitch via
         the DMX input integration), so an LED run can be programmed alongside
         real wash fixtures.
@@ -1343,13 +1343,13 @@ class Virtual:
 
     @property
     def gets_color_from_dmx(self) -> bool:
-        """Whether a DMX mapping sets its colour now, or makes it a wash light."""
+        """Whether a DMX mapping sets its color now, or makes it a wash light."""
         return self._dmx_wash is not None or self._followed_color is not None
 
     def set_dmx_paused(self, paused: bool) -> None:
         """Mute (or unmute) DMX Input for this virtual. The DMX Input
         integration reads it with every frame of DMX: it lets go of its wash
-        and colour on a paused virtual, and leaves a colour from someone else.
+        and color on a paused virtual, and leaves a color from someone else.
         Stored by VirtualManager.set_dmx_paused."""
         assert_loop_thread(self._ledfx.loop)
         self._dmx_paused = paused
@@ -1468,18 +1468,18 @@ class Virtual:
 
     @property
     def shows_pad_only(self) -> bool:
-        """Whether it runs without an effect, for the colour of its venue's pad."""
+        """Whether it runs without an effect, for the color of its venue's pad."""
         return self._shows_pad_only
 
     def show_pad(self) -> None:
-        """Show the colour override as it is, on a light that doesn't run.
+        """Show the color override as it is, on a light that doesn't run.
 
         A primitive: only the VirtualManager calls it, when nothing else has the
         pixels."""
         assert_loop_thread(self._ledfx.loop)
         self._refuse_once_retired()
         with self.lock:
-            # A gradient effect that is gone took the colour itself: no frame was
+            # A gradient effect that is gone took the color itself: no frame was
             # made of it.
             self._apply_color_override_to_effect()
             self._shows_pad_only = True
@@ -1569,13 +1569,13 @@ class Virtual:
                 if self.assembled_frame is not None and not self._paused:
                     wash = self._dmx_wash
                     # DMX wash takeover (fixture mode) wins over everything:
-                    # replace the frame with a solid colour × dimmer.
+                    # replace the frame with a solid color × dimmer.
                     if wash is not None:
                         self.assembled_frame = np.tile(
                             wash, (len(self.assembled_frame), 1)
                         )
-                    # Nothing tints a draft: people see the colours they build. Nor
-                    # a frame that is the pad's colour itself.
+                    # Nothing tints a draft: people see the colors they build. Nor
+                    # a frame that is the pad's color itself.
                     elif self._shows_pad_only or (
                         self._draft is not None and not self._draft.is_dark
                     ):
@@ -1590,7 +1590,7 @@ class Virtual:
                             self._GRADIENT_LUT_SIZE,
                         )
                     elif self._color_override_frame is not None:
-                        # Solid colour override: tint by per-pixel luminance so the
+                        # Solid color override: tint by per-pixel luminance so the
                         # effect's brightness pattern (beats, pulses) is preserved.
                         luminance = (
                             np.max(self.assembled_frame, axis=1, keepdims=True) / 255.0
@@ -2874,7 +2874,7 @@ class VirtualManager:
             self._black_after(drawing)
 
     def _repeat_frames(self) -> None:
-        """Send what the lights show again: black, or the colour that one was
+        """Send what the lights show again: black, or the color that one was
         given since. Some go back to a picture of their own when no frame comes."""
         for device in self._ledfx.devices.values():
             if not device.stays_black:
@@ -2882,7 +2882,7 @@ class VirtualManager:
 
     def _black_after(self, drawing: Sequence[Virtual]) -> None:
         """Turn what each of drawing lights black once its frame has ended,
-        unless LedFx goes on before, or the light gets a colour of its own."""
+        unless LedFx goes on before, or the light gets a color of its own."""
         if not self._paused or self._retired:
             return
         still_drawing: list[Virtual] = []
@@ -3741,7 +3741,7 @@ class VirtualManager:
 
     def using(self, uses_it: "UsesIt") -> dict[str, str]:
         """The names, by id, of the virtuals whose effect uses something, such
-        as a colour: the running one, the stored one, or one that comes back
+        as a color: the running one, the stored one, or one that comes back
         later. The effect history doesn't count."""
         return {
             virtual.id: virtual.name
@@ -3767,7 +3767,7 @@ class VirtualManager:
             yield previous.type, previous.config.as_dict()
 
     def redraw_users_of(self, palette_id: str) -> None:
-        """A colour or gradient changed: the running effects that use it draw
+        """A color or gradient changed: the running effects that use it draw
         its new value. Nobody operated those lights, so a silence scene that
         shows it goes on (its controller takes other effect changes as the
         user's)."""
@@ -3875,7 +3875,7 @@ class VirtualManager:
                 )
 
     def replace_in_effect_history(self, palette_id: str, value: str) -> None:
-        """A colour or gradient is about to be deleted: the settings each
+        """A color or gradient is about to be deleted: the settings each
         virtual last used for a type keep its value. The caller saves."""
         assert_loop_thread(self._ledfx.loop)
         for virtual in self.values():
@@ -4077,7 +4077,7 @@ class VirtualManager:
                     raise Invalid(
                         Message(
                             "light_gaps_too_long",
-                            "a light's gaps take at most {most} pixels",
+                            "a light's gaps take at most {most} LEDs",
                             most=MAX_GAP_PIXELS,
                         ),
                         loc=(*loc, "end"),
@@ -4287,8 +4287,8 @@ class VirtualManager:
     ) -> Virtual:
         """Change some settings of the running effect.
 
-        patch holds only the settings to change, already validated. A colour
-        change on an effect that blends colours restarts it, so the change
+        patch holds only the settings to change, already validated. A color
+        change on an effect that blends colors restarts it, so the change
         transitions (see restarts_effect and, for the pause state,
         _start_effect). One that hangs is restarted by any change
         (_change_settings). type_id is the type the caller
@@ -4601,7 +4601,7 @@ class VirtualManager:
         the config, except for a fallback (temporary) effect, which stores
         nothing: its end brings back the previous effect and pause state.
         keep_active is for a restart of the running effect
-        (a colour patch, randomize, reset): the virtual keeps its pause state,
+        (a color patch, randomize, reset): the virtual keeps its pause state,
         at runtime and stored. A temporary effect stays one: its time runs on,
         and only its settings are remembered for its type.
 
@@ -4775,7 +4775,7 @@ class VirtualManager:
             raise Conflict(
                 Message(
                     "light_without_pixels",
-                    '"{light}" has no pixels',
+                    '"{light}" has no LEDs',
                     light=virtual.name,
                 )
             )
@@ -4886,7 +4886,7 @@ class VirtualManager:
 
     def _is_for_its_pad(self, virtual: Virtual) -> bool:
         """Whether virtual has nothing to show but the pad that is on in its venue. A
-        DMX mapping can give it a colour too, which lights nothing by itself."""
+        DMX mapping can give it a color too, which lights nothing by itself."""
         entry = virtual.entry
         return (
             virtual.color_override is not None
@@ -4961,9 +4961,9 @@ class VirtualManager:
 
         Returns the counts: skipped effects have none of the settings, failed
         ones refused them.
-        A gradient also sets the colours sampled from it, except those given.
+        A gradient also sets the colors sampled from it, except those given.
         One given by its id or name stays linked to the lights; the sampled
-        colours are values. Raises NotFound for an unknown id.
+        colors are values. Raises NotFound for an unknown id.
         automatic: LedFx does it by itself, so effects whose gradient a person
         picked are skipped.
         """
@@ -5119,7 +5119,7 @@ class VirtualManager:
         return found
 
     def force_color(self, virtual_id: VirtualId | None, color: str) -> None:
-        """Fill one virtual, or every device's own virtual, with a colour."""
+        """Fill one virtual, or every device's own virtual, with a color."""
         assert_loop_thread(self._ledfx.loop)
         target = None if virtual_id is None else self.get_or_raise(virtual_id)
         try:

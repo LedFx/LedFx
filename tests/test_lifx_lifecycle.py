@@ -38,7 +38,7 @@ class BulbRecord:
     def clear(self) -> None:
         self.found_at: list[str] = []
         self.calls: list[str] = []
-        self.colours: list[packets.Light.SetColor] = []
+        self.colors: list[packets.Light.SetColor] = []
         self.sent = asyncio.Event()
         self.power_fails = False
         self.power_off_fails = False
@@ -46,12 +46,12 @@ class BulbRecord:
         self.release_power_off = asyncio.Event()
         self.release_power_off.set()
         self.power_off_started = asyncio.Event()
-        # Raised by every colour sent from now on, if set.
+        # Raised by every color sent from now on, if set.
         self.send_error: LifxNetworkError | None = None
-        # Cleared, a colour's send waits for it.
+        # Cleared, a color's send waits for it.
         self.release_sends = asyncio.Event()
         self.release_sends.set()
-        # Set when a colour's send starts, before it waits.
+        # Set when a color's send starts, before it waits.
         self.send_started = asyncio.Event()
         # Sends cancelled while they waited.
         self.cancelled_sends = 0
@@ -80,7 +80,7 @@ class RecordingConnection(DeviceConnection):
             raise
         if BULBS.send_error is not None:
             raise BULBS.send_error
-        BULBS.colours.append(packet)
+        BULBS.colors.append(packet)
         BULBS.sent.set()
 
 
@@ -144,7 +144,7 @@ def bulb_device() -> LifxDevice:
     return LifxDevice(device_context(), config)
 
 
-async def test_a_bulb_is_detected_once_then_powered_on_and_sent_each_colour() -> None:
+async def test_a_bulb_is_detected_once_then_powered_on_and_sent_each_color() -> None:
     with a_bulb_on_the_network():
         device = bulb_device()
         await device.async_initialize()
@@ -156,9 +156,9 @@ async def test_a_bulb_is_detected_once_then_powered_on_and_sent_each_colour() ->
         # Detected when added; the first connect does not detect again.
         assert BULBS.found_at == ["127.0.0.1"]
         assert BULBS.calls == ["capabilities", "power True"]
-        (packet,) = BULBS.colours
+        (packet,) = BULBS.colors
         assert packet.color.brightness == 65535
-        # A bulb fades to each colour over a frame, less 2 ms.
+        # A bulb fades to each color over a frame, less 2 ms.
         assert packet.duration == device.frame_duration_ms == 1000 // 20 - 2
         await device.async_shutdown()
 
@@ -173,7 +173,7 @@ async def test_a_bulb_is_powered_off_and_closed_when_it_stops() -> None:
         assert BULBS.calls == ["capabilities", "power True", "power False", "close"]
         device.flush(np.array([[255.0, 0.0, 0.0]]))
         await asyncio.sleep(0)
-        assert BULBS.colours == []
+        assert BULBS.colors == []
         await device.async_shutdown()
 
 
@@ -237,7 +237,7 @@ async def test_a_detected_size_refits_the_virtuals() -> None:
         await device.async_shutdown()
 
 
-async def test_a_bulb_whose_colours_cannot_be_sent_is_reopened(
+async def test_a_bulb_whose_colors_cannot_be_sent_is_reopened(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     use_fast_retries(monkeypatch)
@@ -261,7 +261,7 @@ async def test_a_bulb_whose_colours_cannot_be_sent_is_reopened(
         await device.async_shutdown()
 
 
-async def test_a_colour_still_sending_when_the_bulb_stops_is_cancelled() -> None:
+async def test_a_color_still_sending_when_the_bulb_stops_is_cancelled() -> None:
     with a_bulb_on_the_network():
         device = bulb_device()
         device.activate()
@@ -274,7 +274,7 @@ async def test_a_colour_still_sending_when_the_bulb_stops_is_cancelled() -> None
         assert BULBS.cancelled_sends == 1
         BULBS.release_sends.set()
         await asyncio.sleep(0.01)
-        assert BULBS.colours == []
+        assert BULBS.colors == []
         await device.async_shutdown()
 
 

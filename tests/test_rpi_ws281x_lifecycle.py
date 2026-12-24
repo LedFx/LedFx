@@ -1,5 +1,5 @@
 """An RPi WS281X strip on the Device output lifecycle: begun off the event
-loop when its output opens, each frame shown in its colour order and white
+loop when its output opens, each frame shown in its color order and white
 mode, and freed before a strip for a new config begins."""
 
 import asyncio
@@ -32,7 +32,7 @@ class StripRecord:
 
     def clear(self) -> None:
         self.events: list[str] = []
-        self.colours: list[int] = []
+        self.colors: list[int] = []
         self.begun_on: list[threading.Thread] = []
         self.freed_on: list[threading.Thread] = []
         # Raised by each begin, and each show, if set.
@@ -61,7 +61,7 @@ class ExitCalls:
 
 class FakeStrip:
     """Stands in for rpi_ws281x.PixelStrip: records into STRIPS. It has no
-    memory to write colours into, as a version of the library that LedFx
+    memory to write colors into, as a version of the library that LedFx
     doesn't know: frames go through its methods."""
 
     def __init__(
@@ -87,8 +87,8 @@ class FakeStrip:
         if STRIPS.begin_error is not None:
             raise STRIPS.begin_error
 
-    def setPixelColor(self, index: int, colour: int) -> None:
-        STRIPS.colours.append(colour)
+    def setPixelColor(self, index: int, color: int) -> None:
+        STRIPS.colors.append(color)
 
     def show(self) -> None:
         if STRIPS.show_error is not None:
@@ -143,18 +143,18 @@ async def test_a_strip_is_begun_off_the_loop_and_shows_each_frame() -> None:
             "begin pin 18",
             "show",
         ]
-        assert STRIPS.colours == [0x010203, 0xFF0000]
+        assert STRIPS.colors == [0x010203, 0xFF0000]
         await device.async_shutdown()
 
 
-async def test_an_rgbw_strip_gets_32_bit_colours() -> None:
+async def test_an_rgbw_strip_gets_32_bit_colors() -> None:
     with a_raspberry_pi():
         device = strip_device(white_mode="Accurate")
         device.activate()
         await settle(device)
         flush_and_wait(device, np.array([[255.0, 255.0, 255.0], [0.0, 0.0, 0.0]]))
-        assert STRIPS.colours[0] >> 24 == 255
-        assert STRIPS.colours[1] == 0
+        assert STRIPS.colors[0] >> 24 == 255
+        assert STRIPS.colors[1] == 0
         await device.async_shutdown()
 
 

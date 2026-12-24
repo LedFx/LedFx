@@ -27,7 +27,7 @@ def ledfx(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
 
 
 def show(virtual: Virtual, color: tuple[int, int, int]) -> None:
-    """Give a source virtual a frame of one colour, as its render thread would."""
+    """Give a source virtual a frame of one color, as its render thread would."""
     virtual.assembled_frame = np.full((virtual.pixel_count, 3), color, dtype=float)
 
 

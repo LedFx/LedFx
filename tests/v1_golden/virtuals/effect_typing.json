@@ -195,12 +195,12 @@
       "/api/virtuals/dj%20bird/effects",
       {
         "config": {
-          "color": "nocolour"
+          "color": "nocolor"
         }
       }
     ],
     "status": 400,
-    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"1 invalid value(s)\"}, \"errors\": [{\"type\": \"value_error\", \"loc\": [\"color\"], \"msg\": \"Value error, Invalid color: nocolour\", \"input\": \"nocolour\"}]}"
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"1 invalid value(s)\"}, \"errors\": [{\"type\": \"value_error\", \"loc\": [\"color\"], \"msg\": \"Value error, Invalid color: nocolor\", \"input\": \"nocolor\"}]}"
   },
   {
     "request": [

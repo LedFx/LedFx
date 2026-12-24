@@ -1,4 +1,4 @@
-"""Saved colours and gradients for tests, by name."""
+"""Saved colors and gradients for tests, by name."""
 
 from collections.abc import Mapping
 
@@ -10,7 +10,7 @@ _FIRST = 1000
 
 
 def color_id(number: int) -> str:
-    """The id of the colour that saved_colors gives this place, from 0."""
+    """The id of the color that saved_colors gives this place, from 0."""
     return id_from_number(IdKind.COLOR, _FIRST + number)
 
 
@@ -19,7 +19,7 @@ def gradient_id(number: int) -> str:
 
 
 def saved_colors(values: Mapping[str, str]) -> dict[str, SavedColor]:
-    """config.user_colors with these colours, by name."""
+    """config.user_colors with these colors, by name."""
     return {
         color_id(number): SavedColor(name=name, value=value)
         for number, (name, value) in enumerate(values.items())

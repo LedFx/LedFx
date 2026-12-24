@@ -24,7 +24,7 @@ class PixelsEffect(TemporalEffect):
     NAME = "Pixels"
     CATEGORY = "Diagnostic"
     SUMMARY = (
-        "Lights a few pixels after the other, to test the wiring, whatever the "
+        "Lights a few LEDs after the other, to test the wiring, whatever the "
         "music does."
     )
     SEARCH_WORDS = ("diagnostic", "count", "check", "order", "chase")

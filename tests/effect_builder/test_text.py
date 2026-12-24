@@ -271,10 +271,10 @@ def test_a_change_of_the_text_keeps_the_place() -> None:
     assert drawer.moved == pytest.approx(moved)
 
 
-# ---- its colours
+# ---- its colors
 
 
-def test_the_colours_go_along_the_text() -> None:
+def test_the_colors_go_along_the_text() -> None:
     image = _draw(text="HOH", size=0.5, speed=0, gradient=RED_TO_BLUE)
     lit = np.flatnonzero(_lit(image).max(axis=0))
     color = np.broadcast_to(image.color, (16, 64, 3)).max(axis=0)

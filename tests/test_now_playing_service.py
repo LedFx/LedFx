@@ -1887,12 +1887,12 @@ class TestAlbumArtAutoApplication:
 RED, GREEN, BLUE, WHITE = (255, 0, 0), (0, 255, 0), (0, 0, 255), (255, 255, 255)
 
 
-def _solid(colour: tuple[int, int, int]) -> str:
-    return f"linear-gradient(90deg, rgb{colour} 0%, rgb{colour} 100%)"
+def _solid(color: tuple[int, int, int]) -> str:
+    return f"linear-gradient(90deg, rgb{color} 0%, rgb{color} 100%)"
 
 
 def _shown(effect: Effect) -> tuple[int, ...]:
-    """The colour the effect draws with now."""
+    """The color the effect draws with now."""
     assert isinstance(effect, GradientEffect)
     return tuple(int(channel) for channel in effect.get_gradient_color(0.5))
 
@@ -1916,12 +1916,12 @@ class TestVenuePadAndAlbumGradient:
         return effect
 
     @staticmethod
-    def _play_album(service: NowPlayingService, colour: tuple[int, int, int]) -> None:
+    def _play_album(service: NowPlayingService, color: tuple[int, int, int]) -> None:
         cover = io.BytesIO()
-        Image.new("RGB", (8, 8), colour).save(cover, format="PNG")
+        Image.new("RGB", (8, 8), color).save(cover, format="PNG")
         with patch(
             "ledfx.nowplaying.service.extract_gradient_metadata",
-            return_value={"led_punchy": {"gradient": _solid(colour)}},
+            return_value={"led_punchy": {"gradient": _solid(color)}},
         ):
             show_cover(service, "sendspin", cover.getvalue(), "image/png")
 
@@ -1948,8 +1948,8 @@ class TestVenuePadAndAlbumGradient:
         effect = self._effect(ledfx_with_virtuals, source)
         light.set_color_override(_solid(RED))
 
-        for colour in (GREEN, BLUE):
-            self._play_album(service, colour)
+        for color in (GREEN, BLUE):
+            self._play_album(service, color)
             assert _shown(effect) == RED
 
         light.clear_color_override()

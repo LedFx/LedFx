@@ -16043,7 +16043,7 @@ export interface components {
             /**
              * Colors
              * Format: gradient
-             * @description The gradient
+             * @description What moves along the light
              */
             gradient?: string;
             /**
@@ -16082,7 +16082,7 @@ export interface components {
             /**
              * Colors
              * Format: gradient
-             * @description The gradient
+             * @description What moves along the light
              */
             gradient?: string;
             /**
@@ -16310,7 +16310,7 @@ export interface components {
             gradient?: string;
             /**
              * Shape
-             * @description The shape
+             * @description What it draws
              * @enum {string}
              */
             shape?: "circle" | "square" | "diamond" | "ring" | "line";
@@ -16360,7 +16360,7 @@ export interface components {
             gradient?: string;
             /**
              * Shape
-             * @description The shape
+             * @description What it draws
              * @enum {string}
              */
             shape?: "circle" | "square" | "diamond" | "ring" | "line";
@@ -16400,7 +16400,7 @@ export interface components {
             /**
              * Color
              * Format: color
-             * @description The color
+             * @description What the whole light shows
              */
             color?: string;
         };
@@ -16414,7 +16414,7 @@ export interface components {
             /**
              * Color
              * Format: color
-             * @description The color
+             * @description What the whole light shows
              */
             color?: string;
         };
@@ -16431,8 +16431,8 @@ export interface components {
              */
             burst?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
             /**
-             * Fade
-             * @description How long a spark takes to go out, in ms
+             * Fade (ms)
+             * @description How long a spark takes to go out
              */
             fade_ms?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
             /**
@@ -16454,7 +16454,7 @@ export interface components {
             rate?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
             /**
              * Size
-             * @description How much of the light a spark takes. 0: a pixel
+             * @description How much of the light a spark takes. 0: one LED
              */
             size?: number;
         };
@@ -16471,8 +16471,8 @@ export interface components {
              */
             burst?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
             /**
-             * Fade
-             * @description How long a spark takes to go out, in ms
+             * Fade (ms)
+             * @description How long a spark takes to go out
              */
             fade_ms?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
             /**
@@ -16494,7 +16494,7 @@ export interface components {
             rate?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
             /**
              * Size
-             * @description How much of the light a spark takes. 0: a pixel
+             * @description How much of the light a spark takes. 0: one LED
              */
             size?: number;
         };
@@ -16512,19 +16512,19 @@ export interface components {
             brightness?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
             /**
              * Colors by
-             * @description What chooses the color
+             * @description What decides which color a tone has
              * @enum {string}
              */
             color_by?: "place" | "level";
             /**
-             * Fall
-             * @description How long a tone takes to go down, in ms
+             * Fall (ms)
+             * @description How long a tone takes to go down
              */
             fall_ms?: number;
             /**
              * Colors
              * Format: gradient
-             * @description The gradient
+             * @description The tones take theirs from it
              */
             gradient?: string;
             /**
@@ -16533,8 +16533,8 @@ export interface components {
              */
             mirrored?: boolean;
             /**
-             * Rise
-             * @description How long a tone takes to come up, in ms
+             * Rise (ms)
+             * @description How long a tone takes to come up
              */
             rise_ms?: number;
         };
@@ -16552,19 +16552,19 @@ export interface components {
             brightness?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
             /**
              * Colors by
-             * @description What chooses the color
+             * @description What decides which color a tone has
              * @enum {string}
              */
             color_by?: "place" | "level";
             /**
-             * Fall
-             * @description How long a tone takes to go down, in ms
+             * Fall (ms)
+             * @description How long a tone takes to go down
              */
             fall_ms?: number;
             /**
              * Colors
              * Format: gradient
-             * @description The gradient
+             * @description The tones take theirs from it
              */
             gradient?: string;
             /**
@@ -16573,8 +16573,8 @@ export interface components {
              */
             mirrored?: boolean;
             /**
-             * Rise
-             * @description How long a tone takes to come up, in ms
+             * Rise (ms)
+             * @description How long a tone takes to come up
              */
             rise_ms?: number;
         };
@@ -16597,8 +16597,8 @@ export interface components {
              */
             count?: number;
             /**
-             * Fade
-             * @description How long a color takes to go over into the next, in ms
+             * Fade (ms)
+             * @description How long a color takes to go over into the next
              */
             fade_ms?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
             /**
@@ -16627,8 +16627,8 @@ export interface components {
              */
             count?: number;
             /**
-             * Fade
-             * @description How long a color takes to go over into the next, in ms
+             * Fade (ms)
+             * @description How long a color takes to go over into the next
              */
             fade_ms?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
             /**
@@ -18846,7 +18846,7 @@ export interface components {
             stale_timeout?: number;
             /**
              * Changes per second
-             * @description At most.
+             * @description How often LedFx takes over what the desk sends, at most.
              * @default 60
              */
             update_fps?: number;
@@ -19103,7 +19103,7 @@ export interface components {
             stale_timeout?: number;
             /**
              * Changes per second
-             * @description At most.
+             * @description How often LedFx takes over what the desk sends, at most.
              */
             update_fps?: number;
         };

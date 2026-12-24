@@ -1,7 +1,7 @@
 """What the nodes draw on and with: the grid of pixels, the image a node makes,
 and what a node knows of the present frame.
 
-Colours are float32 from 0 to 1. An array can be smaller than the light where
+Colors are float32 from 0 to 1. An array can be smaller than the light where
 numpy broadcasts it: a gradient that runs across a matrix is one row.
 """
 
@@ -109,7 +109,7 @@ DARK = Image(np.zeros((1, 1, 3), dtype=np.float32), np.float32(0))
 
 
 def per_channel(numbers: Numbers) -> Floats:
-    """numbers as a factor for a colour: the same for red, green and blue."""
+    """numbers as a factor for a color: the same for red, green and blue."""
     return np.expand_dims(numbers, -1)
 
 
@@ -122,7 +122,7 @@ def share_left(passed: float, time_ms: float) -> float:
 
 @lru_cache(maxsize=256)
 def color_table(gradient: str) -> Floats:
-    """The colours of a gradient, or of one colour, in even steps, as CSS draws
+    """The colors of a gradient, or of one color, in even steps, as CSS draws
     them. Shared, so read only."""
     parsed = parse_gradient(gradient)
     if isinstance(parsed, RGB):
@@ -139,7 +139,7 @@ def color_table(gradient: str) -> Floats:
 
 
 def look_up(table: Floats, places: Numbers) -> Floats:
-    """The colours at places, from 0 to 1, in a color_table."""
+    """The colors at places, from 0 to 1, in a color_table."""
     steps = (places * np.float32(TABLE_SIZE)).astype(np.intp)
     return np.take(table, steps, axis=0, mode="clip")
 
@@ -176,5 +176,5 @@ class Moment:
         return self.worked_out[id(setting)]
 
     def colors(self, value: str) -> Floats:
-        """The color_table of a colour or gradient setting."""
+        """The color_table of a color or gradient setting."""
         return color_table(self.palette.get(value, value))

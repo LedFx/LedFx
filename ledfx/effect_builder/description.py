@@ -387,13 +387,13 @@ def read_description(
     most MAX_PROBLEMS.
 
     context is that of a pydantic validation: with RUNTIME_CONTEXT
-    (ledfx.configuration.fields) the id of a saved colour or gradient must be
+    (ledfx.configuration.fields) the id of a saved color or gradient must be
     one that exists."""
     return _Reader(document, context).read()
 
 
 def has_palette_id(description: Description, palette_id: str) -> bool:
-    """Whether any node, drawn or not, has this saved colour or gradient."""
+    """Whether any node, drawn or not, has this saved color or gradient."""
     return any(
         palette_id in palette_ids_in(node.params).values() for node in description.nodes
     )
@@ -402,7 +402,7 @@ def has_palette_id(description: Description, palette_id: str) -> bool:
 def with_palette_id_replaced(
     description: Description, palette_id: str, value: str
 ) -> Description:
-    """The description with value in each setting that has this saved colour or
+    """The description with value in each setting that has this saved color or
     gradient."""
     used_by = {node.id: palette_ids_in(node.params) for node in description.nodes}
     nodes: list[object] = []

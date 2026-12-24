@@ -1,4 +1,4 @@
-"""The palette: the built-in and the user's own colours and gradients."""
+"""The palette: the built-in and the user's own colors and gradients."""
 
 from collections.abc import Iterator, Mapping
 from unittest.mock import MagicMock
@@ -104,7 +104,7 @@ def test_a_name_may_not_be_blank(palette: Palette) -> None:
 
 def test_a_value_that_does_not_parse_is_refused(palette: Palette) -> None:
     with pytest.raises(Invalid):
-        palette.colors.create("bad", "not a colour")
+        palette.colors.create("bad", "not a color")
     with pytest.raises(Invalid):
         palette.gradients.create("bad", "not a gradient")
     # An entry never refers to another one.
@@ -251,7 +251,7 @@ def test_a_gradient_saved_as_a_built_ins_name_is_drawn_as_that_one(
 # ---- the rest ----
 
 
-def test_a_colour_cycler_takes_the_users_own_colours_if_there_are_any(
+def test_a_color_cycler_takes_the_users_own_colors_if_there_are_any(
     palette: Palette,
 ) -> None:
     assert palette.colors_to_cycle_through() == list(LEDFX_COLORS.values())
@@ -259,7 +259,7 @@ def test_a_colour_cycler_takes_the_users_own_colours_if_there_are_any(
     assert palette.colors_to_cycle_through() == ["#010203"]
 
 
-def test_the_sampled_colours_are_those_of_the_gradient_that_is_applied() -> None:
+def test_the_sampled_colors_are_those_of_the_gradient_that_is_applied() -> None:
     """An old config can hold the user's own gradient under a built-in's name."""
     config: dict[str, object] = {"user_gradients": saved_gradients({"Rainbow": DAWN})}
     gradients = Palette(fake_ledfx(config)).gradients

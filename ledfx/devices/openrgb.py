@@ -88,7 +88,7 @@ class OpenRGBOutput:
 
 
 def has_direct_mode(device: OpenRGBServerDevice) -> bool:
-    """Whether the device shows the colours that it is sent at once, which
+    """Whether the device shows the colors that it is sent at once, which
     LedFx needs."""
     return any(mode.name.lower() == "direct" for mode in device.modes)
 

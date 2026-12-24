@@ -261,7 +261,7 @@ async def test_calibration_and_highlight(v2_client: Client) -> None:
     assert body["errors"][0]["loc"] == ["body", "device_id"]
     resp = await v2_client.put(f"{BIRD}/highlight", json={**HIGHLIGHT, "end": 99})
     body = await expect_problem(resp, 422, "validation")
-    assert body["detail"] == "end must be within the device's pixels 0..49"
+    assert body["detail"] == "end must be within the device's LEDs 0..49"
     assert body["errors"][0]["loc"] == ["body", "end"]
     resp = await v2_client.put(f"{BIRD}/highlight", json={**HIGHLIGHT, "start": 60})
     body = await expect_problem(resp, 422, "validation")

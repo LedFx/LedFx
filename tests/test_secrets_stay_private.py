@@ -317,7 +317,7 @@ def test_a_misspelt_secret_is_not_in_the_text_of_its_config() -> None:
     assert MARK not in f"{config} {config!r}"
 
     without_secrets = SingleColorEffect.config_model()
-    assert "colour='red'" in repr(without_secrets.model_validate({"colour": "red"}))
+    assert "shade='red'" in repr(without_secrets.model_validate({"shade": "red"}))
 
 
 @pytest.mark.parametrize("entry", [DeviceEntry, IntegrationEntry])

@@ -106,13 +106,13 @@ class Previews:
         )
 
     async def show(
-        self, vis_id: str, colour: int = 7, pixels: int = 2, rows: int = 1
+        self, vis_id: str, color: int = 7, pixels: int = 2, rows: int = 1
     ) -> None:
         self._sampler.forget(
             PreviewKind.VIRTUAL, vis_id
         )  # no wait for the next frame's turn
         self._sampler.submit(
-            PreviewKind.VIRTUAL, vis_id, np.full((pixels, 3), colour), rows
+            PreviewKind.VIRTUAL, vis_id, np.full((pixels, 3), color), rows
         )
 
 
@@ -285,10 +285,10 @@ async def test_a_slow_client_gets_the_newest_frame_and_no_backlog() -> None:
     previews.subscribe(1, "strip", binary=True)
     sender = asyncio.create_task(connection._sender())
     try:
-        await previews.show("strip", colour=1)
+        await previews.show("strip", color=1)
         await asyncio.wait_for(socket.writing.wait(), timeout=5)
-        for colour in range(2, 10):
-            await previews.show("strip", colour=colour)
+        for color in range(2, 10):
+            await previews.show("strip", color=color)
             await asyncio.sleep(0.01)
             assert len(connection._vis_slots) == 1
         socket.released.set()

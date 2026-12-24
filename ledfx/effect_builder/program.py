@@ -243,7 +243,7 @@ def _new_hits(seen: Mapping[SourceName, int], signals: Signals) -> set[SourceNam
 
 
 def palette_ids(description: Description) -> set[str]:
-    """The saved colours and gradients that a description uses."""
+    """The saved colors and gradients that a description uses."""
     return {
         entry_id
         for node in description.drawn_nodes

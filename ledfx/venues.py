@@ -57,12 +57,12 @@ if TYPE_CHECKING:
 _LOGGER = logging.getLogger(__name__)
 
 
-# What a pad with neither a colour nor a gradient shows.
+# What a pad with neither a color nor a gradient shows.
 WHITE = "#ffffff"
 
 
 def pad_shows(pad: VenuePad) -> str:
-    """The colour or gradient that the pad gives the lights. A stored pad can
+    """The color or gradient that the pad gives the lights. A stored pad can
     have both (the gradient is used) or neither (white)."""
     return pad.gradient or pad.color or WHITE
 
@@ -107,7 +107,7 @@ def _index_after_resize(
 
 
 class ActivePad(NamedTuple):
-    """The pad that is on. It keeps the colour or gradient it had when it was
+    """The pad that is on. It keeps the color or gradient it had when it was
     pressed, also when the pad is changed after that."""
 
     index: int
@@ -175,7 +175,7 @@ class VenueManager:
         return None if active is None else active.press
 
     def shown_on(self, virtual_id: str) -> str | None:
-        """The colour or gradient of the pad that is on in the virtual's venue."""
+        """The color or gradient of the pad that is on in the virtual's venue."""
         for venue_id, active in self._active_pads.items():
             if virtual_id in self._venues[venue_id].virtual_ids:
                 return active.shown
@@ -250,11 +250,11 @@ class VenueManager:
         """Change what is given; all or nothing.
 
         paused keeps the DMX input off the venue's virtuals. Pausing also takes
-        the colour of the pad that is on off them: to an operator, both are
+        the color of the pad that is on off them: to an operator, both are
         "this venue's manual takeover".
 
         virtual_ids replaces the list. While a pad is on, a virtual that
-        joins gets the colour the others have, and one that leaves loses it.
+        joins gets the color the others have, and one that leaves loses it.
         With move, one that is in another venue leaves that one. Raises
         NotFound for a new one that isn't there, InUse for one in another venue
         without move, and Invalid (loc body.grid.pads, as in v2) unless there is
@@ -360,7 +360,7 @@ class VenueManager:
                 )
 
     def delete(self, venue_id: str) -> None:
-        """Delete a venue; its virtuals lose its colour."""
+        """Delete a venue; its virtuals lose its color."""
         assert_loop_thread(self._ledfx.loop)
         ensure_writable(self._ledfx)
         venue = self.get_or_raise(venue_id)
@@ -408,7 +408,7 @@ class VenueManager:
         return self.update(venue_id, virtual_ids=[*venue.virtual_ids, virtual_id])
 
     def remove_virtual(self, venue_id: str, virtual_id: VirtualId) -> Venue:
-        """Remove a virtual from the venue; it loses the venue's colour."""
+        """Remove a virtual from the venue; it loses the venue's color."""
         assert_loop_thread(self._ledfx.loop)
         ensure_writable(self._ledfx)
         venue = self.get_or_raise(venue_id)
@@ -461,7 +461,7 @@ class VenueManager:
     def activate_override(
         self, venue_id: str, pad_index: int, *, by_dmx: bool = False
     ) -> int:
-        """Give the venue's virtuals the pad's colour or gradient. One that has no
+        """Give the venue's virtuals the pad's color or gradient. One that has no
         effect shows it as it is; one that is switched off stays off (see
         pad_not_shown_on). by_dmx leaves out those that keep DMX off. Returns a
         number for this press (see press_that_is_on). Raises what get_or_raise
@@ -490,7 +490,7 @@ class VenueManager:
         ]
 
     def clear_override(self, venue_id: str) -> None:
-        """Take the pad's colour off the venue's virtuals."""
+        """Take the pad's color off the venue's virtuals."""
         assert_loop_thread(self._ledfx.loop)
         venue = self.get_or_raise(venue_id)
         self._clear_colors(venue.virtual_ids)

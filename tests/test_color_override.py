@@ -1,7 +1,7 @@
-"""What a colour override (a venue pad) makes a virtual show.
+"""What a color override (a venue pad) makes a virtual show.
 
 A gradient effect draws with the override in place of its own gradient. The
-frames of any other effect are recoloured after they are drawn."""
+frames of any other effect are recolored after they are drawn."""
 
 from collections.abc import Iterator
 from unittest.mock import MagicMock, patch
@@ -54,13 +54,13 @@ def shown(virtual: Virtual, *drawn: list[float]) -> np.ndarray:
 
 
 def gradient_drawn_with(virtual: Virtual) -> np.ndarray:
-    """The colours a gradient effect draws with, one row each, start to end."""
+    """The colors a gradient effect draws with, one row each, start to end."""
     effect = virtual.active_effect
     assert isinstance(effect, GradientEffect)
     return effect.get_gradient_color_vectorized1d(np.linspace(0, 1, 50))
 
 
-def test_a_gradient_override_picks_each_colour_by_the_pixels_hue(
+def test_a_gradient_override_picks_each_color_by_the_pixels_hue(
     ledfx: MagicMock,
 ) -> None:
     virtual = virtual_running(ledfx, OTHER_EFFECT)
@@ -137,7 +137,7 @@ def test_clearing_gives_a_gradient_effect_its_own_gradient_back(
 
 
 @pytest.mark.parametrize("override", ["#ff8000", GREEN_TO_MAGENTA])
-def test_clearing_shows_the_other_effects_own_colours_again(
+def test_clearing_shows_the_other_effects_own_colors_again(
     ledfx: MagicMock, override: str
 ) -> None:
     virtual = virtual_running(ledfx, OTHER_EFFECT)
@@ -160,7 +160,7 @@ def test_an_override_fits_the_light_after_its_segments_change(
     np.testing.assert_allclose(shown(virtual, RED), [[255, 128, 0]])
 
 
-def test_a_live_dmx_colour_shows_from_the_next_frame(ledfx: MagicMock) -> None:
+def test_a_live_dmx_color_shows_from_the_next_frame(ledfx: MagicMock) -> None:
     virtual = virtual_running(ledfx, OTHER_EFFECT)
     virtual.follow_color("#ff8000")
     np.testing.assert_allclose(

@@ -8,7 +8,7 @@ from ledfx.virtuals import repaired_config
 
 
 def v1_color(value: object) -> str:
-    """v1-compat: v1 takes a colour as a name, a hex string or an [r, g, b]
+    """v1-compat: v1 takes a color as a name, a hex string or an [r, g, b]
     list, and answers anything else with "Invalid color: ...". The managers
     and v2 take only the string form (validate_color). Raises ValueError."""
     return coerce_color(value)
