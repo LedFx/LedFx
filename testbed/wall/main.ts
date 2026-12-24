@@ -3,10 +3,9 @@
 //
 // node main.ts [address…]: a WLED at each of these addresses. Without any there is one, at every address.
 import { existsSync, readFileSync } from 'node:fs';
-import { createServer } from 'node:net';
 import { type Asked, serveJson } from './json-server.ts';
 import { Lights } from './lights.ts';
-import { receive, send } from './network.ts';
+import { receive, send, serve } from './network.ts';
 import * as adalight from './protocols/adalight.ts';
 import * as artnet from './protocols/artnet.ts';
 import * as govee from './protocols/govee.ts';
@@ -26,6 +25,7 @@ const lights = new Lights();
 receive(artnet.PORT, artnet.artnet(lights));
 receive(osc.PORT, osc.osc(lights));
 receive(opc.PORT, (packet) => opc.opc(lights, packet));
+serve(opc.PORT, () => opc.opcStream(lights));
 receive(adalight.PORT, adalight.adalight(lights));
 
 // Each brand at its own port, except that WLED and Twinkly both want 80.
@@ -60,10 +60,6 @@ receive(govee.PORT, (packet, from) => {
 	if (answer) send(answer, govee.REPLY_PORT, from.address);
 });
 
-createServer((bulb) => {
-	const talk = zengge.zengge(lights);
-	bulb.on('data', (bytes) => talk(Buffer.from(bytes)).forEach((answer) => bulb.write(answer)));
-	bulb.on('error', () => bulb.destroy()); // LedFx has gone
-}).listen(zengge.PORT);
+serve(zengge.PORT, () => zengge.zengge(lights));
 
 serveWall(lights, wleds, 8080, bridge);

@@ -1,4 +1,5 @@
 import { createSocket, type RemoteInfo, type Socket } from 'node:dgram';
+import { createServer } from 'node:net';
 import { once } from 'node:events';
 import { networkInterfaces } from 'node:os';
 
@@ -55,4 +56,15 @@ export function receive(
 export function send(packet: string, port: number, address: string): void {
 	const socket = createSocket('udp4');
 	socket.send(packet, port, address, () => socket.close());
+}
+
+/** Takes connections over TCP. begin: what a new one does with its bytes, and may answer. */
+export function serve(port: number, begin: () => (bytes: Buffer) => Buffer[] | void): void {
+	createServer((connection) => {
+		const take = begin();
+		connection.on('data', (bytes) =>
+			take(Buffer.from(bytes))?.forEach((answer) => connection.write(answer))
+		);
+		connection.on('error', () => connection.destroy()); // LedFx has gone
+	}).listen(port);
 }

@@ -33,7 +33,12 @@ export const DEVICES: Device[] = [
 		how: send_type,
 		count: 20 // each pixel is up to three packets
 	})),
-	{ light: 'opc', type: 'open_pixel_control', config: { ip_address: 'wall' } },
+	...['TCP', 'UDP'].map((sync_mode) => ({
+		light: 'opc',
+		type: 'open_pixel_control',
+		config: { ip_address: 'wall', sync_mode },
+		how: sync_mode
+	})),
 	...['UDP', 'TCP'].map((sync_mode) => ({
 		light: 'nanoleaf',
 		type: 'nanoleaf',
