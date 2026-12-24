@@ -42,8 +42,8 @@ from tests.test_silence_lets_go import (
     the_music_stops,
 )
 from tests.test_utilities.device_context import context_of_core
+from tests.test_utilities.device_output import SETTLE_TIMEOUT_S, wait_for_sends
 from tests.test_utilities.device_output import settle as output_settles
-from tests.test_utilities.device_output import wait_for_sends
 from tests.test_utilities.virtuals_core import add_venue, add_virtual, cfg
 
 __all__ = ["lamps", "ledfx", "quick"]  # the fixtures
@@ -571,6 +571,8 @@ async def test_going_black_does_not_wait_for_a_send_that_hangs() -> None:
     device.show_black(True)
     device.keep_showing_black()
     took = time.perf_counter() - started
+    # The send still hangs when the loop comes to closing the output.
+    await asyncio.sleep(keep_sending.RESEND_S)
     device.outputs[0].release()
     while not device._supervisor.wanted:
         device.keep_showing_black()
@@ -580,4 +582,22 @@ async def test_going_black_does_not_wait_for_a_send_that_hangs() -> None:
     wait_for_sends(device)
     assert took < 1.0
     assert device.outputs[1].sent() == ["sent 0"]
+    await device.async_shutdown()
+
+
+async def test_a_light_that_is_still_open_goes_black_without_opening_again() -> None:
+    device = await open_strip(SerialStrip)
+    sender = device._frame_sender
+    assert sender is not None
+    device.let_go()
+    # Nothing awaits in between, so the loop has not closed the output yet.
+    assert sender.join(SETTLE_TIMEOUT_S)
+
+    device.show_black(True)
+    device.keep_showing_black()
+    await output_settles(device)
+    wait_for_sends(device)
+    assert [output.happened for output in device.outputs] == [
+        ["sending 0", "sent 0", "sending 0", "sent 0"]
+    ]
     await device.async_shutdown()
