@@ -284,6 +284,8 @@ export interface Reason {
 	place?: Refusal;
 	/** The id of the dial that was refused. */
 	dial?: string;
+	/** Nothing is wrong with the look: sent again, LedFx may take it. */
+	canPass?: boolean;
 }
 
 const FIELDS: Record<string, Refusal['field']> = {

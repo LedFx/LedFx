@@ -90,5 +90,9 @@ function isProblem(body: unknown): body is Problem {
 	return typeof body === 'object' && body !== null && 'title' in body && 'detail' in body;
 }
 
+/** It may go another time: LedFx didn't answer, or had trouble of its own. */
+export const canPass = (error: unknown) =>
+	error instanceof ApiError && (error.status === 0 || error.status >= 500);
+
 /** What was asked about is not there any more. */
 export const isGone = (error: unknown) => error instanceof ApiError && error.status === 404;

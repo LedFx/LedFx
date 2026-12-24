@@ -117,6 +117,22 @@ test('what LedFx refuses is not saved', async () => {
 	expect(api.saveDraft).not.toHaveBeenCalled();
 });
 
+test('what LedFx couldn’t take for a moment is sent again when it is saved', async () => {
+	const { api, session } = pretend();
+	session.change(numbered(1));
+	await later();
+	api.changeDraft.mockRejectedValueOnce(new ApiError(503, 'LedFx is busy.'));
+	session.change(numbered(2));
+	await later();
+	expect(session.reasons).toEqual([{ message: 'LedFx is busy.', canPass: true }]);
+
+	const saving = session.save();
+	await later();
+	expect(await saving).toBe(SHELF);
+	expect(api.changeDraft).toHaveBeenLastCalledWith('drf_1', { definition: numbered(2) });
+	expect(api.saveDraft).toHaveBeenCalledOnce();
+});
+
 test('LedFx tells that the light does something else', async () => {
 	const { api, session, tell, answer } = pretend();
 	session.change(numbered(1));

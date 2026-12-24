@@ -263,7 +263,7 @@
 			? m.editor_layout_not_saved()
 			: m.effect_editor_own_settings({ light: first.name })}
 	canReplace={!isRemoved && history.value !== base.saved}
-	canSave={problems.length === 0}
+	canSave={problems.every(({ canPass }) => canPass)}
 	onsave={() => (saving = askToSave())}
 	onsaveas={id ? () => (dialog = 'save-as') : undefined}
 	back={light
