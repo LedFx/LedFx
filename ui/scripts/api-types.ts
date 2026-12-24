@@ -82,6 +82,7 @@ function messagesOf({ operations, components: { messages } }: AsyncApi) {
 		);
 	const isBinary = (message: Message) => message['x-ledfx-binary-kind'] !== undefined;
 	const client = byName(named.filter(({ action }) => action === 'receive'));
+	const streamed = client.filter(isBinary);
 	const server = byName([...named.filter(({ action }) => action === 'send'), ...replies]);
 	const texts = server.filter((message) => !isBinary(message));
 	const opens = named.filter(({ operation }) => operation.endsWith('.sends'));
@@ -105,7 +106,7 @@ type Schemas = components['schemas'];
 
 /** What a client can send, by its type. */
 export interface ClientMessages {
-${types(client)}}
+${types(client.filter((message) => !isBinary(message)))}}
 
 /** What LedFx sends as text, by its type. */
 export interface ServerMessages {
@@ -115,6 +116,11 @@ export const SERVER_MESSAGES = [${texts.map(({ name }) => `'${name}'`).join(', '
 /** The first byte of what LedFx sends as bytes, by its name. */
 export const BINARY_KINDS = {
 ${values(server.filter(isBinary).map((each) => [each.name, each['x-ledfx-binary-kind']]))}
+} as const;
+
+/** The first byte of what a client sends as bytes, by its name. Its parts are where LedFx has them. */
+export const CLIENT_BINARY_KINDS = {
+${values(streamed.map((each) => [each.name, each['x-ledfx-binary-kind']]))}
 } as const;
 
 /** At which byte each of its parts begins. All numbers have their lowest byte first. */

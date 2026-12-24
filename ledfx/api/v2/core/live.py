@@ -38,6 +38,8 @@ class LiveSpec:
     tag: str
     # What LedFx sends later because of the message, besides the answer.
     sends: tuple[type[ServerMessage] | BinaryMessage, ...]
+    # What the client sends into the stream that the message opens.
+    takes: tuple[BinaryMessage, ...]
 
 
 class LiveRouter:
@@ -54,10 +56,13 @@ class LiveRouter:
         self.handlers: list[LiveSpec] = []
 
     def on(
-        self, *, sends: Sequence[type[ServerMessage] | BinaryMessage] = ()
+        self,
+        *,
+        sends: Sequence[type[ServerMessage] | BinaryMessage] = (),
+        takes: Sequence[BinaryMessage] = (),
     ) -> Callable[[F], F]:
         def decorator(fn: F) -> F:
-            self.handlers.append(LiveSpec(fn, self.tag, tuple(sends)))
+            self.handlers.append(LiveSpec(fn, self.tag, tuple(sends), tuple(takes)))
             return fn
 
         return decorator

@@ -5,9 +5,16 @@ import json
 import struct
 from collections.abc import Collection, Sequence
 from dataclasses import dataclass
-from typing import Annotated, Literal, Self
+from typing import Annotated, Literal, NamedTuple, Self
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, JsonValue
+from pydantic import (
+    AwareDatetime,
+    BaseModel,
+    ConfigDict,
+    Field,
+    JsonValue,
+    StringConstraints,
+)
 
 from ledfx.api.client_messages import BroadcastType, ClientType
 from ledfx.api.v2.core.problem import Problem
@@ -21,9 +28,22 @@ MAX_ID = 2**32 - 1  # it has 4 bytes in a binary message
 StreamId = Annotated[int, Field(ge=0, le=MAX_ID)]
 
 
-BinaryType = Literal["uint8", "uint16", "uint32", "float32"]
+MAX_NAME_LENGTH = 64
+# What people call a client, or a stream that it opens.
+GivenName = Annotated[
+    str,
+    StringConstraints(
+        strip_whitespace=True,
+        min_length=1,
+        max_length=MAX_NAME_LENGTH,
+        pattern=r"^[^\x00-\x1f\x7f-\x9f]*$",  # no control characters
+    ),
+]
+
+BinaryType = Literal["uint8", "int16", "uint16", "uint32", "float32"]
 _STRUCT_CODES: dict[BinaryType, str] = {
     "uint8": "B",
+    "int16": "h",
     "uint16": "H",
     "uint32": "I",
     "float32": "f",
@@ -49,10 +69,27 @@ _HEADER_LAYOUT = (
 )
 
 
+class BinaryHeader(NamedTuple):
+    """What a binary message says of itself."""
+
+    kind: int
+    rows: int
+    columns: int
+    id: int
+
+    @classmethod
+    def of(cls, message: bytes) -> Self | None:
+        """The header of message, or None if it is too short for one."""
+        if len(message) < _BINARY_HEADER.size:
+            return None
+        kind, _, rows, columns, _, id = _BINARY_HEADER.unpack_from(message)
+        return cls(kind, rows, columns, id)
+
+
 @dataclass(frozen=True)
 class BinaryMessage:
-    """A kind of binary message from LedFx. name is its key in the AsyncAPI
-    document."""
+    """A kind of binary message, from LedFx or to it. name is its key in the
+    AsyncAPI document."""
 
     kind: int
     name: str
@@ -67,6 +104,17 @@ class BinaryMessage:
 
     def pack(self, id: int, rows: int, columns: int, data: bytes) -> bytes:
         return _BINARY_HEADER.pack(self.kind, 0, rows, columns, 0, id) + data
+
+    def length(self, header: BinaryHeader) -> int:
+        """How many bytes a message with this header has."""
+        value = struct.calcsize(_STRUCT_CODES[self.data_type])
+        cells = header.rows * header.columns
+        return _BINARY_HEADER.size + cells * self.values_per_cell * value
+
+    @staticmethod
+    def data_of(message: bytes) -> memoryview:
+        """What follows the header, without a copy."""
+        return memoryview(message)[_BINARY_HEADER.size :]
 
 
 def binary_header_layout() -> dict[str, object]:

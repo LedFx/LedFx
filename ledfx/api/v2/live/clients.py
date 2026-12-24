@@ -10,7 +10,6 @@ from pydantic import (
     ConfigDict,
     Field,
     JsonValue,
-    StringConstraints,
 )
 
 from ledfx.api.client_messages import (
@@ -30,8 +29,10 @@ from ledfx.api.v2.core.live import LiveRouter
 from ledfx.api.v2.core.live_connection import Connection
 from ledfx.api.v2.core.problem import ProblemError
 from ledfx.api.v2.models.live import (
+    MAX_NAME_LENGTH,
     ClientMessage,
     ClientMessages,
+    GivenName,
     MessageFromClient,
     MessageSender,
     Ok,
@@ -47,17 +48,6 @@ live = LiveRouter(tag="clients")
 
 MAX_WAITING_MESSAGES = 64  # for a slow client
 MAX_TARGETS = 256
-MAX_NAME_LENGTH = 64
-
-ClientName = Annotated[
-    str,
-    StringConstraints(
-        strip_whitespace=True,
-        min_length=1,
-        max_length=MAX_NAME_LENGTH,
-        pattern=r"^[^\x00-\x1f\x7f-\x9f]*$",  # no control characters
-    ),
-]
 
 
 @dataclass(frozen=True)
@@ -84,7 +74,7 @@ class JoinClients(ClientMessage):
     """
 
     type: Literal["join_clients"]
-    name: ClientName | None = Field(
+    name: GivenName | None = Field(
         description="What people call this client. Null for a name that LedFx makes"
         " from the client's id"
     )

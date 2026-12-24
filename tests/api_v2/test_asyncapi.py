@@ -151,6 +151,7 @@ def test_every_message_of_the_table_is_in_it(document: Document) -> None:
         "dmx",
         "log",
         "client_messages",
+        "SoundBlock",
     }
     assert len(names) == len(set(names))
     websocket = as_dict(as_dict(document["channels"])["websocket"])
@@ -175,6 +176,18 @@ def test_a_binary_message_says_its_layout(document: Document) -> None:
         ],
     }
     assert frame["x-ledfx-binary-data"] == {"type": "uint8", "values_per_cell": 3}
+
+
+def test_a_stream_of_the_client_says_what_goes_into_it(document: Document) -> None:
+    operation = as_dict(as_dict(document["operations"])["open_sound_stream.takes"])
+    assert operation["action"] == "receive"
+    assert operation["messages"] == [
+        {"$ref": "#/channels/websocket/messages/SoundBlock"}
+    ]
+    messages = as_dict(as_dict(document["components"])["messages"])
+    block = as_dict(messages["SoundBlock"])
+    assert block["x-ledfx-binary-kind"] == 3
+    assert block["x-ledfx-binary-data"] == {"type": "int16", "values_per_cell": 1}
 
 
 def test_every_message_has_a_summary_that_is_a_sentence(document: Document) -> None:

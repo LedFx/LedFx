@@ -1197,6 +1197,40 @@ The clients of v1's websocket take part: they send with `broadcast` and hear
 `client_broadcast`. Each of them hears every message, whoever it is for, and finds
 in `target_uuids` whether it is meant. So a message is no place for a secret.
 
+**Sound from a browser.** `open_sound_stream` makes the client one of LedFx's sound
+inputs, with a name:
+
+```text
+client  {"type": "open_sound_stream", "id": 5, "name": "Kitchen tablet", "sample_rate": 48000}
+LedFx   {"type": "ok", "id": 5, "fps": null}
+client  <binary: 12 bytes of header, then the samples>
+```
+
+`GET /audio/devices` lists it as an input of the kind `web`, and `PATCH /config` chooses
+it, as any other. It ends with a `close` of that id, or with the connection. When the
+chosen input sends nothing for a quarter of a second, or has ended, LedFx hears silence.
+It listens again when a stream of that name opens. If several streams have one name,
+LedFx hears the one that opened last, and the one before it once that has ended. A client
+of v1's websocket and one of v2's shouldn't use the same name: they would disturb each
+other.
+
+A browser gives a page the microphone and an `AudioWorklet` only over `https`, or on
+`localhost`: see [LedFx over HTTPS](howto/https.md).
+
+Each `SoundBlock` is a binary message with the header of a preview: kind 3, one row, a
+column for each sample, the `id` of the stream, and 0 in the reserved bytes. Then
+comes a little-endian signed 16-bit integer for each sample of one channel. The limits:
+
+| | |
+|---|---|
+| Sample rate | 8000 to 384000 a second |
+| One block | up to a tenth of a second |
+| In all | as much sound as is played and a tenth more, and a quarter of a second at once after a pause |
+| Streams | 4 for each connection |
+
+LedFx leaves out what is over a limit. For that, and for a block that isn't right, it
+sends an `error` with the `id`, at most one a second for each stream. The stream goes on.
+
 **A lighting desk** (`subscribe_dmx`): what a DMX input hears, so that a
 client can show which channels move. The first `dmx` comes at once. After
 that, all universes come again whenever a value changes, at most as often as the
@@ -1213,6 +1247,8 @@ The messages and their fields are in an AsyncAPI 3.1 document, at
 |---|---|---|---|
 | `close` | - | End what the message with this id opened. | - |
 | `join_clients` | `name`, `client_type` | Say who you are, and hear what other clients send you. | `client_messages` |
+| `open_sound_stream` | `name`, `sample_rate` | Be one of LedFx's sound inputs, and send it sound. | - |
+| `SoundBlock` | binary | The next piece of sound. | - |
 | `send_client_message` | `topic`, `to`, `payload` | Send a message to other clients that joined, of v2 or of v1. | - |
 | `subscribe_audio_level` | - | Hear ten times a second how loud the sound is. | `audio_level` |
 | `subscribe_changes` | `resources` | Hear which resources change. | `changes` |
@@ -1258,7 +1294,7 @@ than one call. The options of a call can differ.
 
 | v1 | Planned in v2 |
 |---|---|
-| `GET /api/websocket` | `GET /websocket`. Not there yet: Sound and visualiser frames from the browser |
+| `GET /api/websocket` | `GET /websocket`. Not there yet: Visualiser frames from the browser |
 
 ### Covered by v2
 

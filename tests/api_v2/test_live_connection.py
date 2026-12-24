@@ -14,7 +14,14 @@ from ledfx.api.v2.core import live_connection
 from ledfx.api.v2.core.live import LiveRouter
 from ledfx.api.v2.core.live_connection import MAX_OPEN_IDS, MAX_WAITING, Connection
 from ledfx.api.v2.live import close
-from ledfx.api.v2.models.live import ClientMessage, Ok, ResourceNotice, ServerMessage
+from ledfx.api.v2.models.live import (
+    BinaryHeader,
+    BinaryMessage,
+    ClientMessage,
+    Ok,
+    ResourceNotice,
+    ServerMessage,
+)
 from ledfx.errors import NotFound
 from ledfx.events import Resource, ResourceChange
 from tests.api_v2.live_client import (
@@ -56,6 +63,13 @@ class ListenAndSay(ClientMessage):
     fail: bool = False
 
 
+class Take(ClientMessage):
+    """Opens a stream that the client fills."""
+
+    type: Literal["take"]
+    fail: bool = False
+
+
 class Crash(ClientMessage):
     type: Literal["crash"]
 
@@ -69,6 +83,7 @@ class Said(ServerMessage):
 def closed() -> list[int]:
     """The ids whose stream was closed, in order."""
     CLOSED.clear()
+    TAKEN.clear()
     return CLOSED
 
 
@@ -78,6 +93,32 @@ CLOSED: list[int] = []
 @live.on()
 def listen(message: Listen, connection: Connection) -> Ok:
     connection.on_close(lambda: CLOSED.append(message.id))
+    return Ok(id=message.id)
+
+
+PIECE = BinaryMessage(
+    kind=200,
+    name="Piece",
+    summary="Something.",
+    data="bytes.",
+    data_type="uint8",
+    values_per_cell=1,
+)
+TAKEN: list[bytes] = []
+
+
+@live.on(takes=[PIECE])
+def take(message: Take, connection: Connection) -> Ok:
+    def keep(header: BinaryHeader, piece: bytes) -> None:
+        data = bytes(PIECE.data_of(piece))
+        if data == b"bad":
+            raise NotFound("Thing", "gone")
+        TAKEN.append(data)
+
+    connection.on_binary(PIECE, keep)
+    connection.on_close(lambda: CLOSED.append(message.id))
+    if message.fail:
+        raise NotFound("Thing", "gone")
     return Ok(id=message.id)
 
 
@@ -593,3 +634,77 @@ async def test_the_rest_of_ledfx_has_its_turn_between_two_messages() -> None:
         await asyncio.wait_for(work, timeout=5)
         steps = [b - a for a, b in pairwise([0, *closed_at_each_turn])]
         assert max(steps) == 1
+
+
+def piece(id: int, data: bytes) -> bytes:
+    return PIECE.pack(id, 1, len(data), data)
+
+
+async def test_binary_messages_go_to_the_stream_with_their_id() -> None:
+    async with serve_live(make_core(), ROUTERS) as server:
+        client = await server.connect()
+        await client.ask("take", 1)
+        await client.socket.send_bytes(piece(1, b"one"))
+        await client.expect_nothing_more()
+        await client.ask("listen", 2)  # which takes none
+        for id in (2, 3):
+            await client.socket.send_bytes(piece(id, b"other"))
+        assert await refusal(client) == (2, "binary_message_not_expected")
+        await client.expect_nothing_more()  # one a second
+    assert TAKEN == [b"one"]
+
+
+async def test_a_stream_takes_nothing_once_it_has_ended(closed: list[int]) -> None:
+    async with serve_live(make_core(), ROUTERS) as server:
+        client = await server.connect()
+        await client.ask("take", 1)
+        await client.ask("close", 1)
+        await client.socket.send_bytes(piece(1, b"late"))
+        assert await refusal(client) == (1, "binary_message_not_expected")
+    assert closed == [1]
+    assert TAKEN == []
+
+
+async def test_a_refused_message_leaves_the_stream_that_has_its_id() -> None:
+    async with serve_live(make_core(), ROUTERS) as server:
+        client = await server.connect()
+        await client.ask("take", 1)
+        assert (await client.ask("take", 1, fail=True))["type"] == "error"
+        await client.socket.send_bytes(piece(1, b"one"))
+        await client.expect_nothing_more()
+    assert TAKEN == [b"one"]
+
+
+async def test_a_stream_of_good_and_bad_messages_is_no_stream_of_errors() -> None:
+    async with serve_live(make_core(), ROUTERS) as server:
+        client = await server.connect()
+        await client.ask("take", 1)
+        await client.ask("take", 2)
+        for _ in range(50):
+            for id in (1, 2):
+                await client.socket.send_bytes(piece(id, b"bad"))
+                await client.socket.send_bytes(piece(id, b"good"))
+        # Each stream has its own.
+        assert await refusal(client) == (1, "thing_missing_no_key")
+        assert await refusal(client) == (2, "thing_missing_no_key")
+        await client.expect_nothing_more()
+    assert TAKEN == [b"good"] * 100
+
+
+async def test_a_binary_message_without_a_header_is_refused() -> None:
+    async with serve_live(make_core(), ROUTERS) as server:
+        client = await server.connect()
+        await client.ask("take", 0)
+        await client.socket.send_bytes(b"\xc8" + bytes(10))
+        assert await refusal(client) == (None, "binary_message_not_expected")
+    assert TAKEN == []
+
+
+async def refusal(client: LiveClient) -> tuple[object, object]:
+    """The id of the refusal that comes next, and the key of its sentence."""
+    answer = await client.receive()
+    assert answer["type"] == "error", answer
+    problem = answer["problem"]
+    assert isinstance(problem, dict)
+    message = problem["message"]
+    return answer["id"], message["key"] if message else "thing_missing_no_key"

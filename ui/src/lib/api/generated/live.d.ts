@@ -374,6 +374,43 @@ export interface components {
              */
             type: "ok";
         };
+        /**
+         * OpenSoundStream
+         * @description Be one of LedFx's sound inputs, and send it sound.
+         *
+         *     GET /audio/devices lists it as an input of the kind web, with this name, until
+         *     the client closes this id or its connection ends. LedFx listens to it if it is
+         *     the chosen input and something needs sound. When a chosen input is back under
+         *     its name, LedFx listens to it again. If several streams have one name, LedFx hears
+         *     the one that opened last, and the one before it once that has ended.
+         *
+         *     Send the sound as it is made. LedFx takes blocks of up to a tenth of a second,
+         *     as much sound as is played and a tenth more, and a quarter of a second at once
+         *     after a pause. It leaves out what is over that, and says so with an error once a
+         *     second at most.
+         */
+        OpenSoundStream: {
+            /**
+             * ID
+             * @description Chosen by the client. It names what this message opens until a close or the end of the connection; used again, it replaces that.
+             */
+            id: number;
+            /**
+             * Name
+             * @description What people call this input
+             */
+            name: string;
+            /**
+             * Sample rate
+             * @description Samples a second, as an AudioContext's sampleRate says
+             */
+            sample_rate: number;
+            /**
+             * Type
+             * @constant
+             */
+            type: "open_sound_stream";
+        };
         /** Problem */
         Problem: {
             /**
