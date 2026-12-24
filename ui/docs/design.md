@@ -113,7 +113,12 @@ The same action is the same control, at the same place, with the same word, icon
 | Filter a list | “Search 12 types”. With no match it says so and has *Show all*, which clears the filter and goes back to the search | `search-field.svelte`, `no-match.svelte` |
 | Say how something is | A dot in its colour, and a word | `status-text.svelte` |
 | Say what is wrong with a thing | A box with a red border above what is on its page | `trouble-box.svelte` |
-| Head a part of a page | A heading in medium weight above its box | |
+| Head a part of a page | A heading in medium weight above its box, and what acts on all of it at its right | `page-section.svelte` |
+| Offer something that LedFx can do | A box with its name, a sentence and a switch, and below them how | `switch-box.svelte` |
+| Tell what to know or to do | A box above what is on the page, with a button that closes it where nothing is lost by that | `notice-box.svelte` |
+| Read what only one part of a page needs | A placeholder, why it failed, and reading again after a change | `reading.svelte.ts` |
+| Take a number | A box. Outside a form it keeps to its limits; a form says why it can't be saved | `number-input.svelte` |
+| Say why something was refused | A line in red | `error-text.svelte` |
 | A list that LedFx hasn’t told yet | A placeholder, and no “nothing yet” until LedFx has said so | `link-list.svelte` |
 | Name a page in a text | A link to it | |
 | Link to another site | A link with a small arrow out of a box, which opens in a tab of its own | `outside-link.svelte` |
