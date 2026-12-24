@@ -54,3 +54,21 @@ test('redo does again what undo took back, until something else is changed', () 
 	changeTo(7);
 	expect(draft.canRedo).toBe(false);
 });
+
+test('what is dragged on after an undo can be undone too', () => {
+	const stored = light([part(0, 9)]);
+	const draft = new LayoutDraft(
+		() => stored,
+		() => 20
+	);
+	const drag = (x: number, goesOn: boolean) =>
+		draft.changeBlock(0, { ...draft.current.blocks[0]!, x }, { goesOn });
+	drag(1, false);
+	drag(2, true);
+	draft.undo();
+	expect(draft.isChanged).toBe(false);
+	drag(3, true);
+	expect(draft.canUndo).toBe(true);
+	draft.undo();
+	expect([draft.current.blocks[0]!.x, draft.isChanged]).toEqual([0, false]);
+});

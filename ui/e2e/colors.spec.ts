@@ -35,7 +35,7 @@ test('make a gradient of your own, keep it, and remove it', async ({ page, reque
 	await expect(page.getByText('This name is taken.')).toBeVisible();
 	await expect(keep).toBeDisabled();
 	await name.fill('Harbour');
-	await keep.click();
+	await name.press('Enter');
 	await expect(trigger).toHaveText('Harbour');
 	expect(await own()).toContain('Harbour');
 	await expect.poll(stored).toMatch(/^grd_/);

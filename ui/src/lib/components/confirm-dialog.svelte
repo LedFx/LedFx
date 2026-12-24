@@ -48,7 +48,9 @@
 	/** What had the focus may go only when LedFx has done it, after the dialog. */
 	let isConfirmed = false;
 	$effect(() => {
-		if (open) isUp = true;
+		if (!open) return;
+		isUp = true;
+		submission.startOver();
 	});
 	onDestroy(() => {
 		if (isUp || isConfirmed) onclosed();
@@ -59,7 +61,7 @@
 		event.preventDefault();
 		if (submission.busy || !canConfirm) return;
 		isConfirmed = await submission.run(confirm);
-		open = !isConfirmed;
+		if (isConfirmed) open = false;
 	}
 </script>
 

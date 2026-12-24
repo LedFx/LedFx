@@ -41,3 +41,24 @@ test('forgets the reason of a setting that has changed, also in the sentence', a
 	submission.forget('speed');
 	expect(submission.problem).toBeUndefined();
 });
+
+test('an answer from before a dialog opened again does not count', async () => {
+	const submission = new Submission();
+	for (const settle of [
+		() => Promise.resolve(),
+		() => Promise.reject(new ApiError(503, 'No answer'))
+	]) {
+		let answer = () => {};
+		const before = submission.run(async () => {
+			await new Promise<void>((resolve) => (answer = resolve));
+			await settle();
+		});
+		submission.startOver();
+		expect(submission.busy).toBe(false);
+		const now = submission.run(() => Promise.reject(new ApiError(400, 'Required')));
+		expect(await now).toBe(false);
+		answer();
+		expect(await before).toBe(false);
+		expect(submission.problem).toBe('Required');
+	}
+});

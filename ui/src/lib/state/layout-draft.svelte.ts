@@ -27,6 +27,8 @@ export class LayoutDraft {
 	#edited = $state.raw<Layout>();
 	#past = $state.raw<Layout[]>([]);
 	#future = $state.raw<Layout[]>([]);
+	/** The last thing done was a change, which the next can be a part of. */
+	#isChanging = false;
 
 	constructor(light: () => Virtual, countOf: (device: DeviceId) => number | undefined) {
 		this.#light = light;
@@ -70,9 +72,10 @@ export class LayoutDraft {
 	}
 	#set(layout: Layout, goesOn: boolean): void {
 		if (!this.#edited) this.#base = this.#now();
-		if (!goesOn) this.#past = [...this.#past, this.current];
+		if (!goesOn || !this.#isChanging) this.#past = [...this.#past, this.current];
 		this.#future = [];
 		this.#edited = layout;
+		this.#isChanging = true;
 	}
 	undo(): void {
 		const before = this.#past.at(-1);
@@ -80,6 +83,7 @@ export class LayoutDraft {
 		this.#future = [...this.#future, this.current];
 		this.#past = this.#past.slice(0, -1);
 		this.#edited = this.#past.length > 0 ? before : undefined;
+		this.#isChanging = false;
 	}
 	redo(): void {
 		const next = this.#future.at(-1);
@@ -87,10 +91,12 @@ export class LayoutDraft {
 		this.#past = [...this.#past, this.current];
 		this.#future = this.#future.slice(0, -1);
 		this.#edited = next;
+		this.#isChanging = false;
 	}
 	discard(): void {
 		this.#edited = undefined;
 		this.#past = [];
 		this.#future = [];
+		this.#isChanging = false;
 	}
 }

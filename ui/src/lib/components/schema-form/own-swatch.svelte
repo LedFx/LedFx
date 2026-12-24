@@ -31,6 +31,7 @@
 	const chosen = $derived(swatchOf(value, saved));
 	const namesake = $derived(saved.find((swatch) => isSameName(swatch.name, name)));
 
+	const canSave = $derived(!submission.busy && !namesake?.builtin && name.trim() !== '');
 	const save = () =>
 		submission.run(async () => {
 			const made = await (namesake
@@ -39,6 +40,13 @@
 			await onchange(made.id);
 			typed = undefined;
 		});
+
+	/** The form around it isn't sent. */
+	function saveByEnter(event: KeyboardEvent) {
+		if (event.key !== 'Enter' || event.isComposing) return;
+		event.preventDefault();
+		if (canSave) void save();
+	}
 
 	/** Held while the dialog is up: once removed, no saved one is chosen. */
 	let asked = $state.raw<Swatch>();
@@ -59,13 +67,14 @@
 			autocomplete="off"
 			class="h-8 min-w-0 flex-1"
 			oninput={(event) => event.stopPropagation()}
+			onkeydown={saveByEnter}
 		/>
-		<Button
-			variant="outline"
-			disabled={submission.busy || namesake?.builtin || name.trim() === ''}
-			onclick={save}
-		>
-			{namesake && !namesake.builtin ? m.action_replace() : m.action_save()}
+		<Button variant="outline" disabled={!canSave} onclick={save}>
+			{submission.busy
+				? m.action_saving()
+				: namesake && !namesake.builtin
+					? m.action_replace()
+					: m.action_save()}
 		</Button>
 	</div>
 	{#if namesake && !namesake.builtin}

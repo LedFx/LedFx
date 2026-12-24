@@ -50,6 +50,9 @@
 	let typed = $state<string>();
 	const submission = new Submission();
 	const name = $derived(typed ?? initial);
+	$effect(() => {
+		if (open) submission.startOver();
+	});
 	/** From "Save" until it has faded: what is saved meanwhile has this very name. */
 	let saved = $state<string>();
 	const isTaken = $derived(name !== saved && taken.some((each) => isSameName(each, name)));

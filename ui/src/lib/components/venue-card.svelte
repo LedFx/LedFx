@@ -3,7 +3,7 @@
 	import { m } from '$lib/paraglide/messages.js';
 	import type { Venue } from '$lib/api/types';
 	import { backgroundOf } from './schema-form/palette';
-	import { href } from '$lib/router.svelte';
+	import { goTo, href } from '$lib/router.svelte';
 	import { listed } from '$lib/text';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
 	import NameDialog from './name-dialog.svelte';
@@ -27,7 +27,11 @@
 	name={venue.name}
 	{summary}
 	to={href({ name: 'venue', id: venue.id })}
-	menu={{ rename: () => (renaming = true), remove: () => (removing = true) }}
+	menu={{
+		change: () => goTo({ name: 'venue', id: venue.id }),
+		rename: () => (renaming = true),
+		remove: () => (removing = true)
+	}}
 >
 	<div
 		class="grid h-full auto-rows-fr gap-0.5"

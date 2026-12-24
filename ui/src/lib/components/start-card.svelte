@@ -76,6 +76,6 @@
 			</h3>
 			<p class="truncate text-sm text-muted-foreground" title={summary}>{summary}</p>
 		</div>
-		<MoreMenu {name} class="relative" {...menu} />
+		<MoreMenu {name} class="relative" change={edit} {...menu} />
 	</div>
 </article>
