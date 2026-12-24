@@ -39,6 +39,7 @@ from ledfx.nowplaying.models import (
     NowPlayingState,
     TrackMetadata,
 )
+from ledfx.nowplaying.models import monotonic as running_clock
 from ledfx.nowplaying.service import NowPlayingService
 from ledfx.utilities import security_utils
 from tests.test_utilities.covers import show_cover
@@ -375,6 +376,41 @@ class TestNoticesOfThePosition:
         assert told(_song(12.0, playing=False)) == 1  # back, while it is paused
         assert told(_song(12.0, playing=False)) == 0
 
+    @pytest.mark.parametrize(
+        ("playing", "off_by", "notices"),
+        [(True, 1.5, 0), (True, 2.5, 1), (False, 0.8, 0), (False, 1.5, 1)],
+    )
+    def test_a_paused_song_may_be_off_by_less(
+        self, told: Callable[..., int], playing: bool, off_by: float, notices: int
+    ) -> None:
+        told(_song(10.0, playing=playing))
+        assert told(_song(10.0 + off_by, playing=playing)) == notices
+
+    def test_a_player_that_is_off_a_little_more_each_time_sends_one(
+        self, told: Callable[..., int], clock: _Clock
+    ) -> None:
+        told(_song(0.0))
+        notices = []
+        for second in range(1, 7):
+            clock.now += 1
+            notices.append(told(_song(second * 1.4)))
+        assert notices == [0, 0, 0, 0, 0, 1]  # 2.4 seconds off
+
+    def test_the_next_song_counts_from_its_own_start(
+        self, told: Callable[..., int], clock: _Clock
+    ) -> None:
+        told(_song(100.0))
+        clock.now += 1
+        assert told(_song(0.0, title="Next")) > 0
+        clock.now += 1
+        assert told(_song(1.0, title="Next")) == 0
+
+    def test_a_length_that_wanders_sends_none(self, told: Callable[..., int]) -> None:
+        told(_song(10.0, duration=210.0))
+        assert told(_song(10.0, duration=210.4)) == 0
+        assert told(_song(10.0, duration=209.6)) == 0
+        assert told(_song(10.0, duration=230.0)) == 1
+
     def test_the_same_song_again_sends_one(
         self, told: Callable[..., int], clock: _Clock
     ) -> None:
@@ -398,6 +434,7 @@ class TestNoticesOfThePosition:
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
         """The position is as of each answer, so nobody has to read it again."""
+        assert running_clock is time.monotonic
         told(_song(10.0))
         clock.now += 1
         monkeypatch.setattr("ledfx.nowplaying.service.time.time", lambda: 5.0)

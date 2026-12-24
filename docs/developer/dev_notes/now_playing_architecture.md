@@ -273,6 +273,7 @@ Each message with metadata holds all there is to know of the track: a field that
 Key behaviour:
 - A new artwork URL is downloaded in a thread, unless the server streams the cover first; clearing the URL calls `now_playing.clear_artwork()`
 - A streamed cover that LedFx can't use clears the one on show, and the track's URL gets its turn. A URL that is no use clears only a cover that came from the URL of another track: nothing says which track a streamed cover is for
+- The position is that of the client (`current_track_position()`), which knows the server's clock. The first message after a connect can come before it does: `on_position()` brings the position then. A playback speed of 0 is a pause, and a length of 0 one that the server doesn't know
 - `clear()` resets the provider's state and calls `now_playing.clear()`
 
 Sendspin has `brings_covers` in `_SOURCES` — the album-art resolver is never invoked for it.

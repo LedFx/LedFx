@@ -794,7 +794,7 @@ class TestPositionNow:
         sampled_at = datetime.now(UTC) - timedelta(seconds=30)
         assert _position_now(10.0, sampled_at, 200.0) == pytest.approx(40.0, abs=1)
 
-    def test_unset_future_or_past_the_end_keeps_the_position(self):
+    def test_an_unset_or_future_time_keeps_the_position(self):
         from datetime import UTC, datetime, timedelta
 
         from ledfx.nowplaying.providers.smtc import _position_now
@@ -802,7 +802,15 @@ class TestPositionNow:
         now = datetime.now(UTC)
         assert _position_now(10.0, datetime(1601, 1, 1, tzinfo=UTC), None) == 10.0
         assert _position_now(10.0, now + timedelta(seconds=30), 200.0) == 10.0
-        assert _position_now(10.0, now - timedelta(seconds=300), 200.0) == 10.0
+
+    def test_it_goes_no_further_than_the_end(self):
+        """A player can be a moment late with the next track."""
+        from datetime import UTC, datetime, timedelta
+
+        from ledfx.nowplaying.providers.smtc import _position_now
+
+        sampled_at = datetime.now(UTC) - timedelta(seconds=195)
+        assert _position_now(10.0, sampled_at, 200.0) == 200.0
 
     def test_read_timing_advances_only_while_playing(self, provider):
         from datetime import UTC, datetime, timedelta

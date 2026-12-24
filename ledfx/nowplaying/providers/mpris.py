@@ -50,7 +50,7 @@ class MPRISNowPlayingProvider:
         self._push_pending = False
         self._select_lock = asyncio.Lock()
         self._name_owner_handler = None
-        self._properties_handler = None
+        self._player_handler = None
         self._active_player_name = None
         self._active_player_owner = None
 
@@ -84,13 +84,13 @@ class MPRISNowPlayingProvider:
                 self._bus.remove_message_handler(self._name_owner_handler)
             except Exception:  # noqa: BLE001, S110
                 pass
-        if self._bus is not None and self._properties_handler is not None:
+        if self._bus is not None and self._player_handler is not None:
             try:
-                self._bus.remove_message_handler(self._properties_handler)
+                self._bus.remove_message_handler(self._player_handler)
             except Exception:  # noqa: BLE001, S110
                 pass
         self._name_owner_handler = None
-        self._properties_handler = None
+        self._player_handler = None
         self._active_player_name = None
         self._active_player_owner = None
 
@@ -126,7 +126,7 @@ class MPRISNowPlayingProvider:
         _LOGGER.info("MPRIS: connected to session D-Bus")
 
         await self._install_name_owner_subscription()
-        await self._install_properties_subscription()
+        await self._install_player_subscription()
         await self._select_best_player()
 
     async def _install_name_owner_subscription(self):
@@ -188,39 +188,36 @@ class MPRISNowPlayingProvider:
         self._select_task = asyncio.ensure_future(self._select_best_player())
         log_failure_of(self._select_task)
 
-    async def _install_properties_subscription(self):
-        """Subscribe to MPRIS PropertiesChanged events."""
+    async def _install_player_subscription(self):
+        """Subscribe to what players tell: a property that changed, and a jump
+        in the track."""
         if self._bus is None:
             return
 
-        rule = (
-            "type='signal',"
-            f"interface='{_PROPS_IFACE}',"
-            "member='PropertiesChanged',"
-            f"path='{_MPRIS_PATH}'"
-        )
-
-        _reply = await self._call_method(
-            destination=_DBUS_DEST,
-            path=_DBUS_PATH,
-            interface=_DBUS_IFACE,
-            member="AddMatch",
-            signature="s",
-            body=[rule],
-        )
-
-        if _reply is None:
-            _LOGGER.warning(
-                "MPRIS: failed to register DBus PropertiesChanged match rule: %s",
-                rule,
+        for interface, member in (
+            (_PROPS_IFACE, "PropertiesChanged"),
+            (_MPRIS_PLAYER_IFACE, "Seeked"),
+        ):
+            rule = (
+                "type='signal',"
+                f"interface='{interface}',"
+                f"member='{member}',"
+                f"path='{_MPRIS_PATH}'"
             )
-            return
+            reply = await self._call_method(
+                destination=_DBUS_DEST,
+                path=_DBUS_PATH,
+                interface=_DBUS_IFACE,
+                member="AddMatch",
+                signature="s",
+                body=[rule],
+            )
+            if reply is None:
+                _LOGGER.warning("MPRIS: failed to register DBus match rule: %s", rule)
 
         def _on_message(message):
             if (
                 message.message_type != MessageType.SIGNAL
-                or message.interface != _PROPS_IFACE
-                or message.member != "PropertiesChanged"
                 or message.path != _MPRIS_PATH
             ):
                 return
@@ -232,17 +229,18 @@ class MPRISNowPlayingProvider:
             if message.sender != self._active_player_owner:
                 return
 
-            if not message.body or len(message.body) < 1:
-                return
+            signal = (message.interface, message.member)
+            seeked = signal == (_MPRIS_PLAYER_IFACE, "Seeked")
+            changed = (
+                signal == (_PROPS_IFACE, "PropertiesChanged")
+                and message.body
+                and message.body[0] == _MPRIS_PLAYER_IFACE
+            )
+            if seeked or changed:
+                self._schedule_push_metadata()
 
-            iface_name = message.body[0]
-            if iface_name != _MPRIS_PLAYER_IFACE:
-                return
-
-            self._schedule_push_metadata()
-
-        self._properties_handler = _on_message
-        self._bus.add_message_handler(self._properties_handler)
+        self._player_handler = _on_message
+        self._bus.add_message_handler(self._player_handler)
 
     def _schedule_push_metadata(self):
         if self._loop is None:
@@ -398,13 +396,17 @@ class MPRISNowPlayingProvider:
             now_playing.clear(SOURCE_ID)
             return
 
-        # Free timing: both already arrived in the reply above. Duration comes
-        # as microseconds. Position is deliberately NOT read - it needs its own
-        # Get('Position') call, and nothing here polls.
+        # Free timing: all of it arrived in the reply above, in microseconds. No
+        # player tells of its position as the track goes on, and nothing here asks:
+        # the service counts on by itself until the next change or jump.
         duration = None
         length_us = self._variant_value(metadata.get("mpris:length"))
         if isinstance(length_us, (int, float)) and length_us > 0:
             duration = length_us / 1_000_000
+        position = None
+        position_us = self._variant_value(props.get("Position"))
+        if isinstance(position_us, (int, float)) and position_us >= 0:
+            position = position_us / 1_000_000
 
         now_playing.set_metadata(
             SOURCE_ID,
@@ -414,6 +416,7 @@ class MPRISNowPlayingProvider:
                 artist=artist,
                 album=album,
                 track_id=track_id,
+                position=position,
                 duration=duration,
                 playing=(status == "Playing") if status is not None else None,
             ),

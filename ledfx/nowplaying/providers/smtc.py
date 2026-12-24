@@ -70,9 +70,9 @@ def _position_now(
 
     SMTC reports the position as of LastUpdatedTime, which can be long ago:
     LedFx attached mid-song, or the player updates its timeline only on a
-    seek or a pause. An unset time (it reads as the year 1601), a time in
-    the future, or one that would put the position past the end is not
-    trusted, and the position is kept as reported.
+    seek or a pause. An unset time (it reads as the year 1601) or a time in
+    the future is not trusted, and the position is kept as reported. Past the
+    end it is the end: most often the player is a moment late with the next track.
     """
     if sampled_at.year <= _UNSET_TIME_YEAR:
         return position
@@ -80,9 +80,9 @@ def _position_now(
         sampled_at = sampled_at.replace(tzinfo=UTC)
     elapsed = (datetime.now(UTC) - sampled_at).total_seconds()
     advanced = position + elapsed
-    if elapsed < 0 or (duration is not None and advanced > duration):
+    if elapsed < 0:
         return position
-    return advanced
+    return advanced if duration is None else min(advanced, duration)
 
 
 def _looks_like_a_cover(artwork: ArtworkReference) -> bool:

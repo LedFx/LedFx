@@ -12,7 +12,7 @@ import io
 import logging
 import threading
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import Enum, auto
 from functools import partial
 from time import monotonic
@@ -108,26 +108,33 @@ class _ServerState(Protocol):
     def metadata(self) -> object: ...
 
 
-def _track_in(server_state_payload: _ServerState) -> TrackMetadata | None:
+def _track_in(
+    server_state_payload: _ServerState, position_ms: int | None
+) -> TrackMetadata | None:
     """None when the message isn't about the track. Safe from any thread."""
     from aiosendspin.models.metadata import MetadataStatePayload
 
     metadata = server_state_payload.metadata
     if not isinstance(metadata, MetadataStatePayload):
         return None
+    progress = metadata.progress
     return TrackMetadata(
         source_id=SOURCE_ID,
         title=metadata.title,
         artist=metadata.artist,
         album=metadata.album,
         artwork_url=metadata.artwork_url,
+        position=None if position_ms is None else position_ms / 1000,
+        # 0 is a length that the server doesn't know.
+        duration=progress.track_duration / 1000 or None if progress else None,
+        playing=progress.playback_speed > 0 if progress else None,
     )
 
 
 class SendspinNowPlayingProvider:
     """Bridges Sendspin metadata callbacks to the NowPlayingService.
 
-    on_metadata, on_artwork, clear and stop are called from the stream's
+    on_metadata, on_position, on_artwork, clear and stop are called from the stream's
     thread, or from whichever thread closes the stream. They only hand over:
     everything else here, and every change they lead to, runs on the core's
     event loop, in the order it was reported.
@@ -175,13 +182,16 @@ class SendspinNowPlayingProvider:
         # including disconnect, in FIFO order on the core's event loop.
         call_on_loop(self._ledfx.loop, callback)
 
-    def on_metadata(self, server_state_payload: _ServerState | None) -> None:
+    def on_metadata(
+        self, server_state_payload: _ServerState | None, position_ms: int | None = None
+    ) -> None:
         """Handle a server/state update from aiosendspin. None says that the
-        server no longer tells what plays."""
+        server no longer tells what plays. position_ms is where the track is now,
+        or None as long as the client doesn't know the server's clock."""
         if server_state_payload is None:
             self.clear()
             return
-        track = _track_in(server_state_payload)
+        track = _track_in(server_state_payload, position_ms)
         # A later frame must not run ahead of this metadata update.
         with self._ingress_lock:
             if self._stopped:
@@ -191,6 +201,24 @@ class SendspinNowPlayingProvider:
             epoch = self._epoch
         if track is not None:
             self._dispatch(lambda: self._apply_metadata(track, epoch))
+
+    def on_position(self, position_ms: int | None) -> None:
+        """Where the track of the last metadata is now."""
+        if position_ms is None:
+            return
+        with self._ingress_lock:
+            if self._stopped:
+                return
+            epoch = self._epoch
+        self._dispatch(lambda: self._apply_position(position_ms / 1000, epoch))
+
+    def _apply_position(self, position: float, epoch: int) -> None:
+        now_playing = getattr(self._ledfx, "now_playing", None)
+        if now_playing is None or epoch != self._epoch:
+            return
+        track = now_playing.get_current().metadata
+        if track is not None and track.source_id == SOURCE_ID:
+            now_playing.set_metadata(SOURCE_ID, replace(track, position=position))
 
     def _apply_metadata(self, track: TrackMetadata, epoch: int) -> None:
         if epoch != self._epoch:
