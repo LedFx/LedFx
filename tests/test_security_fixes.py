@@ -5,8 +5,12 @@ import json
 import subprocess
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
+from email.message import Message
+from io import BytesIO
 from pathlib import Path
 from types import ModuleType
+from urllib.error import HTTPError
+from urllib.request import Request
 
 import pytest
 from packaging.version import Version
@@ -71,8 +75,9 @@ def answers(
             releases = {"2.8.0": [uploaded], "2.8.1": [uploaded], "2.9.0b1": [uploaded]}
             info = {"project_urls": project, "home_page": None}
             return json.dumps({"info": info, "releases": releases}).encode()
-        if url.endswith("/advisories/GHSA-1"):
-            return json.dumps({"type": "reviewed"} if reviewed else {}).encode()
+        if url == f"{API}/advisories?ghsa_id=GHSA-1":
+            return json.dumps([advisory] if reviewed else []).encode()
+        assert "/advisories/" not in url  # the workflow's token may not read these
         own = "/repos/urllib3/urllib3/security-advisories" in url
         in_database = database and url.startswith(f"{API}/advisories?")
         if in_database:
@@ -131,6 +136,52 @@ def test_advisories_of_the_project_and_the_database(
     assert [release.version for release, _ in fixes.values()] == [
         Version("2.8.1") for _ in found
     ]
+
+
+def refuse(tool: ModuleType, monkeypatch: pytest.MonkeyPatch, body: str) -> None:
+    def urlopen(request: Request, timeout: float) -> None:
+        answer = BytesIO(body.encode())
+        raise HTTPError(request.full_url, 403, "Forbidden", Message(), answer)
+
+    monkeypatch.setattr(tool, "urlopen", urlopen)
+    monkeypatch.setattr(tool, "REFUSED", [])
+
+
+def test_a_project_that_refuses_is_noted(
+    tool: ModuleType, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    refuse(tool, monkeypatch, "the organization has an IP allow list enabled")
+    url = f"{API}/repos/a/b/security-advisories?per_page=100"
+
+    assert json.loads(tool.fetch(url)) == {}
+    assert tool.REFUSED == [url]
+
+
+@pytest.mark.parametrize(
+    ("path", "body"),
+    [
+        pytest.param(
+            "repos/a/b/security-advisories", "API rate limit exceeded", id="limit"
+        ),
+        pytest.param(
+            "repos/a/b/security-advisories",
+            "Resource not accessible by integration",
+            id="token",
+        ),
+        pytest.param(
+            "advisories?affects=a@1", "Resource not accessible", id="database"
+        ),
+    ],
+)
+def test_another_refusal_ends_the_run_with_url_and_body(
+    tool: ModuleType, monkeypatch: pytest.MonkeyPatch, path: str, body: str
+) -> None:
+    refuse(tool, monkeypatch, body)
+
+    with pytest.raises(RuntimeError) as error:
+        tool.fetch(f"{API}/{path}")
+
+    assert str(error.value) == f"{API}/{path}: 403 {body}"
 
 
 def test_a_python_name_is_found_however_it_is_written(
