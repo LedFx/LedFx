@@ -108,7 +108,9 @@ async def test_the_asset_routes_leave_the_loop_free(client: Client) -> None:
         uploaded = await client.post("/api/assets", data=upload("new.png"))
         listed = await client.get("/api/assets")
         built_in = await client.get("/api/assets_fixed")
-        downloaded = await client.get("/api/assets/download?path=new.png")
+        # Not new.png: LedFx closes the file a moment after the client has it all, and
+        # Windows deletes no open file.
+        downloaded = await client.get("/api/assets/download?path=still.png")
         deleted = await client.delete("/api/assets?path=new.png")
 
     assert calls == []
