@@ -831,8 +831,8 @@ Behaviour worth knowing:
   one that plays, until that stops. That list is a 409 while the integration is not
   connected, so let the user add it first, and choose a speaker then.
 - LedFx starts the scene of a song trigger when the song that plays now
-  (`GET /now-playing`) gets to its `position_ms`, so the player must tell its
-  position. It knows the song by Spotify's id. Where the player has none, it goes by
+  (`GET /now-playing`) gets to its `position_ms`, also while the Spotify integration
+  is switched off. The player must tell its position. It knows the song by Spotify's id. Where the player has none, it goes by
   `song_name`: send `Title - Artist`, with the first artist only.
 - A pause holds the scene back. A jump past its moment doesn't start it. After a jump
   back it starts again. A step of less than 2 seconds is no jump: players correct their

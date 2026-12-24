@@ -7,10 +7,13 @@ from urllib.parse import quote
 
 import pytest
 
+from ledfx.configuration.models import LedFxConfig
 from ledfx.integrations import IntegrationManager
+from ledfx.integrations.spotify import Triggers
 from ledfx.scenes import SceneManager
 from tests.api_v2.virtuals_client import Client, core_of, expect_problem
 from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.song_moments import stored_triggers, with_song_moments
 from tests.test_utilities.virtuals_core import enter_safe_mode
 
 URL = "/api/v2/integrations/int_mvs1c00000/triggers"
@@ -55,15 +58,15 @@ class TriggerJson(TypedDict):
 
 @pytest.fixture
 def v2_ledfx() -> MagicMock:
-    core = fake_ledfx(CONFIG)
+    core = fake_ledfx(with_song_moments(CONFIG))
     core.scenes = SceneManager(core)
     core.integrations = IntegrationManager(core)
     core.integrations.create_from_config(core.config.integrations)
     return core
 
 
-def stored(client: Client) -> object:
-    return core_of(client).config.integrations[0].data
+def stored(client: Client) -> Triggers:
+    return stored_triggers(core_of(client))
 
 
 async def listed(client: Client) -> list[TriggerJson]:
@@ -114,9 +117,14 @@ async def test_a_moment_has_one_trigger(v2_client: Client, scene_id: str) -> Non
 
 def store_as_v1(client: Client, triggers: dict[str, object]) -> None:
     """v1 checks none of this."""
-    music = core_of(client).integrations.get("int_mvs1c00000")
-    assert music is not None
-    music.restore_from_data(triggers)
+    core = core_of(client)
+    entry = core.config.integrations[0].model_copy(update={"data": triggers})
+    stored = with_song_moments({"integrations": [entry.model_dump()]})
+    config = LedFxConfig.model_validate(stored)
+    core.config.song_moments = config.song_moments
+    core.integrations.get("int_mvs1c00000").restore_from_data(
+        config.integrations[0].data
+    )
 
 
 async def test_a_moment_that_v1_stored_as_a_float_is_the_same(

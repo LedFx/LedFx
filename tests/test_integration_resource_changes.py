@@ -13,6 +13,7 @@ from ledfx.integrations.spotify import Spotify
 from ledfx.trouble import TroubleCode
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.resource_changes import resource_changes
+from tests.test_utilities.song_moments import with_song_moments
 
 CHANGED = ("integration", "spotify", "changed")
 REMOVED = ("integration", "spotify", "removed")
@@ -27,17 +28,19 @@ async def ledfx(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[MagicMock]:
 
     monkeypatch.setattr(Spotify, "connect", connect)
     ledfx = fake_ledfx(
-        {
-            "scenes": {"party": {"name": "Party", "virtuals": {}}},
-            "integrations": [
-                {
-                    "id": "spotify",
-                    "type": "spotify",
-                    "config": {"name": "Spotify"},
-                    "data": {"party": {"song1-0": ["song1", "Song One", 0]}},
-                }
-            ],
-        }
+        with_song_moments(
+            {
+                "scenes": {"party": {"name": "Party", "virtuals": {}}},
+                "integrations": [
+                    {
+                        "id": "spotify",
+                        "type": "spotify",
+                        "config": {"name": "Spotify"},
+                        "data": {"party": {"song1-0": ["song1", "Song One", 0]}},
+                    }
+                ],
+            }
+        )
     )
     ledfx.loop = asyncio.get_running_loop()
     ledfx.integrations = IntegrationManager(ledfx)

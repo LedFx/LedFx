@@ -44,6 +44,7 @@ from ledfx.updates import UpdateCheck
 from ledfx.virtuals import Virtual, VirtualManager
 from tests.test_utilities.fake_ledfx import core_device_frames, fake_ledfx
 from tests.test_utilities.palette import color_id, saved_colors
+from tests.test_utilities.song_moments import stored_triggers
 from tests.test_utilities.v1_requests import call_v1, v1_reason
 
 
@@ -562,6 +563,7 @@ def _spotify() -> tuple[MagicMock, Spotify]:
     spotify = ledfx.integrations.get("sp")
     assert isinstance(spotify, Spotify)
     spotify.add_trigger("s1", "abc", "Song", 1000)
+    ledfx.config_store.request_save.reset_mock()
     return ledfx, spotify
 
 
@@ -579,8 +581,8 @@ async def test_spotify_put_moves_a_trigger_to_another_scene() -> None:
     )
     assert (status, reply) == (200, {"status": "success"})
     assert spotify.triggers == {"s1": {}, "s2": {"abc-1000": ["abc", "Song", 1000]}}
-    assert ledfx.config.integrations[0].data == spotify.triggers
-    ledfx.config_store.request_save.assert_called_once_with()
+    assert stored_triggers(ledfx) == spotify.triggers
+    ledfx.config_store.request_save.assert_called_with()
 
 
 @pytest.mark.parametrize(

@@ -19,6 +19,7 @@ from ledfx.preset_manager import PresetManager
 from ledfx.scenes import SceneManager
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.resource_changes import resource_changes
+from tests.test_utilities.song_moments import stored_triggers, with_song_moments
 from tests.test_utilities.stored_listeners import without_ids
 
 CONFIG: dict[str, object] = {
@@ -82,7 +83,7 @@ CONFIG: dict[str, object] = {
 def core(tmp_path: Path) -> MagicMock:
     """A core over CONFIG with the real managers and a real ConfigStore, so
     a transaction holds back the saves asked for inside it."""
-    core = fake_ledfx(CONFIG)
+    core = fake_ledfx(with_song_moments(CONFIG))
     core.config_store = ConfigStore(str(tmp_path), core.config)
     core.effects = EffectRegistry(core)
     core.scenes = SceneManager(core)
@@ -219,9 +220,7 @@ async def test_a_deleted_scene_leaves_the_integrations(
     core: MagicMock, saves: MagicMock
 ) -> None:
     await core.scenes.destroy("chill")
-    assert stored_data(core, "spotify") == {
-        "party": {"song2-0": ["song2", "Song Two", 0]}
-    }
+    assert stored_triggers(core) == {"party": {"song2-0": ["song2", "Song Two", 0]}}
     assert without_ids(stored_data(core, "qlc")) == [
         ["scene_activated", {"scene_id": "party"}, True, {"2": 255}],
         ["effect_set", {"effect_name": "Rainbow"}, True, {"3": 255}],
@@ -247,9 +246,7 @@ async def test_a_scene_delete_that_failed_can_be_tried_again(
 
     assert "chill" not in core.config.scenes
     assert playlist_scenes(core) == {"morning": ["party"], "everything": []}
-    assert stored_data(core, "spotify") == {
-        "party": {"song2-0": ["song2", "Song Two", 0]}
-    }
+    assert stored_triggers(core) == {"party": {"song2-0": ["song2", "Song Two", 0]}}
 
 
 async def test_deleting_a_scene_nothing_names_changes_nothing_else(

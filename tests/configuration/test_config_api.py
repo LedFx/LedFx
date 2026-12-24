@@ -16,6 +16,7 @@ from ledfx.integrations import IntegrationManager
 from ledfx.integrations.spotify import Spotify
 from ledfx.scenes import SceneManager
 from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.song_moments import stored_triggers
 
 
 def _request(method: str, body: object) -> MagicMock:
@@ -385,15 +386,15 @@ async def test_spotify_trigger_add_and_delete_persist() -> None:
         "song_position": 1000,
     }
     await endpoint.post("sp", _request("POST", trigger))
-    entry = ledfx.config.integrations[0]
-    assert entry.data == {"s1": {"abc-1000": ["abc", "Song", 1000]}}
+    assert stored_triggers(ledfx) == {"s1": {"abc-1000": ["abc", "Song", 1000]}}
     assert spotify.get_triggers() == {
         "s1": {"name": "S1", "abc-1000": ["abc", "Song", 1000]}
     }
-    ledfx.config_store.request_save.assert_called_once()
+    ledfx.config_store.request_save.assert_called()
+    ledfx.config_store.request_save.reset_mock()
     await endpoint.delete("sp", _request("DELETE", {"trigger_id": "abc-1000"}))
-    assert entry.data == {"s1": {}}
-    assert ledfx.config_store.request_save.call_count == 2
+    assert stored_triggers(ledfx) == {"s1": {}}
+    ledfx.config_store.request_save.assert_called()
 
 
 async def test_integration_update_keeps_stored_data() -> None:
@@ -440,10 +441,9 @@ async def test_new_integration_stores_raw_data_not_display_data(
     vars(spotify).update(_id="sp", _type="spotify")  # set by the registry
     spotify.add_trigger("s1", "abc", "Song", 1000)
     ledfx.integrations = IntegrationManager(ledfx)
-    # The new integration has a trigger, so its data adds the scene names.
+    # The new integration has a trigger, so what it shows adds the scene names.
     monkeypatch.setattr(ledfx.integrations, "create", MagicMock(return_value=spotify))
     body = {"type": "spotify", "config": {"name": "Spotify"}}
     await IntegrationsEndpoint(ledfx).post(_request("POST", body))
-    assert ledfx.config.integrations[0].data == {
-        "s1": {"abc-1000": ["abc", "Song", 1000]}
-    }
+    assert ledfx.config.integrations[0].data == {"s1": {}}
+    assert stored_triggers(ledfx) == {"s1": {"abc-1000": ["abc", "Song", 1000]}}

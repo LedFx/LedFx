@@ -266,17 +266,9 @@ def test_v2_keeps_the_triggers_spotify_already_has() -> None:
     assert v1_to_v2(out) == out
 
 
-def test_v2_strips_and_logs_triggers_without_a_spotify_entry(
-    caplog: pytest.LogCaptureFixture,
-) -> None:
-    caplog.set_level("INFO")
-    out = migrate_to(2, _spotify_v1([]))
-    assert out["scenes"] == {
-        "s1": {"name": "S1", "virtuals": {}, "x": [1]},
-        "s2": {"name": "S2", "virtuals": {}},
-    }
-    assert out["integrations"] == []
-    assert "abc-1000" in caplog.text
+def test_v2_leaves_triggers_without_a_spotify_entry_for_a_later_step() -> None:
+    v1 = _spotify_v1([])
+    assert migrate_to(2, v1) == v1
 
 
 def _e131(address: object) -> dict[str, object]:

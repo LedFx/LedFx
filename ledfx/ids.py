@@ -42,6 +42,7 @@ class IdKind(StrEnum):
     SAVED_EFFECT = "eff"
     DRAFT = "drf"
     FLASH = "fls"
+    SONG_MOMENT = "mom"
 
 
 def id_pattern(kind: IdKind) -> str:

@@ -6943,31 +6943,6 @@
     {
       "path": "ledfx/integrations/spotify.py",
       "name": "implicit-any-parameter",
-      "concise_description": "`add_trigger` is missing an annotation for parameter `scene_id`"
-    },
-    {
-      "path": "ledfx/integrations/spotify.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`add_trigger` is missing an annotation for parameter `song_id`"
-    },
-    {
-      "path": "ledfx/integrations/spotify.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`add_trigger` is missing an annotation for parameter `song_name`"
-    },
-    {
-      "path": "ledfx/integrations/spotify.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`add_trigger` is missing an annotation for parameter `song_position`"
-    },
-    {
-      "path": "ledfx/integrations/spotify.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`delete_trigger` is missing an annotation for parameter `trigger_id`"
-    },
-    {
-      "path": "ledfx/integrations/spotify.py",
-      "name": "implicit-any-parameter",
       "concise_description": "`connect` is missing an annotation for parameter `msg`"
     },
     {

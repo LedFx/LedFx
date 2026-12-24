@@ -104,6 +104,11 @@ class RemovedReference(BaseModel):
             "equal_gradient: another saved gradient has the same value, and "
             "lights refer to that one. "
             "unreadable_hub: LedFx can't read where a device's bridge or server is. "
+            "unreadable_song_moment: LedFx can't read at which moment of a song the "
+            "scene starts. "
+            "song_moments_start_again: scenes that were chosen for moments of songs "
+            "did nothing, as the Spotify integration is switched off or gone. They can "
+            "start now, whatever plays the song. "
             "A later version can have more codes: "
             "show the reason for one you don't know."
         )

@@ -649,6 +649,7 @@ class SceneManager:
         removal = self.plan_removal(scene_id)
         with self._ledfx.config_store.transaction(virtuals=()):
             self._ledfx.integrations.forget_scene(scene_id)
+            self._ledfx.song_moments.forget_scene(scene_id)
             self._ledfx.playlists.forget_scene(scene_id)
             if removal.is_startup_scene:
                 config.startup_scene_id = SceneId("")

@@ -21,6 +21,7 @@ from ledfx.configuration.migrations.palette import give_the_palette_ids
 from ledfx.configuration.migrations.qlc_effect_types import name_effects_by_type
 from ledfx.configuration.migrations.real_strobe import keep_real_strobe_trigger
 from ledfx.configuration.migrations.report import MigrationReport
+from ledfx.configuration.migrations.song_moments import give_ledfx_the_song_moments
 from ledfx.configuration.migrations.v2 import v1_to_v2
 from ledfx.configuration.migrations.v3 import v2_to_v3
 from ledfx.configuration.migrations.v4 import v3_to_v4
@@ -67,6 +68,7 @@ MIGRATIONS: list[Step | ReportingStep] = [
     ReportingStep(12, rename_effect_types),
     ReportingStep(13, give_devices_hubs),
     Step(14, keep_opc_on_udp),
+    ReportingStep(15, give_ledfx_the_song_moments),
 ]
 CURRENT_SCHEMA_VERSION = MIGRATIONS[-1].to
 
