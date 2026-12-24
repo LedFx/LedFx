@@ -205,7 +205,7 @@ function windows(frames: Buffer[]) {
 		.map((_, i) => Buffer.concat(rows.slice(i, i + HEIGHT)));
 }
 
-/** How much there is to see: the share that is lit, times the number of colours. 0 when dark. */
+/** How much there is to see: the share that is lit, times the number of colors. 0 when dark. */
 function interest(rgb: Buffer) {
 	const colors = new Set();
 	let lit = 0;

@@ -1,4 +1,4 @@
-<!-- The pads of a venue: press one to colour its lights, or change what they are. -->
+<!-- The pads of a venue: press one to color its lights, or change what they are. -->
 <script lang="ts">
 	import { m } from '$lib/paraglide/messages.js';
 	import type { Venue } from '$lib/api/types';
@@ -20,7 +20,7 @@
 	const fieldFor = (format: string, title: string) =>
 		parseFields({ properties: { pad: { type: 'string', format, title } } });
 	const FIELDS = {
-		color: fieldFor('color', m.venue_pads_colour()),
+		color: fieldFor('color', m.venue_pads_color()),
 		gradient: fieldFor('gradient', m.venue_pads_gradient())
 	};
 	const MODES = [
@@ -28,7 +28,7 @@
 		{ key: 'change', label: m.action_change() }
 	] as const;
 	const KINDS = [
-		{ key: 'color', label: m.venue_pads_one_colour() },
+		{ key: 'color', label: m.venue_pads_one_color() },
 		{ key: 'gradient', label: m.venue_pads_kind_gradient() }
 	] as const;
 
@@ -56,7 +56,7 @@
 		wanted?.place === place ? wanted.kind : isGradient(pad) ? 'gradient' : 'color'
 	);
 
-	/** A pad holds a colour itself, not the id of a saved one. */
+	/** A pad holds a color itself, not the id of a saved one. */
 	const plain = (value: unknown) =>
 		cssOf(value, [...ledfx.palette.colors, ...ledfx.palette.gradients]);
 

@@ -19,12 +19,12 @@ export function lightsWith(id: string, lights: Virtual[]): Virtual[] {
 	return lights.filter(({ effect }) => effect && Object.values(effect.config).includes(id));
 }
 
-/** A saved colour or gradient as a CSS background. */
+/** A saved color or gradient as a CSS background. */
 export function backgroundOf(css: string): string | undefined {
 	return cssGradient(css) ?? cssStripes([css]);
 }
 
-/** Colours side by side, as a CSS background. */
+/** Colors side by side, as a CSS background. */
 export function cssStripes(colors: string[]): string | undefined {
 	const plain = colors.filter((color) =>
 		/^(#[\da-f]{3,8}|[a-z]+|rgba?\([\d\s.,%]+\))$/i.test(color)

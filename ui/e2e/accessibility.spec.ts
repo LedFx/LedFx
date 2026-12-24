@@ -28,7 +28,7 @@ for (const colorScheme of ['dark', 'light'] as const) {
 		await page.goto('/#/colors');
 		await page.getByRole('button', { name: 'Dusk', exact: true }).click();
 		await expect(page.getByRole('dialog')).toBeVisible();
-		expect.soft(await faults(page), 'a colour of your own').toEqual([]);
+		expect.soft(await faults(page), 'a color of your own').toEqual([]);
 
 		await request.delete(`/api/v2/colors/${dusk.id}`);
 		await pages.clear();

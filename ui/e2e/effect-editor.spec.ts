@@ -20,7 +20,7 @@ async function saveElsewhere(request: APIRequestContext, width: number) {
 	const data = { name, definition };
 	expect(await request.put(`/api/v2/effects/${mine}`, { data })).toBeOK();
 }
-/** How many colours a live preview has now. */
+/** How many colors a live preview has now. */
 const colorsIn = (preview: Locator) =>
 	preview.evaluate((canvas: HTMLCanvasElement) => {
 		const { width, height } = canvas;
@@ -197,7 +197,7 @@ test('chooses which settings every light offers', async ({ page, request }) => {
 	await width.press('Tab');
 	const config = async () => (await light(request, SHELF)).effect?.config ?? {};
 	await expect.poll(async () => Object.values(await config())).toContain(0.7);
-	expect(await config()).toHaveProperty('gradient'); // where the colours of an album go
+	expect(await config()).toHaveProperty('gradient'); // where the colors of an album go
 	await expect(page.getByRole('button', { name: /^Colors of Waves/ })).toBeVisible();
 });
 

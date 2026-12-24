@@ -19,10 +19,10 @@ test('make a gradient of your own, keep it, and remove it', async ({ page, reque
 	await trigger.click();
 	await page.getByRole('button', { name: 'Change “Ocean”' }).click();
 	const editor = page.getByRole('group', { name: 'Gradient' });
-	await editor.getByRole('button', { name: 'Add a colour', exact: true }).click();
+	await editor.getByRole('button', { name: 'Add a color', exact: true }).click();
 	await expect(editor.getByRole('slider')).toHaveCount(3);
-	await editor.getByLabel('Colour 2', { exact: true }).fill('#ff8000');
-	const middle = editor.getByRole('slider', { name: 'Place of colour #ff8000' });
+	await editor.getByLabel('Color 2', { exact: true }).fill('#ff8000');
+	const middle = editor.getByRole('slider', { name: 'Place of color #ff8000' });
 	await middle.focus();
 	await middle.press('ArrowRight');
 	await expect
@@ -51,7 +51,7 @@ test('make a gradient of your own, keep it, and remove it', async ({ page, reque
 	await request.put(effect, { data: { type: 'rainbow' } });
 });
 
-test('a light follows a saved colour when another light changes it', async ({ page, request }) => {
+test('a light follows a saved color when another light changes it', async ({ page, request }) => {
 	const effectOf = (light: string) => `/api/v2/virtuals/${light}/effect`;
 	const colorOf = async (light: string) => (await read(request, effectOf(light))).config.color;
 	const saved = { name: 'Dusk', value: '#4b0082' };
@@ -71,9 +71,9 @@ test('a light follows a saved colour when another light changes it', async ({ pa
 	}
 
 	// Mixing another only changes this light, until it takes the place of the saved one.
-	await page.getByLabel('Any colour').fill('#6a1b9a');
+	await page.getByLabel('Any color').fill('#6a1b9a');
 	await expect.poll(() => colorOf(SHELF)).toBe('#6a1b9a');
-	await expect(page.getByLabel('Name for this colour')).toHaveValue('Dusk');
+	await expect(page.getByLabel('Name for this color')).toHaveValue('Dusk');
 	await expect(page.getByText('“Dusk” changes everywhere it is used.')).toBeVisible();
 	await page.getByRole('button', { name: 'Replace' }).click();
 	await expect.poll(() => colorOf(SHELF)).toBe(dusk.id);
@@ -103,7 +103,7 @@ test('a light follows a saved colour when another light changes it', async ({ pa
 	expect((await request.delete(effectOf(DESK))).ok()).toBe(true);
 });
 
-test('a setting keeps its saved colour when another of the light has it too', async ({
+test('a setting keeps its saved color when another of the light has it too', async ({
 	page,
 	request
 }) => {
@@ -128,7 +128,7 @@ test('a setting keeps its saved colour when another of the light has it too', as
 	expect((await request.delete(`/api/v2/colors/${dusk.id}`)).ok()).toBe(true);
 });
 
-test('your own colours have a page, where a light that has one follows it', async ({
+test('your own colors have a page, where a light that has one follows it', async ({
 	page,
 	request
 }) => {
@@ -139,16 +139,16 @@ test('your own colours have a page, where a light that has one follows it', asyn
 	await request.put(effect, { data: { type: 'single_color' } });
 
 	await page.goto('/#/');
-	await page.getByRole('link', { name: 'Colours' }).click();
-	await expect(page.getByRole('heading', { level: 1, name: 'Colours' })).toBeVisible();
-	await expect(page.getByRole('region', { name: 'LedFx’s colours' })).toContainText('red');
+	await page.getByRole('link', { name: 'Colors' }).click();
+	await expect(page.getByRole('heading', { level: 1, name: 'Colors' })).toBeVisible();
+	await expect(page.getByRole('region', { name: 'LedFx’s colors' })).toContainText('red');
 
-	await page.getByRole('button', { name: 'New colour' }).click();
+	await page.getByRole('button', { name: 'New color' }).click();
 	const dialog = page.getByRole('dialog');
 	await dialog.getByLabel('Name').fill('red');
 	await expect(dialog.getByText('This name is taken.')).toBeVisible();
 	await dialog.getByLabel('Name').fill('Lagoon');
-	await dialog.getByLabel('Colour', { exact: true }).fill('#00ff00');
+	await dialog.getByLabel('Color', { exact: true }).fill('#00ff00');
 	await dialog.getByRole('button', { name: 'Save' }).click();
 	await expect(dialog).toBeHidden();
 	const id = (await own()).find(({ name }) => name === 'Lagoon')!.id;
@@ -169,14 +169,14 @@ test('your own colours have a page, where a light that has one follows it', asyn
 	await trigger.click();
 	await page.getByRole('button', { name: 'Reef', exact: true }).click();
 	await expect.poll(colorOfShelf).toBe(id);
-	await page.getByRole('link', { name: 'All your colours' }).click();
+	await page.getByRole('link', { name: 'All your colors' }).click();
 	await expect(page.getByText('On Shelf strip')).toBeVisible();
 
 	await page.getByRole('button', { name: 'Reef', exact: true }).click();
 	await expect(dialog.getByText('changes at once')).toBeVisible();
 	const preview = dialog.getByLabel('Live preview of “Shelf strip”');
 	await expect.poll(() => isGreen(preview)).toBe(true);
-	await dialog.getByLabel('Colour', { exact: true }).fill('#0000ff');
+	await dialog.getByLabel('Color', { exact: true }).fill('#0000ff');
 	await expect.poll(async () => (await reef())?.value).toBe('#0000ff');
 	await expect.poll(() => isGreen(preview)).toBe(false);
 	expect(await colorOfShelf()).toBe(id);
@@ -291,13 +291,13 @@ test('make a gradient on the page, change it and remove it', async ({ page, requ
 	await page.getByRole('button', { name: 'New gradient' }).click();
 	const dialog = page.getByRole('dialog');
 	await dialog.getByLabel('Name').fill('Harbour');
-	await dialog.getByLabel('Colour 1', { exact: true }).fill('#00ff00');
+	await dialog.getByLabel('Color 1', { exact: true }).fill('#00ff00');
 	await dialog.getByRole('button', { name: 'Save' }).click();
 	await expect(dialog).toBeHidden();
 
 	await page.getByRole('button', { name: 'Harbour', exact: true }).click();
 	await expect(dialog.getByText('No light has it now.')).toBeVisible();
-	await dialog.getByRole('button', { name: 'Add a colour', exact: true }).click();
+	await dialog.getByRole('button', { name: 'Add a color', exact: true }).click();
 	await expect.poll(async () => (await harbour())?.value).toContain('50%');
 	await dialog.getByRole('button', { name: 'Done' }).click();
 
@@ -378,21 +378,21 @@ test('the page says what to do when you have none yet', async ({ page }) => {
 		await route.fulfill({ response: answer, json: all.filter(({ builtin }) => builtin) });
 	});
 	await page.goto('/#/colors');
-	await expect(page.getByText('No colours of your own yet')).toBeVisible();
+	await expect(page.getByText('No colors of your own yet')).toBeVisible();
 	await expect(page.getByText('No gradients of your own yet')).toBeVisible();
 });
 
-test('a gradient takes the colours of a picture', async ({ page, request }) => {
+test('a gradient takes the colors of a picture', async ({ page, request }) => {
 	await page.goto('/#/colors');
 	await page.getByRole('button', { name: 'New gradient' }).click();
 	const dialog = page.getByRole('dialog', { name: 'New gradient' });
 	await dialog.getByRole('textbox', { name: 'Name' }).fill('Skull');
-	await dialog.getByRole('button', { name: 'Take the colours of a picture…' }).click();
+	await dialog.getByRole('button', { name: 'Take the colors of a picture…' }).click();
 	const pictures = page.getByRole('dialog', { name: 'Choose a picture' });
 	await expect(pictures.getByRole('button', { name: 'The effect’s own' })).toBeHidden();
 	await pictures.getByRole('button', { name: 'Burning skull' }).click();
 	await expect(pictures).toBeHidden();
-	const styles = dialog.getByRole('group', { name: 'How strong the colours are' });
+	const styles = dialog.getByRole('group', { name: 'How strong the colors are' });
 	await expect(styles.getByRole('button', { name: 'Vivid' })).toHaveAttribute(
 		'aria-pressed',
 		'true'
@@ -408,13 +408,13 @@ test('a gradient takes the colours of a picture', async ({ page, request }) => {
 	);
 	const { id, value } = all.find(({ name }) => name === 'Skull')!;
 	/** LedFx writes them without spaces, the page with. */
-	const colours = (css: string) => css.replaceAll(' ', '').match(/\d+,\d+,\d+/g);
-	expect(colours(value)).toEqual(colours(led_max));
-	expect(colours(value)).not.toEqual(colours(led_safe));
+	const colors = (css: string) => css.replaceAll(' ', '').match(/\d+,\d+,\d+/g);
+	expect(colors(value)).toEqual(colors(led_max));
+	expect(colors(value)).not.toEqual(colors(led_safe));
 	await request.delete(`/api/v2/gradients/${id}`);
 });
 
-test('the colours of a picture that come after Cancel are let go', async ({ page }) => {
+test('the colors of a picture that come after Cancel are let go', async ({ page }) => {
 	let answer = () => {};
 	await page.route('**/api/v2/images/gradients?*', async (route) => {
 		await new Promise<void>((done) => (answer = done));
@@ -425,7 +425,7 @@ test('the colours of a picture that come after Cancel are let go', async ({ page
 	const dialog = page.getByRole('dialog', { name: 'New gradient' });
 	await make.click();
 	const asked = page.waitForRequest('**/api/v2/images/gradients?*');
-	await dialog.getByRole('button', { name: 'Take the colours of a picture…' }).click();
+	await dialog.getByRole('button', { name: 'Take the colors of a picture…' }).click();
 	await page.getByRole('button', { name: 'Burning skull' }).click();
 	await asked;
 	await dialog.getByRole('button', { name: 'Cancel' }).click();

@@ -42,8 +42,8 @@
 		{/if}
 		<NowPlayingUse
 			use="gradient"
-			title={m.now_playing_colours_title()}
-			about={m.now_playing_colours_about()}
+			title={m.now_playing_colors_title()}
+			about={m.now_playing_colors_about()}
 			isForAll
 		>
 			{#snippet children(values, set)}

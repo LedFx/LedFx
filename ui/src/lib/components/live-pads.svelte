@@ -1,4 +1,4 @@
-<!-- A set of pads to play. Pressing the one that is on gives the lights their own colours back. -->
+<!-- A set of pads to play. Pressing the one that is on gives the lights their own colors back. -->
 <script lang="ts">
 	import type { Venue } from '$lib/api/types';
 	import { useLedFx } from '$lib/state/ledfx.svelte';

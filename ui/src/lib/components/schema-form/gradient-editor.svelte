@@ -1,4 +1,4 @@
-<!-- Colours on a bar: drag them, click the bar for a new one. Every change is reported at once. -->
+<!-- Colors on a bar: drag them, click the bar for a new one. Every change is reported at once. -->
 <script lang="ts">
 	import { m } from '$lib/paraglide/messages.js';
 	import PlusIcon from '@lucide/svelte/icons/plus';
@@ -14,7 +14,7 @@
 	import IconButton from '../icon-button.svelte';
 	import ColorInput from './color-input.svelte';
 	import NumberInput from './number-input.svelte';
-	import PictureColours from './picture-colours.svelte';
+	import PictureColors from './picture-colors.svelte';
 
 	/** css: where to start. */
 	let { css, onchange }: { css: string; onchange: (css: string) => void } = $props();
@@ -58,7 +58,7 @@
 
 <div role="group" aria-label={m.gradient_editor_label()} class="grid gap-3">
 	<div class="relative h-9">
-		<!-- As much shorter as a handle is wide, so that a handle stands on its colour. -->
+		<!-- As much shorter as a handle is wide, so that a handle stands on its color. -->
 		<button
 			type="button"
 			tabindex="-1"
@@ -85,7 +85,7 @@
 	</div>
 	<div class="flex items-center gap-2">
 		<ColorInput
-			label={m.gradient_editor_colour({ number: place })}
+			label={m.gradient_editor_color({ number: place })}
 			bare
 			value={current.color}
 			onchange={(color) => change(current, { color })}
@@ -113,7 +113,7 @@
 			onclick={() => add(widestGap(stops))}
 		/>
 	</div>
-	<PictureColours onchange={startFrom} />
+	<PictureColors onchange={startFrom} />
 </div>
 
 <style>

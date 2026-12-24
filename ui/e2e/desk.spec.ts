@@ -90,7 +90,7 @@ test('a lighting desk presses a pad, and its faders are a lamp', async ({ page, 
 	expect(await presses()).toBe(true);
 	await page.goBack();
 
-	// The same link becomes a lamp: a dimmer, and three colours after it.
+	// The same link becomes a lamp: a dimmer, and three colors after it.
 	const [desks] = await read(request, '/api/v2/integrations');
 	const mappings = `/api/v2/integrations/${desks.id}/mappings`;
 	const [{ id: kept }] = await read(request, mappings);
@@ -187,7 +187,7 @@ test('a link that an older LedFx stored says what has to change, at the control'
 	await expect(rows.first()).toContainText('Pad 1 of Stage');
 	expect(await stored(0)).toMatchObject({ pad_set_id: venue.id, pad_index: 0 });
 
-	await choose(page, 'Colour of lights that are gone', 'Change…', part);
+	await choose(page, 'Color of lights that are gone', 'Change…', part);
 	await expect(dialog.getByRole('alert')).toHaveText(
 		'The light it was for is gone. Choose another.'
 	);
@@ -264,8 +264,8 @@ test('without a set of pads, a button of the desk leads to where one is made', a
 	await page.goto(`/#/integrations/${id}`);
 	const part = page.getByRole('region', { name: 'What the desk does' });
 	await part.getByRole('button', { name: 'Add', exact: true }).click();
-	await page.getByRole('dialog').getByRole('link', { name: 'Make one under Colour pads' }).click();
-	await expect(page.getByRole('heading', { name: 'Colour pads', level: 1 })).toBeVisible();
+	await page.getByRole('dialog').getByRole('link', { name: 'Make one under Color pads' }).click();
+	await expect(page.getByRole('heading', { name: 'Color pads', level: 1 })).toBeVisible();
 	await expect(page.getByRole('dialog')).toBeHidden();
 	await page.getByRole('button', { name: 'New set of pads' }).click();
 	await expect(page.getByRole('dialog').getByRole('textbox', { name: 'Name' })).toBeFocused();

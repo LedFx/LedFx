@@ -32,19 +32,19 @@ test('choose what the lights do with the track that plays', async ({ page, reque
 	);
 	await page.getByRole('link', { name: 'Show it on your lights' }).click();
 
-	const colours = page.getByRole('region', { name: 'Colours from the cover' });
-	await expect(colours.getByRole('switch')).toHaveAccessibleDescription(/take the colours/);
-	await colours.getByRole('switch').click();
-	await expect(colours.getByRole('checkbox', { name: 'Shelf strip' })).toBeChecked();
-	await colours.getByRole('checkbox', { name: 'Shelf strip' }).click();
-	await expect(colours.getByRole('checkbox', { name: 'Shelf strip' })).not.toBeChecked();
-	await colours.getByRole('button', { name: 'Soft' }).click();
+	const colors = page.getByRole('region', { name: 'Colors from the cover' });
+	await expect(colors.getByRole('switch')).toHaveAccessibleDescription(/take the colors/);
+	await colors.getByRole('switch').click();
+	await expect(colors.getByRole('checkbox', { name: 'Shelf strip' })).toBeChecked();
+	await colors.getByRole('checkbox', { name: 'Shelf strip' }).click();
+	await expect(colors.getByRole('checkbox', { name: 'Shelf strip' })).not.toBeChecked();
+	await colors.getByRole('button', { name: 'Soft' }).click();
 	await expect.poll(uses).toMatchObject({ gradient: { enabled: true, variant: 'led_safe' } });
 	const { virtual_ids } = (await uses()).gradient;
 	expect(virtual_ids).toHaveLength(3);
 	expect(virtual_ids).not.toContain(SHELF);
 	// Every light again, also one that is added later.
-	await colours.getByRole('checkbox', { name: 'Shelf strip' }).click();
+	await colors.getByRole('checkbox', { name: 'Shelf strip' }).click();
 	await expect.poll(async () => (await uses()).gradient.virtual_ids).toBeNull();
 
 	const cover = page.getByRole('region', { name: 'The cover', exact: true });
@@ -78,7 +78,7 @@ test('choose what the lights do with the track that plays', async ({ page, reque
 	expect((await request.patch('/api/v2/now-playing', { data: { config } })).ok()).toBe(true);
 });
 
-test('one effect can keep its gradient, or always take the colours of the cover', async ({
+test('one effect can keep its gradient, or always take the colors of the cover', async ({
 	page,
 	request
 }) => {
@@ -130,7 +130,7 @@ test('on a Mac, the switch for players is there with Spotify, for its covers', a
 	});
 	await page.goto('/#/now-playing');
 	const players = page.getByRole('switch', { name: 'Players on LedFx’s computer' });
-	await expect(page.getByRole('region', { name: 'Colours from the cover' })).toBeVisible();
+	await expect(page.getByRole('region', { name: 'Colors from the cover' })).toBeVisible();
 	await expect(players).toBeHidden();
 	const answer = await request.post('/api/v2/integrations', {
 		data: { type: 'spotify', config: {} }

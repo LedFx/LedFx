@@ -1,4 +1,4 @@
-<!-- The browser's own colour picker, with its name beside it. -->
+<!-- The browser's own color picker, with its name beside it. -->
 <script lang="ts">
 	/** value: #rrggbb, the only form the picker takes. */
 	let {

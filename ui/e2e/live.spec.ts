@@ -57,7 +57,7 @@ test('play live: scenes, a playlist, brightness and lights off, also on a second
 	await request.put(`/api/v2/virtuals/${SHELF}/effect`, { data: { type: 'rainbow' } });
 });
 
-test('play live: a press on a pad colours its lights, and another gives them back', async ({
+test('play live: a press on a pad colors its lights, and another gives them back', async ({
 	page,
 	request
 }) => {
@@ -68,18 +68,18 @@ test('play live: a press on a pad colours its lights, and another gives them bac
 	});
 	const set = `/api/v2/pad-sets/${(await made.json()).id}`;
 	await request.patch(set, { data: { grid } });
-	const colour = async () => (await read(request, `/api/v2/virtuals/${SHELF}`)).color_override;
+	const color = async () => (await read(request, `/api/v2/virtuals/${SHELF}`)).color_override;
 
 	await page.goto('/#/live');
 	const pads = page.getByRole('group', { name: 'Bar' });
 	const blue = pads.getByRole('button', { name: 'Pad 2' });
 	await pads.getByRole('button', { name: 'Pad 1' }).tap();
-	await expect.poll(colour).toBe('#00ff00');
+	await expect.poll(color).toBe('#00ff00');
 	await blue.tap();
-	await expect.poll(colour).toBe('#0000ff');
+	await expect.poll(color).toBe('#0000ff');
 	await expect(blue).toHaveAttribute('aria-pressed', 'true');
 	await blue.tap();
-	await expect.poll(colour).toBe(null);
+	await expect.poll(color).toBe(null);
 	await expect(blue).toHaveAttribute('aria-pressed', 'false');
 
 	await request.delete(set);

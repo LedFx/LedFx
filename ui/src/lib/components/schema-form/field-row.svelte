@@ -67,7 +67,7 @@
 	const suggestions = $derived((field.kind === 'text' && field.suggestions) || []);
 	const text = $derived(value === null || value === undefined ? '' : [value].flat().join(', '));
 
-	/** LedFx may write a colour as #FF0000 in a schema and #ff0000 in a config. */
+	/** LedFx may write a color as #FF0000 in a schema and #ff0000 in a config. */
 	function sameValue(a: unknown, b: unknown) {
 		return typeof a === 'string' && typeof b === 'string' && field.kind === 'color'
 			? a.toLowerCase() === b.toLowerCase()

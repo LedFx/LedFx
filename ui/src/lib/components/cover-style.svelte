@@ -1,4 +1,4 @@
-<!-- How strong the colours are that LedFx takes from a picture. -->
+<!-- How strong the colors are that LedFx takes from a picture. -->
 <script lang="ts">
 	import type { CoverStyle } from '$lib/api/types';
 	import { m } from '$lib/paraglide/messages.js';

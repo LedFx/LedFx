@@ -1,4 +1,4 @@
-// Gradients as CSS text, the way LedFx keeps them, and as colours at places, the way people edit them.
+// Gradients as CSS text, the way LedFx keeps them, and as colors at places, the way people edit them.
 
 export interface Stop {
 	/** #rrggbb */
@@ -7,10 +7,10 @@ export interface Stop {
 	at: number;
 }
 
-/** Whether CSS is a gradient and not a colour. */
+/** Whether CSS is a gradient and not a color. */
 export const isGradient = (css: string) => css.includes('gradient(');
 
-/** A CSS colour as #rrggbb. Undefined for one by name. */
+/** A CSS color as #rrggbb. Undefined for one by name. */
 export function hexOf(css: string): string | undefined {
 	const hex = /^#([\da-f]{3}|[\da-f]{6})(?:[\da-f]{2})?$/i.exec(css.trim())?.[1]?.toLowerCase();
 	if (hex) return `#${hex.length === 3 ? hex.replaceAll(/./g, '$&$&') : hex}`;
@@ -18,7 +18,7 @@ export function hexOf(css: string): string | undefined {
 	return parts && hexFrom(parts.map(Number));
 }
 
-/** The stops of a linear gradient. Undefined for anything else, and for colours by name. */
+/** The stops of a linear gradient. Undefined for anything else, and for colors by name. */
 export function parseGradient(css: string): Stop[] | undefined {
 	const inside = /^linear-gradient\((.*)\)$/is.exec(css.trim())?.[1];
 	if (!inside) return undefined;
@@ -36,7 +36,7 @@ export function formatGradient(stops: Stop[]): string {
 	return `linear-gradient(90deg, ${parts.join(', ')})`;
 }
 
-/** The colour the gradient has at a place. */
+/** The color the gradient has at a place. */
 export function colorAt(stops: Stop[], at: number): string {
 	const all = sorted(stops);
 	const after = all.find((stop) => stop.at >= at) ?? all.at(-1)!;

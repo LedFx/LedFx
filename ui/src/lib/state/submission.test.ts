@@ -33,7 +33,7 @@ test('forgets the reason of a setting that has changed, also in the sentence', a
 	const submission = new Submission();
 	const fields = { name: 'Required', speed: 'Too low' };
 	await submission.run(() => Promise.reject(new ApiError(422, 'Required. Too low', fields)));
-	submission.forget('colour');
+	submission.forget('color');
 	expect(submission.problem).toBe('Required. Too low');
 	submission.forget('name');
 	expect(submission.fields).toEqual({ speed: 'Too low' });

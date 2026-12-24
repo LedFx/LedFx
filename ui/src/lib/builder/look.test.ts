@@ -284,16 +284,16 @@ test('one that is opened again is the one that was saved', () => {
 	expect(new Set(openDial(taken, width, saved).dials.map(({ id }) => id)).size).toBe(2);
 });
 
-test('a gradient takes the colours of an album when no other does', () => {
-	const colours = { key: waves.key, part: 'params', name: 'gradient' } as const;
-	const others = { ...colours, key: night.key };
-	const both = openDial(openDial(look, colours), others);
-	const main = chooseMainGradient(both, [colours, others]);
+test('a gradient takes the colors of an album when no other does', () => {
+	const colors = { key: waves.key, part: 'params', name: 'gradient' } as const;
+	const others = { ...colors, key: night.key };
+	const both = openDial(openDial(look, colors), others);
+	const main = chooseMainGradient(both, [colors, others]);
 	expect(main.dials.map(({ id }) => id)).toEqual(['gradient', both.dials[1]!.id]);
 	expect(chooseMainGradient(main, [others])).toBe(main);
-	expect(chooseMainGradient(closeDial(main, colours), [others]).dials[0]!.id).toBe('gradient');
+	expect(chooseMainGradient(closeDial(main, colors), [others]).dials[0]!.id).toBe('gradient');
 	// Lights may have a value for one that is saved, by its id.
-	expect(chooseMainGradient(both, [colours, others], both)).toBe(both);
+	expect(chooseMainGradient(both, [colors, others], both)).toBe(both);
 });
 
 test('a dial gets a name only when it has none', () => {

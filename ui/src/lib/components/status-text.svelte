@@ -1,4 +1,4 @@
-<!-- How something is, in a word and a colour. -->
+<!-- How something is, in a word and a color. -->
 <script lang="ts">
 	let { tone, text }: { tone: 'good' | 'bad' | 'neutral'; text: string } = $props();
 	const COLORS = {

@@ -394,7 +394,7 @@ export async function startWled(host: string, name: string) {
 		loseAnswer: () => (losesAnswer = true),
 		/** With a PIN, as nobody has entered it. */
 		lock: (locked: boolean) => (isLocked = locked),
-		/** It has this for the gamma of its colours when it starts again. */
+		/** It has this for the gamma of its colors when it starts again. */
 		startWithGamma: (gamma: number) => (gammaAfter = gamma),
 		stop() {
 			server.closeAllConnections();

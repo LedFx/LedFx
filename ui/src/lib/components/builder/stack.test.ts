@@ -4,7 +4,7 @@ import { dropIndex, followSentence, labelWithLayer, layerNames } from './stack';
 
 const types = [
 	{ id: 'waves', name: 'Waves', schema: {} },
-	{ id: 'solid', name: 'Colour', schema: {} }
+	{ id: 'solid', name: 'Color', schema: {} }
 ];
 const layer = (type: string, key: string): Layer => ({ ...newLayer(type), key });
 
@@ -12,7 +12,7 @@ test('layers of one type are numbered from the bottom, so a new one on top keeps
 	const stack = [layer('waves', 'c'), layer('solid', 'b'), layer('waves', 'a')];
 	expect([...layerNames(stack, types)]).toEqual([
 		['c', 'Waves 2'],
-		['b', 'Colour'],
+		['b', 'Color'],
 		['a', 'Waves']
 	]);
 	expect(layerNames([layer('gone', 'x')], types).get('x')).toBe('Layer');
@@ -45,11 +45,11 @@ test('a follow is a sentence', () => {
 });
 
 test('a label with a layer’s name fits in what LedFx takes, and tells two layers apart', () => {
-	expect(labelWithLayer('Colours', 'Sea')).toBe('Colours of Sea');
+	expect(labelWithLayer('Colors', 'Sea')).toBe('Colors of Sea');
 	const long = 'A very long name that somebody gave to a layer of an effect'.padEnd(64, '.');
-	const [first, second] = [labelWithLayer('Colours', long), labelWithLayer('Colours', `${long} 2`)];
+	const [first, second] = [labelWithLayer('Colors', long), labelWithLayer('Colors', `${long} 2`)];
 	expect(first).toHaveLength(64);
 	expect(second).toHaveLength(64);
 	expect(second).not.toBe(first);
-	expect(first).toMatch(/^Colours of A very long name/);
+	expect(first).toMatch(/^Colors of A very long name/);
 });

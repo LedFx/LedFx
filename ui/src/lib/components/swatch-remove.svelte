@@ -1,4 +1,4 @@
-<!-- Asks before a saved colour or gradient is removed, with what uses it. -->
+<!-- Asks before a saved color or gradient is removed, with what uses it. -->
 <script lang="ts">
 	import type { Swatch, SwatchKind, Use } from '$lib/api/types';
 	import { m } from '$lib/paraglide/messages.js';

@@ -1,4 +1,4 @@
-<!-- A colour or gradient of your own. Press it to change its look. -->
+<!-- A color or gradient of your own. Press it to change its look. -->
 <script lang="ts">
 	import { m } from '$lib/paraglide/messages.js';
 	import type { Swatch, SwatchKind } from '$lib/api/types';

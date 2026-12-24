@@ -1,4 +1,4 @@
-<!-- Saves a colour or gradient under a name, changes one of your own, or removes it. -->
+<!-- Saves a color or gradient under a name, changes one of your own, or removes it. -->
 <script lang="ts">
 	import { m } from '$lib/paraglide/messages.js';
 	import Trash2Icon from '@lucide/svelte/icons/trash-2';
@@ -62,7 +62,7 @@
 	<div class="flex gap-2">
 		<Input
 			bind:value={() => name, (entered) => (typed = entered)}
-			aria-label={kind === 'colors' ? m.own_swatch_name_colour() : m.own_swatch_name_gradient()}
+			aria-label={kind === 'colors' ? m.own_swatch_name_color() : m.own_swatch_name_gradient()}
 			placeholder={m.own_swatch_name()}
 			autocomplete="off"
 			class="h-8 min-w-0 flex-1"

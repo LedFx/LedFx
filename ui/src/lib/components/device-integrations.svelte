@@ -1,4 +1,4 @@
-<!-- What else LedFx can send to a device than its lights' colours: a way there. -->
+<!-- What else LedFx can send to a device than its lights' colors: a way there. -->
 <script lang="ts">
 	import PageSection from './page-section.svelte';
 	import type { Device } from '$lib/api/types';

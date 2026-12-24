@@ -73,8 +73,8 @@ const GROUPS: { name: () => string; features: Entry[] }[] = [
 			},
 			{
 				icon: PaletteIcon,
-				name: m.features_colours,
-				about: m.features_colours_about,
+				name: m.features_colors,
+				about: m.features_colors_about,
 				to: () => ({ name: 'colors' }),
 				isUsed: ({ palette }) =>
 					[...palette.colors, ...palette.gradients].some(({ builtin }) => !builtin)

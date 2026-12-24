@@ -30,7 +30,7 @@ describe('kinds', () => {
 			{ type: 'string', enum: ['a'], 'x-ledfx-labels': { a: 'First' } },
 			{ kind: 'choice', labels: { a: 'First' } }
 		],
-		['a colour', { type: 'string', format: 'color' }, { kind: 'color' }],
+		['a color', { type: 'string', format: 'color' }, { kind: 'color' }],
 		['a gradient', { type: 'string', format: 'gradient' }, { kind: 'gradient' }],
 		['a picture', { type: 'string', 'x-ledfx-picture': true }, { kind: 'picture' }],
 		[

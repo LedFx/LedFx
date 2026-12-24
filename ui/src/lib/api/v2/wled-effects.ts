@@ -9,7 +9,7 @@ export interface WledEffect extends Pick<
 	components['schemas']['WledEffect'],
 	'id' | 'name' | 'follows'
 > {
-	/** On a plain strip it is mostly one colour. */
+	/** On a plain strip it is mostly one color. */
 	needsMatrix: boolean;
 }
 

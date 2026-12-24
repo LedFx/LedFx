@@ -410,7 +410,7 @@ export function labelDial(look: Look, place: Place, label: string): Look {
 	};
 }
 
-/** By this id LedFx finds the gradient for the colours of an album, and for a change of all effects at once. */
+/** By this id LedFx finds the gradient for the colors of an album, and for a change of all effects at once. */
 const MAIN_GRADIENT = 'gradient';
 
 /**

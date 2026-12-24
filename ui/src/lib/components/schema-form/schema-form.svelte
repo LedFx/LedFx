@@ -36,7 +36,7 @@
 		wrap
 	}: Props = $props();
 
-	/** What you look for first comes first: colours, then amounts, then switches. */
+	/** What you look for first comes first: colors, then amounts, then switches. */
 	const ORDER: FieldKind[][] = [['gradient', 'color'], ['toggle']];
 	function group(all: Field[]) {
 		const lead = all.filter((field) => field.leads);

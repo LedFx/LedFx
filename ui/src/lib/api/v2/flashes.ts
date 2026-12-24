@@ -1,4 +1,4 @@
-// A colour over what the lights show, for a moment.
+// A color over what the lights show, for a moment.
 import { answer, v2 } from '../http';
 
 const FADE_MS = 250;

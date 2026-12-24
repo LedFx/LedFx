@@ -7,11 +7,11 @@ import type { VenueId, VirtualId } from '../types';
 export interface Grid {
 	rows: number;
 	columns: number;
-	/** A CSS colour or gradient for each place, row by row. */
+	/** A CSS color or gradient for each place, row by row. */
 	pads: string[];
 }
 
-/** A group of lights that get a colour together: "pad set" in the API. A light is in one venue
+/** A group of lights that get a color together: "pad set" in the API. A light is in one venue
  * at most. */
 export interface Venue extends Grid {
 	id: VenueId;
@@ -81,7 +81,7 @@ export async function updateVenue(
 	await change(id, { name, ...(Object.keys(grid).length > 0 && { grid }) });
 }
 
-/** Colours or gradients by pad, counted from 0. The others stay, as somebody else may change them now. */
+/** Colors or gradients by pad, counted from 0. The others stay, as somebody else may change them now. */
 export async function changePads(id: VenueId, changed: Record<string, string>): Promise<void> {
 	const pads = Object.entries(changed);
 	const names = Object.fromEntries(pads.map(([pad], at) => [`changed_pads.${at}`, pad]));
@@ -100,14 +100,14 @@ export async function removeVenue(id: VenueId): Promise<void> {
 	await answer(v2.DELETE('/api/v2/pad-sets/{pad_set_id}', at(id)));
 }
 
-/** Gives the venue's lights the colour of a pad, counted from 0. Their effects keep running. */
+/** Gives the venue's lights the color of a pad, counted from 0. Their effects keep running. */
 export async function pressPad(id: VenueId, pad: number): Promise<void> {
 	await answer(
 		v2.PUT('/api/v2/pad-sets/{pad_set_id}/active-pad', { ...at(id), body: { pad_index: pad } })
 	);
 }
 
-/** Gives them their own colours back. */
+/** Gives them their own colors back. */
 export async function releasePads(id: VenueId): Promise<void> {
 	await answer(v2.DELETE('/api/v2/pad-sets/{pad_set_id}/active-pad', at(id)));
 }

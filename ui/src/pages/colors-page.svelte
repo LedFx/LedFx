@@ -25,11 +25,11 @@
 	}[] = [
 		{
 			kind: 'colors',
-			yours: m.colors_page_your_colours,
-			make: m.shared_new_colour,
-			none: m.colors_page_no_colours,
-			about: m.colors_page_about_colour,
-			ledfxs: m.colors_page_ledfx_colours
+			yours: m.colors_page_your_colors,
+			make: m.shared_new_color,
+			none: m.colors_page_no_colors,
+			about: m.colors_page_about_color,
+			ledfxs: m.colors_page_ledfx_colors
 		},
 		{
 			kind: 'gradients',

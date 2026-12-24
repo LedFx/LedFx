@@ -38,7 +38,7 @@ test('names what goes and what changes, one line for each', () => {
 		'“WALL” has an effect setting that goes back to its default.',
 		'The scene “CALM” changes.',
 		'The set of pads “HALL” loses a light.',
-		'Now playing no longer shows colours from the cover there.',
+		'Now playing no longer shows colors from the cover there.',
 		'Now playing no longer shows the cover there.',
 		'2 DMX links stay, and do nothing until they get another light.',
 		'“WLED” no longer sends to what is removed.'

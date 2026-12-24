@@ -1,4 +1,4 @@
-<!-- Changes the look of a saved colour or gradient, and shows the lights that have it. -->
+<!-- Changes the look of a saved color or gradient, and shows the lights that have it. -->
 <script lang="ts">
 	import { m } from '$lib/paraglide/messages.js';
 	import type { Swatch, SwatchKind, Virtual } from '$lib/api/types';

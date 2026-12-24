@@ -15,7 +15,7 @@ export type StoredMapping =
 	| Schemas['UnusableMapping'];
 
 export interface DmxDraft {
-	/** Press a pad of a venue, give the effects a colour, or show a colour instead of the effect. */
+	/** Press a pad of a venue, give the effects a color, or show a color instead of the effect. */
 	does: DmxAction;
 	active: boolean;
 	/** From 0, as in Art-Net. */
