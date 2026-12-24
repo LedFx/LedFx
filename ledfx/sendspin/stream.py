@@ -423,8 +423,9 @@ class SendspinAudioStream:
         self._active = False
 
         # Interrupts a connect() and a wait between two attempts too.
-        if self._loop is not None and self._reconnect_task is not None:
-            call_on_loop(self._loop, self._reconnect_task.cancel)
+        task = self._reconnect_task  # the stream's thread clears it as it ends
+        if self._loop is not None and task is not None:
+            call_on_loop(self._loop, task.cancel)
 
     def close(self) -> None:
         """Clean shutdown of the stream.
@@ -526,7 +527,8 @@ class SendspinAudioStream:
         """Connect again when the server says that it plays, but no audio comes."""
         while self._active:
             since_last = self._state.seconds_without_audio()
-            if since_last > _WATCHDOG_TIMEOUT_S:
+            # Between two attempts there is no client, and nothing to end.
+            if since_last > _WATCHDOG_TIMEOUT_S and self._client is not None:
                 _LOGGER.warning(
                     "Sendspin watchdog: No audio received for %.1fs (id=%s). "
                     "Triggering reconnect.",
