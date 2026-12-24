@@ -15,7 +15,7 @@ function writes(page: Page): string[] {
 }
 
 test('opening a page changes nothing', async ({ page, request }) => {
-	test.setTimeout(120_000);
+	test.setTimeout(4 * test.info().timeout);
 	// Halfway between two steps of their sliders, which have to stand somewhere.
 	const before = await read(request, '/api/v2/config');
 	const between = { global_brightness: 0.625, audio: { min_volume: 0.125 } };
@@ -35,7 +35,7 @@ test('opening a page changes nothing', async ({ page, request }) => {
 });
 
 test('opening the form of any effect changes nothing', async ({ page, request }) => {
-	test.setTimeout(180_000);
+	test.setTimeout(6 * test.info().timeout);
 	const effect = `/api/v2/virtuals/${DESK}/effect`; // it has none
 	const schemas: { type: string }[] = await read(request, '/api/v2/schemas/effect');
 	expect(schemas.length).toBeGreaterThan(50);

@@ -24,7 +24,7 @@ test('every entry of the menu fits, with its name in full', async ({ page }) => 
 });
 
 test('no page is wider than a phone, whatever things are called', async ({ page, request }) => {
-	test.setTimeout(120_000);
+	test.setTimeout(4 * test.info().timeout);
 	// Words, and one that can't be broken.
 	const long = (name: string) =>
 		`${name} behind the television in the living room ${'x'.repeat(40)}`;

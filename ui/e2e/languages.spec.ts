@@ -65,7 +65,7 @@ test('somebody chooses a language, and every text of the page is in it', async (
 	page,
 	request
 }) => {
-	test.setTimeout(120_000);
+	test.setTimeout(4 * test.info().timeout);
 	// Names stay as they are. A key is called so everywhere, and these are an example and a default.
 	const said = new Set(['alt+t', 'music.local', 'ledfx']);
 	const remember = (value: unknown): void => {
