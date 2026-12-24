@@ -42,7 +42,7 @@ dependencies = [
     "samplerate-ledfx>=0.5.1",
     "audio-hotplug>=0.2.1", # 0.1.0 can't start on macOS
     "aiosendspin>=14.0.0,<14.1.0; python_version >= '3.12'",
-    "pyflac>=2.2.0; python_version >= '3.12'",
+    "soundfile>=0.13.1",
     "winrt-Windows.Foundation>=3.2.1; sys_platform == \"win32\"",
     "winrt-Windows.Media.Control>=3.2.1; sys_platform == \"win32\"",
     "winrt-Windows.Storage.Streams>=3.2.1; sys_platform == \"win32\"",

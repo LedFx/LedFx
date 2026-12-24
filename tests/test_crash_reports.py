@@ -81,10 +81,9 @@ def test_client_disconnects_are_not_sent(
     assert sent == []
 
 
-@pytest.mark.parametrize("name", ["aiosendspin.client.connection", "pyflac.decoder"])
-def test_an_audio_servers_faults_are_not_sent(sent: list[Envelope], name: str) -> None:
+def test_an_audio_servers_faults_are_not_sent(sent: list[Envelope]) -> None:
     start_crash_reports()
-    logging.getLogger(name).error("Protocol error")
+    logging.getLogger("aiosendspin.client.connection").error("Protocol error")
     assert sent == []
 
 
