@@ -14,7 +14,15 @@ const nothing = {
 	updated_at: null,
 	local_players: false
 };
-const track = { title: 'Steady Beat', artist: 'Test Bed', album: null, track_id: null };
+const track = {
+	title: 'Steady Beat',
+	artist: 'Test Bed',
+	album: null,
+	track_id: null,
+	position_ms: null,
+	duration_ms: null,
+	is_playing: null,
+};
 
 test('says nothing about what does not play', () => {
 	expect(readNowPlaying({ ...nothing, config })).toEqual({

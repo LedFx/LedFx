@@ -1,6 +1,7 @@
 """Data models for the Now Playing Service."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from time import monotonic
 
 
 @dataclass
@@ -26,6 +27,21 @@ class TrackMetadata:
     playing: bool | None = None
 
     updated_at: float | None = None
+
+    # When position was right, on a clock that nobody sets: as this was made.
+    _position_as_of: float = field(
+        default_factory=lambda: monotonic(), init=False, repr=False, compare=False
+    )
+
+    def position_now(self) -> float | None:
+        """Where the track is by now, in seconds: it goes on while it plays, and
+        ends with the track. None when the source tells no position."""
+        if self.position is None:
+            return None
+        position = self.position
+        if self.playing:
+            position += monotonic() - self._position_as_of
+        return position if self.duration is None else min(position, self.duration)
 
     def track_identity(self) -> tuple:
         """Return a tuple representing the track identity for change detection.

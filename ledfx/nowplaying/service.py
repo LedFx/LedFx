@@ -148,6 +148,20 @@ _POSITION_DRIFT_PLAYING = 2.0
 _POSITION_DRIFT_PAUSED = 1.0
 
 
+def _counts_wrong(told: TrackMetadata, metadata: TrackMetadata) -> bool:
+    """Whether a client of v2 that counts on from told shows another position,
+    length or state than metadata has. Both are of the same track.
+
+    v1's clients count on the clock on the wall: see _timing_diverged."""
+    if told.playing != metadata.playing or told.duration != metadata.duration:
+        return True
+    shown, position = told.position_now(), metadata.position_now()
+    if shown is None or position is None:
+        return shown is not position
+    drift = _POSITION_DRIFT_PLAYING if metadata.playing else _POSITION_DRIFT_PAUSED
+    return abs(position - shown) > drift
+
+
 class NowPlayingService:
     """Provider-neutral Now Playing state manager.
 
@@ -167,6 +181,8 @@ class NowPlayingService:
         self._emitted_position: float | None = None
         self._emitted_timestamp: float | None = None
         self._emitted_playing: bool | None = None
+        # What clients of v2 count the position on from.
+        self._told: TrackMetadata | None = None
         # The track that the cover in the state was published for.
         self._cover_of: tuple[str | None, ...] | None = None
 
@@ -235,6 +251,12 @@ class NowPlayingService:
 
         self._state.metadata = metadata
         self._state.updated_at = now
+
+        if track_changed or self._told is None:
+            self._told = metadata  # the events of a new track tell of it
+        elif _counts_wrong(self._told, metadata):
+            self._told = metadata
+            self._fire_event(ResourceChangedEvent(Resource.NOW_PLAYING, None))
 
         # Only fire the metadata event when content-carrying fields change;
         # position-only ticks (progress updates) are not worth broadcasting.
