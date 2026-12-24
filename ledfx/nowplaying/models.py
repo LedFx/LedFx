@@ -15,6 +15,8 @@ class TrackMetadata:
     album: str | None = None
 
     track_id: str | None = None
+    # A podcast or an advert is none: no cover is searched for it.
+    is_song: bool = True
 
     artwork_url: str | None = None
     artwork_hash: str | None = None

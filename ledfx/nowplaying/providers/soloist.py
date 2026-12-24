@@ -10,7 +10,6 @@ from pydantic import BaseModel, Field
 from ledfx.nowplaying.models import TrackMetadata
 
 if TYPE_CHECKING:
-    from ledfx.configuration.models import LedFxConfig
     from ledfx.nowplaying.service import NowPlayingService
 
 SOURCE_ID = "spotify"
@@ -96,8 +95,6 @@ SoloistEvent = AuthState | DeviceChanged | PlaybackState | PositionSync
 
 class LedFxNowPlaying(Protocol):
     @property
-    def config(self) -> "LedFxConfig": ...
-    @property
     def now_playing(self) -> "NowPlayingService": ...
 
 
@@ -143,12 +140,7 @@ class SoloistProvider:
                 now_playing.clear(SOURCE_ID)
             return
         self._is_shown = True
-        is_new = now_playing.set_metadata(SOURCE_ID, track)
-        # Spotify's covers are for looking at only, so LedFx searches for one. That
-        # sends artist and title to MusicBrainz, which people switch on.
-        is_song = track.track_id is not None
-        if is_new and is_song and self._ledfx.config.now_playing_enabled:
-            now_playing.request_album_art_lookup(SOURCE_ID)
+        now_playing.set_metadata(SOURCE_ID, track)
 
 
 def _track_in(state: PlaybackState) -> TrackMetadata | None:
@@ -165,6 +157,7 @@ def _track_in(state: PlaybackState) -> TrackMetadata | None:
         artist=decorations.creators[0].entity.name if decorations.creators else None,
         album=None if album is None else album.entity.name,
         track_id=item.uri if is_song else None,
+        is_song=is_song,
         position=None if state.position is None else state.position.seconds_now(),
         duration=duration_ms / 1000 if duration_ms else None,
         playing=state.status in _PLAYING,

@@ -1,0 +1,101 @@
+"""A song that has no cover doesn't keep the one of the song before."""
+
+import asyncio
+from collections.abc import AsyncIterator, Callable
+from pathlib import Path
+from unittest.mock import MagicMock
+
+import pytest
+
+from ledfx.nowplaying.album_art.musicbrainz import MusicBrainzArtProvider
+from ledfx.nowplaying.models import TrackMetadata
+from ledfx.nowplaying.providers.soloist import (
+    AuthState,
+    PlaybackState,
+    SoloistProvider,
+)
+from ledfx.nowplaying.service import NowPlayingService
+from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.fake_soloist import CHOSEN, SONG, entity, playback_state
+from tests.test_utilities.fake_soloist import position as at
+from tests.test_utilities.fake_web import png_bytes
+
+
+@pytest.fixture
+async def core(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> AsyncIterator[MagicMock]:
+    """Only the songs called "My Song" have a cover."""
+
+    async def search(
+        self: MusicBrainzArtProvider, track: TrackMetadata
+    ) -> bytes | None:
+        return png_bytes(4, 4) if track.title == "My Song" else None
+
+    monkeypatch.setattr(MusicBrainzArtProvider, "resolve", search)
+    core = fake_ledfx({"now_playing_enabled": True})
+    core.loop = asyncio.get_running_loop()
+    core.config_dir = str(tmp_path)
+    core.now_playing = NowPlayingService(core)
+    yield core
+    core.now_playing.cancel_album_art_lookup()
+
+
+async def until(condition: Callable[[], bool]) -> None:
+    async with asyncio.timeout(10):
+        while not condition():
+            await asyncio.sleep(0.005)
+
+
+def has_cover(core: MagicMock) -> bool:
+    return core.now_playing.get_current().artwork is not None
+
+
+async def test_a_song_whose_cover_is_not_found_shows_none(core: MagicMock) -> None:
+    for title, found in (("My Song", True), ("Rare", False), ("My Song", True)):
+        track = TrackMetadata(source_id="mpris", title=title, artist="Artist")
+        core.now_playing.set_metadata("mpris", track)
+        await until(lambda found=found: has_cover(core) == found)
+    assert core.now_playing.get_current().current_gradient is not None
+
+
+async def test_a_podcast_does_not_keep_the_cover_of_a_song(core: MagicMock) -> None:
+    soloist = SoloistProvider(core)
+    song = PlaybackState.model_validate(playback_state(SONG, at(0)))
+    podcast = entity("spotify:episode:1", "Episode 1")
+
+    soloist.hear(AuthState.model_validate(CHOSEN))
+    soloist.hear(song)
+    await until(lambda: has_cover(core))
+    soloist.hear(PlaybackState.model_validate(playback_state(podcast, at(0))))
+    assert not has_cover(core)
+
+    soloist.hear(song)
+    await until(lambda: has_cover(core))
+
+
+async def test_a_podcast_does_not_get_the_cover_that_a_song_waits_for(
+    core: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Its search is over when the podcast starts, however late it finds one."""
+    may_answer = asyncio.Event()
+    is_over = asyncio.Event()
+
+    async def slow_search(self: MusicBrainzArtProvider, track: TrackMetadata) -> bytes:
+        try:
+            await may_answer.wait()
+        finally:
+            is_over.set()
+        return png_bytes(4, 4)
+
+    monkeypatch.setattr(MusicBrainzArtProvider, "resolve", slow_search)
+    soloist = SoloistProvider(core)
+    podcast = entity("spotify:episode:1", "Episode 1")
+    soloist.hear(PlaybackState.model_validate(playback_state(SONG, at(0))))
+    await asyncio.sleep(0)  # the search starts
+    soloist.hear(PlaybackState.model_validate(playback_state(podcast, at(0))))
+
+    async with asyncio.timeout(5):
+        await is_over.wait()
+    assert not may_answer.is_set()
+    assert not has_cover(core)

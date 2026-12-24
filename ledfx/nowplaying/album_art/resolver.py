@@ -144,17 +144,18 @@ class AlbumArtResolver:
                             "AlbumArtResolver: failed to deliver artwork: %s",
                             exc,
                         )
-                    return
-
-            _LOGGER.debug(
-                "AlbumArtResolver: no artwork found for %r - %r",
-                metadata.artist,
-                metadata.title,
-            )
+                    break
+            else:
+                _LOGGER.debug(
+                    "AlbumArtResolver: no artwork found for %r - %r",
+                    metadata.artist,
+                    metadata.title,
+                )
         finally:
             # A cancelled lookup ends after the next one has started.
             if self._resolve_task is asyncio.current_task():
                 self._resolve_task = None
+        self._service.drop_the_last_tracks_cover()
 
     async def _deliver(self, data: bytes) -> None:
         """Prepare the cover off the loop, then show it. A new track cancels
