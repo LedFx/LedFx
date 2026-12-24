@@ -49,6 +49,7 @@ from ledfx.integrations import Integration
 from ledfx.log_queue import LogQueue
 from tests.test_utilities.device_context import device_context
 from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.ports import port_of_its_own
 from tests.test_utilities.virtuals_core import install_virtuals
 
 # In every dummy secret. Hex, as the Hue's client key must be.
@@ -265,7 +266,12 @@ def test_a_running_ledfx_tells_no_secret(
         with pytest.raises(ValueError, match="could not fetch Nanoleaf info"):
             await core.devices.add_new_device(
                 "nanoleaf",
-                {"name": "None", "ip_address": "127.0.0.2", "auth_token": MARK},
+                {
+                    "name": "None",
+                    "ip_address": "127.0.0.2",
+                    "port": port_of_its_own(),  # where nobody answers
+                    "auth_token": MARK,
+                },
             )
         core.devices.update_device_config(leaf, {"auth_token": MARK * 3})
         await asyncio.sleep(0.5)
