@@ -22,6 +22,7 @@ import pytest
 
 from ledfx.events import AudioSourceErrorEvent
 from ledfx.messages import Message, Told
+from tests.test_utilities.ports import port_of_its_own
 
 if TYPE_CHECKING:
     from aiosendspin.noise.models import NoiseMsg1Payload
@@ -69,6 +70,7 @@ class Listener:
         from ledfx.sendspin.stream import SendspinAudioStream
 
         self.problems: list[Told | None] = []
+        self.silent_as: list[str] = []
         self.ledfx = MagicMock(
             config_dir=None, now_playing=None, loop=asyncio.get_running_loop()
         )
@@ -79,7 +81,13 @@ class Listener:
             ledfx=self.ledfx,
             name="living-room",
             on_problem=self.problems.append,
+            silence_observer=self,
         )
+
+    def report_source_silence(self, reason: str) -> None:
+        self.silent_as.append(reason)
+
+    def report_source_unknown(self, reason: str) -> None: ...
 
     def listen_to(self, host: Host) -> None:
         self.stream.config = {"server_url": f"ws://127.0.0.1:{host.port}/sendspin"}
@@ -100,7 +108,7 @@ class Host:
     """A machine with a Sendspin server."""
 
     def __init__(self) -> None:
-        self.port = 0  # any free one, from the first start on the same
+        self.port = port_of_its_own()
         self.server: SendspinServer | None = None
 
     async def start(self) -> SendspinServer:
@@ -114,9 +122,6 @@ class Host:
             pairing_store=InMemoryServerPairingStore(),
         )
         await self.server.start_server(self.port, "127.0.0.1", discover_clients=False)
-        runner = self.server._app_runner
-        assert runner is not None
-        self.port = runner.addresses[0][1]
         return self.server
 
     async def stop(self) -> None:
@@ -331,5 +336,5 @@ async def test_the_servers_volume_and_mute_reach_the_stream(
     player.set_volume(30)
     player.set_mute(True)
 
-    await happens(lambda: listener.stream._sendspin_volume == 30)
-    await happens(lambda: listener.stream._sendspin_muted)
+    await happens(lambda: "sendspin_volume_changed" in listener.silent_as)
+    await happens(lambda: "sendspin_muted" in listener.silent_as)

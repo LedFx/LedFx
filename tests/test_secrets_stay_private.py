@@ -458,8 +458,13 @@ async def test_a_sendspin_server_that_refuses_the_login_leaves_none_in_the_log(
             callback=print,
             instance_id="test",
         )
-        with pytest.raises(aiohttp.WSServerHandshakeError):
-            await stream._connect_and_receive()
+        stream.start()
+        try:
+            async with asyncio.timeout(15):
+                while "Sendspin connection lost" not in log_file.read_text():
+                    await asyncio.sleep(0.01)
+        finally:
+            await asyncio.to_thread(stream.close)
     _LOGGER.error("Something broke")
 
     log = log_file.read_text()
@@ -468,7 +473,7 @@ async def test_a_sendspin_server_that_refuses_the_login_leaves_none_in_the_log(
     assert "401" in log
     assert "Sendspin connection attempt failed" in log
     assert MARK not in log
-    assert "ledfx.sendspin.stream, _connect_and_receive, line" in report
+    assert "ledfx.sendspin.stream, close, line" in report
     assert address not in report
     assert MARK not in report
 

@@ -6,87 +6,86 @@ audio the time of a later chunk: the lights were late for the first seconds.
 
 from __future__ import annotations
 
-import asyncio
 import logging
-from collections.abc import Callable
-from typing import TYPE_CHECKING, cast
-from unittest.mock import MagicMock
+from typing import TYPE_CHECKING
 
 import numpy as np
 import pytest
 
+pytest.importorskip("aiosendspin", exc_type=ImportError)
+
+from aiosendspin.client.models import AudioFormat, PCMFormat
+from aiosendspin.models import AudioCodec
+
+from tests.test_utilities.fake_sendspin import (
+    PIECE,
+    FakeServer,
+    Heard,
+    open_stream,
+    wait_until,
+)
 from tests.test_utilities.flac_streams import BLOCK, RATE, flac_stream
 from tests.test_utilities.sendspin_messages import clear_of
 
 if TYPE_CHECKING:
-    from aiosendspin.client import SendspinClient
-    from aiosendspin.client.models import AudioFormat
+    from collections.abc import Callable, Iterator
 
-    from ledfx.sendspin.stream import SendspinAudioStream
-
-pytest.importorskip("aiosendspin", exc_type=ImportError)
-
-BLOCKS = 75  # with 24 ms in each
-PIECE = 800  # the samples in each piece of audio that waits to be played
+BLOCKS = 25  # with 24 ms in each
 STEP = 4  # samples in a row with the same value, to have enough values
-FIRST_US = 1_000_000_000  # when the first sample plays
+CLOCK_STEP_US = 4000
 
 
 @pytest.fixture(scope="module")
 def flac() -> tuple[bytes, list[bytes]]:
     """Audio whose values tell their place."""
-    values = (np.arange(BLOCK * BLOCKS) // STEP).astype(np.int16)
+    values = (np.arange(BLOCK * BLOCKS) // STEP + 1).astype(np.int16)
     header, blocks = flac_stream(np.column_stack([values, values]))
     assert len(blocks) == BLOCKS
     return header, blocks
 
 
-class ClientAtRest:
-    """Stands in for the client: its clock and the server's stand at 0."""
-
-    def compute_play_time(self, server_us: int) -> int:
-        return server_us
-
-    def now_us(self) -> int:
-        return 0
-
-
 class Player:
-    """A stream that gets chunks from the test."""
+    """A server that sends FLAC, and the stream that plays it."""
 
-    def __init__(self, header: bytes) -> None:
-        from aiosendspin.client.models import AudioFormat, PCMFormat
-        from aiosendspin.models import AudioCodec
-
-        from ledfx.sendspin.stream import SendspinAudioStream
-
-        self.stream: SendspinAudioStream = SendspinAudioStream(
-            config={}, callback=lambda *_: None, instance_id="test-instance"
-        )
-        self.stream._client = cast("SendspinClient", ClientAtRest())
-        self.stream._loop = MagicMock(spec=asyncio.AbstractEventLoop)
-        self.stream._active = True
-        self.format: AudioFormat = AudioFormat(
+    def __init__(self, server: FakeServer, heard: Heard, header: bytes) -> None:
+        self.server = server
+        self._heard = heard
+        self._format = AudioFormat(
             AudioCodec.FLAC, PCMFormat(RATE, 2, 16), codec_header=header
         )
+        self._first_us = server.clock_us + 1_000_000  # when the first sample plays
 
     def send(self, chunk: bytes, first_block: int) -> None:
-        play_us = FIRST_US + first_block * BLOCK * 1_000_000 // RATE
-        self.stream._audio_chunk_handler(play_us, chunk, self.format, 0)
+        play_us = self._first_us + first_block * BLOCK * 1_000_000 // RATE
+        self.server.tell("audio_chunk", play_us, chunk, self._format, 0)
 
-    def late_ms(self) -> list[float]:
-        """How much later than it should each queued piece of audio plays."""
+    def late_ms(self, pieces: int) -> list[float]:
+        """How much later than it should each of so many pieces is heard."""
+        self.server.clock_us = self._first_us - 50_000
+        self.server.clock_step_us = CLOCK_STEP_US
+        wait_until(lambda: len(self._heard.pieces) >= pieces)
         late: list[float] = []
-        for play_us, _, samples in sorted(self.stream._chunk_buffer):
-            place = round(float(samples[0]) * 32768) * STEP
-            late.append((play_us - FIRST_US) / 1000 - place * 1000 / RATE)
+        for heard_us, samples in self._heard.pieces:
+            place = (round(float(samples[0]) * 32768) - 1) * STEP
+            late.append((heard_us - self._first_us) / 1000 - place * 1000 / RATE)
         return late
 
 
 @pytest.fixture
-def player(flac: tuple[bytes, list[bytes]]) -> Player:
+def player(
+    flac: tuple[bytes, list[bytes]], monkeypatch: pytest.MonkeyPatch
+) -> Iterator[Player]:
     header, _ = flac
-    return Player(header)
+    server = FakeServer(monkeypatch)
+    heard = Heard(server)
+    with open_stream(server, heard):
+        yield Player(server, heard, header)
+
+
+def assert_in_time(late: list[float], pieces: int) -> None:
+    """As exactly as the clock goes."""
+    assert len(late) == pieces
+    assert all(-0.1 < ms < CLOCK_STEP_US / 1000 + 0.1 for ms in late), late
 
 
 def test_chunks_that_arrive_at_once_play_at_their_own_times(
@@ -96,9 +95,8 @@ def test_chunks_that_arrive_at_once_play_at_their_own_times(
     for number, block in enumerate(blocks):
         player.send(block, number)
 
-    late = player.late_ms()
-    assert len(late) == BLOCKS * BLOCK // PIECE
-    assert late == pytest.approx([0] * len(late), abs=0.1)
+    pieces = BLOCKS * BLOCK // PIECE
+    assert_in_time(player.late_ms(pieces), pieces)
 
 
 def test_all_blocks_of_a_chunk_follow_each_other(
@@ -106,39 +104,32 @@ def test_all_blocks_of_a_chunk_follow_each_other(
 ) -> None:
     """aiosendspin puts one in a chunk, but another server may put in more."""
     _, blocks = flac
-    for number in range(0, 60, 3):
+    for number in range(0, 24, 3):
         player.send(b"".join(blocks[number : number + 3]), number)
 
-    late = player.late_ms()
-    assert late == pytest.approx([0] * len(late), abs=0.1)
+    pieces = 24 * BLOCK // PIECE
+    assert_in_time(player.late_ms(pieces), pieces)
 
 
-def clear(stream: SendspinAudioStream) -> None:
-    stream._stream_clear_handler(clear_of("player"))
+def clear(server: FakeServer) -> None:
+    server.tell("stream_clear", clear_of("player"))
 
 
-def start_anew(stream: SendspinAudioStream) -> None:
-    stream._stream_start_handler(MagicMock())
-
-
-@pytest.mark.parametrize("interrupt", [clear, start_anew])
+@pytest.mark.parametrize("interrupt", [clear, FakeServer.start_stream])
 def test_audio_after_an_interruption_plays_at_its_own_time(
     player: Player,
     flac: tuple[bytes, list[bytes]],
-    interrupt: Callable[[SendspinAudioStream], None],
+    interrupt: Callable[[FakeServer], None],
 ) -> None:
     _, blocks = flac
-    half = BLOCKS // 2
-    for number in range(half):
+    for number in range(10):
         player.send(blocks[number], number)
-    interrupt(player.stream)
-    assert player.stream._chunk_buffer == []
-
-    for number in range(half, BLOCKS):
+    interrupt(player.server)
+    for number in range(10, BLOCKS):
         player.send(blocks[number], number)
 
-    late = player.late_ms()
-    assert late == pytest.approx([0] * len(late), abs=0.1)
+    pieces = (BLOCKS - 10) * BLOCK // PIECE
+    assert_in_time(player.late_ms(pieces), pieces)
 
 
 RUBBISH = b"\x01" * 500
@@ -154,10 +145,9 @@ def test_the_music_goes_on_after_a_damaged_chunk(
     for number in range(10, BLOCKS):
         player.send(blocks[number], number)
 
-    late = player.late_ms()
-    assert late == pytest.approx([0] * len(late), abs=0.1)
     # Without the damaged block, and the parts of a piece before and after it
-    assert len(late) == 9 * BLOCK // PIECE + (BLOCKS - 10) * BLOCK // PIECE
+    pieces = 9 * BLOCK // PIECE + (BLOCKS - 10) * BLOCK // PIECE
+    assert_in_time(player.late_ms(pieces), pieces)
 
 
 def test_an_empty_chunk_changes_nothing(
@@ -168,9 +158,8 @@ def test_an_empty_chunk_changes_nothing(
         player.send(block, number)
         player.send(b"", number + 1)
 
-    late = player.late_ms()
-    assert len(late) == BLOCKS * BLOCK // PIECE
-    assert late == pytest.approx([0] * len(late), abs=0.1)
+    pieces = BLOCKS * BLOCK // PIECE
+    assert_in_time(player.late_ms(pieces), pieces)
 
 
 def test_damaged_audio_is_told_once_a_stream(
@@ -180,6 +169,6 @@ def test_damaged_audio_is_told_once_a_stream(
         for number in range(20):
             player.send(RUBBISH, number)
         assert caplog.text.count("damaged audio") == 1
-        start_anew(player.stream)
+        player.server.start_stream()
         player.send(RUBBISH, 20)
     assert caplog.text.count("damaged audio") == 2
