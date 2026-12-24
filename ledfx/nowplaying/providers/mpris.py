@@ -24,7 +24,7 @@ from ledfx.nowplaying.sources import Source, add_source
 _LOGGER = logging.getLogger(__name__)
 
 SOURCE_ID = "mpris"
-add_source(Source(SOURCE_ID, rank=2, is_switched=True, covers_are_switched=True))
+add_source(Source(SOURCE_ID, rank=2, is_switched=True))
 _DBUS_DEST = "org.freedesktop.DBus"
 _DBUS_PATH = "/org/freedesktop/DBus"
 _DBUS_IFACE = "org.freedesktop.DBus"

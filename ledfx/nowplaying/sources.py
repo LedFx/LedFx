@@ -14,9 +14,12 @@ class Source:
     # A player on this computer, which now_playing_enabled switches. A server that
     # the user added is not one.
     is_switched: bool = False
-    # Its covers are there only while now_playing_enabled is on, and come after
-    # their track.
-    covers_are_switched: bool = False
+
+    @property
+    def covers_are_switched(self) -> bool:
+        """Its covers are there only while now_playing_enabled is on, and come after
+        their track: LedFx looks them up, or a player on this computer has them."""
+        return self.is_switched or not self.brings_covers
 
 
 _known: dict[str, Source] = {}

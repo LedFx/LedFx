@@ -362,7 +362,7 @@ A new source needs no change in `service.py` or `core.py`.
    `Source` in `ledfx/nowplaying/sources.py` explains each part.
 2. On the event loop, call `ledfx.now_playing.set_metadata(SOURCE_ID, TrackMetadata(...))` with each change of the track, the position or the state, and `ledfx.now_playing.clear(SOURCE_ID)` when nothing plays any more or the connection ends.
 3. For its covers there are three ways:
-   - Without `brings_covers`, the album-art resolver looks for them.
+   - Without `brings_covers`, the album-art resolver looks for them, while the switch "Players on LedFx's computer" is on: that tells MusicBrainz what plays.
    - With the bytes in hand, prepare the cover with `prepare_off_the_loop()`, and show it with `now_playing.publish_artwork()`.
    - With an address, `CoverDownloads` in `ledfx/nowplaying/cover_downloads.py` gets the bytes. It makes one download at a time, and leaves an address that failed alone for a while.
 4. Something has to start and stop it:

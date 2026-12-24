@@ -46,7 +46,6 @@ add_source(
         rank=1,
         brings_covers=True,  # and asks for a lookup when a player has none
         is_switched=True,
-        covers_are_switched=True,
     )
 )
 

@@ -46,6 +46,20 @@ def test_the_switch_for_the_players_here_ends_only_one_of_them(
     assert service.get_current().active_source_id == (None if is_switched else "radio")
 
 
+@pytest.mark.parametrize("enabled", [False, True])
+def test_its_songs_are_looked_up_only_when_people_allow_it(
+    service: NowPlayingService, monkeypatch: pytest.MonkeyPatch, enabled: bool
+) -> None:
+    """The search for a cover tells MusicBrainz what plays."""
+    add_source(Source("radio", rank=3))
+    service._ledfx.config.now_playing_enabled = enabled
+    look_up = MagicMock()
+    monkeypatch.setattr(service._art_resolver, "on_track_changed", look_up)
+    metadata = TrackMetadata(source_id="radio", title="Song", artist="Artist")
+    service.set_metadata("radio", metadata)
+    assert look_up.called is enabled
+
+
 def test_the_service_names_no_source() -> None:
     text = Path(ledfx.nowplaying.service.__file__).read_text(encoding="utf-8")
     assert sources._known.keys() == {"sendspin", "spotify", "mpris", "smtc"}
