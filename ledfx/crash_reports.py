@@ -217,9 +217,10 @@ def _commit() -> str:
 
 def _reporter(transport: type[Transport] | Transport) -> sentry_sdk.Client:
     """A Sentry client that makes our reports, and hands them to transport."""
-    # Its errors are the Sendspin server's faults, and one that is too old for
-    # LedFx brings the same one at every try to connect.
+    # Their errors are the audio server's faults. One that is too old for LedFx,
+    # or sends damaged audio, brings the same one again and again.
     ignore_logger("aiosendspin.client.connection")
+    ignore_logger("pyflac.decoder")
     released = is_release()
     return sentry_sdk.Client(
         _RELEASES_DSN if released else _DEVELOPMENT_DSN,
