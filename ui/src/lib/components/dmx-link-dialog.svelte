@@ -144,8 +144,7 @@
 	bind:open
 	title={link ? m.dmx_link_dialog_title_change() : m.dmx_link_dialog_title_add()}
 	description={m.dmx_link_dialog_about()}
-	action={m.action_save()}
-	variant="default"
+	saves
 	canConfirm={isComplete}
 	{confirm}
 	onclosed={() => {

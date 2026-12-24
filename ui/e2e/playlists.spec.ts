@@ -1,4 +1,4 @@
-import { DESK, expect, SHELF, test, read, removeAndConfirm } from './fixtures/ledfx';
+import { DESK, expect, SHELF, test, read, removeAndConfirm, choose } from './fixtures/ledfx';
 import { addScene, removeScene } from './fixtures/scenes';
 
 test('make a playlist, set its times, play it, skip, pause and remove it', async ({
@@ -88,8 +88,18 @@ test('make a playlist, set its times, play it, skip, pause and remove it', async
 
 	// Every scene, also later ones: LedFx keeps that as an empty list, so it is never one by accident.
 	await page.goBack();
-	await page.getByRole('button', { name: 'More for Friday night' }).click();
-	await page.getByRole('menuitem', { name: 'Edit' }).click();
+	// Renamed on its card, and back.
+	const rename = async (from: string, to: string) => {
+		await choose(page, from, 'Rename…');
+		const asks = page.getByRole('dialog', { name: `Rename “${from}”` });
+		await asks.getByRole('textbox', { name: 'Name' }).fill(to);
+		await asks.getByRole('button', { name: 'Save' }).click();
+		await expect(page.getByRole('button', { name: `More for “${to}”` })).toBeFocused();
+	};
+	await rename('Friday night', 'Saturday night');
+	await rename('Saturday night', 'Friday night');
+	await page.getByRole('button', { name: 'More for “Friday night”' }).click();
+	await page.getByRole('menuitem', { name: 'Change…' }).click();
 	const removal = scenes.getByRole('button', { name: 'Remove scene 1' });
 	await removal.click();
 	await removal.click();

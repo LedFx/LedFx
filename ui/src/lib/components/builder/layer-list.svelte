@@ -251,7 +251,7 @@
 								variant="ghost"
 								size="icon"
 								class="size-10 text-muted-foreground md:size-8"
-								aria-label={m.layer_list_menu({ name: nameOf(layer.key) })}
+								aria-label={m.shared_more_for({ name: nameOf(layer.key) })}
 							>
 								<EllipsisIcon />
 							</Button>

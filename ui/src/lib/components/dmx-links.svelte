@@ -138,6 +138,7 @@
 		turn={(link, active) => change(ledfx.api.setDmxLinkActive(integration.id, link.id, active))}
 		{edit}
 		remove={(link) => change(ledfx.api.removeDmxLink(integration.id, link.id))}
+		removeAbout={m.dmx_links_remove_about()}
 	/>
 </div>
 <DmxLinkDialog

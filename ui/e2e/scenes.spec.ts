@@ -57,13 +57,13 @@ test('save the lights as a scene, get them back, change it, remove it', async ({
 	// Put the lights as they are now in it.
 	await change('energy');
 	await expect(evening).toHaveAttribute('aria-pressed', 'false');
-	await page.getByRole('button', { name: 'More for Evening' }).click();
+	await page.getByRole('button', { name: 'More for “Evening”' }).click();
 	await page.getByRole('menuitem', { name: 'Change to' }).click();
 	await expect(dialog.getByRole('checkbox', { name: 'Whole room' })).not.toBeChecked();
 	await dialog.getByRole('button', { name: 'Save' }).click();
 	await expect(evening).toHaveAttribute('aria-pressed', 'true');
 
-	await page.getByRole('button', { name: 'More for Evening' }).click();
+	await page.getByRole('button', { name: 'More for “Evening”' }).click();
 	await page.getByRole('menuitem', { name: 'Rename' }).click();
 	await dialog.getByRole('textbox', { name: 'Name' }).fill('Night');
 	await dialog.getByRole('button', { name: 'Save' }).click();
@@ -78,7 +78,7 @@ test('save the lights as a scene, get them back, change it, remove it', async ({
 
 	// Nor can another be renamed to it, and one can keep its own.
 	const other = await addScene(request, 'Dawn', SHELF, 'rain');
-	await page.getByRole('button', { name: 'More for Dawn' }).click();
+	await page.getByRole('button', { name: 'More for “Dawn”' }).click();
 	await page.getByRole('menuitem', { name: 'Rename' }).click();
 	await expect(dialog.getByRole('button', { name: 'Save' })).toBeEnabled();
 	await dialog.getByRole('textbox', { name: 'Name' }).fill('NIGHT');
@@ -87,7 +87,7 @@ test('save the lights as a scene, get them back, change it, remove it', async ({
 	await dialog.getByRole('button', { name: 'Cancel' }).click();
 	await removeScene(request, other);
 
-	await page.getByRole('button', { name: 'More for Night' }).click();
+	await page.getByRole('button', { name: 'More for “Night”' }).click();
 	await page.getByRole('menuitem', { name: 'Remove' }).click();
 	await dialog.getByRole('button', { name: 'Remove' }).click();
 	await expect(page.getByRole('heading', { name: 'No scenes yet' })).toBeVisible();
@@ -110,7 +110,7 @@ test('says which lights a scene missed, and what goes when it is removed', async
 	const both = { name: 'Friday', items: [...items, { scene_id: other }] };
 	const friday = await (await request.post('/api/v2/playlists', { data: both })).json();
 	await expect(page.getByRole('button', { name: 'Encore', exact: true })).toBeVisible();
-	await page.getByRole('button', { name: 'More for Late' }).click();
+	await page.getByRole('button', { name: 'More for “Late”' }).click();
 	await page.getByRole('menuitem', { name: 'Remove' }).click();
 	const dialog = page.getByRole('dialog');
 	await expect(dialog.getByRole('listitem')).toHaveText([
@@ -124,7 +124,7 @@ test('says which lights a scene missed, and what goes when it is removed', async
 		route.fulfill({ json: { not_set, switched_off: [] } })
 	);
 	await late.click();
-	await expect(page.getByText('Late started, but not everywhere')).toBeVisible();
+	await expect(page.getByText('“Late” started, but not everywhere')).toBeVisible();
 	await expect(page.getByText('Desk: Its effect is gone.')).toBeVisible();
 	await request.delete(`/api/v2/playlists/${friday.id}`);
 	await removeScene(request, id);

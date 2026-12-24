@@ -8,6 +8,7 @@
 	import FrameRate from '$lib/components/frame-rate.svelte';
 	import LightPreview from '$lib/components/light-preview.svelte';
 	import LightSwitch from '$lib/components/light-switch.svelte';
+	import MoreMenu from '$lib/components/more-menu.svelte';
 	import DraftNote from '$lib/components/draft-note.svelte';
 	import DeskSwitch from '$lib/components/desk-switch.svelte';
 	import OnScreenNote from '$lib/components/on-screen-note.svelte';
@@ -43,6 +44,9 @@
 	const onScreen = $derived(light && onScreenOnly(ledfx, light));
 
 	let starting = $state<string>();
+	/** A device's own light, and those for its parts, go with the device. */
+	const canRemove = $derived(!!light && !light.device_id && !light.auto_generated);
+	let removing = $state(false);
 	/** On a phone, one of the two shows at a time. */
 	const PANELS = [
 		{ key: 'effects', label: m.shared_effects() },
@@ -89,7 +93,7 @@
 				text={offline.length < 3
 					? m.light_page_offline({
 							count: offline.length,
-							names: inWords(offline.map(({ name }) => name))
+							names: inWords(offline.map(({ name }) => m.shared_quoted({ name })))
 						})
 					: m.shared_devices_offline({ count: offline.length })}
 			/>
@@ -110,8 +114,9 @@
 			/>
 		{/if}
 		<LightSwitch {light} />
-		<RemoveLight {light} inMenu />
+		{#if canRemove}<MoreMenu name={light.name} remove={() => (removing = true)} />{/if}
 	</PageHeader>
+	{#if canRemove}<RemoveLight bind:open={removing} {light} />{/if}
 	{#if onScreen}<OnScreenNote device={onScreen} />{/if}
 	{#if other}
 		<p class="mb-4 max-w-prose text-sm">

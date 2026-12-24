@@ -1,5 +1,5 @@
 import { startDesk } from '../scripts/services.ts';
-import { expect, SHELF, test, read, removeAndConfirm } from './fixtures/ledfx';
+import { expect, SHELF, test, read, removeAndConfirm, choose } from './fixtures/ledfx';
 import { isGreen } from './fixtures/pixels';
 
 test('a lighting desk presses a pad, and its faders are a lamp', async ({ page, request }) => {
@@ -79,7 +79,7 @@ test('a lighting desk presses a pad, and its faders are a lamp', async ({ page, 
 
 	// One venue can be left out, on its own page.
 	await page.goto(`/#/pads/${venue.id}`);
-	const here = page.getByRole('switch', { name: 'The lighting desk has a say in Stage' });
+	const here = page.getByRole('switch', { name: 'The lighting desk has a say in “Stage”' });
 	await here.click();
 	await expect(here).not.toBeChecked();
 	const venuePaused = async () => (await read(request, `/api/v2/pad-sets/${venue.id}`)).dmx_paused;
@@ -94,7 +94,7 @@ test('a lighting desk presses a pad, and its faders are a lamp', async ({ page, 
 	const [desks] = await read(request, '/api/v2/integrations');
 	const mappings = `/api/v2/integrations/${desks.id}/mappings`;
 	const [{ id: kept }] = await read(request, mappings);
-	await part.getByRole('button', { name: 'Change “Pad 2 of Stage”' }).click();
+	await choose(page, 'Pad 2 of Stage', 'Change…', part);
 	await dialog.getByRole('button', { name: 'Be a lamp' }).click();
 	await dialog.getByLabel('Lights').click();
 	await page.getByRole('option', { name: 'Shelf strip' }).click();
@@ -107,18 +107,18 @@ test('a lighting desk presses a pad, and its faders are a lamp', async ({ page, 
 	await page.waitForTimeout(500);
 	await expect(box('Blue')).toHaveValue('20');
 	await box('Blue').fill('14');
-	await box('Blue').press('Tab');
-	await save.click();
+	// Enter saves, as in every dialog with a “Save”.
+	await box('Blue').press('Enter');
 	await expect(part.getByRole('switch', { name: 'Shelf strip as a lamp' })).toBeChecked();
 	expect(await read(request, mappings)).toMatchObject([{ id: kept, type: 'fixture' }]);
 	desk.set(13, 255);
 	await page.getByRole('link', { name: 'Lights' }).first().click();
-	const preview = page.getByLabel('Live preview of Shelf strip');
+	const preview = page.getByLabel('Live preview of “Shelf strip”');
 	await expect.poll(() => isGreen(preview)).toBe(true);
 	desk.stop();
 	// The light can be kept from the desk on its own page, and so can a light of a venue.
 	await page.goto(`/#/lights/${SHELF}`);
-	const light = page.getByRole('switch', { name: 'The lighting desk has a say in Shelf strip' });
+	const light = page.getByRole('switch', { name: 'The lighting desk has a say in “Shelf strip”' });
 	await light.click();
 	const lightPaused = async () => (await read(request, `/api/v2/virtuals/${SHELF}`)).dmx_paused;
 	await expect.poll(lightPaused).toBe(true);
@@ -127,7 +127,10 @@ test('a lighting desk presses a pad, and its faders are a lamp', async ({ page, 
 	await page.goBack();
 
 	await page.goBack();
-	await part.getByRole('button', { name: 'Remove “Shelf strip as a lamp”' }).click();
+	await choose(page, 'Shelf strip as a lamp', 'Remove…', part);
+	const asks = page.getByRole('dialog', { name: 'Remove “Shelf strip as a lamp”?' });
+	await expect(asks).toContainText('The lighting desk no longer does this with the lights.');
+	await asks.getByRole('button', { name: 'Remove' }).click();
 	await expect(part).toContainText('Nothing yet.');
 	await removeAndConfirm(page);
 	await expect(page.getByText('None yet.')).toBeVisible();
@@ -174,7 +177,7 @@ test('a link that an older LedFx stored says what has to change, at the control'
 	const loose = part.getByRole('switch', { name: 'Pad 4 of no set' });
 	await loose.click();
 	await expect.poll(async () => (await stored(0)).active).toBe(false);
-	await part.getByRole('button', { name: 'Change “Pad 4 of no set”' }).click();
+	await choose(page, 'Pad 4 of no set', 'Change…', part);
 	await expect(dialog.getByRole('alert')).toHaveText('A pad belongs to a set of pads. Choose one.');
 	await dialog.getByLabel('Set of pads').click();
 	await page.getByRole('option', { name: 'Stage', exact: true }).click();
@@ -184,7 +187,7 @@ test('a link that an older LedFx stored says what has to change, at the control'
 	await expect(rows.first()).toContainText('Pad 1 of Stage');
 	expect(await stored(0)).toMatchObject({ pad_set_id: venue.id, pad_index: 0 });
 
-	await part.getByRole('button', { name: 'Change “Colour of lights that are gone”' }).click();
+	await choose(page, 'Colour of lights that are gone', 'Change…', part);
 	await expect(dialog.getByRole('alert')).toHaveText(
 		'The light it was for is gone. Choose another.'
 	);
@@ -196,8 +199,8 @@ test('a link that an older LedFx stored says what has to change, at the control'
 	await expect(dialog).toBeHidden();
 	expect(await stored(1)).toMatchObject({ virtual_id: SHELF });
 
-	await part.getByRole('button', { name: 'Change “Pad 301 of Stage”' }).click();
-	await expect(dialog.getByRole('alert')).toHaveText('Stage has 2 pads. Choose one of them.');
+	await choose(page, 'Pad 301 of Stage', 'Change…', part);
+	await expect(dialog.getByRole('alert')).toHaveText('“Stage” has 2 pads. Choose one of them.');
 	await expect(save).toBeDisabled();
 	await dialog.getByRole('button', { name: 'Pad 2' }).click();
 	await save.click();
@@ -240,7 +243,8 @@ test('a link that an older LedFx stored says what has to change, at the control'
 	await expect(bad).toContainText('Remove it and add it again.');
 	await expect(bad.getByRole('switch')).toHaveCount(0);
 	await expect(bad.getByRole('button')).toHaveCount(1);
-	await bad.getByRole('button', { name: /^Remove/ }).click();
+	await choose(page, 'A link that can’t be used', 'Remove…', bad);
+	await dialog.getByRole('button', { name: 'Remove' }).click();
 	await expect(rows).toHaveCount(4);
 	await page.unrouteAll({ behavior: 'wait' });
 

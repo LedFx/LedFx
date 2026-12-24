@@ -5,11 +5,9 @@
 <script lang="ts">
 	import { m } from '$lib/paraglide/messages.js';
 	import CheckIcon from '@lucide/svelte/icons/check';
-	import EllipsisIcon from '@lucide/svelte/icons/ellipsis';
-	import type { Snippet } from 'svelte';
-	import { Button } from '$lib/components/ui/button';
-	import * as DropdownMenu from '$lib/components/ui/dropdown-menu';
+	import type { ComponentProps, Snippet } from 'svelte';
 	import { Starting } from '$lib/state/starting.svelte';
+	import MoreMenu from './more-menu.svelte';
 
 	interface Props {
 		name: string;
@@ -25,8 +23,8 @@
 		to?: string;
 		/** The picture. */
 		children: Snippet;
-		/** Items of the menu. */
-		menu: Snippet;
+		/** What its menu offers. */
+		menu: Omit<ComponentProps<typeof MoreMenu>, 'name' | 'class'>;
 	}
 	let {
 		name,
@@ -78,21 +76,6 @@
 			</h3>
 			<p class="truncate text-sm text-muted-foreground" title={summary}>{summary}</p>
 		</div>
-		<DropdownMenu.Root>
-			<DropdownMenu.Trigger>
-				{#snippet child({ props })}
-					<Button
-						{...props}
-						variant="ghost"
-						size="icon-lg"
-						class="relative text-muted-foreground"
-						aria-label={m.shared_more_for({ name })}
-					>
-						<EllipsisIcon />
-					</Button>
-				{/snippet}
-			</DropdownMenu.Trigger>
-			<DropdownMenu.Content align="end" class="w-56">{@render menu()}</DropdownMenu.Content>
-		</DropdownMenu.Root>
+		<MoreMenu {name} class="relative" change={edit} {...menu} />
 	</div>
 </article>

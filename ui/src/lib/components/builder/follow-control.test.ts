@@ -48,7 +48,7 @@ test('choosing what to follow goes from the lowest to the value there was', asyn
 test('a follow is a sentence, and opens to change how quickly', async () => {
 	const { onfollow, onstop, user } = show(follow);
 	expect(screen.getByText('follows Bass, 0 to 0.3')).toBeVisible();
-	await user.click(screen.getByRole('button', { name: 'Edit how Width follows' }));
+	await user.click(screen.getByRole('button', { name: 'Change how Width follows' }));
 	await user.click(screen.getByRole('radio', { name: 'Slow' }));
 	expect(onfollow).toHaveBeenLastCalledWith({ ...follow, riseMs: 500, fallMs: 2000 });
 	await user.click(screen.getByRole('button', { name: 'Stop following' }));
@@ -57,7 +57,7 @@ test('a follow is a sentence, and opens to change how quickly', async () => {
 
 test('it opens at the signal that is chosen', async () => {
 	const { user } = show({ ...follow, follow: 'kick' });
-	await user.click(screen.getByRole('button', { name: 'Edit how Width follows' }));
+	await user.click(screen.getByRole('button', { name: 'Change how Width follows' }));
 	expect(screen.getByRole('radio', { name: 'Kick' })).toHaveFocus();
 });
 
@@ -71,7 +71,7 @@ test('a formula is the last thing to choose', async () => {
 test('while it is open, each signal shows how loud it is now', async () => {
 	const { onheard, stopped, user } = show(follow);
 	expect(onheard).not.toHaveBeenCalled();
-	await user.click(screen.getByRole('button', { name: 'Edit how Width follows' }));
+	await user.click(screen.getByRole('button', { name: 'Change how Width follows' }));
 	const flash = vi.fn();
 	const meter = (name: string) =>
 		screen.getByText(name, { selector: 'label' }).querySelector<HTMLElement>('[data-meter]')!;

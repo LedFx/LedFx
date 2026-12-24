@@ -2,13 +2,13 @@
 <script lang="ts">
 	import { toast } from 'svelte-sonner';
 	import PlusIcon from '@lucide/svelte/icons/plus';
-	import UndoIcon from '@lucide/svelte/icons/undo-2';
 	import type { Device, DeviceId, VirtualId } from '$lib/api/types';
 	import LayoutBlock from '$lib/components/layout/layout-block.svelte';
 	import LayoutPicture, { type Spot } from '$lib/components/layout/layout-picture.svelte';
 	import PageHeader from '$lib/components/page-header.svelte';
 	import SaveForm from '$lib/components/save-form.svelte';
 	import Switcher from '$lib/components/switcher.svelte';
+	import UndoRedo from '$lib/components/undo-redo.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import * as DropdownMenu from '$lib/components/ui/dropdown-menu';
 	import { firstFree, fit, guess, mark, placesBetween } from '$lib/layout/change';
@@ -188,14 +188,13 @@
 		title={m.shared_led_places()}
 		{summary}
 	>
-		<Button
-			variant="ghost"
-			size="lg"
-			disabled={!draft.canUndo || submission.busy}
-			onclick={() => draft.undo()}
-		>
-			<UndoIcon />{m.light_layout_undo()}
-		</Button>
+		<UndoRedo
+			canUndo={draft.canUndo}
+			canRedo={draft.canRedo}
+			undo={() => draft.undo()}
+			redo={() => draft.redo()}
+			busy={submission.busy}
+		/>
 		<DropdownMenu.Root>
 			<DropdownMenu.Trigger>
 				{#snippet child({ props })}

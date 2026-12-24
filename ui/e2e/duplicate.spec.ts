@@ -1,4 +1,4 @@
-import { expect, lightNamed, read, SHELF, test } from './fixtures/ledfx';
+import { expect, lightNamed, read, SHELF, test, choose } from './fixtures/ledfx';
 
 test('duplicate a light, with the effect that it runs or without one', async ({
 	page,
@@ -11,8 +11,8 @@ test('duplicate a light, with the effect that it runs or without one', async ({
 	const shelf = await read(request, original);
 
 	await page.goto(`/#/light-settings/${SHELF}`);
-	await page.getByRole('button', { name: 'Duplicate' }).click();
-	const dialog = page.getByRole('dialog');
+	await choose(page, 'Shelf strip', 'Duplicate…');
+	const dialog = page.getByRole('dialog', { name: /^Duplicate “/ });
 	await expect(dialog).toContainText('It is off at first');
 	const name = dialog.getByRole('textbox', { name: 'Name' });
 	const save = dialog.getByRole('button', { name: 'Save' });
@@ -34,7 +34,8 @@ test('duplicate a light, with the effect that it runs or without one', async ({
 	// Without an effect, the copy stays off.
 	await request.delete(`/api/v2/virtuals/${copy.id}/effect`);
 	await page.getByRole('link', { name: 'Light settings' }).click();
-	await page.getByRole('button', { name: 'Duplicate' }).click();
+	await page.getByRole('button', { name: 'More for “Stairs”' }).click();
+	await page.getByRole('menuitem', { name: 'Duplicate…' }).click();
 	await expect(dialog).not.toContainText('effect');
 	await name.fill('Hall');
 	await save.click();

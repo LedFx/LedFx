@@ -12,10 +12,14 @@
 		connected: { tone: 'good', text: m.integration_status_connected() },
 		failed: { tone: 'bad', text: m.integration_status_failed() }
 	} as const;
+	/** LedFx goes on trying while it says why it can't. */
+	const shown = $derived(
+		SHOWN[integration.state === 'connecting' && integration.trouble ? 'failed' : integration.state]
+	);
 </script>
 
 {#if integration.isLoaded}
-	<StatusText {...SHOWN[integration.state]} />
+	<StatusText {...shown} />
 {:else}
 	<StatusText tone="bad" text={m.shared_not_usable()} />
 {/if}

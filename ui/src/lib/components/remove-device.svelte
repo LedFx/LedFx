@@ -6,19 +6,21 @@
 	import { removalSentences } from '$lib/removal';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
 	import RemovalList from './removal-list.svelte';
-	import RemoveButton from './remove-button.svelte';
+	import RemoveDialog from './remove-dialog.svelte';
 
 	interface Props {
+		open: boolean;
 		device: Device;
-		next?: ComponentProps<typeof RemoveButton>['next'];
+		next?: ComponentProps<typeof RemoveDialog>['next'];
 	}
-	let { device, next = { name: 'devices' } }: Props = $props();
+	let { open = $bindable(), device, next = { name: 'devices' } }: Props = $props();
 	const ledfx = useLedFx();
 	// Not the device itself: each reading of the store would ask again.
 	const id = $derived(device.id);
 </script>
 
-<RemoveButton
+<RemoveDialog
+	bind:open
 	name={device.name}
 	description={m.remove_device_about()}
 	remove={() => ledfx.api.removeDevice(id)}
@@ -31,4 +33,4 @@
 				removalSentences(removal, ledfx.nameOf, (light) => ledfx.virtual(light)?.device_id === id)
 			)}
 	/>
-</RemoveButton>
+</RemoveDialog>

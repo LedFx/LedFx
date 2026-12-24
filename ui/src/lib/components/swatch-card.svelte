@@ -2,7 +2,6 @@
 <script lang="ts">
 	import { m } from '$lib/paraglide/messages.js';
 	import type { Swatch, SwatchKind } from '$lib/api/types';
-	import * as DropdownMenu from '$lib/components/ui/dropdown-menu';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
 	import { byName, listed } from '$lib/text';
 	import NameDialog from './name-dialog.svelte';
@@ -32,16 +31,13 @@
 	}
 </script>
 
-<StartCard name={swatch.name} {summary} edit={() => (changing = true)}>
+<StartCard
+	name={swatch.name}
+	{summary}
+	edit={() => (changing = true)}
+	menu={{ rename: () => (renaming = true), remove: () => (removing = true) }}
+>
 	<div class="h-full" style:background={backgroundOf(swatch.css)}></div>
-	{#snippet menu()}
-		<DropdownMenu.Item onSelect={() => (renaming = true)}>
-			{m.action_rename_more()}
-		</DropdownMenu.Item>
-		<DropdownMenu.Item variant="destructive" onSelect={() => (removing = true)}>
-			{m.action_remove_more()}
-		</DropdownMenu.Item>
-	{/snippet}
 </StartCard>
 
 <SwatchDialog bind:open={changing} {kind} {swatch} {lights} />

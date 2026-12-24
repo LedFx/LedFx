@@ -58,7 +58,7 @@ test('a wrong password is not connected, and the right one is', async ({ page, l
 	const start = new Date();
 	const form = await connectToBroker(page, 'mqtt_hass', {}, 'wrong');
 	await expect.poll(() => logged('mosquitto', start)).toContain('not authorised');
-	await expect(page.getByText('Connecting…')).toBeVisible();
+	await expect(page.getByText('Not connected', { exact: true })).toBeVisible();
 	await form.getByLabel('Password', { exact: true }).fill(ACCOUNT.password);
 	await form.getByRole('button', { name: 'Save' }).click();
 	await expect(page.getByText('Connected', { exact: true })).toBeVisible();

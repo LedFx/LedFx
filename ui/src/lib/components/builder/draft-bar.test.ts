@@ -23,8 +23,8 @@ function show(state: Partial<DraftState>) {
 
 test('says what pressing it does, by what the light does by itself', async () => {
 	const { onputback, user } = show({ before: 'Rainbow' });
-	expect(screen.getAllByRole('status')[0]).toHaveTextContent('Shelf is trying this out');
-	await user.click(screen.getByRole('button', { name: 'Put back Rainbow' }));
+	expect(screen.getAllByRole('status')[0]).toHaveTextContent('“Shelf” is trying this out');
+	await user.click(screen.getByRole('button', { name: 'Put back “Rainbow”' }));
 	expect(onputback).toHaveBeenCalled();
 });
 
@@ -35,22 +35,22 @@ test('a light that runs the effect as it was saved can show that to compare', ()
 
 test('a light without an effect is turned off again', () => {
 	show({});
-	expect(screen.getByRole('button', { name: 'Switch Shelf off again' })).toBeVisible();
+	expect(screen.getByRole('button', { name: 'Switch “Shelf” off again' })).toBeVisible();
 });
 
 test('off its light it says why, and offers the way back', async () => {
 	const { onshow, user } = show({ isOn: false, lost: 'effect', isDark: true });
-	expect(screen.getAllByRole('status')[0]).toHaveTextContent('Shelf does something else now.');
+	expect(screen.getAllByRole('status')[0]).toHaveTextContent('“Shelf” does something else now.');
 	expect(screen.getAllByRole('status')[1]).toHaveTextContent(/^$/);
-	expect(screen.queryByRole('button', { name: /Turn Shelf off/ })).toBeNull();
-	await user.click(screen.getByRole('button', { name: 'Put it on Shelf again' }));
+	expect(screen.queryByRole('button', { name: /Switch “Shelf” off/ })).toBeNull();
+	await user.click(screen.getByRole('button', { name: 'Put it on “Shelf” again' }));
 	expect(onshow).toHaveBeenCalled();
 });
 
 test('before it was on its light, it offers that', () => {
 	show({ isOn: false, wasShown: false, before: 'Rainbow' });
-	expect(screen.getAllByRole('status')[0]).toHaveTextContent('Not tried out on Shelf yet.');
-	expect(screen.getByRole('button', { name: 'Show it on Shelf' })).toBeVisible();
+	expect(screen.getAllByRole('status')[0]).toHaveTextContent('Not tried out on “Shelf” yet.');
+	expect(screen.getByRole('button', { name: 'Show it on “Shelf”' })).toBeVisible();
 });
 
 test('no way back to a light that is gone', async () => {
@@ -64,7 +64,7 @@ test('a refused, slowed or dark draft says so', () => {
 	show({ isStale: true, slowed: 'half_size', isDark: true });
 	// The second one is for what comes below the buttons.
 	const notes = screen.getAllByRole('status')[1];
-	expect(notes).toHaveTextContent('Shelf shows it as it was before this change.');
+	expect(notes).toHaveTextContent('“Shelf” shows it as it was before this change.');
 	expect(notes).toHaveTextContent('coarser');
 	expect(notes).toHaveTextContent('no layer shows');
 });

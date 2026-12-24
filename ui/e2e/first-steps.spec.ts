@@ -109,7 +109,7 @@ test('a light on the screen shows what LedFx does, before there are any LEDs', a
 	const tryIt = page.getByRole('button', { name: 'Try it on the screen' });
 	await tryIt.click();
 	await expect(page.getByRole('heading', { name: 'Screen', level: 1 })).toBeVisible();
-	const preview = page.getByLabel('Live preview of Screen');
+	const preview = page.getByLabel('Live preview of “Screen”');
 	await expect(preview).toBeVisible();
 	const [light] = await read(request, '/api/v2/virtuals');
 	expect(light.effect.type).toBe('rainbow'); // it moves without sound

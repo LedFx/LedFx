@@ -1,9 +1,9 @@
 <!-- What an integration gives, and what it needs, for whoever is about to connect it. -->
 <script lang="ts">
 	import CheckIcon from '@lucide/svelte/icons/check';
-	import ExternalLinkIcon from '@lucide/svelte/icons/external-link';
 	import type { Guide } from '$lib/integration-guides';
 	import CopyButton from './copy-button.svelte';
+	import OutsideLink from './outside-link.svelte';
 	import { m } from '$lib/paraglide/messages.js';
 
 	let { guide }: { guide: Guide } = $props();
@@ -46,14 +46,7 @@
 							</div>
 						{/if}
 						{#if link}
-							<a
-								href={link.url}
-								target="_blank"
-								rel="noreferrer"
-								class="inline-flex w-fit items-center gap-1.5 text-link"
-							>
-								{link.label()}<ExternalLinkIcon class="size-3.5" aria-hidden="true" />
-							</a>
+							<p><OutsideLink href={link.url}>{link.label()}</OutsideLink></p>
 						{/if}
 					</div>
 				</li>

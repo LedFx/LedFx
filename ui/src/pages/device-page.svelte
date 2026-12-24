@@ -8,6 +8,7 @@
 	import TroubleBox from '$lib/components/trouble-box.svelte';
 	import TroubleText from '$lib/components/trouble-text.svelte';
 	import PageHeader from '$lib/components/page-header.svelte';
+	import MoreMenu from '$lib/components/more-menu.svelte';
 	import RemoveDevice from '$lib/components/remove-device.svelte';
 	import SettingsForm from '$lib/components/settings-form.svelte';
 	import { m } from '$lib/paraglide/messages.js';
@@ -22,6 +23,7 @@
 	const type = $derived(device && ledfx.deviceType(device.type));
 	const hub = $derived(device?.hub ? ledfx.hub(device.hub) : undefined);
 
+	let removing = $state(false);
 	const save = (changes: Settings) => ledfx.api.updateDevice(id, changes);
 </script>
 
@@ -32,8 +34,9 @@
 		summary={type?.name ?? device.type}
 	>
 		<DeviceStatus {device} />
-		<RemoveDevice {device} />
+		<MoreMenu name={device.name} remove={() => (removing = true)} />
 	</PageHeader>
+	<RemoveDevice bind:open={removing} {device} />
 	{#if device.isLoaded && !device.online && device.trouble}
 		<TroubleBox class="mb-6 max-w-xl">
 			<TroubleText trouble={device.trouble} />

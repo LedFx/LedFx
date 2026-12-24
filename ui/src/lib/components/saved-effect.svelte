@@ -1,20 +1,18 @@
 <!-- One of the effects that the person saved, with what can be done with it. -->
 <script lang="ts">
-	import CopyIcon from '@lucide/svelte/icons/copy';
 	import LayersIcon from '@lucide/svelte/icons/layers';
-	import PencilIcon from '@lucide/svelte/icons/pencil';
 	import PlayIcon from '@lucide/svelte/icons/play';
-	import Trash2Icon from '@lucide/svelte/icons/trash-2';
+	import { toast } from 'svelte-sonner';
 	import { messageOf } from '$lib/api/errors';
 	import type { SavedEffect } from '$lib/api/types';
 	import { Button } from '$lib/components/ui/button';
 	import { m } from '$lib/paraglide/messages.js';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
 	import { freeName } from '$lib/text';
-	import ConfirmDialog from './confirm-dialog.svelte';
 	import ErrorText from './error-text.svelte';
-	import IconButton from './icon-button.svelte';
+	import MoreMenu from './more-menu.svelte';
 	import NameDialog from './name-dialog.svelte';
+	import RemoveDialog from './remove-dialog.svelte';
 	import UseList from './use-list.svelte';
 
 	interface Props {
@@ -69,60 +67,49 @@
 			<Button
 				variant="outline"
 				class="h-10 md:h-8"
-				aria-label={m.own_effects_change_name({ name: effect.name })}
+				aria-label={m.action_change_name({ name: effect.name })}
 				onclick={onchange}
 			>
 				<LayersIcon />{m.action_change()}
 			</Button>
 		{/if}
-		<IconButton
-			label={m.action_rename_name({ name: effect.name })}
-			title={m.action_rename()}
-			icon={PencilIcon}
-			onclick={() => (dialog = 'rename')}
-		/>
-		{#if effect.available}
-			<IconButton
-				label={m.action_duplicate_name({ name: effect.name })}
-				title={m.action_duplicate()}
-				icon={CopyIcon}
-				onclick={() => (dialog = 'duplicate')}
-			/>
-		{/if}
-		<IconButton
-			label={m.action_remove_name({ name: effect.name })}
-			title={m.action_remove()}
-			icon={Trash2Icon}
-			onclick={askToRemove}
+		<MoreMenu
+			name={effect.name}
+			rename={() => (dialog = 'rename')}
+			duplicate={effect.available ? () => (dialog = 'duplicate') : undefined}
+			remove={askToRemove}
 		/>
 	</div>
 </div>
 
 <NameDialog
 	bind:open={() => dialog === 'rename', (open) => show('rename', open)}
-	title={m.own_effects_rename_title()}
+	title={m.action_rename_name({ name: effect.name })}
 	initial={effect.name}
 	taken={taken.filter((name) => name !== effect.name)}
 	save={(name) => ledfx.api.changeSavedEffect(effect, { name })}
 />
 <NameDialog
 	bind:open={() => dialog === 'duplicate', (open) => show('duplicate', open)}
-	title={m.own_effects_duplicate_title({ name: effect.name })}
+	title={m.action_duplicate_name({ name: effect.name })}
 	description={m.own_effects_duplicate_about()}
 	initial={freeName(effect.name, taken)}
 	{taken}
-	save={async (name) => void (await ledfx.api.addSavedEffect(name, effect.definition))}
+	save={async (name) => {
+		await ledfx.api.addSavedEffect(name, effect.definition);
+		toast.success(m.own_effects_saved({ name }));
+	}}
 />
-<ConfirmDialog
+<RemoveDialog
 	bind:open={() => dialog === 'remove', (open) => show('remove', open)}
-	title={m.remove_title({ name: effect.name })}
+	name={effect.name}
 	description={m.own_effects_remove_about()}
 	canConfirm={!!use && !inUse}
-	confirm={() => ledfx.api.removeSavedEffect(effect.id)}
+	remove={() => ledfx.api.removeSavedEffect(effect.id)}
 >
 	<ErrorText message={unread} />
 	{#if inUse}
 		<p class="text-sm">{m.own_effects_remove_in_use()}</p>
 		<UseList use={use!} />
 	{/if}
-</ConfirmDialog>
+</RemoveDialog>

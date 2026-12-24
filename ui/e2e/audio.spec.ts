@@ -216,7 +216,7 @@ test('an input that LedFx refuses isn’t chosen', async ({ page, ledfx }) => {
 			: route.continue()
 	);
 	await kitchen.click();
-	await expect(page.getByText('LedFx can’t listen to Kitchen radio')).toBeVisible();
+	await expect(page.getByText('LedFx can’t listen to “Kitchen radio”')).toBeVisible();
 	await expect(kitchen).not.toBeChecked();
 	await expect(bedroom).toBeChecked();
 	for (const beat of beats) beat.stop();

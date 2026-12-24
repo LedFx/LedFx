@@ -47,8 +47,7 @@
 	bind:open
 	title={link ? m.qlc_link_dialog_title_change() : m.qlc_link_dialog_title_add()}
 	description={m.qlc_link_dialog_about()}
-	action={m.action_save()}
-	variant="default"
+	saves
 	canConfirm={when !== undefined && Object.keys(values).length > 0}
 	confirm={() => save({ when: when!, values })}
 	onclosed={() => (changes = {})}

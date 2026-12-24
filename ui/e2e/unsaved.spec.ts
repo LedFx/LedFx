@@ -1,5 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
-import { expect, PANEL, read, ROOM, SHELF, test } from './fixtures/ledfx';
+import { expect, PANEL, read, ROOM, SHELF, test, choose } from './fixtures/ledfx';
 import { addScene, removeScene } from './fixtures/scenes';
 
 const WARNING = 'Somebody else has changed this meanwhile. Saving replaces their change.';
@@ -60,15 +60,15 @@ test('Back closes a dialog, and leaves the page only without one', async ({ page
 	const menu = page.getByRole('navigation', { name: 'Main' });
 	await menu.getByRole('link', { name: 'Devices' }).click();
 	await page.goto(`/#/light-settings/${SHELF}`);
-	const duplicate = page.getByRole('button', { name: 'Duplicate' });
-	await duplicate.click();
+	const more = page.getByRole('button', { name: 'More for “Shelf strip”' });
+	await choose(page, 'Shelf strip', 'Duplicate…');
 	const dialog = page.getByRole('dialog');
 	await dialog.getByRole('textbox', { name: 'Name' }).fill('Stairs');
 
 	await page.goBack();
 	await expect(dialog).toBeHidden();
 	await expect(page).toHaveURL(/#\/light-settings\//);
-	await expect(duplicate).toBeFocused();
+	await expect(more).toBeFocused();
 
 	// The question about unsaved changes is one too: Back says "Stay".
 	const name = page.getByRole('textbox', { name: 'Name' }).first();

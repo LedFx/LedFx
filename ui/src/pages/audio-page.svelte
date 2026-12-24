@@ -28,7 +28,7 @@
 </script>
 
 <PageHeader title={m.page_audio()} summary={m.audio_summary()}>
-	<Button href={href({ name: 'add-sound-server' })} variant="outline" size="lg">
+	<Button href={href({ name: 'add-sound-server' })} size="lg">
 		<PlusIcon />{m.page_add_sound_server()}
 	</Button>
 </PageHeader>

@@ -100,8 +100,8 @@
 			onclick={() => onchange(turn(block))}
 		/>
 		<IconButton
-			label={m.layout_block_take_out({ name })}
-			title={m.layout_block_take_it_out()}
+			label={m.action_remove_name({ name })}
+			title={m.action_remove()}
 			icon={TrashIcon}
 			onclick={() => onreplace([])}
 		/>

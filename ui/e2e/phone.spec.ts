@@ -49,9 +49,12 @@ test('no page is wider than a phone, whatever things are called', async ({ page,
 
 	for (const address of pages.addresses) {
 		await page.goto(address);
-		await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+		const title = page.getByRole('heading', { level: 1 });
+		await expect(title).toBeVisible();
 		await page.waitForTimeout(300); // what LedFx answers for this page
 		expect.soft(await wider(page), address).toBeLessThanOrEqual(0);
+		const cut = await title.evaluate((h1) => h1.scrollWidth - h1.clientWidth);
+		expect.soft(cut, `the title of ${address}`).toBeLessThanOrEqual(0);
 	}
 
 	await request.delete(`/api/v2/scenes/${(await full.json()).id}`);

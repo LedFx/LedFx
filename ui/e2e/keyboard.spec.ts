@@ -120,7 +120,7 @@ test('saving, discarding and removing leave the focus near', async ({ page, requ
 	const { id } = await lightNamed(request, 'Shelf strip');
 	await addScene(request, 'Evening', id, 'rainbow');
 	await page.goto('/#/scenes');
-	await page.getByRole('button', { name: 'More for Evening' }).focus();
+	await page.getByRole('button', { name: 'More for “Evening”' }).focus();
 	await page.keyboard.press('Enter');
 	await page.getByRole('menuitem', { name: 'Remove…' }).focus();
 	await page.keyboard.press('Enter');

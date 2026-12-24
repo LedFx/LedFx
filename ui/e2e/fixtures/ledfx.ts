@@ -1,4 +1,10 @@
-import { type APIRequestContext, expect, type Page, test as base } from '@playwright/test';
+import {
+	type APIRequestContext,
+	expect,
+	type Locator,
+	type Page,
+	test as base
+} from '@playwright/test';
 import { FIXTURE_CONFIG, startLedfx } from '../../scripts/ledfx.ts';
 import type { components } from '../../src/lib/api/generated/v2';
 
@@ -59,10 +65,22 @@ export const lights = (request: APIRequestContext): Promise<Light[]> =>
 export const lightNamed = async (request: APIRequestContext, name: string) =>
 	(await lights(request)).find((light) => light.name === name)!;
 
-/** Presses "Remove" on the page, and again in the dialog that asks. */
+/** Removes what the page is about: by its menu, and then in the dialog that asks. */
 export async function removeAndConfirm(page: Page) {
-	await page.getByRole('button', { name: 'Remove', exact: true }).click();
+	const title = await page.getByRole('heading', { level: 1 }).innerText();
+	await choose(page, title, 'Remove…');
 	await page.getByRole('dialog').getByRole('button', { name: 'Remove' }).click();
+}
+
+/** Takes an item of the menu of a thing, by its name. */
+export async function choose(
+	page: Page,
+	name: string,
+	item: string,
+	within: Locator | Page = page
+) {
+	await within.getByRole('button', { name: `More for “${name}”`, exact: true }).click();
+	await page.getByRole('menuitem', { name: item }).click();
 }
 
 /** The ids in ledfx-config.json: opaque, so nothing can work by guessing one from a name. */

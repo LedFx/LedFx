@@ -7,20 +7,33 @@ export class Submission {
 	/** The reasons by setting. */
 	fields = $state.raw<Readonly<Record<string, string>>>({});
 
+	/** Another number once a dialog has opened again. */
+	#opening = 0;
+
 	/** The last refusal shows until there is a new answer: nothing moves while a button is pressed. */
 	async run(action: () => Promise<unknown>): Promise<boolean> {
+		const opening = this.#opening;
+		const counts = () => opening === this.#opening;
 		this.busy = true;
 		try {
 			await action();
-			this.clear();
-			return true;
+			if (counts()) this.clear();
+			return counts();
 		} catch (error) {
+			if (!counts()) return false;
 			this.problem = messageOf(error);
 			this.fields = error instanceof ApiError ? error.fields : {};
 			return false;
 		} finally {
-			this.busy = false;
+			if (counts()) this.busy = false;
 		}
+	}
+
+	/** For a dialog that opens again: an answer to what was sent before is not about it. */
+	startOver(): void {
+		this.#opening++;
+		this.busy = false;
+		this.clear();
 	}
 
 	/** The reasons that stand beside no setting: `isShown` says which have a place. */

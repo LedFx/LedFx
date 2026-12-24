@@ -3,7 +3,7 @@
 	import type { Swatch, SwatchKind, Use } from '$lib/api/types';
 	import { m } from '$lib/paraglide/messages.js';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
-	import ConfirmDialog from './confirm-dialog.svelte';
+	import RemoveDialog from './remove-dialog.svelte';
 	import UseList from './use-list.svelte';
 
 	interface Props {
@@ -54,16 +54,16 @@
 	}
 </script>
 
-<ConfirmDialog
+<RemoveDialog
 	bind:open
-	title={m.remove_title({ name: swatch.name })}
+	name={swatch.name}
 	description={isUsed
 		? m.swatch_remove_in_use()
 		: hold
 			? m.swatch_remove_kept()
 			: m.swatch_remove_gone()}
 	canConfirm={!asking && !isUsed}
-	confirm={remove}
+	{remove}
 >
 	{#if use && isUsed}<UseList {use} />{/if}
-</ConfirmDialog>
+</RemoveDialog>

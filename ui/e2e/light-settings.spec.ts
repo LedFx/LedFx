@@ -1,5 +1,5 @@
 import type { Request } from '@playwright/test';
-import { expect, lightNamed, lights, read, ROOM, SHELF, test } from './fixtures/ledfx';
+import { expect, lightNamed, lights, read, ROOM, SHELF, test, choose } from './fixtures/ledfx';
 import { addScene, removeScene } from './fixtures/scenes';
 
 test('make a light of two devices, trim it, show its parts, rename it, remove it', async ({
@@ -29,10 +29,10 @@ test('make a light of two devices, trim it, show its parts, rename it, remove it
 	const pixels = page.getByRole('form', { name: 'Pixels' });
 	const save = pixels.getByRole('button', { name: 'Save' });
 	await expect(save).toBeDisabled();
-	await pixels.getByRole('button', { name: 'Move Part 1 down' }).click();
-	await expect(pixels.getByRole('button', { name: 'Move Part 2 up' })).toBeVisible();
-	await pixels.getByRole('button', { name: 'Move Part 2 up' }).click();
-	await expect(pixels.getByRole('button', { name: 'Move Part 1 down' })).toBeVisible();
+	await pixels.getByRole('button', { name: 'Move “Part 1” down' }).click();
+	await expect(pixels.getByRole('button', { name: 'Move “Part 2” up' })).toBeVisible();
+	await pixels.getByRole('button', { name: 'Move “Part 2” up' }).click();
+	await expect(pixels.getByRole('button', { name: 'Move “Part 1” down' })).toBeVisible();
 	const first = pixels.getByRole('spinbutton', { name: 'Part 1: first pixel' });
 	await first.fill('11');
 	await first.press('Tab');
@@ -78,7 +78,7 @@ test('make a light of two devices, trim it, show its parts, rename it, remove it
 		(await lightNamed(request, 'Big window')).id,
 		'rainbow'
 	);
-	await page.getByRole('button', { name: 'Remove', exact: true }).click();
+	await choose(page, 'Big window', 'Remove…');
 	await expect(page.getByRole('dialog').getByRole('listitem')).toHaveText([
 		'The scene “Evening” changes.'
 	]);
@@ -132,7 +132,7 @@ test('a light that somebody made can be removed on its own page', async ({ page,
 	const data = { config: { name: 'Corner' } };
 	const { id } = await (await request.post('/api/v2/virtuals', { data })).json();
 	await page.goto(`/#/lights/${id}`);
-	await page.getByRole('button', { name: 'More for Corner' }).click();
+	await page.getByRole('button', { name: 'More for “Corner”' }).click();
 	await page.getByRole('menuitem', { name: 'Remove…' }).click();
 	await page.getByRole('dialog').getByRole('button', { name: 'Remove' }).click();
 	await expect(page.getByRole('heading', { name: 'Lights', level: 1 })).toBeVisible();
@@ -142,7 +142,9 @@ test('a light that somebody made can be removed on its own page', async ({ page,
 test("a device's own light goes with its device only", async ({ page }) => {
 	await page.goto(`/#/light-settings/${SHELF}`);
 	await expect(page.getByRole('form', { name: 'Pixels' })).toBeVisible();
-	await expect(page.getByRole('button', { name: 'Remove', exact: true })).toBeHidden();
+	await page.getByRole('button', { name: 'More for “Shelf strip”' }).click();
+	await expect(page.getByRole('menuitem', { name: 'Duplicate…' })).toBeVisible();
+	await expect(page.getByRole('menuitem', { name: 'Remove…' })).toHaveCount(0);
 });
 
 test('nothing can be changed while it is saved, and the focus stays', async ({ page, request }) => {

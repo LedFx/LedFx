@@ -67,7 +67,7 @@
 		title={m.own_effect_keep_title({ name: effect.name })}
 		description={m.own_effect_keep_about()}
 		action={m.own_effect_keep_action()}
-		variant="default"
+		saves
 		confirm={() => ledfx.api.changeSavedEffect(effect, { definition: toDefinition(kept!) })}
 	>
 		<UseList {use} />

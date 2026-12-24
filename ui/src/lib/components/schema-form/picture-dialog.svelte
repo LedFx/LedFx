@@ -16,6 +16,7 @@
 	import { Submission } from '$lib/state/submission.svelte';
 	import { isFound } from '$lib/text';
 	import ConfirmDialog from '../confirm-dialog.svelte';
+	import RemoveDialog from '../remove-dialog.svelte';
 	import ErrorText from '../error-text.svelte';
 	import NoMatch from '../no-match.svelte';
 	import PictureTile from '../picture-tile.svelte';
@@ -169,7 +170,7 @@
 					disabled={submission.busy}
 					onclick={() => askToRemove(chosen)}
 				>
-					<Trash2Icon />{m.picture_dialog_remove({ name: chosen.name })}
+					<Trash2Icon />{m.action_remove_name({ name: chosen.name })}
 				</Button>
 			{/if}
 		</div>
@@ -238,14 +239,14 @@
 		{m.picture_dialog_keep_both()}
 	</Button>
 </ConfirmDialog>
-<ConfirmDialog
+<RemoveDialog
 	bind:open={removing}
-	title={m.remove_title({ name: asked?.name ?? '' })}
+	name={asked?.name ?? ''}
 	description={isUsed ? m.picture_dialog_remove_in_use() : m.picture_dialog_remove_about()}
 	canConfirm={!!use}
-	confirm={remove}
+	{remove}
 	onclosed={() => keepFocus(goOn)}
 >
 	<ErrorText message={unread} />
 	{#if use && isUsed}<UseList {use} />{/if}
-</ConfirmDialog>
+</RemoveDialog>

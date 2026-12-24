@@ -19,7 +19,7 @@
 		yours: () => string;
 		make: () => string;
 		none: () => string;
-		keep: () => string;
+		about: () => string;
 		ledfxs: () => string;
 	}[] = [
 		{
@@ -27,7 +27,7 @@
 			yours: m.colors_page_your_colours,
 			make: m.shared_new_colour,
 			none: m.colors_page_no_colours,
-			keep: m.colors_page_keep_colour,
+			about: m.colors_page_about_colour,
 			ledfxs: m.colors_page_ledfx_colours
 		},
 		{
@@ -35,7 +35,7 @@
 			yours: m.colors_page_your_gradients,
 			make: m.shared_new_gradient,
 			none: m.colors_page_no_gradients,
-			keep: m.colors_page_keep_gradient,
+			about: m.colors_page_about_gradient,
 			ledfxs: m.colors_page_ledfx_gradients
 		}
 	];
@@ -60,7 +60,7 @@
 />
 
 <div class="grid gap-10">
-	{#each KINDS as { kind, yours, make: newLabel, none, keep, ledfxs } (kind)}
+	{#each KINDS as { kind, yours, make: newLabel, none, about, ledfxs } (kind)}
 		{const own = $derived(of(kind, false).toSorted(byName))}
 		<section aria-labelledby="own-{kind}">
 			<div class="mb-4 flex flex-wrap items-center justify-between gap-2">
@@ -77,7 +77,7 @@
 				</ul>
 			{:else}
 				<EmptyState title={none()}>
-					{keep()}
+					{about()}
 				</EmptyState>
 			{/if}
 		</section>

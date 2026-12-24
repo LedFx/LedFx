@@ -1,4 +1,4 @@
-import { DESK, expect, PANEL, SHELF, test, removeAndConfirm } from './fixtures/ledfx';
+import { DESK, expect, PANEL, SHELF, test, removeAndConfirm, choose } from './fixtures/ledfx';
 import { isGreen } from './fixtures/pixels';
 
 test('make a set of pads, colour its lights, change its pads, size and lights, and remove it', async ({
@@ -66,7 +66,7 @@ test('make a set of pads, colour its lights, change its pads, size and lights, a
 	expect((await stored())[0].grid.pads[1].color).toBe('#00ff00');
 
 	// The effect goes on in the colour of the pad, until it gets its own back.
-	const preview = page.getByLabel('Live preview of Shelf strip');
+	const preview = page.getByLabel('Live preview of “Shelf strip”');
 	await expect.poll(() => isGreen(preview)).toBe(false);
 	await page.getByRole('button', { name: 'Use', exact: true }).click();
 	await pads.getByRole('button', { name: 'Pad 2' }).click();
@@ -89,7 +89,7 @@ test('make a set of pads, colour its lights, change its pads, size and lights, a
 
 	// One that is switched off stays dark, and the page says which.
 	await request.patch(`/api/v2/virtuals/${SHELF}`, { data: { active: false } });
-	const off = page.getByText('Shelf strip is switched off, and stays dark.');
+	const off = page.getByText('“Shelf strip” is switched off, and stays dark.');
 	await expect(off).toBeHidden();
 	await pad.click();
 	await expect(off).toBeVisible();
@@ -121,8 +121,10 @@ test('make a set of pads, colour its lights, change its pads, size and lights, a
 	await expect(page.getByRole('heading', { name: 'Colour pads', level: 1 })).toBeVisible();
 	await expect(page.getByRole('link', { name: 'Bar' })).toBeVisible();
 	await expect(page.getByRole('link', { name: 'Stage' })).toBeHidden();
-	await page.getByRole('button', { name: 'More for Bar' }).click();
-	await page.getByRole('menuitem', { name: 'Remove…' }).click();
+	await choose(page, 'Bar', 'Rename…');
+	await dialog.getByRole('textbox', { name: 'Name' }).fill('Pub');
+	await dialog.getByRole('textbox', { name: 'Name' }).press('Enter');
+	await choose(page, 'Pub', 'Remove…');
 	await dialog.getByRole('button', { name: 'Remove' }).click();
 	await expect(page.getByText('No colour pads yet')).toBeVisible();
 });
@@ -214,7 +216,7 @@ test('a pad lights a light that has no effect too', async ({ page, request }) =>
 		data: { virtual_ids: [DESK], grid: green }
 	});
 	await page.goto(`/#/pads/${venue.id}`);
-	const preview = page.getByLabel('Live preview of Desk');
+	const preview = page.getByLabel('Live preview of “Desk”');
 	const pad = page.getByRole('group', { name: 'Pads' }).getByRole('button');
 	await pad.click();
 	await expect(pad).toHaveAttribute('aria-pressed', 'true');
@@ -226,7 +228,7 @@ test('a pad lights a light that has no effect too', async ({ page, request }) =>
 	const draft = await request.post('/api/v2/effect-drafts', {
 		data: { virtual_id: DESK, definition }
 	});
-	const tried = page.getByText('Desk doesn’t show it: somebody tries out an effect there.');
+	const tried = page.getByText('“Desk” doesn’t show it: somebody tries out an effect there.');
 	await expect(tried).toBeVisible();
 	await request.delete(`/api/v2/effect-drafts/${(await draft.json()).id}`);
 	await expect(tried).toBeHidden();

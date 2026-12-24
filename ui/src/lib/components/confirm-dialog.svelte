@@ -12,6 +12,8 @@
 		open: boolean;
 		title: string;
 		description: string;
+		/** It saves what was chosen: the button says “Save”, and isn't red. */
+		saves?: boolean;
 		/** What the button says. */
 		action?: string;
 		/** What the way out says, where "Cancel" would sound like taking something back. */
@@ -29,9 +31,10 @@
 		open = $bindable(),
 		title,
 		description,
-		action = m.action_remove(),
+		saves = false,
+		action = saves ? m.action_save() : m.action_remove(),
 		cancel = m.action_cancel(),
-		variant = 'destructive',
+		variant = saves ? 'default' : 'destructive',
 		canConfirm = true,
 		confirm,
 		// What was removed often had the button that opened this.
@@ -45,11 +48,21 @@
 	/** What had the focus may go only when LedFx has done it, after the dialog. */
 	let isConfirmed = false;
 	$effect(() => {
-		if (open) isUp = true;
+		if (!open) return;
+		isUp = true;
+		submission.startOver();
 	});
 	onDestroy(() => {
 		if (isUp || isConfirmed) onclosed();
 	});
+
+	/** By the button, or by Enter in a field. */
+	async function submit(event: SubmitEvent) {
+		event.preventDefault();
+		if (submission.busy || !canConfirm) return;
+		isConfirmed = await submission.run(confirm);
+		if (isConfirmed) open = false;
+	}
 </script>
 
 <Dialog.Root
@@ -62,27 +75,21 @@
 	}}
 >
 	<Dialog.Content>
-		<Dialog.Header>
-			<Dialog.Title>{title}</Dialog.Title>
-			<Dialog.Description>{description}</Dialog.Description>
-		</Dialog.Header>
-		{@render children?.()}
-		<ErrorText message={submission.problem} />
-		<Dialog.Footer>
-			<Button variant="outline" size="lg" onclick={() => (open = false)}>
-				{cancel}
-			</Button>
-			<Button
-				{variant}
-				size="lg"
-				disabled={submission.busy || !canConfirm}
-				onclick={async () => {
-					isConfirmed = await submission.run(confirm);
-					open = !isConfirmed;
-				}}
-			>
-				{action}
-			</Button>
-		</Dialog.Footer>
+		<form onsubmit={submit} class="contents">
+			<Dialog.Header>
+				<Dialog.Title>{title}</Dialog.Title>
+				<Dialog.Description>{description}</Dialog.Description>
+			</Dialog.Header>
+			{@render children?.()}
+			<ErrorText message={submission.problem} />
+			<Dialog.Footer>
+				<Button variant="outline" size="lg" onclick={() => (open = false)}>
+					{cancel}
+				</Button>
+				<Button type="submit" {variant} size="lg" disabled={submission.busy || !canConfirm}>
+					{saves && submission.busy ? m.action_saving() : action}
+				</Button>
+			</Dialog.Footer>
+		</form>
 	</Dialog.Content>
 </Dialog.Root>

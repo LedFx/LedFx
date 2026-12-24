@@ -298,8 +298,7 @@
 	bind:open={() => dialog === 'save', (open) => opens('save', open)}
 	title={m.effect_editor_save_title({ name: base.effect.name })}
 	description={replaces ? m.effect_editor_save_replaces() : m.effect_editor_save_about()}
-	action={m.action_save()}
-	variant="default"
+	saves
 	confirm={() => save()}
 >
 	{#if replaces}

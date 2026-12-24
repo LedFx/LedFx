@@ -6,7 +6,8 @@
 	import PageHeader from '$lib/components/page-header.svelte';
 	import Player from '$lib/components/player.svelte';
 	import PlaylistScenes from '$lib/components/playlist-scenes.svelte';
-	import RemoveButton from '$lib/components/remove-button.svelte';
+	import MoreMenu from '$lib/components/more-menu.svelte';
+	import RemoveDialog from '$lib/components/remove-dialog.svelte';
 	import SettingsForm from '$lib/components/settings-form.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import { keepFocus } from '$lib/focus';
@@ -68,16 +69,11 @@
 		if (isLoaded && button && button === document.activeElement)
 			void keepFocus(() => document.querySelector<HTMLElement>('[data-plays]')?.focus());
 	});
+	let removing = $state(false);
 </script>
 
 {#if playlist}
 	<PageHeader back={{ to: href({ name: 'scenes' }), label: m.page_scenes() }} title={playlist.name}>
-		<RemoveButton
-			name={playlist.name}
-			description={m.shared_playlist_remove_about()}
-			remove={() => ledfx.api.removePlaylist(id)}
-			next={{ name: 'scenes' }}
-		/>
 		{#if !isLoaded}
 			<Button
 				bind:ref={button}
@@ -88,7 +84,15 @@
 				<PlayIcon />{m.playlist_page_play()}
 			</Button>
 		{/if}
+		<MoreMenu name={playlist.name} remove={() => (removing = true)} />
 	</PageHeader>
+	<RemoveDialog
+		bind:open={removing}
+		name={playlist.name}
+		description={m.shared_playlist_remove_about()}
+		remove={() => ledfx.api.removePlaylist(id)}
+		next={{ name: 'scenes' }}
+	/>
 	<Player />
 
 	<div class="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">

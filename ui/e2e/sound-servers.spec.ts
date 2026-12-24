@@ -15,7 +15,7 @@ test('add a Snapcast server, listen to it, move it, remove it', async ({ page, r
 
 	const input = page.getByRole('radio', { name: /living-room/ });
 	await expect(input).toBeChecked();
-	await page.getByRole('link', { name: 'Settings of living-room' }).click();
+	await page.getByRole('link', { name: 'Settings of “living-room”' }).click();
 	await expect(page.getByRole('heading', { name: 'living-room', level: 1 })).toBeVisible();
 	await form.getByRole('button', { name: 'Advanced' }).click();
 	await form.getByRole('spinbutton', { name: 'Port' }).fill('1');
@@ -29,7 +29,7 @@ test('add a Snapcast server, listen to it, move it, remove it', async ({ page, r
 	await expect(page.getByRole('heading', { name: 'Audio', level: 1 })).toBeVisible();
 	// LedFx still names what was chosen, which nobody can choose again.
 	await expect(input).toBeDisabled();
-	await expect(page.getByRole('link', { name: 'Settings of living-room' })).toBeHidden();
+	await expect(page.getByRole('link', { name: 'Settings of “living-room”' })).toBeHidden();
 	expect(await server()).toEqual([]);
 });
 

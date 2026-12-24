@@ -26,6 +26,9 @@ export class LayoutDraft {
 	#base = $state.raw<Stored>({ rows: 1, segments: [] });
 	#edited = $state.raw<Layout>();
 	#past = $state.raw<Layout[]>([]);
+	#future = $state.raw<Layout[]>([]);
+	/** The last thing done was a change, which the next can be a part of. */
+	#isChanging = false;
 
 	constructor(light: () => Virtual, countOf: (device: DeviceId) => number | undefined) {
 		this.#light = light;
@@ -39,6 +42,7 @@ export class LayoutDraft {
 	current = $derived.by(() => this.#edited ?? this.#stored);
 	isChanged = $derived.by(() => this.#edited !== undefined);
 	canUndo = $derived.by(() => this.#past.length > 0);
+	canRedo = $derived.by(() => this.#future.length > 0);
 	/** LedFx got something else meanwhile, which saving would replace. */
 	isStale = $derived.by(() => {
 		if (!this.#edited) return false;
@@ -68,16 +72,31 @@ export class LayoutDraft {
 	}
 	#set(layout: Layout, goesOn: boolean): void {
 		if (!this.#edited) this.#base = this.#now();
-		if (!goesOn) this.#past = [...this.#past, this.current];
+		if (!goesOn || !this.#isChanging) this.#past = [...this.#past, this.current];
+		this.#future = [];
 		this.#edited = layout;
+		this.#isChanging = true;
 	}
 	undo(): void {
 		const before = this.#past.at(-1);
+		if (!before) return;
+		this.#future = [...this.#future, this.current];
 		this.#past = this.#past.slice(0, -1);
 		this.#edited = this.#past.length > 0 ? before : undefined;
+		this.#isChanging = false;
+	}
+	redo(): void {
+		const next = this.#future.at(-1);
+		if (!next) return;
+		this.#past = [...this.#past, this.current];
+		this.#future = this.#future.slice(0, -1);
+		this.#edited = next;
+		this.#isChanging = false;
 	}
 	discard(): void {
 		this.#edited = undefined;
 		this.#past = [];
+		this.#future = [];
+		this.#isChanging = false;
 	}
 }

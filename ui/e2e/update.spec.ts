@@ -54,12 +54,12 @@ test('a part on a device that is gone stays dark, and can be removed', async ({ 
 	await expect(pixels.getByRole('listitem', { name: 'Part 3' })).toContainText(dark);
 
 	// Moved, it is still the same part to LedFx.
-	await pixels.getByRole('button', { name: 'Move Part 3 up' }).click();
+	await pixels.getByRole('button', { name: 'Move “Part 3” up' }).click();
 	await save.click();
 	await expect(save).toBeDisabled();
 	await expect(pixels.getByRole('listitem', { name: 'Part 2' })).toContainText(dark);
-	await pixels.getByRole('button', { name: 'Move Part 2 down' }).click();
-	await pixels.getByRole('button', { name: 'Remove Part 3' }).click();
+	await pixels.getByRole('button', { name: 'Move “Part 2” down' }).click();
+	await pixels.getByRole('button', { name: 'Remove “Part 3”' }).click();
 	await save.click();
 	await expect(save).toBeDisabled();
 	await page.getByRole('link', { name: 'Whole room' }).click();

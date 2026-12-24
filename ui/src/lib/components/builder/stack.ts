@@ -57,7 +57,7 @@ const LONGEST_LABEL = 64;
 
 /** A setting's name with that of its layer, which is cut in the middle when it is too long: a number is at its end. */
 export function labelWithLayer(setting: string, layer: string): string {
-	const label = (name: string) => m.editor_layout_change_setting({ setting, layer: name });
+	const label = (name: string) => m.stack_label_with_layer({ setting, layer: name });
 	const letters = [...layer];
 	const room = LONGEST_LABEL - label('').length;
 	if (letters.length <= room) return label(layer);

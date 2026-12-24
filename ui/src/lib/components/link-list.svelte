@@ -1,16 +1,13 @@
 <!-- What does what: each can be turned on or off, changed and removed. -->
 <script lang="ts" generics="Link extends { id: string }">
 	import type { Snippet } from 'svelte';
-	import PencilIcon from '@lucide/svelte/icons/pencil';
 	import PlusIcon from '@lucide/svelte/icons/plus';
-	import XIcon from '@lucide/svelte/icons/x';
 	import { Button } from '$lib/components/ui/button';
 	import { Skeleton } from '$lib/components/ui/skeleton';
-	import { keepFocus } from '$lib/focus';
 	import { m } from '$lib/paraglide/messages.js';
-	import { attempt } from '$lib/state/attempt';
-	import IconButton from './icon-button.svelte';
+	import MoreMenu from './more-menu.svelte';
 	import QuickSwitch from './quick-switch.svelte';
+	import RemoveDialog from './remove-dialog.svelte';
 
 	interface Props {
 		/** Not there until LedFx has told them. */
@@ -32,6 +29,8 @@
 		/** Without one: a new one. */
 		edit: (link?: Link) => void;
 		remove: (link: Link) => Promise<void>;
+		/** What no longer happens once one is removed. */
+		removeAbout: string;
 	}
 	let {
 		links,
@@ -43,8 +42,13 @@
 		cantAdd = blocked,
 		turn,
 		edit,
-		remove
+		remove,
+		removeAbout
 	}: Props = $props();
+
+	let removing = $state(false);
+	/** The one that is asked about, with what it is called. */
+	let asked = $state.raw<{ link: Link; name: string }>();
 </script>
 
 <ul class="divide-y">
@@ -88,25 +92,21 @@
 		{#if turn && isOn !== undefined}
 			<QuickSwitch name={label} {isOn} turn={(on) => turn(link, on)} class="mr-2" />
 		{/if}
-		{#if !turn || isOn !== undefined}
-			<IconButton
-				class="text-muted-foreground"
-				label={m.link_list_change({ name: label })}
-				title={m.action_change()}
-				icon={PencilIcon}
-				disabled={blocked !== undefined}
-				onclick={() => edit(link)}
-			/>
-		{/if}
-		<IconButton
-			class="text-muted-foreground"
-			label={m.link_list_remove({ name: label })}
-			title={m.action_remove()}
-			icon={XIcon}
-			onclick={async () => {
-				await attempt(m.link_list_remove_failed(), () => remove(link));
-				await keepFocus();
+		<MoreMenu
+			name={label}
+			change={!turn || isOn !== undefined ? () => edit(link) : undefined}
+			cantChange={blocked !== undefined}
+			remove={() => {
+				asked = { link, name: label };
+				removing = true;
 			}}
 		/>
 	</li>
 {/snippet}
+
+<RemoveDialog
+	bind:open={removing}
+	name={asked?.name ?? ''}
+	description={removeAbout}
+	remove={() => remove(asked!.link)}
+/>

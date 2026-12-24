@@ -60,7 +60,12 @@
 		<section aria-labelledby="integrations">
 			<div class="mb-3 flex items-center justify-between gap-2">
 				<h2 id="integrations" class="font-medium">{m.settings_integrations()}</h2>
-				<Button variant="outline" size="sm" class="-my-1" href={href({ name: 'add-integration' })}>
+				<Button
+					variant="outline"
+					size="lg"
+					class="-my-1.5"
+					href={href({ name: 'add-integration' })}
+				>
 					<PlusIcon />{m.page_add_integration()}
 				</Button>
 			</div>

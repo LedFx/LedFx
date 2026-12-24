@@ -59,7 +59,7 @@
 			</div>
 		{:else}
 			<Button variant="ghost" class="justify-start" onclick={() => (editing = true)}>
-				<PencilIcon />{m.gradient_control_edit({ name })}
+				<PencilIcon />{m.action_change_name({ name })}
 			</Button>
 			{#each gradients as each (each.id)}
 				<button

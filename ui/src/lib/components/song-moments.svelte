@@ -115,14 +115,14 @@
 		{cantAdd}
 		{edit}
 		remove={(moment) => change(ledfx.api.removeSongMoment(integration.id, moment.id))}
+		removeAbout={m.song_moments_remove_about()}
 	/>
 </div>
 <ConfirmDialog
 	bind:open={choosing}
 	title={m.song_moments_title()}
 	description={chosen ? labelOf(chosen) : ''}
-	action={m.action_save()}
-	variant="default"
+	saves
 	canConfirm={scene !== undefined}
 	confirm={save}
 >

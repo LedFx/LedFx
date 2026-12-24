@@ -44,7 +44,7 @@ test('LedFx finds a Sendspin server, by the name it gives itself, and hears it',
 	await wantSound(ledfx);
 	await page.goto('/#/add-sound-server');
 	await page.getByRole('button', { name: 'Search' }).click();
-	await page.getByRole('button', { name: 'Add Test bed' }).click({ timeout: 15_000 });
+	await page.getByRole('button', { name: 'Add and listen Test bed' }).click({ timeout: 15_000 });
 	const status = await listenTo(page, 'test-bed');
 	await expect(status).toContainText('hears sound', { timeout: 15_000 });
 });

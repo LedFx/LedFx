@@ -32,3 +32,43 @@ test('says when the layout changed under a change, and not for that change itsel
 	draft.discard();
 	expect(draft.isStale).toBe(false);
 });
+
+test('redo does again what undo took back, until something else is changed', () => {
+	const stored = light([part(0, 9)]);
+	const draft = new LayoutDraft(
+		() => stored,
+		() => 20
+	);
+	const firstLed = () => draft.current.blocks[0]!.first;
+	const changeTo = (first: number) => draft.changeBlock(0, { ...draft.current.blocks[0]!, first });
+	changeTo(2);
+	changeTo(5);
+	draft.undo();
+	draft.undo();
+	expect([firstLed(), draft.isChanged, draft.canRedo]).toEqual([0, false, true]);
+	draft.redo();
+	expect([firstLed(), draft.isChanged]).toEqual([2, true]);
+	draft.redo();
+	expect([firstLed(), draft.canRedo]).toEqual([5, false]);
+	draft.undo();
+	changeTo(7);
+	expect(draft.canRedo).toBe(false);
+});
+
+test('what is dragged on after an undo can be undone too', () => {
+	const stored = light([part(0, 9)]);
+	const draft = new LayoutDraft(
+		() => stored,
+		() => 20
+	);
+	const drag = (x: number, goesOn: boolean) =>
+		draft.changeBlock(0, { ...draft.current.blocks[0]!, x }, { goesOn });
+	drag(1, false);
+	drag(2, true);
+	draft.undo();
+	expect(draft.isChanged).toBe(false);
+	drag(3, true);
+	expect(draft.canUndo).toBe(true);
+	draft.undo();
+	expect([draft.current.blocks[0]!.x, draft.isChanged]).toEqual([0, false]);
+});

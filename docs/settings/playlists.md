@@ -14,7 +14,8 @@ pause, the next scene and stop. To let LedFx begin with a playlist, choose it as
 
 ## Change it
 
-Open its menu (**⋯**) and choose **Edit**:
+Open its menu (**⋯**) and choose **Change…** (the menu also has **Rename…** and
+**Remove…**):
 
 - **Seconds per scene** counts for the scenes without a time of their own. Beside each
   scene you can give it its own.

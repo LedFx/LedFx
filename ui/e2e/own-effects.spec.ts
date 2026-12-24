@@ -1,4 +1,4 @@
-import { expect, lights, read, SHELF, test } from './fixtures/ledfx';
+import { expect, lights, read, SHELF, test, choose } from './fixtures/ledfx';
 import type { APIRequestContext, Page } from '@playwright/test';
 
 type Effect = { id: string; name: string; builtin: boolean };
@@ -85,15 +85,16 @@ test('rename, duplicate and remove one of your own', async ({ page, request }) =
 	await recipe(page, 'Kick sparks').click();
 	await page.getByRole('button', { name: 'Not now' }).click();
 
-	await page.getByRole('button', { name: 'Rename Kick sparks' }).click();
+	await choose(page, 'Kick sparks', 'Rename…');
 	await page.getByRole('textbox', { name: 'Name' }).fill('Party');
 	await page.getByRole('button', { name: 'Save', exact: true }).click();
 	await expect(page.getByRole('heading', { name: 'Party', exact: true })).toBeVisible();
 
-	await page.getByRole('button', { name: 'Duplicate Party' }).click();
+	await choose(page, 'Party', 'Duplicate…');
 	await expect(page.getByRole('textbox', { name: 'Name' })).toHaveValue('Party 2');
 	await page.getByRole('button', { name: 'Save', exact: true }).click();
 	await expect(page.getByRole('heading', { name: 'Party 2' })).toBeVisible();
+	await expect(page.getByText('“Party 2” is saved')).toBeVisible();
 
 	await page.getByRole('button', { name: 'Run on a light: Party', exact: true }).click();
 	const dialog = page.getByRole('dialog');
@@ -104,14 +105,14 @@ test('rename, duplicate and remove one of your own', async ({ page, request }) =
 
 	// While a light uses it, it stays, and the page says which.
 	await page.goto('/#/own-effects');
-	await page.getByRole('button', { name: 'Remove Party', exact: true }).click();
+	await choose(page, 'Party', 'Remove…');
 	await expect(dialog).toContainText('Its presets are removed with it.');
 	await expect(dialog).toContainText('It can’t be removed while these use it.');
 	await expect(dialog.getByRole('link', { name: /^Shelf/ })).toBeVisible();
 	await expect(dialog.getByRole('button', { name: 'Remove' })).toBeDisabled();
 	await dialog.getByRole('button', { name: 'Cancel' }).click();
 
-	await page.getByRole('button', { name: 'Remove Party 2' }).click();
+	await choose(page, 'Party 2', 'Remove…');
 	await dialog.getByRole('button', { name: 'Remove' }).click();
 	await expect(page.getByRole('heading', { name: 'Party 2' })).toHaveCount(0);
 	expect((await saved(request)).map(({ name }) => name)).toEqual(['Party']);
