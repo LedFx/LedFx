@@ -1004,6 +1004,7 @@ class SilenceSceneController:
         if event.error_type in (
             "sendspin_device_not_found",
             "sendspin_device_unavailable",
+            "sendspin_server_too_old",
         ):
             self.report_source_silence("sendspin_source_unavailable")
         elif event.error_type in (

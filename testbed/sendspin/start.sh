@@ -5,4 +5,4 @@ set -eu
 ip route add default dev eth0
 export HOME=/home/sendspin
 exec setpriv --reuid sendspin --regid sendspin --clear-groups --inh-caps=-all --bounding-set=-all \
-	sendspin serve --name "Test bed" --allow-unencrypted /music/steady-beat.flac
+	python3 /server.py "Test bed" /music/steady-beat.flac

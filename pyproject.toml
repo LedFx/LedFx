@@ -41,7 +41,7 @@ dependencies = [
     "xled>=0.7.0",
     "samplerate-ledfx>=0.5.1",
     "audio-hotplug>=0.2.1", # 0.1.0 can't start on macOS
-    "aiosendspin>=9.1.1,<9.2.0; python_version >= '3.12'",
+    "aiosendspin>=14.0.0,<14.1.0; python_version >= '3.12'",
     "pyflac>=2.2.0; python_version >= '3.12'",
     "winrt-Windows.Foundation>=3.2.1; sys_platform == \"win32\"",
     "winrt-Windows.Media.Control>=3.2.1; sys_platform == \"win32\"",
@@ -138,8 +138,10 @@ required-version = ">=0.12.12"
 # security fix newer than this, exempt the package below until it ages in.
 exclude-newer = "14 days"
 # Our own packages: released and reviewed by us, so no wait. renovate.json has
-# the same list.
-exclude-newer-package = { ledfx-senders = false, aubio-ledfx = false, audio-hotplug = false, pyfastnoiselite-ledfx = false, samplerate-ledfx = false }
+# the same list. And aiosendspin up to 14.0.0, which LedFx 3.0.0 needs to work with
+# today's Music Assistant. Take that entry out after 2026-12-28, when 14.0.0 is
+# 14 days old: until then uv takes no newer aiosendspin, not even a security fix.
+exclude-newer-package = { ledfx-senders = false, aubio-ledfx = false, audio-hotplug = false, pyfastnoiselite-ledfx = false, samplerate-ledfx = false, aiosendspin = "2026-12-14T17:05:00Z" }
 # We want to use copy here, since symlink mode means we can't use our own portaudio dll
 # A bit slower, but it works for our use case
 link-mode = "copy"

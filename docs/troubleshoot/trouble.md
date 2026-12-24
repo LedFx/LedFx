@@ -229,7 +229,8 @@ For version compatibility and Music Assistant setup guidance, see:
 
 - [Sendspin settings compatibility notes](/settings/sendspin.md)
 
-If your log shows repeated Sendspin handshake failures, check the `aiosendspin` versions used by LedFx and Music Assistant.
+If LedFx says that the Sendspin server is too old, update Music Assistant to
+version 2.10.14 or newer.
 
 ## Need more help?
 

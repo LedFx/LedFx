@@ -17,17 +17,19 @@ Check `http://your-ledfx-ip:8888/api/info` — the `sendspin` feature flag shoul
 ::: title
 **VERSION COMPATIBILITY (MUSIC ASSISTANT)**
 :::
-Sendspin client/server protocol changes can break interoperability across major `aiosendspin` lines.
+LedFx 3.0.0 and newer need **Music Assistant 2.10.14 or newer**. Other Sendspin
+servers need `aiosendspin` 11.0.0 or newer. The server in the `sendspin` command
+line tool doesn't have it yet (version 9.1.0, December 2026).
 
-LedFx main requires `aiosendspin>=9.1.1,<9.2.0` (Python 3.12+). Music Assistant
-must use a compatible Sendspin protocol version; check the version in your
-Music Assistant installation if the connection fails. Older LedFx releases use `aiosendspin>=6.0.5,<7.0.0` instead.
+With an older server LedFx says "This Sendspin server is too old for LedFx" in
+its log and as the reason the audio input doesn't work. Update Music Assistant,
+and LedFx connects by itself within about a minute. It says the same if something
+other than a Sendspin server answers at the address, so check that if your Music
+Assistant is new enough.
 
-LedFx 2.2.0 moved to 9.1.1 but did not support the required api contracts.
-
-As of 2.2.1 LedFx operates with unpaired_access_enabled=true
-
-Repeated handshake failures can indicate a client/server version mismatch.
+Going back from LedFx 3 to LedFx 2? LedFx 2 can't read the Sendspin pairings that
+LedFx 3 saved. It still plays without them, but can't save new pairings. To
+start over, stop LedFx and delete `sendspin_pairings.json` from its config folder.
 ::::
 
 ## Overview

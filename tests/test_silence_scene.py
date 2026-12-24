@@ -1111,10 +1111,18 @@ async def test_the_silence_scene_is_told_as_it_starts_and_ends(
     controller.stop_monitoring()
 
 
-@pytest.mark.parametrize("kind", ["sendspin", "snapcast"])
-@pytest.mark.parametrize("problem", ["not_found", "unavailable"])
-async def test_a_missing_network_audio_server_counts_as_silence(
-    controller_core: tuple[SimpleNamespace, Path], kind: str, problem: str
+@pytest.mark.parametrize(
+    "problem",
+    [
+        "sendspin_device_not_found",
+        "sendspin_device_unavailable",
+        "sendspin_server_too_old",
+        "snapcast_device_not_found",
+        "snapcast_device_unavailable",
+    ],
+)
+async def test_a_network_audio_server_ledfx_cannot_use_counts_as_silence(
+    controller_core: tuple[SimpleNamespace, Path], problem: str
 ) -> None:
     """It sends no volume to tell the silence by."""
     core, _journal_path = controller_core
@@ -1122,9 +1130,7 @@ async def test_a_missing_network_audio_server_counts_as_silence(
     controller = SilenceSceneController(cast(LedFxCore, core))
     controller.start_monitoring()
 
-    core.events.fire_event(
-        AudioSourceErrorEvent(f"{kind}_device_{problem}", "gone", "server")
-    )
+    core.events.fire_event(AudioSourceErrorEvent(problem, "gone", "server"))
     await asyncio.sleep(0)
     await asyncio.sleep(0)
 

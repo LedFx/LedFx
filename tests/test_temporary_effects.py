@@ -835,10 +835,10 @@ def sendspin(
 
 def track(title: str) -> "ServerStatePayload":
     from aiosendspin.models.core import ServerStatePayload
-    from aiosendspin.models.metadata import SessionUpdateMetadata
+    from aiosendspin.models.metadata import MetadataStatePayload
 
     return ServerStatePayload(
-        metadata=SessionUpdateMetadata(timestamp=0, title=title, artist="Artist")
+        metadata=MetadataStatePayload(timestamp=0, title=title, artist="Artist")
     )
 
 

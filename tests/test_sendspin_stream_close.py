@@ -36,6 +36,7 @@ class FakeClient:
     def __init__(self) -> None:
         self.disconnect_listener: Callable[[], None] | None = None
         self.artwork_listener: Callable[[int, bytes], None] | None = None
+        self.group_listener: Callable[[object], None] | None = None
         self.server_info: ServerInfo | None = None
 
     def add_disconnect_listener(self, callback: Callable[[], None]) -> None:
@@ -53,8 +54,12 @@ class FakeClient:
     def add_artwork_listener(self, callback: Callable[[int, bytes], None]) -> None:
         self.artwork_listener = callback
 
+    def add_group_update_listener(self, callback: Callable[[object], None]) -> None:
+        self.group_listener = callback
+
     async def connect(self, url: str) -> None:
-        pass
+        assert self.group_listener is not None
+        self.group_listener(None)  # a server tells the group at once
 
     async def disconnect(self) -> None:
         self.server_drops()

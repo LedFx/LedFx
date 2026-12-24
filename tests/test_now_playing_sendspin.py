@@ -5,7 +5,7 @@ import io
 import threading
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
 from typing import cast
 from unittest.mock import patch
@@ -31,26 +31,13 @@ from tests.test_utilities.jpegs import jpeg_with_scans
 # ------------------------------------------------------------------
 
 
-class _UndefinedField:
-    """Stub for aiosendspin's UndefinedField sentinel."""
-
-
-_UNDEFINED = _UndefinedField()
-
-
 @dataclass
-class _SessionUpdateMetadata:
+class _MetadataStatePayload:
     timestamp: int = 0
-    title: object = field(default_factory=lambda: _UNDEFINED)
-    artist: object = field(default_factory=lambda: _UNDEFINED)
-    album_artist: object = field(default_factory=lambda: _UNDEFINED)
-    album: object = field(default_factory=lambda: _UNDEFINED)
-    artwork_url: object = field(default_factory=lambda: _UNDEFINED)
-    year: object = field(default_factory=lambda: _UNDEFINED)
-    track: object = field(default_factory=lambda: _UNDEFINED)
-    progress: object = field(default_factory=lambda: _UNDEFINED)
-    repeat: object = field(default_factory=lambda: _UNDEFINED)
-    shuffle: object = field(default_factory=lambda: _UNDEFINED)
+    title: str | None = None
+    artist: str | None = None
+    album: str | None = None
+    artwork_url: str | None = None
 
 
 @dataclass
@@ -149,13 +136,9 @@ def _patch_aiosendspin_types(monkeypatch: pytest.MonkeyPatch) -> None:
 
     # Create fake modules
     metadata_mod = ModuleType("aiosendspin.models.metadata")
-    metadata_mod.__dict__["SessionUpdateMetadata"] = _SessionUpdateMetadata
-
-    types_mod = ModuleType("aiosendspin.models.types")
-    types_mod.__dict__["UndefinedField"] = _UndefinedField
+    metadata_mod.__dict__["MetadataStatePayload"] = _MetadataStatePayload
 
     monkeypatch.setitem(sys.modules, "aiosendspin.models.metadata", metadata_mod)
-    monkeypatch.setitem(sys.modules, "aiosendspin.models.types", types_mod)
 
 
 # ------------------------------------------------------------------
@@ -168,7 +151,7 @@ class TestSendspinProviderMetadata:
         self, provider: SendspinNowPlayingProvider, ledfx: _DummyLedFx
     ):
         payload = _ServerStatePayload(
-            metadata=_SessionUpdateMetadata(
+            metadata=_MetadataStatePayload(
                 timestamp=1000,
                 title="Song Title",
                 artist="Artist Name",
@@ -184,121 +167,29 @@ class TestSendspinProviderMetadata:
         assert state.metadata.artist == "Artist Name"
         assert state.metadata.album == "Album Name"
 
-    def test_undefined_fields_retain_previous_value(
+    def test_a_field_the_server_leaves_out_is_cleared(
         self, provider: SendspinNowPlayingProvider, ledfx: _DummyLedFx
-    ):
-        # First message sets all fields
-        payload1 = _ServerStatePayload(
-            metadata=_SessionUpdateMetadata(
-                timestamp=1000,
-                title="Song",
-                artist="Artist",
-                album="Album",
+    ) -> None:
+        """Each message tells the whole track."""
+        provider.on_metadata(
+            _ServerStatePayload(
+                _MetadataStatePayload(title="Song", artist="Artist", album="Album")
             )
         )
-        provider.on_metadata(payload1)
+        provider.on_metadata(_ServerStatePayload(_MetadataStatePayload(title="Next")))
 
-        # Second message only sends title (artist, album are UndefinedField)
-        payload2 = _ServerStatePayload(
-            metadata=_SessionUpdateMetadata(
-                timestamp=2000,
-                title="Song",
-                # artist, album left as UndefinedField → retain previous
-            )
-        )
-        provider.on_metadata(payload2)
+        metadata = ledfx.now_playing.get_current().metadata
+        assert metadata is not None
+        assert (metadata.title, metadata.artist, metadata.album) == ("Next", None, None)
 
-        state = ledfx.now_playing.get_current()
-        assert state.metadata is not None
-        assert state.metadata.title == "Song"
-        assert state.metadata.artist == "Artist"
-        assert state.metadata.album == "Album"
-
-    def test_undefined_fields_start_as_none(
+    def test_a_server_that_stops_telling_the_track_clears_it(
         self, provider: SendspinNowPlayingProvider, ledfx: _DummyLedFx
-    ):
-        # First message only has title — other fields never sent
-        payload = _ServerStatePayload(
-            metadata=_SessionUpdateMetadata(
-                timestamp=1000,
-                title="Song",
-                # artist, album left as UndefinedField
-            )
-        )
-        provider.on_metadata(payload)
+    ) -> None:
+        provider.on_metadata(_ServerStatePayload(_MetadataStatePayload(title="Song")))
 
-        state = ledfx.now_playing.get_current()
-        assert state.metadata is not None
-        assert state.metadata.title == "Song"
-        assert state.metadata.artist is None
-        assert state.metadata.album is None
+        provider.on_metadata(None)
 
-    def test_incremental_accumulation_across_messages(
-        self, provider: SendspinNowPlayingProvider, ledfx: _DummyLedFx
-    ):
-        """Multiple partial updates build up full state incrementally."""
-        # Message 1: only title
-        provider.on_metadata(
-            _ServerStatePayload(
-                metadata=_SessionUpdateMetadata(timestamp=1000, title="Song")
-            )
-        )
-        state = ledfx.now_playing.get_current()
-        assert state.metadata is not None
-        assert state.metadata.title == "Song"
-        assert state.metadata.artist is None
-        assert state.metadata.album is None
-
-        # Message 2: only artist
-        provider.on_metadata(
-            _ServerStatePayload(
-                metadata=_SessionUpdateMetadata(timestamp=2000, artist="Artist")
-            )
-        )
-        state = ledfx.now_playing.get_current()
-        assert state.metadata is not None
-        assert state.metadata.title == "Song"
-        assert state.metadata.artist == "Artist"
-        assert state.metadata.album is None
-
-        # Message 3: only album
-        provider.on_metadata(
-            _ServerStatePayload(
-                metadata=_SessionUpdateMetadata(timestamp=3000, album="Album")
-            )
-        )
-        state = ledfx.now_playing.get_current()
-        assert state.metadata is not None
-        assert state.metadata.title == "Song"
-        assert state.metadata.artist == "Artist"
-        assert state.metadata.album == "Album"
-
-    def test_explicit_none_clears_field(
-        self, provider: SendspinNowPlayingProvider, ledfx: _DummyLedFx
-    ):
-        """Explicit None clears a previously set field."""
-        # Set all fields
-        provider.on_metadata(
-            _ServerStatePayload(
-                metadata=_SessionUpdateMetadata(
-                    timestamp=1000,
-                    title="Song",
-                    artist="Artist",
-                    album="Album",
-                )
-            )
-        )
-        # Explicitly clear artist
-        provider.on_metadata(
-            _ServerStatePayload(
-                metadata=_SessionUpdateMetadata(timestamp=2000, artist=None)
-            )
-        )
-        state = ledfx.now_playing.get_current()
-        assert state.metadata is not None
-        assert state.metadata.title == "Song"
-        assert state.metadata.artist is None
-        assert state.metadata.album == "Album"
+        assert ledfx.now_playing.get_current().metadata is None
 
     def test_none_metadata_ignored(
         self, provider: SendspinNowPlayingProvider, ledfx: _DummyLedFx
@@ -327,7 +218,7 @@ class TestSendspinProviderMetadata:
             return_value=(test_png, "image/png"),
         ):
             payload = _ServerStatePayload(
-                metadata=_SessionUpdateMetadata(
+                metadata=_MetadataStatePayload(
                     timestamp=1000,
                     title="Song",
                     artwork_url="https://example.com/art.jpg",
@@ -357,7 +248,7 @@ class TestSendspinProviderMetadata:
             return_value=(test_png, "image/png"),
         ):
             payload = _ServerStatePayload(
-                metadata=_SessionUpdateMetadata(
+                metadata=_MetadataStatePayload(
                     timestamp=1000,
                     title="Song",
                     artwork_url="https://example.com/art.jpg",
@@ -398,7 +289,7 @@ class TestSendspinProviderMetadata:
             return_value=(test_png, "image/png"),
         ):
             payload1 = _ServerStatePayload(
-                metadata=_SessionUpdateMetadata(
+                metadata=_MetadataStatePayload(
                     timestamp=1000,
                     title="Song",
                     artwork_url="https://example.com/art1.jpg",
@@ -409,7 +300,7 @@ class TestSendspinProviderMetadata:
             ledfx.events.fired.clear()
 
             payload2 = _ServerStatePayload(
-                metadata=_SessionUpdateMetadata(
+                metadata=_MetadataStatePayload(
                     timestamp=2000,
                     title="Song",
                     artwork_url="https://example.com/art2.jpg",
@@ -440,7 +331,7 @@ async def test_streamed_album_gradient(
         assert service.get_current().artwork is None
         provider.on_artwork(0, frame)
         await covers_are_done(provider)
-        provider.on_metadata(_ServerStatePayload(_SessionUpdateMetadata(title="A")))
+        provider.on_metadata(_ServerStatePayload(_MetadataStatePayload(title="A")))
         provider.on_artwork(0, frame)
         await covers_are_done(provider)
         state = service.get_current()
@@ -448,7 +339,7 @@ async def test_streamed_album_gradient(
         assert state.artwork.width == 64
         assert state.current_gradient
         apply.assert_called_once()
-        provider.on_metadata(_ServerStatePayload(_SessionUpdateMetadata(title="B")))
+        provider.on_metadata(_ServerStatePayload(_MetadataStatePayload(title="B")))
         assert state.artwork.width == 64
         assert state.current_gradient
         provider.on_artwork(0, b"")
@@ -488,7 +379,7 @@ async def test_streamed_cover_stays_until_the_channel_replaces_it(
         return buf.getvalue()
 
     def next_track(title: str) -> None:
-        metadata = _SessionUpdateMetadata(title=title)
+        metadata = _MetadataStatePayload(title=title)
         if sends_empty_url:
             metadata.artwork_url = None
         provider.on_metadata(_ServerStatePayload(metadata))
@@ -496,7 +387,7 @@ async def test_streamed_cover_stays_until_the_channel_replaces_it(
     with patch.object(service, "_download_image") as download:
         provider.on_metadata(
             _ServerStatePayload(
-                _SessionUpdateMetadata(title="A", album="X", artwork_url=first_url)
+                _MetadataStatePayload(title="A", album="X", artwork_url=first_url)
             )
         )
         shared = await stream_cover("red")
@@ -598,7 +489,7 @@ async def test_a_stop_does_not_wait_for_a_cover_server(
     with patch.object(ledfx.now_playing, "_download_image", download):
         provider.on_metadata(
             _ServerStatePayload(
-                _SessionUpdateMetadata(title="A", artwork_url="https://example.com/a")
+                _MetadataStatePayload(title="A", artwork_url="https://example.com/a")
             )
         )
         try:
@@ -631,7 +522,7 @@ async def test_streamed_art_supersedes_pending_url(
     with patch.object(ledfx.now_playing, "_download_image") as download:
         provider.on_metadata(
             _ServerStatePayload(
-                _SessionUpdateMetadata(
+                _MetadataStatePayload(
                     title="A", artwork_url="https://example.com/a.jpg"
                 )
             )
@@ -651,7 +542,7 @@ async def test_streamed_art_supersedes_pending_url(
         else:
             provider.on_metadata(
                 _ServerStatePayload(
-                    _SessionUpdateMetadata(
+                    _MetadataStatePayload(
                         title="B", artwork_url="https://example.com/b.jpg"
                     )
                 )
@@ -668,9 +559,7 @@ async def test_streamed_art_supersedes_pending_url(
         )
 
 
-@pytest.mark.parametrize(
-    "early_cover", ["shared", "combined", "split", "split_album", "artist_first"]
-)
+@pytest.mark.parametrize("early_cover", ["shared", "combined"])
 async def test_retained_stream_beats_metadata_url(
     provider: SendspinNowPlayingProvider,
     ledfx: _DummyLedFx,
@@ -690,7 +579,7 @@ async def test_retained_stream_beats_metadata_url(
     def metadata(title: str, album: str) -> None:
         provider.on_metadata(
             _ServerStatePayload(
-                _SessionUpdateMetadata(
+                _MetadataStatePayload(
                     title=title, artwork_url=f"https://example.com/{album}.jpg"
                 )
             )
@@ -706,32 +595,12 @@ async def test_retained_stream_beats_metadata_url(
         if early_cover != "shared":
             provider.on_artwork(0, jpeg("blue"))
             await provider._worker
-            provider.on_metadata(
-                _ServerStatePayload(_SessionUpdateMetadata(timestamp=500))
-            )
+            metadata("First", "a")  # as each progress update repeats
         current = service.get_current().artwork
         assert current and current.url is None
         url_downloads.allow()
         ledfx.events.fired.clear()
-        if early_cover in ("split", "split_album", "artist_first"):
-            if early_cover == "artist_first":
-                provider.on_metadata(
-                    _ServerStatePayload(_SessionUpdateMetadata(artist="Artist B"))
-                )
-            provider.on_metadata(
-                _ServerStatePayload(_SessionUpdateMetadata(title="Second"))
-            )
-            if early_cover == "split_album":
-                provider.on_metadata(
-                    _ServerStatePayload(_SessionUpdateMetadata(album="Album B"))
-                )
-            provider.on_metadata(
-                _ServerStatePayload(
-                    _SessionUpdateMetadata(artwork_url="https://example.com/b.jpg")
-                )
-            )
-        else:
-            metadata("Second", "a" if early_cover == "shared" else "b")
+        metadata("Second", "a" if early_cover == "shared" else "b")
         if provider._fallback:
             await provider._fallback
         download.assert_not_called()
@@ -758,7 +627,7 @@ async def test_first_cover_without_url_belongs_to_first_track(
     ledfx.config_dir = str(tmp_path)
     buf = io.BytesIO()
     Image.new("RGB", (8, 8), "red").save(buf, format="PNG")
-    first = _ServerStatePayload(_SessionUpdateMetadata(title="A"))
+    first = _ServerStatePayload(_MetadataStatePayload(title="A"))
     if not early:
         provider.on_metadata(first)
     provider.on_artwork(0, buf.getvalue())
@@ -772,7 +641,7 @@ async def test_first_cover_without_url_belongs_to_first_track(
         ledfx.now_playing, "_download_image", return_value=(buf.getvalue(), "image/png")
     ) as fetch:
         provider.on_metadata(
-            _ServerStatePayload(_SessionUpdateMetadata(title="B", artwork_url=url))
+            _ServerStatePayload(_MetadataStatePayload(title="B", artwork_url=url))
         )
         await provider._worker
         assert provider._fallback
@@ -802,7 +671,7 @@ async def test_queued_frames_keep_metadata_order(
 
     def metadata(title: str, url: str | None) -> None:
         provider.on_metadata(
-            _ServerStatePayload(_SessionUpdateMetadata(title=title, artwork_url=url))
+            _ServerStatePayload(_MetadataStatePayload(title=title, artwork_url=url))
         )
 
     # Queue the entire burst before allowing the core loop to run.
@@ -873,7 +742,7 @@ async def test_previous_cover_does_not_claim_next_url(
     def meta(title: str, url: str | None, artist: str = "One") -> None:
         provider.on_metadata(
             _ServerStatePayload(
-                _SessionUpdateMetadata(title=title, artist=artist, artwork_url=url)
+                _MetadataStatePayload(title=title, artist=artist, artwork_url=url)
             )
         )
 
@@ -901,9 +770,7 @@ async def test_previous_cover_does_not_claim_next_url(
             meta("A", a)
             provider.on_artwork(0, red)
         if case == "progress":
-            provider.on_metadata(
-                _ServerStatePayload(_SessionUpdateMetadata(timestamp=500))
-            )
+            meta("A", a)
             provider.on_artwork(0, red)
         elif case == "shared":
             await drain()
@@ -977,7 +844,7 @@ async def test_coalesced_clear_retries_only_if_frame_invalid(
         ledfx.now_playing, "_download_image", return_value=(buf.getvalue(), "image/png")
     ) as fetch:
         provider.on_metadata(
-            _ServerStatePayload(_SessionUpdateMetadata(title="A", artwork_url=url))
+            _ServerStatePayload(_MetadataStatePayload(title="A", artwork_url=url))
         )
         provider.on_artwork(0, b"")
         provider.on_artwork(0, buf.getvalue() if valid else b"bad")
@@ -993,7 +860,7 @@ async def test_coalesced_clear_retries_only_if_frame_invalid(
 
 def _tells(provider: SendspinNowPlayingProvider, title: str, url: str | None) -> None:
     provider.on_metadata(
-        _ServerStatePayload(_SessionUpdateMetadata(title=title, artwork_url=url))
+        _ServerStatePayload(_MetadataStatePayload(title=title, artwork_url=url))
     )
 
 
@@ -1252,7 +1119,7 @@ async def test_failed_storage_keeps_fallback_and_allows_retry(
     Image.new("RGB", (8, 8), "green").save(buf, format="JPEG")
     provider.on_metadata(
         _ServerStatePayload(
-            _SessionUpdateMetadata(title="A", artwork_url="https://example.com/a.jpg")
+            _MetadataStatePayload(title="A", artwork_url="https://example.com/a.jpg")
         )
     )
     provider.on_artwork(0, buf.getvalue())
@@ -1291,9 +1158,9 @@ async def test_core_loop_owns_publication_and_disconnect(
         return result
 
     def send() -> None:
-        provider.on_metadata(_ServerStatePayload(_SessionUpdateMetadata(title="A")))
+        provider.on_metadata(_ServerStatePayload(_MetadataStatePayload(title="A")))
         provider.on_artwork(0, buf.getvalue())
-        provider.on_metadata(_ServerStatePayload(_SessionUpdateMetadata(title="B")))
+        provider.on_metadata(_ServerStatePayload(_MetadataStatePayload(title="B")))
 
     with patch.object(ledfx.now_playing, "publish_artwork", observe):
         await asyncio.to_thread(send)
@@ -1339,7 +1206,7 @@ async def test_clear_revokes_prepared_cover(
         assert cleared.wait(5)
         return cover
 
-    provider.on_metadata(_ServerStatePayload(_SessionUpdateMetadata(title="A")))
+    provider.on_metadata(_ServerStatePayload(_MetadataStatePayload(title="A")))
     with patch.object(service, "prepare_artwork", clear_before_publish):
         provider.on_artwork(0, buf.getvalue())
         assert provider._worker
@@ -1388,14 +1255,14 @@ async def test_latest_channel_frame_survives_track_change(
             service, "publish_artwork", wraps=service.publish_artwork
         ) as publish,
     ):
-        provider.on_metadata(_ServerStatePayload(_SessionUpdateMetadata(title="A")))
+        provider.on_metadata(_ServerStatePayload(_MetadataStatePayload(title="A")))
         provider.on_artwork(0, first)
         try:
             await asyncio.wait_for(started.wait(), 2)
             provider.on_artwork(0, frame("purple"))
             provider.on_artwork(0, last)
             provider.on_metadata(
-                _ServerStatePayload(_SessionUpdateMetadata(title="B", artwork_url=url))
+                _ServerStatePayload(_MetadataStatePayload(title="B", artwork_url=url))
             )
         finally:
             release.set()
@@ -1440,7 +1307,7 @@ async def test_shared_url_keeps_inflight_download(
         ledfx.now_playing, "_download_image", side_effect=download
     ) as fetch:
         provider.on_metadata(
-            _ServerStatePayload(_SessionUpdateMetadata(title="A", artwork_url=url))
+            _ServerStatePayload(_MetadataStatePayload(title="A", artwork_url=url))
         )
         try:
             await asyncio.wait_for(started.wait(), 3)
@@ -1448,7 +1315,7 @@ async def test_shared_url_keeps_inflight_download(
                 provider.on_artwork(0, b"")
                 provider.on_artwork(0, b"")
             provider.on_metadata(
-                _ServerStatePayload(_SessionUpdateMetadata(title="B", artwork_url=url))
+                _ServerStatePayload(_MetadataStatePayload(title="B", artwork_url=url))
             )
         finally:
             release.set()
@@ -1506,7 +1373,7 @@ async def test_ready_url_gets_a_turn_between_invalid_frames(
         ),
     ):
         provider.on_metadata(
-            _ServerStatePayload(_SessionUpdateMetadata(artwork_url=url))
+            _ServerStatePayload(_MetadataStatePayload(artwork_url=url))
         )
         provider.on_artwork(0, b"first")
         try:
@@ -1533,7 +1400,7 @@ async def test_failed_url_backoff_is_independent_of_metadata_rate(
     async def request(name: str) -> None:
         provider.on_metadata(
             _ServerStatePayload(
-                _SessionUpdateMetadata(artwork_url=f"https://example.com/{name}.png")
+                _MetadataStatePayload(artwork_url=f"https://example.com/{name}.png")
             )
         )
         await covers_are_done(provider)
@@ -1586,7 +1453,7 @@ async def test_shared_url_and_superseded_preparation(
 
     def metadata(title: str, url: str | None) -> None:
         provider.on_metadata(
-            _ServerStatePayload(_SessionUpdateMetadata(title=title, artwork_url=url))
+            _ServerStatePayload(_MetadataStatePayload(title=title, artwork_url=url))
         )
 
     def image(color: str) -> bytes:
@@ -1645,7 +1512,7 @@ async def test_superseded_download_finishes_before_next_request(
 
     def request(url: str) -> None:
         provider.on_metadata(
-            _ServerStatePayload(_SessionUpdateMetadata(artwork_url=url))
+            _ServerStatePayload(_MetadataStatePayload(artwork_url=url))
         )
 
     with patch.object(ledfx.now_playing, "_download_image", download):
@@ -1669,7 +1536,7 @@ class TestSendspinProviderClear:
         self, provider: SendspinNowPlayingProvider, ledfx: _DummyLedFx
     ):
         payload = _ServerStatePayload(
-            metadata=_SessionUpdateMetadata(
+            metadata=_MetadataStatePayload(
                 timestamp=1000,
                 title="Song",
                 artist="Artist",
@@ -1690,7 +1557,7 @@ class TestSendspinProviderClear:
     ) -> None:
         url_downloads.allow()
         payload = _ServerStatePayload(
-            metadata=_SessionUpdateMetadata(
+            metadata=_MetadataStatePayload(
                 timestamp=1000,
                 title="Song",
                 artwork_url="https://example.com/art.jpg",
@@ -1728,9 +1595,9 @@ class TestHandOverToTheCoreLoop:
 
         class Message:
             @property
-            def metadata(self) -> _SessionUpdateMetadata:
+            def metadata(self) -> _MetadataStatePayload:
                 read_on.add(threading.get_ident())
-                return _SessionUpdateMetadata(title="A")
+                return _MetadataStatePayload(title="A")
 
         await self._from_the_streams_thread(lambda: provider.on_metadata(Message()))
         await asyncio.sleep(0)
@@ -1746,7 +1613,7 @@ class TestHandOverToTheCoreLoop:
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
         monkeypatch.setattr(ledfx, "loop", asyncio.get_running_loop(), raising=False)
-        track = _ServerStatePayload(_SessionUpdateMetadata(title="A"))
+        track = _ServerStatePayload(_MetadataStatePayload(title="A"))
 
         with patch.object(ledfx.now_playing, "set_metadata") as set_metadata:
             # Both are queued before the loop gets to run the first.
@@ -1767,7 +1634,7 @@ class TestHandOverToTheCoreLoop:
         await self._from_the_streams_thread(
             provider.clear,
             lambda: provider.on_metadata(
-                _ServerStatePayload(_SessionUpdateMetadata(title="B"))
+                _ServerStatePayload(_MetadataStatePayload(title="B"))
             ),
         )
         await asyncio.sleep(0)
@@ -1787,12 +1654,12 @@ class TestHandOverToTheCoreLoop:
         provider.stop()
         next_provider = SendspinNowPlayingProvider(ledfx)
         next_provider.on_metadata(
-            _ServerStatePayload(_SessionUpdateMetadata(title="New"))
+            _ServerStatePayload(_MetadataStatePayload(title="New"))
         )
 
         await self._from_the_streams_thread(
             lambda: provider.on_metadata(
-                _ServerStatePayload(_SessionUpdateMetadata(title="Old"))
+                _ServerStatePayload(_MetadataStatePayload(title="Old"))
             ),
             lambda: provider.on_artwork(0, encoded("PNG")),
             provider.clear,
@@ -1812,7 +1679,7 @@ class TestSendspinProviderNoLedfx:
         monkeypatch.setattr(ledfx, "now_playing", None)
         provider = SendspinNowPlayingProvider(ledfx)
         payload = _ServerStatePayload(
-            metadata=_SessionUpdateMetadata(
+            metadata=_MetadataStatePayload(
                 timestamp=1000,
                 title="Song",
             )
@@ -1826,7 +1693,7 @@ class TestSendspinProviderNoLedfx:
         del ledfx.now_playing
         provider = SendspinNowPlayingProvider(ledfx)
         payload = _ServerStatePayload(
-            metadata=_SessionUpdateMetadata(
+            metadata=_MetadataStatePayload(
                 timestamp=1000,
                 title="Song",
             )

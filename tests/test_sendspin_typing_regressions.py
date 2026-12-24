@@ -13,6 +13,7 @@ import numpy as np
 import pytest
 
 from ledfx.sendspin.config import is_always_on, wrong_with_server_url
+from tests.test_utilities.sendspin_messages import clear_of
 
 if TYPE_CHECKING:
     from aiosendspin.noise import Identity
@@ -70,10 +71,29 @@ def test_artwork_stream_does_not_interrupt_audio(stream: SendspinAudioStream) ->
     message = MagicMock()
     message.payload.player = None
     stream._stream_start_handler(message)
-    stream._stream_clear_handler(["artwork"])
+    stream._stream_clear_handler(clear_of("visualizer"))
     stream._stream_end_handler(["artwork"])
     assert stream._expecting_audio
     assert len(stream._chunk_buffer) == 1
+
+
+def test_a_clear_from_a_time_on_keeps_the_audio_before_it(
+    stream: SendspinAudioStream,
+) -> None:
+    from aiosendspin.models.core import StreamClearMessage, StreamClearPayload
+
+    stream._client = MagicMock()
+    stream._client.compute_play_time.return_value = 205  # of server time 200
+    chunk = np.ones(800, dtype=np.float32)
+    stream._chunk_buffer = [(100, 1, chunk), (205, 2, chunk), (300, 3, chunk)]
+    stream._leftover = np.ones(20, dtype=np.float32)
+
+    stream._stream_clear_handler(
+        StreamClearMessage(StreamClearPayload(from_timestamp=200))
+    )
+
+    assert [play_time for play_time, _, _ in stream._chunk_buffer] == [100]
+    assert stream._leftover.size == 0
 
 
 async def test_failed_connection_discards_partial_audio(

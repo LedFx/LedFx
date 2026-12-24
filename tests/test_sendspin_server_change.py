@@ -23,6 +23,7 @@ from ledfx.effects.audio import (
     AudioInputSource,
     PortAudioDevices,
 )
+from ledfx.messages import Message
 from ledfx.sendspin import SENDSPIN_AVAILABLE
 from tests.test_snapcast_server_change import local_inputs
 from tests.test_utilities.audio_core import an_effect_callback, no_stream_is_open
@@ -45,6 +46,9 @@ SERVERS = {
         "client_name": "LedFx",
     },
 }
+
+
+TOO_OLD = Message("server_too_old", "This server is too old.")
 
 
 def no_portaudio() -> None:
@@ -101,6 +105,20 @@ async def put(core: MagicMock, server_id: str, body: dict[str, str]) -> None:
         SendspinServerEndpoint(core), "PUT", body, server_id=server_id
     )
     assert response["status"] == "success"
+
+
+def test_what_the_stream_says_of_its_server_is_the_inputs_problem(
+    streams: MagicMock,
+) -> None:
+    core = make_core(always_on=True)
+    said = streams.call_args.kwargs
+    assert said["name"] == "living-room"
+
+    said["on_problem"](TOO_OLD)
+    assert core.audio_service.input_problem() == TOO_OLD
+
+    said["on_problem"](None)
+    assert core.audio_service.input_problem() is None
 
 
 async def test_a_new_url_reopens_the_stream_an_effect_listens_to(

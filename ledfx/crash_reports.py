@@ -22,7 +22,7 @@ import sentry_sdk
 from sentry_sdk.integrations.atexit import AtexitIntegration
 from sentry_sdk.integrations.dedupe import DedupeIntegration
 from sentry_sdk.integrations.excepthook import ExcepthookIntegration
-from sentry_sdk.integrations.logging import LoggingIntegration
+from sentry_sdk.integrations.logging import LoggingIntegration, ignore_logger
 from sentry_sdk.integrations.threading import ThreadingIntegration
 from sentry_sdk.transport import HttpTransport, Transport
 from sentry_sdk.utils import event_from_exception
@@ -217,6 +217,9 @@ def _commit() -> str:
 
 def _reporter(transport: type[Transport] | Transport) -> sentry_sdk.Client:
     """A Sentry client that makes our reports, and hands them to transport."""
+    # Its errors are the Sendspin server's faults, and one that is too old for
+    # LedFx brings the same one at every try to connect.
+    ignore_logger("aiosendspin.client.connection")
     released = is_release()
     return sentry_sdk.Client(
         _RELEASES_DSN if released else _DEVELOPMENT_DSN,
