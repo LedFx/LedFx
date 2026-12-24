@@ -5,6 +5,7 @@
 	import LoaderIcon from '@lucide/svelte/icons/loader-circle';
 	import type { Integration } from '$lib/api/types';
 	import { m } from '$lib/paraglide/messages.js';
+	import NoticeBox from './notice-box.svelte';
 	import TroubleBox from './trouble-box.svelte';
 	import TroubleText from './trouble-text.svelte';
 
@@ -20,12 +21,12 @@
 </script>
 
 {#if isWaiting && !hasFailed}
-	<p role="status" class="mb-6 flex max-w-3xl items-center gap-3 panel p-4 text-sm md:px-5">
+	<NoticeBox role="status" class="flex max-w-3xl items-center gap-3">
 		<LoaderIcon class="size-4 shrink-0 animate-spin text-muted-foreground" aria-hidden="true" />
 		{address
 			? m.integration_connection_connecting({ address })
 			: m.integration_connection_starting()}
-	</p>
+	</NoticeBox>
 {:else if hasFailed}
 	<TroubleBox aria-labelledby="no-connection" class="mb-6 grid max-w-3xl gap-2">
 		<h2 id="no-connection" class="font-medium">

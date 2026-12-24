@@ -1,4 +1,5 @@
 <script lang="ts">
+	import NoticeBox from '$lib/components/notice-box.svelte';
 	import PageSection from '$lib/components/page-section.svelte';
 	import InfoIcon from '@lucide/svelte/icons/info';
 	import LogIcon from '@lucide/svelte/icons/scroll-text';
@@ -40,10 +41,10 @@
 
 <div role="status">
 	{#if ledfx.system?.restart_required}
-		<div class="mb-6 flex flex-wrap items-center gap-x-4 gap-y-2 panel p-4 text-sm md:px-5">
+		<NoticeBox class="flex flex-wrap items-center gap-x-4 gap-y-2">
 			<p class="min-w-48 flex-1">{m.settings_restart_needed()}</p>
 			<Button onclick={() => (restarting = true)}>{m.settings_restart_more()}</Button>
-		</div>
+		</NoticeBox>
 	{/if}
 </div>
 
