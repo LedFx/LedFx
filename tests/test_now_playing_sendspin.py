@@ -1325,7 +1325,7 @@ async def test_shared_url_keeps_inflight_download(
         fetch.assert_called_once_with(url)
         state = ledfx.now_playing.get_current()
         if clear:
-            assert url in provider._retries
+            assert provider._downloads.has_to_wait(url)
             assert state.artwork is None
             return
         assert state.artwork and state.artwork.url == url
@@ -1407,9 +1407,7 @@ async def test_failed_url_backoff_is_independent_of_metadata_rate(
         await covers_are_done(provider)
 
     with (
-        patch(
-            "ledfx.nowplaying.providers.sendspin.monotonic", return_value=100
-        ) as clock,
+        patch("ledfx.nowplaying.cover_downloads.monotonic", return_value=100) as clock,
         patch.object(
             ledfx.now_playing, "_download_image", return_value=(None, None)
         ) as download,
