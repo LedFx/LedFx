@@ -1,25 +1,46 @@
+import type { Page } from '@playwright/test';
 import { expect, PANEL, SHELF, test, read } from './fixtures/ledfx';
 
 const COVER = 'linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(0, 0, 255) 100%)';
+
+const TRACK = {
+	title: 'Steady Beat',
+	artist: 'Test Bed',
+	album: 'Generated',
+	track_id: null,
+	position_ms: null,
+	duration_ms: null,
+	is_playing: null
+};
+
+/** Makes up a track, as no player is here. The test bed has a real one. */
+async function play(page: Page, answer: () => { track?: object; artwork?: object }) {
+	await page.route('**/api/v2/now-playing', async (route) => {
+		if (route.request().method() !== 'GET') return route.fallback();
+		// A page that moves on meanwhile no longer wants the answer.
+		const response = await route.fetch().catch(() => undefined);
+		const json = await response?.json().catch(() => undefined);
+		if (!json) return;
+		const { track, artwork } = answer();
+		const made = { ...json, track: { ...TRACK, ...track }, ...(artwork && { artwork }) };
+		await route.fulfill({ json: made }).catch(() => {});
+	});
+}
 
 test('choose what the lights do with the track that plays', async ({ page, request }) => {
 	const uses = async () => (await read(request, '/api/v2/now-playing')).config;
 	await page.goto('/#/audio');
 	await expect(page.getByRole('group', { name: 'What plays' })).toContainText('Nothing that LedFx');
 
-	// No player here, so the track is made up. The test bed has a real one.
-	await page.route('**/api/v2/now-playing', async (route) => {
-		if (route.request().method() !== 'GET') return route.fallback();
-		// A page that moves on meanwhile no longer wants the answer.
-		const response = await route.fetch().catch(() => undefined);
-		if (!response) return;
-		const track = { title: 'Steady Beat', artist: 'Test Bed', album: 'Generated', track_id: null };
-		const gradients = { led_safe: COVER, led_punchy: COVER, led_max: COVER };
-		const picture = { content_type: null, width: null, height: null, hash: 'a1' };
-		const artwork = { ...picture, src: 'cover.jpg', gradients };
-		const json = await response.json().catch(() => undefined);
-		if (json) await route.fulfill({ json: { ...json, track, artwork } }).catch(() => {});
-	});
+	const artwork = {
+		src: 'cover.jpg',
+		content_type: null,
+		width: null,
+		height: null,
+		hash: 'a1',
+		gradients: { led_safe: COVER, led_punchy: COVER, led_max: COVER }
+	};
+	await play(page, () => ({ artwork }));
 	await page.goto('/#/now-playing');
 	await page.reload();
 	const players = page.getByRole('switch', { name: 'Players on LedFx’s computer' });
@@ -93,4 +114,29 @@ test('one effect can keep its gradient, or always take the colours of the cover'
 	await page.getByRole('option', { name: 'Take the colours of the cover' }).click();
 	await expect.poll(async () => (await read(request, effect)).config.gradient_source).toBe('album');
 	await request.put(effect, { data: { type: before.type, config: before.config } });
+});
+
+test('says where in the track the player is, without asking again', async ({ page, request }) => {
+	let track: object = { position_ms: 65_000, duration_ms: 225_000, is_playing: true };
+	let asked = 0;
+	await play(page, () => {
+		asked++;
+		return { track };
+	});
+	const plays = page.getByRole('group', { name: 'What plays' });
+	await page.goto('/#/audio');
+	await expect(plays).toContainText('1:07 / 3:45');
+	const before = asked;
+	await expect(plays).toContainText('1:09 / 3:45');
+	expect(asked).toBe(before);
+
+	// Any change of it makes the page ask.
+	const change = (enabled: boolean) =>
+		request.patch('/api/v2/now-playing', { data: { config: { album_art: { enabled } } } });
+	track = { position_ms: 70_000, duration_ms: 225_000, is_playing: false };
+	await change(true);
+	await expect(plays).toContainText('Paused at 1:10 / 3:45');
+	track = { is_playing: true };
+	await change(false);
+	await expect(plays).toHaveText(/Test Bed · Generated\s*$/);
 });

@@ -3,6 +3,7 @@
 	import { m } from '$lib/paraglide/messages.js';
 	import MusicIcon from '@lucide/svelte/icons/music';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
+	import TrackTime from './track-time.svelte';
 
 	const ledfx = useLedFx();
 	const track = $derived(ledfx.nowPlaying?.track);
@@ -25,9 +26,10 @@
 		</span>
 	{/if}
 	{#if track}
-		<div class="min-w-0">
+		<div class="min-w-0 flex-1">
 			<p class="truncate font-medium">{track.title}</p>
 			<p class="truncate text-sm text-muted-foreground">{track.about}</p>
+			<TrackTime {track} />
 		</div>
 	{:else}
 		<p class="text-sm text-muted-foreground">
