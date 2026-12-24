@@ -25,6 +25,7 @@ test('no service can leave the network, and only the door listens on this machin
 	);
 	const services = names.trim().split('\n');
 	expect(services.length).toBeGreaterThan(2);
+	const ledfx = docker('inspect', 'ledfx-testbed-ledfx-1', '--format', '{{.Id}}').trim();
 	for (const name of services) {
 		const [{ HostConfig, NetworkSettings }] = JSON.parse(docker('inspect', name));
 		const listens = Object.values(HostConfig.PortBindings ?? {}).flat() as { HostIp: string }[];
@@ -34,7 +35,16 @@ test('no service can leave the network, and only the door listens on this machin
 		}
 		expect(listens, name).toEqual([]);
 		expect(HostConfig.NetworkMode, name).not.toBe('host');
-		expect(Object.keys(NetworkSettings.Networks), name).toEqual(['ledfx-testbed_lan']);
+		// Something on LedFx's own computer has no network of its own.
+		if (HostConfig.NetworkMode === `container:${ledfx}`) continue;
+		const networks = Object.keys(NetworkSettings.Networks).sort();
+		// It plays from Spotify. LedFx can't get out through it: it passes nothing on.
+		if (name.includes('-soloist-')) {
+			expect(networks).toEqual(['ledfx-testbed_lan', 'ledfx-testbed_outside']);
+			expect(HostConfig.Sysctls['net.ipv4.ip_forward']).toBe('0');
+			continue;
+		}
+		expect(networks, name).toEqual(['ledfx-testbed_lan']);
 	}
 	const [network] = JSON.parse(docker('network', 'inspect', 'ledfx-testbed_lan'));
 	expect(network.Internal).toBe(true);

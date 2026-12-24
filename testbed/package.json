@@ -13,6 +13,7 @@
 	},
 	"scripts": {
 		"up": "node testbed.ts up",
+		"pair": "node testbed.ts pair",
 		"test": "node testbed.ts test",
 		"logs": "node testbed.ts logs",
 		"down": "node testbed.ts down",

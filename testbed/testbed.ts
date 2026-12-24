@@ -23,15 +23,23 @@ export interface Found {
 	ledfxDir: string;
 	isCheckout: boolean;
 	portsTaken: number[];
+	/** Soloist is asked for, and has no key. */
+	lacksKey: boolean;
 }
 
+const NO_KEY =
+	'Soloist needs a key: set SOLOIST_API_KEY to yours, or write it in .env. README.md says where it is from.';
+/** Compose hands it on as a secret, so that it is in no image and no list of variables. */
+const hasKey = () => Boolean(process.env.SOLOIST_API_KEY);
+
 /** What to do before it can start, a sentence for each. */
-export function problems({ ledfxDir, isCheckout, portsTaken }: Found): string[] {
+export function problems({ ledfxDir, isCheckout, portsTaken, lacksKey }: Found): string[] {
 	const found: string[] = [];
 	if (!isCheckout) found.push(`${ledfxDir} is not a LedFx checkout: set LEDFX_DIR to one.`);
 	for (const port of portsTaken) {
 		found.push(`Something else uses port ${port} on this machine: stop it first.`);
 	}
+	if (lacksKey) found.push(NO_KEY);
 	return found;
 }
 
@@ -71,7 +79,8 @@ async function up(profiles: string[]): Promise<void> {
 	const found = problems({
 		ledfxDir,
 		isCheckout: existsSync(join(ledfxDir, 'ledfx/__main__.py')),
-		portsTaken
+		portsTaken,
+		lacksKey: profiles.includes('soloist') && !hasKey()
 	});
 	if (found.length > 0) {
 		console.error(found.join('\n'));
@@ -95,7 +104,27 @@ async function up(profiles: string[]): Promise<void> {
 	]);
 	for (const [name, port] of Object.entries(PORTS))
 		console.log(`${name}: http://localhost:${port}`);
+	if (profiles.includes('soloist') && !isPaired())
+		console.log('Nobody has paired Soloist yet: "npm run down", "npm run pair", and "up" again.');
 	console.log(`Where it asks: user "${ACCOUNT.username}", password "${ACCOUNT.password}"`);
+}
+
+/** Soloist knows a Spotify account. */
+const isPaired = () =>
+	compose(['exec', 'soloist', 'soloist', 'ctl', 'status', '--data-dir', '/data'], {
+		quiet: true
+	}).includes('logged in: yes');
+
+/** Lets somebody choose Soloist in their Spotify app, once. It keeps the session for later. */
+function pair(): void {
+	const problem = isUp() ? 'Stop the test bed first: npm run down.' : !hasKey() && NO_KEY;
+	if (problem) {
+		console.error(problem);
+		process.exit(1);
+	}
+	compose(['--profile', 'pair', 'build', 'soloist-pair']);
+	compose(['run', '--rm', 'soloist-pair']);
+	console.log('Paired. Now start it: npm run up -- soloist');
 }
 
 function test(args: string[]): void {
@@ -125,13 +154,17 @@ function removeBuiltImages() {
 
 const USAGE = `node testbed.ts <command>
   up [profile…]   starts the core, and what the profiles add
+  pair            pairs Soloist with your Spotify account, once
   test [args…]    runs the tests, with Playwright's own arguments
   logs [service]  shows what the services write
   down [--all]    stops everything; --all also removes what was built and installed for it`;
 
 if (import.meta.main) {
 	const [command, ...args] = process.argv.slice(2);
+	const variables = join(HERE, '.env');
+	if (existsSync(variables)) process.loadEnvFile(variables);
 	if (command === 'up') await up(args);
+	else if (command === 'pair') pair();
 	else if (command === 'test') test(args);
 	else if (command === 'logs') compose(['logs', ...args]);
 	else if (command === 'down') {
