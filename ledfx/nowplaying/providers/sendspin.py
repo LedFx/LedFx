@@ -14,13 +14,12 @@ import threading
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from enum import Enum, auto
-from functools import partial
-from time import monotonic
 from typing import TYPE_CHECKING, Protocol
 
 from PIL import Image
 
-from ledfx.loop_thread import call_on_loop, on_a_daemon_thread
+from ledfx.loop_thread import call_on_loop
+from ledfx.nowplaying.cover_downloads import CoverDownloads
 from ledfx.nowplaying.models import TrackMetadata
 from ledfx.utilities.security_utils import (
     MAX_IMAGE_SIZE_BYTES,
@@ -151,9 +150,7 @@ class SendspinNowPlayingProvider:
         self._ledfx = ledfx
         self._last_artwork_url: str | None = None
         self._fallback: asyncio.Task[None] | None = None
-        self._download: asyncio.Task[tuple[bytes, str] | tuple[None, None]] | None = (
-            None
-        )
+        self._downloads = CoverDownloads()
         self._worker: asyncio.Task[None] | None = None
         self._pending: bytes | None = None
         self._ingress_lock = threading.Lock()
@@ -161,7 +158,6 @@ class SendspinNowPlayingProvider:
         self._stopped = False
         self._incoming: _ArtworkBatch | None = None
         self._ready: tuple[bytes, str, str] | None = None
-        self._retries: dict[str, tuple[float, float]] = {}
         self._generation = 0
         # Track the published cover and the latest unverified frame separately.
         # Metadata can advance both while the worker is decoding the frame.
@@ -249,14 +245,6 @@ class SendspinNowPlayingProvider:
         self._pending = None
         self._frame_art = self._stream_art = _StreamArt.NONE
 
-    def _record_failure(self, url: str) -> None:
-        # Progress ticks can arrive much faster than a failed server recovers.
-        _, delay = self._retries.pop(url, (0, 2.5))
-        delay = min(300, delay * 2)
-        if len(self._retries) >= 32:
-            del self._retries[next(iter(self._retries))]
-        self._retries[url] = (monotonic() + delay, delay)
-
     def _schedule_fallback(self, now_playing: "NowPlayingService") -> None:
         if self._stream_art is not _StreamArt.NONE:
             return
@@ -273,17 +261,13 @@ class SendspinNowPlayingProvider:
             if current and current.url:
                 now_playing.clear_artwork(SOURCE_ID)
             return
-        if self._has_to_wait(self._artwork_url) and not self._shows_old_cover(
+        if self._downloads.has_to_wait(self._artwork_url) and not self._shows_old_cover(
             now_playing
         ):
             return
         self._fallback = asyncio.create_task(
             self._fetch_fallback(now_playing, self._artwork_url)
         )
-
-    def _has_to_wait(self, url: str) -> bool:
-        """Its last download failed, and the next try isn't due yet."""
-        return monotonic() < self._retries.get(url, (0, 0))[0]
 
     def _shows_the_urls_cover(self, service: "NowPlayingService") -> bool:
         """Did the cover on show come from the URL of the track that plays?"""
@@ -323,33 +307,13 @@ class SendspinNowPlayingProvider:
     async def _fetch_fallback(self, service: "NowPlayingService", url: str) -> None:
         """Give the binary channel first chance; never block audio on HTTP."""
         await asyncio.sleep(STREAMED_COVER_HEAD_START_SECONDS)
-        # Cancelling a waiter cannot stop urllib in a thread. Keep that task
-        # alive and wait for its slot before starting the latest request. The
-        # download's time limit bounds this wait too.
-        if self._download and not self._download.done():
-            await asyncio.shield(self._download)
-        if self._has_to_wait(url):
+        cover = await self._downloads.get(url, service._download_image)
+        if cover is None:
             self._drop_old_cover(service)
             return
-        self._download = asyncio.create_task(self._download_url(service, url))
-        data, mime = await asyncio.shield(self._download)
-        if not data or mime is None:
-            self._drop_old_cover(service)
-            return
+        data, mime = cover
         self._ready = (data, mime, url)
         await asyncio.shield(self._start_worker(service))
-
-    async def _download_url(
-        self, service: "NowPlayingService", url: str
-    ) -> tuple[bytes, str] | tuple[None, None]:
-        # A cancelled waiter must not lose backoff for a failed HTTP request.
-        epoch = self._epoch
-        result = await on_a_daemon_thread(
-            partial(service._download_image, url), "CoverDownload"
-        )
-        if epoch == self._epoch and (not result[0] or result[1] is None):
-            self._record_failure(url)
-        return result
 
     def cancel_fallback(self) -> None:
         self._ready = None
@@ -506,7 +470,7 @@ class SendspinNowPlayingProvider:
                                 self._stream_art = _StreamArt.CURRENT
                             self.cancel_fallback()
                         else:
-                            self._retries.pop(url, None)
+                            self._downloads.worked(url)
                             if state.metadata:
                                 self._cover_of = state.metadata.track_identity()
                         continue
@@ -520,7 +484,7 @@ class SendspinNowPlayingProvider:
                 if url is None and self._pending is None:
                     self._frame_art = _StreamArt.NONE
             if url and request is self._fallback:
-                self._record_failure(url)
+                self._downloads.failed(url)
 
     def clear(self) -> None:
         """The server disconnected: clear Now Playing and what was sent so far."""
@@ -545,7 +509,7 @@ class SendspinNowPlayingProvider:
     def _clear(self) -> None:
         self._invalidate_frames()
         self.cancel_fallback()
-        self._retries.clear()
+        self._downloads.forget_failures()
         self._hint = _EarlyHint.NONE
         now_playing = getattr(self._ledfx, "now_playing", None)
         if now_playing is not None:
