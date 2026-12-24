@@ -20,11 +20,19 @@ export type NowPlayingUses = {
 		virtual_ids: Lights<Config[Use]['virtual_ids']>;
 	};
 };
+export interface SpotifySong {
+	id: string;
+	/** Its title and artist, as a song moment keeps them. */
+	name: string;
+}
+
 export interface NowPlaying {
 	track?: {
 		title: string;
 		about: string;
 		isPaused: boolean;
+		/** Where the player knows which song of Spotify's it is. */
+		spotify?: SpotifySong;
 		/** Not every player says where in the track it is. */
 		progress?: Progress;
 	};
@@ -51,6 +59,7 @@ export function readNowPlaying({ track, artwork, config, local_players }: Answer
 						title,
 						about: about.join(' · '),
 						isPaused: track.is_playing === false,
+						spotify: spotifyOf(track),
 						progress: progressOf(track)
 					}
 				: undefined,
@@ -62,6 +71,11 @@ export function readNowPlaying({ track, artwork, config, local_players }: Answer
 		uses: config as NowPlayingUses,
 		asksPlayers: local_players
 	};
+}
+
+function spotifyOf({ song_id, title, artist }: NonNullable<Answer['track']>) {
+	if (song_id === null) return undefined;
+	return { id: song_id, name: [title, artist].filter((text) => text).join(' - ') };
 }
 
 function progressOf(track: NonNullable<Answer['track']>): Progress | undefined {

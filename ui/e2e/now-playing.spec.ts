@@ -1,33 +1,7 @@
-import type { Page } from '@playwright/test';
 import { expect, PANEL, SHELF, test, read } from './fixtures/ledfx';
+import { play } from './fixtures/now-playing';
 
 const COVER = 'linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(0, 0, 255) 100%)';
-
-const TRACK = {
-	title: 'Steady Beat',
-	artist: 'Test Bed',
-	album: 'Generated',
-	track_id: null,
-	song_id: null,
-	url: null,
-	position_ms: null,
-	duration_ms: null,
-	is_playing: null
-};
-
-/** Makes up a track, as no player is here. The test bed has a real one. */
-async function play(page: Page, answer: () => { track?: object; artwork?: object }) {
-	await page.route('**/api/v2/now-playing', async (route) => {
-		if (route.request().method() !== 'GET') return route.fallback();
-		// A page that moves on meanwhile no longer wants the answer.
-		const response = await route.fetch().catch(() => undefined);
-		const json = await response?.json().catch(() => undefined);
-		if (!json) return;
-		const { track, artwork } = answer();
-		const made = { ...json, track: { ...TRACK, ...track }, ...(artwork && { artwork }) };
-		await route.fulfill({ json: made }).catch(() => {});
-	});
-}
 
 test('choose what the lights do with the track that plays', async ({ page, request }) => {
 	const uses = async () => (await read(request, '/api/v2/now-playing')).config;
@@ -141,4 +115,26 @@ test('says where in the track the player is, without asking again', async ({ pag
 	track = { is_playing: true };
 	await change(false);
 	await expect(plays).toHaveText(/Test Bed · Generated\s*$/);
+});
+
+test('on a Mac, the switch for players is there with Spotify, for its covers', async ({
+	page,
+	request
+}) => {
+	await page.route('**/api/v2/system', async (route) => {
+		const json = await (await route.fetch()).json();
+		await route.fulfill({
+			json: { ...json, features: { ...json.features, local_players: false } }
+		});
+	});
+	await page.goto('/#/now-playing');
+	const players = page.getByRole('switch', { name: 'Players on LedFx’s computer' });
+	await expect(page.getByRole('region', { name: 'Colours from the cover' })).toBeVisible();
+	await expect(players).toBeHidden();
+	const answer = await request.post('/api/v2/integrations', {
+		data: { type: 'spotify', config: {} }
+	});
+	await expect(players).toBeVisible();
+	await request.delete(`/api/v2/integrations/${(await answer.json()).id}`);
+	await expect(players).toBeHidden();
 });

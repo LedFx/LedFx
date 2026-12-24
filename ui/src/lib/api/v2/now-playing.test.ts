@@ -77,3 +77,12 @@ test('asks for the picture again when the cover is another', () => {
 	expect(cover('a1')).toContain('/api/v2/images/thumbnail?src=now+playing%2Fcover.jpg');
 	expect(cover('a1')).not.toBe(cover('b2'));
 });
+
+test('names a song of Spotify as today’s page does', () => {
+	const read = (known: object) =>
+		readNowPlaying({ ...nothing, config, track: { ...track, ...known } }).track?.spotify;
+	const song_id = '2JRo0gjbX4GrCqBYdRohoo';
+	expect(read({})).toBeUndefined();
+	expect(read({ song_id })).toEqual({ id: song_id, name: 'Steady Beat - Test Bed' });
+	expect(read({ song_id, artist: null })?.name).toBe('Steady Beat');
+});

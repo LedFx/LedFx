@@ -66,6 +66,12 @@ import {
 import { chooseInput, getAudio } from './v2/audio';
 import { exportConfig, getConfig, importConfig, resetConfig, updateConfig } from './v2/config';
 import { getNowPlaying, setPlayersAsked, updateNowPlaying } from './v2/now-playing';
+import {
+	addSongMoment,
+	getSongMoments,
+	removeSongMoment,
+	setSceneOfMoment
+} from './v2/song-moments';
 import { addSwatch, getPalette, getSwatchUse, removeSwatch, updateSwatch } from './v2/palette';
 import {
 	applyPreset,
@@ -265,6 +271,10 @@ export const api = {
 	nowPlaying: getNowPlaying,
 	updateNowPlaying,
 	setPlayersAsked,
+	songMoments: getSongMoments,
+	addSongMoment,
+	setSceneOfMoment,
+	removeSongMoment,
 	soundServers: getSoundServers,
 	addSoundServer,
 	updateSoundServer,

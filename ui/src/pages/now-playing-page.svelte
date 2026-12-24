@@ -14,6 +14,11 @@
 	const ledfx = useLedFx();
 
 	const PLAYERS = m.now_playing_players();
+	/** On a Mac, LedFx asks no players, but the switch also counts for the covers of Soloist's songs. */
+	const hasPlayers = $derived(
+		ledfx.system?.features.local_players ||
+			ledfx.integrations.some(({ type }) => type === 'spotify')
+	);
 	/** What LedFx writes a title with. */
 	const textEffect = $derived(ledfx.nowPlayingEffects.track_text);
 	// The effect's own defaults are what it uses without a preset.
@@ -29,7 +34,7 @@
 {#if ledfx.nowPlaying}
 	<div class="grid max-w-xl grid-cols-1 gap-6">
 		<div class="panel p-4 md:p-5"><Track /></div>
-		{#if ledfx.system?.features.local_players}
+		{#if hasPlayers}
 			<section class="flex items-center gap-4 panel p-4 md:p-5" aria-label={PLAYERS}>
 				<div class="min-w-0 flex-1 text-sm">
 					<h2 class="text-base font-medium">{PLAYERS}</h2>

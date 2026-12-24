@@ -3,6 +3,7 @@
 import type { Component } from 'svelte';
 import AudioLinesIcon from '@lucide/svelte/icons/audio-lines';
 import HouseIcon from '@lucide/svelte/icons/house';
+import MusicIcon from '@lucide/svelte/icons/music';
 import MessageSquareIcon from '@lucide/svelte/icons/message-square';
 import LampIcon from '@lucide/svelte/icons/lamp-desk';
 import SlidersIcon from '@lucide/svelte/icons/sliders-vertical';
@@ -11,6 +12,7 @@ import DmxLinks from '$lib/components/dmx-links.svelte';
 import HomeAssistantEntities from '$lib/components/home-assistant-entities.svelte';
 import MqttMessages from '$lib/components/mqtt-messages.svelte';
 import QlcLinks from '$lib/components/qlc-links.svelte';
+import SongMoments from '$lib/components/song-moments.svelte';
 import WledSound from '$lib/components/wled-sound.svelte';
 import { m } from '$lib/paraglide/messages.js';
 import type { Field } from '$lib/schema/fields';
@@ -178,6 +180,47 @@ export const GUIDES: Partial<Record<string, Guide>> = {
 		use: { title: m.integration_guides_wled_use, part: WledSound },
 		settings: ['send_to', 'device_ids'],
 		start: startOf
+	},
+	// https://developer.spotify.com/personal/documentation/soloist
+	spotify: {
+		icon: MusicIcon,
+		gives: [m.integration_guides_spotify_gives_song, m.integration_guides_spotify_gives_scenes],
+		needs: [
+			{
+				title: m.integration_guides_spotify_soloist_title,
+				text: m.integration_guides_spotify_soloist_text,
+				link: {
+					label: m.integration_guides_spotify_soloist_link,
+					url: 'https://developer.spotify.com/personal/documentation/soloist/reference/downloads-and-updates'
+				}
+			},
+			{
+				title: m.integration_guides_spotify_key_title,
+				text: m.integration_guides_spotify_key_text,
+				command: 'soloist setup-api-key',
+				link: {
+					label: m.integration_guides_spotify_key_link,
+					url: 'https://developer.spotify.com/dashboard/soloist'
+				}
+			},
+			{
+				title: m.integration_guides_spotify_start_title,
+				text: m.integration_guides_spotify_start_text,
+				command: 'soloist --device-name LedFx --ws 127.0.0.1:9090'
+			},
+			{
+				title: m.integration_guides_spotify_choose_title,
+				text: m.integration_guides_spotify_choose_text
+			}
+		],
+		checks: [
+			m.integration_guides_spotify_check_running,
+			m.integration_guides_spotify_check_port,
+			m.integration_guides_spotify_check_old,
+			m.integration_guides_spotify_check_docker,
+			m.integration_guides_spotify_check_sound
+		],
+		use: { title: m.integration_guides_spotify_use, part: SongMoments }
 	}
 };
 

@@ -36,7 +36,12 @@
 						<p class="text-muted-foreground">{text()}</p>
 						{#if command}
 							<div class="mt-1 flex items-center gap-2">
-								<code translate="no" class="rounded-md border bg-card px-2 py-1">{command}</code>
+								<code translate="no" class="rounded-md border bg-card px-2 py-1">
+									<!-- A line ends between words, not after a hyphen. -->
+									{#each command.split(' ') as word, index (index)}
+										{index > 0 ? ' ' : ''}<span class="whitespace-nowrap">{word}</span>
+									{/each}
+								</code>
 								<CopyButton text={command} label={m.integration_guide_copy()} />
 							</div>
 						{/if}
