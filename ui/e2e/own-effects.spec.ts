@@ -28,7 +28,7 @@ test('a ready-made effect becomes your own, and is an effect like any other', as
 	// Open all along: the new effect has to turn up without a reload.
 	const elsewhere = await context.newPage();
 	await elsewhere.goto(`/#/lights/${SHELF}`);
-	const theirs = elsewhere.getByRole('region', { name: 'Your effects' });
+	const theirs = elsewhere.getByRole('region', { name: 'My effects' });
 	await expect(elsewhere.getByRole('link', { name: 'Make your own' })).toBeVisible();
 	await expect(theirs).toHaveCount(0);
 

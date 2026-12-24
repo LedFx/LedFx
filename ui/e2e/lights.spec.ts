@@ -43,7 +43,7 @@ test('an effect is found by what people call it, and says what it shows', async 
 
 test('an effect that somebody builds, renames or removes meanwhile', async ({ page, request }) => {
 	await page.goto(`/#/lights/${DESK}`);
-	const own = page.getByRole('region', { name: 'Your effects' });
+	const own = page.getByRole('region', { name: 'My effects' });
 	await expect(page.getByRole('button', { name: 'Rainbow', exact: true })).toBeVisible();
 	await expect(own).toHaveCount(0);
 

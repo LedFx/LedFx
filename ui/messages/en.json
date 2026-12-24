@@ -1044,7 +1044,7 @@
 	"now_playing_use_choose": "Choose a light. Until then it shows nowhere.",
 	"now_playing_use_lights_rows": "Lights with rows",
 	"now_playing_use_no_matrix": "It needs a light with rows, such as a matrix, and you have none.",
-	"now_playing_use_seconds": "Seconds",
+	"now_playing_use_seconds": "Time (seconds)",
 	"now_playing_use_seconds_zero": "0: until something else starts.",
 	"on_screen_about": "This light is only on your screen, to show what LedFx does.",
 	"on_screen_deaf": "LedFx can’t hear your music yet. {#link}Choose an input{/link}",

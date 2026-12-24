@@ -43,15 +43,6 @@
 	const offline = $derived(light ? ledfx.devicesOf(light).filter(({ online }) => !online) : []);
 	const onScreen = $derived(light && onScreenOnly(ledfx, light));
 
-	/** The saved ones go under the name their page has, whatever LedFx calls them. */
-	const effects = $derived(
-		ledfx.effectTypes.map((type) =>
-			ledfx.savedEffects.some(({ id }) => id === type.id)
-				? { ...type, category: m.shared_your_effects() }
-				: type
-		)
-	);
-
 	let starting = $state<string>();
 	/** A device's own light, and those for its parts, go with the device. */
 	const canRemove = $derived(!!light && !light.device_id && !light.auto_generated);
@@ -162,7 +153,7 @@
 					<WandIcon />{m.light_page_own_effect()}
 				</Button>
 				<EffectPicker
-					{effects}
+					effects={ledfx.effectTypes}
 					current={light.effect?.type}
 					{starting}
 					onchoose={start}

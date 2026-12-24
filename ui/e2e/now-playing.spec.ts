@@ -53,8 +53,8 @@ test('choose what the lights do with the track that plays', async ({ page, reque
 	await expect(cover.getByRole('checkbox', { name: 'Shelf strip' })).toBeHidden(); // one row
 	await cover.getByRole('checkbox').first().click();
 	await expect(cover).not.toContainText('Until then it shows nowhere');
-	await cover.getByRole('spinbutton', { name: 'Seconds' }).fill('5');
-	await cover.getByRole('spinbutton', { name: 'Seconds' }).press('Enter');
+	await cover.getByRole('spinbutton', { name: 'Time (seconds)' }).fill('5');
+	await cover.getByRole('spinbutton', { name: 'Time (seconds)' }).press('Enter');
 	await expect
 		.poll(async () => (await uses()).album_art)
 		.toEqual({ enabled: true, duration_s: 5, virtual_ids: [PANEL] });
