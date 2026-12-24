@@ -20,7 +20,7 @@
 	const ledfx = useLedFx();
 	const uid = $props.id();
 
-	let moments = $state.raw<SongMoment[]>([]);
+	let moments = $state.raw<SongMoment[]>();
 	let problem = $state<string>();
 	const read = latest(async () => {
 		try {
@@ -42,7 +42,7 @@
 
 	const track = $derived(ledfx.nowPlaying?.track);
 	const cantAdd = $derived.by(() => {
-		if (ledfx.scenes.length === 0) return m.song_moments_no_scenes();
+		if (ledfx.scenes.length === 0) return noScenes;
 		if (!placeOf(track)) return m.song_moments_no_song();
 	});
 
@@ -76,6 +76,14 @@
 	}
 </script>
 
+{#snippet noScenes()}
+	<ParaglideMessage message={m.song_moments_no_scenes}>
+		{#snippet link({ children })}
+			<a href={href({ name: 'scenes' })} class="text-link">{@render children?.()}</a>
+		{/snippet}
+	</ParaglideMessage>
+{/snippet}
+
 <div class="panel">
 	{#if track}
 		<div class="grid grid-cols-1 gap-3 border-b p-4 md:px-5">
@@ -94,6 +102,7 @@
 	<ErrorText message={problem} class="p-4" />
 	<LinkList
 		links={moments}
+		failed={problem !== undefined}
 		about={(moment) => ({ label: labelOf(moment), summary: summaryOf(moment) })}
 		empty={m.song_moments_empty()}
 		add={m.song_moments_add()}

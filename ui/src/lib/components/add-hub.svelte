@@ -4,13 +4,14 @@
 	import { m } from '$lib/paraglide/messages.js';
 	import { goTo, href } from '$lib/router.svelte';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
+	import { byName } from '$lib/text';
 	import FoundList from './found-list.svelte';
 	import PairDialog from './pair-dialog.svelte';
 	import SettingsForm from './settings-form.svelte';
 
 	let { type }: { type: HubType } = $props();
 	const ledfx = useLedFx();
-	const known = $derived(ledfx.hubs.filter((hub) => hub.type === type.id));
+	const known = $derived(ledfx.hubs.filter((hub) => hub.type === type.id).toSorted(byName));
 	const fields = $derived(ledfx.fieldsOf(type));
 	let pairing = $state<PairDialog>();
 

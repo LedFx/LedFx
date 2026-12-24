@@ -2,7 +2,7 @@
 <script lang="ts">
 	import { m } from '$lib/paraglide/messages.js';
 	import { ParaglideMessage } from '@inlang/paraglide-js-svelte';
-	import { keepFocus } from '$lib/focus';
+	import { keepFocusIn } from '$lib/focus';
 	import { href } from '$lib/router.svelte';
 	import { attempt } from '$lib/state/attempt';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
@@ -31,7 +31,7 @@
 	let section = $state<HTMLElement>();
 	// It goes when the playlist is stopped, also elsewhere.
 	$effect.pre(() => {
-		if (!player && section?.contains(document.activeElement)) void keepFocus();
+		if (!player) keepFocusIn(section);
 	});
 </script>
 
@@ -52,7 +52,7 @@
 						}}
 					>
 						{#snippet link({ children })}
-							<a href={href({ name: 'playlist', id: player.playlist })} class="hover:underline">
+							<a href={href({ name: 'playlist', id: player.playlist })} class="text-link">
 								{@render children?.()}
 							</a>
 						{/snippet}

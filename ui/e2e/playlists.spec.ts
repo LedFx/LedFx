@@ -71,10 +71,13 @@ test('make a playlist, set its times, play it, skip, pause and remove it', async
 	await expect(player.getByRole('button', { name: 'Play the playlist' })).toBeVisible();
 	await expect(player).toContainText('Paused');
 	await expect(card).toHaveAttribute('aria-pressed', 'false');
-	await card.click(); // goes on, instead of starting again
+	await card.dblclick(); // goes on, instead of starting again, and a double click is one press
+	const later = () => page.waitForTimeout(600);
+	await later();
 	await expect(player.getByRole('button', { name: 'Pause the playlist' })).toBeVisible();
 	await card.click();
 	await expect(player.getByRole('button', { name: 'Play the playlist' })).toBeVisible();
+	await later();
 	await card.click();
 	await expect(card).toHaveAttribute('aria-pressed', 'true');
 	await expect(player).toContainText('2 of 2');

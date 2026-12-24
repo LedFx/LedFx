@@ -72,6 +72,8 @@ test('from a WLED’s page to sound for it, with no address to type', async ({ p
 	await page.goto(`/#/devices/${second}`);
 	const back = section.getByRole('link', { name: 'Sound for WLED' });
 	await expect(back).toBeVisible();
+	// The integration says how it is, as a bridge does beside its device.
+	await expect(section.getByText('Connected', { exact: true })).toBeVisible();
 	await page.getByRole('button', { name: 'Remove', exact: true }).click();
 	const dialog = page.getByRole('dialog');
 	await expect(dialog).toContainText('“Sound for WLED” no longer sends to what is removed.');

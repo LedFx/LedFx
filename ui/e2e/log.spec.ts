@@ -24,14 +24,17 @@ test('follow the log, search it and save it', async ({ page, request, context })
 		/^[\d-]+ [\d:]+ INFO ledfx\.virtuals: Creating a virtual for device Attic lamp \(.*\)\n$/
 	);
 	await page.getByRole('button', { name: 'Problems only' }).click();
-	await expect(log.getByText('Nothing matches.')).toBeVisible();
+	await expect(log.getByText(`No line matches “${line}”.`)).toBeVisible();
 
 	// Another window has it too, and neither stops the other.
 	const other = await context.newPage();
 	await other.goto('/#/log');
 	await expect(other.getByText(line)).toBeVisible();
-	await page.getByRole('button', { name: 'Everything' }).click();
-	await page.getByRole('searchbox', { name: 'Search the log' }).fill('');
+	const search = page.getByRole('searchbox', { name: /^Search the log/ });
+	await log.getByRole('button', { name: 'Show all' }).click();
+	await expect(search).toHaveValue('');
+	await expect(search).toBeFocused();
+	await expect(search).toHaveAttribute('placeholder', /^Search \d+ lines$/);
 	await request.delete(`/api/devices/${device.id}`);
 	const removed = /removed with device .*Attic lamp/;
 	await expect(log.getByText(removed)).toBeVisible();

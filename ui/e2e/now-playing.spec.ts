@@ -33,6 +33,7 @@ test('choose what the lights do with the track that plays', async ({ page, reque
 	await page.getByRole('link', { name: 'Show it on your lights' }).click();
 
 	const colours = page.getByRole('region', { name: 'Colours from the cover' });
+	await expect(colours.getByRole('switch')).toHaveAccessibleDescription(/take the colours/);
 	await colours.getByRole('switch').click();
 	await expect(colours.getByRole('checkbox', { name: 'Shelf strip' })).toBeChecked();
 	await colours.getByRole('checkbox', { name: 'Shelf strip' }).click();
@@ -145,9 +146,10 @@ test('a player that can be told what to do has buttons, and a Spotify song a lin
 }) => {
 	const url = 'https://open.spotify.com/track/2JRo0gjbX4GrCqBYdRohoo';
 	let is_playing = true;
+	let hasNext = true;
 	await play(page, () => ({
 		track: { song_id: '2JRo0gjbX4GrCqBYdRohoo', url, is_playing },
-		actions: [is_playing ? 'pause' : 'play', 'next']
+		actions: [is_playing ? 'pause' : 'play', ...(hasNext ? ['next'] : [])]
 	}));
 	const asked: string[] = [];
 	await page.route('**/api/v2/now-playing/*', async (route) => {
@@ -177,6 +179,15 @@ test('a player that can be told what to do has buttons, and a Spotify song a lin
 	await plays.getByRole('button', { name: 'Next song' }).click();
 	await expect(page.getByText('No next song.')).toBeVisible();
 	expect(asked).toEqual(['pause', 'play', 'next']);
+
+	// The last song: what had the focus is gone.
+	hasNext = false;
+	await expect(plays.getByRole('button', { name: 'Next song' })).toBeFocused();
+	await request.patch('/api/v2/now-playing', {
+		data: { config: { album_art: { enabled: true } } }
+	});
+	await expect(plays.getByRole('button', { name: 'Next song' })).toBeHidden();
+	await expect(plays.getByRole('button', { name: 'Pause the song' })).toBeFocused();
 
 	await page.unroute('**/api/v2/now-playing');
 	await play(page, () => ({ actions: [] }));

@@ -42,7 +42,7 @@ Wide screens have a side bar; phones have a bar at the bottom with the same item
 - **Find out what there is:** *Explore* lists each feature with a sentence on what you get, and *You use this* when LedFx has one. While there is no light, it says on top that most of it needs one. The list is `src/lib/features.ts`; the integrations are LedFx's, with its summaries. A test fails for a page that neither the menu (`src/lib/sections.ts`) nor Explore reaches.
 - **Set an effect:** Lights → a light → choose an effect by its picture (search, or filter by category). It starts at once, with the settings this light
   last used for that effect. The settings appear beside the preview and apply as they change.
-- **Add a device:** LedFx looks for devices by itself (`GET /found-devices`) and adds none. What it found is on *Devices* while there is something, on *Add a device*, and named in the first of the first steps: a row each, with its type and what comes next: *Add*, *Set up* for a bridge, *Choose* for a server, *Use this address* for a light that LedFx has at an old one. Several are added at once with *Add N devices*. *Ignore* takes one away until somebody presses *Show ignored*. An added row stays, with a link to its light. *Search now* asks every type that needs nothing typed; a type whose search fails is named in one line. A type that is behind a bridge or a server leads to adding that first (`hub_type`). All of this is in LedFx's schemas (`found_by_itself`, `has_to_be_on`, `discoverable`, `ask_when_adding`), so a new type needs no change here. Below that,
+- **Add a device:** LedFx looks for devices by itself (`GET /found-devices`) and adds none. What it found is on *Devices* while there is something, on *Add a device*, and named in the first of the first steps: a row each, with its type and what comes next: *Add*, *Set up* for a bridge, *Choose* for a server, *Use this address* for a light that LedFx has at an old one. Several are added at once with *Add N devices*. *Ignore* takes one away until somebody presses *Show ignored*. An added row stays, with a link to its light. *Search* (*Search again* once LedFx has looked) asks every type that needs nothing typed; a type whose search fails is named in one line. A type that is behind a bridge or a server leads to adding that first (`hub_type`). All of this is in LedFx's schemas (`found_by_itself`, `has_to_be_on`, `discoverable`, `ask_when_adding`), so a new type needs no change here. Below that,
   *choose a type* (a list you can filter) → a form from that type's schema, required settings first, the rest under *Advanced* → LedFx makes the
   device and its light → the light's page opens. The id comes from the answer. A device's settings are saved together,
   not one by one as an effect's: half an address would send to the wrong place.
@@ -54,7 +54,7 @@ Wide screens have a side bar; phones have a bar at the bottom with the same item
   each time where you see it: three answers cover all 16 wirings of a panel. *Check* lights the LED you press. *Around a screen or window* makes the four sides from their counts.
   LedFx stores segments only, so `src/lib/layout/layout.ts` finds the blocks in them again. What no wiring explains stays as it is, and can still be moved. The words segment, matrix
   rows, virtual and calibration don't appear.
-- **Integrations:** Settings → *Add an integration* → what it is good for, as cards → a page that says what you get and what has to be there first, with the maker's own steps, beside a short form. For MQTT and Home Assistant a search above the form finds brokers and fills in the address and port → its
+- **Integrations:** Settings → *Add an integration* → what it is good for, a type to choose, with its icon and sentence → a page that says what you get and what has to be there first, with the maker's own steps, beside a short form. For MQTT and Home Assistant a search above the form finds brokers and fills in the address and port → its
   page, which says how the connection goes, what to look at when there is none, and what to do next. The texts are in `src/lib/integration-guides.ts`.
 - **A second light like one:** *Light settings* → *Duplicate* → a name → the copy opens, with the same parts, settings and effect, and off. Starting it turns off the lights on the same LEDs, and the dialog says so.
   LedFx makes the copy in one request.
@@ -107,9 +107,14 @@ The same action is the same control, at the same place, with the same word, icon
 | Name and rename | A dialog with one field and *Save* | `name-dialog.svelte` |
 | Save | *Save*, which says *Saving…* until LedFx has it. Enter saves too | `save-form.svelte`, `confirm-dialog.svelte` |
 | Add | *New* for what a person makes, *Add* for what is there already. Filled in the header of the page that lists it, else with an outline | |
-| Search the network | *Search*, then *Search again*. What it finds are rows with *Add* | `find-panel.svelte`, `found-row.svelte` |
-| Filter a list | “Search 12 types”. With no match it says so and has *Show all* | `search-field.svelte`, `no-match.svelte` |
+| Search the network | *Search*, then *Search again*, with an outline where the page’s main action is another one. What it finds are rows with *Add*, or with what else comes next | `find-panel.svelte`, `found-row.svelte` |
+| Choose a type | A row each, which can have an icon, a sentence and a note such as *You have 2* | `type-list.svelte` |
+| Filter a list | “Search 12 types”. With no match it says so and has *Show all*, which clears the filter and goes back to the search | `search-field.svelte`, `no-match.svelte` |
 | Say how something is | A dot in its colour, and a word | `status-text.svelte` |
+| Say what is wrong with a thing | A box with a red border above what is on its page | `trouble-box.svelte` |
+| Head a part of a page | A heading in medium weight above its box | |
+| A list that LedFx hasn’t told yet | A placeholder, and no “nothing yet” until LedFx has said so | `link-list.svelte` |
+| Name a page in a text | A link to it | |
 | Choose from a list | In the order of the alphabet, unless it has an order of its own | `byName` |
 
 The focus stays on a button that changes what it does. When a button goes with what it did, the page's title gets the focus (`keepFocus`).

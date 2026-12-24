@@ -5,6 +5,7 @@
 	import { byName, isFound } from '$lib/text';
 	import EffectPicture from './effect-picture.svelte';
 	import FilterChips from './filter-chips.svelte';
+	import NoMatch from './no-match.svelte';
 	import PictureTile from './picture-tile.svelte';
 	import SearchField from './search-field.svelte';
 
@@ -22,6 +23,13 @@
 
 	let search = $state('');
 	let only = $state<string>();
+	let field = $state<SearchField>();
+
+	function showAll() {
+		search = '';
+		only = undefined;
+		field?.focus();
+	}
 
 	const categories = $derived([...new Set(effects.map(({ category }) => category))].toSorted());
 	/** By what people call it too. Those with such a name come first. */
@@ -47,6 +55,7 @@
 
 <div class="mb-5 grid gap-3">
 	<SearchField
+		bind:this={field}
 		bind:value={search}
 		label={m.effect_picker_search()}
 		placeholder={m.effect_picker_search_all({ count: effects.length })}
@@ -77,20 +86,11 @@
 			</div>
 		</section>
 	{:else}
-		<p class="text-sm text-muted-foreground">
-			{only
+		<NoMatch
+			text={only
 				? m.effect_picker_none_of({ category: only, search })
 				: m.effect_picker_none({ search })}
-			<button
-				type="button"
-				class="text-link"
-				onclick={() => {
-					search = '';
-					only = undefined;
-				}}
-			>
-				{m.effect_picker_show_all()}
-			</button>
-		</p>
+			{showAll}
+		/>
 	{/each}
 </div>

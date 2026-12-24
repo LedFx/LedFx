@@ -6,6 +6,7 @@
 	import { m } from '$lib/paraglide/messages.js';
 	import { goTo } from '$lib/router.svelte';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
+	import { byName } from '$lib/text';
 	import Checklist from './checklist.svelte';
 	import Choice from './choice.svelte';
 	import NameDialog from './name-dialog.svelte';
@@ -28,7 +29,7 @@
 
 	let picked = $state<Record<DeviceId, boolean>>({});
 	let chosenWay = $state<Way>();
-	const devices = $derived(ledfx.devices.filter(({ pixels }) => pixels > 0));
+	const devices = $derived(ledfx.devices.filter(({ pixels }) => pixels > 0).toSorted(byName));
 	const chosen = $derived(devices.filter(({ id }) => picked[id]));
 	const shapes = $derived(chosen.map((device) => ledfx.shapeOf(device)));
 	const way = $derived(

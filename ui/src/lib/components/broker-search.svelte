@@ -3,10 +3,10 @@
 	import { onDestroy } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import type { FoundBroker, Settings } from '$lib/api/types';
-	import { Button } from '$lib/components/ui/button';
 	import { m } from '$lib/paraglide/messages.js';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
 	import FindPanel from './find-panel.svelte';
+	import FoundRow from './found-row.svelte';
 
 	let { choose }: { choose: (settings: Settings) => void } = $props();
 	const ledfx = useLedFx();
@@ -29,32 +29,20 @@
 	nothing={m.broker_search_nothing()}
 	{found}
 	keyOf={(each) => JSON.stringify(each)}
+	isAside
 	search={() => {
 		found = [];
 		return ledfx.api.findBrokers((all) => (found = all), page.signal);
 	}}
 >
 	{#snippet row(each)}
-		<li class="flex items-center justify-between gap-3 py-2 text-sm">
-			<div class="min-w-0">
-				<p class="truncate font-medium">{each.name}</p>
-				{#if each.found === 'broker'}
-					<p class="break-words text-muted-foreground">
-						{m.broker_search_broker({ address: each.address, port: String(each.port) })}
-					</p>
-				{:else}
-					<p class="break-words text-muted-foreground">
-						{m.broker_search_home_assistant({ address: each.address, port: String(MQTT_PORT) })}
-					</p>
-				{/if}
-			</div>
-			<Button
-				variant="outline"
-				onclick={() => use(each)}
-				aria-label={m.broker_search_use_name({ name: each.name })}
-			>
-				{m.broker_search_use()}
-			</Button>
-		</li>
+		<FoundRow
+			name={each.name}
+			facts={each.found === 'broker'
+				? m.broker_search_broker({ address: each.address, port: String(each.port) })
+				: m.broker_search_home_assistant({ address: each.address, port: String(MQTT_PORT) })}
+			action={m.broker_search_use()}
+			add={async () => use(each)}
+		/>
 	{/snippet}
 </FindPanel>

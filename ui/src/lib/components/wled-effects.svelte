@@ -11,6 +11,7 @@
 	import { isFound } from '$lib/text';
 	import ErrorText from './error-text.svelte';
 	import FilterChips from './filter-chips.svelte';
+	import NoMatch from './no-match.svelte';
 	import OptionControl from './schema-form/option-control.svelte';
 	import SearchField from './search-field.svelte';
 
@@ -60,6 +61,12 @@
 	/** They are what the sound is for. */
 	let only = $state<string | undefined>(FOLLOWING);
 	let search = $state('');
+	let field = $state<SearchField>();
+	function showAll() {
+		search = '';
+		only = undefined;
+		field?.focus();
+	}
 	const fitting = $derived(
 		(wled?.effects ?? []).filter(({ needsMatrix }) => segment?.isMatrix || !needsMatrix)
 	);
@@ -104,6 +111,7 @@
 			{now ? m.wled_effects_now({ effect: now.name }) : m.wled_effects_now_unknown()}
 		</p>
 		<SearchField
+			bind:this={field}
 			bind:value={search}
 			label={m.effect_picker_search()}
 			placeholder={m.effect_picker_search_all({ count: fitting.length })}
@@ -140,18 +148,8 @@
 				</button>
 			</li>
 		{:else}
-			<li class="p-2 text-sm text-muted-foreground">
-				{m.effect_picker_none({ search })}
-				<button
-					type="button"
-					class="text-link"
-					onclick={() => {
-						search = '';
-						only = undefined;
-					}}
-				>
-					{m.effect_picker_show_all()}
-				</button>
+			<li class="p-2">
+				<NoMatch text={m.effect_picker_none({ search })} {showAll} />
 			</li>
 		{/each}
 	</ul>

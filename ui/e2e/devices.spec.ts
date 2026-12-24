@@ -261,11 +261,11 @@ test.describe('what LedFx finds by itself', () => {
 		await expect(page.getByText('Nothing new was found.')).toBeVisible();
 		await expect(page.getByText('OpenRGB: Start the SDK server')).toBeVisible();
 		expect(asked).toEqual({}); // the page starts no search
-		await page.getByRole('button', { name: 'Search now' }).click();
+		await page.getByRole('button', { name: 'Search' }).click();
 		await expect(page.getByRole('button', { name: 'Searching…' })).toBeDisabled();
 		await expect(page.getByRole('status').getByText('LIFX: The port is in use.')).toBeVisible();
 		done = true;
-		await expect(page.getByRole('button', { name: 'Search now' })).toBeEnabled();
+		await expect(page.getByRole('button', { name: 'Search again' })).toBeEnabled();
 		expect(Object.keys(asked).sort()).toEqual(['launchpad', 'lifx', 'wled']);
 	});
 
@@ -275,7 +275,7 @@ test.describe('what LedFx finds by itself', () => {
 		await answerFound(page, { state: 'off' });
 		await page.reload();
 		await expect(page.getByText('“Look for devices” is switched off')).toBeVisible();
-		await page.goto('/#/settings');
+		await page.getByRole('link', { name: 'settings', exact: true }).click();
 		await expect(page.getByRole('switch', { name: 'Look for devices' })).toBeVisible();
 	});
 
@@ -313,8 +313,19 @@ test('a type that LedFx newly says it can search for needs nothing here', async 
 	const asked = await answerSearches(page, {});
 	await page.goto('/#/add-device');
 	await expect(page.getByText(/LedFx only looks for .*Nanoleaf/)).toBeVisible();
-	await page.getByRole('button', { name: 'Search now' }).click();
+	await page.getByRole('button', { name: 'Search' }).click();
 	await expect.poll(() => Object.keys(asked)).toContain('nanoleaf');
+});
+
+test('a search for a type that finds none leads back to them all', async ({ page }) => {
+	await page.goto('/#/add-device');
+	const search = page.getByRole('searchbox', { name: 'Search device types' });
+	await search.fill('toaster');
+	await expect(page.getByText('No type matches “toaster”.')).toBeVisible();
+	await page.getByRole('button', { name: 'Show all' }).click();
+	await expect(search).toHaveValue('');
+	await expect(search).toBeFocused();
+	await expect(page.getByRole('link', { name: /^WLED/ })).toBeVisible();
 });
 
 test('an unknown type or device is not found', async ({ page }) => {

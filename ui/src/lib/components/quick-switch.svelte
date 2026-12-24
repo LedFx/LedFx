@@ -12,11 +12,13 @@
 		short?: string;
 		isOn: boolean;
 		turn: (on: boolean) => Promise<unknown>;
+		/** The id of the text that says what it does. */
+		describedby?: string;
 		disabled?: boolean;
 		title?: string;
 		class?: string;
 	}
-	let { name, short = name, isOn, turn, disabled = false, ...rest }: Props = $props();
+	let { name, short = name, isOn, turn, describedby, disabled = false, ...rest }: Props = $props();
 
 	const draft = new Draft(
 		(changes) => turn(changes.on as boolean),
@@ -35,4 +37,5 @@
 	bind:checked={() => draft.over({ on: isOn }).on as boolean, (on) => draft.set('on', on)}
 	{disabled}
 	aria-label={name}
+	aria-describedby={describedby}
 />

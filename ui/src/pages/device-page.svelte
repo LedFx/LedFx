@@ -5,6 +5,7 @@
 	import HubStatus from '$lib/components/hub-status.svelte';
 	import LightChip from '$lib/components/light-chip.svelte';
 	import NotUsable from '$lib/components/not-usable.svelte';
+	import TroubleBox from '$lib/components/trouble-box.svelte';
 	import TroubleText from '$lib/components/trouble-text.svelte';
 	import PageHeader from '$lib/components/page-header.svelte';
 	import RemoveDevice from '$lib/components/remove-device.svelte';
@@ -34,20 +35,17 @@
 		<RemoveDevice {device} />
 	</PageHeader>
 	{#if device.isLoaded && !device.online && device.trouble}
-		<p
-			role="status"
-			class="mb-6 max-w-xl rounded-xl border border-destructive/40 bg-card p-4 text-sm md:px-5"
-		>
+		<TroubleBox class="mb-6 max-w-xl">
 			<TroubleText trouble={device.trouble} />
 			{#if !hub}<span class="text-muted-foreground">{m.device_tries_again()}</span>{/if}
-		</p>
+		</TroubleBox>
 	{:else if device.isSilent}
 		<p class="mb-6 max-w-xl text-sm text-muted-foreground">{m.device_silent_about()}</p>
 	{/if}
 
 	<div class="grid max-w-xl grid-cols-1 gap-6">
 		<section aria-label={m.shared_lights_on({ name: device.name })}>
-			<h2 class="mb-2 text-sm text-muted-foreground">{m.device_lights_heading()}</h2>
+			<h2 class="mb-3 font-medium">{m.device_lights_heading()}</h2>
 			<ul class="flex flex-wrap gap-1.5">
 				{#each ledfx.lightsOn(device) as light (light.id)}
 					<li class="max-w-full"><LightChip {light} /></li>
@@ -59,7 +57,7 @@
 		{#if hub}
 			<!-- It has the address, and the login. -->
 			<section aria-labelledby="hub">
-				<h2 id="hub" class="mb-2 text-sm text-muted-foreground">
+				<h2 id="hub" class="mb-3 font-medium">
 					{ledfx.hubType(hub.type)?.name}
 				</h2>
 				<div class="flex items-center gap-4 text-sm">
@@ -70,13 +68,16 @@
 		{/if}
 		<DeviceIntegrations {device} />
 		{#if type && device.isLoaded}
-			<SettingsForm
-				label={m.shared_device_settings()}
-				fields={ledfx.fieldsOf(type)}
-				config={device.config}
-				secrets={device.secrets}
-				{save}
-			/>
+			<section aria-labelledby="settings">
+				<h2 id="settings" class="mb-3 font-medium">{m.shared_device_settings()}</h2>
+				<SettingsForm
+					label={m.shared_device_settings()}
+					fields={ledfx.fieldsOf(type)}
+					config={device.config}
+					secrets={device.secrets}
+					{save}
+				/>
+			</section>
 		{:else}
 			<NotUsable what="device" type={device.type} isKnown={type !== undefined} />
 		{/if}

@@ -16,7 +16,7 @@
 	let { of: integration }: { of: Integration } = $props();
 	const ledfx = useLedFx();
 
-	let links = $state.raw<DmxEntry[]>([]);
+	let links = $state.raw<DmxEntry[]>();
 	let values = $state.raw<DmxValues>({});
 	let problem = $state<string>();
 	const read = latest(async () => {
@@ -132,6 +132,7 @@
 	<ErrorText message={problem} class="p-4" />
 	<LinkList
 		{links}
+		failed={problem !== undefined}
 		about={aboutOf}
 		empty={m.dmx_links_empty()}
 		turn={(link, active) => change(ledfx.api.setDmxLinkActive(integration.id, link.id, active))}
