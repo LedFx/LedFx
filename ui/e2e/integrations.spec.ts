@@ -337,7 +337,8 @@ test('Spotify: scenes start at moments of songs', async ({ page, request }) => {
 		duration_ms: 225_000,
 		is_playing: true
 	};
-	await play(page, () => ({ track }));
+	let now: Parameters<typeof play>[1] = () => ({ track, actions: ['pause'] });
+	await play(page, () => now());
 	await page.reload();
 	await expect(moments).toContainText('1:07 / 3:45');
 	await here.click();
@@ -369,6 +370,19 @@ test('Spotify: scenes start at moments of songs', async ({ page, request }) => {
 	await page.getByRole('button', { name: 'Remove', exact: true }).click();
 	await expect(dialog).toContainText('every moment that you chose in your songs');
 	await dialog.getByRole('button', { name: 'Cancel' }).click();
+	await expect(dialog).toBeHidden();
+
+	// The song goes, and the button that had the focus with it.
+	const pause = moments.getByRole('button', { name: 'Pause the song' });
+	await pause.focus();
+	now = () => ({ track: null });
+	// LedFx tells of any change, and the page reads it again.
+	const showCover = (enabled: boolean) =>
+		request.patch('/api/v2/now-playing', { data: { config: { album_art: { enabled } } } });
+	await showCover(true);
+	await expect(pause).toBeHidden();
+	await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+	await showCover(false);
 
 	await request.delete(`/api/v2/integrations/${id}`);
 	for (const scene of [calm, party]) await removeScene(request, scene);

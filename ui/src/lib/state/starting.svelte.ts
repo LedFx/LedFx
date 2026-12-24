@@ -17,7 +17,7 @@ export class Starting {
 		last = { of: this, at };
 		this.busy = true;
 		const isStarted = await attempt(failure, start);
-		if (!isStarted && last.of === this) last = undefined; // to try again at once
+		if (!isStarted && last?.of === this) last = undefined; // to try again at once
 		this.busy = false;
 	}
 }

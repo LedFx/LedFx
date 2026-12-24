@@ -6,6 +6,7 @@
 	import { Label } from '$lib/components/ui/label';
 	import { m } from '$lib/paraglide/messages.js';
 	import { asTime, positionAt } from '$lib/progress';
+	import { keepFocusIn } from '$lib/focus';
 	import { href } from '$lib/router.svelte';
 	import { latest } from '$lib/state/latest';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
@@ -41,6 +42,11 @@
 	}
 
 	const track = $derived(ledfx.nowPlaying?.track);
+	let playing = $state<HTMLElement>();
+	// It goes when the song does.
+	$effect.pre(() => {
+		if (!track) keepFocusIn(playing);
+	});
 	const cantAdd = $derived.by(() => {
 		if (ledfx.scenes.length === 0) return noScenes;
 		if (!placeOf(track)) return m.song_moments_no_song();
@@ -86,7 +92,7 @@
 
 <div class="panel">
 	{#if track}
-		<div class="grid grid-cols-1 gap-3 border-b p-4 md:px-5">
+		<div bind:this={playing} class="grid grid-cols-1 gap-3 border-b p-4 md:px-5">
 			<Track />
 			{#if ledfx.audio.state === 'silent' && !track.isPaused}
 				<p class="text-sm text-muted-foreground">

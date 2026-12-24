@@ -44,3 +44,10 @@ test('nothing is started twice while LedFx is at it', async () => {
 	await first;
 	expect(starting.busy).toBe(false);
 });
+
+test('two that fail at once can both be tried again', async () => {
+	const start = vi.fn(() => Promise.reject(new Error('Not now')));
+	const [one, other] = [new Starting(), new Starting()];
+	await Promise.all([one.run('No', start), other.run('No', start)]);
+	expect([one.busy, other.busy]).toEqual([false, false]);
+});

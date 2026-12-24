@@ -19,8 +19,9 @@ export const withStop = (sentence: string) =>
 /** "A, B, C": a bare list, in a card or a table. */
 export const listed = (names: string[]) => names.join(', ');
 
-/** For lists that people read. */
-export const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name);
+/** For lists that people read: "Strip 2" comes before "Strip 10". */
+export const byName = (a: { name: string }, b: { name: string }) =>
+	a.name.localeCompare(b.name, undefined, { numeric: true });
 
 /** LedFx sees "Calm" and "calm " as one name. */
 export const isSameName = (a: string, b: string) =>

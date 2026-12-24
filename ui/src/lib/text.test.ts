@@ -1,6 +1,6 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import type { VirtualId } from './api/types';
-import { freeName, isFound, region, whyNot } from './text';
+import { byName, freeName, isFound, region, whyNot } from './text';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -34,4 +34,14 @@ test('dates are written as where the browser is, in the language of the page', (
 	expect(region()).toBe('en-AU');
 	asked('de-AT');
 	expect(region()).toBe('en-GB');
+});
+
+test('a list goes by the numbers in its names', () => {
+	const names = ['Strip 10', 'strip 2', 'Desk', 'Strip 1'].map((name) => ({ name }));
+	expect(names.toSorted(byName).map(({ name }) => name)).toEqual([
+		'Desk',
+		'Strip 1',
+		'strip 2',
+		'Strip 10'
+	]);
 });

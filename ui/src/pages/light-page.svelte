@@ -86,10 +86,12 @@
 		{#if offline.length > 0}
 			<StatusText
 				tone="bad"
-				text={m.light_page_offline({
-					count: offline.length,
-					names: inWords(offline.map(({ name }) => name))
-				})}
+				text={offline.length < 3
+					? m.light_page_offline({
+							count: offline.length,
+							names: inWords(offline.map(({ name }) => name))
+						})
+					: m.shared_devices_offline({ count: offline.length })}
 			/>
 		{/if}
 		<Button
