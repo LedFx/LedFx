@@ -31,6 +31,7 @@ FILES = ("uv.lock", "pyproject.toml", "package-lock.json", "package.json")
 NPM_FLAGS = ("--package-lock-only", "--ignore-scripts", "--no-audit")
 API = "https://api.github.com"
 API_HEADERS: dict[str, str] = {}
+REFUSED: list[str] = []
 COMPARE = {"<": lt, "<=": le, ">": gt, ">=": ge, "=": eq}
 
 
@@ -76,7 +77,15 @@ def fetch(url: str) -> bytes:
     except HTTPError as error:
         if error.code == 404:
             return b"{}"
-        raise
+        answer = f"{url}: {error.code} {error.read().decode()}"
+        # A project may refuse, as one that lets in only its own addresses does. What is
+        # about our token or its limit would hit every project, and ends the run.
+        ours = "rate limit" in answer or "by integration" in answer
+        if error.code == 403 and "/repos/" in url and not ours:
+            print(answer, file=sys.stderr)
+            REFUSED.append(url)
+            return b"{}"
+        raise RuntimeError(answer) from error
 
 
 @cache
@@ -154,8 +163,9 @@ def find_fixes(packages: set[Package]) -> dict[Package, tuple[Release, list[str]
             out = [r for r in registry(*package[1:3])[1] if fix and r.version >= fix]
             # Once GitHub has reviewed an advisory, its versions count, not the project's.
             if out and "/security/advisories/" in link:
-                entry = json.loads(fetch(f"{API}/advisories/{ghsa}"))
-                out = [] if entry.get("type") == "reviewed" else out
+                # By list: the workflow's token may not ask for a single one.
+                reviewed = json.loads(fetch(f"{API}/advisories?ghsa_id={ghsa}"))
+                out = [] if reviewed else out
             if out:
                 found[link] = out[0]
         if found:
@@ -231,6 +241,8 @@ def main() -> None:
                 what = f"`{package.name}` {package.version} in `{package.lock}`"
                 print(f"- {what}, fixed in {release.version}: {', '.join(links)}")
         print()
+    for url in REFUSED:
+        print(f"Refused to show its own advisories: {url}\n")
 
 
 if __name__ == "__main__":
