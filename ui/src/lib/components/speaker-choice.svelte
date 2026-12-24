@@ -30,15 +30,21 @@
 		if (!isTheirs) keepFocusIn(playing);
 	});
 
-	let speakers = $state.raw<Speaker[]>();
+	/** Another address is another server, with other speakers. */
+	const server = $derived(
+		[integration.id, integration.config.ip_address, integration.config.port].join()
+	);
+	let found = $state.raw<{ on: string; speakers: Speaker[] }>();
+	const speakers = $derived(found?.on === server ? found.speakers : undefined);
 	const reading = new Reading(async () => {
-		speakers = (await ledfx.api.speakers(integration.id)).toSorted(byName);
+		const on = server;
+		found = { on, speakers: (await ledfx.api.speakers(integration.id)).toSorted(byName) };
 	});
 	/** It can lose its connection meanwhile, which the page says already. */
 	const problem = $derived(isConnected ? reading.problem : undefined);
 	$effect(() => {
 		// Another song is a good time to look.
-		void [integration.id, ledfx.nowPlaying?.track?.title, ledfx.nowPlaying?.track?.isPaused];
+		void [server, ledfx.nowPlaying?.track?.title, ledfx.nowPlaying?.track?.isPaused];
 		if (isConnected) return reading.follow();
 	});
 
@@ -56,7 +62,9 @@
 			busy={id === choice.wanted}
 			choose={() => choice.choose(id)}
 		>
-			{#if id !== ANY && !speaker?.isThere}
+			{#if !isConnected}
+				<!-- Nobody knows how they are now. -->
+			{:else if id !== ANY && !speaker?.isThere}
 				<!-- One that is off is no fault, unless it is the one that counts. -->
 				<StatusText tone={id === chosen ? 'bad' : 'neutral'} text={m.shared_not_there()} />
 			{:else if speaker?.isPlaying}
