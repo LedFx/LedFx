@@ -564,9 +564,7 @@ jobs:
           enable-cache: ${{ needs.plan.outputs.release != 'true' }} # zizmor: ignore[cache-poisoning] off on release runs
       - name: Install LedFx
         run: uv sync --all-extras --dev
-      - uses: LABSN/sound-ci-helpers@19599c3a177e6420c061a473b5aa63d1bc73c925 # v1.0.6
-        timeout-minutes: 5
-      - name: Run tests
+      - name: Run tests # without a sound card: they hear fake inputs
         # A process for each of the runner's cores, with a LedFx of its own.
         # loadfile: the tests of a file run in their order, in one process.
         run: uv run pytest -v --timeout=120 -n 4 --dist loadfile --durations=25
