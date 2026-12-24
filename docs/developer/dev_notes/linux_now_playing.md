@@ -65,7 +65,7 @@ Metadata mappings:
 ## Several players
 
 The provider tells the service of every player. Each has an id of its own, the source ID
-with the player's bus name, such as `"mpris:firefox.instance_1_42"`. The service chooses
+with the player's address on the bus, such as `"mpris:1.42"`. The service chooses
 which one shows with the same rule as for all sources (see
 [Source rank](now_playing_architecture.md#source-rank)). All players have the same rank:
 one takes over only when the one on show has been paused for a few seconds, or ends.
@@ -74,7 +74,7 @@ Clients see `"mpris"` for all of them.
 - At the start, `ListNames` and `GetNameOwner` find the players that are open. Those that
   play are told first, so that one of them shows at once.
 - `NameOwnerChanged` tells of each that opens or closes. A closed one is cleared.
-- A player with two bus names counts once. `playerctld` is left out: it repeats what
+- A player with two bus names counts once, and is closed when it has none left. `playerctld` is left out: it repeats what
   another player says.
 - A player that doesn't answer within `PLAYER_ANSWERS_IN_S` doesn't hold up the others.
 
@@ -92,7 +92,7 @@ Refresh operation:
    has none
 3. Normalize title/artist/album/track_id, and give the length and the position in seconds
 4. Forward `TrackMetadata(source_id="mpris", ...)` via
-   `now_playing.set_metadata("mpris:<player>", ...)`
+   `now_playing.set_metadata("mpris:<address>", ...)`
 
 Nothing asks for the position as the track goes on: `TrackMetadata.position_now()` counts
 from the last one, and a pause or a jump brings the next.

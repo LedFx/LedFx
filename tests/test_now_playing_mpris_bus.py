@@ -358,8 +358,7 @@ async def test_playerctld_only_repeats_another_player(
     await players.open("app", PlayerWithoutPosition("App"))
     await players.until_shown("App")
     await asyncio.sleep(0.1)
-    assert service.get_current().active_source_id == "mpris:app"
-    assert service._elsewhere == {}
+    assert len(provider._players) == 1
 
 
 async def test_the_switch_forgets_all_players(
@@ -384,12 +383,20 @@ async def test_a_player_with_two_names_is_one(
     players: Players, provider: MPRISNowPlayingProvider, service: NowPlayingService
 ) -> None:
     player = PlayerWithoutPosition("Song")
-    await players.open("vlc", player)
-    await players._open[player].request_name("org.mpris.MediaPlayer2.vlc.instance7")
     provider.start()
+    await players.open("vlc", player)
     await players.until_shown("Song")
+    await players._open[player].request_name("org.mpris.MediaPlayer2.vlc.instance7")
     await asyncio.sleep(0.1)
     assert service._elsewhere == {}
+
+    # It gives up the name that it had first.
+    await players._open[player].release_name("org.mpris.MediaPlayer2.vlc")
+    player.title = "Next"
+    player.now("Playing")
+    await players.until_shown("Next")
+    players.close(player)
+    await players.until_shown(None)
 
 
 async def test_clients_hear_of_one_source(

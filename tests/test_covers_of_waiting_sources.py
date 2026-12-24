@@ -242,16 +242,17 @@ async def test_each_player_on_this_computer_has_its_own_cover(
         paused = TrackMetadata(source, title=song, artist="Artist", playing=False)
         service.set_metadata(source, paused)
         service._make_room()
+        look_up.reset_mock()
         play(service, other)
-    look_up.reset_mock()
-    play(service, app)
     assert width_shown(service) == WIDTHS[app]
     assert len(files(service, tmp_path)) == 2
     look_up.assert_not_called()
 
     service.purge()
     assert service.get_current().active_source_id is None
-    assert files(service, tmp_path) == []
+    async with asyncio.timeout(5):
+        while files(service, tmp_path):  # a thread deletes them
+            await asyncio.sleep(0.005)
 
 
 async def test_a_servers_cover_that_waits_survives_the_switch(

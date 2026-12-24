@@ -59,7 +59,7 @@ def _provider():
 
 async def _push(p: MPRISNowPlayingProvider) -> None:
     """Has one player change, and waits until LedFx knows."""
-    p._players[":1.5"] = "mpris:spotify"
+    p._players[":1.5"] = {"org.mpris.MediaPlayer2.spotify"}
     p._changed.add(":1.5")
     await p._push_until_current()
 
@@ -94,7 +94,7 @@ class TestMPRISMetadata:
         await _push(p)
 
         player_id, metadata = p._ledfx.now_playing.last_metadata
-        assert player_id == "mpris:spotify"
+        assert player_id == "mpris:1.5"
         assert metadata.source_id == SOURCE_ID
         assert metadata.title == "Song"
         assert metadata.artist == "Artist"
@@ -137,7 +137,7 @@ class TestMPRISMetadata:
 
         await _push(p)
 
-        assert p._ledfx.now_playing.cleared_sources == ["mpris:spotify"]
+        assert p._ledfx.now_playing.cleared_sources == ["mpris:1.5"]
 
     async def test_a_player_that_does_not_answer_keeps_its_track(
         self, monkeypatch: pytest.MonkeyPatch

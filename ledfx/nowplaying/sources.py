@@ -30,6 +30,6 @@ def add_source(source: Source) -> None:
 
 
 def source_of(source_id: str | None) -> Source:
-    """A source with several players has an id for each, such as mpris:firefox."""
+    """A source with several players has an id for each, such as mpris:1.42."""
     name = (source_id or "").partition(":")[0]
     return _known.get(name, Source(name))

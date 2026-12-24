@@ -51,8 +51,8 @@ class MPRISNowPlayingProvider:
         self._bus = None
         self._init_task = None
         self._push_task = None
-        # By the player's address on the bus, such as :1.42: its id for the service.
-        self._players: dict[str, str] = {}
+        # By the player's address on the bus, such as :1.42: its names. Some have two.
+        self._players: dict[str, set[str]] = {}
         self._changed: set[str] = set()
         self._name_owner_handler = None
         self._player_handler = None
@@ -180,24 +180,27 @@ class MPRISNowPlayingProvider:
                 self._follow(name, owner)
 
     def _follow(self, name: str, owner: str) -> None:
-        # Some players have two names.
-        if name == _PLAYERCTLD or owner in self._players:
+        if name == _PLAYERCTLD:
             return
-        _LOGGER.info("MPRIS: player opened: %s", name)
-        self._players[owner] = self._source_id_of(name)
+        _LOGGER.info("MPRIS: player opened: %s (%s)", name, owner)
+        self._players.setdefault(owner, set()).add(name)
         self._schedule_push_metadata(owner)
 
     def _forget(self, name: str, owner: str) -> None:
-        source_id = self._source_id_of(name)
-        if self._players.get(owner) != source_id:
+        names = self._players.get(owner)
+        if names is None:
             return
-        _LOGGER.info("MPRIS: player closed: %s", name)
+        names.discard(name)
+        if names:
+            return
+        _LOGGER.info("MPRIS: player closed: %s (%s)", name, owner)
         del self._players[owner]
-        self._ledfx.now_playing.clear(source_id)
+        self._ledfx.now_playing.clear(self._source_id_of(owner))
 
     @staticmethod
-    def _source_id_of(name: str) -> str:
-        return f"{SOURCE_ID}:{name.removeprefix(_MPRIS_PREFIX)}"
+    def _source_id_of(owner: str) -> str:
+        """Such as mpris:1.42. The address of a player stays the same while it runs."""
+        return f"{SOURCE_ID}{owner}"
 
     async def _install_player_subscription(self):
         """Subscribe to what players tell: a property that changed, and a jump
@@ -275,9 +278,9 @@ class MPRISNowPlayingProvider:
             # The first shows at once, so one that plays goes before the others.
             tracks.sort(key=lambda each: each[1] is None or each[1].playing is False)
             for owner, track in tracks:
-                source_id = self._players.get(owner)
-                if source_id is None:
+                if owner not in self._players:
                     continue  # closed meanwhile
+                source_id = self._source_id_of(owner)
                 if track is None:
                     self._ledfx.now_playing.clear(source_id)
                 else:
