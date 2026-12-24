@@ -12,13 +12,16 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import sys
 import uuid
 from collections.abc import AsyncIterator, Callable
 from types import SimpleNamespace
 from typing import TYPE_CHECKING
 from unittest.mock import MagicMock
 
+import numpy as np
 import pytest
+from numpy.typing import NDArray
 
 from ledfx.events import AudioSourceErrorEvent
 from ledfx.messages import Message, Told
@@ -71,18 +74,22 @@ class Listener:
 
         self.problems: list[Told | None] = []
         self.silent_as: list[str] = []
+        self.heard: set[float] = set()
         self.ledfx = MagicMock(
             config_dir=None, now_playing=None, loop=asyncio.get_running_loop()
         )
         self.stream: SendspinAudioStream = SendspinAudioStream(
             config={},
-            callback=lambda *_: None,
+            callback=self.hear,
             instance_id="test-instance",
             ledfx=self.ledfx,
             name="living-room",
             on_problem=self.problems.append,
             silence_observer=self,
         )
+
+    def hear(self, samples: NDArray[np.float32], *_more: object) -> None:
+        self.heard.update(samples.tolist())
 
     def report_source_silence(self, reason: str) -> None:
         self.silent_as.append(reason)
@@ -228,7 +235,9 @@ async def test_an_updated_server_is_no_problem_any_more(
     speak_as_an_old_one: Callable[[pytest.MonkeyPatch], None],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr("ledfx.sendspin.stream._TOO_OLD_RETRY_SECONDS", 0.05)
+    # Long enough for the server to stop: aiohttp drops what comes in then, and a
+    # client that connects at that moment holds the server up for a minute.
+    monkeypatch.setattr("ledfx.sendspin.stream._TOO_OLD_RETRY_SECONDS", 1)
     with monkeypatch.context() as before_the_update:
         speak_as_an_old_one(before_the_update)
         await host.start()
@@ -338,3 +347,32 @@ async def test_the_servers_volume_and_mute_reach_the_stream(
 
     await happens(lambda: "sendspin_volume_changed" in listener.silent_as)
     await happens(lambda: "sendspin_muted" in listener.silent_as)
+
+
+async def test_the_server_sends_plain_sound(
+    listener: Listener,
+    host: Host,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Also one that could send FLAC, which LedFx would have to decode."""
+    from aiosendspin.server.audio import AudioFormat
+
+    # The server loads PyAV before it sends anything, but plain sound goes past it.
+    monkeypatch.setitem(sys.modules, "av", MagicMock())
+    monkeypatch.setattr(
+        "aiosendspin.server.roles.player.capabilities.flac_encoder_available",
+        lambda: True,
+    )
+    caplog.set_level(logging.INFO, logger=STREAM_LOGGER)
+    server = await host.start()
+    listener.listen_to(host)
+    await host.accept_the_player()
+
+    playback = server.clients[0].group.start_stream()
+    half_a_second = np.full(24000, 16384, dtype="<i2").tobytes()
+    playback.prepare_audio(half_a_second, AudioFormat(48000, 16, 1))
+    await playback.commit_audio()
+    await happens(lambda: 0.5 in listener.heard)
+
+    assert "stream started: pcm 48000Hz 16bit 1ch" in caplog.text

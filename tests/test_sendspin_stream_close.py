@@ -11,6 +11,7 @@ import asyncio
 import logging
 import re
 import threading
+import time
 from types import SimpleNamespace
 from typing import TYPE_CHECKING
 from unittest.mock import MagicMock
@@ -141,6 +142,36 @@ class FailsAtATimeout:
             raise ValueError("no watchdog")
 
     def report_source_unknown(self, reason: str) -> None: ...
+
+
+def test_a_stream_the_server_starts_too_late_does_not_end_ledfxs_wait(
+    server: FakeServer, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The watchdog has nothing to end between two attempts."""
+
+    def refuse() -> None:
+        raise ConnectionError("gone")
+
+    hurry_the_watchdog(monkeypatch)
+    with open_stream(server):
+        server.answer = refuse
+        server.tell("disconnect")
+        server.start_stream()  # in the wait of 1 second
+        wait_until(lambda: server.attempts == 3)
+
+
+def test_the_watchdog_leaves_a_paused_stream_alone(
+    server: FakeServer,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Music Assistant ends the stream for a pause."""
+    hurry_the_watchdog(monkeypatch)
+    with open_stream(server):
+        server.start_stream()
+        server.tell("stream_end", ["player"])
+        time.sleep(0.3)  # 6 times as long as the watchdog waits
+    assert "No audio received" not in caplog.text
 
 
 def test_a_failed_watchdog_is_logged_while_the_stream_plays(

@@ -45,7 +45,6 @@ from ledfx.sendspin.connection import (
     new_client,
 )
 from ledfx.sendspin.identity import load_identity_and_pairings
-from ledfx.sendspin.pcm import to_float32_mono
 from ledfx.sendspin.playback import (
     SUB_CHUNK_SAMPLES,
     PlaybackBuffer,
@@ -55,6 +54,9 @@ from ledfx.sendspin.playback import (
 from ledfx.utilities.security_utils import url_for_log
 
 _LOGGER = logging.getLogger(__name__)
+
+# What LedFx asks for first (new_client): the codec, bits and channels.
+_PLAIN_SOUND = (AudioCodec.PCM, 16, 1)
 
 _SERVER_TOO_OLD = Message(
     "sendspin_server_too_old",
@@ -141,7 +143,7 @@ class SendspinAudioStream:
         self._buffer = PlaybackBuffer()
         self._state = PlaybackState(silence_observer)
         self._version = ServerVersionCheck()
-        self._damage_told = False  # once a stream, that it sent damaged audio
+        self._unusable_told = False
 
         # When the scheduler last handed LedFx audio (time.monotonic()), or
         # None before the first: the silence feed fills the gaps. Stream
@@ -184,21 +186,24 @@ class SendspinAudioStream:
         self._state.audio_arrived()
         try:
             play_time_us = self._client.compute_play_time(timestamp)
-            sample_rate = audio_format.pcm_format.sample_rate
+            pcm = audio_format.pcm_format
 
             if audio_format.codec == AudioCodec.FLAC:
                 mono = flac.decode(audio_format.codec_header or b"", chunk_data)
-            elif audio_format.codec == AudioCodec.PCM:
-                mono = to_float32_mono(chunk_data, audio_format.pcm_format)
+            elif (audio_format.codec, pcm.bit_depth, pcm.channels) == _PLAIN_SOUND:
+                samples = np.frombuffer(chunk_data, dtype="<i2")
+                mono = samples.astype(np.float32) / np.float32(32768)
             else:
-                raise ValueError(f"Unsupported codec: {audio_format.codec}")
-            self._buffer.add(mono, play_time_us, sample_rate, self._client.now_us())
+                self._tell_unusable(
+                    f"LedFx didn't ask for {audio_format.codec.value} "
+                    f"with {pcm.bit_depth} bits and {pcm.channels} channel(s)"
+                )
+                return
+            self._buffer.add(mono, play_time_us, pcm.sample_rate, self._client.now_us())
         except flac.FlacError as err:
             # What comes next doesn't follow the audio before.
             self._buffer.drop_leftover()
-            if not self._damage_told:
-                self._damage_told = True
-                _LOGGER.warning("Sendspin sent damaged audio: %s", err)
+            self._tell_unusable(str(err))
         except Exception as e:
             _LOGGER.warning(
                 "Error processing audio chunk (codec=%s): %s",
@@ -206,6 +211,12 @@ class SendspinAudioStream:
                 e,
                 exc_info=True,
             )
+
+    def _tell_unusable(self, why: str) -> None:
+        """Once a stream, as each chunk can be so."""
+        if not self._unusable_told:
+            self._unusable_told = True
+            _LOGGER.warning("Sendspin sent audio that LedFx can't use: %s", why)
 
     def _stream_start_handler(self, stream_start_msg: StreamStartMessage) -> None:
         """
@@ -227,7 +238,7 @@ class SendspinAudioStream:
             # Artwork starts independently, even while the player is idle.
             return
 
-        self._damage_told = False
+        self._unusable_told = False
         self._buffer.clear()
         self._state.stream_started()
 
@@ -412,8 +423,9 @@ class SendspinAudioStream:
         self._active = False
 
         # Interrupts a connect() and a wait between two attempts too.
-        if self._loop is not None and self._reconnect_task is not None:
-            call_on_loop(self._loop, self._reconnect_task.cancel)
+        task = self._reconnect_task  # the stream's thread clears it as it ends
+        if self._loop is not None and task is not None:
+            call_on_loop(self._loop, task.cancel)
 
     def close(self) -> None:
         """Clean shutdown of the stream.
@@ -515,7 +527,8 @@ class SendspinAudioStream:
         """Connect again when the server says that it plays, but no audio comes."""
         while self._active:
             since_last = self._state.seconds_without_audio()
-            if since_last > _WATCHDOG_TIMEOUT_S:
+            # Between two attempts there is no client, and nothing to end.
+            if since_last > _WATCHDOG_TIMEOUT_S and self._client is not None:
                 _LOGGER.warning(
                     "Sendspin watchdog: No audio received for %.1fs (id=%s). "
                     "Triggering reconnect.",

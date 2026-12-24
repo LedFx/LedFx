@@ -16,10 +16,8 @@ DEFAULT_CLIENT_NAME = "LedFx"
 PRODUCT_NAME = "LedFx"
 MANUFACTURER = "LedFx Developers"
 
-# Buffer capacity advertised to the Sendspin server during ClientHello.
-# The server sends audio up to this many bytes ahead of the current play
-# position.  ~2 seconds at 48 kHz / 16-bit / stereo (192 000 B/s) gives
-# enough headroom for network jitter while keeping latency reasonable.
+# How many bytes of audio the server may send ahead of what plays: 4 seconds of
+# plain sound at 48 kHz, 16 bits and one channel (96 000 B/s), or more of FLAC.
 BUFFER_CAPACITY = 384000
 
 

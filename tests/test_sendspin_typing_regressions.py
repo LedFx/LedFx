@@ -36,32 +36,6 @@ def aiosendspin() -> None:
     pytest.importorskip("aiosendspin", exc_type=ImportError)
 
 
-def test_signed_24_bit_pcm_extremes(
-    aiosendspin: None, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    from aiosendspin.client.models import AudioFormat, PCMFormat
-    from aiosendspin.models import AudioCodec
-
-    from tests.test_utilities.fake_sendspin import (
-        PIECE,
-        FakeServer,
-        Heard,
-        open_stream,
-        wait_until,
-    )
-
-    samples = [-8388608, -1, 0, 1, 8388607] * (PIECE // 5)
-    raw = b"".join((sample & 0xFFFFFF).to_bytes(3, "little") for sample in samples)
-    server = FakeServer(monkeypatch)
-    heard = Heard(server)
-    with open_stream(server, heard):
-        pcm = AudioFormat(AudioCodec.PCM, PCMFormat(48000, 1, 24))
-        server.tell("audio_chunk", server.clock_us, raw, pcm, 0)
-        wait_until(lambda: bool(heard.pieces))
-    [(_, piece)] = heard.pieces
-    assert (piece * 8388608).tolist() == samples
-
-
 def test_concurrent_streams_share_one_complete_identity(tmp_path: Path) -> None:
     pytest.importorskip("aiosendspin")
     from aiosendspin.noise import Identity
