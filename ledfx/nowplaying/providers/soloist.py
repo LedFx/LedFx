@@ -164,7 +164,7 @@ def _track_in(state: PlaybackState) -> TrackMetadata | None:
         title=item.name,
         artist=decorations.creators[0].entity.name if decorations.creators else None,
         album=None if album is None else album.entity.name,
-        track_id=item.uri.removeprefix(_TRACK_URI) if is_song else None,
+        track_id=item.uri if is_song else None,
         position=None if state.position is None else state.position.seconds_now(),
         duration=duration_ms / 1000 if duration_ms else None,
         playing=state.status in _PLAYING,

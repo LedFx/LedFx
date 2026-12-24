@@ -101,8 +101,7 @@ async def test_a_song_on_soloist_is_what_plays_now(core: MagicMock) -> None:
         "First Artist",
         "My Album",
     )
-    # As the triggers have it
-    assert track.track_id == "2JRo0gjbX4GrCqBYdRohoo"
+    assert track.track_id == "spotify:track:2JRo0gjbX4GrCqBYdRohoo"
     assert (track.duration, track.playing) == (210, True)
     assert track.position == pytest.approx(85, abs=2)
     assert track.artwork_url is None  # Spotify's covers may not be changed
