@@ -40,7 +40,7 @@ dependencies = [
     "packaging>=21.0",
     "xled>=0.7.0",
     "samplerate-ledfx>=0.5.1",
-    "audio-hotplug>=0.2.1", # 0.1.0 can't start on macOS
+    "audio-hotplug>=0.3.0", # add_loopback
     "aiosendspin>=14.0.0,<14.1.0; python_version >= '3.12'",
     "soundfile>=0.13.1",
     "winrt-Windows.Foundation>=3.2.1; sys_platform == \"win32\"",
