@@ -1,6 +1,7 @@
 """The ports that tests get from port_of_its_own."""
 
 import socket
+from unittest.mock import MagicMock
 
 import pytest
 
@@ -18,6 +19,14 @@ def test_a_port_that_something_has_is_not_free(
         other.bind((address, port))
         assert not ports._is_free(port)
     assert ports._is_free(port)
+
+
+def test_no_port_is_given_twice(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A test can ask for two before it opens the first."""
+    monkeypatch.setattr(ports, "_given", set[int]())
+    monkeypatch.setattr(ports, "_ports_of_this_worker", lambda: range(20_001, 20_004))
+    monkeypatch.setattr(ports, "_is_free", MagicMock(return_value=True))
+    assert {ports.port_of_its_own() for _ in range(3)} == {20_001, 20_002, 20_003}
 
 
 def test_no_two_workers_pick_the_same_port(monkeypatch: pytest.MonkeyPatch) -> None:
