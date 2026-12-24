@@ -19,6 +19,7 @@ const track = {
 	artist: 'Test Bed',
 	album: null,
 	track_id: null,
+	song_id: null,
 	position_ms: null,
 	duration_ms: null,
 	is_playing: null

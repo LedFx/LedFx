@@ -414,6 +414,7 @@ Now playing:
   pause, a resume, a seek or another length, the `now_playing` notice comes: read again.
   None comes as the track plays on, so there is no need to ask from time to time. A
   source that doesn't tell one of the three has `null` there.
+- `track.song_id` is Spotify's id of the song: send it when you create a song trigger.
 - `artwork.src` is LedFx's own copy of the picture: its path in the user's
   assets (`now_playing/now_playing.png`), which an effect's `image_source` takes.
   It can stay the same for the next cover; `artwork.hash` changes. The address

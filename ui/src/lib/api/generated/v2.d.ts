@@ -22190,6 +22190,11 @@ export interface components {
              * @description Where the track is at the time of this answer. While is_playing is true, count on from here: a change notice comes after a pause, a resume or a seek, but not as it plays on. null when the source doesn't tell it
              */
             position_ms: number | null;
+            /**
+             * Song
+             * @description Spotify's id of the song, as a song trigger of the Spotify integration has it; null when the source doesn't tell it
+             */
+            song_id: string | null;
             /** Title */
             title: string | null;
             /** Track */
