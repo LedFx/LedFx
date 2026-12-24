@@ -30,7 +30,7 @@ class CoverDownloads:
         """None when it failed, or when its next try isn't due yet."""
         # A cancelled caller can't stop the download, which is in a thread. So the next
         # one waits for that, for as long as its time limit at most.
-        if self._running is not None and not self._running.done():
+        while self._running is not None and not self._running.done():
             await asyncio.shield(self._running)
         if self.has_to_wait(url):
             return None

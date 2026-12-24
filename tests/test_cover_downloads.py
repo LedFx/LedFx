@@ -2,6 +2,7 @@
 
 import asyncio
 import threading
+import time
 from collections.abc import Iterator
 from unittest.mock import MagicMock, patch
 
@@ -63,6 +64,24 @@ async def test_the_next_download_starts_when_the_one_before_has_ended() -> None:
     download.end()
     assert await second == COVER
     assert download.asked_for == [RED, BLUE]
+
+
+async def test_those_that_wait_do_not_start_together() -> None:
+    covers = CoverDownloads()
+    running = threading.Lock()
+
+    def download(_: str) -> tuple[bytes, str]:
+        assert running.acquire(blocking=False), "another one runs"
+        time.sleep(0.02)
+        running.release()
+        return COVER
+
+    assert (
+        await asyncio.gather(
+            *(covers.get(url, download) for url in (RED, BLUE, RED, BLUE))
+        )
+        == [COVER] * 4
+    )
 
 
 async def test_an_address_that_failed_is_left_alone_longer_each_time(
