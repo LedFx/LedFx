@@ -26,7 +26,7 @@ test('LedFx hears what this computer plays', async ({ page, ledfx, wall }) => {
 	try {
 		await expect(status).toContainText('hears sound');
 		await expect
-			.poll(async () => (await wall.pixels('ddp')).some((colour) => colour !== '#000000'))
+			.poll(async () => (await wall.pixels('ddp')).some((color) => color !== '#000000'))
 			.toBe(true);
 		// Loud for 8 seconds, with 120 beats a minute.
 		const beat = pulseOf(await wall.record('ddp', 4), 300, 800);
@@ -45,7 +45,7 @@ test('LedFx finds a Sendspin server, by the name it gives itself, and hears it',
 	await page.goto('/#/add-sound-server');
 	await page.getByRole('button', { name: 'Search' }).click();
 	await page.getByRole('button', { name: 'Add Test bed' }).click({ timeout: 15_000 });
-	const status = await listenTo(page, 'test-bed');
+	const status = await listenTo(page, 'Test bed');
 	await expect(status).toContainText('hears sound', { timeout: 15_000 });
 });
 
@@ -55,7 +55,7 @@ test('LedFx hears what a Snapserver plays', async ({ page, ledfx }) => {
 	await page.getByRole('textbox', { name: 'Name', exact: true }).fill('Living room');
 	await page.getByRole('textbox', { name: 'Address' }).fill('snapcast');
 	await page.getByRole('button', { name: 'Add', exact: true }).click();
-	const status = await listenTo(page, 'living-room');
+	const status = await listenTo(page, 'Living room');
 	await expect(status).toContainText('hears sound', { timeout: 15_000 });
 });
 

@@ -15,19 +15,19 @@ const withSum = (...bytes: number[]) =>
 export function zengge(lights: Lights): (bytes: Buffer) => Buffer[] {
 	let waiting = Buffer.alloc(0);
 	let power = ON;
-	let colour: number[] = [0, 0, 0];
+	let color: number[] = [0, 0, 0];
 
 	const answer = (command: Buffer): Buffer | undefined => {
 		switch (command[0]) {
 			case 0x81:
-				return withSum(0x81, MODEL, power, 0x61, 0, 0x10, ...colour, 0, 3, 0, 0);
+				return withSum(0x81, MODEL, power, 0x61, 0, 0x10, ...color, 0, 3, 0, 0);
 			case 0x71:
 				power = command[1]!;
 				if (power !== ON) lights.show(NAME, 0, Uint8Array.of(0, 0, 0));
 				return withSum(0x0f, 0x71, power);
 		}
-		colour = [...command.subarray(1, 4)];
-		lights.show(NAME, 0, Uint8Array.from(colour));
+		color = [...command.subarray(1, 4)];
+		lights.show(NAME, 0, Uint8Array.from(color));
 		lights.done(NAME);
 		return undefined;
 	};

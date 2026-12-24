@@ -31,7 +31,7 @@ const BRIDGE_ID = '02C0FFFFFEEE0001';
 const MODEL = 'BSB002';
 /** How long a press of its button counts. */
 const PRESSED_MS = 30_000;
-/** "HueStream", version (2), a number, two zeros, how colours are given, a zero, and the zone's id (36). */
+/** "HueStream", version (2), a number, two zeros, how colors are given, a zero, and the zone's id (36). */
 const HEADER = 52;
 const VERSION = 2;
 const RGB = 0;

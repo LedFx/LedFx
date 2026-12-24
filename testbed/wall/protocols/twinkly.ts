@@ -24,15 +24,15 @@ export function twinkly(lights: Lights) {
 	let mode = 'movie';
 	const startedAt = performance.now();
 
-	/** The third version: a token of eight bytes, two zeros, which part it is, and its colours. */
+	/** The third version: a token of eight bytes, two zeros, which part it is, and its colors. */
 	const take = (packet: Buffer) => {
-		const colours = packet.subarray(12);
-		if (packet[0] !== 3 || colours.length === 0 || colours.length % 3) {
+		const colors = packet.subarray(12);
+		if (packet[0] !== 3 || colors.length === 0 || colors.length % 3) {
 			return lights.malformed(NAME);
 		}
 		if (mode !== 'rt' || packet.toString('base64', 1, 9) !== token) return;
-		lights.show(NAME, (packet[11]! * PART) / 3, colours);
-		if (colours.length < PART) lights.done(NAME);
+		lights.show(NAME, (packet[11]! * PART) / 3, colors);
+		if (colors.length < PART) lights.done(NAME);
 	};
 
 	// y counts up from the bottom. Here the first LED is the top left one.

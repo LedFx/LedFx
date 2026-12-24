@@ -1,6 +1,6 @@
 // Lights that lose their power, their web server or some of their LEDs while they show something.
 import { longestGap, rateOf } from './frames.ts';
-import { COLOUR, expect, type LedFx, test, unplug, type Wall } from './fixtures.ts';
+import { COLOR, expect, type LedFx, test, unplug, type Wall } from './fixtures.ts';
 
 /** What each may take, from the plug being in again to its first picture, with its own start. */
 const BACK_WITHIN_MS = 10_000;
@@ -83,7 +83,7 @@ test('a WLED whose web server hangs up still gets its pictures', async ({ ledfx,
 
 test('a WLED that is given more LEDs fills them all', async ({ ledfx, wall }) => {
 	const id = await ledfx.addDevice('wled', { name: 'On the wall', ip_address: 'wall' });
-	await ledfx.setEffect(id, 'single_color', { ...COLOUR, color: '#00ff00' });
+	await ledfx.setEffect(id, 'single_color', { ...COLOR, color: '#00ff00' });
 	await wall.becomes('ddp', 100, '#00ff00');
 	wall.tellWled('/json/cfg', {
 		hw: {

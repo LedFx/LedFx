@@ -2,7 +2,7 @@
 import { HomeAssistant } from '../setup/home-assistant.ts';
 import { PORTS } from '../testbed.ts';
 import { connectToBroker, publish } from './broker.ts';
-import { COLOUR, expect, type LedFx, test } from './fixtures.ts';
+import { COLOR, expect, type LedFx, test } from './fixtures.ts';
 
 const NAMES = [
 	'Küche 💡',
@@ -24,7 +24,7 @@ async function addDesk(ledfx: LedFx, name: string): Promise<string> {
 
 function addScene(ledfx: LedFx, name: string, light: string, color: string) {
 	if (!isTooLong(name)) return ledfx.addScene(name, light, color);
-	const effect = { type: 'single_color', config: { ...COLOUR, color } };
+	const effect = { type: 'single_color', config: { ...COLOR, color } };
 	const virtuals = { [light]: { action: 'activate', ...effect } };
 	return ledfx.call('POST', '/api/scenes', { name, virtuals });
 }
@@ -60,11 +60,11 @@ test('lights of any name are in LedFx, in the UI and in Home Assistant', async (
 
 test('a message starts a scene of any name', async ({ page, ledfx, wall }) => {
 	const shelf = await ledfx.addShelf();
-	const colours = ['#ff0000', '#00ff00', '#0000ff', '#ff0000', '#00ff00', '#0000ff'];
-	for (const [i, name] of NAMES.entries()) await addScene(ledfx, name, shelf, colours[i]!);
+	const colors = ['#ff0000', '#00ff00', '#0000ff', '#ff0000', '#00ff00', '#0000ff'];
+	for (const [i, name] of NAMES.entries()) await addScene(ledfx, name, shelf, colors[i]!);
 	await connectToBroker(page, 'mqtt', { Topic: 'ledfx' });
 	for (const [i, name] of NAMES.entries()) {
 		publish(name);
-		await wall.becomes('ddp', 50, colours[i]!);
+		await wall.becomes('ddp', 50, colors[i]!);
 	}
 });

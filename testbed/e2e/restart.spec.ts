@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test';
 import { HomeAssistant } from '../setup/home-assistant.ts';
 import { PORTS } from '../testbed.ts';
 import { connectToBroker, publish } from './broker.ts';
-import { COLOUR, expect, test, unplug } from './fixtures.ts';
+import { COLOR, expect, test, unplug } from './fixtures.ts';
 
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 const status = (page: Page) => page.getByText('Connected', { exact: true });
@@ -99,7 +99,7 @@ test('a Sendspin server is heard again after it was gone', async ({ page, ledfx 
 test('LedFx does after a restart what it did before', async ({ page, ledfx, wall }) => {
 	const shelf = await ledfx.addShelf();
 	const off = await ledfx.addDevice('dummy', { name: 'Off', pixel_count: 10 });
-	await ledfx.setEffect(off, 'single_color', { ...COLOUR, color: '#0000ff' });
+	await ledfx.setEffect(off, 'single_color', { ...COLOR, color: '#0000ff' });
 	await ledfx.setOn(off, false);
 	const evening = await ledfx.addScene('Evening', shelf, '#00ff00');
 	await connectToBroker(page, 'mqtt', { Topic: 'ledfx' });

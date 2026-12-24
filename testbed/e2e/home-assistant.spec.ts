@@ -2,7 +2,7 @@ import { ACCOUNT } from '../setup/accounts.ts';
 import { HomeAssistant } from '../setup/home-assistant.ts';
 import { PORTS } from '../testbed.ts';
 import { connectToBroker } from './broker.ts';
-import { COLOUR, expect, logged, test } from './fixtures.ts';
+import { COLOR, expect, logged, test } from './fixtures.ts';
 
 const home = new HomeAssistant(`http://localhost:${PORTS['Home Assistant']}`);
 test.beforeAll(() => home.logIn());
@@ -26,7 +26,7 @@ test('Home Assistant gets each light, and turns one red', async ({ page, ledfx, 
 	await wall.becomes('ddp', 50, '#ff0000');
 
 	// And back: what is changed in LedFx shows there.
-	await ledfx.setEffect(shelf, 'single_color', { ...COLOUR, color: '#0000ff' });
+	await ledfx.setEffect(shelf, 'single_color', { ...COLOR, color: '#0000ff' });
 	await expect.poll(async () => (await light('Shelf'))?.attributes.rgb_color).toEqual([0, 0, 255]);
 	await home.act('light', 'turn_off', { entity_id });
 	await expect.poll(async () => (await ledfx.light(shelf)).active).toBe(false);

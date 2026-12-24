@@ -1,16 +1,16 @@
 import { COUNT, DEVICES } from './devices.ts';
-import { COLOUR, expect, inside, isRunning, test, keyboard } from './fixtures.ts';
+import { COLOR, expect, inside, isRunning, test, keyboard } from './fixtures.ts';
 
 for (const { light, type, config, how, count = COUNT, saysCount } of DEVICES) {
-	test(`${type}${how ? `, ${how}` : ''}: each pixel gets its colour, until the light is off`, async ({
+	test(`${type}${how ? `, ${how}` : ''}: each pixel gets its color, until the light is off`, async ({
 		ledfx,
 		wall
 	}) => {
 		const pixel_count = saysCount ? undefined : count;
 		const id = await ledfx.addDevice(type, { name: 'On the wall', pixel_count, ...config });
-		await ledfx.setEffect(id, 'single_color', { ...COLOUR, color: '#ff0000' });
+		await ledfx.setEffect(id, 'single_color', { ...COLOR, color: '#ff0000' });
 		await wall.becomes(light, count, '#ff0000');
-		await ledfx.setEffect(id, 'single_color', { ...COLOUR, color: '#0000ff' });
+		await ledfx.setEffect(id, 'single_color', { ...COLOR, color: '#0000ff' });
 		await wall.becomes(light, count, '#0000ff');
 		await ledfx.setOn(id, false);
 		await wall.goesSilent(light);
@@ -25,7 +25,7 @@ for (const { light, type, config, how, count = COUNT, saysCount } of DEVICES) {
 	});
 }
 
-// Off, a light keeps its last colour until the device goes back to its own.
+// Off, a light keeps its last color until the device goes back to its own.
 test('a light goes dark when it is turned off, if LedFx is set to do so', async ({
 	ledfx,
 	wall
@@ -37,7 +37,7 @@ test('a light goes dark when it is turned off, if LedFx is set to do so', async 
 			ip_address: 'wall',
 			pixel_count: COUNT
 		});
-		await ledfx.setEffect(id, 'single_color', { ...COLOUR, color: '#ff0000' });
+		await ledfx.setEffect(id, 'single_color', { ...COLOR, color: '#ff0000' });
 		await wall.becomes('ddp', COUNT, '#ff0000');
 		await ledfx.setOn(id, false);
 		await wall.becomes('ddp', COUNT, '#000000');
@@ -46,20 +46,20 @@ test('a light goes dark when it is turned off, if LedFx is set to do so', async 
 	}
 });
 
-test('Adalight: a colour goes out at the serial port', async ({ ledfx, wall }) => {
+test('Adalight: a color goes out at the serial port', async ({ ledfx, wall }) => {
 	const [{ id: com_port }] = await ledfx.call('GET', '/api/v2/serial-ports');
 	const id = await ledfx.addDevice('adalight', {
 		name: 'At the port',
 		com_port,
 		pixel_count: COUNT
 	});
-	await ledfx.setEffect(id, 'single_color', { ...COLOUR, color: '#ff0000' });
+	await ledfx.setEffect(id, 'single_color', { ...COLOR, color: '#ff0000' });
 	await wall.becomes('adalight', COUNT, '#ff0000');
-	await ledfx.setEffect(id, 'single_color', { ...COLOUR, color: '#0000ff' });
+	await ledfx.setEffect(id, 'single_color', { ...COLOR, color: '#0000ff' });
 	await wall.becomes('adalight', COUNT, '#0000ff');
 });
 
-test('LIFX: a strip shows the colour', async ({ ledfx }) => {
+test('LIFX: a strip shows the color', async ({ ledfx }) => {
 	const zones = () => {
 		const script =
 			"import urllib.request as r; print(r.urlopen('http://lifx:8080/api/devices').read().decode())";
@@ -70,13 +70,13 @@ test('LIFX: a strip shows the colour', async ({ ledfx }) => {
 		);
 	};
 	const id = await ledfx.addDevice('lifx', { name: 'Strip', ip_address: 'lifx' });
-	await ledfx.setEffect(id, 'single_color', { ...COLOUR, color: '#ff0000' });
+	await ledfx.setEffect(id, 'single_color', { ...COLOR, color: '#ff0000' });
 	await expect.poll(zones).toEqual(new Set(['0 65535']));
-	await ledfx.setEffect(id, 'single_color', { ...COLOUR, color: '#0000ff' });
+	await ledfx.setEffect(id, 'single_color', { ...COLOR, color: '#0000ff' });
 	await expect.poll(zones).toEqual(new Set([`${Math.floor((65535 * 2) / 3)} 65535`]));
 });
 
-test('OpenRGB: a keyboard shows the colour', async ({ ledfx }) => {
+test('OpenRGB: a keyboard shows the color', async ({ ledfx }) => {
 	const pixel_count = keyboard().length;
 	expect(pixel_count).toBeGreaterThan(1);
 	const id = await ledfx.addDevice('openrgb', {
@@ -85,12 +85,12 @@ test('OpenRGB: a keyboard shows the colour', async ({ ledfx }) => {
 		pixel_count
 	});
 	for (const color of ['#ff0000', '#0000ff']) {
-		await ledfx.setEffect(id, 'single_color', { ...COLOUR, color });
+		await ledfx.setEffect(id, 'single_color', { ...COLOR, color });
 		await expect.poll(() => [...new Set(keyboard())]).toEqual([color]);
 	}
 });
 
-test('WLED’s own firmware says what it is, and passes the colour on to the wall', async ({
+test('WLED’s own firmware says what it is, and passes the color on to the wall', async ({
 	ledfx,
 	wall
 }) => {
@@ -111,8 +111,8 @@ test('WLED’s own firmware says what it is, and passes the colour on to the wal
 		refresh_rate: 20 // at 60, the emulated chip locks up as soon as someone asks it something
 	});
 	await expect.poll(async () => (await ledfx.light(id)).pixel_count).toBe(100);
-	await ledfx.setEffect(id, 'single_color', { ...COLOUR, color: '#ff0000' });
+	await ledfx.setEffect(id, 'single_color', { ...COLOR, color: '#ff0000' });
 	await wall.becomes('ddp', 100, '#ff0000');
-	await ledfx.setEffect(id, 'single_color', { ...COLOUR, color: '#0000ff' });
+	await ledfx.setEffect(id, 'single_color', { ...COLOR, color: '#0000ff' });
 	await wall.becomes('ddp', 100, '#0000ff');
 });

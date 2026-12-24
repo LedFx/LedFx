@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { COLOUR, expect, type LedFx, test, keyboard } from './fixtures.ts';
+import { COLOR, expect, type LedFx, test, keyboard } from './fixtures.ts';
 
 /** The light of the only device behind the only hub. */
 async function onlyLight(ledfx: LedFx): Promise<string> {
@@ -8,7 +8,7 @@ async function onlyLight(ledfx: LedFx): Promise<string> {
 }
 const dialog = (page: Page) => page.getByRole('dialog');
 
-test('a Hue bridge is found, paired by its button, and shows colours; it is paired again when it forgot LedFx', async ({
+test('a Hue bridge is found, paired by its button, and shows colors; it is paired again when it forgot LedFx', async ({
 	page,
 	ledfx,
 	wall
@@ -26,7 +26,7 @@ test('a Hue bridge is found, paired by its button, and shows colours; it is pair
 		await page.getByRole('button', { name: 'Add Testbed' }).click();
 		await expect(page.getByRole('link', { name: 'Added. Open Testbed' })).toBeVisible();
 		const light = await onlyLight(ledfx);
-		await ledfx.setEffect(light, 'single_color', { ...COLOUR, color: '#00ff00' });
+		await ledfx.setEffect(light, 'single_color', { ...COLOR, color: '#00ff00' });
 		await wall.becomes('hue', 3, '#00ff00');
 
 		await wall.bridge('locked'); // the press from before counts no more
@@ -37,7 +37,7 @@ test('a Hue bridge is found, paired by its button, and shows colours; it is pair
 		await wall.bridge('press');
 		await expect(dialog(page)).toBeHidden();
 		await expect(page.getByRole('list', { name: 'Found' })).toContainText('Testbed');
-		await ledfx.setEffect(light, 'single_color', { ...COLOUR, color: '#0000ff' });
+		await ledfx.setEffect(light, 'single_color', { ...COLOR, color: '#0000ff' });
 		await wall.becomes('hue', 3, '#0000ff');
 
 		await ledfx.addScene('Evening', light, '#0000ff');
@@ -76,7 +76,7 @@ test('a cancelled pairing lets nobody in, though the button is pressed later', a
 	}
 });
 
-test('an OpenRGB server is added by its name, and its keyboard shows the colour', async ({
+test('an OpenRGB server is added by its name, and its keyboard shows the color', async ({
 	page,
 	ledfx
 }) => {
@@ -90,7 +90,7 @@ test('an OpenRGB server is added by its name, and its keyboard shows the colour'
 	await expect(page.getByRole('link', { name: 'Added. Open Keyboard' })).toBeVisible();
 	const light = await onlyLight(ledfx);
 	for (const color of ['#ff0000', '#0000ff']) {
-		await ledfx.setEffect(light, 'single_color', { ...COLOUR, color });
+		await ledfx.setEffect(light, 'single_color', { ...COLOR, color });
 		await expect.poll(() => [...new Set(keyboard())]).toEqual([color]);
 	}
 });

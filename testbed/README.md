@@ -40,9 +40,9 @@ Home Assistant, Music Assistant and the broker have the same account: `testbed` 
 
 | What LedFx talks to                                                                                                 | What runs here                                                                                     | What a test sees                                                              |
 | ------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| DDP, sACN (to one address and to everyone), Art-Net, WLED's UDP (four formats), OSC (four ways), Open Pixel Control | the wall                                                                                           | each pixel's colour                                                           |
-| Nanoleaf (UDP and TCP), Govee, Twinkly, Zengge, Philips Hue                                                         | the wall, which also answers as such a device: pairing, layout, status, and Hue's encrypted stream | each pixel's colour                                                           |
-| Adalight                                                                                                            | a serial port in LedFx's container that leads to the wall                                          | each pixel's colour                                                           |
+| DDP, sACN (to one address and to everyone), Art-Net, WLED's UDP (four formats), OSC (four ways), Open Pixel Control | the wall                                                                                           | each pixel's color                                                            |
+| Nanoleaf (UDP and TCP), Govee, Twinkly, Zengge, Philips Hue                                                         | the wall, which also answers as such a device: pairing, layout, status, and Hue's encrypted stream | each pixel's color                                                            |
+| Adalight                                                                                                            | a serial port in LedFx's container that leads to the wall                                          | each pixel's color                                                            |
 | WLED, found by the search                                                                                           | the wall, which answers and announces itself as one                                                | the light in the UI, and its pixels                                           |
 | WLED, its own firmware                                                                                              | an ESP32 in Espressif's QEMU, with `up wled`                                                       | what the firmware made of LedFx's packets: it sends its pixels on to the wall |
 | LIFX, also by its search                                                                                            | [lifx-emulator](https://github.com/Djelibeybi/lifx-emulator), a strip                              | the strip's zones                                                             |
@@ -135,7 +135,7 @@ LedFx asks a WLED every 2 seconds here how it is. Otherwise it does so every 30.
 ## Adding a light
 
 1. Write `wall/protocols/<name>.ts`: a function that takes a packet and calls `lights.show` and `lights.done`. Go by the maker's description, or by code that others wrote for the real thing, and link it at the top. **Never go by LedFx's code:** two sides with the same mistake agree, and the test passes.
-2. Refuse what a real one refuses: a wrong length, a missing token, colours before it was told to listen.
+2. Refuse what a real one refuses: a wrong length, a missing token, colors before it was told to listen.
 3. Test it with bytes from that description in `wall/tests/protocols.test.ts`.
 4. Listen for it in `wall/main.ts`.
 5. Add it to the list in `e2e/pixels.spec.ts`.

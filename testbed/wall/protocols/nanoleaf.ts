@@ -26,9 +26,9 @@ export function nanoleaf(lights: Lights, ownToken = makeToken()) {
 	const selected = () => (external ? '*ExtControl*' : '*Solid*');
 
 	/** One number that it doesn't know, and it shows none of them. */
-	const show = (colours: Map<number, Uint8Array>) => {
-		if (colours.size === 0 || ![...colours.keys()].every(isPanel)) return lights.malformed(NAME);
-		for (const [id, colour] of colours) lights.show(NAME, id - FIRST_ID, colour);
+	const show = (colors: Map<number, Uint8Array>) => {
+		if (colors.size === 0 || ![...colors.keys()].every(isPanel)) return lights.malformed(NAME);
+		for (const [id, color] of colors) lights.show(NAME, id - FIRST_ID, color);
 		lights.done(NAME);
 	};
 
@@ -37,24 +37,24 @@ export function nanoleaf(lights: Lights, ownToken = makeToken()) {
 		if (!external) return;
 		const count = packet.length < 2 ? 0 : packet.readUInt16BE(0);
 		if (packet.length !== 2 + count * 8) return lights.malformed(NAME);
-		const colours = new Map<number, Uint8Array>();
+		const colors = new Map<number, Uint8Array>();
 		for (let at = 2; at < packet.length; at += 8) {
-			colours.set(packet.readUInt16BE(at), packet.subarray(at + 2, at + 5));
+			colors.set(packet.readUInt16BE(at), packet.subarray(at + 2, at + 5));
 		}
-		show(colours);
+		show(colors);
 	};
 
 	/** The same as text, where each panel can have several pictures. This shows the last of them. */
 	const showText = (text: string) => {
 		const [count = 0, ...numbers] = text.trim().split(/\s+/).map(Number);
-		const colours = new Map<number, Uint8Array>();
+		const colors = new Map<number, Uint8Array>();
 		while (numbers.length >= 2) {
 			const [id = 0, pictures = 0] = numbers.splice(0, 2);
 			const all = numbers.splice(0, pictures * 5);
 			if (all.length === 0 || all.length !== pictures * 5 || !all.every(Number.isFinite)) break;
-			colours.set(id, Uint8Array.from(all.slice(-5, -2)));
+			colors.set(id, Uint8Array.from(all.slice(-5, -2)));
 		}
-		if (colours.size === count && numbers.length === 0) show(colours);
+		if (colors.size === count && numbers.length === 0) show(colors);
 		else lights.malformed(NAME);
 	};
 

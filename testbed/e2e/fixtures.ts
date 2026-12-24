@@ -10,7 +10,7 @@ export const LEDFX = `http://localhost:${PORTS.LedFx}`;
 export const WALL = `http://localhost:${PORTS['Pixel wall']}`;
 
 /** For a Single Color that shows as it was asked for. */
-export const COLOUR = {
+export const COLOR = {
 	brightness: 1,
 	background_brightness: 0,
 	mirror: false,
@@ -25,7 +25,7 @@ export const inside = (service: string, command: string[]): string =>
 		stdio: 'pipe'
 	});
 
-/** What OpenRGB shows on its keyboard, a colour for each key. */
+/** What OpenRGB shows on its keyboard, a color for each key. */
 export function keyboard(): string[] {
 	const script = `import json; from openrgb import OpenRGBClient
 print(json.dumps(['#%02x%02x%02x' % (c.red, c.green, c.blue) for c in OpenRGBClient('openrgb').devices[0].colors]))`;
@@ -128,13 +128,13 @@ export class LedFx {
 		] as const) {
 			const segments = [{ device_id, start, end }];
 			const { id } = await this.call('POST', '/api/v2/virtuals', { config: { name }, segments });
-			await this.setEffect(id, 'single_color', { ...COLOUR, color });
+			await this.setEffect(id, 'single_color', { ...COLOR, color });
 		}
 	}
 
-	/** A scene that gives one light one colour. */
+	/** A scene that gives one light one color. */
 	async addScene(name: string, light: string, color: string): Promise<{ id: string }> {
-		const effect = { type: 'single_color', config: { ...COLOUR, color } };
+		const effect = { type: 'single_color', config: { ...COLOR, color } };
 		const virtuals = [{ virtual_id: light, action: 'activate', effect }];
 		return this.call('POST', '/api/v2/scenes', { name, virtuals });
 	}
@@ -189,22 +189,22 @@ export class Wall {
 		this.#request = request;
 	}
 
-	/** The colours of a light, as #rrggbb. */
+	/** The colors of a light, as #rrggbb. */
 	async pixels(name: string): Promise<string[]> {
 		const answer = await this.#request.get(`${WALL}/lights/${name}`);
 		return answer.ok() ? (await answer.json()).rgb : [];
 	}
 
-	/** Waits until a light has one colour. */
-	becomes(name: string, count: number, colour: string) {
-		return this.shows(name, [[count, colour]]);
+	/** Waits until a light has one color. */
+	becomes(name: string, count: number, color: string) {
+		return this.shows(name, [[count, color]]);
 	}
 
 	/**
-	 * Waits until a light has these colours, each for so many pixels.
+	 * Waits until a light has these colors, each for so many pixels.
 	 * DMX comes in whole universes: more may follow, all black.
 	 */
-	async shows(name: string, parts: [count: number, colour: string][]) {
+	async shows(name: string, parts: [count: number, color: string][]) {
 		const count = parts.reduce((sum, [each]) => sum + each, 0);
 		await expect
 			.poll(
@@ -215,7 +215,7 @@ export class Wall {
 				},
 				{ message: `${name} on the wall` }
 			)
-			.toBe(parts.map(([each, colour]) => `${each} × ${colour}`).join(', '));
+			.toBe(parts.map(([each, color]) => `${each} × ${color}`).join(', '));
 	}
 
 	/** Every whole picture that comes for a light in so many seconds. */
@@ -271,14 +271,14 @@ export class Wall {
 }
 
 /** From the first pixel on, such as "60 × #ff0000, 140 × #0000ff". */
-function summary(colours: string[]): string {
-	const runs: { colour: string; count: number }[] = [];
-	for (const colour of colours) {
+function summary(colors: string[]): string {
+	const runs: { color: string; count: number }[] = [];
+	for (const color of colors) {
 		const last = runs.at(-1);
-		if (last?.colour === colour) last.count++;
-		else runs.push({ colour, count: 1 });
+		if (last?.color === color) last.count++;
+		else runs.push({ color, count: 1 });
 	}
-	return runs.map(({ colour, count }) => `${count} × ${colour}`).join(', ');
+	return runs.map(({ color, count }) => `${count} × ${color}`).join(', ');
 }
 
 const hasPage = () => inside('ledfx', ['ls', '/ledfx/ledfx']).split('\n').includes('web');

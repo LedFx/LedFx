@@ -7,7 +7,7 @@ export function wledUdp(lights: Lights, packet: Buffer, name = 'wled-udp'): void
 	if (packet.length < 2) return lights.malformed(name);
 	const body = packet.subarray(2); // after the kind and the seconds until WLED goes back
 	switch (packet[0]) {
-		case 1: // WARLS: which pixel, and its colour
+		case 1: // WARLS: which pixel, and its color
 			if (body.length % 4) return lights.malformed(name);
 			for (let i = 0; i < body.length; i += 4) {
 				lights.show(name, body[i]!, body.subarray(i + 1, i + 4));
