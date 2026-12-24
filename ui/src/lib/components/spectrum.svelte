@@ -2,6 +2,7 @@
 <script lang="ts">
 	import { m } from '$lib/paraglide/messages.js';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
+	import SongPart from './song-part.svelte';
 	import SoundLevel from './sound-level.svelte';
 
 	const ledfx = useLedFx();
@@ -40,3 +41,4 @@
 		{said}
 	{/if}
 </p>
+{#if isListening}<SongPart />{/if}

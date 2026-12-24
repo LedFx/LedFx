@@ -21,6 +21,8 @@ test('choose an input, see that LedFx hears it, set what counts as silence', asy
 	await expect(page.getByRole('radio', { name: 'Kitchen radio' })).toBeChecked();
 	await request.put(`/api/v2/virtuals/${DESK}/effect`, { data: { type: 'energy' } });
 	await expect(status).toContainText('hears sound');
+	const part = page.getByRole('group', { name: 'Part of the song' });
+	await expect(part.locator('[aria-current]')).toHaveText(/Normal|Build|Drop|Breakdown/);
 
 	// How loud it is, and the mark at the setting, which moves with it.
 	const level = page.getByTestId('sound-level');
@@ -31,6 +33,9 @@ test('choose an input, see that LedFx hears it, set what counts as silence', asy
 	await minimum.press('Enter');
 	await expect(mark).toHaveAttribute('style', /left: 100%/);
 	await expect(status).toContainText('takes this for silence');
+	// The words stay, so that the slider doesn't move away under the mouse.
+	await expect(part.locator('[aria-current]')).toHaveCount(0);
+	await expect(part.getByRole('listitem')).toHaveCount(4);
 	await expect(loud).toHaveClass(/bg-input/);
 	await minimum.fill('0.2');
 	await minimum.press('Enter');

@@ -101,6 +101,16 @@ test('gives how loud the sound is, and that LedFx hears nothing', () => {
 	expect(server.latest.sent.at(-1)).toEqual({ id, type: 'close' });
 });
 
+test('gives the part of the song', () => {
+	const came = vi.fn();
+	const stop = live.onSongPart(came);
+	const id = opened();
+	for (const part of ['normal', 'drop', null]) server.latest.receive({ type: 'song_part', id, part });
+	expect(came.mock.calls).toEqual([['normal'], ['drop'], [null]]);
+	stop();
+	expect(server.latest.sent.at(-1)).toEqual({ id, type: 'close' });
+});
+
 test('asks to hear of jobs, and passes their notices to who follows them', async () => {
 	const changes = server.latest.sent.find(({ type }) => type === 'subscribe_changes')!;
 	expect(changes.resources).toContain('job');
