@@ -59,12 +59,12 @@ def test_the_ids_never_change() -> None:
     assert [recipe.id for recipe in RECIPES] == [
         "bass-wave",
         "kick-sparks",
-        "breathing-colours",
+        "breathing-colors",
         "loudness-meter",
         "starry-night",
-        "tones-in-colour",
+        "tones-in-color",
         "kick-ring",
-        "dancing-colours",
+        "dancing-colors",
     ]
 
 
@@ -86,7 +86,7 @@ def test_it_shows_something_with_music(recipe: Recipe, grid: Grid) -> None:
 @EACH
 def test_most_do_not_need_music(recipe: Recipe) -> None:
     silent = max(_brightness(recipe, Grid(1, 60), loud=False))
-    assert (silent > 0.005) == (recipe.id != "tones-in-colour")
+    assert (silent > 0.005) == (recipe.id != "tones-in-color")
 
 
 @EACH
