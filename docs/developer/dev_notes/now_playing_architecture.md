@@ -13,7 +13,7 @@ Provides a single internal source of truth for:
 - temporary or permanent album-art display
 - provider-neutral events
 
-Three providers are currently implemented: **Sendspin** (explicit integration), **SMTC** (Windows System Media Transport Controls) and **MPRIS** (Linux, see [Linux Now Playing](linux_now_playing.md)). The last two run only while `now_playing_enabled` is on; `core.reconcile_now_playing_runtime()` starts and stops them. The architecture is provider-agnostic.
+There are four providers: **Sendspin**, **Spotify** (through Soloist), **SMTC** (Windows System Media Transport Controls) and **MPRIS** (Linux, see [Linux Now Playing](linux_now_playing.md)). The last two run only while `now_playing_enabled` is on; `core.reconcile_now_playing_runtime()` starts and stops them. The service and the core name no provider: see [Adding a source](#adding-a-source).
 
 ---
 
@@ -25,15 +25,18 @@ ledfx/nowplaying/
     models.py                    # TrackMetadata, ArtworkReference, NowPlayingState
     normalise.py                 # YouTube/channel-name metadata normalisation
     service.py                   # NowPlayingService
+    sources.py                   # Source: what a source says of itself
     album_art/
         __init__.py
         base.py                  # AlbumArtProvider ABC
         resolver.py              # AlbumArtResolver (async, non-blocking)
         musicbrainz.py           # MusicBrainzArtProvider (MusicBrainz + Cover Art Archive)
     providers/
-        __init__.py
+        __init__.py              # lists the sources; local_players() for the core
         sendspin.py              # SendspinNowPlayingProvider
+        soloist.py               # SoloistProvider (Spotify)
         smtc.py                  # SMTCNowPlayingProvider (Windows only)
+        mpris.py                 # MPRISNowPlayingProvider (Linux only)
 ```
 
 Related files outside the package:
@@ -44,8 +47,9 @@ Related files outside the package:
 | `ledfx/events.py` | 5 Now Playing event types |
 | `ledfx/color.py` | `build_gradient_config()` helper |
 | `ledfx/virtuals.py` | `VirtualManager.apply_global_config()` / `VirtualManager.set_effect()` (the service goes through the manager) |
-| `ledfx/core.py` | instantiates `NowPlayingService` as `ledfx.now_playing`; creates and starts `SMTCNowPlayingProvider` |
+| `ledfx/core.py` | instantiates `NowPlayingService` as `ledfx.now_playing`; starts and stops the providers of `local_players()` |
 | `ledfx/sendspin/stream.py` | creates `SendspinNowPlayingProvider` on connect |
+| `ledfx/integrations/spotify.py` | connects to Soloist, and hands its messages to `SoloistProvider` |
 
 ---
 
@@ -130,20 +134,20 @@ All sections are optional in `update_config()` — unspecified sections retain t
 
 ---
 
-## Source Priority
+## Source rank
 
-Multiple providers may send metadata simultaneously. The service uses a static priority table to determine the active source:
+Multiple providers may send metadata simultaneously. The `rank` that each source says of itself decides which one is active:
 
-| Source | Priority |
+| Source | Rank |
 |---|---|
 | `sendspin` | 10 |
 | `spotify` | 5 |
 | `mpris` | 2 |
 | `smtc` | 1 |
 
-A new source pre-empts the current active source only if its priority is **strictly greater**. When a higher-priority source takes over, any in-flight album-art resolver work is cancelled.
+A new source pre-empts the current active source only if its rank is **strictly greater**. When a source of a higher rank takes over, any in-flight album-art resolver work is cancelled.
 
-A source that names no track, such as a Sendspin server that is connected and silent, never pre-empts another, and gives way to any that names one. The service remembers what the other sources play: when the active one ends or falls silent, the one of them with the highest priority shows at once.
+A source that names no track, such as a Sendspin server that is connected and silent, never pre-empts another, and gives way to any that names one. The service remembers what the other sources play: when the active one ends or falls silent, the one of them with the highest rank shows at once.
 
 ---
 
@@ -178,7 +182,7 @@ For sources that do not supply their own artwork (currently only `mpris`), the s
 2. Runs an async `MusicBrainzArtProvider` lookup against the MusicBrainz recording search API and Cover Art Archive (no auth required).
 3. Prepares the cover in a thread (`service.prepare_artwork()`), then shows it on the event loop (`service.publish_artwork()`) if the track is still the same.
 
-Sources with `brings_covers` in `_SOURCES` (`sendspin` and `smtc`) do not trigger the resolver. SMTC asks for a lookup with `request_album_art_lookup()` when the player has no cover, or sent the wide thumbnail of a video, and ends it with `cancel_album_art_lookup()` when the player had one after all.
+Sources with `brings_covers` (`sendspin` and `smtc`) do not trigger the resolver. SMTC asks for a lookup with `request_album_art_lookup()` when the player has no cover, or sent the wide thumbnail of a video, and ends it with `cancel_album_art_lookup()` when the player had one after all.
 
 ---
 
@@ -229,7 +233,7 @@ A single file is kept (`now_playing.{ext}`). Each track overwrites the previous 
 Provider calls set_metadata(source_id, metadata)
     |
     v
-Source priority check (pre-empt or ignore if lower priority)
+Source rank check (pre-empt, or keep for later)
     |
     v
 _detect_track_change()  -- compares track_identity() tuple
@@ -279,11 +283,11 @@ Key behaviour:
 - The position is that of the client (`current_track_position()`), which knows the server's clock. The first message after a connect can come before it does: `on_position()` brings the position then. A playback speed of 0 is a pause, and a length of 0 one that the server doesn't know
 - `clear()` resets the provider's state and calls `now_playing.clear()`
 
-Sendspin has `brings_covers` in `_SOURCES` — the album-art resolver is never invoked for it.
+Sendspin has `brings_covers` — the album-art resolver is never invoked for it.
 
 ### SMTC (`ledfx/nowplaying/providers/smtc.py`) — Windows only
 
-`SMTCNowPlayingProvider` hooks into the Windows System Media Transport Controls via WinRT to receive passive, system-wide media session changes. It is created by `core.py` at startup alongside `NowPlayingService`, and started when `now_playing_enabled` is on.
+`SMTCNowPlayingProvider` hooks into the Windows System Media Transport Controls via WinRT to receive passive, system-wide media session changes. It is one of the `local_players()` that `core.py` creates alongside `NowPlayingService`, and is started when `now_playing_enabled` is on.
 
 Key behaviour:
 - Subscribes to WinRT `CurrentSessionChanged` and `MediaPropertiesChanged` events
@@ -342,13 +346,23 @@ Asset writes use `save_asset(..., allow_overwrite=True)` which enforces path con
 
 ---
 
-## Adding New Providers
+## Adding a source
 
-The service is provider-agnostic. Any new provider needs only to:
+A new source needs no change in `service.py` or `core.py`.
 
-1. Call `ledfx.now_playing.set_metadata(source_id, TrackMetadata(...))`
-2. Call `ledfx.now_playing.prepare_artwork()` in a thread and `publish_artwork()` on the event loop when artwork changes; or rely on the album-art resolver
-3. Call `ledfx.now_playing.clear(source_id)` on disconnect
-4. Add an entry in `_SOURCES` in `service.py`: its priority, whether it brings covers, and whether `now_playing_enabled` switches it
+1. Add a module to `ledfx/nowplaying/providers/`, and list it in the `__init__.py` there. In it, say what LedFx has to know of the source:
 
-Candidate future providers: Music Assistant, browser integrations.
+   ```python
+   SOURCE_ID = "radio"
+   add_source(Source(SOURCE_ID, rank=3, brings_covers=True))
+   ```
+
+   `Source` in `ledfx/nowplaying/sources.py` explains each part.
+2. On the event loop, call `ledfx.now_playing.set_metadata(SOURCE_ID, TrackMetadata(...))` with each change of the track, the position or the state, and `ledfx.now_playing.clear(SOURCE_ID)` when nothing plays any more or the connection ends.
+3. For its covers there are three ways:
+   - Without `brings_covers`, the album-art resolver looks for them.
+   - With the bytes in hand, prepare the cover with `prepare_off_the_loop()`, and show it with `now_playing.publish_artwork()`.
+   - With an address, `CoverDownloads` in `ledfx/nowplaying/cover_downloads.py` gets the bytes. It makes one download at a time, and leaves an address that failed alone for a while.
+4. Something has to start and stop it:
+   - a source that people set up is part of an integration, as `ledfx/integrations/spotify.py`. `stay_connected()` in `ledfx/connecting.py` connects again each time the connection ends.
+   - one that asks the system of LedFx's computer has `is_switched`, and is one of the `local_players()`. The core starts and stops those with the switch "Players on LedFx's computer".
