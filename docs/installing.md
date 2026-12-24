@@ -27,6 +27,19 @@ Here is a list of tested ESP8266 firmware that works with LedFx:
 > -   [ESPixelStick](https://github.com/forkineye/ESPixelStick) is a
 >     great E1.31 based firmware
 
+## Which processor
+
+An Intel or AMD computer needs a processor of the level x86-64-v2, which has SSE4.2, POPCNT
+and a few more. Intel's have it since about 2009, AMD's since about 2011. Computers with ARM, such as a Raspberry Pi or
+a Mac with Apple silicon, aren't affected.
+
+A virtual machine can hide it. In Proxmox, set the machine's processor type to `host` or
+`x86-64-v2` instead of `kvm64`, then shut the machine down and start it again. A
+restart from inside isn't enough.
+
+Without it LedFx doesn't start, and the terminal, or the container's log, says `NumPy was
+built with baseline optimizations: (X86_V2) but your machine doesn't support: (X86_V2)`.
+
 ## Windows Installation
 
 To get started on Windows the easiest option is to [download the latest
