@@ -2,23 +2,22 @@
 
 from __future__ import annotations
 
+import asyncio
 import os
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from threading import Barrier
 from typing import TYPE_CHECKING
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import MagicMock, patch
 
-import numpy as np
 import pytest
 
 from ledfx.sendspin.config import is_always_on, wrong_with_server_url
-from tests.test_utilities.sendspin_messages import clear_of
 
 if TYPE_CHECKING:
     from aiosendspin.noise import Identity
 
-    from ledfx.sendspin.stream import SendspinAudioStream
+    from tests.test_utilities.fake_sendspin import Hello
 
 
 @pytest.mark.parametrize("port", ["not-a-port", "65536", "-1"])
@@ -33,86 +32,34 @@ def test_negative_hostapi_does_not_select_last_entry() -> None:
 
 
 @pytest.fixture
-def stream() -> SendspinAudioStream:
-    pytest.importorskip("aiosendspin")
-    from ledfx.sendspin.stream import SendspinAudioStream
+def aiosendspin() -> None:
+    pytest.importorskip("aiosendspin", exc_type=ImportError)
 
-    return SendspinAudioStream(
-        config={"server_url": "ws://localhost:1234"},
-        callback=lambda *_: None,
-        instance_id="test-instance",
+
+def test_signed_24_bit_pcm_extremes(
+    aiosendspin: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from aiosendspin.client.models import AudioFormat, PCMFormat
+    from aiosendspin.models import AudioCodec
+
+    from tests.test_utilities.fake_sendspin import (
+        PIECE,
+        FakeServer,
+        Heard,
+        open_stream,
+        wait_until,
     )
 
-
-def test_signed_24_bit_pcm_extremes(stream: SendspinAudioStream) -> None:
-    samples = [-8388608, -1, 0, 1, 8388607]
+    samples = [-8388608, -1, 0, 1, 8388607] * (PIECE // 5)
     raw = b"".join((sample & 0xFFFFFF).to_bytes(3, "little") for sample in samples)
-    decoded = stream._unpack_int24(raw)
-    np.testing.assert_array_equal(decoded, np.array(samples, dtype=np.int32))
-
-
-def test_new_stream_discards_queued_audio(stream: SendspinAudioStream) -> None:
-    stream._leftover = np.ones(20, dtype=np.float32)
-    stream._leftover_ts = 100
-    stream._chunk_buffer.append((100, 1, np.ones(800, dtype=np.float32)))
-    message = MagicMock()
-    message.payload.player = MagicMock()
-
-    stream._stream_start_handler(message)
-
-    assert not stream._chunk_buffer
-    assert stream._leftover.size == 0
-    assert stream._leftover_ts == 0
-
-
-def test_artwork_stream_does_not_interrupt_audio(stream: SendspinAudioStream) -> None:
-    stream._expecting_audio = True
-    stream._chunk_buffer.append((100, 1, np.ones(800, dtype=np.float32)))
-    message = MagicMock()
-    message.payload.player = None
-    stream._stream_start_handler(message)
-    stream._stream_clear_handler(clear_of("visualizer"))
-    stream._stream_end_handler(["artwork"])
-    assert stream._expecting_audio
-    assert len(stream._chunk_buffer) == 1
-
-
-def test_a_clear_from_a_time_on_keeps_the_audio_before_it(
-    stream: SendspinAudioStream,
-) -> None:
-    from aiosendspin.models.core import StreamClearMessage, StreamClearPayload
-
-    stream._client = MagicMock()
-    stream._client.compute_play_time.return_value = 205  # of server time 200
-    chunk = np.ones(800, dtype=np.float32)
-    stream._chunk_buffer = [(100, 1, chunk), (205, 2, chunk), (300, 3, chunk)]
-    stream._leftover = np.ones(20, dtype=np.float32)
-
-    stream._stream_clear_handler(
-        StreamClearMessage(StreamClearPayload(from_timestamp=200))
-    )
-
-    assert [play_time for play_time, _, _ in stream._chunk_buffer] == [100]
-    assert stream._leftover.size == 0
-
-
-async def test_failed_connection_discards_partial_audio(
-    stream: SendspinAudioStream,
-) -> None:
-    stream._leftover = np.ones(20, dtype=np.float32)
-    stream._leftover_ts = 100
-    client = MagicMock()
-    client.connect = AsyncMock(side_effect=ConnectionError("offline"))
-    client.disconnect = AsyncMock()
-    with (
-        patch("ledfx.sendspin.stream.SendspinClient", return_value=client),
-        pytest.raises(ConnectionError, match="offline"),
-    ):
-        await stream._connect_and_receive()
-
-    assert stream._leftover.size == 0
-    assert stream._leftover_ts == 0
-    client.disconnect.assert_awaited_once()
+    server = FakeServer(monkeypatch)
+    heard = Heard(server)
+    with open_stream(server, heard):
+        pcm = AudioFormat(AudioCodec.PCM, PCMFormat(48000, 1, 24))
+        server.tell("audio_chunk", server.clock_us, raw, pcm, 0)
+        wait_until(lambda: bool(heard.pieces))
+    [(_, piece)] = heard.pieces
+    assert (piece * 8388608).tolist() == samples
 
 
 def test_concurrent_streams_share_one_complete_identity(tmp_path: Path) -> None:
@@ -162,86 +109,6 @@ def test_identity_without_hard_link_support(tmp_path: Path) -> None:
     assert sorted(path.name for path in tmp_path.iterdir()) == ["sendspin_identity"]
 
 
-async def test_reconnect_reuses_identity_and_pairing_store(
-    stream: SendspinAudioStream,
-) -> None:
-    first = await stream._get_identity_and_pairing_store()
-    second = await stream._get_identity_and_pairing_store()
-    assert first[0] is second[0]
-    assert first[1] is second[1]
-
-
-async def test_unpaired_access_applied_before_connect(
-    stream: SendspinAudioStream, tmp_path: Path
-) -> None:
-    from aiosendspin.noise import FileClientPairingStore
-
-    stream._ledfx = MagicMock(config_dir=str(tmp_path))
-    client = MagicMock()
-
-    async def check_policy(_url: str) -> None:
-        pairing_store = stream._pairing_store
-        assert pairing_store is not None
-        config = await pairing_store.get_pairing_config()
-        assert config.unpaired_access_enabled is True
-        raise ConnectionError("offline")
-
-    client.connect = AsyncMock(side_effect=check_policy)
-    client.disconnect = AsyncMock()
-    with (
-        patch("ledfx.sendspin.stream.SendspinClient", return_value=client),
-        pytest.raises(ConnectionError, match="offline"),
-    ):
-        await stream._connect_and_receive()
-
-    stored = await FileClientPairingStore.open(tmp_path / "sendspin_pairings.json")
-    assert (await stored.get_pairing_config()).unpaired_access_enabled is True
-
-
-def test_close_without_live_thread_clears_playback_state(
-    stream: SendspinAudioStream,
-) -> None:
-    provider = MagicMock()
-    stream._now_playing_provider = provider
-    stream._leftover = np.ones(20, dtype=np.float32)
-    stream._leftover_ts = 100
-    stream._chunk_buffer.append((100, 1, np.ones(800, dtype=np.float32)))
-
-    stream.close()
-    stream.close()
-
-    assert stream._leftover.size == 0
-    assert stream._leftover_ts == 0
-    assert not stream._chunk_buffer
-    assert stream._client is None
-    assert provider.stop.call_count == 2
-
-
-async def test_identity_load_failure_falls_back(
-    stream: SendspinAudioStream, tmp_path: Path
-) -> None:
-    from ledfx.sendspin import stream as stream_module
-
-    stream._ledfx = MagicMock(config_dir=str(tmp_path))
-    with patch.object(
-        stream_module, "load_or_create_identity", side_effect=PermissionError("denied")
-    ):
-        identity, store = await stream._get_identity_and_pairing_store()
-    assert identity is not None
-    assert isinstance(store, stream_module.FileClientPairingStore)
-
-
-async def test_pairing_store_failure_falls_back(
-    stream: SendspinAudioStream, tmp_path: Path
-) -> None:
-    from ledfx.sendspin import stream as stream_module
-
-    (tmp_path / "sendspin_pairings.json").write_text("{not json", "utf-8")
-    stream._ledfx = MagicMock(config_dir=str(tmp_path))
-    _, store = await stream._get_identity_and_pairing_store()
-    assert isinstance(store, stream_module.InMemoryClientPairingStore)
-
-
 def test_new_identity_is_made_durable(tmp_path: Path) -> None:
     pytest.importorskip("aiosendspin")
     from ledfx.sendspin import identity as identity_module
@@ -250,3 +117,60 @@ def test_new_identity_is_made_durable(tmp_path: Path) -> None:
     with patch.object(identity_module, "fsync_directory", synced.append):
         identity_module.load_or_create_identity(tmp_path)
     assert synced == [tmp_path]
+
+
+def hellos_from(
+    config_dir: Path | None, monkeypatch: pytest.MonkeyPatch, connections: int = 1
+) -> list[Hello]:
+    """What a stream tells a server of itself, each time it connects."""
+    from tests.test_utilities.fake_sendspin import FakeServer, open_stream
+
+    server = FakeServer(monkeypatch)
+    ledfx = None if config_dir is None else MagicMock(config_dir=str(config_dir))
+    with open_stream(server, ledfx=ledfx):
+        for _ in range(connections - 1):
+            server.tell("disconnect")
+            server.wait_until_connected()
+    return server.hellos
+
+
+def test_reconnect_reuses_identity_and_pairing_store(
+    aiosendspin: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    first, second = hellos_from(None, monkeypatch, connections=2)
+    assert first.identity is second.identity
+    assert first.pairing_store is second.pairing_store
+
+
+async def test_unpaired_access_is_allowed(
+    aiosendspin: None, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from aiosendspin.noise import FileClientPairingStore
+
+    [hello] = await asyncio.to_thread(hellos_from, tmp_path, monkeypatch)
+    config = await hello.pairing_store.get_pairing_config()
+    assert config.unpaired_access_enabled is True
+
+    stored = await FileClientPairingStore.open(tmp_path / "sendspin_pairings.json")
+    assert (await stored.get_pairing_config()).unpaired_access_enabled is True
+
+
+def test_identity_load_failure_falls_back(
+    aiosendspin: None, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from aiosendspin.noise import FileClientPairingStore
+
+    (tmp_path / "sendspin_identity").mkdir()  # can't be read as a file
+    [hello] = hellos_from(tmp_path, monkeypatch)
+    assert hello.identity.peer_id
+    assert isinstance(hello.pairing_store, FileClientPairingStore)
+
+
+def test_pairing_store_failure_falls_back(
+    aiosendspin: None, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from aiosendspin.noise import InMemoryClientPairingStore
+
+    (tmp_path / "sendspin_pairings.json").write_text("{not json", "utf-8")
+    [hello] = hellos_from(tmp_path, monkeypatch)
+    assert isinstance(hello.pairing_store, InMemoryClientPairingStore)

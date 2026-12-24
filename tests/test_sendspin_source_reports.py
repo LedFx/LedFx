@@ -7,16 +7,22 @@ silence observer attached to it (#2200).
 
 from __future__ import annotations
 
+from types import SimpleNamespace
 from typing import TYPE_CHECKING
 
 import pytest
 
+pytest.importorskip("aiosendspin", exc_type=ImportError)
+
+from aiosendspin.models import PlayerCommand
+from aiosendspin.models.core import ServerCommandPayload
+from aiosendspin.models.player import PlayerCommandPayload
+
 from tests.test_utilities.fake_ledfx import fake_ledfx
+from tests.test_utilities.fake_sendspin import FakeServer, open_stream
 
 if TYPE_CHECKING:
-    from ledfx.sendspin.stream import SendspinAudioStream
-
-pytest.importorskip("aiosendspin")
+    from collections.abc import Iterator
 
 
 class ReportLog:
@@ -35,55 +41,126 @@ class ReportLog:
         self.reports.append(("unknown", reason))
 
 
-def make_stream(observer: ReportLog) -> SendspinAudioStream:
-    from ledfx.sendspin.stream import SendspinAudioStream
-
-    return SendspinAudioStream(
-        config={"server_url": "ws://localhost:1234"},
-        callback=print,
-        instance_id="test-instance",
-        silence_observer=observer,
-    )
+CONNECTED = ("silence", "sendspin_connected")
+STARTED = ("unknown", "sendspin_stream_started")
 
 
-def test_a_paused_stream_reports_silence() -> None:
-    log = ReportLog()
-    stream = make_stream(log)
-    stream._expecting_audio = True
-    stream._sendspin_paused = True
-
-    stream._report_sendspin_state("sendspin_paused")
-
-    assert log.reports == [("silence", "sendspin_paused")]
+@pytest.fixture
+def log() -> ReportLog:
+    return ReportLog()
 
 
-def test_a_playing_stream_hands_back_to_the_volume() -> None:
-    log = ReportLog()
-    stream = make_stream(log)
-    stream._expecting_audio = True
-
-    stream._report_sendspin_state("sendspin_resumed")
-
-    assert log.reports == [("unknown", "sendspin_resumed")]
+@pytest.fixture
+def server(monkeypatch: pytest.MonkeyPatch, log: ReportLog) -> Iterator[FakeServer]:
+    """With a stream that is connected to it."""
+    server = FakeServer(monkeypatch)
+    with open_stream(server, silence_observer=log):
+        yield server
 
 
-def test_a_track_without_progress_is_not_paused() -> None:
-    """Each message holds all that is known of the track: what the one before
-    said of the progress is over."""
-    from aiosendspin.models.core import ServerStatePayload
-    from aiosendspin.models.metadata import MetadataStatePayload, Progress
+def set_volume(server: FakeServer, volume: int) -> None:
+    command = PlayerCommandPayload(PlayerCommand.VOLUME, volume=volume)
+    server.tell("server_command", ServerCommandPayload(player=command))
 
-    log = ReportLog()
-    stream = make_stream(log)
-    stream._expecting_audio = True
-    paused = Progress(track_progress=0, track_duration=1000, playback_speed=0)
-    for progress in (paused, None, None):
-        metadata = MetadataStatePayload(timestamp=1, progress=progress)
-        stream._metadata_pause_handler(ServerStatePayload(metadata=metadata))
 
-    assert log.reports == [
+def set_mute(server: FakeServer, mute: bool) -> None:
+    command = PlayerCommandPayload(PlayerCommand.MUTE, mute=mute)
+    server.tell("server_command", ServerCommandPayload(player=command))
+
+
+def test_a_server_that_plays_nothing_is_silent(
+    server: FakeServer, log: ReportLog
+) -> None:
+    set_mute(server, False)
+
+    assert log.reports == [CONNECTED, ("silence", "sendspin_unmuted")]
+
+
+def test_a_stream_hands_back_to_the_volume_until_it_ends(
+    server: FakeServer, log: ReportLog
+) -> None:
+    server.start_stream()
+    server.tell("stream_end", ["player"])
+    server.start_stream()
+
+    ended = ("silence", "sendspin_stream_ended")
+    assert log.reports == [CONNECTED, STARTED, ended, STARTED]
+
+
+def test_audio_without_the_start_of_a_stream_counts_too(
+    server: FakeServer, log: ReportLog
+) -> None:
+    for _ in range(2):
+        server.send(0.5, 100, server.clock_us)
+
+    assert log.reports == [CONNECTED, ("unknown", "sendspin_audio_received")]
+
+
+def test_a_paused_stream_reports_silence(server: FakeServer, log: ReportLog) -> None:
+    server.start_stream()
+    server.set_playback_speed(0)
+    server.set_playback_speed(1000)
+
+    assert log.reports[2:] == [
         ("silence", "sendspin_paused"),
         ("unknown", "sendspin_playback_resumed"),
+    ]
+
+
+def test_a_track_without_progress_is_not_paused(
+    server: FakeServer, log: ReportLog
+) -> None:
+    """Each message holds all that is known of the track: what the one before
+    said of the progress is over."""
+    server.start_stream()
+    for speed in (0, None, None):
+        server.set_playback_speed(speed)
+
+    assert log.reports[2:] == [
+        ("silence", "sendspin_paused"),
+        ("unknown", "sendspin_playback_resumed"),
+    ]
+
+
+def test_mute_and_volume_0_are_silent(server: FakeServer, log: ReportLog) -> None:
+    server.start_stream()
+    set_mute(server, True)
+    set_volume(server, 0)
+    set_mute(server, False)
+    set_volume(server, 75)
+
+    assert log.reports[2:] == [
+        ("silence", "sendspin_muted"),
+        ("silence", "sendspin_volume_changed"),
+        ("silence", "sendspin_unmuted"),
+        ("unknown", "sendspin_volume_changed"),
+    ]
+
+
+def test_a_command_without_a_volume_changes_nothing(
+    server: FakeServer, log: ReportLog
+) -> None:
+    command = SimpleNamespace(command=PlayerCommand.VOLUME, volume=None)
+    server.tell("server_command", SimpleNamespace(player=command))
+    server.tell("server_command", ServerCommandPayload())
+
+    assert log.reports == [CONNECTED]
+
+
+def test_a_server_that_goes_is_silent_until_it_plays_again(
+    server: FakeServer, log: ReportLog
+) -> None:
+    server.start_stream()
+    server.tell("disconnect")
+    server.wait_until_connected()
+    server.start_stream()
+
+    gone = ("silence", "sendspin_disconnected")
+    assert log.reports[2] == gone
+    # The client tells of its own disconnect as well.
+    assert [report for report in log.reports[3:] if report != gone] == [
+        CONNECTED,
+        STARTED,
     ]
 
 
