@@ -326,6 +326,11 @@ LedFx then listens to that computer's default input, and you can
 [direct the sound to it](settings/directing_audio.md#linux). Its PulseAudio usually starts when you log
 in: start the container after that.
 
+## Home Assistant
+
+LedFx is also an app (add-on) of Home Assistant OS:
+[LedFx as an app of Home Assistant](guide/home_assistant.md#ledfx-as-an-app-of-home-assistant).
+
 ## Which processor
 
 Does LedFx not start, and say `NumPy was built with baseline optimizations: (X86_V2) but your machine
