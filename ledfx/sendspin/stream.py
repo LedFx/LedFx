@@ -76,11 +76,12 @@ DEFAULT_SAMPLE_RATE = 48000
 
 
 def _certificate_refused(error: Exception) -> Message:
+    why = str(getattr(error, "verify_message", error))
     return Message(
         "sendspin_certificate_refused",
         "LedFx doesn't accept the certificate of this Sendspin server: {why}. The "
         "server needs one that LedFx's computer trusts.",
-        why=getattr(error, "verify_message", str(error)),
+        why=why.removesuffix("."),  # one of OpenSSL's reasons ends with it
     )
 
 

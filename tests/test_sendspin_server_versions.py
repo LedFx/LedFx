@@ -12,6 +12,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import ssl
 import sys
 import uuid
 from collections.abc import AsyncIterator, Callable
@@ -331,6 +332,19 @@ async def test_a_refused_certificate_is_the_inputs_problem_until_ledfx_connects(
     await host.start()
     listener.stream.config = {"server_url": f"ws://127.0.0.1:{host.port}/sendspin"}
     await happens(lambda: listener.problems[-1] is None)
+
+
+def test_a_certificate_for_another_address_is_told_with_one_full_stop() -> None:
+    from ledfx.sendspin.stream import _certificate_refused
+
+    error = ssl.SSLCertVerificationError()
+    error.verify_message = (
+        "IP address mismatch, certificate is not valid for '127.0.0.1'."
+    )
+
+    assert "not valid for '127.0.0.1'. The server needs" in str(
+        _certificate_refused(error)
+    )
 
 
 async def test_a_server_that_restarts_is_not_too_old(
