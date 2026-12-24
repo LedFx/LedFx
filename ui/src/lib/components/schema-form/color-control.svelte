@@ -4,7 +4,7 @@
 	import { hexOf } from '$lib/schema/gradient';
 	import type { Swatch } from '$lib/api/types';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
-	import AllColoursLink from './all-colours-link.svelte';
+	import AllColorsLink from './all-colors-link.svelte';
 	import ColorInput from './color-input.svelte';
 	import type { ControlProps } from './control-props';
 	import OwnSwatch from './own-swatch.svelte';
@@ -63,6 +63,6 @@
 			{/each}
 		</div>
 		<OwnSwatch kind="colors" {value} css={hex} {from} {onchange} />
-		<AllColoursLink />
+		<AllColorsLink />
 	</Popover.Content>
 </Popover.Root>

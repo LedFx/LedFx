@@ -8,14 +8,14 @@ import { m } from '$lib/paraglide/messages.js';
 import { latest } from './latest';
 
 /** One for each part in turn. White is what is pointed at. */
-const COLOURS = ['#ff0000', '#00ff00', '#0000ff', '#00ffff', '#ff00ff', '#ffa500'];
+const COLORS = ['#ff0000', '#00ff00', '#0000ff', '#00ffff', '#ff00ff', '#ffa500'];
 const POINTED = '#ffffff';
 /** LedFx ends a pattern by itself after this, should the page go without a word. */
 const LASTS_S = 60;
 const RENEW_MS = 20_000;
 
 /**
- * Points out LEDs on the LEDs themselves: each part of a light has a colour, and what is pointed at is
+ * Points out LEDs on the LEDs themselves: each part of a light has a color, and what is pointed at is
  * white. It needs no light that is on, or even saved. Make one while a component is set up. It ends
  * with the component.
  */
@@ -45,7 +45,7 @@ export class LedPointer {
 		});
 	}
 
-	/** Nothing: only the parts, each in its colour. */
+	/** Nothing: only the parts, each in its color. */
 	show(target: Segment | undefined): void {
 		this.#target = target;
 		this.#isAlone = false;
@@ -61,9 +61,9 @@ export class LedPointer {
 	#patterns = $derived.by((): [DeviceId, PatternPart[]][] => {
 		const parts = this.#parts();
 		const target = this.#target;
-		const coloured = parts.map((part, at) => ({ part, color: COLOURS[at % COLOURS.length]! }));
+		const colored = parts.map((part, at) => ({ part, color: COLORS[at % COLORS.length]! }));
 		const all = [
-			...(this.#isAlone ? [] : coloured).slice(0, MOST_SEGMENTS - 1),
+			...(this.#isAlone ? [] : colored).slice(0, MOST_SEGMENTS - 1),
 			...(target ? [{ part: target, color: POINTED }] : [])
 		];
 		const devices = [...parts, ...(target ? [target] : [])].map(({ device_id }) => device_id);

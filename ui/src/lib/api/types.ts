@@ -88,6 +88,6 @@ export type { System, UpdateReport, Updates } from './v2/system';
 export type { FrameRate } from './live';
 export type LogLine = Live['schemas']['LogLine'];
 
-/** Some LEDs of a device, in one colour. */
+/** Some LEDs of a device, in one color. */
 export type PatternPart = V2['schemas']['DevicePatternPart'];
 export type Problem = V2['schemas']['Problem'];

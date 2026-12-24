@@ -1,4 +1,4 @@
-<!-- An effect with certain settings: its colours, or its picture when no setting is a colour. -->
+<!-- An effect with certain settings: its colors, or its picture when no setting is a color. -->
 <script lang="ts">
 	import type { Settings } from '$lib/api/types';
 	import { colorsOf } from '$lib/schema/look';

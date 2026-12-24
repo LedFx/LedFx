@@ -6,7 +6,7 @@ import LayerList from './layer-list.svelte';
 
 const types = [
 	{ id: 'waves', name: 'Waves', schema: {} },
-	{ id: 'solid', name: 'Colour', schema: {} }
+	{ id: 'solid', name: 'Color', schema: {} }
 ];
 const layers = [
 	{ ...newLayer('waves'), key: 'a' },
@@ -35,7 +35,7 @@ test('the arrow keys on a handle move its layer', async () => {
 	onmove.mockClear();
 	await user.keyboard('{ArrowUp}');
 	expect(onmove).not.toHaveBeenCalled(); // it is on top already
-	screen.getByRole('button', { name: 'Move “Colour”' }).focus();
+	screen.getByRole('button', { name: 'Move “Color”' }).focus();
 	await user.keyboard('{Home}');
 	expect(onmove).toHaveBeenLastCalledWith('b', -1);
 });
@@ -44,7 +44,7 @@ test('the eye says what it does', async () => {
 	const { onhide, user } = show();
 	await user.click(screen.getByRole('button', { name: 'Hide “Waves”' }));
 	expect(onhide).toHaveBeenLastCalledWith('a', true);
-	await user.click(screen.getByRole('button', { name: 'Show “Colour”' }));
+	await user.click(screen.getByRole('button', { name: 'Show “Color”' }));
 	expect(onhide).toHaveBeenLastCalledWith('b', false);
 });
 

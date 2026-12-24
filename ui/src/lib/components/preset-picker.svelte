@@ -50,7 +50,7 @@
 	const now = $derived(matching && matching === lastAs ? last?.id : matching);
 	const current = $derived(presets.find(({ id }) => id === now));
 	const own = $derived(current && !current.builtin ? current : undefined);
-	// Without colours every preset would have the same picture.
+	// Without colors every preset would have the same picture.
 	const pictured = $derived(presets.some(({ effect }) => colorsOf(fields, effect.config)));
 	const shown = $derived(all ? presets : presets.slice(0, FEW));
 

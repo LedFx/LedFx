@@ -87,7 +87,7 @@ export async function getPictureUse(path: string): Promise<Use> {
 	return useOf(await answer(v2.GET('/api/v2/assets/usage', { params: { query: { path } } })));
 }
 
-/** Gradients made of its colours, by their style. */
+/** Gradients made of its colors, by their style. */
 export async function getPictureGradients(path: string): Promise<Record<CoverStyle, string>> {
 	return answer(v2.GET('/api/v2/images/gradients', { params: { query: { src: path } } }));
 }

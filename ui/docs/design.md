@@ -28,7 +28,7 @@ LedFx's repository, so that both change together.
 | **Lights** (home) | Every light with its live picture, effect and on/off | virtuals |
 | **Light** | Large preview, effect, presets, settings, and where its LEDs are | virtual, segments |
 | **Devices** | Hardware: type, address, online, which lights use it. Add and remove | devices |
-| **Scenes** | Saved looks, playlists of them, and colour pads | scenes, playlists, venues |
+| **Scenes** | Saved looks, playlists of them, and color pads | scenes, playlists, venues |
 | **Audio** | Input device, level, frequency range, and what LedFx hears | audio, melbanks |
 | **Explore** | Everything LedFx can do, by what people want, each with the way there | — |
 | **Settings** | LedFx's own settings and integrations | core, integrations |
@@ -60,7 +60,7 @@ Wide screens have a side bar; phones have a bar at the bottom with the same item
   LedFx makes the copy in one request.
 - **One strip, several effects:** *Light settings* → *Split into several lights* → how many, on a picture of the light in its order, with borders to move and names → one new light for each, with the same settings and its slice of the segments, off and without an effect. A matrix is cut between rows. The original stays. LedFx has no request for this, so the UI makes them one by one and removes them again when one is refused. A light with a device that LedFx doesn't have can't be split, as LedFx takes no new light with one.
 - **QLC+:** what can start something is what LedFx offers (`GET …/event-types`), with its scenes and effects. `src/lib/happenings.ts` only has clearer words for the events it knows; a new one shows with LedFx's.
-- **Lighting desk:** *Add* → what it does (press a pad, give a colour, be a lamp) → which lights → press that button or move that fader on the desk, and its numbers fill in. The channel that rises most counts; of a lamp the others are the ones after it.
+- **Lighting desk:** *Add* → what it does (press a pad, give a color, be a lamp) → which lights → press that button or move that fader on the desk, and its numbers fill in. The channel that rises most counts; of a lamp the others are the ones after it.
   Above the list: which universes come in, and one switch that gives the lights back to LedFx.
   A link that an older LedFx stored and can't use can only be removed. One that it shows but no longer takes opens with the reason at the control when you change or switch it.
 - **Make your own:** a light's effects lead to a page with LedFx's ready-made ones (`GET …/effect-recipes`) and, above them, the saved ones: run on a light, rename, duplicate, remove. Choosing a ready-made one saves a copy at once under a free name and offers a light; only the one whose page led there is chosen already. A saved effect is an effect type, so presets and scenes work as for any other. They have no pictures: that takes LedFx's renderer, and a draft of LedFx's needs a light.
@@ -72,10 +72,10 @@ Wide screens have a side bar; phones have a bar at the bottom with the same item
   - *Undo* is one step for each change that somebody would name, and says what it takes back.
   - It starts with the settings that its light has. Saving changes the effect wherever it is used, and says where first. The light's settings can also be kept in the effect without opening the editor.
   - *Not in it yet:* how loud each source is at the moment, a test beat, a draft without a light, which settings are dials, and beginning with nothing.
-- **Presets:** tiles above the settings of an effect: the defaults, then your own, then LedFx's. Each shows its colours, unless the effect has none to
+- **Presets:** tiles above the settings of an effect: the defaults, then your own, then LedFx's. Each shows its colors, unless the effect has none to
   choose. The one that equals the settings now is checked; your own can be renamed and removed, in the menu of the presets, while it is. *Save as preset* under a name you have replaces it.
-- **Gradients:** the picker shows your own and LedFx's first. *Change* opens a bar with draggable stops over one colour area.
-- **Your colours:** *Colours* on Lights, or *All your colours* in a picker → yours first, then LedFx's, which stay as they are. Press one of yours to change its look: it goes to LedFx at once, and the lights
+- **Gradients:** the picker shows your own and LedFx's first. *Change* opens a bar with draggable stops over one color area.
+- **Your colors:** *Colors* on Lights, or *All your colors* in a picker → yours first, then LedFx's, which stay as they are. Press one of yours to change its look: it goes to LedFx at once, and the lights
   that have it show below. A new name is saved on a button. *Remove* there and in a picker asks in one dialog. LedFx removes none that a light, a scene, a preset or a saved effect uses, and the dialog shows them by name; the setting that a picker removes it from keeps the look.
 - **Scenes:** *Save as scene* (on Lights and Scenes) → name it and pick its lights; one that is off goes dark in the scene → a card with a stripe per light → press
   to start. Playlists show before there is a scene, and say that they need one. The one the lights show now is marked, as LedFx says it (`active`). When a light didn't get its part, a message says which and why. Removing a scene, a light or a device first says by name what goes or changes with it, as LedFx works it out. Playlists put scenes in order, with times.
@@ -83,9 +83,9 @@ Wide screens have a side bar; phones have a bar at the bottom with the same item
   needs sound → the minimum volume and the delay below, the analysis under *Advanced*. LedFx doesn't send its volume, so there is no level to draw the minimum
   on. When LedFx can't listen, a banner on every page says why and links here.
   *Add a sound server* searches for Sendspin, or takes the address of a Sendspin server or a Snapserver, and LedFx listens to it at once. A server's settings are behind its input.
-- **Colour pads:** a page of its own (`#/pads`), reached from the header of *Scenes* and from the lighting desk's dialog. *New set of pads* → name it and pick its lights → its page: the grid of pads, and beside it the lights, live. The pad that is on is marked, wherever it was pressed,
-  and pressing it again gives the lights their own colours back. A light can be in one set, so choosing it moves it. The API calls it a pad set; the code, API v1 and config.json call it a venue, and no text shows that.
-- **What plays:** Audio names the track with its cover, when its source tells LedFx. Behind it is what the lights do with it: take the colours of the cover, run artist and title across a matrix, show the cover.
+- **Color pads:** a page of its own (`#/pads`), reached from the header of *Scenes* and from the lighting desk's dialog. *New set of pads* → name it and pick its lights → its page: the grid of pads, and beside it the lights, live. The pad that is on is marked, wherever it was pressed,
+  and pressing it again gives the lights their own colors back. A light can be in one set, so choosing it moves it. The API calls it a pad set; the code, API v1 and config.json call it a venue, and no text shows that.
+- **What plays:** Audio names the track with its cover, when its source tells LedFx. Behind it is what the lights do with it: take the colors of the cover, run artist and title across a matrix, show the cover.
 - **Silence and bands:** on *Audio*, below the input: a scene for when the sound stops, and how LedFx splits the sound.
 - **Log:** from *Settings*. The newest line is at the bottom and stays in sight. It connects again by itself after LedFx was gone.
 - **Settings:** groups of rows from the core schema. A setting that needs a restart says so (LedFx lists them beside the schema), and one restart button collects them.
@@ -111,7 +111,7 @@ The same action is the same control, at the same place, with the same word, icon
 | Search the network | *Search*, then *Search again*, with an outline where the page’s main action is another one. What it finds are rows with *Add*, or with what else comes next | `find-panel.svelte`, `found-row.svelte` |
 | Choose a type | A row each, which can have an icon, a sentence and a note such as *You have 2* | `type-list.svelte` |
 | Filter a list | “Search 12 types”. With no match it says so and has *Show all*, which clears the filter and goes back to the search | `search-field.svelte`, `no-match.svelte` |
-| Say how something is | A dot in its colour, and a word | `status-text.svelte` |
+| Say how something is | A dot in its color, and a word | `status-text.svelte` |
 | Say what is wrong with a thing | A box with a red border above what is on its page | `trouble-box.svelte` |
 | Head a part of a page | A heading in medium weight above its box, and what acts on all of it at its right | `page-section.svelte` |
 | Offer something that LedFx can do | A box with its name, a sentence and a switch, and below them how | `switch-box.svelte` |
@@ -129,7 +129,7 @@ The focus stays on a button that changes what it does. When a button goes with w
 
 ## 4. Visual system
 
-- **Neutral, and dark first.** Graphite surfaces with borders instead of shadows, so the LEDs carry the colour. The light theme is equal in
+- **Neutral, and dark first.** Graphite surfaces with borders instead of shadows, so the LEDs carry the color. The light theme is equal in
   function. The theme follows the system until the user chooses.
 - **One accent: lamp amber.** For what is on, chosen, or the main action. Never decoration. Green and red only mean online and failed,
   always with a word or an icon.
@@ -139,7 +139,7 @@ The focus stays on a button that changes what it does. When a button goes with w
   for reduced motion, because effects can strobe.
 - **Contrast:** WCAG AA for text and controls in both themes.
 
-All colours are CSS variables in `src/app.css`, under shadcn's names. Components never name a colour.
+All colors are CSS variables in `src/app.css`, under shadcn's names. Components never name a color.
 
 **Pictures of effects.** `npm run effects:pictures` runs every effect of a LedFx checkout on dummy lights to a made-up beat, and records what it
 renders: one moment of a matrix effect, or two seconds of a strip from top to bottom. They are one file of 69 kB. An effect without a picture (a new one, or
@@ -162,14 +162,14 @@ LedFx publishes standard JSON Schema for every effect, device type, integration,
 | reference | `x-ledfx-enum-source` (virtuals, scenes, audio devices...) | select of names that sends ids |
 | references | a list of those; `x-ledfx-enum-types` says which types fit | none: whoever uses it draws a list, such as `wled-sound.svelte` |
 | variant | a `discriminator`: one of several things, each with settings of its own | select, and below it the settings of the chosen one. It is sent once it has what it needs |
-| color, gradient | `format` | colour picker; rows of saved gradients. A saved one is stored by its id, and the light follows it when it changes; the editor can put its result in the place of one of your own |
+| color, gradient | `format` | color picker; rows of saved gradients. A saved one is stored by its id, and the light follows it when it changes; the editor can put its result in the place of one of your own |
 | picture | `x-ledfx-picture` | the chosen picture, which opens all of LedFx's and your own; add one. There is no field for a web address: one that is stored stays, and says so, until another picture is chosen. A name that is taken asks: replace, or keep both. Removing one says what uses it; where it was, the control says that it is gone |
 | text | string | text box |
 | numbers | an array of integers | text box, with commas |
 | secret | `writeOnly` | password box. LedFx never shows a stored one, which can be kept, replaced or removed |
 | unsupported | anything else | the value, read-only, so that nothing is hidden or lost |
 
-- A switch that the others depend on (LedFx's `x-ledfx-leads`) comes first, before colours and amounts.
+- A switch that the others depend on (LedFx's `x-ledfx-leads`) comes first, before colors and amounts.
 - `X | null` is the kind of X, with "not set" allowed.
 - Beside each schema LedFx lists what goes under *Advanced* (`advanced`) and what doesn't show (`hidden`).
 - A setting that the schema's `if`/`then` requires is marked as needed while the condition holds, and isn't under *Advanced* then.

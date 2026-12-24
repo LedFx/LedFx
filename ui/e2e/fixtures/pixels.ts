@@ -1,6 +1,6 @@
 import type { Locator } from '@playwright/test';
 
-/** The colours a preview shows now: red, green, blue and alpha of each LED. */
+/** The colors a preview shows now: red, green, blue and alpha of each LED. */
 export const pixels = (preview: Locator) =>
 	preview.evaluate((canvas: HTMLCanvasElement) => {
 		const { data } = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height);

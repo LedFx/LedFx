@@ -1,4 +1,4 @@
-<!-- From a picker to the page of the saved colours and gradients. -->
+<!-- From a picker to the page of the saved colors and gradients. -->
 <script lang="ts">
 	import { m } from '$lib/paraglide/messages.js';
 	import ArrowRightIcon from '@lucide/svelte/icons/arrow-right';
@@ -7,5 +7,5 @@
 </script>
 
 <Button variant="ghost" class="justify-start text-muted-foreground" href={href({ name: 'colors' })}>
-	<ArrowRightIcon />{m.all_colours_link()}
+	<ArrowRightIcon />{m.all_colors_link()}
 </Button>

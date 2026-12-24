@@ -15,7 +15,7 @@
 
 	const id = $derived(light.id);
 	const of = $derived({ light: id });
-	/** What somebody tries out, and a pad's colour, show also on a light that has no effect. */
+	/** What somebody tries out, and a pad's color, show also on a light that has no effect. */
 	const isLit = $derived(
 		light.active || !!light.draft || (!light.effect && light.color_override !== null)
 	);

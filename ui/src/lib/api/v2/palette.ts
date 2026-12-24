@@ -1,5 +1,5 @@
-// Colours and gradients that have a name. A setting of an effect can hold the id of one in place of
-// a colour: the light then follows it when it changes.
+// Colors and gradients that have a name. A setting of an effect can hold the id of one in place of
+// a color: the light then follows it when it changes.
 import { renaming } from '../errors';
 import type { components } from '../generated/v2';
 import { answer, textOf, v2 } from '../http';
@@ -7,10 +7,10 @@ import { useOf, type Use } from './usage';
 
 /** A gradient has the same fields. */
 type Entry = components['schemas']['Color'];
-/** A saved colour or gradient, as CSS. Built in: LedFx's own, which can't be changed. */
+/** A saved color or gradient, as CSS. Built in: LedFx's own, which can't be changed. */
 export type Swatch = Omit<Entry, 'value'> & {
 	css: string;
-	/** Its name to show. That of LedFx's own colours is in the language of the page, unlike `name`. */
+	/** Its name to show. That of LedFx's own colors is in the language of the page, unlike `name`. */
 	label: string;
 };
 
@@ -34,7 +34,7 @@ export async function getPalette(): Promise<Palette> {
 	return { colors: ownFirst(colors), gradients: ownFirst(gradients) };
 }
 
-/** LedFx's own colours have a name in each language, by their English one. */
+/** LedFx's own colors have a name in each language, by their English one. */
 async function labelled(color: Swatch): Promise<Swatch> {
 	if (!color.builtin) return color;
 	const key = `color_name_${color.name.replace(/[^a-z0-9]+/g, '_')}`;
@@ -72,7 +72,7 @@ export async function updateSwatch(
 	return swatchOf(await renaming({ value: 'css' }, saved));
 }
 
-/** What follows a colour or gradient. None of it lets it be removed. */
+/** What follows a color or gradient. None of it lets it be removed. */
 export async function getSwatchUse(kind: SwatchKind, id: string): Promise<Use> {
 	return useOf(
 		await (kind === 'colors'

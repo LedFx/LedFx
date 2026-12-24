@@ -19,8 +19,8 @@ test('Explore shows what LedFx can do, what is in use, and the way there', async
 	await expect(feature('Scenes')).toContainText('You use this');
 	await removeScene(request, scene);
 
-	await page.getByRole('link', { name: 'Colour pads', exact: true }).click();
-	await expect(page.getByRole('heading', { name: 'Colour pads', level: 1 })).toBeVisible();
+	await page.getByRole('link', { name: 'Color pads', exact: true }).click();
+	await expect(page.getByRole('heading', { name: 'Color pads', level: 1 })).toBeVisible();
 	await page.goBack();
 	await page.getByRole('link', { name: 'Effects', exact: true }).click();
 	const [first] = await lights(request);

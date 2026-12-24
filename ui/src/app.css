@@ -43,7 +43,7 @@
 }
 
 /*
- * Neutral surfaces, so that the colour on the screen comes from the LEDs. One accent, lamp amber
+ * Neutral surfaces, so that the color on the screen comes from the LEDs. One accent, lamp amber
  * (--primary): what is on, what is chosen, and the main action. See docs/design.md, section 4.
  */
 :root {

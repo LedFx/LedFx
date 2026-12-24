@@ -3,7 +3,7 @@ import type { Settings } from '$lib/api/types';
 import type { Field } from './fields';
 
 /**
- * The colours an effect shows with these settings: its gradient, or else its colours side by side.
+ * The colors an effect shows with these settings: its gradient, or else its colors side by side.
  * Undefined when it has neither, so that its picture says more.
  */
 export function colorsOf(

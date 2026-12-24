@@ -58,7 +58,7 @@ repos:
         name: color, not colour
         language: pygrep
         entry: '(?i)colour'
-        files: ^(docs/|ledfx/translations/|openapi/|ui/api/)
+        files: ^(docs/|ledfx/translations/|openapi/|ui/)
         types: [text]
   # Renovate bumps ledfx/api/v2/docs/SCALAR_VERSION; this rebuilds the vendored
   # bundle to match, and autofix commits the result to the PR. A no-op (and

@@ -17,7 +17,7 @@
 		no_pixels: m.venue_pads_no_leds,
 		dmx_paused: m.venue_pads_desk_paused,
 		silence: m.venue_pads_silence,
-		dmx_color: m.venue_pads_desk_colour,
+		dmx_color: m.venue_pads_desk_color,
 		draft: m.venue_pads_draft
 	} satisfies Record<Venue['notShownOn'][number]['reason'], unknown>;
 	const missing = $derived(

@@ -228,7 +228,7 @@ export class Live {
 		);
 	}
 
-	/** Live pictures, until the returned function is called: of a light in the colours that it gets. */
+	/** Live pictures, until the returned function is called: of a light in the colors that it gets. */
 	onFrame(of: Pictured, wanted: Wanted, listener: (frame: Frame) => void): () => void {
 		const { maxPixels: max_pixels, fps } = wanted;
 		const size = { max_pixels, fps };

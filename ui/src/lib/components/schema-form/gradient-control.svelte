@@ -6,7 +6,7 @@
 	import { Button } from '$lib/components/ui/button';
 	import * as Popover from '$lib/components/ui/popover';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
-	import AllColoursLink from './all-colours-link.svelte';
+	import AllColorsLink from './all-colors-link.svelte';
 	import type { ControlProps } from './control-props';
 	import GradientEditor from './gradient-editor.svelte';
 	import OwnSwatch from './own-swatch.svelte';
@@ -78,7 +78,7 @@
 					{/if}
 				</button>
 			{/each}
-			<AllColoursLink />
+			<AllColorsLink />
 		{/if}
 	</Popover.Content>
 </Popover.Root>

@@ -1,4 +1,4 @@
-<!-- Makes a colour or gradient under a name. -->
+<!-- Makes a color or gradient under a name. -->
 <script lang="ts">
 	import { m } from '$lib/paraglide/messages.js';
 	import type { SwatchKind } from '$lib/api/types';
@@ -29,7 +29,7 @@
 
 <NameDialog
 	bind:open
-	title={kind === 'colors' ? m.shared_new_colour() : m.shared_new_gradient()}
+	title={kind === 'colors' ? m.shared_new_color() : m.shared_new_gradient()}
 	taken={ledfx.palette[kind].map(({ name }) => name)}
 	{save}
 	onclosed={() => (mixed = undefined)}

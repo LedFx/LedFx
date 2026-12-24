@@ -1,4 +1,4 @@
-<!-- A gradient made of a picture's colours: choose the picture, then how strong. -->
+<!-- A gradient made of a picture's colors: choose the picture, then how strong. -->
 <script lang="ts">
 	import { onDestroy } from 'svelte';
 	import ImageIcon from '@lucide/svelte/icons/image';
@@ -39,7 +39,7 @@
 </script>
 
 <Button variant="outline" class="w-fit" disabled={submission.busy} onclick={() => (open = true)}>
-	<ImageIcon />{m.picture_colours_choose()}
+	<ImageIcon />{m.picture_colors_choose()}
 </Button>
 <ErrorText message={submission.problem} />
 {#if gradients}

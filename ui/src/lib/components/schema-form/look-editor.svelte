@@ -1,4 +1,4 @@
-<!-- What a saved colour or gradient looks like. Every change is reported at once. -->
+<!-- What a saved color or gradient looks like. Every change is reported at once. -->
 <script lang="ts">
 	import { m } from '$lib/paraglide/messages.js';
 	import type { SwatchKind } from '$lib/api/types';
@@ -12,7 +12,7 @@
 </script>
 
 {#if kind === 'colors'}
-	<ColorInput label={m.look_editor_colour()} value={hexOf(css) ?? '#000000'} {onchange} />
+	<ColorInput label={m.look_editor_color()} value={hexOf(css) ?? '#000000'} {onchange} />
 {:else}
 	<GradientEditor {css} {onchange} />
 {/if}

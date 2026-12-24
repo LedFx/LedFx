@@ -1,15 +1,15 @@
 import { DESK, expect, PANEL, SHELF, test, removeAndConfirm, choose } from './fixtures/ledfx';
 import { isGreen } from './fixtures/pixels';
 
-test('make a set of pads, colour its lights, change its pads, size and lights, and remove it', async ({
+test('make a set of pads, color its lights, change its pads, size and lights, and remove it', async ({
 	page,
 	request
 }) => {
 	const stored = async () => (await request.get('/api/v2/pad-sets')).json();
 
 	await page.goto('/#/scenes');
-	await page.getByRole('link', { name: 'Colour pads' }).click();
-	await expect(page.getByRole('heading', { name: 'Colour pads', level: 1 })).toBeVisible();
+	await page.getByRole('link', { name: 'Color pads' }).click();
+	await expect(page.getByRole('heading', { name: 'Color pads', level: 1 })).toBeVisible();
 	await page.getByRole('button', { name: 'New set of pads' }).click();
 	const dialog = page.getByRole('dialog');
 	await dialog.getByRole('textbox', { name: 'Name' }).fill('Stage');
@@ -47,12 +47,12 @@ test('make a set of pads, colour its lights, change its pads, size and lights, a
 	await settings.getByRole('button', { name: 'Save' }).click();
 	await expect(page.getByRole('heading', { name: 'Stage', level: 1 })).toBeVisible();
 
-	// A pad of our own colour, and one with a gradient.
+	// A pad of our own color, and one with a gradient.
 	await page.getByRole('button', { name: 'Change', exact: true }).click();
 	await pads.getByRole('button', { name: 'Pad 2' }).click();
 	const editor = page.getByRole('region', { name: 'Pad 2' });
-	await editor.getByRole('button', { name: 'Colour', exact: true }).click();
-	await page.getByLabel('Any colour').fill('#00ff00');
+	await editor.getByRole('button', { name: 'Color', exact: true }).click();
+	await page.getByLabel('Any color').fill('#00ff00');
 	await expect.poll(async () => (await stored())[0].grid.pads[1].color).toBe('#00ff00');
 	await page.keyboard.press('Escape');
 	await pads.getByRole('button', { name: 'Pad 3' }).click();
@@ -65,7 +65,7 @@ test('make a set of pads, colour its lights, change its pads, size and lights, a
 		.toMatchObject({ gradient: expect.stringContaining('linear-gradient') });
 	expect((await stored())[0].grid.pads[1].color).toBe('#00ff00');
 
-	// The effect goes on in the colour of the pad, until it gets its own back.
+	// The effect goes on in the color of the pad, until it gets its own back.
 	const preview = page.getByLabel('Live preview of “Shelf strip”');
 	await expect.poll(() => isGreen(preview)).toBe(false);
 	await page.getByRole('button', { name: 'Use', exact: true }).click();
@@ -118,7 +118,7 @@ test('make a set of pads, colour its lights, change its pads, size and lights, a
 	expect(JSON.stringify(await lightsOf())).not.toContain(SHELF);
 
 	await removeAndConfirm(page);
-	await expect(page.getByRole('heading', { name: 'Colour pads', level: 1 })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Color pads', level: 1 })).toBeVisible();
 	await expect(page.getByRole('link', { name: 'Bar' })).toBeVisible();
 	await expect(page.getByRole('link', { name: 'Stage' })).toBeHidden();
 	await choose(page, 'Bar', 'Rename…');
@@ -126,7 +126,7 @@ test('make a set of pads, colour its lights, change its pads, size and lights, a
 	await dialog.getByRole('textbox', { name: 'Name' }).press('Enter');
 	await choose(page, 'Pub', 'Remove…');
 	await dialog.getByRole('button', { name: 'Remove' }).click();
-	await expect(page.getByText('No colour pads yet')).toBeVisible();
+	await expect(page.getByText('No color pads yet')).toBeVisible();
 });
 
 test('a pad or a size that is saved leaves a pad that somebody else has just changed', async ({
@@ -150,9 +150,9 @@ test('a pad or a size that is saved leaves a pad that somebody else has just cha
 	await page.getByRole('button', { name: 'Change', exact: true }).click();
 	await page.getByRole('group', { name: 'Pads' }).getByRole('button', { name: 'Pad 2' }).click();
 	const editor = page.getByRole('region', { name: 'Pad 2' });
-	await editor.getByRole('button', { name: 'Colour', exact: true }).click();
+	await editor.getByRole('button', { name: 'Color', exact: true }).click();
 	theirs = '#010203';
-	await page.getByLabel('Any colour').fill('#00ff00');
+	await page.getByLabel('Any color').fill('#00ff00');
 	await expect.poll(() => colorOf(1)).toBe('#00ff00');
 	expect(await colorOf(0)).toBe('#010203');
 	await page.keyboard.press('Escape');
@@ -194,8 +194,8 @@ test('a pad that waits to be saved is not mistaken for another when the rows get
 	] as const) {
 		await pads.nth(pad - 1).click();
 		const editor = page.getByRole('region', { name: `Pad ${pad}`, exact: true });
-		await editor.getByRole('button', { name: 'Colour', exact: true }).click();
-		await page.getByLabel('Any colour').fill(color);
+		await editor.getByRole('button', { name: 'Color', exact: true }).click();
+		await page.getByLabel('Any color').fill(color);
 		await page.keyboard.press('Escape');
 	}
 	// Pad 5 waits for pad 1. In rows of two it is the first pad of the third row, and not of the second.

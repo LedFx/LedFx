@@ -16,7 +16,7 @@ const withGradient = parseFields({
 	}
 });
 
-test('shows the gradient, or else the colours without the black ones', () => {
+test('shows the gradient, or else the colors without the black ones', () => {
 	expect(colorsOf(withGradient, { gradient: 'Dancefloor' })).toEqual({ gradient: 'Dancefloor' });
 	expect(colorsOf(fields, { color: '#00ff00' })).toEqual({ colors: ['#00ff00'] });
 	expect(colorsOf(fields, { color: '#000000' })).toBeUndefined();
