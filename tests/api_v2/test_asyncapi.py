@@ -150,6 +150,7 @@ def test_every_message_of_the_table_is_in_it(document: Document) -> None:
         "SpectrumFrame",
         "dmx",
         "log",
+        "client_messages",
     }
     assert len(names) == len(set(names))
     websocket = as_dict(as_dict(document["channels"])["websocket"])
@@ -214,7 +215,9 @@ def test_what_a_client_sends_is_closed_and_bounded(document: Document) -> None:
     for handler in LiveMessages(discover_live_routers()).handlers:
         for schema in _schemas(components[handler.model.__name__]):
             if schema.get("type") == "object":
-                assert schema["additionalProperties"] is False
+                # One is for the clients to fill, and bounded as a whole.
+                closed = schema["additionalProperties"] is False
+                assert closed or "x-ledfx-max-json-bytes" in schema
             if schema.get("type") == "array":
                 assert "maxItems" in schema
             if schema.get("type") == "integer":

@@ -7,6 +7,7 @@ type Schemas = components['schemas'];
 export interface ClientMessages {
 	close: Schemas['Close'];
 	join_clients: Schemas['JoinClients'];
+	send_client_message: Schemas['SendClientMessage'];
 	subscribe_audio_level: Schemas['SubscribeAudioLevel'];
 	subscribe_changes: Schemas['SubscribeChanges'];
 	subscribe_device_preview: Schemas['SubscribeDevicePreview'];
@@ -23,6 +24,7 @@ export interface ClientMessages {
 export interface ServerMessages {
 	audio_level: Schemas['AudioLevel'];
 	changes: Schemas['Changes'];
+	client_messages: Schemas['ClientMessages'];
 	dmx: Schemas['Dmx'];
 	error: Schemas['Refused'];
 	hello: Schemas['Hello'];
@@ -32,7 +34,7 @@ export interface ServerMessages {
 	spectrum_bands: Schemas['SpectrumBands'];
 	virtual_diagnostics: Schemas['VirtualDiagnostics'];
 }
-export const SERVER_MESSAGES = ['audio_level', 'changes', 'dmx', 'error', 'hello', 'log', 'ok', 'sound_signals', 'spectrum_bands', 'virtual_diagnostics'] as const;
+export const SERVER_MESSAGES = ['audio_level', 'changes', 'client_messages', 'dmx', 'error', 'hello', 'log', 'ok', 'sound_signals', 'spectrum_bands', 'virtual_diagnostics'] as const;
 
 /** The first byte of what LedFx sends as bytes, by its name. */
 export const BINARY_KINDS = {
@@ -48,6 +50,7 @@ export const BINARY_LAYOUTS = {
 
 /** What comes, under the same id, after a message that opens something. */
 export const OPENS = {
+	join_clients: ['client_messages'],
 	subscribe_audio_level: ['audio_level'],
 	subscribe_changes: ['changes'],
 	subscribe_device_preview: ['PreviewFrame'],

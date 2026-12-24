@@ -10,6 +10,9 @@
         "Changes": {
           "$ref": "#/components/messages/Changes"
         },
+        "ClientMessages": {
+          "$ref": "#/components/messages/ClientMessages"
+        },
         "Close": {
           "$ref": "#/components/messages/Close"
         },
@@ -33,6 +36,9 @@
         },
         "Refused": {
           "$ref": "#/components/messages/Refused"
+        },
+        "SendClientMessage": {
+          "$ref": "#/components/messages/SendClientMessage"
         },
         "SoundSignals": {
           "$ref": "#/components/messages/SoundSignals"
@@ -95,6 +101,13 @@
         },
         "summary": "What changed since the last one of these, each thing once."
       },
+      "ClientMessages": {
+        "name": "client_messages",
+        "payload": {
+          "$ref": "#/components/schemas/ClientMessages"
+        },
+        "summary": "New messages from other clients, oldest first."
+      },
       "Close": {
         "description": "Nothing more comes for it after the ok. Closing an id that names nothing\nis no error.",
         "name": "close",
@@ -118,12 +131,12 @@
         "summary": "Always the first message."
       },
       "JoinClients": {
-        "description": "GET /clients lists the client until it closes this id or its connection ends.\nThe clients of the API v1's websocket are among them. A name that another\nclient has is refused. To change the name or the type, send this again with the\nsame id.",
+        "description": "GET /clients lists the client until it closes this id or its connection ends.\nThe clients of the API v1's websocket are among them. A name that another\nclient has is refused. To change the name or the type, send this again with the\nsame id. Messages that wait for a slow client come together, and the oldest are\nleft out when there are too many.",
         "name": "join_clients",
         "payload": {
           "$ref": "#/components/schemas/JoinClients"
         },
-        "summary": "Say who you are, and join the clients that know of each other."
+        "summary": "Say who you are, and hear what other clients send you."
       },
       "Log": {
         "name": "log",
@@ -186,6 +199,14 @@
           "$ref": "#/components/schemas/Refused"
         },
         "summary": "A message was refused, and changed nothing. The connection stays open."
+      },
+      "SendClientMessage": {
+        "description": "The sender joins first (join_clients), so that the others know who it is. It is\nrefused when no client gets it. The ok says that LedFx passed it on, not that a\nclient read it.",
+        "name": "send_client_message",
+        "payload": {
+          "$ref": "#/components/schemas/SendClientMessage"
+        },
+        "summary": "Send a message to other clients that joined, of v2 or of v1."
       },
       "SoundSignals": {
         "description": "It has the sources that were asked for.",
@@ -399,6 +420,130 @@
         "title": "Changes",
         "type": "object"
       },
+      "ClientMessages": {
+        "description": "New messages from other clients, oldest first.",
+        "properties": {
+          "id": {
+            "maximum": 4294967295,
+            "minimum": 0,
+            "title": "ID",
+            "type": "integer"
+          },
+          "messages": {
+            "items": {
+              "$ref": "#/components/schemas/MessageFromClient"
+            },
+            "title": "Messages",
+            "type": "array"
+          },
+          "missed": {
+            "description": "How many messages before these were left out, as the client was too slow for them",
+            "title": "Missed",
+            "type": "integer"
+          },
+          "type": {
+            "const": "client_messages",
+            "default": "client_messages",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "id",
+          "messages",
+          "missed"
+        ],
+        "title": "ClientMessages",
+        "type": "object"
+      },
+      "ClientsById": {
+        "additionalProperties": false,
+        "description": "The clients with these ids. An id that no client has is no error.",
+        "properties": {
+          "client_ids": {
+            "items": {
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 256,
+            "minItems": 1,
+            "title": "Clients",
+            "type": "array"
+          },
+          "mode": {
+            "const": "ids",
+            "title": "Mode",
+            "type": "string"
+          }
+        },
+        "required": [
+          "mode",
+          "client_ids"
+        ],
+        "title": "ClientsById",
+        "type": "object"
+      },
+      "ClientsByName": {
+        "additionalProperties": false,
+        "description": "The clients with these names. A name that no client has is no error.",
+        "properties": {
+          "mode": {
+            "const": "names",
+            "title": "Mode",
+            "type": "string"
+          },
+          "names": {
+            "items": {
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]*$",
+              "type": "string"
+            },
+            "maxItems": 256,
+            "minItems": 1,
+            "title": "Names",
+            "type": "array"
+          }
+        },
+        "required": [
+          "mode",
+          "names"
+        ],
+        "title": "ClientsByName",
+        "type": "object"
+      },
+      "ClientsOfType": {
+        "additionalProperties": false,
+        "description": "The clients of one type, the sender too if it is of that type.",
+        "properties": {
+          "client_type": {
+            "enum": [
+              "controller",
+              "visualiser",
+              "mobile",
+              "display",
+              "api",
+              "not-set",
+              "unknown"
+            ],
+            "title": "Client type",
+            "type": "string"
+          },
+          "mode": {
+            "const": "type",
+            "title": "Mode",
+            "type": "string"
+          }
+        },
+        "required": [
+          "mode",
+          "client_type"
+        ],
+        "title": "ClientsOfType",
+        "type": "object"
+      },
       "Close": {
         "additionalProperties": false,
         "description": "End what the message with this id opened.\n\nNothing more comes for it after the ok. Closing an id that names nothing\nis no error.",
@@ -557,6 +702,22 @@
         "title": "Dmx",
         "type": "object"
       },
+      "EveryOtherClient": {
+        "additionalProperties": false,
+        "description": "All clients but the sender.",
+        "properties": {
+          "mode": {
+            "const": "all",
+            "title": "Mode",
+            "type": "string"
+          }
+        },
+        "required": [
+          "mode"
+        ],
+        "title": "EveryOtherClient",
+        "type": "object"
+      },
       "Hello": {
         "description": "Always the first message.",
         "properties": {
@@ -605,7 +766,7 @@
       },
       "JoinClients": {
         "additionalProperties": false,
-        "description": "Say who you are, and join the clients that know of each other.\n\nGET /clients lists the client until it closes this id or its connection ends.\nThe clients of the API v1's websocket are among them. A name that another\nclient has is refused. To change the name or the type, send this again with the\nsame id.",
+        "description": "Say who you are, and hear what other clients send you.\n\nGET /clients lists the client until it closes this id or its connection ends.\nThe clients of the API v1's websocket are among them. A name that another\nclient has is refused. To change the name or the type, send this again with the\nsame id. Messages that wait for a slow client come together, and the oldest are\nleft out when there are too many.",
         "properties": {
           "client_type": {
             "description": "What kind of client it is",
@@ -658,6 +819,7 @@
         "title": "JoinClients",
         "type": "object"
       },
+      "JsonValue": {},
       "Log": {
         "description": "New lines of LedFx's log, oldest first.",
         "properties": {
@@ -733,6 +895,39 @@
         "title": "LogLine",
         "type": "object"
       },
+      "MessageFromClient": {
+        "description": "What another client sent.",
+        "properties": {
+          "payload": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/JsonValue"
+            },
+            "description": "Whatever the clients agreed on: LedFx doesn't look at it",
+            "title": "Payload",
+            "type": "object"
+          },
+          "sender": {
+            "$ref": "#/components/schemas/MessageSender"
+          },
+          "topic": {
+            "enum": [
+              "visualiser_control",
+              "scene_sync",
+              "color_palette",
+              "custom"
+            ],
+            "title": "Topic",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sender",
+          "topic",
+          "payload"
+        ],
+        "title": "MessageFromClient",
+        "type": "object"
+      },
       "MessageKey": {
         "description": "Which sentence for people it is, and the values in it. A client that\nspeaks another language than English looks the key up in its own texts. For a\nkey that it doesn't know, it shows the English.",
         "properties": {
@@ -768,6 +963,40 @@
           "params"
         ],
         "title": "MessageKey",
+        "type": "object"
+      },
+      "MessageSender": {
+        "description": "The client that sent a message, as LedFx knows it.",
+        "properties": {
+          "client_type": {
+            "enum": [
+              "controller",
+              "visualiser",
+              "mobile",
+              "display",
+              "api",
+              "not-set",
+              "unknown"
+            ],
+            "title": "Client type",
+            "type": "string"
+          },
+          "id": {
+            "description": "As in GET /clients",
+            "title": "ID",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "client_type"
+        ],
+        "title": "MessageSender",
         "type": "object"
       },
       "Ok": {
@@ -1045,6 +1274,70 @@
           "change"
         ],
         "title": "ResourceNotice",
+        "type": "object"
+      },
+      "SendClientMessage": {
+        "additionalProperties": false,
+        "description": "Send a message to other clients that joined, of v2 or of v1.\n\nThe sender joins first (join_clients), so that the others know who it is. It is\nrefused when no client gets it. The ok says that LedFx passed it on, not that a\nclient read it.",
+        "properties": {
+          "id": {
+            "description": "Chosen by the client. It names what this message opens until a close or the end of the connection; used again, it replaces that.",
+            "maximum": 4294967295,
+            "minimum": 0,
+            "title": "ID",
+            "type": "integer"
+          },
+          "payload": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/JsonValue"
+            },
+            "description": "Whatever the clients agreed on, up to 2 KB as JSON. LedFx passes it on, and doesn't look at it",
+            "title": "Payload",
+            "type": "object",
+            "x-ledfx-max-json-bytes": 2048
+          },
+          "to": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/EveryOtherClient"
+              },
+              {
+                "$ref": "#/components/schemas/ClientsOfType"
+              },
+              {
+                "$ref": "#/components/schemas/ClientsByName"
+              },
+              {
+                "$ref": "#/components/schemas/ClientsById"
+              }
+            ],
+            "title": "To"
+          },
+          "topic": {
+            "description": "What it is about",
+            "enum": [
+              "visualiser_control",
+              "scene_sync",
+              "color_palette",
+              "custom"
+            ],
+            "title": "Topic",
+            "type": "string"
+          },
+          "type": {
+            "const": "send_client_message",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "topic",
+          "to",
+          "payload"
+        ],
+        "title": "SendClientMessage",
         "type": "object"
       },
       "SoundSignals": {
@@ -1760,7 +2053,54 @@
           }
         ]
       },
-      "summary": "Say who you are, and join the clients that know of each other.",
+      "summary": "Say who you are, and hear what other clients send you.",
+      "tags": [
+        {
+          "name": "clients"
+        }
+      ]
+    },
+    "join_clients.sends": {
+      "action": "send",
+      "channel": {
+        "$ref": "#/channels/websocket"
+      },
+      "messages": [
+        {
+          "$ref": "#/channels/websocket/messages/ClientMessages"
+        }
+      ],
+      "summary": "What join_clients opens.",
+      "tags": [
+        {
+          "name": "clients"
+        }
+      ]
+    },
+    "send_client_message": {
+      "action": "receive",
+      "channel": {
+        "$ref": "#/channels/websocket"
+      },
+      "messages": [
+        {
+          "$ref": "#/channels/websocket/messages/SendClientMessage"
+        }
+      ],
+      "reply": {
+        "channel": {
+          "$ref": "#/channels/websocket"
+        },
+        "messages": [
+          {
+            "$ref": "#/channels/websocket/messages/Ok"
+          },
+          {
+            "$ref": "#/channels/websocket/messages/Refused"
+          }
+        ]
+      },
+      "summary": "Send a message to other clients that joined, of v2 or of v1.",
       "tags": [
         {
           "name": "clients"

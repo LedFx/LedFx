@@ -39,6 +39,69 @@ export interface components {
             type: "changes";
         };
         /**
+         * ClientMessages
+         * @description New messages from other clients, oldest first.
+         */
+        ClientMessages: {
+            /** ID */
+            id: number;
+            /** Messages */
+            messages: components["schemas"]["MessageFromClient"][];
+            /**
+             * Missed
+             * @description How many messages before these were left out, as the client was too slow for them
+             */
+            missed: number;
+            /**
+             * Type
+             * @default client_messages
+             * @constant
+             */
+            type: "client_messages";
+        };
+        /**
+         * ClientsById
+         * @description The clients with these ids. An id that no client has is no error.
+         */
+        ClientsById: {
+            /** Clients */
+            client_ids: string[];
+            /**
+             * Mode
+             * @constant
+             */
+            mode: "ids";
+        };
+        /**
+         * ClientsByName
+         * @description The clients with these names. A name that no client has is no error.
+         */
+        ClientsByName: {
+            /**
+             * Mode
+             * @constant
+             */
+            mode: "names";
+            /** Names */
+            names: string[];
+        };
+        /**
+         * ClientsOfType
+         * @description The clients of one type, the sender too if it is of that type.
+         */
+        ClientsOfType: {
+            /**
+             * Client type
+             * @enum {string}
+             */
+            client_type: "controller" | "visualiser" | "mobile" | "display" | "api" | "not-set" | "unknown";
+            /**
+             * Mode
+             * @constant
+             */
+            mode: "type";
+        };
+        /**
          * Close
          * @description End what the message with this id opened.
          *
@@ -113,6 +176,17 @@ export interface components {
             universes: components["schemas"]["Universe"][];
         };
         /**
+         * EveryOtherClient
+         * @description All clients but the sender.
+         */
+        EveryOtherClient: {
+            /**
+             * Mode
+             * @constant
+             */
+            mode: "all";
+        };
+        /**
          * Hello
          * @description Always the first message.
          */
@@ -143,12 +217,13 @@ export interface components {
         };
         /**
          * JoinClients
-         * @description Say who you are, and join the clients that know of each other.
+         * @description Say who you are, and hear what other clients send you.
          *
          *     GET /clients lists the client until it closes this id or its connection ends.
          *     The clients of the API v1's websocket are among them. A name that another
          *     client has is refused. To change the name or the type, send this again with the
-         *     same id.
+         *     same id. Messages that wait for a slow client come together, and the oldest are
+         *     left out when there are too many.
          */
         JoinClients: {
             /**
@@ -173,6 +248,7 @@ export interface components {
              */
             type: "join_clients";
         };
+        JsonValue: unknown;
         /**
          * Log
          * @description New lines of LedFx's log, oldest first.
@@ -221,6 +297,25 @@ export interface components {
             time: string;
         };
         /**
+         * MessageFromClient
+         * @description What another client sent.
+         */
+        MessageFromClient: {
+            /**
+             * Payload
+             * @description Whatever the clients agreed on: LedFx doesn't look at it
+             */
+            payload: {
+                [key: string]: components["schemas"]["JsonValue"];
+            };
+            sender: components["schemas"]["MessageSender"];
+            /**
+             * Topic
+             * @enum {string}
+             */
+            topic: "visualiser_control" | "scene_sync" | "color_palette" | "custom";
+        };
+        /**
          * MessageKey
          * @description Which sentence for people it is, and the values in it. A client that
          *     speaks another language than English looks the key up in its own texts. For a
@@ -239,6 +334,24 @@ export interface components {
             params: {
                 [key: string]: string | number | boolean;
             };
+        };
+        /**
+         * MessageSender
+         * @description The client that sent a message, as LedFx knows it.
+         */
+        MessageSender: {
+            /**
+             * Client type
+             * @enum {string}
+             */
+            client_type: "controller" | "visualiser" | "mobile" | "display" | "api" | "not-set" | "unknown";
+            /**
+             * ID
+             * @description As in GET /clients
+             */
+            id: string;
+            /** Name */
+            name: string;
         };
         /**
          * Ok
@@ -357,6 +470,41 @@ export interface components {
              * @description A later version of LedFx can name others: ignore those.
              */
             resource: components["schemas"]["Resource"] | string;
+        };
+        /**
+         * SendClientMessage
+         * @description Send a message to other clients that joined, of v2 or of v1.
+         *
+         *     The sender joins first (join_clients), so that the others know who it is. It is
+         *     refused when no client gets it. The ok says that LedFx passed it on, not that a
+         *     client read it.
+         */
+        SendClientMessage: {
+            /**
+             * ID
+             * @description Chosen by the client. It names what this message opens until a close or the end of the connection; used again, it replaces that.
+             */
+            id: number;
+            /**
+             * Payload
+             * @description Whatever the clients agreed on, up to 2 KB as JSON. LedFx passes it on, and doesn't look at it
+             */
+            payload: {
+                [key: string]: components["schemas"]["JsonValue"];
+            };
+            /** To */
+            to: components["schemas"]["EveryOtherClient"] | components["schemas"]["ClientsOfType"] | components["schemas"]["ClientsByName"] | components["schemas"]["ClientsById"];
+            /**
+             * Topic
+             * @description What it is about
+             * @enum {string}
+             */
+            topic: "visualiser_control" | "scene_sync" | "color_palette" | "custom";
+            /**
+             * Type
+             * @constant
+             */
+            type: "send_client_message";
         };
         /**
          * SoundSignals

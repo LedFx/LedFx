@@ -7,8 +7,9 @@ from collections.abc import Collection
 from dataclasses import dataclass
 from typing import Annotated, Literal, Self
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, JsonValue
 
+from ledfx.api.client_messages import BroadcastType, ClientType
 from ledfx.api.v2.core.problem import Problem
 from ledfx.api.v2.models.dmx_input import Universe
 from ledfx.effect_builder.follow import Signals
@@ -295,6 +296,36 @@ class Log(ServerMessage):
     lines: list[LogLine]
     missed: int = Field(
         description="How many lines before these were left out, as the client was"
+        " too slow for them"
+    )
+
+
+class MessageSender(ServerMessage):
+    """The client that sent a message, as LedFx knows it."""
+
+    id: str = Field(description="As in GET /clients")
+    name: str
+    client_type: ClientType
+
+
+class MessageFromClient(ServerMessage):
+    """What another client sent."""
+
+    sender: MessageSender
+    topic: BroadcastType
+    payload: dict[str, JsonValue] = Field(
+        description="Whatever the clients agreed on: LedFx doesn't look at it"
+    )
+
+
+class ClientMessages(ServerMessage):
+    """New messages from other clients, oldest first."""
+
+    type: Literal["client_messages"] = "client_messages"
+    id: StreamId
+    messages: list[MessageFromClient]
+    missed: int = Field(
+        description="How many messages before these were left out, as the client was"
         " too slow for them"
     )
 
