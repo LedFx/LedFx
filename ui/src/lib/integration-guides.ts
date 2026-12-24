@@ -6,13 +6,17 @@ import HouseIcon from '@lucide/svelte/icons/house';
 import MusicIcon from '@lucide/svelte/icons/music';
 import MessageSquareIcon from '@lucide/svelte/icons/message-square';
 import LampIcon from '@lucide/svelte/icons/lamp-desk';
+import SpeakerIcon from '@lucide/svelte/icons/speaker';
 import SlidersIcon from '@lucide/svelte/icons/sliders-vertical';
 import type { Integration, Settings } from '$lib/api/types';
+import BrokerSearch from '$lib/components/broker-search.svelte';
 import DmxLinks from '$lib/components/dmx-links.svelte';
 import HomeAssistantEntities from '$lib/components/home-assistant-entities.svelte';
 import MqttMessages from '$lib/components/mqtt-messages.svelte';
+import MusicAssistantSearch from '$lib/components/music-assistant-search.svelte';
 import QlcLinks from '$lib/components/qlc-links.svelte';
 import SongMoments from '$lib/components/song-moments.svelte';
+import SpeakerChoice from '$lib/components/speaker-choice.svelte';
 import WledSound from '$lib/components/wled-sound.svelte';
 import { m } from '$lib/paraglide/messages.js';
 import type { Field } from '$lib/schema/fields';
@@ -36,8 +40,8 @@ export interface Guide {
 	gives: Text[];
 	/** What has to be there before it can connect. */
 	needs: Need[];
-	/** LedFx can search the network for what it connects to: a broker. No schema says so yet. */
-	findsBroker?: true;
+	/** Searches the network for what it connects to, and fills in the form. */
+	search?: Component<{ choose: (settings: Settings) => void }>;
 	/** Where to look when it doesn't connect, the likeliest first. */
 	checks: Text[];
 	/** What to do with it: this is on its page. */
@@ -57,7 +61,7 @@ export const GUIDES: Partial<Record<string, Guide>> = {
 	// https://github.com/home-assistant/addons/blob/master/mosquitto/DOCS.md
 	mqtt_hass: {
 		icon: HouseIcon,
-		findsBroker: true,
+		search: BrokerSearch,
 		gives: [
 			m.integration_guides_hass_gives_lights,
 			m.integration_guides_hass_gives_scenes,
@@ -91,7 +95,7 @@ export const GUIDES: Partial<Record<string, Guide>> = {
 	},
 	mqtt: {
 		icon: MessageSquareIcon,
-		findsBroker: true,
+		search: BrokerSearch,
 		gives: [m.integration_guides_mqtt_gives_scenes, m.integration_guides_mqtt_gives_presence],
 		needs: [
 			{
@@ -227,6 +231,39 @@ export const GUIDES: Partial<Record<string, Guide>> = {
 		],
 		use: { title: m.integration_guides_spotify_use, part: SongMoments },
 		removes: m.integration_guides_spotify_removes
+	},
+	// https://www.music-assistant.io/settings/profile/#long-lived-access-tokens
+	// https://www.music-assistant.io/faq/how-to/#access-the-ma-views-directly-via-url
+	music_assistant: {
+		icon: SpeakerIcon,
+		search: MusicAssistantSearch,
+		gives: [
+			m.integration_guides_music_assistant_gives_song,
+			m.integration_guides_music_assistant_gives_cover,
+			m.integration_guides_music_assistant_gives_buttons
+		],
+		needs: [
+			{
+				title: m.integration_guides_music_assistant_other_title,
+				text: m.integration_guides_music_assistant_other_text
+			},
+			{
+				title: m.integration_guides_music_assistant_token_title,
+				text: m.integration_guides_music_assistant_token_text,
+				link: {
+					label: m.integration_guides_music_assistant_token_link,
+					url: 'https://www.music-assistant.io/settings/profile/#long-lived-access-tokens'
+				}
+			}
+		],
+		checks: [
+			m.integration_guides_music_assistant_check_address,
+			m.integration_guides_music_assistant_check_version,
+			m.integration_guides_music_assistant_check_token,
+			IN_DOCKER
+		],
+		use: { title: m.integration_guides_music_assistant_use, part: SpeakerChoice },
+		settings: ['speaker']
 	}
 };
 

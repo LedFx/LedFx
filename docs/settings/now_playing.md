@@ -32,12 +32,15 @@ Assistant 2.7 or newer.
 
 1. In Music Assistant, open your profile, and make a long-lived access token there. It is
    shown only once, and is good for a year: LedFx then says that it needs a new one.
-2. In LedFx, add **Music Assistant** under Integrations. Enter the address that you open
-   Music Assistant with, without `http://` and the port, and the token.
+2. In LedFx, open **Settings**, press **Add an integration**, then **Music Assistant**. Press
+   **Search**, and **Use** beside the server that it finds. If it finds none, enter the
+   address that you open Music Assistant with, without `http://` and the port.
+3. Paste the token, and press **Add**.
 
 LedFx takes the song and the cover from the first speaker that plays, and stays with that
 one until it stops, or is paused for more than a few seconds while another one plays. If
-several people listen in your home, choose the speaker that counts. Speakers that play as
+several people listen in your home, choose the speaker that counts on the integration's
+page, under **Whose song counts**. Speakers that play as
 a group count as one. One that Music Assistant hides, such as the player of a browser,
 doesn't count.
 

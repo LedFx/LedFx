@@ -290,6 +290,8 @@ services:
     networks: [lan]
     volumes:
       - music:/media/testbed:ro
+    # Its developer mode has speakers that make no sound.
+    environment: { PYTHONDEVMODE: '1' }
     tmpfs: [/data]
     healthcheck:
       test: python3 -c "import urllib.request as r; r.urlopen('http://127.0.0.1:8095/info')"

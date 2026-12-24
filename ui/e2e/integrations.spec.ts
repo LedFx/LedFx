@@ -248,6 +248,81 @@ test('a broker that the search finds is filled in, and not saved', async ({ page
 	expect(await read(request, '/api/v2/integrations')).toEqual([]);
 });
 
+test('Music Assistant: found, let in with a token, and a speaker chosen', async ({
+	page,
+	request
+}) => {
+	await answerSearches(page, {
+		'music-assistant': {
+			result: [
+				{ found: 'music_assistant', name: 'Music Assistant', address: '192.0.2.40', port: 8095 }
+			]
+		}
+	});
+	await page.goto('/#/add-integration/music_assistant');
+	const form = page.getByRole('form', { name: 'Integration settings' });
+	await expect(form.getByText('Speaker')).toBeHidden(); // it is chosen once LedFx is connected
+	await page.getByRole('button', { name: 'Search' }).click();
+	await page.getByRole('button', { name: 'Use Music Assistant' }).click();
+	await expect(form.getByRole('textbox', { name: /^Address/ })).toHaveValue('192.0.2.40');
+
+	// Nothing answers there, so what a server would say is made up.
+	const { id } = await (
+		await request.post('/api/v2/integrations', {
+			data: { type: 'music_assistant', config: { token: 'made-up' }, active: false }
+		})
+	).json();
+	let status = 'connecting';
+	await page.route(/\/api\/v2\/integrations$/, async (route) => {
+		const response = await route.fetch();
+		const all = (await response.json()) as object[];
+		await route.fulfill({ json: all.map((each) => ({ ...each, active: true, status })) });
+	});
+	let speakers = [
+		{ id: 'p2', name: 'Kitchen', online: true, is_playing: true },
+		{ id: 'p1', name: 'Bedroom', online: false, is_playing: false }
+	];
+	await page.route('**/api/v2/integrations/*/speakers', (route) =>
+		route.fulfill({ json: speakers })
+	);
+	await play(page, () => ({ source: 'music_assistant', actions: ['pause'] }));
+	const stored = async () =>
+		(await read(request, `/api/v2/integrations/${id}`)).config.speaker as string;
+
+	await page.goto('about:blank'); // what was filled in isn't sent
+	await page.goto(`/#/integrations/${id}`);
+	const choice = page.getByRole('region', { name: 'Whose song counts' });
+	await expect(choice).toContainText('Once LedFx is connected');
+	await expect(choice.getByRole('radio')).toHaveCount(0);
+
+	status = 'connected';
+	await page.reload();
+	await expect(choice).toContainText('Steady Beat');
+	await expect(choice.getByRole('button', { name: 'Pause the song' })).toBeVisible();
+	const rows = choice.getByRole('listitem');
+	await expect(rows).toHaveText([
+		/^\s*Whichever plays\s*$/,
+		/Bedroom\s*Not there now/,
+		/Kitchen\s*Playing/
+	]);
+	await expect(choice.getByRole('radio', { name: 'Whichever plays' })).toBeChecked();
+	await choice.getByRole('radio', { name: /Kitchen/ }).check();
+	await expect.poll(stored).toBe('p2');
+	await expect(choice.getByRole('radio', { name: /Kitchen/ })).toBeEnabled();
+
+	// One that is gone stays chosen, without its id.
+	speakers = speakers.slice(1);
+	await page.reload();
+	const gone = choice.getByRole('radio', { name: /The speaker you chose before/ });
+	await expect(gone).toBeChecked();
+	await expect(choice).not.toContainText('p2');
+	await choice.getByRole('radio', { name: 'Whichever plays' }).check();
+	await expect.poll(stored).toBe('');
+	await expect(gone).toBeHidden();
+
+	await request.delete(`/api/v2/integrations/${id}`);
+});
+
 test('a search for a broker that finds none doesn’t say there is none', async ({ page }) => {
 	await answerSearches(page, {});
 	await page.goto('/#/add-integration/mqtt');

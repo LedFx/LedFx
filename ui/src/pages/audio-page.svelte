@@ -5,6 +5,7 @@
 	import ConfigSection from '$lib/components/config-section.svelte';
 	import EmptyState from '$lib/components/empty-state.svelte';
 	import PageHeader from '$lib/components/page-header.svelte';
+	import RadioRow from '$lib/components/radio-row.svelte';
 	import ReactMore from '$lib/components/react-more.svelte';
 	import Spectrum from '$lib/components/spectrum.svelte';
 	import StatusText from '$lib/components/status-text.svelte';
@@ -49,25 +50,20 @@
 				{#each audio.inputs as input (input.id)}
 					{const server = $derived(serverOf(input))}
 					<li class="flex items-center hover:bg-accent has-focus-visible:bg-accent">
-						<label
-							aria-busy={input.id === choosing}
-							class="flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-3 px-4 py-2 text-sm aria-busy:animate-pulse"
+						<RadioRow
+							name="input"
+							label={input.name}
+							checked={input.id === (choosing ?? audio.chosen?.id)}
+							disabled={choosing !== undefined || !input.available}
+							busy={input.id === choosing}
+							choose={() => choose(input)}
 						>
-							<input
-								type="radio"
-								name="input"
-								class="size-4 shrink-0 accent-primary"
-								checked={input.id === (choosing ?? audio.chosen?.id)}
-								disabled={choosing !== undefined || !input.available}
-								onchange={() => choose(input)}
-							/>
-							<span class="min-w-0 flex-1 font-medium break-words">{input.name}</span>
 							{#if input.available}
 								<span class="text-muted-foreground">{input.system}</span>
 							{:else}
 								<StatusText tone="bad" text={m.shared_not_there()} />
 							{/if}
-						</label>
+						</RadioRow>
 						{#if server}
 							<a
 								href={href({ name: 'sound-server', id: server.key })}
