@@ -12,6 +12,9 @@ import pytest_asyncio
 from ledfx.configuration.fields import DeviceId, VirtualId
 from ledfx.configuration.models import OneshotParams, Scene, SilenceSceneConfig
 from ledfx.devices import Device, DeviceManager
+from ledfx.effect_builder.description import read_description
+from ledfx.effect_builder.effect import BuiltEffect
+from ledfx.effect_builder.version import version_of
 from ledfx.events import EffectCycleCompleteEvent
 from ledfx.integrations.dmx_input import DMXInput
 from ledfx.playlists import PlaylistManager
@@ -465,6 +468,43 @@ async def test_deleting_a_light_does_not_end_the_silence_scene(
     assert not controller.shown.recovery_pending
     assert ledfx.virtuals.get_or_raise(STRIP).active
     assert ledfx.playlists._active_index == 0
+    assert (await ledfx.playlists.get_state())["paused"] is False
+    controller.stop_monitoring()
+
+
+async def delete_the_light_of_the_draft(ledfx: MagicMock, draft: BuiltEffect) -> None:
+    ledfx.virtuals.remove(OTHER)
+
+
+async def end_the_draft(ledfx: MagicMock, draft: BuiltEffect) -> None:
+    """As when its time is over."""
+    ledfx.virtuals.end_draft(OTHER, draft)
+
+
+@pytest.mark.parametrize("end", [delete_the_light_of_the_draft, end_the_draft])
+async def test_a_draft_that_goes_takes_nothing_back(
+    ledfx: MagicMock, end: Callable[[MagicMock, BuiltEffect], Awaitable[None]]
+) -> None:
+    """The light that it had taken the pixels from gets them back, but nobody
+    switched that light on."""
+    add_virtual(ledfx, OTHER, "Other", [["lamp", 0, 3, False]])
+    nothing_drawn = read_description({"version": 1, "nodes": [], "output": None})
+    draft = BuiltEffect(ledfx, {}, version_of(nothing_drawn, ledfx.palette))
+    await start_playlist(ledfx)
+    ledfx.virtuals.show_draft(OTHER, draft, MagicMock())
+    strip = ledfx.virtuals.get_or_raise(STRIP)
+    assert not strip.active
+    controller = await the_music_stops(ledfx)
+    assert controller.shown.lights_let_go
+
+    await end(ledfx, draft)
+    await settle()
+
+    assert strip.active
+    assert controller.shown.lights_let_go
+    assert not is_sent_to(ledfx)
+    await sound(controller)
+    assert is_sent_to(ledfx)
     assert (await ledfx.playlists.get_state())["paused"] is False
     controller.stop_monitoring()
 

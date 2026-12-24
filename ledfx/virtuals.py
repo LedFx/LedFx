@@ -4836,7 +4836,10 @@ class VirtualManager:
             return
         with self.turning_devices_off_afterwards():
             virtual.take_draft_off()
-            self._temporary_effects.put_back_displaced_by(virtual)
+            # Nobody switches on the lights that get their pixels back: a silence
+            # goes on.
+            with self._ledfx.events.automated():
+                self._temporary_effects.put_back_displaced_by(virtual)
         self._ledfx.events.fire_event(
             ResourceChangedEvent(Resource.VIRTUAL, virtual.id)
         )

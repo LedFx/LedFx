@@ -615,8 +615,8 @@ class SilenceSceneController:
                 virtual_id = VirtualId(stored_id)
                 virtual = self._ledfx.virtuals.get(virtual_id)
                 if virtual is None:
-                    _LOGGER.warning(
-                        "Recovery snapshot references missing virtual %s", virtual_id
+                    _LOGGER.info(
+                        "Virtual %s is gone since the silence began", virtual_id
                     )
                     continue
                 try:
