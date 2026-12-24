@@ -215,7 +215,8 @@ class ClientsById(_Target):
     ]
 
     def as_config(self) -> TargetConfig:
-        return {"mode": "uuids", "uuids": self.client_ids}
+        # Each once, also if it is listed twice.
+        return {"mode": "uuids", "uuids": list(dict.fromkeys(self.client_ids))}
 
 
 class SendClientMessage(ClientMessage):

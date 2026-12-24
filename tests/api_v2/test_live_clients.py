@@ -274,6 +274,26 @@ async def test_a_message_to_ids(server: LiveServer) -> None:
     await phone.expect_nothing_more()
 
 
+async def test_a_client_that_is_listed_twice_gets_a_message_once(
+    server: LiveServer,
+) -> None:
+    tablet = await joined(server, "Tablet", "display")
+    wall = await joined(server, "Wall", "display")
+    sent: list[ClientBroadcastEvent] = []
+    server.connections[0]._ledfx.events.add_listener(
+        sent.append, Event.CLIENT_BROADCAST
+    )
+    wall_id = server.connections[1].client_id
+    for to in (
+        {"mode": "ids", "client_ids": [wall_id, wall_id]},
+        {"mode": "names", "names": ["Wall", "Wall"]},
+    ):
+        assert (await tell(tablet, to, {"n": 1}))["type"] == "ok"
+        assert await payloads(wall) == [{"n": 1}]
+    assert [event.target_uuids for event in sent] == [[wall_id], [wall_id]]
+    await wall.expect_nothing_more()
+
+
 async def test_a_message_for_nobody_is_refused(server: LiveServer) -> None:
     tablet = await joined(server, "Tablet", "display")
     assert problem(await tell(tablet, EVERYONE, {})) == (409, "no_client_for_message")
