@@ -4,6 +4,7 @@ import re
 import subprocess
 import sys
 import time
+from dataclasses import dataclass
 from pathlib import Path
 
 import pytest
@@ -12,6 +13,25 @@ import requests
 from tests.test_utilities.ports import port_of_its_own
 
 START_TIMEOUT = 60.0
+
+
+@dataclass(frozen=True)
+class Certificate:
+    """What people put in the folder of LedFx's settings for HTTPS."""
+
+    chain: str
+    key: str
+
+    def store(self, config_folder: Path) -> tuple[Path, Path]:
+        """Returns where LedFx finds the chain and the key."""
+        folder = config_folder / "ssl"
+        folder.mkdir(parents=True)
+        chain, key = folder / "fullchain.pem", folder / "privkey.pem"
+        chain.write_text(self.chain, encoding="ascii")
+        key.write_text(self.key, encoding="ascii")
+        return chain, key
+
+
 # What LedFx logs once its port is its own.
 LISTENING = "Started webinterface at"
 # What LedFx logs when another process has its port. The number is EADDRINUSE
@@ -29,9 +49,19 @@ def lost_its_port(log: str) -> bool:
 class RunningLedFx:
     """LedFx started as a command, with its log in a file."""
 
-    def __init__(self, folder: Path, port: int, log_level: str = "-v") -> None:
+    def __init__(
+        self,
+        folder: Path,
+        port: int,
+        log_level: str = "-v",
+        certificate: Certificate | None = None,
+    ) -> None:
         folder.mkdir()
         self.port = port
+        self.port_s = port_of_its_own()
+        config_folder = folder / "config"
+        if certificate is not None:
+            certificate.store(config_folder)
         self._log_path = folder / "ledfx.log"
         with open(self._log_path, "wb") as log:
             self.process = subprocess.Popen(
@@ -43,9 +73,9 @@ class RunningLedFx:
                     "-p",
                     str(self.port),
                     "--port_secure",
-                    str(port_of_its_own()),
+                    str(self.port_s),
                     "-c",
-                    str(folder / "config"),
+                    str(config_folder),
                     log_level,
                 ],
                 stdout=log,
@@ -86,7 +116,10 @@ class RunningLedFx:
 
 
 def start_ledfx(
-    folder: Path, max_tries: int = 3, log_level: str = "-v"
+    folder: Path,
+    max_tries: int = 3,
+    log_level: str = "-v",
+    certificate: Certificate | None = None,
 ) -> RunningLedFx:
     """Start LedFx and wait until it answers. The caller kills it.
 
@@ -94,7 +127,9 @@ def start_ledfx(
     that lost its port is started again on another."""
     last_log = ""
     for attempt in range(max_tries):
-        ledfx = RunningLedFx(folder / f"ledfx-{attempt}", port_of_its_own(), log_level)
+        ledfx = RunningLedFx(
+            folder / f"ledfx-{attempt}", port_of_its_own(), log_level, certificate
+        )
         try:
             if ledfx.wait_for_its_port():
                 ledfx.wait_until_it_answers()
