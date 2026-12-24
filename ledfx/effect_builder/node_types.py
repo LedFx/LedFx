@@ -11,6 +11,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
 
+from ledfx.configuration.fields import X_LABELS, JsonExtra
 from ledfx.effect_builder.parameters import (
     CLOSED,
     IS_PLAIN,
@@ -96,6 +97,43 @@ class GradientParams(GeneratorParams):
         False,
         title="There and back",
         description="Runs through the gradient and back, so there is no hard edge",
+    )
+
+
+# As text, so that parts of a beat stay exact and can be read.
+Beats = Literal["1/16", "1/8", "1/4", "1/2", "1", "2", "4", "8", "16"]
+_BEATS: Mapping[Beats, str] = {
+    "1/16": "1/16 of a beat",
+    "1/8": "1/8 of a beat",
+    "1/4": "1/4 of a beat",
+    "1/2": "1/2 of a beat",
+    "1": "1 beat",
+    "2": "2 beats",
+    "4": "4 beats",
+    "8": "8 beats",
+    "16": "16 beats",
+}
+
+
+class StepsParams(GeneratorParams):
+    gradient: Gradient = Field(
+        _RAINBOW, title="Colours", description="The light takes one after the other"
+    )
+    count: Annotated[int, Field(ge=2, le=24), IS_PLAIN] = Field(
+        8,
+        title="How many colours",
+        description="It takes so many from the gradient, evenly spread",
+    )
+    beats: Annotated[Beats, JsonExtra({X_LABELS: dict(_BEATS)})] = Field(
+        "1",
+        title="Beats",
+        description="How long each colour stays. Quick changes of a whole light can harm"
+        " people with photosensitive epilepsy",
+    )
+    fade_ms: Annotated[Setting, Number(0, 2000)] = Field(
+        0.0,
+        title="Fade",
+        description="How long a colour takes to go over into the next, in ms",
     )
 
 
@@ -382,6 +420,12 @@ NODE_TYPES: Mapping[str, NodeType] = {
     "solid": NodeType("Colour", "One colour", Suits.BOTH, SolidParams),
     "gradient": NodeType(
         "Gradient", "Colours that move along the light", Suits.BOTH, GradientParams
+    ),
+    "steps": NodeType(
+        "Colour steps",
+        "One colour on the whole light, and the next on the beat",
+        Suits.BOTH,
+        StepsParams,
     ),
     "waves": NodeType("Waves", "Soft waves, clear in between", Suits.BOTH, WavesParams),
     "bars": NodeType(

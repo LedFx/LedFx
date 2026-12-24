@@ -15560,7 +15560,7 @@ export interface components {
              */
             dials?: components["schemas"]["Dial"][];
             /** Nodes */
-            nodes: (components["schemas"]["EffectNode_solid-Input"] | components["schemas"]["EffectNode_gradient-Input"] | components["schemas"]["EffectNode_waves-Input"] | components["schemas"]["EffectNode_bars-Input"] | components["schemas"]["EffectNode_sparks-Input"] | components["schemas"]["EffectNode_noise-Input"] | components["schemas"]["EffectNode_spectrum-Input"] | components["schemas"]["EffectNode_shape-Input"] | components["schemas"]["EffectNode_text-Input"] | components["schemas"]["EffectNode_picture-Input"] | components["schemas"]["EffectNode_layer-Input"])[];
+            nodes: (components["schemas"]["EffectNode_solid-Input"] | components["schemas"]["EffectNode_gradient-Input"] | components["schemas"]["EffectNode_steps-Input"] | components["schemas"]["EffectNode_waves-Input"] | components["schemas"]["EffectNode_bars-Input"] | components["schemas"]["EffectNode_sparks-Input"] | components["schemas"]["EffectNode_noise-Input"] | components["schemas"]["EffectNode_spectrum-Input"] | components["schemas"]["EffectNode_shape-Input"] | components["schemas"]["EffectNode_text-Input"] | components["schemas"]["EffectNode_picture-Input"] | components["schemas"]["EffectNode_layer-Input"])[];
             /**
              * Output
              * @description The node whose image the lights show. null: they stay dark
@@ -15581,7 +15581,7 @@ export interface components {
              */
             dials?: components["schemas"]["Dial"][];
             /** Nodes */
-            nodes: (components["schemas"]["EffectNode_solid-Output"] | components["schemas"]["EffectNode_gradient-Output"] | components["schemas"]["EffectNode_waves-Output"] | components["schemas"]["EffectNode_bars-Output"] | components["schemas"]["EffectNode_sparks-Output"] | components["schemas"]["EffectNode_noise-Output"] | components["schemas"]["EffectNode_spectrum-Output"] | components["schemas"]["EffectNode_shape-Output"] | components["schemas"]["EffectNode_text-Output"] | components["schemas"]["EffectNode_picture-Output"] | components["schemas"]["EffectNode_layer-Output"])[];
+            nodes: (components["schemas"]["EffectNode_solid-Output"] | components["schemas"]["EffectNode_gradient-Output"] | components["schemas"]["EffectNode_steps-Output"] | components["schemas"]["EffectNode_waves-Output"] | components["schemas"]["EffectNode_bars-Output"] | components["schemas"]["EffectNode_sparks-Output"] | components["schemas"]["EffectNode_noise-Output"] | components["schemas"]["EffectNode_spectrum-Output"] | components["schemas"]["EffectNode_shape-Output"] | components["schemas"]["EffectNode_text-Output"] | components["schemas"]["EffectNode_picture-Output"] | components["schemas"]["EffectNode_layer-Output"])[];
             /**
              * Output
              * @description The node whose image the lights show. null: they stay dark
@@ -15602,7 +15602,7 @@ export interface components {
              */
             dials?: components["schemas"]["Dial"][];
             /** Nodes */
-            nodes?: (components["schemas"]["EffectNode_solid-Input"] | components["schemas"]["EffectNode_gradient-Input"] | components["schemas"]["EffectNode_waves-Input"] | components["schemas"]["EffectNode_bars-Input"] | components["schemas"]["EffectNode_sparks-Input"] | components["schemas"]["EffectNode_noise-Input"] | components["schemas"]["EffectNode_spectrum-Input"] | components["schemas"]["EffectNode_shape-Input"] | components["schemas"]["EffectNode_text-Input"] | components["schemas"]["EffectNode_picture-Input"] | components["schemas"]["EffectNode_layer-Input"])[];
+            nodes?: (components["schemas"]["EffectNode_solid-Input"] | components["schemas"]["EffectNode_gradient-Input"] | components["schemas"]["EffectNode_steps-Input"] | components["schemas"]["EffectNode_waves-Input"] | components["schemas"]["EffectNode_bars-Input"] | components["schemas"]["EffectNode_sparks-Input"] | components["schemas"]["EffectNode_noise-Input"] | components["schemas"]["EffectNode_spectrum-Input"] | components["schemas"]["EffectNode_shape-Input"] | components["schemas"]["EffectNode_text-Input"] | components["schemas"]["EffectNode_picture-Input"] | components["schemas"]["EffectNode_layer-Input"])[];
             /**
              * Output
              * @description The node whose image the lights show. null: they stay dark
@@ -16418,6 +16418,66 @@ export interface components {
              */
             rise_ms?: number;
         };
+        /** EffectNodeParams_steps */
+        "EffectNodeParams_steps-Input": {
+            /**
+             * Beats
+             * @description How long each colour stays. Quick changes of a whole light can harm people with photosensitive epilepsy
+             * @enum {string}
+             */
+            beats?: "1/16" | "1/8" | "1/4" | "1/2" | "1" | "2" | "4" | "8" | "16";
+            /**
+             * Brightness
+             * @description Darkens the image
+             */
+            brightness?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
+            /**
+             * How many colours
+             * @description It takes so many from the gradient, evenly spread
+             */
+            count?: number;
+            /**
+             * Fade
+             * @description How long a colour takes to go over into the next, in ms
+             */
+            fade_ms?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
+            /**
+             * Colours
+             * Format: gradient
+             * @description The light takes one after the other
+             */
+            gradient?: string;
+        };
+        /** EffectNodeParams_steps */
+        "EffectNodeParams_steps-Output": {
+            /**
+             * Beats
+             * @description How long each colour stays. Quick changes of a whole light can harm people with photosensitive epilepsy
+             * @enum {string}
+             */
+            beats?: "1/16" | "1/8" | "1/4" | "1/2" | "1" | "2" | "4" | "8" | "16";
+            /**
+             * Brightness
+             * @description Darkens the image
+             */
+            brightness?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
+            /**
+             * How many colours
+             * @description It takes so many from the gradient, evenly spread
+             */
+            count?: number;
+            /**
+             * Fade
+             * @description How long a colour takes to go over into the next, in ms
+             */
+            fade_ms?: number | components["schemas"]["FollowsSound"] | components["schemas"]["ByFormula"];
+            /**
+             * Colours
+             * Format: gradient
+             * @description The light takes one after the other
+             */
+            gradient?: string;
+        };
         /** EffectNodeParams_text */
         "EffectNodeParams_text-Input": {
             /**
@@ -16979,6 +17039,46 @@ export interface components {
              * @enum {string}
              */
             type: "spectrum";
+        };
+        /**
+         * EffectNode_steps
+         * @description One colour on the whole light, and the next on the beat
+         */
+        "EffectNode_steps-Input": {
+            /** ID */
+            id: string;
+            inputs?: components["schemas"]["NoInputs"];
+            /**
+             * Name
+             * @description For people
+             */
+            name?: string | null;
+            params?: components["schemas"]["EffectNodeParams_steps-Input"];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "steps";
+        };
+        /**
+         * EffectNode_steps
+         * @description One colour on the whole light, and the next on the beat
+         */
+        "EffectNode_steps-Output": {
+            /** ID */
+            id: string;
+            inputs?: components["schemas"]["NoInputs"];
+            /**
+             * Name
+             * @description For people
+             */
+            name?: string | null;
+            params?: components["schemas"]["EffectNodeParams_steps-Output"];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "steps";
         };
         /**
          * EffectNode_text

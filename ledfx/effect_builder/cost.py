@@ -29,6 +29,7 @@ class _Time:
 _NODE_TIMES: Mapping[str, _Time] = {
     "solid": _Time(5, 10),
     "gradient": _Time(20, 25),
+    "steps": _Time(20, 10),
     "waves": _Time(20, 25),
     "bars": _Time(25, 30),
     "sparks": _Time(40, 40),

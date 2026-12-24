@@ -9,6 +9,7 @@ the speed and never makes a jump.
 from abc import ABC, abstractmethod
 from collections.abc import Mapping
 from dataclasses import dataclass, field
+from fractions import Fraction
 from functools import cached_property
 from typing import cast
 
@@ -16,6 +17,7 @@ import numpy as np
 from numpy.typing import NDArray
 from pyfastnoiselite import pyfastnoiselite
 
+from ledfx.effect_builder.beats import BeatCount
 from ledfx.effect_builder.formula import Numbers
 from ledfx.effect_builder.frame import (
     DARK,
@@ -41,6 +43,7 @@ from ledfx.effect_builder.node_types import (
     SolidParams,
     SparksParams,
     SpectrumParams,
+    StepsParams,
     TextParams,
     WavesParams,
 )
@@ -119,6 +122,32 @@ class GradientDrawer(Drawer):
             places = _fraction(places)
         color = look_up(moment.colors(params.gradient), places)
         return _painted(params, moment, color, None)
+
+
+@dataclass
+class StepsDrawer(Drawer):
+    count: BeatCount = field(default_factory=BeatCount)
+    step: int = 0
+    # The colour of the last frame: during a fade, one between two steps.
+    shown: Floats | None = None
+
+    def draw(
+        self, params: Params, moment: Moment, images: Mapping[str, Image]
+    ) -> Image:
+        assert isinstance(params, StepsParams)
+        before = self.count.beats
+        self.count.hear(moment.bar, moment.passed)
+        if before is not None and self.count.beats is not None:
+            stays = float(Fraction(params.beats))
+            # Several steps in one frame show as the last of them.
+            self.step += int(self.count.beats // stays - before // stays)
+        place = np.float32((self.step % params.count + 0.5) / params.count)
+        color = look_up(moment.colors(params.gradient), place)
+        if self.shown is not None:
+            left = np.float32(share_left(moment.passed, moment.number(params.fade_ms)))
+            color = cast(Floats, color + (self.shown - color) * left)
+        self.shown = color
+        return _painted(params, moment, color.reshape(1, 1, 3), None)
 
 
 @dataclass
@@ -688,6 +717,7 @@ def _laid_over(
 DRAWERS: Mapping[str, type[Drawer]] = {
     "solid": SolidDrawer,
     "gradient": GradientDrawer,
+    "steps": StepsDrawer,
     "waves": WavesDrawer,
     "bars": BarsDrawer,
     "sparks": SparksDrawer,

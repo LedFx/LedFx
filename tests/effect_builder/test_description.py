@@ -542,7 +542,7 @@ def test_a_number_says_its_range_and_how_far_it_varies() -> None:
     assert varies["solid.color"] is None
 
 
-def test_every_choice_has_a_label_and_help() -> None:
+def test_every_choice_has_a_label_and_help_where_it_needs_it() -> None:
     choices = {name: s for name, s in _schemas().items() if "enum" in s}
     assert set(choices) == {
         "layer.mode",
@@ -550,16 +550,21 @@ def test_every_choice_has_a_label_and_help() -> None:
         "shape.shape",
         "sparks.on",
         "spectrum.color_by",
+        "steps.beats",
         "text.font",
     }
-    for schema in choices.values():
-        labels, explained = schema[X_LABELS], schema[X_CHOICE_HELP]
-        assert isinstance(labels, dict)
-        assert isinstance(explained, dict)
-        values = schema["enum"]
+    # A number of beats says all there is to say.
+    assert X_CHOICE_HELP not in choices["steps.beats"]
+    for name, schema in choices.items():
+        values, labels = schema["enum"], schema[X_LABELS]
         assert isinstance(values, list)
+        assert isinstance(labels, dict)
         assert values
-        assert sorted(values) == sorted(labels) == sorted(explained)
+        assert sorted(values) == sorted(labels)
+        if name != "steps.beats":
+            explained = schema[X_CHOICE_HELP]
+            assert isinstance(explained, dict)
+            assert sorted(values) == sorted(explained)
 
 
 def test_the_common_settings_are_those_of_every_effect() -> None:

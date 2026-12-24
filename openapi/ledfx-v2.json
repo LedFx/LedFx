@@ -18444,6 +18444,7 @@
                   "solid": "#/components/schemas/EffectNode_solid-Input",
                   "sparks": "#/components/schemas/EffectNode_sparks-Input",
                   "spectrum": "#/components/schemas/EffectNode_spectrum-Input",
+                  "steps": "#/components/schemas/EffectNode_steps-Input",
                   "text": "#/components/schemas/EffectNode_text-Input",
                   "waves": "#/components/schemas/EffectNode_waves-Input"
                 },
@@ -18455,6 +18456,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/EffectNode_gradient-Input"
+                },
+                {
+                  "$ref": "#/components/schemas/EffectNode_steps-Input"
                 },
                 {
                   "$ref": "#/components/schemas/EffectNode_waves-Input"
@@ -18542,6 +18546,7 @@
                   "solid": "#/components/schemas/EffectNode_solid-Output",
                   "sparks": "#/components/schemas/EffectNode_sparks-Output",
                   "spectrum": "#/components/schemas/EffectNode_spectrum-Output",
+                  "steps": "#/components/schemas/EffectNode_steps-Output",
                   "text": "#/components/schemas/EffectNode_text-Output",
                   "waves": "#/components/schemas/EffectNode_waves-Output"
                 },
@@ -18553,6 +18558,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/EffectNode_gradient-Output"
+                },
+                {
+                  "$ref": "#/components/schemas/EffectNode_steps-Output"
                 },
                 {
                   "$ref": "#/components/schemas/EffectNode_waves-Output"
@@ -18642,6 +18650,7 @@
                   "solid": "#/components/schemas/EffectNode_solid-Input",
                   "sparks": "#/components/schemas/EffectNode_sparks-Input",
                   "spectrum": "#/components/schemas/EffectNode_spectrum-Input",
+                  "steps": "#/components/schemas/EffectNode_steps-Input",
                   "text": "#/components/schemas/EffectNode_text-Input",
                   "waves": "#/components/schemas/EffectNode_waves-Input"
                 },
@@ -18653,6 +18662,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/EffectNode_gradient-Input"
+                },
+                {
+                  "$ref": "#/components/schemas/EffectNode_steps-Input"
                 },
                 {
                   "$ref": "#/components/schemas/EffectNode_waves-Input"
@@ -21011,6 +21023,181 @@
         "title": "EffectNodeParams_spectrum",
         "type": "object"
       },
+      "EffectNodeParams_steps-Input": {
+        "additionalProperties": false,
+        "properties": {
+          "beats": {
+            "description": "How long each colour stays. Quick changes of a whole light can harm people with photosensitive epilepsy",
+            "enum": [
+              "1/16",
+              "1/8",
+              "1/4",
+              "1/2",
+              "1",
+              "2",
+              "4",
+              "8",
+              "16"
+            ],
+            "title": "Beats",
+            "type": "string",
+            "x-ledfx-labels": {
+              "1": "1 beat",
+              "1/16": "1/16 of a beat",
+              "1/2": "1/2 of a beat",
+              "1/4": "1/4 of a beat",
+              "1/8": "1/8 of a beat",
+              "16": "16 beats",
+              "2": "2 beats",
+              "4": "4 beats",
+              "8": "8 beats"
+            }
+          },
+          "brightness": {
+            "anyOf": [
+              {
+                "maximum": 1,
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "$ref": "#/components/schemas/FollowsSound",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/ByFormula",
+                "unevaluatedProperties": false
+              }
+            ],
+            "description": "Darkens the image",
+            "title": "Brightness",
+            "x-ledfx-varies": "pixel"
+          },
+          "count": {
+            "description": "It takes so many from the gradient, evenly spread",
+            "maximum": 24,
+            "minimum": 2,
+            "title": "How many colours",
+            "type": "integer",
+            "x-ledfx-varies": "never"
+          },
+          "fade_ms": {
+            "anyOf": [
+              {
+                "maximum": 2000,
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "$ref": "#/components/schemas/FollowsSound",
+                "unevaluatedProperties": false
+              },
+              {
+                "$ref": "#/components/schemas/ByFormula",
+                "unevaluatedProperties": false
+              }
+            ],
+            "description": "How long a colour takes to go over into the next, in ms",
+            "title": "Fade",
+            "x-ledfx-varies": "time"
+          },
+          "gradient": {
+            "description": "The light takes one after the other",
+            "format": "gradient",
+            "maxLength": 4096,
+            "minLength": 1,
+            "title": "Colours",
+            "type": "string"
+          }
+        },
+        "title": "EffectNodeParams_steps",
+        "type": "object"
+      },
+      "EffectNodeParams_steps-Output": {
+        "properties": {
+          "beats": {
+            "description": "How long each colour stays. Quick changes of a whole light can harm people with photosensitive epilepsy",
+            "enum": [
+              "1/16",
+              "1/8",
+              "1/4",
+              "1/2",
+              "1",
+              "2",
+              "4",
+              "8",
+              "16"
+            ],
+            "title": "Beats",
+            "type": "string",
+            "x-ledfx-labels": {
+              "1": "1 beat",
+              "1/16": "1/16 of a beat",
+              "1/2": "1/2 of a beat",
+              "1/4": "1/4 of a beat",
+              "1/8": "1/8 of a beat",
+              "16": "16 beats",
+              "2": "2 beats",
+              "4": "4 beats",
+              "8": "8 beats"
+            }
+          },
+          "brightness": {
+            "anyOf": [
+              {
+                "maximum": 1,
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "$ref": "#/components/schemas/FollowsSound"
+              },
+              {
+                "$ref": "#/components/schemas/ByFormula"
+              }
+            ],
+            "description": "Darkens the image",
+            "title": "Brightness",
+            "x-ledfx-varies": "pixel"
+          },
+          "count": {
+            "description": "It takes so many from the gradient, evenly spread",
+            "maximum": 24,
+            "minimum": 2,
+            "title": "How many colours",
+            "type": "integer",
+            "x-ledfx-varies": "never"
+          },
+          "fade_ms": {
+            "anyOf": [
+              {
+                "maximum": 2000,
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "$ref": "#/components/schemas/FollowsSound"
+              },
+              {
+                "$ref": "#/components/schemas/ByFormula"
+              }
+            ],
+            "description": "How long a colour takes to go over into the next, in ms",
+            "title": "Fade",
+            "x-ledfx-varies": "time"
+          },
+          "gradient": {
+            "description": "The light takes one after the other",
+            "format": "gradient",
+            "maxLength": 4096,
+            "minLength": 1,
+            "title": "Colours",
+            "type": "string"
+          }
+        },
+        "title": "EffectNodeParams_steps",
+        "type": "object"
+      },
       "EffectNodeParams_text-Input": {
         "additionalProperties": false,
         "properties": {
@@ -22358,6 +22545,88 @@
           "type"
         ],
         "title": "EffectNode_spectrum",
+        "type": "object"
+      },
+      "EffectNode_steps-Input": {
+        "additionalProperties": false,
+        "description": "One colour on the whole light, and the next on the beat",
+        "properties": {
+          "id": {
+            "pattern": "^[A-Za-z0-9_-]{1,32}$",
+            "title": "ID",
+            "type": "string"
+          },
+          "inputs": {
+            "$ref": "#/components/schemas/NoInputs",
+            "unevaluatedProperties": false
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For people",
+            "title": "Name"
+          },
+          "params": {
+            "$ref": "#/components/schemas/EffectNodeParams_steps-Input"
+          },
+          "type": {
+            "const": "steps",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "type"
+        ],
+        "title": "EffectNode_steps",
+        "type": "object"
+      },
+      "EffectNode_steps-Output": {
+        "description": "One colour on the whole light, and the next on the beat",
+        "properties": {
+          "id": {
+            "pattern": "^[A-Za-z0-9_-]{1,32}$",
+            "title": "ID",
+            "type": "string"
+          },
+          "inputs": {
+            "$ref": "#/components/schemas/NoInputs"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For people",
+            "title": "Name"
+          },
+          "params": {
+            "$ref": "#/components/schemas/EffectNodeParams_steps-Output"
+          },
+          "type": {
+            "const": "steps",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "type"
+        ],
+        "title": "EffectNode_steps",
         "type": "object"
       },
       "EffectNode_text-Input": {

@@ -24,6 +24,7 @@ from ledfx.effect_builder.node_types import (
     Params,
     PictureParams,
     SparksParams,
+    StepsParams,
 )
 from ledfx.effect_builder.parameters import (
     TIME,
@@ -138,6 +139,7 @@ class Program:
             self._work_out(levels, seconds),
             self.palette,
             memory.pictures,
+            signals.levels.get("bar"),
         )
         images: dict[str, Image] = {}
         for node in self.nodes:
@@ -280,7 +282,7 @@ def compile_program(
     names = {name for by_formula in formulas for name in by_formula.formula.names}
     in_formulas = {Response.usual(source) for source in SOURCES if source in names}
     responses = in_formulas | {setting.response for setting in followed}
-    hits = {hit for node in nodes for hit in _hits_of(node.params)}
+    in_nodes = {source for node in nodes for source in _heard_by(node.params)}
     return Program(
         grid=grid,
         nodes=nodes,
@@ -288,7 +290,7 @@ def compile_program(
         followed=tuple(followed),
         formulas=tuple(formulas),
         responses=frozenset(responses),
-        sources=frozenset(response.source for response in responses) | hits,
+        sources=frozenset(response.source for response in responses) | in_nodes,
         hears_spectrum=any(node.type == "spectrum" for node in nodes),
         palette=dict(palette),
         pictures=frozenset(_pictures_of(nodes)),
@@ -324,8 +326,12 @@ def _numbers(params: Params) -> Iterator[tuple[str, Number, object]]:
             yield name, number, getattr(params, name)
 
 
-def _hits_of(params: Params) -> set[SourceName]:
-    """The hits that a node uses besides those its settings follow."""
-    if isinstance(params, SparksParams) and params.on != "never":
-        return {params.on}
-    return set()
+def _heard_by(params: Params) -> set[SourceName]:
+    """The sources that a node uses besides those its settings follow."""
+    match params:
+        case SparksParams(on=hit) if hit != "never":
+            return {hit}
+        case StepsParams():
+            return {"bar"}
+        case _:
+            return set()
