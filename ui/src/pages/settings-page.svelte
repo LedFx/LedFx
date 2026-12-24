@@ -1,4 +1,5 @@
 <script lang="ts">
+	import PageSection from '$lib/components/page-section.svelte';
 	import InfoIcon from '@lucide/svelte/icons/info';
 	import LogIcon from '@lucide/svelte/icons/scroll-text';
 	import PlusIcon from '@lucide/svelte/icons/plus';
@@ -47,35 +48,27 @@
 </div>
 
 <div class="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
-	<section aria-labelledby="ledfx">
-		<h2 id="ledfx" class="mb-3 font-medium">{m.shared_ledfx()}</h2>
+	<PageSection title={m.shared_ledfx()}>
 		<SettingsForm
 			label={m.settings_form()}
 			fields={ledfx.fieldsOf(ledfx.settings.ledfx)}
 			config={ledfx.config}
 			{save}
 		/>
-	</section>
+	</PageSection>
 	<div class="grid gap-6">
-		<section aria-labelledby="integrations">
-			<div class="mb-3 flex items-center justify-between gap-2">
-				<h2 id="integrations" class="font-medium">{m.settings_integrations()}</h2>
-				<Button
-					variant="outline"
-					size="lg"
-					class="-my-1.5"
-					href={href({ name: 'add-integration' })}
-				>
+		<PageSection title={m.settings_integrations()}>
+			{#snippet actions()}
+				<Button variant="outline" size="lg" href={href({ name: 'add-integration' })}>
 					<PlusIcon />{m.page_add_integration()}
 				</Button>
-			</div>
+			{/snippet}
 			<IntegrationList />
-		</section>
+		</PageSection>
 		<SendToLights />
-		<section aria-labelledby="backup">
-			<h2 id="backup" class="mb-3 font-medium">{m.settings_backup()}</h2>
+		<PageSection title={m.settings_backup()}>
 			<ConfigBackup />
-		</section>
+		</PageSection>
 		<LanguageChoice />
 	</div>
 </div>

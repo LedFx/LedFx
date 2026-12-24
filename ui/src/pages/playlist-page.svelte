@@ -1,4 +1,5 @@
 <script lang="ts">
+	import PageSection from '$lib/components/page-section.svelte';
 	import { m } from '$lib/paraglide/messages.js';
 	import PlayIcon from '@lucide/svelte/icons/play';
 	import type { PlaylistId, Settings } from '$lib/api/types';
@@ -96,19 +97,17 @@
 	<Player />
 
 	<div class="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
-		<section aria-labelledby="scenes">
-			<h2 id="scenes" class="mb-3 font-medium">{m.shared_scenes()}</h2>
+		<PageSection title={m.shared_scenes()}>
 			<PlaylistScenes {playlist} />
-		</section>
-		<section aria-labelledby="settings">
-			<h2 id="settings" class="mb-3 font-medium">{m.playlist_page_settings()}</h2>
+		</PageSection>
+		<PageSection title={m.playlist_page_settings()}>
 			<SettingsForm
 				label={m.playlist_page_form()}
 				fields={FIELDS}
 				config={{ ...playlist }}
 				{save}
 			/>
-		</section>
+		</PageSection>
 	</div>
 {:else}
 	<NotFoundPage />

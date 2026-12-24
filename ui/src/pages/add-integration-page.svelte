@@ -1,4 +1,5 @@
 <script lang="ts">
+	import PageSection from '$lib/components/page-section.svelte';
 	import PlugIcon from '@lucide/svelte/icons/plug';
 	import type { Settings } from '$lib/api/types';
 	import BrokerSearch from '$lib/components/broker-search.svelte';
@@ -53,8 +54,7 @@
 	/>
 	<div class="grid max-w-5xl grid-cols-1 items-start gap-8 lg:grid-cols-2">
 		{#if guide}<IntegrationGuide {guide} />{/if}
-		<section aria-labelledby="connection">
-			<h2 id="connection" class="mb-3 font-medium">{m.shared_connection()}</h2>
+		<PageSection title={m.shared_connection()}>
 			{#if guide?.findsBroker}
 				<div class="mb-4 grid">
 					<BrokerSearch choose={(settings) => form?.fill(settings)} />
@@ -67,7 +67,7 @@
 				fields={formFields(ledfx.fieldsOf(type), guide)}
 				save={add}
 			/>
-		</section>
+		</PageSection>
 	</div>
 {:else}
 	<NotFoundPage />

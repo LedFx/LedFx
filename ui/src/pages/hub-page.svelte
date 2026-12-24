@@ -1,5 +1,6 @@
 <!-- A bridge or a server: whether LedFx can use it, what is behind it, and its settings. -->
 <script lang="ts">
+	import PageSection from '$lib/components/page-section.svelte';
 	import type { HubId, Settings } from '$lib/api/types';
 	import BehindHub from '$lib/components/behind-hub.svelte';
 	import HubStatus from '$lib/components/hub-status.svelte';
@@ -69,15 +70,14 @@
 			</TroubleBox>
 		{/if}
 		{#if hub.online}<BehindHub {hub} />{/if}
-		<section aria-labelledby="connection">
-			<h2 id="connection" class="mb-3 font-medium">{m.shared_connection()}</h2>
+		<PageSection title={m.shared_connection()}>
 			<SettingsForm
 				label={m.shared_connection()}
 				fields={ledfx.fieldsOf(type).filter(({ key }) => type?.changeable.includes(key))}
 				config={hub.config}
 				{save}
 			/>
-		</section>
+		</PageSection>
 	</div>
 	<PairDialog bind:this={pairing} />
 {:else}

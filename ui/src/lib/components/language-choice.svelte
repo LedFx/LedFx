@@ -1,5 +1,6 @@
 <!-- The language of this page, in this browser. There is nothing to choose while there is only one. -->
 <script lang="ts">
+	import PageSection from './page-section.svelte';
 	import { toast } from 'svelte-sonner';
 	import { keepLanguage } from '$lib/language';
 	import { m } from '$lib/paraglide/messages.js';
@@ -20,8 +21,7 @@
 </script>
 
 {#if options.length > 1}
-	<section aria-labelledby="language">
-		<h2 id="language" class="mb-3 font-medium">{m.language_choice_title()}</h2>
+	<PageSection title={m.language_choice_title()}>
 		<div class="grid gap-2 panel p-4 md:p-5">
 			<OptionControl
 				id="language-choice"
@@ -32,5 +32,5 @@
 			/>
 			<p class="text-sm text-muted-foreground">{m.language_choice_about()}</p>
 		</div>
-	</section>
+	</PageSection>
 {/if}

@@ -1,0 +1,25 @@
+<!-- A part of a page under its heading, with what acts on all of it at the heading's right. -->
+<script lang="ts">
+	import type { Snippet } from 'svelte';
+	import type { HTMLAttributes } from 'svelte/elements';
+
+	interface Props extends Omit<HTMLAttributes<HTMLElement>, 'title'> {
+		title: string;
+		/** A sentence below the heading. */
+		about?: string;
+		actions?: Snippet;
+		children: Snippet;
+	}
+	let { title, about, actions, children, ...rest }: Props = $props();
+	const uid = $props.id();
+</script>
+
+<!-- A name of its own says more than the heading does. -->
+<section aria-labelledby={rest['aria-label'] ? undefined : `${uid}-title`} {...rest}>
+	<div class={['flex flex-wrap items-center justify-between gap-2', !about && 'mb-3']}>
+		<h2 id="{uid}-title" class="text-base font-medium">{title}</h2>
+		{#if actions}<div class="-my-1.5">{@render actions()}</div>{/if}
+	</div>
+	{#if about}<p class="mb-3 max-w-prose text-sm text-muted-foreground">{about}</p>{/if}
+	{@render children()}
+</section>

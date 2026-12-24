@@ -1,5 +1,6 @@
 <!-- What an integration gives, and what it needs, for whoever is about to connect it. -->
 <script lang="ts">
+	import PageSection from './page-section.svelte';
 	import CheckIcon from '@lucide/svelte/icons/check';
 	import type { Guide } from '$lib/integration-guides';
 	import CopyButton from './copy-button.svelte';
@@ -10,8 +11,7 @@
 </script>
 
 <div class="grid gap-6 text-sm">
-	<section aria-labelledby="gives">
-		<h2 id="gives" class="mb-3 text-base font-medium">{m.integration_guide_gives()}</h2>
+	<PageSection title={m.integration_guide_gives()}>
 		<ul class="grid gap-2">
 			{#each guide.gives as text (text)}
 				<li class="flex gap-2.5">
@@ -19,9 +19,8 @@
 				</li>
 			{/each}
 		</ul>
-	</section>
-	<section aria-labelledby="needs">
-		<h2 id="needs" class="mb-3 text-base font-medium">{m.integration_guide_needs()}</h2>
+	</PageSection>
+	<PageSection title={m.integration_guide_needs()}>
 		<ol class="grid gap-4">
 			{#each guide.needs as { title, text, link, command }, i (title)}
 				<li class="flex gap-3">
@@ -52,5 +51,5 @@
 				</li>
 			{/each}
 		</ol>
-	</section>
+	</PageSection>
 </div>

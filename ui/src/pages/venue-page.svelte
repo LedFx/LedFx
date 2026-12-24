@@ -1,4 +1,5 @@
 <script lang="ts">
+	import PageSection from '$lib/components/page-section.svelte';
 	import { m } from '$lib/paraglide/messages.js';
 	import type { Settings, Venue, VenueId, VirtualId } from '$lib/api/types';
 	import Checklist from '$lib/components/checklist.svelte';
@@ -71,15 +72,13 @@
 	/>
 
 	<div class="grid items-start gap-6 lg:grid-cols-[3fr_2fr]">
-		<section aria-labelledby="pads">
-			<h2 id="pads" class="mb-3 font-medium">{m.shared_pads()}</h2>
+		<PageSection title={m.shared_pads()}>
 			<VenuePads {venue} />
-		</section>
-		<section aria-labelledby="lights" class="lg:row-span-2">
-			<div class="mb-3 flex items-center justify-between gap-3">
-				<h2 id="lights" class="font-medium">{m.shared_lights()}</h2>
+		</PageSection>
+		<PageSection title={m.shared_lights()} class="lg:row-span-2">
+			{#snippet actions()}
 				<Button variant="outline" onclick={() => (choosing = true)}>{m.venue_page_choose()}</Button>
-			</div>
+			{/snippet}
 			<div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-1">
 				{#each lights as light (light.id)}
 					<LightCard {light} />
@@ -87,11 +86,10 @@
 					<p class="text-sm text-muted-foreground">{m.venue_page_no_lights()}</p>
 				{/each}
 			</div>
-		</section>
-		<section aria-labelledby="settings">
-			<h2 id="settings" class="mb-3 font-medium">{m.venue_page_size()}</h2>
+		</PageSection>
+		<PageSection title={m.venue_page_size()}>
 			<SettingsForm label={m.venue_page_form()} fields={FIELDS} config={{ ...venue }} {save} />
-		</section>
+		</PageSection>
 	</div>
 
 	<ConfirmDialog

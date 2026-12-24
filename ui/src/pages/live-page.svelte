@@ -1,5 +1,6 @@
 <!-- For a party or a gig: what you need in the moment, big enough for a thumb in the dark. -->
 <script lang="ts">
+	import PageSection from '$lib/components/page-section.svelte';
 	import ListMusicIcon from '@lucide/svelte/icons/list-music';
 	import XIcon from '@lucide/svelte/icons/x';
 	import EmptyState from '$lib/components/empty-state.svelte';
@@ -62,23 +63,24 @@
 		{/if}
 		{#each venues as venue (venue.id)}<LivePads {venue} />{/each}
 		{#if playlists.length > 0}
-			<h2 class="mt-6 mb-3 font-medium">{m.scenes_page_playlists()}</h2>
-			<ul class="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
-				{#each playlists as playlist (playlist.id)}
-					<li>
-						<LiveTile
-							name={playlist.name}
-							current={ledfx.isPlaying(playlist.id)}
-							start={() => togglePlaylist(ledfx, playlist.id)}
-							failure={m.player_failed()}
-						>
-							<span class="grid h-full place-content-center">
-								<ListMusicIcon class="size-8 text-muted-foreground" aria-hidden="true" />
-							</span>
-						</LiveTile>
-					</li>
-				{/each}
-			</ul>
+			<PageSection title={m.scenes_page_playlists()} class="mt-6">
+				<ul class="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
+					{#each playlists as playlist (playlist.id)}
+						<li>
+							<LiveTile
+								name={playlist.name}
+								current={ledfx.isPlaying(playlist.id)}
+								start={() => togglePlaylist(ledfx, playlist.id)}
+								failure={m.player_failed()}
+							>
+								<span class="grid h-full place-content-center">
+									<ListMusicIcon class="size-8 text-muted-foreground" aria-hidden="true" />
+								</span>
+							</LiveTile>
+						</li>
+					{/each}
+				</ul>
+			</PageSection>
 		{/if}
 	</div>
 

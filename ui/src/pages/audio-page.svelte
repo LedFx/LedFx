@@ -1,4 +1,5 @@
 <script lang="ts">
+	import PageSection from '$lib/components/page-section.svelte';
 	import PlusIcon from '@lucide/svelte/icons/plus';
 	import type { AudioInput } from '$lib/api/types';
 	import ConfigSection from '$lib/components/config-section.svelte';
@@ -34,8 +35,7 @@
 </PageHeader>
 
 <div class="grid gap-6 lg:grid-cols-2 lg:grid-rows-[auto_1fr]">
-	<section aria-labelledby="input">
-		<h2 id="input" class="mb-3 font-medium">{m.audio_input()}</h2>
+	<PageSection title={m.audio_input()}>
 		<!-- When it hears nothing at all, the notice above every page says why. -->
 		{#if audio.reason && audio.state !== 'failed'}
 			<p class="mb-3 text-sm">{audio.reason}</p>
@@ -85,10 +85,9 @@
 				{m.audio_no_inputs()}
 			</p>
 		{/if}
-	</section>
+	</PageSection>
 
-	<section aria-labelledby="hears" class="lg:row-span-2">
-		<h2 id="hears" class="mb-3 font-medium">{m.audio_hears()}</h2>
+	<PageSection class="lg:row-span-2" title={m.audio_hears()}>
 		<div class="panel p-4 md:p-5">
 			<Spectrum />
 			<div class="mt-4 border-t pt-4">
@@ -96,28 +95,25 @@
 			</div>
 			<div class="mt-4 border-t pt-4"><ReactMore /></div>
 		</div>
-	</section>
+	</PageSection>
 
-	<section aria-labelledby="silence">
-		<h2 id="silence" class="mb-3 font-medium">{m.audio_silence()}</h2>
+	<PageSection title={m.audio_silence()}>
 		<div class="panel p-4 md:p-5">
 			<ConfigSection section="silence_scene" />
 			<WarmSilence />
 		</div>
-	</section>
+	</PageSection>
 
-	<section aria-labelledby="plays">
-		<h2 id="plays" class="mb-3 font-medium">{m.page_now_playing()}</h2>
+	<PageSection title={m.page_now_playing()}>
 		<div class="grid gap-4 panel p-4 md:p-5">
 			<Track />
 			<a href={href({ name: 'now-playing' })} class="justify-self-start text-sm text-link">
 				{m.audio_show_on_lights()}
 			</a>
 		</div>
-	</section>
+	</PageSection>
 
-	<section aria-labelledby="bands">
-		<h2 id="bands" class="mb-3 font-medium">{m.audio_bands()}</h2>
+	<PageSection title={m.audio_bands()}>
 		<div class="panel p-4 md:p-5"><ConfigSection section="melbanks" /></div>
-	</section>
+	</PageSection>
 </div>

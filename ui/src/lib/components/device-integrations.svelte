@@ -1,5 +1,6 @@
 <!-- What else LedFx can send to a device than its lights' colours: a way there. -->
 <script lang="ts">
+	import PageSection from './page-section.svelte';
 	import type { Device } from '$lib/api/types';
 	import { m } from '$lib/paraglide/messages.js';
 	import { href } from '$lib/router.svelte';
@@ -14,8 +15,7 @@
 
 {#each integrationsFor(ledfx, device) as { id: type, name, summary } (type)}
 	{@const added = ledfx.integrations.filter((each) => each.type === type)}
-	<section aria-labelledby={type}>
-		<h2 id={type} class="mb-3 font-medium">{name}</h2>
+	<PageSection title={name}>
 		{#if added.length === 0}<p class="mb-2 text-sm">{summary}</p>{/if}
 		<ul class="grid gap-1 text-sm">
 			{#each added as integration (integration.id)}
@@ -37,5 +37,5 @@
 				</li>
 			{/each}
 		</ul>
-	</section>
+	</PageSection>
 {/each}

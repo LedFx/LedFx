@@ -1,4 +1,5 @@
 <script lang="ts">
+	import PageSection from '$lib/components/page-section.svelte';
 	import CheckIcon from '@lucide/svelte/icons/check';
 	import PageHeader from '$lib/components/page-header.svelte';
 	import { featureGroups } from '$lib/features';
@@ -20,9 +21,8 @@
 {/if}
 
 <div class="grid gap-10">
-	{#each groups as group, i (group.name)}
-		<section aria-labelledby="group-{i}">
-			<h2 id="group-{i}" class="mb-4 text-lg font-semibold tracking-tight">{group.name}</h2>
+	{#each groups as group (group.name)}
+		<PageSection title={group.name}>
 			<ul class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
 				{#each group.features as { icon: Icon, name, about, to, isUsed } (name)}
 					<li
@@ -53,6 +53,6 @@
 					</li>
 				{/each}
 			</ul>
-		</section>
+		</PageSection>
 	{/each}
 </div>
