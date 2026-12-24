@@ -214,4 +214,20 @@ RECIPES: Sequence[Recipe] = (
             ],
         ),
     ),
+    Recipe(
+        "dancing-colours",
+        "Dancing colours",
+        "The next colour of the rainbow on every beat, as in the Caramelldansen videos",
+        Suits.BOTH,
+        _definition(
+            _node("steps", "steps", "Colours", gradient=_RAINBOW),
+            _layer("steps_layer", "steps"),
+            dials=[
+                _main_colours("steps", "Colours"),
+                _dial("steps", "beats", "Beats for each colour"),
+                _dial("steps", "count", "How many colours"),
+                _dial("steps", "fade_ms", "Fade"),
+            ],
+        ),
+    ),
 )

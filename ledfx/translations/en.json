@@ -1620,6 +1620,7 @@
 	"schemas_realtime_gamma_enabled_title": "Realtime gamma enabled",
 	"schemas_recipe_bass_wave_help": "Slow waves that light up with the bass",
 	"schemas_recipe_breathing_colours_help": "Colours that come and go slowly, without any sound",
+	"schemas_recipe_dancing_colours_help": "The next colour of the rainbow on every beat, as in the Caramelldansen videos",
 	"schemas_recipe_kick_ring_help": "A ring that jumps out with every kick, on moving colours",
 	"schemas_recipe_kick_sparks_help": "Dim clouds, and a burst of sparks on every kick",
 	"schemas_recipe_loudness_meter_help": "A bar that fills with the volume",

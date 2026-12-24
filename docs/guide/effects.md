@@ -39,6 +39,10 @@ you add, and **Save** asks for a name.
 
 **Run on a light**, beside the effect on the same page, does that later.
 
+**Dancing colours**, one of the ready-made ones, gives the whole light the next colour of the
+rainbow on every beat, as in the Caramelldansen videos. **Beats for each colour** makes it
+slower, or faster with parts of a beat, and **Fade** softer.
+
 Your effects are in the list of every light, under **My effects**. What you change on a
 light stays with that light. To use it elsewhere too, save it as a preset, or press **Keep
 these settings in it**: every light that runs the effect gets them then, except where you

@@ -64,6 +64,7 @@ def test_the_ids_never_change() -> None:
         "starry-night",
         "tones-in-colour",
         "kick-ring",
+        "dancing-colours",
     ]
 
 
