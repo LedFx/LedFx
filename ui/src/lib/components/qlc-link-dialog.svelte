@@ -82,7 +82,8 @@
 								max={FULL}
 								step={1}
 								class="w-18"
-								onchange={(value) => set(id, Math.min(FULL, Math.max(0, Math.round(value ?? 0))))}
+								keeps
+								onchange={(value) => set(id, value!)}
 							/>
 						{:else if kind === 'button' && !canLetGo}
 							<span class="text-muted-foreground">{m.qlc_link_dialog_press()}</span>

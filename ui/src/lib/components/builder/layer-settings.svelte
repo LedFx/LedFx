@@ -1,5 +1,6 @@
 <!-- Everything about one layer: its own settings, and how it mixes with what is below. -->
 <script lang="ts">
+	import ErrorText from '../error-text.svelte';
 	import ChevronRightIcon from '@lucide/svelte/icons/chevron-right';
 	import { untrack } from 'svelte';
 	import type { Layer, Param, Place } from '$lib/builder/look';
@@ -69,7 +70,7 @@
 
 <div class="grid gap-4">
 	{#each loose as problem, i (i)}
-		<p role="alert" class="text-sm font-medium text-destructive">{problem.message}</p>
+		<ErrorText message={problem.message} />
 	{/each}
 	{#if type}
 		<LayerForm
@@ -124,11 +125,7 @@
 						bind:checked={() => mixValues.invert_mask, oninvert}
 					/>
 				</div>
-				{#if invertError}
-					<p id="{uid}-invert-error" role="alert" class="text-xs font-medium text-destructive">
-						{invertError}
-					</p>
-				{/if}
+				<ErrorText id="{uid}-invert-error" message={invertError} />
 			{/if}
 			{#if mask}
 				<div class="border-l pl-3">

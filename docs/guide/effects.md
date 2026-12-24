@@ -54,7 +54,7 @@ you add, and **Save** asks for a name.
 rainbow on every beat, as in the Caramelldansen videos. **Beats for each color** makes it
 slower, or faster with parts of a beat, and **Fade** softer.
 
-Your effects are in the list of every light, under **My effects**. What you change on a
+Your effects are in the list of every light, under **Your effects**. What you change on a
 light stays with that light. To use it elsewhere too, save it as a preset, or press **Keep
 these settings in it**: every light that runs the effect gets them then, except where you
 have set one otherwise on that light.
@@ -85,7 +85,7 @@ A WLED has effects of its own, and those with ♪ or ♫ beside their name follo
 can tell them what it hears, so the WLED needs no microphone.
 
 1. Open **Devices** and press your WLED. Under **Sound for WLED**, press **Set this up**, and
-   then **Connect**. If you have it already, press its name there, and switch it on.
+   then **Add**. If you have it already, press its name there, and switch it on.
 2. Check which WLEDs are chosen to get the sound. The first time, those that LedFx has are
    chosen already. For one that comes to LedFx later, look here again.
 3. Each says how it is. If it still needs something, press **Set it up**: LedFx shows

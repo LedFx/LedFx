@@ -13,7 +13,7 @@ test('a lighting desk presses a pad, and its faders are a lamp', async ({ page, 
 	await page.getByRole('link', { name: 'Add an integration' }).click();
 	await page.getByRole('link', { name: /Lighting desk/ }).click();
 	await expect(page.getByRole('region', { name: 'Before you start' })).toContainText('Art-Net');
-	await page.getByRole('button', { name: 'Connect', exact: true }).click();
+	await page.getByRole('button', { name: 'Add', exact: true }).click();
 	const part = page.getByRole('region', { name: 'What the desk does' });
 	await expect(part).toContainText('Nothing comes from a desk yet');
 

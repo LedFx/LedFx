@@ -80,7 +80,7 @@ having 3 'pixels' on which your server is listening
 
 Then you can set the Port and IP Address to which
 your OSC Server is listening.
-Then press **Add device**.
+Then press **Add**.
 
 
 Here is an configuration for a fixture sending to

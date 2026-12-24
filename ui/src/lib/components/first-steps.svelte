@@ -2,15 +2,13 @@
 <script lang="ts">
 	import { ParaglideMessage } from '@inlang/paraglide-js-svelte';
 	import CheckIcon from '@lucide/svelte/icons/check';
-	import XIcon from '@lucide/svelte/icons/x';
 	import { Button } from '$lib/components/ui/button';
 	import { firstSteps } from '$lib/first-steps';
-	import { focusTitle } from '$lib/focus';
 	import { m } from '$lib/paraglide/messages.js';
 	import { href } from '$lib/router.svelte';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
 	import { preferences } from '$lib/state/preferences.svelte';
-	import IconButton from './icon-button.svelte';
+	import NoticeBox from './notice-box.svelte';
 	import TryOnScreen from './try-on-screen.svelte';
 
 	interface Props {
@@ -33,18 +31,21 @@
 </script>
 
 {#if !isOver && !preferences.firstStepsClosed}
-	<section aria-labelledby="first-steps" class="relative mb-6 panel p-4 md:p-5">
-		<h2 id="first-steps" class="pr-10 text-lg font-semibold tracking-tight">
+	<NoticeBox
+		aria-labelledby="first-steps"
+		close={{ label: m.first_steps_close(), run: () => preferences.closeFirstSteps() }}
+	>
+		<h2 id="first-steps" class="text-base font-medium">
 			{m.first_steps_title()}
 		</h2>
-		<p class="pr-10 text-sm text-muted-foreground">
+		<p class="text-muted-foreground">
 			<ParaglideMessage message={m.first_steps_about}>
 				{#snippet link({ children })}
 					<a href={href({ name: 'explore' })} class="text-link">{@render children?.()}</a>
 				{/snippet}
 			</ParaglideMessage>
 		</p>
-		<ol class="mt-4 grid max-w-2xl gap-4 text-sm">
+		<ol class="mt-4 grid max-w-2xl gap-4">
 			{#each steps as { title, about, isDone, isReady, action, to }, i (title)}
 				<li class="flex items-start gap-3">
 					<span
@@ -81,15 +82,5 @@
 				</li>
 			{/each}
 		</ol>
-		<IconButton
-			label={m.first_steps_close()}
-			title={m.action_close()}
-			icon={XIcon}
-			class="absolute top-2 right-2 text-muted-foreground"
-			onclick={() => {
-				preferences.closeFirstSteps();
-				void focusTitle();
-			}}
-		/>
-	</section>
+	</NoticeBox>
 {/if}

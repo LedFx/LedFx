@@ -67,7 +67,7 @@
 		{:else}
 			<SettingsForm
 				label={m.shared_device_settings()}
-				action={m.add_device_add()}
+				action={m.action_add()}
 				fields={ledfx.fieldsOf(type)}
 				save={add}
 			/>

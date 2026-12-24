@@ -1,4 +1,5 @@
 <script lang="ts">
+	import PageSection from '$lib/components/page-section.svelte';
 	import BookOpenIcon from '@lucide/svelte/icons/book-open';
 	import BugIcon from '@lucide/svelte/icons/bug';
 	import CodeIcon from '@lucide/svelte/icons/code-xml';
@@ -109,8 +110,7 @@
 	</section>
 
 	<div class="grid items-start gap-6 md:grid-cols-2">
-		<section aria-labelledby="links">
-			<h2 id="links" class="mb-3 font-medium">{m.about_links()}</h2>
+		<PageSection title={m.about_links()}>
 			<ul class="divide-y overflow-hidden panel">
 				{#each links as { icon: Icon, name, about, url } (name)}
 					<li>
@@ -130,16 +130,15 @@
 					</li>
 				{/each}
 			</ul>
-		</section>
+		</PageSection>
 
-		<section aria-labelledby="details">
-			<div class="mb-3 flex items-center justify-between gap-2">
-				<h2 id="details" class="font-medium">{m.about_details()}</h2>
+		<PageSection title={m.about_details()}>
+			{#snippet actions()}
 				<CopyButton
 					label={m.about_details_copy()}
 					text={details.map(([name, value]) => `${name}: ${value}`).join('\n')}
 				/>
-			</div>
+			{/snippet}
 			<dl class="divide-y panel px-4 text-sm">
 				{#each details as [name, value, isFixed] (name)}
 					<div class="flex gap-4 py-2.5">
@@ -153,11 +152,10 @@
 					</div>
 				{/each}
 			</dl>
-		</section>
+		</PageSection>
 	</div>
 
-	<section aria-labelledby="people">
-		<h2 id="people" class="mb-3 font-medium">{m.about_made_by()}</h2>
+	<PageSection title={m.about_made_by()}>
 		<div class="grid gap-4 panel p-4 md:p-5">
 			<div>
 				<h3 class="mb-2 text-sm text-muted-foreground">{m.about_started_by()}</h3>
@@ -188,7 +186,7 @@
 				</ParaglideMessage>
 			</p>
 		</div>
-	</section>
+	</PageSection>
 
 	<ClassicLink />
 	<p class="flex items-start gap-2 text-sm text-muted-foreground">

@@ -58,7 +58,7 @@
 	const problems = $derived(submission.busy ? [] : names.map(problemOf));
 
 	function recount(value: number | null) {
-		count = Math.min(most, Math.max(2, Math.round(value ?? count)));
+		count = value!;
 		moved = undefined;
 	}
 
@@ -107,6 +107,7 @@
 				min={2}
 				max={most}
 				step={1}
+				keeps
 				class="w-20"
 				onchange={recount}
 			/>

@@ -4,7 +4,6 @@
 -->
 <script lang="ts">
 	import { ParaglideMessage } from '@inlang/paraglide-js-svelte';
-	import XIcon from '@lucide/svelte/icons/x';
 	import { toast } from 'svelte-sonner';
 	import { Button } from '$lib/components/ui/button';
 	import { docsUrl } from '$lib/docs';
@@ -15,7 +14,7 @@
 	import { Submission } from '$lib/state/submission.svelte';
 	import CrashReportExample from './crash-report-example.svelte';
 	import ErrorText from './error-text.svelte';
-	import IconButton from './icon-button.svelte';
+	import NoticeBox from './notice-box.svelte';
 	import OutsideLink from './outside-link.svelte';
 
 	const ledfx = useLedFx();
@@ -37,11 +36,14 @@
 </script>
 
 {#if asks}
-	<section
+	<NoticeBox
 		aria-labelledby="crash-reports"
-		class="relative mb-6 panel p-4 pr-14 text-sm md:p-5 md:pr-14"
+		close={{
+			label: m.crash_report_question_close(),
+			run: () => preferences.closeCrashReports()
+		}}
 	>
-		<h2 id="crash-reports" class="font-medium">{m.crash_report_question_title()}</h2>
+		<h2 id="crash-reports" class="text-base font-medium">{m.crash_report_question_title()}</h2>
 		<p class="mt-1 max-w-prose text-muted-foreground">
 			<ParaglideMessage message={m.crash_report_question_about}>
 				{#snippet example({ children })}
@@ -63,15 +65,5 @@
 			</Button>
 		</div>
 		<ErrorText message={submission.problem} class="mt-2" />
-		<IconButton
-			label={m.crash_report_question_close()}
-			title={m.action_close()}
-			icon={XIcon}
-			class="absolute top-2 right-2 text-muted-foreground"
-			onclick={() => {
-				preferences.closeCrashReports();
-				void focusTitle();
-			}}
-		/>
-	</section>
+	</NoticeBox>
 {/if}

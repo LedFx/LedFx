@@ -55,7 +55,7 @@ test('from a WLED’s page to sound for it, with no address to type', async ({ p
 	await expect(page.getByRole('region', { name: 'What you get' })).toBeVisible();
 	const form = page.getByRole('form', { name: 'Integration settings' });
 	await expect(form.getByText('Send to')).toBeHidden();
-	await form.getByRole('button', { name: 'Connect', exact: true }).click();
+	await form.getByRole('button', { name: 'Add', exact: true }).click();
 
 	// Those that LedFx has are chosen, and each says how it is with it.
 	await expect(page.getByRole('heading', { name: 'Sound for WLED', level: 1 })).toBeVisible();

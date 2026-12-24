@@ -1,4 +1,5 @@
 <script lang="ts">
+	import PageSection from '$lib/components/page-section.svelte';
 	import { m } from '$lib/paraglide/messages.js';
 	import PlusIcon from '@lucide/svelte/icons/plus';
 	import type { SwatchKind } from '$lib/api/types';
@@ -62,13 +63,12 @@
 <div class="grid gap-10">
 	{#each KINDS as { kind, yours, make: newLabel, none, about, ledfxs } (kind)}
 		{const own = $derived(of(kind, false).toSorted(byName))}
-		<section aria-labelledby="own-{kind}">
-			<div class="mb-4 flex flex-wrap items-center justify-between gap-2">
-				<h2 id="own-{kind}" class="text-lg font-semibold tracking-tight">{yours()}</h2>
+		<PageSection title={yours()}>
+			{#snippet actions()}
 				<Button variant="outline" size="lg" onclick={() => make(kind)}>
 					<PlusIcon />{newLabel()}
 				</Button>
-			</div>
+			{/snippet}
 			{#if own.length > 0}
 				<ul class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
 					{#each own as swatch (swatch.id)}
@@ -80,10 +80,8 @@
 					{about()}
 				</EmptyState>
 			{/if}
-		</section>
-		<section aria-labelledby="ledfx-{kind}">
-			<h2 id="ledfx-{kind}" class="text-lg font-semibold tracking-tight">{ledfxs()}</h2>
-			<p class="mb-4 text-sm text-muted-foreground">{m.colors_page_ledfx_about()}</p>
+		</PageSection>
+		<PageSection title={ledfxs()} about={m.colors_page_ledfx_about()}>
 			<ul class="grid grid-cols-[repeat(auto-fill,minmax(8rem,1fr))] gap-3">
 				{#each of(kind, true) as swatch (swatch.id)}
 					<li>
@@ -100,7 +98,7 @@
 					</li>
 				{/each}
 			</ul>
-		</section>
+		</PageSection>
 	{/each}
 </div>
 

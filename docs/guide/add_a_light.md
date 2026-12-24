@@ -24,7 +24,7 @@ can be in the way.
 1. Under **Choose a type**, press what you have.
 2. Type its **IP address**. The app of the light or your router shows it. Let your
    router always give the light the same one.
-3. Press **Add device**. The new light opens, and you can choose an effect.
+3. Press **Add**. The new light opens, and you can choose an effect.
 
 LedFx asks many devices how many LEDs they have. For the others, type the **Number of
 LEDs**: with too low a number, the last ones stay dark.

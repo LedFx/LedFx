@@ -244,7 +244,7 @@ test('devices link to the lights on them', async ({ page }) => {
 		.getByRole('link', { name: 'Whole room' })
 		.click();
 	await expect(page).toHaveURL(new RegExp(`#/lights/${ROOM}$`));
-	await expect(page.getByText('168 pixels on Shelf strip, Desk')).toBeVisible();
+	await expect(page.getByText('168 LEDs on Shelf strip, Desk')).toBeVisible();
 });
 
 test('an address that leads nowhere says so', async ({ page }) => {

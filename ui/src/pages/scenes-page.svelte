@@ -1,4 +1,5 @@
 <script lang="ts">
+	import PageSection from '$lib/components/page-section.svelte';
 	import { m } from '$lib/paraglide/messages.js';
 	import GridIcon from '@lucide/svelte/icons/grid-2x2';
 	import PartyIcon from '@lucide/svelte/icons/party-popper';
@@ -58,15 +59,14 @@
 	</EmptyState>
 {/if}
 
-<section aria-label={m.scenes_page_playlists()} class="mt-10">
-	<div class="mb-4 flex flex-wrap items-center justify-between gap-2">
-		<h2 class="text-lg font-semibold tracking-tight">{m.scenes_page_playlists()}</h2>
+<PageSection title={m.scenes_page_playlists()} class="mt-10">
+	{#snippet actions()}
 		{#if scenes.length > 0}
 			<Button variant="outline" size="lg" onclick={() => (making = true)}>
 				<PlusIcon />{m.shared_new_playlist()}
 			</Button>
 		{/if}
-	</div>
+	{/snippet}
 	{#if playlists.length > 0}
 		{@render cards(playlists, playlistCard)}
 	{:else}
@@ -74,7 +74,7 @@
 			{scenes.length > 0 ? m.scenes_page_playlists_about() : m.scenes_page_playlists_need_scene()}
 		</EmptyState>
 	{/if}
-</section>
+</PageSection>
 
 <SaveScene bind:open={saving} />
 <NewPlaylist bind:open={making} />

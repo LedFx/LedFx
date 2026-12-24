@@ -44,7 +44,7 @@ USB-DMX interface, and mirror the universe(s) you want LedFx to see:
 ## Step 2 &mdash; Add the lighting desk in LedFx
 
 1. Open **Settings**, press **Add an integration** and choose **Lighting desk (DMX)**.
-2. Press **Connect**. The settings fit most desks. Under **Advanced**:
+2. Press **Add**. The settings fit most desks. Under **Advanced**:
    - **Listen on** (`0.0.0.0`) takes Art-Net from any machine on your network. Use
      `127.0.0.1` if SoundSwitch runs on the same machine.
    - **Port** (`6454`) is the one that Art-Net uses. Only one program on a computer can

@@ -57,6 +57,15 @@ test('no page is wider than a phone, whatever things are called', async ({ page,
 		expect.soft(cut, `the title of ${address}`).toBeLessThanOrEqual(0);
 	}
 
+	await page.goto(pages.addresses.find((address) => address.includes('/integrations/'))!);
+	const desk = page.getByRole('region', { name: 'What the desk does' });
+	await desk.getByRole('button', { name: 'Add', exact: true }).click();
+	const dialog = page.getByRole('dialog');
+	await dialog.getByLabel('Set of pads').click();
+	await page.getByRole('option', { name: long('Stage') }).click();
+	await expect(dialog.getByLabel('Set of pads')).toContainText('Stage');
+	expect(await dialog.evaluate((it) => it.scrollWidth - it.clientWidth)).toBeLessThanOrEqual(0);
+
 	await request.delete(`/api/v2/scenes/${(await full.json()).id}`);
 	await pages.clear();
 	for (const { path, name } of all) expect(await rename(path, name)).toBeOK();

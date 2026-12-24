@@ -8,10 +8,10 @@ test('add a Snapcast server, listen to it, move it, remove it', async ({ page, r
 	await page.getByRole('link', { name: /^Snapcast/ }).click();
 	const form = page.getByRole('form', { name: 'Server settings' });
 	await form.getByRole('textbox', { name: 'Name', exact: true }).fill('Living Room');
-	await form.getByRole('button', { name: 'Add and listen' }).click();
+	await form.getByRole('button', { name: 'Add', exact: true }).click();
 	await expect(form.getByRole('alert')).toBeVisible(); // an address is needed
 	await form.getByRole('textbox', { name: 'Address' }).fill('127.0.0.1');
-	await form.getByRole('button', { name: 'Add and listen' }).click();
+	await form.getByRole('button', { name: 'Add', exact: true }).click();
 
 	const input = page.getByRole('radio', { name: /living-room/ });
 	await expect(input).toBeChecked();
@@ -45,7 +45,7 @@ test('a Sendspin server that the search finds is added with a click', async ({ p
 
 	searches.sendspin = { result: [{ ...found, server_id: null }] };
 	await page.getByRole('button', { name: 'Search again' }).click();
-	await page.getByRole('button', { name: 'Add and listen Kitchen' }).click();
+	await page.getByRole('button', { name: 'Add Kitchen' }).click();
 	await expect(page.getByRole('radio', { name: /kitchen/ })).toBeChecked();
 
 	const [server] = await (await request.get('/api/v2/sendspin-servers')).json();

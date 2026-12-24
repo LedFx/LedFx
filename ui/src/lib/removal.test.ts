@@ -34,7 +34,7 @@ test('names what goes and what changes, one line for each', () => {
 	} as unknown as Removal;
 	expect(removalSentences(removal, nameOf)).toEqual([
 		'“DESK” and “SHELF” are removed with it.',
-		'“ROOM” stays, without the pixels of this device.',
+		'“ROOM” stays, without the LEDs of this device.',
 		'“WALL” has an effect setting that goes back to its default.',
 		'The scene “CALM” changes.',
 		'The set of pads “HALL” loses a light.',

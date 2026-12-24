@@ -2,7 +2,7 @@
 
 On a new LedFx, press **Try it on the screen** on the **Lights** page. You get a strip that is
 only on your screen, with an effect that runs. The page says whether LedFx hears your music.
-Once you have LEDs, press **Connect your LEDs** there, and **Remove** when you don't need the
+Once you have LEDs, press **Add a device** there, and **Remove** when you don't need the
 one on the screen any more.
 
 ## A matrix, or more of them

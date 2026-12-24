@@ -1,4 +1,6 @@
 <script lang="ts">
+	import NoticeBox from '$lib/components/notice-box.svelte';
+	import PageSection from '$lib/components/page-section.svelte';
 	import CheckIcon from '@lucide/svelte/icons/check';
 	import PageHeader from '$lib/components/page-header.svelte';
 	import { featureGroups } from '$lib/features';
@@ -13,16 +15,15 @@
 <PageHeader title={m.page_explore()} summary={m.explore_page_about()} />
 
 {#if ledfx.virtuals.length === 0}
-	<p class="mb-8 panel p-4 text-sm">
+	<NoticeBox>
 		{m.explore_page_needs_light()}
 		<a href={href({ name: 'add-device' })} class="text-link">{m.page_add_device()}</a>
-	</p>
+	</NoticeBox>
 {/if}
 
 <div class="grid gap-10">
-	{#each groups as group, i (group.name)}
-		<section aria-labelledby="group-{i}">
-			<h2 id="group-{i}" class="mb-4 text-lg font-semibold tracking-tight">{group.name}</h2>
+	{#each groups as group (group.name)}
+		<PageSection title={group.name}>
 			<ul class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
 				{#each group.features as { icon: Icon, name, about, to, isUsed } (name)}
 					<li
@@ -53,6 +54,6 @@
 					</li>
 				{/each}
 			</ul>
-		</section>
+		</PageSection>
 	{/each}
 </div>

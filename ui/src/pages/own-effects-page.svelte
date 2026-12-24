@@ -1,5 +1,6 @@
 <!-- The effects a person made their own, and the ready-made ones to start from. -->
 <script lang="ts">
+	import PageSection from '$lib/components/page-section.svelte';
 	import type { ComponentProps } from 'svelte';
 	import { messageOf } from '$lib/api/errors';
 	import type { EffectRecipe, VirtualId } from '$lib/api/types';
@@ -74,9 +75,7 @@
 />
 
 {#if saved.length > 0}
-	<section aria-labelledby="yours" class="mb-8">
-		<h2 id="yours" class="font-semibold">{m.own_effects_yours()}</h2>
-		<p class="mb-2 max-w-prose text-sm text-muted-foreground">{m.own_effects_yours_about()}</p>
+	<PageSection title={m.shared_your_effects()} about={m.own_effects_yours_about()} class="mb-8">
 		<ul class="grid gap-2">
 			{#each saved as effect (effect.id)}
 				<li>
@@ -95,11 +94,10 @@
 				</li>
 			{/each}
 		</ul>
-	</section>
+	</PageSection>
 {/if}
 
-<section aria-labelledby="ready">
-	<h2 id="ready" class="mb-2 font-semibold">{m.own_effects_recipes()}</h2>
+<PageSection title={m.own_effects_recipes()}>
 	{#await recipes then ready}
 		<!-- Until what is saved has been read, a free name can't be told. -->
 		<RecipeGallery
@@ -113,7 +111,7 @@
 	{:catch error}
 		<ErrorText message={messageOf(error)} />
 	{/await}
-</section>
+</PageSection>
 
 {#if question}
 	<ChooseLight bind:open={asking} light={light?.id} {...question} />

@@ -20,7 +20,7 @@ hears your music will do: see [Where is your music?](where_is_your_music.md)
    you through getting Soloist, its key and starting it.
 2. In the Spotify app, open the list of devices and choose **LedFx**. The first time, the app has
    to be in the same network.
-3. Back in LedFx, press **Connect**.
+3. Back in LedFx, press **Add**.
 4. For lights that also move to the music, choose what this computer plays as **Input** on the
    **Audio** page.
 

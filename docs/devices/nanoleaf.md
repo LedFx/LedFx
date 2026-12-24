@@ -23,8 +23,8 @@ Please appreciate LedFx Dev don't have access to the Nanoleaf variants, so if yo
 
 It isn't in the list? Then press **Add a device** and choose **Nanoleaf**. Type a name and
 the **IP address**, which your router shows. Leave the ports as they are, and **Auth token**
-empty. Press **Add device**: LedFx says what to press on the Nanoleaf. Do that, and press
-**Add device** again within 30 seconds.
+empty. Press **Add**: LedFx says what to press on the Nanoleaf. Do that, and press
+**Add** again within 30 seconds.
 
 LedFx can't use Nanoleaf lights that have only Bluetooth or Thread.
 

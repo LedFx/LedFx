@@ -1,4 +1,5 @@
 <script lang="ts">
+	import PageSection from '$lib/components/page-section.svelte';
 	import type { Settings, VirtualId } from '$lib/api/types';
 	import DuplicateLight from '$lib/components/duplicate-light.svelte';
 	import LayoutPicture from '$lib/components/layout/layout-picture.svelte';
@@ -53,12 +54,10 @@
 
 	<div class="mb-6"><LightPreview {light} large /></div>
 	<div class="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
-		<section aria-labelledby="look">
-			<h2 id="look" class="mb-3 font-medium">{m.light_settings_look()}</h2>
+		<PageSection title={m.light_settings_look()}>
 			<SettingsForm label={m.shared_light_settings()} {fields} config={light.config} {save} />
-		</section>
-		<section aria-labelledby="pixels">
-			<h2 id="pixels" class="mb-3 font-medium">{m.shared_led_places()}</h2>
+		</PageSection>
+		<PageSection title={m.shared_led_places()}>
 			{#if layout && !isCopied}
 				<div class="panel">
 					<LayoutPicture
@@ -85,7 +84,7 @@
 					</p>
 				{/if}
 			{/if}
-		</section>
+		</PageSection>
 	</div>
 {:else}
 	<NotFoundPage />

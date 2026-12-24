@@ -12,8 +12,9 @@
 		field: Extract<Field, { kind: 'variant' }>;
 		options: Option[];
 		sources: Sources;
+		helpInSight: boolean;
 	}
-	let { field, options, value, sources, onchange, ...control }: Props = $props();
+	let { field, options, value, sources, helpInSight, onchange, ...control }: Props = $props();
 
 	const stored = $derived((value ?? {}) as Settings);
 	/**
@@ -45,6 +46,7 @@
 	<FieldRow
 		field={part}
 		{sources}
+		{helpInSight}
 		value={now[part.key] ?? part.default}
 		onchange={(entered) => set({ ...now, [part.key]: entered })}
 	/>

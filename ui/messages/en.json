@@ -37,7 +37,6 @@
 	"action_change_more": "Change…",
 	"action_change_name": "Change “{name}”",
 	"action_close": "Close",
-	"action_connect": "Connect",
 	"action_copy": "Copy",
 	"action_done": "Done",
 	"action_duplicate": "Duplicate",
@@ -57,7 +56,6 @@
 	"action_show_all": "Show all",
 	"action_try_again": "Try again",
 	"action_undo": "Undo",
-	"add_device_add": "Add device",
 	"add_device_no_type": "No type matches “{search}”.",
 	"add_device_opens_light": "LedFx makes a light for it, which opens next.",
 	"add_device_search": [
@@ -71,15 +69,12 @@
 		}
 	],
 	"add_device_search_label": "Search device types",
-	"add_hub_add": "Add",
 	"add_hub_known": "LedFx has these already",
 	"add_hub_opens_page": "Its page then lists the devices behind it, for you to choose.",
 	"add_hub_pairs": "You will be asked to press the button on the {hub}, within a minute.",
-	"add_integration_page_connect": "Connect {name}",
 	"add_integration_page_have": "You have {count}",
 	"add_integration_page_summary": "What should LedFx work with?",
 	"add_sound_server_about": "LedFx hears what it plays, without a cable.",
-	"add_sound_server_add": "Add and listen",
 	"add_sound_server_find_about": "Lists every server that answers, such as Music Assistant’s.",
 	"add_sound_server_find_nothing": "Nothing was found. Is the server on the same network? You can also choose its type below and type its address.",
 	"add_sound_server_find_title": "Find Sendspin on your network",
@@ -135,7 +130,8 @@
 	"audio_input": "Input",
 	"audio_input_gone": "“{name}” isn’t there now. Choose another input, or bring it back.",
 	"audio_input_refused": "LedFx can’t listen to “{name}”",
-	"audio_no_inputs": "The computer that runs LedFx has no sound input. Connect one, start a program that provides one, or add a sound server.",
+	"audio_no_inputs": "No sound input",
+	"audio_no_inputs_about": "The computer that runs LedFx has none. Connect one, start a program that provides one, or add a sound server.",
 	"audio_server_settings": "Settings",
 	"audio_server_settings_of": "Settings of “{name}”",
 	"audio_show_on_lights": "Show it on your lights",
@@ -514,7 +510,7 @@
 	"first_steps_close": "Close the first steps",
 	"first_steps_device": "Connect your LEDs",
 	"first_steps_device_about": "WLED, Philips Hue, a strip on this computer and many more. LedFx makes a light for each device.",
-	"first_steps_device_found": "LedFx found {names} on your network. Add them in one press, or connect something else.",
+	"first_steps_device_found": "LedFx found {names} on your network. Add them in one press, or add something else.",
 	"first_steps_done": "(done)",
 	"first_steps_effect": "Choose an effect",
 	"first_steps_effect_about": "Each shows what it does, and starts at once.",
@@ -885,8 +881,8 @@
 			"declarations": ["input count", "input devices", "local many = count: plural"],
 			"selectors": ["many"],
 			"match": {
-				"many=one": "{count} pixel on {devices}",
-				"many=other": "{count} pixels on {devices}"
+				"many=one": "{count} LED on {devices}",
+				"many=other": "{count} LEDs on {devices}"
 			}
 		}
 	],
@@ -896,38 +892,38 @@
 	"light_page_switch_on": "If you switch this light on, “{name}” goes off.",
 	"light_part_backwards": "Runs backwards",
 	"light_part_device": "{name}: device",
-	"light_part_first": "{name}: first pixel",
+	"light_part_first": "{name}: first LED",
 	"light_part_gap": "Gap, no LEDs",
-	"light_part_last": "{name}: last pixel",
+	"light_part_last": "{name}: last LED",
 	"light_part_last_led": "Last LED",
 	"light_part_missing": [
 		{
 			"declarations": ["input count", "local many = count: plural"],
 			"selectors": ["many"],
 			"match": {
-				"many=one": "LedFx doesn’t have this device. Its {count} pixel stays dark, and lights up if it comes back. Choose another device, or remove the part.",
-				"many=other": "LedFx doesn’t have this device. Its {count} pixels stay dark, and light up if it comes back. Choose another device, or remove the part."
+				"many=one": "LedFx doesn’t have this device. Its {count} LED stays dark, and lights up if it comes back. Choose another device, or remove the part.",
+				"many=other": "LedFx doesn’t have this device. Its {count} LEDs stay dark, and light up if it comes back. Choose another device, or remove the part."
 			}
 		}
 	],
 	"light_part_row_down": "Move “{name}” down",
 	"light_part_row_up": "Move “{name}” up",
-	"light_part_skip": "Pixels to skip",
-	"light_part_skip_label": "{name}: pixels to skip",
+	"light_part_skip": "LEDs to skip",
+	"light_part_skip_label": "{name}: LEDs to skip",
 	"light_parts_add": "Add a part",
-	"light_parts_label": "Pixels",
+	"light_parts_label": "LEDs",
 	"light_parts_none": "A light needs at least one part.",
 	"light_parts_part": "Part {number}",
 	"light_parts_point": "Show the parts on the LEDs",
 	"light_parts_point_about": "Each part gets a colour, and the one you are changing turns white. Other lights on these LEDs go off meanwhile.",
-	"light_parts_total_rows": "{count} pixels, {rows} rows of {across}",
+	"light_parts_total_rows": "{count} LEDs, {rows} rows of {across}",
 	"light_parts_total_uneven": [
 		{
 			"declarations": ["input count", "input rows", "local many = count: plural"],
 			"selectors": ["many"],
 			"match": {
-				"many=one": "{count} pixel, which don’t fill {rows} rows evenly",
-				"many=other": "{count} pixels, which don’t fill {rows} rows evenly"
+				"many=one": "{count} LED, which don’t fill {rows} rows evenly",
+				"many=other": "{count} LEDs, which don’t fill {rows} rows evenly"
 			}
 		}
 	],
@@ -1008,7 +1004,7 @@
 	"mqtt_messages_copy_topic": "Copy the topic",
 	"mqtt_messages_no_scenes": "You have no scenes yet. Set your lights as you like them, and save that as a scene.",
 	"mqtt_messages_send": "Send the name of a scene to {#code}{topic}{/code}",
-	"new_light_about": "Runs one effect across several devices, or on part of one. While it is on, other lights on the same pixels are off.",
+	"new_light_about": "Runs one effect across several devices, or on part of one. While it is on, other lights on the same LEDs are off.",
 	"new_light_each": "The same on each",
 	"new_light_each_about": "Every device shows the whole effect.",
 	"new_light_how": "How should they play?",
@@ -1035,7 +1031,7 @@
 	"not_usable_device_type": "This LedFx doesn’t have the device type “{type}”. Its settings are kept.",
 	"not_usable_integration_settings": "LedFx can’t use the settings that are stored for this integration. Its log says why.",
 	"not_usable_integration_type": "This LedFx doesn’t have the integration type “{type}”. Its settings are kept.",
-	"now_playing_about": "What your lights do when a track starts.",
+	"now_playing_about": "What your lights do when a song starts.",
 	"now_playing_colours_about": "Effects with a gradient take the colours of the cover.",
 	"now_playing_colours_title": "Colours from the cover",
 	"now_playing_cover_about": "The light shows it, and then goes on with what it did.",
@@ -1048,7 +1044,7 @@
 	"now_playing_use_choose": "Choose a light. Until then it shows nowhere.",
 	"now_playing_use_lights_rows": "Lights with rows",
 	"now_playing_use_no_matrix": "It needs a light with rows, such as a matrix, and you have none.",
-	"now_playing_use_seconds": "Seconds",
+	"now_playing_use_seconds": "Time (seconds)",
 	"now_playing_use_seconds_zero": "0: until something else starts.",
 	"on_screen_about": "This light is only on your screen, to show what LedFx does.",
 	"on_screen_deaf": "LedFx can’t hear your music yet. {#link}Choose an input{/link}",
@@ -1056,7 +1052,6 @@
 	"on_screen_hears": "LedFx hears sound, and effects move with it.",
 	"on_screen_idle": "This effect doesn’t need any sound. Many others move with your music.",
 	"on_screen_name": "Screen",
-	"on_screen_real": "Connect your LEDs",
 	"on_screen_silence": "LedFx hears no sound now. Play some music.",
 	"on_screen_try": "Try it on the screen",
 	"option_control_gone": "Not available any more",
@@ -1082,12 +1077,11 @@
 	"own_effects_run_about": "It takes the place of what that light does now.",
 	"own_effects_run_about_saved": "Every light has it among its effects now. You can run it on one right away; it takes the place of what that light does.",
 	"own_effects_run_action": "Run it",
-	"own_effects_run_name": "Run on a light: {name}",
+	"own_effects_run_name": "Run on a light: “{name}”",
 	"own_effects_run_title": "Run “{name}” on a light",
 	"own_effects_saved": "“{name}” is saved",
 	"own_effects_title": "Make your own",
 	"own_effects_unavailable": "Lights can’t run this one with this version of LedFx.",
-	"own_effects_yours": "Your effects",
 	"own_effects_yours_about": "Colours, speed and the rest you change on the light that shows it. That stays with that light. To use it elsewhere too, save it there as a preset.",
 	"own_swatch_changes": "“{name}” changes everywhere it is used.",
 	"own_swatch_name": "Name to save it",
@@ -1210,12 +1204,12 @@
 	"qlc_link_dialog_when": "When",
 	"qlc_links_blocked": "Once QLC+ is connected you can add more.",
 	"qlc_links_empty": "Nothing yet. A scene that starts in LedFx can press buttons and move sliders in QLC+.",
-	"qlc_links_let_go": "{name} let go",
-	"qlc_links_off": "{name} off",
-	"qlc_links_on": "{name} on",
-	"qlc_links_pressed": "{name} pressed",
+	"qlc_links_let_go": "“{name}” let go",
+	"qlc_links_off": "“{name}” off",
+	"qlc_links_on": "“{name}” on",
+	"qlc_links_pressed": "“{name}” pressed",
 	"qlc_links_remove_about": "QLC+ no longer does this when it happens in LedFx.",
-	"qlc_links_value": "{name} {value}",
+	"qlc_links_value": "“{name}” {value}",
 	"qlc_links_widgets": [
 		{
 			"declarations": ["input count", "local many = count: plural"],
@@ -1309,8 +1303,8 @@
 			"declarations": ["input count", "input names", "local many = count: plural"],
 			"selectors": ["many"],
 			"match": {
-				"many=one": "{names} stays, without the pixels of this device.",
-				"many=other": "{names} stay, without the pixels of this device."
+				"many=one": "{names} stays, without the LEDs of this device.",
+				"many=other": "{names} stay, without the LEDs of this device."
 			}
 		}
 	],
@@ -1433,8 +1427,8 @@
 			"declarations": ["input count", "local many = count: plural"],
 			"selectors": ["many"],
 			"match": {
-				"many=one": "{count} pixel",
-				"many=other": "{count} pixels"
+				"many=one": "{count} LED",
+				"many=other": "{count} LEDs"
 			}
 		}
 	],
@@ -1449,6 +1443,7 @@
 	"shared_scenes": "Scenes",
 	"shared_server_settings": "Server settings",
 	"shared_venue_remove_about": "Its lights stay, with their own colours.",
+	"shared_your_effects": "Your effects",
 	"song_moments_add": "Start a scene here",
 	"song_moments_at": "{time} in {song}",
 	"song_moments_choose": "Choose a scene",

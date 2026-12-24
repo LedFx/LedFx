@@ -96,7 +96,7 @@ test('rename, duplicate and remove one of your own', async ({ page, request }) =
 	await expect(page.getByRole('heading', { name: 'Party 2' })).toBeVisible();
 	await expect(page.getByText('“Party 2” is saved')).toBeVisible();
 
-	await page.getByRole('button', { name: 'Run on a light: Party', exact: true }).click();
+	await page.getByRole('button', { name: 'Run on a light: “Party”', exact: true }).click();
 	const dialog = page.getByRole('dialog');
 	await dialog.getByRole('combobox', { name: 'Light' }).click();
 	await page.getByRole('option', { name: /^Shelf/ }).click();

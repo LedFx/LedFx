@@ -18,7 +18,7 @@ is needed.
 1. In the Hue app, create an Entertainment area.
 2. In LedFx, open **Devices** and press **Add a device**. If the bridge is under **Found
    on your network**, press **Set up**. Otherwise choose **Philips Hue**, type the address
-   of the bridge and press **Connect**.
+   of the bridge and press **Add**.
 3. LedFx asks you to press the round button on top of the bridge. You have a minute.
 4. The page of the bridge opens. **What is behind it** lists its Entertainment areas:
    press **Add** at the one you want. LedFx makes a light for it.

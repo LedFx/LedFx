@@ -1,5 +1,6 @@
 <!-- Where the LEDs of a light are: devices on a picture. What has no LED in it becomes a gap by itself. -->
 <script lang="ts">
+	import PageSection from '$lib/components/page-section.svelte';
 	import { toast } from 'svelte-sonner';
 	import PlusIcon from '@lucide/svelte/icons/plus';
 	import type { Device, DeviceId, VirtualId } from '$lib/api/types';
@@ -20,6 +21,7 @@
 		segmentsOf,
 		type Block
 	} from '$lib/layout/layout';
+	import { keepFocus } from '$lib/focus';
 	import { m } from '$lib/paraglide/messages.js';
 	import { href } from '$lib/router.svelte';
 	import { LayoutDraft } from '$lib/state/layout-draft.svelte';
@@ -169,6 +171,7 @@
 	function replace(at: number, blocks: Block[]) {
 		draft.change(layout.blocks.toSpliced(at, 1, ...blocks));
 		chosen = undefined;
+		void keepFocus();
 	}
 
 	async function save() {
@@ -282,21 +285,22 @@
 						/>
 					{/key}
 				{:else if layout.blocks.length > 0}
-					<h2 class="mb-3 font-semibold">{m.page_devices()}</h2>
-					<ul class="grid grid-cols-1 gap-1">
-						{#each layout.blocks as { across, down }, at (at)}
-							<li>
-								<Button
-									variant="ghost"
-									class="w-full justify-between"
-									onclick={() => (chosen = at)}
-								>
-									<span class="min-w-0 truncate">{nameOf(at)}</span>
-									<span class="text-muted-foreground">{across} × {down}</span>
-								</Button>
-							</li>
-						{/each}
-					</ul>
+					<PageSection title={m.page_devices()}>
+						<ul class="grid grid-cols-1 gap-1">
+							{#each layout.blocks as { across, down }, at (at)}
+								<li>
+									<Button
+										variant="ghost"
+										class="w-full justify-between"
+										onclick={() => (chosen = at)}
+									>
+										<span class="min-w-0 truncate">{nameOf(at)}</span>
+										<span class="text-muted-foreground">{across} × {down}</span>
+									</Button>
+								</li>
+							{/each}
+						</ul>
+					</PageSection>
 				{:else}
 					<p class="text-sm text-muted-foreground">{m.light_layout_empty()}</p>
 				{/if}

@@ -1,5 +1,6 @@
 <!-- The types that something can be added as, each a link to its form. -->
 <script lang="ts">
+	import PageSection from './page-section.svelte';
 	import ChevronRightIcon from '@lucide/svelte/icons/chevron-right';
 	import type { Component, Snippet } from 'svelte';
 	import { Badge } from '$lib/components/ui/badge';
@@ -25,8 +26,7 @@
 	let { types, to, none, children }: Props = $props();
 </script>
 
-<section aria-labelledby="types">
-	<h2 id="types" class="mb-3 font-medium">{m.shared_choose_type()}</h2>
+<PageSection title={m.shared_choose_type()}>
 	{@render children?.()}
 	<ul class="divide-y overflow-hidden panel">
 		{#each types.toSorted(byName) as { id, name, summary, Icon, note } (id)}
@@ -56,4 +56,4 @@
 			<li class="p-4">{@render none?.()}</li>
 		{/each}
 	</ul>
-</section>
+</PageSection>

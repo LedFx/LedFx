@@ -1,5 +1,6 @@
 <!-- Adds a bridge or a server, whose devices can be chosen after that. -->
 <script lang="ts">
+	import PageSection from './page-section.svelte';
 	import type { HubType, Settings } from '$lib/api/types';
 	import { m } from '$lib/paraglide/messages.js';
 	import { goTo, href } from '$lib/router.svelte';
@@ -21,8 +22,7 @@
 </script>
 
 {#if known.length > 0}
-	<section aria-labelledby="known">
-		<h2 id="known" class="mb-3 font-medium">{m.add_hub_known()}</h2>
+	<PageSection title={m.add_hub_known()}>
 		<ul class="divide-y overflow-hidden panel">
 			{#each known as { id, name, address } (id)}
 				<li>
@@ -36,18 +36,18 @@
 				</li>
 			{/each}
 		</ul>
-	</section>
+	</PageSection>
 {/if}
 <FoundList onlyOffers type={type.id} />
 {#if type.canAdd}
 	{#if type.about}<p class="text-sm">{type.about}</p>{/if}
-	<SettingsForm label={m.shared_server_settings()} action={m.add_hub_add()} {fields} save={add} />
+	<SettingsForm label={m.shared_server_settings()} action={m.action_add()} {fields} save={add} />
 {:else}
 	<p class="text-sm">{m.add_hub_pairs({ hub: type.word })}</p>
 	<!-- What was typed stays: nobody may press the button in time. -->
 	<SettingsForm
 		label={m.shared_connection()}
-		action={m.action_connect()}
+		action={m.action_add()}
 		fields={fields.filter(({ key }) => key === 'address')}
 		keeps
 		save={async ({ address }) => pairing!.pair({ type: 'hue', address: address as string })}

@@ -8,6 +8,7 @@
 	import { m } from '$lib/paraglide/messages.js';
 	import { href } from '$lib/router.svelte';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
+	import NoticeBox from './notice-box.svelte';
 	import RemoveDevice from './remove-device.svelte';
 
 	let { device }: { device: Device } = $props();
@@ -25,7 +26,7 @@
 	);
 </script>
 
-<div class="mb-6 flex flex-wrap items-center gap-x-6 gap-y-3 panel p-4 text-sm md:px-5">
+<NoticeBox class="flex flex-wrap items-center gap-x-6 gap-y-3">
 	<div class="min-w-48 flex-1">
 		<p class="font-medium">{m.on_screen_about()}</p>
 		<p role="status" class="text-muted-foreground">
@@ -41,10 +42,10 @@
 		</p>
 	</div>
 	<div class="flex flex-wrap gap-2">
-		<Button size="lg" href={href({ name: 'add-device' })}>{m.on_screen_real()}</Button>
+		<Button size="lg" href={href({ name: 'add-device' })}>{m.page_add_device()}</Button>
 		<Button variant="destructive" size="lg" onclick={() => (removing = true)}>
 			<Trash2Icon />{m.action_remove()}
 		</Button>
 	</div>
-</div>
+</NoticeBox>
 <RemoveDevice bind:open={removing} {device} next={{ name: 'lights' }} />

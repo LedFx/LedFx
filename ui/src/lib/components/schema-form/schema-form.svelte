@@ -19,11 +19,22 @@
 		sources?: Sources;
 		/** The secrets that LedFx has. */
 		secrets?: string[];
+		/** For LedFx's own settings, whose help says more than their names. */
+		helpInSight?: boolean;
 		onchange: (key: string, value: unknown) => unknown;
 		/** Drawn for each setting, to put something beside its usual row, or in its place. */
 		wrap?: Snippet<[field: Field, row: Snippet]>;
 	}
-	let { fields, values, errors = {}, sources = {}, secrets = [], onchange, wrap }: Props = $props();
+	let {
+		fields,
+		values,
+		errors = {},
+		sources = {},
+		secrets = [],
+		helpInSight,
+		onchange,
+		wrap
+	}: Props = $props();
 
 	/** What you look for first comes first: colours, then amounts, then switches. */
 	const ORDER: FieldKind[][] = [['gradient', 'color'], ['toggle']];
@@ -47,6 +58,8 @@
 	// A refused setting must not hide in a closed section.
 	const advancedRefused = $derived(advanced.some(({ key }) => key in errors));
 	let open = $state(false);
+	/** Help in sight stands nearer to its own setting than to the next. */
+	const between = $derived(helpInSight ? 'gap-4' : 'gap-2');
 </script>
 
 {#snippet rows(some: Field[])}
@@ -55,6 +68,7 @@
 			<FieldRow
 				{field}
 				{sources}
+				{helpInSight}
 				isStored={secrets.includes(field.key)}
 				value={values[field.key] ?? field.default}
 				error={errors[field.key]}
@@ -67,7 +81,7 @@
 
 <div class="divide-y">
 	{#each main as some, i (i)}
-		<div class="grid gap-2 py-4 first:pt-0 last:pb-0">{@render rows(some)}</div>
+		<div class={['grid py-4 first:pt-0 last:pb-0', between]}>{@render rows(some)}</div>
 	{/each}
 	{#if advanced.length > 0}
 		<Collapsible.Root
@@ -80,7 +94,9 @@
 				<ChevronRightIcon class="size-4 transition-transform" aria-hidden="true" />
 				{m.schema_form_advanced()}
 			</Collapsible.Trigger>
-			<Collapsible.Content class="grid gap-2 pt-3">{@render rows(advanced)}</Collapsible.Content>
+			<Collapsible.Content class={['grid pt-3', between]}>
+				{@render rows(advanced)}
+			</Collapsible.Content>
 		</Collapsible.Root>
 	{/if}
 </div>

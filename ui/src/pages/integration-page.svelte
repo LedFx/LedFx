@@ -1,4 +1,5 @@
 <script lang="ts">
+	import PageSection from '$lib/components/page-section.svelte';
 	import type { IntegrationId, Settings } from '$lib/api/types';
 	import IntegrationConnection from '$lib/components/integration-connection.svelte';
 	import IntegrationStatus from '$lib/components/integration-status.svelte';
@@ -46,13 +47,11 @@
 		<IntegrationConnection {integration} checks={guide?.checks.map((check) => check())} />
 		<div class={['grid grid-cols-1 items-start gap-6', guide ? 'lg:grid-cols-2' : 'max-w-xl']}>
 			{#if guide}
-				<section aria-labelledby="use">
-					<h2 id="use" class="mb-3 font-medium">{guide.use.title()}</h2>
+				<PageSection title={guide.use.title()}>
 					<guide.use.part of={integration} />
-				</section>
+				</PageSection>
 			{/if}
-			<section aria-labelledby="connection">
-				<h2 id="connection" class="mb-3 font-medium">{m.shared_connection()}</h2>
+			<PageSection title={m.shared_connection()}>
 				{#if type?.canAdd}
 					<SettingsForm
 						label={m.shared_integration_settings()}
@@ -66,7 +65,7 @@
 						{m.integration_page_fixed()}
 					</p>
 				{/if}
-			</section>
+			</PageSection>
 		</div>
 	{:else}
 		<NotUsable what="integration" type={integration.type} isKnown={type !== undefined} />

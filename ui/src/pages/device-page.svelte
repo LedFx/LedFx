@@ -1,4 +1,5 @@
 <script lang="ts">
+	import PageSection from '$lib/components/page-section.svelte';
 	import type { DeviceId, Settings } from '$lib/api/types';
 	import DeviceIntegrations from '$lib/components/device-integrations.svelte';
 	import DeviceStatus from '$lib/components/device-status.svelte';
@@ -47,8 +48,10 @@
 	{/if}
 
 	<div class="grid max-w-xl grid-cols-1 gap-6">
-		<section aria-label={m.shared_lights_on({ name: device.name })}>
-			<h2 class="mb-3 font-medium">{m.device_lights_heading()}</h2>
+		<PageSection
+			title={m.device_lights_heading()}
+			aria-label={m.shared_lights_on({ name: device.name })}
+		>
 			<ul class="flex flex-wrap gap-1.5">
 				{#each ledfx.lightsOn(device) as light (light.id)}
 					<li class="max-w-full"><LightChip {light} /></li>
@@ -56,23 +59,19 @@
 					<li class="text-sm">{m.device_no_lights()}</li>
 				{/each}
 			</ul>
-		</section>
+		</PageSection>
 		{#if hub}
 			<!-- It has the address, and the login. -->
-			<section aria-labelledby="hub">
-				<h2 id="hub" class="mb-3 font-medium">
-					{ledfx.hubType(hub.type)?.name}
-				</h2>
+			<PageSection title={ledfx.hubType(hub.type)?.name ?? ''}>
 				<div class="flex items-center gap-4 text-sm">
 					<a href={href({ name: 'hub', id: hub.id })} class="text-link">{hub.name}</a>
 					<HubStatus {hub} />
 				</div>
-			</section>
+			</PageSection>
 		{/if}
 		<DeviceIntegrations {device} />
 		{#if type && device.isLoaded}
-			<section aria-labelledby="settings">
-				<h2 id="settings" class="mb-3 font-medium">{m.shared_device_settings()}</h2>
+			<PageSection title={m.shared_device_settings()}>
 				<SettingsForm
 					label={m.shared_device_settings()}
 					fields={ledfx.fieldsOf(type)}
@@ -80,7 +79,7 @@
 					secrets={device.secrets}
 					{save}
 				/>
-			</section>
+			</PageSection>
 		{:else}
 			<NotUsable what="device" type={device.type} isKnown={type !== undefined} />
 		{/if}

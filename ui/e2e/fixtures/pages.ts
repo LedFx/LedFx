@@ -22,6 +22,12 @@ export async function everyPage(request: APIRequestContext, named = (name: strin
 		definition: recipe.definition
 	});
 
+	const integration = await make('/api/v2/integrations', {
+		type: 'dmx_input',
+		config: { name: named('Desk of the stage') },
+		active: false
+	});
+
 	const addresses = [
 		'',
 		'colors',
@@ -51,6 +57,7 @@ export async function everyPage(request: APIRequestContext, named = (name: strin
 		'add-integration/qlc',
 		'explore',
 		'settings',
+		`integrations/${integration.id}`,
 		'log',
 		'about',
 		'nowhere'
@@ -63,6 +70,7 @@ export async function everyPage(request: APIRequestContext, named = (name: strin
 			await removeScene(request, scene);
 			await request.delete(`/api/v2/pad-sets/${venue.id}`);
 			await request.delete(`/api/v2/effects/${effect.id}`);
+			await request.delete(`/api/v2/integrations/${integration.id}`);
 		}
 	};
 }

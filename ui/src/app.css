@@ -134,6 +134,10 @@
 	[role='button']:not(:disabled) {
 		cursor: pointer;
 	}
+	/* A long name is cut or takes another line. It never makes its box wider than the page. */
+	:where(.grid > *, .grid > .contents > *) {
+		min-width: 0;
+	}
 	h1:focus {
 		outline: none; /* focused by script after a page change, for screen readers */
 	}

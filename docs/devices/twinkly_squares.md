@@ -55,7 +55,7 @@ Alternatively, check your router's DHCP client list for devices with "Twinkly" i
 
 1. Open **Devices**, press **Add a device** and choose **Twinkly Squares**
 2. Fill in the settings (see below)
-3. Press **Add device**
+3. Press **Add**
 
 ## Device Configuration
 

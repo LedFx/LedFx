@@ -1,4 +1,5 @@
 <script lang="ts">
+	import PageSection from '$lib/components/page-section.svelte';
 	import type { Settings } from '$lib/api/types';
 	import PageHeader from '$lib/components/page-header.svelte';
 	import MoreMenu from '$lib/components/more-menu.svelte';
@@ -38,8 +39,7 @@
 		remove={() => ledfx.api.removeSoundServer(server)}
 		next={{ name: 'audio' }}
 	/>
-	<section class="max-w-xl" aria-labelledby="settings">
-		<h2 id="settings" class="mb-3 font-medium">{m.shared_server_settings()}</h2>
+	<PageSection class="max-w-xl" title={m.shared_server_settings()}>
 		<SettingsForm
 			label={m.shared_server_settings()}
 			fields={ledfx.fieldsOf(kind).filter(({ key }) => kind?.changeable.includes(key))}
@@ -47,7 +47,7 @@
 			secrets={server.secrets}
 			{save}
 		/>
-	</section>
+	</PageSection>
 {:else}
 	<NotFoundPage />
 {/if}

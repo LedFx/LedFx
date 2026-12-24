@@ -40,8 +40,6 @@
 
 	/** With a side longer than all its LEDs in a row, most of it would be empty. */
 	const side = (length: number, now: number) => Math.min(length, Math.max(count ?? Infinity, now));
-	const whole = (value: number | null, least: number) =>
-		Math.max(least, Math.round(value ?? least));
 	const FIELDS = $derived([
 		{
 			key: 'across',
@@ -117,7 +115,8 @@
 					min={1}
 					step={1}
 					{value}
-					onchange={(entered) => set(whole(entered, 1))}
+					keeps
+					onchange={(entered) => set(entered!)}
 				/>
 			</div>
 		{/each}

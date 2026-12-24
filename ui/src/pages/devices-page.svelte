@@ -66,10 +66,18 @@
 {#each hubs as hub (hub.id)}
 	{const behind = $derived(devices.filter((device) => device.hub === hub.id))}
 	<section aria-labelledby="hub-{hub.id}" class="mb-6 overflow-hidden panel">
-		<div class="flex flex-wrap items-center gap-x-6 gap-y-2 p-4">
+		<div
+			class="relative flex flex-wrap items-center gap-x-6 gap-y-2 p-4 focus-within:bg-accent/40 hover:bg-accent/40"
+		>
 			<div class="min-w-40 flex-1">
 				<h2 id="hub-{hub.id}" class="truncate font-medium">
-					<a href={href({ name: 'hub', id: hub.id })} class="text-link">{hub.name}</a>
+					<!-- The link covers the bridge's own row, as a device's does; the button lies above it. -->
+					<a
+						href={href({ name: 'hub', id: hub.id })}
+						class="outline-none after:absolute after:inset-0"
+					>
+						{hub.name}
+					</a>
 				</h2>
 				<p class="truncate text-sm text-muted-foreground">
 					{[ledfx.hubType(hub.type)?.name, hub.address].filter(Boolean).join(' · ')}
@@ -77,9 +85,11 @@
 			</div>
 			<HubStatus {hub} />
 			{#if hub.address && hub.needsPairing}
-				<Button variant="outline" onclick={() => pairAgain(hub.id)}>{m.hub_pair_again()}</Button>
+				<Button variant="outline" class="relative" onclick={() => pairAgain(hub.id)}>
+					{m.hub_pair_again()}
+				</Button>
 			{:else}
-				<Button variant="outline" href={href({ name: 'hub', id: hub.id })}>
+				<Button variant="outline" class="relative" href={href({ name: 'hub', id: hub.id })}>
 					{hub.address ? m.devices_page_choose() : m.hub_enter_address()}
 				</Button>
 			{/if}

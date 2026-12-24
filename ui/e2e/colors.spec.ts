@@ -226,6 +226,61 @@ test('your own colours have a page, where a light that has one follows it', asyn
 	expect(await reef()).toBeUndefined();
 });
 
+test('a dialog that was cancelled does nothing when LedFx answers late', async ({
+	page,
+	request
+}) => {
+	const data = { name: 'Reef', value: '#00ff00' };
+	const { id } = await (await request.post('/api/v2/colors', { data })).json();
+	let answer = () => {};
+	await page.route(`**/api/v2/colors/${id}`, async (route) => {
+		await new Promise<void>((resolve) => (answer = resolve));
+		if (route.request().method() !== 'DELETE') return route.fallback();
+		await route.fulfill({ status: 503, json: { title: 'Unavailable', status: 503 } });
+	});
+	/** Lets LedFx answer, and the page draw what came of it. */
+	const settle = async () => {
+		const response = page.waitForResponse(`**/api/v2/colors/${id}`);
+		answer();
+		await (await response).finished();
+		await page.evaluate(
+			() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+		);
+	};
+	const choose = async (what: string) => {
+		await page.getByRole('button', { name: 'More for “Reef”' }).click();
+		await page.getByRole('menuitem', { name: what }).click();
+	};
+	const dialog = page.getByRole('dialog');
+	const cancel = dialog.getByRole('button', { name: 'Cancel' });
+	await page.goto('/#/colors');
+
+	// Its card's menu does what a press on it does.
+	await choose('Change…');
+	await dialog.getByRole('button', { name: 'Done' }).click();
+
+	// It succeeds, and the dialog that is open by then stays.
+	await choose('Rename…');
+	await dialog.getByRole('button', { name: 'Save' }).click();
+	await cancel.click();
+	await expect(dialog).toBeHidden();
+	await choose('Rename…');
+	await settle();
+	await expect(dialog).toHaveAttribute('data-state', 'open');
+	await cancel.click();
+	await expect(dialog).toBeHidden();
+
+	// It is refused, and the dialog doesn't come back.
+	await choose('Remove…');
+	await dialog.getByRole('button', { name: 'Remove' }).click();
+	await cancel.click();
+	await expect(dialog).toBeHidden();
+	await settle();
+	await expect(dialog).toBeHidden();
+
+	expect((await request.delete(`/api/v2/colors/${id}`)).ok()).toBe(true);
+});
+
 test('make a gradient on the page, change it and remove it', async ({ page, request }) => {
 	const own = async (): Promise<{ name: string; value: string }[]> =>
 		(await read(request, '/api/v2/gradients')).filter(
