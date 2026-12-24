@@ -4,7 +4,7 @@ Nothing goes out before start_crash_reports, which LedFxCore calls once the user
 has agreed (the setting crash_reports), and nothing after stop_crash_reports.
 
 A report is made from a list of what may be in it (clean_report), and nothing
-but reports is sent (only_report), so nothing that a new version of sentry_sdk
+but reports is sent (_ReportSender), so nothing that a new version of sentry_sdk
 adds gets out by itself. No text is on that list, neither an error's nor a log
 line's: any of them can hold a name, an address or a password, and no pattern
 finds them all.
@@ -59,7 +59,9 @@ _REPORT = (
     "release",
     "environment",
 )
-_SDK = ("name", "version", "packages", "integrations")  # Sentry's own
+# Sentry's own. Its settings are left out: one of them lets Sentry store the address
+# that a report comes from.
+_SDK = ("name", "version", "packages", "integrations")
 _ERROR = ("type", "module")
 # The last four say which error of an exception group, or of a chain, it is.
 _MECHANISM = (
@@ -71,8 +73,7 @@ _MECHANISM = (
     "source",
 )
 _FRAME = ("function", "module", "lineno", "in_app")
-_LOG_LINE = ("type", "level", "timestamp", "message")
-_ENVELOPE = ("event_id", "sent_at")
+_LOG_LINE = ("type", "level", "timestamp")
 
 
 def _only(parts: object, names: tuple[str, ...]) -> dict[str, object]:
@@ -147,8 +148,7 @@ def clean_report(event: "Event", hint: "Hint") -> "Event":
             "values": [{"stacktrace": _clean_stack(thread)} for thread in threads]
         }
     # They come from clean_log_line.
-    log_lines = _listed(whole.get("breadcrumbs"), "values")
-    report["breadcrumbs"] = {"values": [_only(line, _LOG_LINE) for line in log_lines]}
+    report["breadcrumbs"] = whole.get("breadcrumbs", {"values": []})
     return cast("Event", report)
 
 
@@ -158,18 +158,6 @@ def clean_log_line(crumb: "Breadcrumb", hint: "BreadcrumbHint") -> "Breadcrumb |
     if record is None:
         return None
     return {**_only(crumb, _LOG_LINE), "message": _where_it_was_logged(record)}
-
-
-def only_report(envelope: Envelope) -> Envelope | None:
-    """The report in envelope without what else the SDK put there, such as a file,
-    or None if it has no report: lines of the log, times and counts have an envelope
-    of their own, and don't pass clean_report."""
-    report = envelope.get_event()
-    if report is None:
-        return None
-    alone = Envelope(headers=_only(envelope.headers, _ENVELOPE))
-    alone.add_event(report)
-    return alone
 
 
 # ---- the user's answer in the setup ----
@@ -216,9 +204,10 @@ class _ReportSender(HttpTransport):
 
     @override
     def capture_envelope(self, envelope: Envelope) -> None:
-        report = only_report(envelope)
-        if report is not None and not self.stopped:
-            super().capture_envelope(report)
+        # The SDK's own lines of the log, times and counts didn't pass clean_report, nor
+        # did a file beside a report. Nothing in LedFx adds one.
+        if not self.stopped and [item.type for item in envelope.items] == ["event"]:
+            super().capture_envelope(envelope)
 
     @override
     def kill(self) -> None:
@@ -348,12 +337,6 @@ def example_report() -> dict[str, object]:
     )
     with sentry_sdk.new_scope() as scope:
         scope.set_client(client)
-        try:
-            raise OSError(28, "No space left on device", os.path.expanduser("~/a.png"))
-        except OSError as error:
-            event, hint = event_from_exception(
-                error, mechanism={"type": "example", "handled": True}
-            )
         crumb: Breadcrumb = {
             "type": "log",
             "level": "info",
@@ -361,6 +344,11 @@ def example_report() -> dict[str, object]:
             "timestamp": line.created,
         }
         scope.add_breadcrumb(crumb, hint={"log_record": line})
+        try:
+            raise OSError(28, "No space left on device", os.path.expanduser("~/a.png"))
+        except OSError as error:
+            event, hint = event_from_exception(error)
+        # Not scope.capture_exception, which adds the real lines of the log.
         client.capture_event(event, hint, scope)
     client.close(timeout=0)
     return cast("dict[str, object]", kept.reports[0])

@@ -20,7 +20,7 @@ import sentry_sdk.logger
 from aiohttp import web
 from aiohttp.test_utils import TestClient, TestServer
 from sentry_sdk.crons import capture_checkin
-from sentry_sdk.envelope import Envelope, Item
+from sentry_sdk.envelope import Envelope
 from sentry_sdk.spotlight import SpotlightClient
 from sentry_sdk.transport import HttpTransport
 from sentry_sdk.types import Event
@@ -35,7 +35,6 @@ from ledfx.crash_reports import (
     _ReportSender,
     clean_report,
     example_report,
-    only_report,
     start_crash_reports,
     stop_crash_reports,
 )
@@ -346,30 +345,31 @@ def test_the_example_is_what_a_real_report_looks_like(sent: list[Envelope]) -> N
         assert personal not in text
 
 
+def test_an_example_shows_nothing_of_the_real_log(sent: list[Envelope]) -> None:
+    start_crash_reports()
+    _LOGGER.info("Adding device %s", "Kitchen")
+    lines = json.dumps(example_report()["breadcrumbs"])
+    assert "example_report" in lines
+    assert "test_an_example_shows" not in lines
+
+
 def test_an_example_sends_nothing_later_either(sent: list[Envelope]) -> None:
     example_report()
     fail(RuntimeError("boom"))
     assert sent == []
 
 
-def test_what_a_later_sdk_adds_is_left_out() -> None:
-    event: Event = {
-        "event_id": "1",
-        "sdk": {"name": "sentry.python", "settings": {"infer_ip": "auto"}},
-        "breadcrumbs": {"values": [{"type": "log", "data": "Anna"}]},
-    }
-    report = clean_report(event, {})
-    assert "Anna" not in json.dumps(report)
-    assert report["sdk"] == {"name": "sentry.python"}
+def test_a_report_leaves_out_the_settings_of_a_later_sdk() -> None:
+    settings = {"infer_ip": "auto"}  # Sentry may store the address of the sender
+    event: Event = {"sdk": {"name": "sentry.python", "settings": settings}}
+    assert clean_report(event, {})["sdk"] == {"name": "sentry.python"}
 
-    envelope = Envelope(headers={"event_id": "1", "new": "Anna"})
-    envelope.add_item(Item(b"Anna", type="new"))
-    assert only_report(envelope) is None
-    envelope.add_event(report)
-    alone = only_report(envelope)
-    assert alone is not None
-    assert alone.headers == {"event_id": "1"}
-    assert [item.type for item in alone.items] == ["event"]
+
+def test_a_report_with_a_file_is_not_sent(sent: list[Envelope]) -> None:
+    start_crash_reports()
+    sentry_sdk.get_isolation_scope().add_attachment(bytes=b"Anna", filename="a.txt")
+    fail(RuntimeError("boom"))
+    assert sent == []
 
 
 # ---- what goes over the wire ----
@@ -428,7 +428,6 @@ def our_sentry(monkeypatch: pytest.MonkeyPatch) -> Iterator[list[Request]]:
 def use_all_of_the_sdk() -> None:
     """Make one of everything that the SDK can send apart from a report."""
     scope = sentry_sdk.get_isolation_scope()
-    scope.add_attachment(bytes=b"Anna's file", filename="anna.txt")
     sentry_sdk.logger.error("Anna's log")
     sentry_sdk.metrics.count("Anna's metric", 1)
     with sentry_sdk.start_span(name="Anna's span"):
