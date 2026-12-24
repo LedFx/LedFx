@@ -290,11 +290,12 @@ class NowPlayingService:
             self._told = metadata
             self._fire_event(ResourceChangedEvent(Resource.NOW_PLAYING, None))
 
+        source = source_of(source_id)
         # Only fire the metadata event when content-carrying fields change;
         # position-only ticks (progress updates) are not worth broadcasting.
         if track_changed or self._metadata_content_changed(metadata):
             self._fire_event(
-                NowPlayingMetadataChangedEvent(source_id, metadata.to_dict())
+                NowPlayingMetadataChangedEvent(source.id, metadata.to_dict())
             )
 
         if track_changed:
@@ -306,7 +307,7 @@ class NowPlayingService:
             )
             self._fire_event(
                 NowPlayingTrackChangedEvent(
-                    source_id, metadata.title, metadata.artist, metadata.album
+                    source.id, metadata.title, metadata.artist, metadata.album
                 )
             )
             self._apply_track_text_to_virtuals()
@@ -319,7 +320,6 @@ class NowPlayingService:
         if self._state.artwork != cover_before:
             self._tell_of_the_cover(source_id)
         if track_changed or source_id != shown_before:
-            source = source_of(source_id)
             if waiting is not None and waiting.needs_a_lookup:
                 self._art_resolver.on_track_changed(metadata)
             elif not source.brings_covers and self._cover_fits_track():
@@ -682,7 +682,7 @@ class NowPlayingService:
             )
         self._fire_event(
             NowPlayingArtworkChangedEvent(
-                source_id, {} if artwork is None else artwork.to_dict()
+                source_of(source_id).id, {} if artwork is None else artwork.to_dict()
             )
         )
 
@@ -721,7 +721,7 @@ class NowPlayingService:
         self._state.updated_at = time.time()
         self._update_current_gradient()
         _LOGGER.info("Artwork cleared by %s", source_id)
-        self._fire_event(NowPlayingArtworkChangedEvent(source_id, {}))
+        self._fire_event(NowPlayingArtworkChangedEvent(source_of(source_id).id, {}))
         self._show_what_plays_elsewhere()
 
     def drop_the_last_tracks_cover(self) -> None:
@@ -771,7 +771,7 @@ class NowPlayingService:
             self._state = NowPlayingState(selected_gradient_variant=prev_variant)
             self._forget_pause()
             self._art_resolver.forget_track()
-            self._fire_event(NowPlayingClearedEvent(source_id))
+            self._fire_event(NowPlayingClearedEvent(source_of(source_id).id))
             self._show_what_plays_elsewhere()
         else:
             self._forget_waiting(source_id)
@@ -791,7 +791,7 @@ class NowPlayingService:
         self._art_resolver.forget_track()
         for source_id, waiting in list(self._elsewhere.items()):
             if source_of(source_id).is_switched:
-                self._forget_waiting(source_id)
+                self.clear(source_id)
             elif source_of(source_id).covers_are_switched:
                 waiting.drop_cover()
         active = self._state.active_source_id
@@ -1305,10 +1305,9 @@ class NowPlayingService:
                 self._state.current_gradient = None
 
         if self._state.current_gradient != old_gradient:
-            source_id = self._state.active_source_id or "unknown"
             self._fire_event(
                 NowPlayingGradientChangedEvent(
-                    source_id,
+                    self._state.source or "unknown",
                     self._state.current_gradient,
                     self._state.selected_gradient_variant,
                 )

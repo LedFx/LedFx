@@ -1,12 +1,13 @@
 """MPRIS (Media Player Remote Interfacing Specification) Now Playing provider.
 
-Linux-only. Connects to the D-Bus session bus, discovers running MPRIS players,
-and tracks the best active player for metadata subscription.
+Linux-only. Connects to the D-Bus session bus, and tells the service of every MPRIS
+player there. The service chooses which one shows.
 """
 
 import asyncio
 import logging
 import sys
+from typing import TYPE_CHECKING
 
 try:
     from dbus_fast import MessageType
@@ -21,6 +22,9 @@ from ledfx.loop_thread import log_failure_of
 from ledfx.nowplaying.models import TrackMetadata
 from ledfx.nowplaying.sources import Source, add_source
 
+if TYPE_CHECKING:
+    from dbus_fast import Variant
+
 _LOGGER = logging.getLogger(__name__)
 
 SOURCE_ID = "mpris"
@@ -32,11 +36,10 @@ _PROPS_IFACE = "org.freedesktop.DBus.Properties"
 _MPRIS_PREFIX = "org.mpris.MediaPlayer2."
 _MPRIS_PATH = "/org/mpris/MediaPlayer2"
 _MPRIS_PLAYER_IFACE = "org.mpris.MediaPlayer2.Player"
-_PLAYBACK_STATUS_RANK = {
-    "Playing": 3,
-    "Paused": 2,
-    "Stopped": 1,
-}
+# It repeats what another player says.
+_PLAYERCTLD = "org.mpris.MediaPlayer2.playerctld"
+# One that hangs doesn't hold up the others for longer.
+PLAYER_ANSWERS_IN_S = 2.0
 
 
 class MPRISNowPlayingProvider:
@@ -47,14 +50,12 @@ class MPRISNowPlayingProvider:
         self._loop = None
         self._bus = None
         self._init_task = None
-        self._select_task = None
         self._push_task = None
-        self._push_pending = False
-        self._select_lock = asyncio.Lock()
+        # By the player's address on the bus, such as :1.42: its names. Some have two.
+        self._players: dict[str, set[str]] = {}
+        self._changed: set[str] = set()
         self._name_owner_handler = None
         self._player_handler = None
-        self._active_player_name = None
-        self._active_player_owner = None
 
     def start(self):
         """Start provider initialization on Linux."""
@@ -69,10 +70,6 @@ class MPRISNowPlayingProvider:
 
     def stop(self):
         """Stop provider and disconnect from D-Bus if connected."""
-        if self._select_task is not None:
-            self._select_task.cancel()
-            self._select_task = None
-
         if self._push_task is not None:
             self._push_task.cancel()
             self._push_task = None
@@ -93,8 +90,8 @@ class MPRISNowPlayingProvider:
                 pass
         self._name_owner_handler = None
         self._player_handler = None
-        self._active_player_name = None
-        self._active_player_owner = None
+        self._players.clear()
+        self._changed.clear()
 
         if self._bus is not None:
             try:
@@ -102,14 +99,6 @@ class MPRISNowPlayingProvider:
             except Exception as exc:  # noqa: BLE001
                 _LOGGER.debug("MPRIS: error while disconnecting bus: %s", exc)
             self._bus = None
-
-    def clear(self):
-        """Explicitly reset provider state and notify the service."""
-        self._active_player_name = None
-        self._active_player_owner = None
-        now_playing = getattr(self._ledfx, "now_playing", None)
-        if now_playing is not None:
-            now_playing.clear(SOURCE_ID)
 
     async def _initialize(self):
         """Connect to session D-Bus and set up player discovery hooks."""
@@ -129,7 +118,7 @@ class MPRISNowPlayingProvider:
 
         await self._install_name_owner_subscription()
         await self._install_player_subscription()
-        await self._select_best_player()
+        await self._follow_open_players()
 
     async def _install_name_owner_subscription(self):
         """Subscribe to DBus NameOwnerChanged and attach message handler."""
@@ -171,24 +160,47 @@ class MPRISNowPlayingProvider:
             if not message.body or len(message.body) != 3:
                 return
 
-            name = message.body[0]
+            name, closed, opened = message.body
             if not isinstance(name, str) or not name.startswith(_MPRIS_PREFIX):
                 return
 
-            self._schedule_select_best_player()
+            if closed:
+                self._forget(name, closed)
+            if opened:
+                self._follow(name, opened)
 
         self._name_owner_handler = _on_message
         self._bus.add_message_handler(self._name_owner_handler)
 
-    def _schedule_select_best_player(self):
-        if self._loop is None:
-            return
+    async def _follow_open_players(self) -> None:
+        names = await self._list_mpris_players()
+        owners = await asyncio.gather(*map(self._get_name_owner, names))
+        for name, owner in zip(names, owners, strict=True):
+            if owner is not None:
+                self._follow(name, owner)
 
-        if self._select_task is not None and not self._select_task.done():
+    def _follow(self, name: str, owner: str) -> None:
+        if name == _PLAYERCTLD:
             return
+        _LOGGER.info("MPRIS: player opened: %s (%s)", name, owner)
+        self._players.setdefault(owner, set()).add(name)
+        self._schedule_push_metadata(owner)
 
-        self._select_task = asyncio.ensure_future(self._select_best_player())
-        log_failure_of(self._select_task)
+    def _forget(self, name: str, owner: str) -> None:
+        names = self._players.get(owner)
+        if names is None:
+            return
+        names.discard(name)
+        if names:
+            return
+        _LOGGER.info("MPRIS: player closed: %s (%s)", name, owner)
+        del self._players[owner]
+        self._ledfx.now_playing.clear(self._source_id_of(owner))
+
+    @staticmethod
+    def _source_id_of(owner: str) -> str:
+        """Such as mpris:1.42. The address of a player stays the same while it runs."""
+        return f"{SOURCE_ID}{owner}"
 
     async def _install_player_subscription(self):
         """Subscribe to what players tell: a property that changed, and a jump
@@ -224,11 +236,7 @@ class MPRISNowPlayingProvider:
             ):
                 return
 
-            if self._active_player_owner is None:
-                return
-
-            # Signals are emitted by the unique-name owner (e.g. :1.42).
-            if message.sender != self._active_player_owner:
+            if message.sender not in self._players:
                 return
 
             signal = (message.interface, message.member)
@@ -239,18 +247,18 @@ class MPRISNowPlayingProvider:
                 and message.body[0] == _MPRIS_PLAYER_IFACE
             )
             if seeked or changed:
-                self._schedule_push_metadata()
+                self._schedule_push_metadata(message.sender)
 
         self._player_handler = _on_message
         self._bus.add_message_handler(self._player_handler)
 
-    def _schedule_push_metadata(self):
+    def _schedule_push_metadata(self, owner: str) -> None:
         if self._loop is None:
             return
 
         # A change that comes in during a push, often a pause, needs one more:
         # the player may have answered before it.
-        self._push_pending = True
+        self._changed.add(owner)
         if self._push_task is not None and not self._push_task.done():
             return
 
@@ -258,45 +266,25 @@ class MPRISNowPlayingProvider:
         log_failure_of(self._push_task)
 
     async def _push_until_current(self) -> None:
-        while self._push_pending:
-            self._push_pending = False
-            await self._push_metadata()
-
-    async def _select_best_player(self):
-        """Discover MPRIS players and select the highest-priority one."""
-        async with self._select_lock:
-            names = await self._list_mpris_players()
-
-            if not names:
-                if self._active_player_name is not None:
-                    _LOGGER.info("MPRIS: no players found; clearing active source")
-                    self._active_player_name = None
-                    self.clear()
-                return
-
-            ranked = []
-            for name in names:
-                status = await self._get_playback_status(name)
-                rank = _PLAYBACK_STATUS_RANK.get(status, 0)
-                ranked.append((rank, name, status))
-
-            ranked.sort(key=lambda item: (item[0], item[1]), reverse=True)
-            _rank, best_name, best_status = ranked[0]
-
-            if best_name != self._active_player_name:
-                prev = self._active_player_name or "none"
-                _LOGGER.info(
-                    "MPRIS active player changed: %s -> %s (%s)",
-                    prev,
-                    best_name,
-                    best_status or "unknown",
-                )
-                self._active_player_name = best_name
-                self._active_player_owner = await self._get_name_owner(best_name)
-                self._schedule_push_metadata()
-            elif self._active_player_owner is None:
-                self._active_player_owner = await self._get_name_owner(best_name)
-                self._schedule_push_metadata()
+        while self._changed:
+            owners = list(self._changed)
+            self._changed.clear()
+            answers = await asyncio.gather(*map(self._read_properties, owners))
+            tracks = [
+                (owner, self._track_of(props))
+                for owner, props in zip(owners, answers, strict=True)
+                if props is not None
+            ]
+            # The first shows at once, so one that plays goes before the others.
+            tracks.sort(key=lambda each: each[1] is None or each[1].playing is False)
+            for owner, track in tracks:
+                if owner not in self._players:
+                    continue  # closed meanwhile
+                source_id = self._source_id_of(owner)
+                if track is None:
+                    self._ledfx.now_playing.clear(source_id)
+                else:
+                    self._ledfx.now_playing.set_metadata(source_id, track)
 
     async def _list_mpris_players(self):
         """Return all running bus names that implement MPRIS."""
@@ -319,22 +307,6 @@ class MPRISNowPlayingProvider:
             if isinstance(name, str) and name.startswith(_MPRIS_PREFIX)
         ]
 
-    async def _get_playback_status(self, player_bus_name):
-        """Read PlaybackStatus from a single MPRIS player."""
-        reply = await self._call_method(
-            destination=player_bus_name,
-            path=_MPRIS_PATH,
-            interface=_PROPS_IFACE,
-            member="Get",
-            signature="ss",
-            body=[_MPRIS_PLAYER_IFACE, "PlaybackStatus"],
-        )
-        if reply is None or not reply.body:
-            return None
-
-        variant = reply.body[0]
-        return getattr(variant, "value", None)
-
     async def _get_name_owner(self, bus_name):
         """Resolve a well-known bus name to its unique owner name."""
         reply = await self._call_method(
@@ -351,13 +323,9 @@ class MPRISNowPlayingProvider:
         owner = reply.body[0]
         return owner if isinstance(owner, str) else None
 
-    async def _push_metadata(self):
-        """Fetch and forward active-player metadata to the service."""
-        if self._active_player_name is None:
-            return
-
+    async def _read_properties(self, owner: str) -> dict[str, "Variant"] | None:
         reply = await self._call_method(
-            destination=self._active_player_name,
+            destination=owner,
             path=_MPRIS_PATH,
             interface=_PROPS_IFACE,
             member="GetAll",
@@ -365,13 +333,17 @@ class MPRISNowPlayingProvider:
             body=[_MPRIS_PLAYER_IFACE],
         )
         if reply is None or not reply.body:
-            return
+            return None
 
         props = reply.body[0]
-        if not isinstance(props, dict):
-            return
+        return props if isinstance(props, dict) else None
 
+    def _track_of(self, props: dict[str, "Variant"]) -> TrackMetadata | None:
+        """None when the player is stopped, also if it still names its last track."""
         status = self._variant_value(props.get("PlaybackStatus"))
+        if status == "Stopped":
+            return None
+
         metadata = self._variant_value(props.get("Metadata")) or {}
         if not isinstance(metadata, dict):
             metadata = {}
@@ -389,15 +361,6 @@ class MPRISNowPlayingProvider:
         track_id_raw = self._variant_value(metadata.get("mpris:trackid"))
         track_id = self._as_text(track_id_raw)
 
-        now_playing = getattr(self._ledfx, "now_playing", None)
-        if now_playing is None:
-            return
-
-        # A stopped player with no content should clear active mpris state.
-        if status == "Stopped" and not any((title, artist, album)):
-            now_playing.clear(SOURCE_ID)
-            return
-
         # Free timing: all of it arrived in the reply above, in microseconds. No
         # player tells of its position as the track goes on, and nothing here asks:
         # the service counts on by itself until the next change or jump.
@@ -410,18 +373,15 @@ class MPRISNowPlayingProvider:
         if isinstance(position_us, (int, float)) and position_us >= 0:
             position = position_us / 1_000_000
 
-        now_playing.set_metadata(
-            SOURCE_ID,
-            TrackMetadata(
-                source_id=SOURCE_ID,
-                title=title,
-                artist=artist,
-                album=album,
-                track_id=track_id,
-                position=position,
-                duration=duration,
-                playing=(status == "Playing") if status is not None else None,
-            ),
+        return TrackMetadata(
+            source_id=SOURCE_ID,
+            title=title,
+            artist=artist,
+            album=album,
+            track_id=track_id,
+            position=position,
+            duration=duration,
+            playing=(status == "Playing") if status is not None else None,
         )
 
     @staticmethod
@@ -457,16 +417,17 @@ class MPRISNowPlayingProvider:
             body = []
 
         try:
-            reply = await self._bus.call(
-                Message(
-                    destination=destination,
-                    path=path,
-                    interface=interface,
-                    member=member,
-                    signature=signature,
-                    body=body,
+            async with asyncio.timeout(PLAYER_ANSWERS_IN_S):
+                reply = await self._bus.call(
+                    Message(
+                        destination=destination,
+                        path=path,
+                        interface=interface,
+                        member=member,
+                        signature=signature,
+                        body=body,
+                    )
                 )
-            )
         except asyncio.CancelledError:
             raise
         except Exception:  # noqa: BLE001
