@@ -28118,7 +28118,7 @@
             "type": "array"
           },
           "status": {
-            "description": "off: active is false. connecting: it goes on trying, also after a failure (trouble then says which). connected: it works; a DMX input listens, and Spotify needs no connection. failed: it gave up, until it is switched off and on again or its settings change.",
+            "description": "off: active is false. connecting: it goes on trying, also after a failure (trouble then says which). connected: it works; a DMX input listens. failed: it gave up, until it is switched off and on again or its settings change.",
             "enum": [
               "off",
               "connecting",
@@ -28362,6 +28362,14 @@
             "description": "What you want to call it.",
             "title": "Name",
             "type": "string"
+          },
+          "port": {
+            "default": 9090,
+            "description": "Of Soloist on LedFx's computer: the number after --ws.",
+            "maximum": 65535,
+            "minimum": 1,
+            "title": "Port",
+            "type": "integer"
           }
         },
         "title": "IntegrationConfigView_spotify",
@@ -28733,6 +28741,13 @@
             "minLength": 1,
             "title": "Name",
             "type": "string"
+          },
+          "port": {
+            "description": "Of Soloist on LedFx's computer: the number after --ws.",
+            "maximum": 65535,
+            "minimum": 1,
+            "title": "Port",
+            "type": "integer"
           }
         },
         "title": "IntegrationConfig_spotify",
@@ -28907,7 +28922,7 @@
             "type": "boolean"
           },
           "can_add": {
-            "description": "Whether to offer people to add one, also when there is one already. LedFx adds one of any type, but one of a type with false does nothing until a client does its part: for Spotify, a client that follows the player and starts the scenes. The summary then gives the reason.",
+            "description": "Whether to offer people to add one, also when there is one already. LedFx adds one of any type, but one of a type with false does nothing until a client does its part. The summary then gives the reason.",
             "title": "Can add",
             "type": "boolean"
           },
@@ -29066,7 +29081,8 @@
                 ],
                 "required": [
                   "name",
-                  "description"
+                  "description",
+                  "port"
                 ],
                 "type": "object"
               },

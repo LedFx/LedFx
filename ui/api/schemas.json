@@ -15824,6 +15824,14 @@
           "description": "Description of this integration",
           "type": "string",
           "default": "Activate scenes with Spotify"
+        },
+        "port": {
+          "title": "Port",
+          "description": "Of Soloist on LedFx's computer: the number after --ws.",
+          "type": "integer",
+          "default": 9090,
+          "minimum": 1,
+          "maximum": 65535
         }
       },
       "additionalProperties": true
@@ -15831,8 +15839,8 @@
     "kind": "integration",
     "type": "spotify",
     "name": "Spotify",
-    "summary": "Songs that you play on Spotify start your scenes, but only while an app follows the player and starts them: LedFx can't do that itself.",
-    "can_add": false,
+    "summary": "LedFx knows the song that you play on Spotify, through Soloist, Spotify's own speaker program.",
+    "can_add": true,
     "beta": false,
     "discoverable_with": null,
     "advanced": [

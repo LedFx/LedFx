@@ -18519,7 +18519,7 @@ export interface components {
             secrets_set: string[];
             /**
              * Status
-             * @description off: active is false. connecting: it goes on trying, also after a failure (trouble then says which). connected: it works; a DMX input listens, and Spotify needs no connection. failed: it gave up, until it is switched off and on again or its settings change.
+             * @description off: active is false. connecting: it goes on trying, also after a failure (trouble then says which). connected: it works; a DMX input listens. failed: it gave up, until it is switched off and on again or its settings change.
              * @enum {string}
              */
             status: "off" | "connecting" | "connected" | "failed";
@@ -18709,6 +18709,12 @@ export interface components {
              * @default Spotify
              */
             name?: string;
+            /**
+             * Port
+             * @description Of Soloist on LedFx's computer: the number after --ws.
+             * @default 9090
+             */
+            port?: number;
         };
         /** IntegrationConfigView_wled_audio_sync */
         IntegrationConfigView_wled_audio_sync: {
@@ -18953,6 +18959,11 @@ export interface components {
              * @description What you want to call it.
              */
             name?: string;
+            /**
+             * Port
+             * @description Of Soloist on LedFx's computer: the number after --ws.
+             */
+            port?: number;
         };
         /** IntegrationConfig_wled_audio_sync */
         IntegrationConfig_wled_audio_sync: {
@@ -19041,7 +19052,7 @@ export interface components {
             beta: boolean;
             /**
              * Can add
-             * @description Whether to offer people to add one, also when there is one already. LedFx adds one of any type, but one of a type with false does nothing until a client does its part: for Spotify, a client that follows the player and starts the scenes. The summary then gives the reason.
+             * @description Whether to offer people to add one, also when there is one already. LedFx adds one of any type, but one of a type with false does nothing until a client does its part. The summary then gives the reason.
              */
             can_add: boolean;
             /**
@@ -19088,7 +19099,7 @@ export interface components {
             /** Active */
             active: boolean;
             /** Config */
-            config: WithRequired<components["schemas"]["IntegrationConfig_dmx_input"], "name" | "description" | "bind_address" | "port" | "update_fps" | "stale_timeout" | "hold_last_look"> | WithRequired<components["schemas"]["IntegrationConfig_mqtt_Partial"], "name" | "topic" | "ip_address" | "port" | "username" | "password" | "tls" | "ca_certificate"> | WithRequired<components["schemas"]["IntegrationConfig_mqtt_hass"], "name" | "topic" | "ip_address" | "port" | "username" | "password" | "tls" | "ca_certificate" | "description"> | WithRequired<components["schemas"]["IntegrationConfig_qlc"], "name" | "description" | "ip_address" | "port"> | WithRequired<components["schemas"]["IntegrationConfig_spotify"], "name" | "description"> | WithRequired<components["schemas"]["IntegrationConfig_wled_audio_sync"], "name" | "description" | "send_to" | "device_ids" | "port">;
+            config: WithRequired<components["schemas"]["IntegrationConfig_dmx_input"], "name" | "description" | "bind_address" | "port" | "update_fps" | "stale_timeout" | "hold_last_look"> | WithRequired<components["schemas"]["IntegrationConfig_mqtt_Partial"], "name" | "topic" | "ip_address" | "port" | "username" | "password" | "tls" | "ca_certificate"> | WithRequired<components["schemas"]["IntegrationConfig_mqtt_hass"], "name" | "topic" | "ip_address" | "port" | "username" | "password" | "tls" | "ca_certificate" | "description"> | WithRequired<components["schemas"]["IntegrationConfig_qlc"], "name" | "description" | "ip_address" | "port"> | WithRequired<components["schemas"]["IntegrationConfig_spotify"], "name" | "description" | "port"> | WithRequired<components["schemas"]["IntegrationConfig_wled_audio_sync"], "name" | "description" | "send_to" | "device_ids" | "port">;
             /**
              * DMX paused
              * @description Only for a DMX input: whether its lights go on with their effects
