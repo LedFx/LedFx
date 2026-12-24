@@ -166,10 +166,11 @@ def test_the_watchdog_leaves_a_paused_stream_alone(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     """Music Assistant ends the stream for a pause."""
-    hurry_the_watchdog(monkeypatch)
+    hurry_the_watchdog(monkeypatch, timeout=60)
     with open_stream(server):
         server.start_stream()
         server.tell("stream_end", ["player"])
+        hurry_the_watchdog(monkeypatch)
         time.sleep(0.3)  # 6 times as long as the watchdog waits
     assert "No audio received" not in caplog.text
 
