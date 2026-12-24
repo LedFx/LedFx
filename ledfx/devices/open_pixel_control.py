@@ -216,7 +216,7 @@ class OpenPixelControl(NetworkedDevice[OpcOutput]):
             raise BadValue(
                 Message(
                     "opc_too_many_pixels",
-                    "Open Pixel Control takes {most} pixels at most.",
+                    "Open Pixel Control takes {most} LEDs at most.",
                     most=most,
                 ),
                 v1_text="OPC frame exceeds UDP payload ceiling"

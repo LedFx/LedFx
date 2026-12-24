@@ -30,7 +30,7 @@ class Twinklefox(AudioReactiveEffect, HSVEffect):
 
     NAME = "Twinklefox"
     CATEGORY = "Atmospheric"
-    SUMMARY = "Pixels that twinkle in random colors, more and faster with the bass."
+    SUMMARY = "LEDs that twinkle in random colors, more and faster with the bass."
     SEARCH_WORDS = ("stars", "christmas", "fairy lights", "glitter", "sparkle")
 
     class Config(HSVEffect.Config):

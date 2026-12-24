@@ -129,9 +129,9 @@ async def test_the_address_of_an_e131_device(
         (
             UDPRealtimeDevice,
             65537,
-            "The UDP realtime protocol takes 65536 pixels at most.",
+            "The UDP realtime protocol takes 65536 LEDs at most.",
         ),
-        (OpenPixelControl, 21846, "Open Pixel Control takes 21845 pixels at most."),
+        (OpenPixelControl, 21846, "Open Pixel Control takes 21845 LEDs at most."),
     ],
 )
 async def test_too_many_pixels_for_the_protocol_are_named(

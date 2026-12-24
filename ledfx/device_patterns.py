@@ -127,5 +127,7 @@ def _ensure_on_device(parts: Sequence[PatternPart], pixel_count: int) -> None:
     for index, part in enumerate(parts):
         problem = pixel_range_problem(pixel_count, part.start, part.end)
         if problem is not None:
-            field, reason = problem
-            raise Invalid(reason, loc=("body", "parts", index, field))
+            field, reason, reason_of_v1 = problem
+            raise Invalid(
+                reason, loc=("body", "parts", index, field), with_ids=reason_of_v1
+            )

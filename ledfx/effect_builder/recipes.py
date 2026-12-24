@@ -186,7 +186,7 @@ RECIPES: Sequence[Recipe] = (
             dials=[
                 _main_colours("tones", "Colors"),
                 _dial("tones", "mirrored", "Mirrored"),
-                _dial("tones", "fall_ms", "Fall"),
+                _dial("tones", "fall_ms", "Fall (ms)"),
             ],
         ),
     ),
@@ -226,7 +226,7 @@ RECIPES: Sequence[Recipe] = (
                 _main_colours("steps", "Colors"),
                 _dial("steps", "beats", "Beats for each color"),
                 _dial("steps", "count", "How many colors"),
-                _dial("steps", "fade_ms", "Fade"),
+                _dial("steps", "fade_ms", "Fade (ms)"),
             ],
         ),
     ),

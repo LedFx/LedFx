@@ -330,8 +330,8 @@ def segment_problem(
     problem = pixel_range_problem(device.pixel_count, start, end)
     if problem is None:
         return None
-    field, reason = problem
-    return Invalid(reason, loc=(*loc, field))
+    field, reason, reason_of_v1 = problem
+    return Invalid(reason, loc=(*loc, field), with_ids=reason_of_v1)
 
 
 def repaired_frequency(config: VirtualConfig) -> VirtualConfig:
@@ -4077,7 +4077,7 @@ class VirtualManager:
                     raise Invalid(
                         Message(
                             "light_gaps_too_long",
-                            "a light's gaps take at most {most} pixels",
+                            "a light's gaps take at most {most} LEDs",
                             most=MAX_GAP_PIXELS,
                         ),
                         loc=(*loc, "end"),
@@ -4775,7 +4775,7 @@ class VirtualManager:
             raise Conflict(
                 Message(
                     "light_without_pixels",
-                    '"{light}" has no pixels',
+                    '"{light}" has no LEDs',
                     light=virtual.name,
                 )
             )

@@ -45,7 +45,7 @@ from ledfx.consts import LEDFX_ASSETS_PATH
 from ledfx.errors import Invalid, LedFxError, NotReady, RefusedConfig
 from ledfx.libraries.cache import ImageCache
 from ledfx.loop_thread import assert_loop_thread
-from ledfx.messages import Message, Sentence, Told
+from ledfx.messages import Message, Sentence
 from ledfx.names import stored_name_and_id
 from ledfx.utilities.security_utils import (
     DOWNLOAD_TIMEOUT,
@@ -705,24 +705,26 @@ START_AFTER_END = Message("pixel_range_start_after_end", "start must not be afte
 
 def pixel_range_problem(
     pixel_count: int, start: int, end: int
-) -> tuple[str, Told] | None:
+) -> tuple[str, Message, str] | None:
     """What is wrong with a range (inclusive) of a device's pixels: (field,
-    reason), or None."""
+    reason, reason for v1 and the log), or None."""
     last = pixel_count - 1
     if start > end:
-        return "start", START_AFTER_END
+        return "start", START_AFTER_END, str(START_AFTER_END)
     if start < 0 or start > last:
-        return "start", Message(
+        told = Message(
             "pixel_range_start_outside_device",
-            "start must be within the device's pixels 0..{last}",
+            "start must be within the device's LEDs 0..{last}",
             last=last,
         )
+        return "start", told, f"start must be within the device's pixels 0..{last}"
     if end > last:
-        return "end", Message(
+        told = Message(
             "pixel_range_end_outside_device",
-            "end must be within the device's pixels 0..{last}",
+            "end must be within the device's LEDs 0..{last}",
             last=last,
         )
+        return "end", told, f"end must be within the device's pixels 0..{last}"
     return None
 
 

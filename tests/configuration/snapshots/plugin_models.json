@@ -16986,7 +16986,7 @@
     "title": "Update Fps",
     "type": "integer",
     "x-ledfx-v2": {
-     "description": "At most.",
+     "description": "How often LedFx takes over what the desk sends, at most.",
      "title": "Changes per second"
     }
    },

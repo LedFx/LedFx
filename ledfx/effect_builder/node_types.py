@@ -80,11 +80,15 @@ class GeneratorParams(Params):
 
 
 class SolidParams(GeneratorParams):
-    color: Color = Field("#ffffff", title="Color", description="The color")
+    color: Color = Field(
+        "#ffffff", title="Color", description="What the whole light shows"
+    )
 
 
 class GradientParams(GeneratorParams):
-    gradient: Gradient = Field(_RAINBOW, title="Colors", description="The gradient")
+    gradient: Gradient = Field(
+        _RAINBOW, title="Colors", description="What moves along the light"
+    )
     repeat: Annotated[Setting, Number(0.1, 20)] = Field(
         1.0, title="Repeat", description="How often the gradient fits on the light"
     )
@@ -132,8 +136,8 @@ class StepsParams(GeneratorParams):
     )
     fade_ms: Annotated[Setting, Number(0, 2000)] = Field(
         0.0,
-        title="Fade",
-        description="How long a color takes to go over into the next, in ms",
+        title="Fade (ms)",
+        description="How long a color takes to go over into the next",
     )
 
 
@@ -194,10 +198,10 @@ class SparksParams(GeneratorParams):
         0.1, title="Burst", description="How much of the light a burst takes"
     )
     fade_ms: Annotated[Setting, Number(20, 5000)] = Field(
-        400.0, title="Fade", description="How long a spark takes to go out, in ms"
+        400.0, title="Fade (ms)", description="How long a spark takes to go out"
     )
     size: Annotated[float, Number(0, 0.25, Varies.NEVER)] = Field(
-        0.0, title="Size", description="How much of the light a spark takes. 0: a pixel"
+        0.0, title="Size", description="How much of the light a spark takes. 0: one LED"
     )
 
 
@@ -224,9 +228,11 @@ _SPECTRUM_COLORS: Mapping[str, Choice] = {
 
 
 class SpectrumParams(GeneratorParams):
-    gradient: Gradient = Field(_RAINBOW, title="Colors", description="The gradient")
+    gradient: Gradient = Field(
+        _RAINBOW, title="Colors", description="The tones take theirs from it"
+    )
     color_by: Annotated[SpectrumColors, Choices(_SPECTRUM_COLORS)] = Field(
-        "place", title="Colors by", description="What chooses the color"
+        "place", title="Colors by", description="What decides which color a tone has"
     )
     bands: Annotated[int, Field(ge=0, le=128), IS_PLAIN] = Field(
         0, title="Bands", description="How many tones apart. 0: as many as fit"
@@ -235,10 +241,10 @@ class SpectrumParams(GeneratorParams):
         False, title="Mirrored", description="Low tones in the middle"
     )
     rise_ms: Annotated[float, Number(0, 5000, Varies.NEVER)] = Field(
-        0.0, title="Rise", description="How long a tone takes to come up, in ms"
+        0.0, title="Rise (ms)", description="How long a tone takes to come up"
     )
     fall_ms: Annotated[float, Number(0, 5000, Varies.NEVER)] = Field(
-        200.0, title="Fall", description="How long a tone takes to go down, in ms"
+        200.0, title="Fall (ms)", description="How long a tone takes to go down"
     )
 
 
@@ -254,7 +260,7 @@ _SHAPES: Mapping[str, Choice] = {
 
 class ShapeParams(GeneratorParams):
     shape: Annotated[ShapeName, Choices(_SHAPES)] = Field(
-        "circle", title="Shape", description="The shape"
+        "circle", title="Shape", description="What it draws"
     )
     gradient: Gradient = Field(
         _WHITE, title="Colors", description="From the middle to the edge"

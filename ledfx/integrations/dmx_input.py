@@ -591,7 +591,11 @@ class DMXInput(Integration):
         )
         update_fps: Annotated[
             CoercedInt,
-            InForms(title="Changes per second", help="At most.", advanced=True),
+            InForms(
+                title="Changes per second",
+                help="How often LedFx takes over what the desk sends, at most.",
+                advanced=True,
+            ),
         ] = Field(
             60,
             description="How often incoming DMX is applied to LedFx",
