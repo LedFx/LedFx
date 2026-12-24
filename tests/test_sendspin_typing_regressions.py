@@ -174,3 +174,25 @@ def test_pairing_store_failure_falls_back(
     (tmp_path / "sendspin_pairings.json").write_text("{not json", "utf-8")
     [hello] = hellos_from(tmp_path, monkeypatch)
     assert isinstance(hello.pairing_store, InMemoryClientPairingStore)
+
+
+async def test_pairings_that_cannot_be_saved_are_still_used(
+    aiosendspin: None, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """As on a full disk."""
+    from aiosendspin.noise import FileClientPairingStore
+
+    from ledfx.sendspin.identity import load_or_create_identity
+
+    load_or_create_identity(tmp_path)
+    await FileClientPairingStore.open(tmp_path / "sendspin_pairings.json")
+
+    def fails(*_paths: object) -> None:
+        raise OSError("No space left on device")
+
+    monkeypatch.setattr("os.replace", fails)
+    [hello] = await asyncio.to_thread(hellos_from, tmp_path, monkeypatch)
+
+    assert isinstance(hello.pairing_store, FileClientPairingStore)
+    config = await hello.pairing_store.get_pairing_config()
+    assert config.unpaired_access_enabled is True

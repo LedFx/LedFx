@@ -87,13 +87,45 @@ def test_sound_that_looks_like_a_frame(fake: str) -> None:
     assert flac.decode(header, first + second).tolist() == (noise / 32768).tolist()
 
 
-def crc16(data: bytes) -> int:
-    crc = 0
+def crc(data: bytes, bits: int, polynomial: int) -> bytes:
+    value = 0
     for byte in data:
-        crc ^= byte << 8
+        value ^= byte << bits - 8
         for _ in range(8):
-            crc = crc << 1 ^ (0x18005 if crc & 0x8000 else 0)
-    return crc
+            value = value << 1 ^ (polynomial if value >> bits - 1 else 0)
+    return value.to_bytes(bits // 8, "big")
+
+
+def crc16(data: bytes) -> bytes:
+    return crc(data, 16, 0x18005)
+
+
+def renumbered(frame: bytes, number: int) -> bytes:
+    """Frame 0 of a stream with another number, which takes 2 to 6 bytes."""
+    others: list[int] = []
+    while number >= 1 << 6 - len(others):
+        others.insert(0, 0x80 | number & 0x3F)
+        number >>= 6
+    first = 0xFF00 >> len(others) + 1 & 0xFF | number
+    header = frame[:4] + bytes([first, *others])
+    content = header + crc(header, 8, 0x107) + frame[6:-2]
+    return content + crc16(content)
+
+
+@pytest.mark.parametrize("number", [2**16 - 1, 2**21 - 1, 2**26 - 1, 2**31 - 2])
+def test_numbers_of_a_stream_that_runs_for_hours(number: int) -> None:
+    samples = ramp(BLOCK)
+    header, [frame] = flac_stream(samples)
+    chunk = renumbered(frame, number) + renumbered(frame, number + 1)
+    assert flac.decode(header, chunk).tolist() == (
+        [*(samples[:, 0] / 32768), *(samples[:, 0] / 32768)]
+    )
+
+
+def test_seconds_of_audio_in_one_chunk() -> None:
+    samples = ramp(5 * RATE)
+    header, frames = flac_stream(samples)
+    assert len(flac.decode(header, b"".join(frames))) == 5 * RATE
 
 
 def test_sound_that_looks_like_the_end_of_a_frame_and_a_later_one() -> None:
@@ -101,10 +133,10 @@ def test_sound_that_looks_like_the_end_of_a_frame_and_a_later_one() -> None:
     fake = bytes.fromhex("ff f8 1a 08 07 12")
     noise[500:503] = np.frombuffer(fake, dtype=">i2")
     header, [frame] = flac_stream(noise)
-    checksum = crc16(frame[: frame.index(fake) - 2]).to_bytes(2, "big")
+    checksum = crc16(frame[: frame.index(fake) - 2])
     noise[499:500] = np.frombuffer(checksum, dtype=">i2")
     header, [frame] = flac_stream(noise)
-    assert crc16(frame[: frame.index(fake)]) == 0
+    assert crc16(frame[: frame.index(fake)]) == bytes(2)
     assert flac.decode(header, frame).tolist() == (noise / 32768).tolist()
 
 

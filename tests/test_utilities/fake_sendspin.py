@@ -25,18 +25,16 @@ from aiosendspin.models.core import (
     StreamStartPayload,
 )
 from aiosendspin.models.metadata import MetadataStatePayload, Progress
-from aiosendspin.models.player import StreamStartPlayer
+from aiosendspin.models.player import ClientHelloPlayerSupport, StreamStartPlayer
 from aiosendspin.noise import ClientPairingStore, Identity
 from numpy.typing import NDArray
 
-from ledfx.sendspin.stream import (
-    SendspinAudioStream,
-    SourceSilenceObserver,
-    _LedFxConfig,
-)
+from ledfx.sendspin.playback import SourceSilenceObserver
+from ledfx.sendspin.stream import SendspinAudioStream, _LedFxConfig
 
 CLIENT = "ledfx.sendspin.connection.SendspinClient"
 RATE = 48000
+PCM = AudioFormat(AudioCodec.PCM, PCMFormat(RATE, 1, 16))
 PIECE = 800  # the samples LedFx gets at a time
 PIECE_US = PIECE * 1_000_000 // RATE
 
@@ -46,6 +44,7 @@ class Hello(NamedTuple):
 
     identity: Identity
     pairing_store: ClientPairingStore
+    player_support: ClientHelloPlayerSupport
 
 
 class FakeServer:
@@ -58,6 +57,8 @@ class FakeServer:
         self.attempts = 0
         self.answer: Callable[[], None] = lambda: None
         self.is_silent = False
+        # What the server still sends while the client closes the connection.
+        self.last_words: tuple[str, *tuple[object, ...]] | None = None
         # The server's clock and the client's. It goes on by the step each time
         # the stream looks at it.
         self.clock_us = 1_000_000_000
@@ -68,9 +69,13 @@ class FakeServer:
         monkeypatch.setattr(CLIENT, self._new_client)
 
     def _new_client(
-        self, identity: Identity, pairing_store: ClientPairingStore, **_more: object
+        self,
+        identity: Identity,
+        pairing_store: ClientPairingStore,
+        player_support: ClientHelloPlayerSupport,
+        **_more: object,
     ) -> FakeServer:
-        self.hellos.append(Hello(identity, pairing_store))
+        self.hellos.append(Hello(identity, pairing_store, player_support))
         self._listeners.clear()
         return self
 
@@ -106,13 +111,20 @@ class FakeServer:
         self._loop.call_soon(self._connected.set)
 
     async def disconnect(self) -> None:
+        if self.last_words is not None:
+            await self._tell(*self.last_words)
         await self._tell("disconnect")  # as the real client does
 
     async def _tell(self, listeners: str, *message: object) -> None:
         for listener in self._listeners[listeners]:
             listener(*message)
 
-    # ---- what a test lets the server do ----
+    # ---- what a test sees of the stream, and lets the server do ----
+
+    def running_tasks(self) -> int:
+        """Of the stream."""
+        assert self._loop is not None
+        return len(asyncio.all_tasks(self._loop))
 
     def wait_until_connected(self) -> None:
         assert self._connected.wait(10)
@@ -139,8 +151,7 @@ class FakeServer:
     def send(self, value: float, samples: int, play_us: int) -> None:
         """Audio that has the same value all through."""
         audio = np.full(samples, round(value * 32768), dtype="<i2").tobytes()
-        pcm = AudioFormat(AudioCodec.PCM, PCMFormat(RATE, 1, 16))
-        self.tell("audio_chunk", play_us, audio, pcm, 0)
+        self.tell("audio_chunk", play_us, audio, PCM, 0)
 
 
 class Heard:
@@ -208,10 +219,10 @@ def open_stream(
         stream.close()
 
 
-def hurry_the_watchdog(monkeypatch: pytest.MonkeyPatch) -> None:
+def hurry_the_watchdog(monkeypatch: pytest.MonkeyPatch, timeout: float = 0.05) -> None:
     """It connects again when no audio comes for a moment, and not 15 seconds."""
-    monkeypatch.setattr(SendspinAudioStream, "_HEARTBEAT_INTERVAL", 0.01)
-    monkeypatch.setattr(SendspinAudioStream, "_WATCHDOG_TIMEOUT", 0.05)
+    monkeypatch.setattr("ledfx.sendspin.stream._WATCHDOG_INTERVAL_S", 0.01)
+    monkeypatch.setattr("ledfx.sendspin.stream._WATCHDOG_TIMEOUT_S", timeout)
 
 
 def wait_until(condition: Callable[[], bool]) -> None:

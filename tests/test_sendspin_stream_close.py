@@ -20,6 +20,7 @@ import pytest
 pytest.importorskip("aiosendspin", exc_type=ImportError)
 
 from tests.test_utilities.fake_sendspin import (
+    PCM,
     PIECE,
     FakeServer,
     hurry_the_watchdog,
@@ -61,8 +62,10 @@ def test_a_server_drop_still_warns_and_reconnects(
     server: FakeServer, caplog: pytest.LogCaptureFixture
 ) -> None:
     with open_stream(server):
+        tasks = server.running_tasks()
         server.tell("disconnect")
         server.wait_until_connected()
+        assert server.running_tasks() == tasks  # none is left of the first
 
     assert any("triggering reconnect" in message for message in warnings_logged(caplog))
 
@@ -84,6 +87,50 @@ def test_a_failed_playback_reconnects(
         server.wait_until_connected()
 
     assert "no clock" in caplog.text
+
+
+def test_the_watchdog_leaves_the_wait_for_the_next_attempt_alone(
+    server: FakeServer,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """No audio comes then, but nothing is wrong with that."""
+
+    def refuse() -> None:
+        raise ConnectionError("gone")
+
+    hurry_the_watchdog(monkeypatch, timeout=0.5)  # the wait is 1 second
+    with open_stream(server):
+        server.answer = refuse
+        server.send(0.5, PIECE, server.clock_us)
+        server.tell("disconnect")
+        wait_until(lambda: server.attempts == 2)
+
+    assert "No audio received" not in caplog.text
+
+
+def test_audio_that_comes_while_the_connection_closes_starts_no_watchdog(
+    server: FakeServer,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """LedFx closes one that still works when its playback failed. The watchdog
+    would end the wait for the next attempt, and with it the stream."""
+
+    def fails() -> int:
+        raise ValueError("no clock")
+
+    def refuse() -> None:
+        raise ConnectionError("gone")
+
+    hurry_the_watchdog(monkeypatch, timeout=0.5)  # the first wait is 1 second
+    with open_stream(server):
+        server.answer = refuse
+        server.last_words = ("audio_chunk", server.clock_us, bytes(1600), PCM, 0)
+        monkeypatch.setattr(server, "now_us", fails)
+        wait_until(lambda: server.attempts == 3)
+
+    assert "No audio received" not in caplog.text
 
 
 class FailsAtATimeout:

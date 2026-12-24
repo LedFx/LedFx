@@ -19,7 +19,12 @@ from aiosendspin.models.core import ServerCommandPayload
 from aiosendspin.models.player import PlayerCommandPayload
 
 from tests.test_utilities.fake_ledfx import fake_ledfx
-from tests.test_utilities.fake_sendspin import FakeServer, open_stream
+from tests.test_utilities.fake_sendspin import (
+    FakeServer,
+    new_stream,
+    open_stream,
+    wait_until,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -66,6 +71,22 @@ def set_volume(server: FakeServer, volume: int) -> None:
 def set_mute(server: FakeServer, mute: bool) -> None:
     command = PlayerCommandPayload(PlayerCommand.MUTE, mute=mute)
     server.tell("server_command", ServerCommandPayload(player=command))
+
+
+def test_nothing_is_known_of_a_server_that_never_answered(
+    monkeypatch: pytest.MonkeyPatch, log: ReportLog
+) -> None:
+    def refuse() -> None:
+        raise ConnectionError("gone")
+
+    server = FakeServer(monkeypatch)
+    server.answer = refuse
+    stream = new_stream(silence_observer=log)
+    stream.start()
+    wait_until(lambda: server.attempts == 2)
+    stream.close()
+
+    assert log.reports == []
 
 
 def test_a_server_that_plays_nothing_is_silent(

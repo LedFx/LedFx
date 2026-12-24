@@ -1,8 +1,10 @@
-"""The audio of a Sendspin stream that waits for its time."""
+"""What a Sendspin stream plays: the audio that waits for its time, and whether it
+can be heard."""
 
 import heapq
 import logging
 import time
+from typing import Protocol
 
 import numpy as np
 from numpy.typing import NDArray
@@ -31,17 +33,14 @@ class PlaybackBuffer:
     """
 
     def __init__(self) -> None:
-        # Timestamp-sorted playback buffer: heap of (play_time_us, seq, audio)
-        self._chunk_buffer: list[tuple[int, int, NDArray[np.float32]]] = []
-        self._chunk_seq: int = 0
-
-        # Leftover samples from previous frame, carried over so every
-        # callback receives exactly SUB_CHUNK_SAMPLES samples.
-        self._leftover: NDArray[np.float32] = np.array([], dtype=np.float32)
-        self._leftover_ts: int = 0  # play-time (us) of leftover samples
-
-        # Throttling state for the "sub-chunks dropped as late" warning.
-        self._late_dropped: int = 0
+        # A heap of play times, a number to tell equal ones apart, and the audio.
+        self._queued: list[tuple[int, int, NDArray[np.float32]]] = []
+        self._number = 0
+        # What is too short for a sub-chunk yet, and when it plays.
+        self._leftover = np.array([], dtype=np.float32)
+        self._leftover_us = 0
+        # Since the last warning about late audio, and when that was.
+        self._late_dropped = 0
         self._late_warn_time: float | None = None
 
     def add(
@@ -51,88 +50,46 @@ class PlaybackBuffer:
         sample_rate: int,
         now_us: int,
     ) -> None:
-        """
-        Schedule decoded mono float32 samples into the heap playback buffer.
-
-        Args:
-            samples:      Mono float32 numpy array of decoded audio.
-            play_time_us: Intended play time (µs) for the first sample in
-                          *samples*.  Ignored when leftover samples from the
-                          previous chunk are prepended - in that case the
-                          leftover's saved timestamp is used as the base.
-            sample_rate:  Sample rate of *samples* in Hz.
-            now_us:       The time now, on the clock of the play times.
-        """
-        sub_duration_us = int(SUB_CHUNK_SAMPLES / sample_rate * 1_000_000)
-
-        # Prepend any leftover samples from the previous frame and use
-        # the leftover's original timestamp as the base so carryover
-        # samples keep their scheduled play time.
-        if len(self._leftover) > 0:
+        """Queue audio whose first sample plays at play_time_us. After a leftover it
+        plays right behind that, whatever its own time. Late sub-chunks are dropped."""
+        if len(self._leftover):
             samples = np.concatenate([self._leftover, samples])
-            base_ts = self._leftover_ts
-            self._leftover = np.array([], dtype=np.float32)
-        else:
-            base_ts = play_time_us
-
-        total_samples = len(samples)
-        n_full = total_samples // SUB_CHUNK_SAMPLES
-        remainder = total_samples % SUB_CHUNK_SAMPLES
-
-        # Per-sub-chunk late check: drop only sub-chunks whose play time
-        # is already in the past instead of discarding the entire packet.
-        if n_full > 0:
-            for i in range(n_full):
-                sub_play = base_ts + i * sub_duration_us
-                if sub_play < now_us:
-                    self._warn_late_drop(now_us - sub_play)
-                    continue
-                start = i * SUB_CHUNK_SAMPLES
-                end = start + SUB_CHUNK_SAMPLES
-                self._chunk_seq += 1
-                heapq.heappush(
-                    self._chunk_buffer,
-                    (
-                        sub_play,
-                        self._chunk_seq,
-                        samples[start:end].copy(),
-                    ),
-                )
-
-        # Save leftover samples with their scheduled play time.
-        if remainder > 0:
-            self._leftover = samples[n_full * SUB_CHUNK_SAMPLES :].copy()
-            self._leftover_ts = base_ts + n_full * sub_duration_us
+            play_time_us = self._leftover_us
+        whole = len(samples) - len(samples) % SUB_CHUNK_SAMPLES
+        for start in range(0, whole, SUB_CHUNK_SAMPLES):
+            if play_time_us < now_us:
+                self._warn_late_drop(now_us - play_time_us)
+            else:
+                self._number += 1
+                sub_chunk = samples[start : start + SUB_CHUNK_SAMPLES].copy()
+                heapq.heappush(self._queued, (play_time_us, self._number, sub_chunk))
+            play_time_us += int(SUB_CHUNK_SAMPLES / sample_rate * 1_000_000)
+        self._leftover = samples[whole:].copy()
+        self._leftover_us = play_time_us
 
     def take_due(self, now_us: int) -> NDArray[np.float32] | None:
         """The first sub-chunk whose play time has come, if there is one."""
-        if self._chunk_buffer and self._chunk_buffer[0][0] <= now_us:
-            _, _, chunk = heapq.heappop(self._chunk_buffer)
-            return chunk
+        if self._queued and self._queued[0][0] <= now_us:
+            _, _, sub_chunk = heapq.heappop(self._queued)
+            return sub_chunk
         return None
 
     def drop_leftover(self) -> None:
-        """Forget the partial chunk: what comes next doesn't follow it."""
+        """For when the next audio doesn't follow the last."""
         self._leftover = np.array([], dtype=np.float32)
-        self._leftover_ts = 0
 
-    def clear(self) -> int:
-        """Discard queued audio and any partial chunk from the previous stream."""
-        self._leftover = np.array([], dtype=np.float32)
-        self._leftover_ts = 0
-        discarded = len(self._chunk_buffer)
-        self._chunk_buffer.clear()
-        return discarded
-
-    def clear_from(self, cutoff: int) -> int:
-        """Discard the queued audio from this play time on."""
-        # The partial chunk is the newest audio, so it goes in any case.
-        self.drop_leftover()
-        kept = [queued for queued in self._chunk_buffer if queued[0] < cutoff]
-        discarded = len(self._chunk_buffer) - len(kept)
-        heapq.heapify(kept)
-        self._chunk_buffer = kept
-        return discarded
+    def clear(self, from_us: int | None = None) -> int:
+        """Discard all audio, or what plays from this time on. Returns how many
+        sub-chunks that were."""
+        self.drop_leftover()  # the newest audio, so it goes in any case
+        there = len(self._queued)
+        self._queued = [
+            queued
+            for queued in self._queued
+            if from_us is not None and queued[0] < from_us
+        ]
+        heapq.heapify(self._queued)
+        return there - len(self._queued)
 
     def _warn_late_drop(self, late_us: int) -> None:
         """Log a throttled warning when sub-chunks arrive far too late."""
@@ -153,3 +110,102 @@ class PlaybackBuffer:
             self._late_dropped,
         )
         self._late_dropped = 0
+
+
+class SourceSilenceObserver(Protocol):
+    """Told what the stream knows of playback: the audio service, which
+    passes it to the silence scene. Called on the stream's thread."""
+
+    def report_source_silence(self, reason: str) -> None:
+        """Playback is silent whatever the samples say: paused, muted, at
+        volume 0 or disconnected."""
+        ...
+
+    def report_source_unknown(self, reason: str) -> None:
+        """Playback may be audible: go by the samples' volume again."""
+        ...
+
+
+class PlaybackState:
+    """Whether the server plays, as far as its messages tell. Each change goes to
+    the observer."""
+
+    def __init__(self, observer: SourceSilenceObserver | None) -> None:
+        self._observer = observer
+        self._has_connected = False
+        self._is_gone = False
+        self._is_paused = False
+        self._is_muted = False
+        self._volume = 100
+        # When audio last came or was announced. None while none is expected.
+        self._last_audio: float | None = None
+
+    def connected(self) -> None:
+        self._has_connected = True
+        self._is_gone = False
+        self._report("sendspin_connected")
+
+    def disconnected(self) -> None:
+        if self._has_connected:
+            self._is_gone = True
+            self._report("sendspin_disconnected")
+
+    def stream_started(self) -> None:
+        self._last_audio = time.monotonic()
+        self._is_paused = False
+        self._is_gone = False
+        self._report("sendspin_stream_started")
+
+    def stream_ended(self) -> None:
+        self._last_audio = None
+        self._is_paused = True
+        self._report("sendspin_stream_ended")
+
+    def audio_arrived(self) -> None:
+        was_expected = self._last_audio is not None
+        self._last_audio = time.monotonic()
+        if not was_expected:  # the start of the stream was missed
+            self._report("sendspin_audio_received")
+
+    def audio_timed_out(self) -> None:
+        self._last_audio = None
+        self._is_gone = True
+        self._report("sendspin_audio_timeout")
+
+    def expect_no_audio(self) -> None:
+        self._last_audio = None
+
+    def seconds_without_audio(self) -> float:
+        """0 while none is expected."""
+        return 0 if self._last_audio is None else time.monotonic() - self._last_audio
+
+    def progress_told(self, playback_speed: int | None) -> bool:
+        """None is for a track without progress. Returns whether playback is paused."""
+        if playback_speed is not None or self._is_paused:
+            self._is_paused = playback_speed == 0
+            self._report(
+                "sendspin_paused" if self._is_paused else "sendspin_playback_resumed"
+            )
+        return self._is_paused
+
+    def mute_told(self, mute: bool) -> None:
+        self._is_muted = mute
+        self._report("sendspin_muted" if mute else "sendspin_unmuted")
+
+    def volume_told(self, volume: int) -> None:
+        self._volume = volume
+        self._report("sendspin_volume_changed")
+
+    def _report(self, reason: str) -> None:
+        if self._observer is None:
+            return
+        if (
+            self._is_gone
+            or self._is_paused
+            or self._is_muted
+            or self._volume == 0
+            or self._last_audio is None
+        ):
+            self._observer.report_source_silence(reason)
+        else:
+            self._observer.report_source_unknown(reason)

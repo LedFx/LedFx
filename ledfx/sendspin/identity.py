@@ -4,6 +4,7 @@ import asyncio
 import logging
 import os
 import tempfile
+from dataclasses import replace
 from pathlib import Path
 
 from aiosendspin.noise import (
@@ -91,5 +92,12 @@ async def load_identity_and_pairings(
         identity = Identity.generate()
     if pairing_store is None:
         pairing_store = InMemoryClientPairingStore()
-
+    pairing_config = await pairing_store.get_pairing_config()
+    if not pairing_config.unpaired_access_enabled:
+        try:
+            await pairing_store.store_pairing_config(
+                replace(pairing_config, unpaired_access_enabled=True)
+            )
+        except OSError as err:  # it holds for this session all the same
+            _LOGGER.warning("Sendspin pairing settings couldn't be saved: %s", err)
     return identity, pairing_store

@@ -640,6 +640,23 @@ class TestSnapcastStream:
         assert event.device_name == "SNAPCAST: test-server"
         assert "opus" in event.message
 
+    def test_flac_without_libsndfile_reports_error(self) -> None:
+        ledfx = SimpleNamespace(events=MagicMock())
+        header, _ = flac_stream(tone())
+        with (
+            patch("ledfx.flac.FLAC_AVAILABLE", False),
+            FakeSnapserver("flac", header, []) as server,
+        ):
+            run_stream(
+                server,
+                20,
+                ledfx=ledfx,
+                until=lambda _: ledfx.events.fire_event.called,
+            )
+        event = ledfx.events.fire_event.call_args.args[0]
+        assert event.error_type == "snapcast_codec_unavailable"
+        assert "libsndfile" in event.message
+
     def test_reconnects_after_disconnect(self):
         with FakeSnapserver("pcm", wav_header(), [], drop_connection=True) as server:
             run_stream(server, 20, until=lambda _: len(server.hellos) >= 2)
@@ -929,6 +946,14 @@ class TestTiming:
         with pytest.raises(protocol.ProtocolError):
             stream._on_server_settings(settings)
         assert stream._buffer_ms == 1000
+
+    def test_a_part_of_a_block_is_cleared_too(self) -> None:
+        stream = self.make_stream()
+        stream._offset = 0.0
+        stream._on_wire_chunk(10.0, np.ones(100, dtype="<i2").tobytes())
+        stream._on_wire_chunk(9.999, np.zeros(800, dtype="<i2").tobytes())
+        assert len(stream._pending) == 1
+        assert not stream._pending[0][1].any()
 
     def test_mute_clears_pending_audio(self):
         stream = self.make_stream()

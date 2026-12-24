@@ -11,9 +11,11 @@ import pytest
 
 pytest.importorskip("aiosendspin", exc_type=ImportError)
 
+from ledfx.sendspin.playback import PlaybackBuffer
 from tests.test_utilities.fake_sendspin import (
     PIECE,
     PIECE_US,
+    RATE,
     FakeServer,
     Heard,
     open_stream,
@@ -173,3 +175,45 @@ def test_a_failing_callback_does_not_end_the_audio(
     with open_stream(server, fail_once):
         server.send(0.5, 2 * PIECE, server.clock_us + SOON_US)
         assert hear_all(server, heard) == [0.5]
+
+
+@pytest.mark.parametrize("libsndfile_is_there", [True, False])
+def test_flac_is_only_asked_for_if_ledfx_can_decode_it(
+    server: FakeServer, monkeypatch: pytest.MonkeyPatch, libsndfile_is_there: bool
+) -> None:
+    monkeypatch.setattr("ledfx.flac.FLAC_AVAILABLE", libsndfile_is_there)
+    with open_stream(server):
+        [hello] = server.hellos
+
+    codecs = [audio.codec.value for audio in hello.player_support.supported_formats]
+    assert codecs == (["flac", "pcm"] if libsndfile_is_there else ["pcm"])
+
+
+def samples_from(first: int, count: int) -> NDArray[np.float32]:
+    return np.arange(first, first + count, dtype=np.float32)
+
+
+def test_the_buffer_gives_each_piece_at_its_microsecond() -> None:
+    """The second chunk makes a whole piece of what the first left over."""
+    buffer = PlaybackBuffer()
+    buffer.add(samples_from(0, PIECE + 200), 1000, RATE, now_us=0)
+    second_us = 1000 + (PIECE + 200) * 1_000_000 // RATE
+    buffer.add(samples_from(PIECE + 200, 600), second_us, RATE, now_us=0)
+
+    for number, due_us in enumerate((1000, 1000 + PIECE_US)):
+        assert buffer.take_due(due_us - 1) is None
+        piece = buffer.take_due(due_us)
+        assert piece is not None
+        assert piece.tolist() == samples_from(number * PIECE, PIECE).tolist()
+    assert buffer.take_due(10_000_000) is None
+
+
+def test_the_buffer_puts_audio_in_the_order_of_its_times() -> None:
+    buffer = PlaybackBuffer()
+    for play_us in (3000, 1000, 2000, 2000):
+        buffer.add(samples_from(play_us, PIECE), play_us, RATE, now_us=0)
+
+    assert buffer.clear(from_us=3000) == 1
+    pieces = [buffer.take_due(5000) for _ in range(3)]
+    assert [piece[0] for piece in pieces if piece is not None] == [1000, 2000, 2000]
+    assert buffer.clear() == 0

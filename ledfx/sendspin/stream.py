@@ -9,7 +9,6 @@ import logging
 import threading
 import time
 from collections.abc import Callable, Mapping
-from dataclasses import replace
 from typing import Protocol
 
 import numpy as np
@@ -26,9 +25,7 @@ from aiosendspin.models.core import (
 from aiosendspin.models.metadata import MetadataStatePayload
 from aiosendspin.noise import (
     ClientPairingStore,
-    HandshakeAbortedError,
     Identity,
-    InitRejectedError,
 )
 from numpy.typing import NDArray
 
@@ -41,10 +38,20 @@ from ledfx.nowplaying.providers.sendspin import (
     LedFxNowPlaying,
     SendspinNowPlayingProvider,
 )
-from ledfx.sendspin.connection import new_client
+from ledfx.sendspin.connection import (
+    SendspinConnection,
+    ServerTooOldError,
+    ServerVersionCheck,
+    new_client,
+)
 from ledfx.sendspin.identity import load_identity_and_pairings
 from ledfx.sendspin.pcm import to_float32_mono
-from ledfx.sendspin.playback import SUB_CHUNK_SAMPLES, PlaybackBuffer
+from ledfx.sendspin.playback import (
+    SUB_CHUNK_SAMPLES,
+    PlaybackBuffer,
+    PlaybackState,
+    SourceSilenceObserver,
+)
 from ledfx.utilities.security_utils import url_for_log
 
 _LOGGER = logging.getLogger(__name__)
@@ -55,13 +62,14 @@ _SERVER_TOO_OLD = Message(
     "2.10.14 or newer. If it is that new already, something else answers at the "
     "server's address.",
 )
-# A server that is stopping can look like an old one, but not twice in a row.
-_ATTEMPTS_BEFORE_TOO_OLD = 2
 _TOO_OLD_RETRY_SECONDS = 60.0
+_MAX_RETRY_SECONDS = 30.0
 
+_WATCHDOG_INTERVAL_S = 10.0
+# Without audio, before the stream connects again.
+_WATCHDOG_TIMEOUT_S = 15.0
 
-class _ServerTooOldError(ConnectionError):
-    """The server seems to speak a Sendspin version from before aiosendspin 11."""
+DEFAULT_SAMPLE_RATE = 48000
 
 
 class _LedFxConfig(LedFxNowPlaying, Protocol):
@@ -72,20 +80,6 @@ class _LedFxConfig(LedFxNowPlaying, Protocol):
 
     @property
     def events(self) -> Events: ...
-
-
-class SourceSilenceObserver(Protocol):
-    """Told what the stream knows of playback: the audio service, which
-    passes it to the silence scene. Called on the stream's thread."""
-
-    def report_source_silence(self, reason: str) -> None:
-        """Playback is silent whatever the samples say: paused, muted, at
-        volume 0 or disconnected."""
-        ...
-
-    def report_source_unknown(self, reason: str) -> None:
-        """Playback may be audible: go by the samples' volume again."""
-        ...
 
 
 class SendspinAudioStream:
@@ -99,16 +93,11 @@ class SendspinAudioStream:
         config: Configuration dict with server_url, client_name, etc.
         callback: LedFx's _audio_sample_callback(data, frame_count, time_info, status)
         instance_id: Persistent LedFx installation UUID from top-level config.
-            Retained for compatibility with LedFx's persistent installation config.
+            Only checked: the server knows LedFx by its Sendspin identity.
         name: The server's name in LedFx, for the error event.
         on_problem: Called from the stream's thread with why the server can't be
             used, in a sentence for people, and with None once it can.
     """
-
-    # Watchdog constants
-    _HEARTBEAT_INTERVAL = 10.0  # seconds between watchdog checks
-    _WATCHDOG_TIMEOUT = 15.0  # seconds without audio before auto-reconnect
-    DEFAULT_SAMPLE_RATE = 48000
 
     def __init__(
         self,
@@ -130,13 +119,9 @@ class SendspinAudioStream:
         """
         self.config = config
         self.callback = callback
-        self._instance_id = instance_id
         self._ledfx = ledfx
-        self._silence_observer = silence_observer
         self._device_name = f"SENDSPIN: {name}" if name else "SENDSPIN"
         self._on_problem = on_problem
-        # Attempts in a row that ended as those with an old server do.
-        self._too_old_attempts = 0
         if not instance_id:
             raise ValueError("instance_id must be provided and non-empty")
 
@@ -148,35 +133,20 @@ class SendspinAudioStream:
         self._client: SendspinClient | None = None
         self._loop: asyncio.AbstractEventLoop | None = None
         self._thread: threading.Thread | None = None
-        self._stop_event: asyncio.Event | None = None
         self._reconnect_task: asyncio.Task[None] | None = None
         # When the server answered, on the clock of the stream's loop. None while
         # it hasn't in this attempt.
         self._connected_at: float | None = None
 
         self._buffer = PlaybackBuffer()
-        self._scheduler_task: asyncio.Task[None] | None = None
-
+        self._state = PlaybackState(silence_observer)
+        self._version = ServerVersionCheck()
         self._damage_told = False  # once a stream, that it sent damaged audio
 
         # When the scheduler last handed LedFx audio (time.monotonic()), or
         # None before the first: the silence feed fills the gaps. Stream
         # loop only.
         self._last_delivery: float | None = None
-        self._silence_task: asyncio.Task[None] | None = None
-
-        # Heartbeat/watchdog state.
-        # _last_audio_chunk_time is None until the first audio chunk after a
-        # stream_start event.  The watchdog only fires when _expecting_audio is
-        # True so that idle / paused streams do not trigger constant reconnects.
-        self._last_audio_chunk_time: float | None = None
-        self._expecting_audio: bool = False
-        self._has_connected: bool = False
-        self._sendspin_paused = False
-        self._sendspin_muted = False
-        self._sendspin_volume = 100
-        self._sendspin_disconnected = False
-        self._heartbeat_task: asyncio.Task[None] | None = None
         self._identity_and_pairings: tuple[Identity, ClientPairingStore] | None = None
 
         _LOGGER.info(
@@ -211,24 +181,17 @@ class SendspinAudioStream:
         if not chunk_data:
             return
 
-        # Heartbeat/watchdog: record the time of this chunk so the watchdog
-        # knows audio is still flowing.  Also ensure _expecting_audio stays
-        # True while chunks are arriving (guards against a missed stream_start).
-        now_mono = time.monotonic()
-        self._last_audio_chunk_time = now_mono
-        was_expecting_audio = self._expecting_audio
-        self._expecting_audio = True
-        if not was_expecting_audio:
-            self._report_sendspin_state("sendspin_audio_received")
-
+        self._state.audio_arrived()
         try:
             play_time_us = self._client.compute_play_time(timestamp)
             sample_rate = audio_format.pcm_format.sample_rate
 
             if audio_format.codec == AudioCodec.FLAC:
                 mono = flac.decode(audio_format.codec_header or b"", chunk_data)
+            elif audio_format.codec == AudioCodec.PCM:
+                mono = to_float32_mono(chunk_data, audio_format.pcm_format)
             else:
-                mono = to_float32_mono(chunk_data, audio_format)
+                raise ValueError(f"Unsupported codec: {audio_format.codec}")
             self._buffer.add(mono, play_time_us, sample_rate, self._client.now_us())
         except flac.FlacError as err:
             # What comes next doesn't follow the audio before.
@@ -266,13 +229,7 @@ class SendspinAudioStream:
 
         self._damage_told = False
         self._buffer.clear()
-
-        # Arm the watchdog: we now expect audio chunks to arrive.
-        self._expecting_audio = True
-        self._last_audio_chunk_time = time.monotonic()
-        self._sendspin_paused = False
-        self._sendspin_disconnected = False
-        self._report_sendspin_state("sendspin_stream_started")
+        self._state.stream_started()
 
     def _stream_end_handler(self, roles: list[str] | None) -> None:
         """Called when the stream ends (track stopped, paused, or server idle).
@@ -289,9 +246,6 @@ class SendspinAudioStream:
         if roles is not None and "player" not in roles:
             return
         _LOGGER.info("Sendspin stream ended (id=%s)", id(self))
-        self._expecting_audio = False
-        self._last_audio_chunk_time = None
-        self._sendspin_paused = True
         # Flush buffered audio so visualisation stops immediately.
         buf_len = self._buffer.clear()
         if buf_len:
@@ -300,52 +254,22 @@ class SendspinAudioStream:
                 buf_len,
                 id(self),
             )
-        self._report_sendspin_state("sendspin_stream_ended")
+        self._state.stream_ended()
 
     def _stream_clear_handler(self, message: StreamClearMessage) -> None:
         """Called on stream/clear (e.g. seek). Flush the playback buffer."""
         roles = message.payload.roles
         if roles is not None and "player" not in roles:
             return
-        buffer, begin, client = (
-            self._buffer,
-            message.payload.from_timestamp,
-            self._client,
-        )
-        if begin is None or client is None:
-            buf_len = buffer.clear()
-        else:
-            buf_len = buffer.clear_from(client.compute_play_time(begin))
+        begin = message.payload.from_timestamp
+        if begin is not None and self._client is not None:
+            begin = self._client.compute_play_time(begin)
+        buf_len = self._buffer.clear(begin)
         _LOGGER.info(
             "Playback buffer cleared (stream/clear, roles=%s, discarded_chunks=%d)",
             roles,
             buf_len,
         )
-
-    def _report_sendspin_state(self, reason: str) -> None:
-        observer = self._silence_observer
-        if observer is None:
-            return
-        if (
-            self._sendspin_disconnected
-            or self._sendspin_paused
-            or self._sendspin_muted
-            or self._sendspin_volume == 0
-        ) or not self._expecting_audio:
-            observer.report_source_silence(reason)
-        else:
-            self._report_sendspin_unknown(reason)
-
-    def _report_sendspin_unknown(self, reason: str) -> None:
-        observer = self._silence_observer
-        if observer is not None:
-            observer.report_source_unknown(reason)
-
-    def _handle_sendspin_volume(self, volume: int | None) -> None:
-        if volume is None:
-            return
-        self._sendspin_volume = volume
-        self._report_sendspin_state("sendspin_volume_changed")
 
     def _metadata_pause_handler(
         self, server_state_payload: ServerStatePayload | None
@@ -367,14 +291,8 @@ class SendspinAudioStream:
             return
 
         progress = metadata.progress
-        if progress is None and not self._sendspin_paused:
-            return
-
-        self._sendspin_paused = progress is not None and progress.playback_speed == 0
-        self._report_sendspin_state(
-            "sendspin_paused" if self._sendspin_paused else "sendspin_playback_resumed"
-        )
-        if not self._sendspin_paused:
+        speed = None if progress is None else progress.playback_speed
+        if not self._state.progress_told(speed):
             return
 
         # playback_speed == 0 → paused: flush buffered audio immediately.
@@ -386,14 +304,38 @@ class SendspinAudioStream:
                 id(self),
             )
 
+    def _server_command_handler(self, command_payload: ServerCommandPayload) -> None:
+        command = command_payload.player
+        if command is None:
+            return
+        if command.command == PlayerCommand.MUTE:
+            self._state.mute_told(bool(command.mute))
+        elif command.command == PlayerCommand.VOLUME and command.volume is not None:
+            self._state.volume_told(command.volume)
+
+    def _disconnect_handler(self) -> None:
+        if self._active and self._version.too_old:
+            _LOGGER.debug("Sendspin server is still too old (id=%s)", id(self))
+        elif self._active:
+            _LOGGER.warning(
+                "Sendspin server disconnected (id=%s), triggering reconnect", id(self)
+            )
+        else:
+            # LedFx closed the stream: the client's own disconnect
+            # tells this listener too.
+            _LOGGER.debug("Sendspin connection closed (id=%s)", id(self))
+        self._state.disconnected()
+
+    def _group_update_handler(self, _group: GroupUpdatePayload) -> None:
+        """Only a server that speaks LedFx's Sendspin version gets this far."""
+        if self._version.too_old and self._on_problem is not None:
+            self._on_problem(None)
+        self._version.server_fits()
+
     def _configured_sample_rate(self) -> int:
         """The sample rate LedFx asks the server for."""
-        configured = self.config.get("sample_rate", self.DEFAULT_SAMPLE_RATE)
-        return configured if isinstance(configured, int) else self.DEFAULT_SAMPLE_RATE
-
-    def _sub_chunk_period(self) -> float:
-        """Seconds of audio in one sub-chunk: how often LedFx hears audio."""
-        return SUB_CHUNK_SAMPLES / self._configured_sample_rate()
+        configured = self.config.get("sample_rate")
+        return configured if isinstance(configured, int) else DEFAULT_SAMPLE_RATE
 
     def _deliver(self, chunk: NDArray[np.float32]) -> None:
         """Hand one sub-chunk to LedFx's audio callback."""
@@ -402,27 +344,17 @@ class SendspinAudioStream:
         except Exception:
             _LOGGER.exception("Error in LedFx audio callback")
 
-    def _audio_delivered(self, at: float) -> None:
-        """Note that audio reached LedFx at time.monotonic() at."""
-        self._last_delivery = at
-
-    def _deliver_silence_if_quiet(self, now: float) -> None:
-        """Hand LedFx a sub-chunk of silence if audio has reached it before
-        but not for two sub-chunk periods (paused, stopped, or between
-        connections). Before the first audio there is no frame to hold, and
-        the silence scene keeps the volume unknown."""
-        last = self._last_delivery
-        if last is None or now - last < 2 * self._sub_chunk_period():
-            return
-        self._deliver(np.zeros(SUB_CHUNK_SAMPLES, dtype=np.float32))
-
     async def _feed_silence(self) -> None:
         """While the stream is open, fill gaps in the audio with silence at
         the rate audio arrives, as a microphone in a quiet room does, so
-        effects fade out instead of holding their last frame (#2249)."""
-        period = self._sub_chunk_period()
+        effects fade out instead of holding their last frame (#2249). Before the
+        first audio there is no frame to hold, and the silence scene keeps the
+        volume unknown."""
+        period = SUB_CHUNK_SAMPLES / self._configured_sample_rate()
         while self._active:
-            self._deliver_silence_if_quiet(time.monotonic())
+            last = self._last_delivery
+            if last is not None and time.monotonic() - last >= 2 * period:
+                self._deliver(np.zeros(SUB_CHUNK_SAMPLES, dtype=np.float32))
             await asyncio.sleep(period)
 
     async def _playback_scheduler(self, client: SendspinClient) -> None:
@@ -431,7 +363,7 @@ class SendspinAudioStream:
             chunk = self._buffer.take_due(client.now_us())
             if chunk is not None:
                 self._deliver(chunk)
-                self._audio_delivered(time.monotonic())
+                self._last_delivery = time.monotonic()
                 # Check immediately for more ready chunks
                 continue
 
@@ -452,7 +384,6 @@ class SendspinAudioStream:
             threading.current_thread().name,
         )
         self._active = True
-        self._stop_event = None
         self._reconnect_task = None
 
         # Start background thread with asyncio event loop
@@ -480,17 +411,9 @@ class SendspinAudioStream:
         )
         self._active = False
 
-        loop = self._loop
-        if loop is None:
-            return
-        # Signal the stop event so sleeping coroutines wake immediately.
-        if self._stop_event is not None:
-            call_on_loop(loop, self._stop_event.set)
-        # Cancel the reconnect task so blocked connect() / sleep() are
-        # interrupted via CancelledError rather than waiting for timeout.
-        for task in (self._reconnect_task, self._heartbeat_task):
-            if task is not None:
-                call_on_loop(loop, task.cancel)
+        # Interrupts a connect() and a wait between two attempts too.
+        if self._loop is not None and self._reconnect_task is not None:
+            call_on_loop(self._loop, self._reconnect_task.cancel)
 
     def close(self) -> None:
         """Clean shutdown of the stream.
@@ -531,7 +454,6 @@ class SendspinAudioStream:
         # Ensure no stale client/loop references survive.
         self._client = None
         self._loop = None
-        self._heartbeat_task = None
 
         # Clear Now Playing state when stream is fully closed
         if self._now_playing_provider is not None:
@@ -549,18 +471,15 @@ class SendspinAudioStream:
         asyncio.set_event_loop(self._loop)
 
         try:
-            # Create a stop event that stop() can signal from another thread.
-            self._stop_event = self._loop.run_until_complete(self._create_stop_event())
             # Wrap _reconnect_loop in a task so stop() can cancel it.
             self._reconnect_task = self._loop.create_task(self._reconnect_loop())
-            # Start heartbeat/watchdog task
-            self._heartbeat_task = self._loop.create_task(
-                self._heartbeat_watchdog_loop()
-            )
-            log_failure_of(self._heartbeat_task)
-            # Silence whenever no audio arrives, for the stream's lifetime.
-            self._silence_task = self._loop.create_task(self._feed_silence())
-            log_failure_of(self._silence_task)
+            # For the stream's lifetime, whether it is connected or not.
+            background = [
+                self._loop.create_task(self._watchdog()),
+                self._loop.create_task(self._feed_silence()),
+            ]
+            for task in background:
+                log_failure_of(task)
             self._loop.run_until_complete(self._reconnect_task)
         except asyncio.CancelledError:
             _LOGGER.info("Sendspin reconnect task cancelled (id=%s)", id(self))
@@ -590,47 +509,27 @@ class SendspinAudioStream:
                     pass
             self._loop.close()
             self._reconnect_task = None
-            self._heartbeat_task = None
-            self._silence_task = None
             _LOGGER.debug("Sendspin event loop closed (id=%s)", id(self))
 
-    async def _heartbeat_watchdog_loop(self) -> None:
-        """Periodically check for audio chunk receipt and reconnect if stale.
-
-        Only fires when ``_expecting_audio`` is True (set by ``_stream_start_handler``
-        and cleared by ``_stream_end_handler``).  This prevents constant reconnects
-        when an always-on connection is idle because music is paused or stopped.
-        """
+    async def _watchdog(self) -> None:
+        """Connect again when the server says that it plays, but no audio comes."""
         while self._active:
-            if self._expecting_audio and self._last_audio_chunk_time is not None:
-                now = time.monotonic()
-                since_last = now - self._last_audio_chunk_time
-                if since_last > self._WATCHDOG_TIMEOUT:
-                    _LOGGER.warning(
-                        "Sendspin watchdog: No audio received for %.1fs (id=%s). "
-                        "Triggering reconnect.",
-                        since_last,
-                        id(self),
-                    )
-                    # Disarm until the reconnected stream sends stream_start again.
-                    self._expecting_audio = False
-                    self._last_audio_chunk_time = None
-                    self._sendspin_disconnected = True
-                    self._report_sendspin_state("sendspin_audio_timeout")
-                    # Cancel the reconnect task so the loop retries the connection
-                    # immediately instead of sleeping through a long backoff.
-                    if self._reconnect_task and not self._reconnect_task.done():
-                        self._reconnect_task.cancel()
-            await asyncio.sleep(self._HEARTBEAT_INTERVAL)
-
-    async def _create_stop_event(self) -> asyncio.Event:
-        """Create an asyncio.Event inside the event loop context."""
-        return asyncio.Event()
+            since_last = self._state.seconds_without_audio()
+            if since_last > _WATCHDOG_TIMEOUT_S:
+                _LOGGER.warning(
+                    "Sendspin watchdog: No audio received for %.1fs (id=%s). "
+                    "Triggering reconnect.",
+                    since_last,
+                    id(self),
+                )
+                self._state.audio_timed_out()
+                if self._reconnect_task and not self._reconnect_task.done():
+                    self._reconnect_task.cancel()
+            await asyncio.sleep(_WATCHDOG_INTERVAL_S)
 
     async def _reconnect_loop(self) -> None:
         """Reconnect to Sendspin server with exponential backoff and watchdog support."""
         backoff = 1.0
-        max_backoff = 30.0
         attempt = 0
         loop = asyncio.get_running_loop()
         while self._active:
@@ -644,7 +543,7 @@ class SendspinAudioStream:
                     # one more failure.
                     if (
                         self._connected_at is not None
-                        and loop.time() - self._connected_at > max_backoff
+                        and loop.time() - self._connected_at > _MAX_RETRY_SECONDS
                     ):
                         backoff = 1.0
                         attempt = 1
@@ -676,7 +575,7 @@ class SendspinAudioStream:
                 if not self._active:
                     break
                 still_too_old = (
-                    isinstance(e, _ServerTooOldError) and self._known_too_old
+                    isinstance(e, ServerTooOldError) and self._version.too_old
                 )
                 wait = _TOO_OLD_RETRY_SECONDS if still_too_old else backoff
                 _LOGGER.log(
@@ -688,38 +587,11 @@ class SendspinAudioStream:
                     type(e).__name__,
                     e,
                 )
-                # Use stop_event.wait with timeout so stop() can wake us
-                # immediately instead of waiting the full period.
-                try:
-                    stop_event = self._stop_event
-                    if stop_event is None:
-                        break
-                    await asyncio.wait_for(stop_event.wait(), timeout=wait)
-                    # If we get here, stop_event was set → exit
-                    break
-                except TimeoutError:
-                    pass  # Normal: the wait is over, retry
-                except asyncio.CancelledError:
-                    if not self._active:
-                        raise
-                    task = asyncio.current_task()
-                    if task is not None:
-                        task.uncancel()
-                    # Otherwise, treat as reconnect
-                    continue
+                await asyncio.sleep(wait)
                 if not still_too_old:
-                    backoff = min(backoff * 2, max_backoff)
+                    backoff = min(backoff * 2, _MAX_RETRY_SECONDS)
 
-    @property
-    def _known_too_old(self) -> bool:
-        """The last attempts all ended as those with an old server do."""
-        return self._too_old_attempts >= _ATTEMPTS_BEFORE_TOO_OLD
-
-    def _server_seems_too_old(self) -> None:
-        """Tell the user once, when it happened often enough to be sure."""
-        self._too_old_attempts += 1
-        if self._too_old_attempts != _ATTEMPTS_BEFORE_TOO_OLD:
-            return
+    def _tell_too_old(self) -> None:
         _LOGGER.warning("Sendspin: %s", _SERVER_TOO_OLD)
         if self._on_problem is not None:
             self._on_problem(_SERVER_TOO_OLD)
@@ -732,38 +604,19 @@ class SendspinAudioStream:
                 )
             )
 
-    def _server_fits(self) -> None:
-        """The server speaks LedFx's Sendspin version."""
-        told = self._known_too_old
-        self._too_old_attempts = 0
-        if told and self._on_problem is not None:
-            self._on_problem(None)
-
     async def _connect_and_receive(self) -> None:
-        """Connect to Sendspin server and start receiving audio."""
+        """Connect to the server and play what it sends. Raises why that ended."""
         server_url = self.config.get("server_url")
         if not isinstance(server_url, str) or not server_url:
             raise ValueError("server_url must be a non-empty string")
         client_name = self.config.get("client_name", "LedFx")
         if not isinstance(client_name, str) or not client_name:
             client_name = "LedFx"
-        sample_rate = self._configured_sample_rate()
-
-        # Ensure stop_event exists (needed when called from _run_client
-        # but also when called directly in tests).
-        if self._stop_event is None:
-            self._stop_event = asyncio.Event()
-
         if self._identity_and_pairings is None:
             self._identity_and_pairings = await load_identity_and_pairings(
                 self._ledfx.config_dir if self._ledfx is not None else None
             )
         identity, pairing_store = self._identity_and_pairings
-        pairing_config = await pairing_store.get_pairing_config()
-        if not pairing_config.unpaired_access_enabled:
-            await pairing_store.store_pairing_config(
-                replace(pairing_config, unpaired_access_enabled=True)
-            )
         _LOGGER.info(
             "Connecting to Sendspin server: %s as '%s' (id=%s) %s",
             url_for_log(server_url),
@@ -772,154 +625,61 @@ class SendspinAudioStream:
             identity.peer_id,
         )
 
+        sample_rate = self._configured_sample_rate()
+        client = new_client(client_name, sample_rate, identity, pairing_store)
+        client.add_audio_chunk_listener(self._audio_chunk_handler)
+        client.add_stream_start_listener(self._stream_start_handler)
+        client.add_stream_end_listener(self._stream_end_handler)
+        client.add_stream_clear_listener(self._stream_clear_handler)
+        client.add_disconnect_listener(self._disconnect_handler)
+        client.add_group_update_listener(self._group_update_handler)
+        client.add_metadata_listener(self._metadata_pause_handler)
+        client.add_server_command_listener(self._server_command_handler)
+        if self._now_playing_provider is not None:
+            client.add_metadata_listener(self._now_playing_provider.on_metadata)
+            client.add_artwork_listener(self._now_playing_provider.on_artwork)
+        connection = SendspinConnection(client)
+        self._client = client
+        tasks: list[asyncio.Task[None]] = []
         try:
-            client = new_client(client_name, sample_rate, identity, pairing_store)
-            self._client = client
-
-            # Per-connection event set by the disconnect callback so the
-            # keep-alive loop below exits immediately when the server drops.
-            _disconnect_event = asyncio.Event()
-            # A server tells the group as soon as a client connects. The client
-            # closes the connection over an old server's, without passing it on.
-            group_told = asyncio.Event()
-
-            def _group_update_handler(_group: GroupUpdatePayload) -> None:
-                group_told.set()
-                self._server_fits()
-
-            def _disconnect_handler() -> None:
-                if self._active and self._known_too_old:
-                    _LOGGER.debug("Sendspin server is still too old (id=%s)", id(self))
-                elif self._active:
-                    _LOGGER.warning(
-                        "Sendspin server disconnected (id=%s), triggering reconnect",
-                        id(self),
-                    )
-                else:
-                    # LedFx closed the stream: the client's own disconnect
-                    # tells this listener too.
-                    _LOGGER.debug("Sendspin connection closed (id=%s)", id(self))
-                if self._has_connected:
-                    self._sendspin_disconnected = True
-                    self._expecting_audio = False
-                    self._report_sendspin_state("sendspin_disconnected")
-                _disconnect_event.set()
-
-            def _server_command_handler(command_payload: ServerCommandPayload) -> None:
-                player_command = getattr(command_payload, "player", None)
-                if player_command is None:
-                    return
-                if player_command.command == PlayerCommand.MUTE:
-                    self._sendspin_muted = bool(player_command.mute)
-                    self._report_sendspin_state(
-                        "sendspin_muted" if self._sendspin_muted else "sendspin_unmuted"
-                    )
-                elif player_command.command == PlayerCommand.VOLUME:
-                    self._handle_sendspin_volume(player_command.volume)
-
-            # Register event handlers
-            client.add_audio_chunk_listener(self._audio_chunk_handler)
-            client.add_stream_start_listener(self._stream_start_handler)
-            client.add_stream_end_listener(self._stream_end_handler)
-            client.add_stream_clear_listener(self._stream_clear_handler)
-            client.add_disconnect_listener(_disconnect_handler)
-            client.add_group_update_listener(_group_update_handler)
-            client.add_metadata_listener(self._metadata_pause_handler)
-            client.add_server_command_listener(_server_command_handler)
-            if self._now_playing_provider is not None:
-                client.add_metadata_listener(self._now_playing_provider.on_metadata)
-                client.add_artwork_listener(self._now_playing_provider.on_artwork)
-
-            # Connect to server
-            try:
-                await client.connect(server_url)
-            except HandshakeAbortedError as error:
-                refused = isinstance(error, InitRejectedError)
-                timed_out = isinstance(error.__cause__, TimeoutError)
-                if refused or timed_out:
-                    raise
-                raise _ServerTooOldError(str(error)) from error
+            await connection.open(server_url)
             self._connected_at = asyncio.get_running_loop().time()
-            self._has_connected = True
-            self._sendspin_disconnected = False
-            self._report_sendspin_state("sendspin_connected")
-
+            self._state.connected()
             server_info = client.server_info
             _LOGGER.info(
                 "Connected to Sendspin server %s as '%s'",
                 server_info.name if server_info else server_url,
                 client_name,
             )
-
-            # Start the playback scheduler that drains the buffer at the
-            # correct timestamps.
-            self._scheduler_task = asyncio.ensure_future(
-                self._playback_scheduler(client)
-            )
-
-            # Keep connection alive — exit if stop() signals or the server
-            # disconnects (detected via the disconnect callback above).
-            while self._active:
-                if _disconnect_event.is_set():
-                    if not group_told.is_set():
-                        raise _ServerTooOldError(
-                            "disconnected before the server told its group"
-                        )
-                    raise ConnectionError("Sendspin server disconnected")
-                if self._scheduler_task.done():
-                    self._scheduler_task.result()  # raises what ended it
-                try:
-                    stop_event = self._stop_event
-                    if stop_event is None:
-                        break
-                    await asyncio.wait_for(stop_event.wait(), timeout=0.1)
-                    break  # stop_event set
-                except TimeoutError:
-                    pass
-
+            tasks = [
+                asyncio.create_task(self._playback_scheduler(client)),
+                asyncio.create_task(connection.wait_until_it_ends()),
+            ]
+            await asyncio.gather(*tasks)
         except asyncio.CancelledError:
             _LOGGER.debug("_connect_and_receive cancelled (id=%s)", id(self))
             raise
-        except _ServerTooOldError:
-            self._server_seems_too_old()
-            raise
         except Exception as e:
-            if not self._known_too_old:
-                self._too_old_attempts = 0
-            _LOGGER.warning(
-                "Sendspin connection attempt failed (id=%s, exc_type=%s): %s",
-                id(self),
-                type(e).__name__,
-                e,
-            )
+            known_too_old = self._version.too_old
+            self._version.attempt_failed(e)
+            if self._version.too_old and not known_too_old:
+                self._tell_too_old()
+            if not isinstance(e, ServerTooOldError):
+                _LOGGER.warning(
+                    "Sendspin connection attempt failed (id=%s, exc_type=%s): %s",
+                    id(self),
+                    type(e).__name__,
+                    e,
+                )
             raise
         finally:
-            if self._scheduler_task and not self._scheduler_task.done():
-                self._scheduler_task.cancel()
-                try:
-                    await self._scheduler_task
-                except asyncio.CancelledError:
-                    pass
-            self._scheduler_task = None
-
-            self._buffer.clear()
-
-            # Disarm the watchdog whenever a connection tears down so that the
-            # reconnect delay (backoff sleep) is not mistaken for "no audio".
-            self._expecting_audio = False
-            self._last_audio_chunk_time = None
-
-            if self._client:
-                try:
-                    await self._client.disconnect()
-                except asyncio.CancelledError:
-                    pass
-                except Exception as e:
-                    _LOGGER.warning(
-                        "Sendspin disconnect failed during teardown: %s",
-                        e,
-                        exc_info=True,
-                    )
+            for task in tasks:
+                task.cancel()
+            await connection.close()
             self._client = None
+            # Only now, as audio can come until it is closed. The wait for the next
+            # attempt is no gap in the audio: the watchdog must not end it.
+            self._buffer.clear()
+            self._state.expect_no_audio()
             if self._now_playing_provider is not None:
                 self._now_playing_provider.clear()
