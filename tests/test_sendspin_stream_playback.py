@@ -68,6 +68,22 @@ def test_audio_plays_when_the_clients_clock_says_so(
     assert heard.values() == [0.5, 0.5]
 
 
+@pytest.mark.parametrize("jump_us", [480_000, -480_000])
+def test_pcm_plays_at_its_own_time_after_a_jump(
+    server: FakeServer, heard: Heard, jump_us: int
+) -> None:
+    begin = server.clock_us + SOON_US
+    server.send(0.5, 480, begin)
+    play_us = begin + 10_000 + jump_us
+    server.send(0.25, PIECE, play_us)
+
+    server.clock_step_us = 4000
+    wait_until(lambda: bool(heard.pieces))
+    [(heard_us, _)] = heard.pieces
+    assert play_us <= heard_us < play_us + server.clock_step_us
+    assert heard.values() == [0.25]
+
+
 def test_audio_that_comes_far_too_late_is_told_once(
     server: FakeServer, heard: Heard, caplog: pytest.LogCaptureFixture
 ) -> None:
@@ -206,6 +222,55 @@ def test_the_buffer_gives_each_piece_at_its_microsecond() -> None:
         assert piece is not None
         assert piece.tolist() == samples_from(number * PIECE, PIECE).tolist()
     assert buffer.take_due(10_000_000) is None
+
+
+@pytest.mark.parametrize("jump_us", [5001, -5001])
+def test_the_buffer_keeps_the_new_short_chunk_after_a_jump(jump_us: int) -> None:
+    buffer = PlaybackBuffer()
+    buffer.add(samples_from(0, 480), SOON_US, RATE, now_us=0)
+    play_us = SOON_US + 10_000 + jump_us
+    buffer.add(samples_from(480, 480), play_us, RATE, now_us=0)
+    buffer.add(samples_from(960, PIECE - 480), play_us + 10_000, RATE, now_us=0)
+
+    assert buffer.take_due(play_us - 1) is None
+    piece = buffer.take_due(play_us)
+    assert piece is not None
+    np.testing.assert_array_equal(piece, samples_from(480, PIECE))
+
+
+@pytest.mark.parametrize("jitter_us", [5000, -5000])
+def test_the_buffer_joins_audio_with_a_little_jitter(jitter_us: int) -> None:
+    buffer = PlaybackBuffer()
+    buffer.add(samples_from(0, 480), SOON_US, RATE, now_us=0)
+    play_us = SOON_US + 10_000 + jitter_us
+    buffer.add(samples_from(480, PIECE - 480), play_us, RATE, now_us=0)
+
+    piece = buffer.take_due(SOON_US)
+    assert piece is not None
+    np.testing.assert_array_equal(piece, samples_from(0, PIECE))
+
+
+def test_the_buffer_does_not_join_audio_at_different_rates() -> None:
+    buffer = PlaybackBuffer()
+    buffer.add(samples_from(0, 480), SOON_US, RATE, now_us=0)
+    play_us = SOON_US + 10_000
+    buffer.add(samples_from(480, PIECE), play_us, 44100, now_us=0)
+
+    assert buffer.take_due(play_us - 1) is None
+    piece = buffer.take_due(play_us)
+    assert piece is not None
+    np.testing.assert_array_equal(piece, samples_from(480, PIECE))
+
+
+def test_an_empty_chunk_leaves_the_rest_of_the_piece_alone() -> None:
+    buffer = PlaybackBuffer()
+    buffer.add(samples_from(0, 480), SOON_US, RATE, now_us=0)
+    buffer.add(samples_from(0, 0), 0, 44100, now_us=0)
+    buffer.add(samples_from(480, PIECE - 480), SOON_US + 10_000, RATE, now_us=0)
+
+    piece = buffer.take_due(SOON_US)
+    assert piece is not None
+    np.testing.assert_array_equal(piece, samples_from(0, PIECE))
 
 
 def test_the_buffer_puts_audio_in_the_order_of_its_times() -> None:

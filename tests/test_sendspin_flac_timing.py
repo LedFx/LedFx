@@ -49,7 +49,7 @@ class Player:
 
     def __init__(self, server: FakeServer, heard: Heard, header: bytes) -> None:
         self.server = server
-        self._heard = heard
+        self.heard = heard
         self._format = AudioFormat(
             AudioCodec.FLAC, PCMFormat(RATE, 2, 16), codec_header=header
         )
@@ -63,9 +63,9 @@ class Player:
         """How much later than it should each of so many pieces is heard."""
         self.server.clock_us = self._first_us - 50_000
         self.server.clock_step_us = CLOCK_STEP_US
-        wait_until(lambda: len(self._heard.pieces) >= pieces)
+        wait_until(lambda: len(self.heard.pieces) >= pieces)
         late: list[float] = []
-        for heard_us, samples in self._heard.pieces:
+        for heard_us, samples in self.heard.pieces:
             place = (round(float(samples[0]) * 32768) - 1) * STEP
             late.append((heard_us - self._first_us) / 1000 - place * 1000 / RATE)
         return late
@@ -97,6 +97,20 @@ def test_chunks_that_arrive_at_once_play_at_their_own_times(
 
     pieces = BLOCKS * BLOCK // PIECE
     assert_in_time(player.late_ms(pieces), pieces)
+
+
+@pytest.mark.parametrize(("before", "after"), [(0, 21), (20, 1)])
+def test_flac_plays_at_its_own_time_after_a_jump(
+    player: Player, flac: tuple[bytes, list[bytes]], before: int, after: int
+) -> None:
+    """The next block starts 20 blocks (480 ms) earlier or later than expected."""
+    _, blocks = flac
+    player.send(blocks[before], before)
+    player.send(blocks[after], after)
+
+    assert_in_time(player.late_ms(2), 2)
+    starts = [round(float(samples[0]) * 32768) for _, samples in player.heard.pieces]
+    assert starts == [number * BLOCK // STEP + 1 for number in sorted((before, after))]
 
 
 def test_all_blocks_of_a_chunk_follow_each_other(
