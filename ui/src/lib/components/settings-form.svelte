@@ -23,10 +23,20 @@
 		secrets?: string[];
 		/** What was entered stays after save, which only begins something with it. */
 		keeps?: boolean;
+		helpInSight?: boolean;
 		/** Resolves when LedFx has them. */
 		save: (changes: Settings) => Promise<void>;
 	}
-	let { label, action, fields, config, secrets, keeps = false, save }: Props = $props();
+	let {
+		label,
+		action,
+		fields,
+		config,
+		secrets,
+		keeps = false,
+		helpInSight,
+		save
+	}: Props = $props();
 	const ledfx = useLedFx();
 
 	let changes = $state<Settings>({});
@@ -111,6 +121,7 @@
 			fields={shown}
 			sources={ledfx.sources}
 			{secrets}
+			{helpInSight}
 			errors={{ ...submission.fields, ...outside }}
 			values={{ ...config, ...changes }}
 			onchange={change}

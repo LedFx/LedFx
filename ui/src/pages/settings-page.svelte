@@ -54,6 +54,7 @@
 			label={m.settings_form()}
 			fields={ledfx.fieldsOf(ledfx.settings.ledfx)}
 			config={ledfx.config}
+			helpInSight
 			{save}
 		/>
 	</PageSection>

@@ -24,9 +24,19 @@
 		sources: Sources;
 		/** For a secret: LedFx has one. For text: it holds one that LedFx doesn't show. */
 		isStored?: boolean;
+		/** The help stays in sight, not behind a button. */
+		helpInSight?: boolean;
 		onchange: (value: unknown) => unknown;
 	}
-	let { field, value, error, sources, isStored = false, onchange }: Props = $props();
+	let {
+		field,
+		value,
+		error,
+		sources,
+		isStored = false,
+		helpInSight = false,
+		onchange
+	}: Props = $props();
 
 	const uid = $props.id();
 	const control = $derived({
@@ -113,7 +123,7 @@
 					<span class="text-muted-foreground">{m.field_row_restart()}</span>
 				{/if}
 			</label>
-			{#if field.help}<HelpTip label={field.label} text={field.help} />{/if}
+			{#if field.help && !helpInSight}<HelpTip label={field.label} text={field.help} />{/if}
 			<div class="ml-auto">{@render reset()}</div>
 		</div>
 		{#if field.kind === 'slider'}
@@ -162,7 +172,15 @@
 	{:else if field.kind === 'picture'}
 		<PictureControl {...control} labelledby="{uid}-label" {value} {onchange} />
 	{:else if field.kind === 'variant'}
-		<VariantControl {...control} {field} options={options ?? []} {value} {sources} {onchange} />
+		<VariantControl
+			{...control}
+			{field}
+			options={options ?? []}
+			{value}
+			{sources}
+			{helpInSight}
+			{onchange}
+		/>
 	{:else if options}
 		<OptionControl
 			{...control}
@@ -203,7 +221,9 @@
 	{/if}
 
 	{#if field.help}
-		<p id="{uid}-help" class="sr-only">{field.help}</p>
+		<p id="{uid}-help" class={helpInSight ? 'text-sm text-muted-foreground' : 'sr-only'}>
+			{field.help}
+		</p>
 	{/if}
 	{#if error}
 		<p id="{uid}-error" role="alert" class="text-xs font-medium text-destructive">{error}</p>
