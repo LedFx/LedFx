@@ -43,6 +43,7 @@
 			about={m.add_sound_server_find_about()}
 			nothing={m.add_sound_server_find_nothing()}
 			{found}
+			isAside
 			keyOf={({ address }) => address}
 			search={() => {
 				found = [];

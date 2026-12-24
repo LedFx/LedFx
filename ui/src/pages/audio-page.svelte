@@ -3,11 +3,13 @@
 	import PlusIcon from '@lucide/svelte/icons/plus';
 	import type { AudioInput } from '$lib/api/types';
 	import ConfigSection from '$lib/components/config-section.svelte';
+	import EmptyState from '$lib/components/empty-state.svelte';
 	import PageHeader from '$lib/components/page-header.svelte';
 	import ReactMore from '$lib/components/react-more.svelte';
 	import Spectrum from '$lib/components/spectrum.svelte';
 	import StatusText from '$lib/components/status-text.svelte';
 	import Track from '$lib/components/track.svelte';
+	import TroubleBox from '$lib/components/trouble-box.svelte';
 	import WarmSilence from '$lib/components/warm-silence.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import { m } from '$lib/paraglide/messages.js';
@@ -38,11 +40,9 @@
 	<PageSection title={m.audio_input()}>
 		<!-- When it hears nothing at all, the notice above every page says why. -->
 		{#if audio.reason && audio.state !== 'failed'}
-			<p class="mb-3 text-sm">{audio.reason}</p>
+			<TroubleBox class="mb-3">{audio.reason}</TroubleBox>
 		{:else if audio.chosen?.available === false}
-			<p class="mb-3 text-sm">
-				{m.audio_input_gone({ name: audio.chosen.name })}
-			</p>
+			<TroubleBox class="mb-3">{m.audio_input_gone({ name: audio.chosen.name })}</TroubleBox>
 		{/if}
 		{#if audio.inputs.length > 0}
 			<ul class="max-h-[60dvh] divide-y overflow-y-auto panel">
@@ -81,9 +81,7 @@
 				{/each}
 			</ul>
 		{:else}
-			<p class="rounded-xl border border-dashed p-4 text-sm text-muted-foreground">
-				{m.audio_no_inputs()}
-			</p>
+			<EmptyState title={m.audio_no_inputs()}>{m.audio_no_inputs_about()}</EmptyState>
 		{/if}
 	</PageSection>
 
