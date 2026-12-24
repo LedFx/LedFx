@@ -21,12 +21,14 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from ledfx.api import RestEndpoint
 from ledfx.api.client_messages import (
+    MAX_NAME_LENGTH,
     MAX_PAYLOAD_SIZE,
     BroadcastType,
     ClientMetadata,
     ClientType,
     TargetConfig,
     TargetMode,
+    cut_name,
     default_name,
     filter_targets,
     name_taken,
@@ -745,11 +747,14 @@ class WebsocketConnection:
             - resolved_name: The actual name assigned (may have " (N)" suffix)
             - name_conflict_flag: True if the name was modified due to conflict
         """
+        desired_name = cut_name(desired_name)
         resolved_name = desired_name
         counter = 1
         while self._name_taken(resolved_name):
             counter += 1
-            resolved_name = f"{desired_name} ({counter})"
+            suffix = f" ({counter})"
+            shorter = cut_name(desired_name, MAX_NAME_LENGTH - len(suffix))
+            resolved_name = f"{shorter}{suffix}"
         name_conflict = resolved_name != desired_name
 
         self.client_name = resolved_name
@@ -850,6 +855,7 @@ class WebsocketConnection:
         # below awaits, so no other connection runs in between.
         # Check if name is already taken by another client (if name update requested)
         if name is not None:
+            name = cut_name(name)
             if self._name_taken(name):
                 self.send_error(
                     message["id"],
