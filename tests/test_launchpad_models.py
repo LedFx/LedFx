@@ -1,8 +1,10 @@
 """Which Launchpad LedFx takes the MIDI ports for, and what the red and green
 ones show: Launchpad S and Launchpad Mini (Mk1 and Mk2)."""
 
+import os
 from collections.abc import Generator
 from contextlib import contextmanager
+from pathlib import Path
 from unittest.mock import patch
 
 import numpy as np
@@ -50,9 +52,32 @@ def test_jack_is_not_asked_where_alsa_has_the_ports() -> None:
     with (
         patch.object(launchpad.rtmidi, "get_compiled_api", return_value=both),
         patch.object(launchpad.rtmidi, "MidiOut", midi_out),
+        patch.object(launchpad, "ALSA_SEQUENCER", os.devnull),
     ):
         assert launchpad.RtmidiWrap().SearchDevices("Launchpad S", input=False) == [0]
     assert asked == [api["Linux ALSA"]]
+
+
+def test_alsa_is_not_asked_without_its_midi_system(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    """In a container, each question writes to the console, for each kind of Launchpad."""
+    alsa = [n for n, name in launchpad.RtmidiWrap.apis.items() if name == "Linux ALSA"]
+    with (
+        patch.object(launchpad.rtmidi, "get_compiled_api", return_value=alsa),
+        patch.object(launchpad.rtmidi, "MidiOut") as midi_out,
+        patch.object(launchpad.rtmidi, "MidiIn") as midi_in,
+        patch.object(launchpad, "ALSA_SEQUENCER", str(tmp_path / "seq")),
+        patch.object(launchpad, "_told", set()),
+        caplog.at_level("INFO", logger=launchpad.__name__),
+    ):
+        assert launchpad.RtmidiWrap().SearchDevices("Launchpad S") == []
+        assert launchpad.RtmidiWrap().SearchDevices("Launchpad Mini") == []
+    midi_out.assert_not_called()
+    midi_in.assert_not_called()
+    [record] = caplog.records
+    assert record.levelname == "INFO"
+    assert "No MIDI on this computer" in record.message
 
 
 def attached(names: list[str]) -> LaunchpadModel | None:
