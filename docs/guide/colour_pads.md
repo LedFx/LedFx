@@ -3,7 +3,7 @@
 A set of pads gives several lights a colour at the press of a pad. Their effects go on,
 in that colour.
 
-![A set of colour pads](/_static/guide/pads.jpg)
+![A set of colour pads](../_static/guide/pads.jpg)
 
 1. Open **Scenes** and press **Colour pads**, then **New set of pads**.
 2. Give it a name and choose its lights. A light is in one set at most, and leaves the
@@ -18,4 +18,4 @@ pad until then; a light that is switched off stays off.
 
 At a party, [Play live](play_live.md) has the pads on your phone, beside your scenes. The
 buttons of a lighting desk can press them too: see
-[Lighting desk (DMX)](/howto/soundswitch_dmx.md).
+[Lighting desk (DMX)](../howto/soundswitch_dmx.md).

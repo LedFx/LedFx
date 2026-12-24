@@ -10,7 +10,7 @@ Open **Audio** and press **Show it on your lights**.
 - A [Sendspin](sendspin.md) server, such as Music Assistant, says it by itself.
 - **Players on LedFx's computer** reads what the media players there play, on Windows and
   Linux. It is off until you switch it on, because LedFx then sends artist and title to
-  MusicBrainz to find the cover: see [Privacy](/privacy.md). Switching it off again
+  MusicBrainz to find the cover: see [Privacy](../privacy.md). Switching it off again
   deletes the cover that LedFx kept.
 
 While you listen to a Sendspin server, only that server counts.

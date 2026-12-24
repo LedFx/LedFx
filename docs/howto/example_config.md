@@ -16,6 +16,6 @@ your music.
 4. Open **Scenes** and start **Mixer**. Then look at the **Lights** page.
 
 If the light **vumeter** moves with your music, LedFx hears it. If it doesn't, see
-[Sound and silence](/settings/directing_audio.md).
+[Sound and silence](../settings/directing_audio.md).
 
 To get your own lights back, import the file you exported.

@@ -28,7 +28,7 @@ A screenshot or even a video of your interaction, if you can reproduce
 the issue does wonders for the logic circuits of our code droids, well,
 reduces the chance of burnout, and we are all out of spare cards.
 
-![A ledfx issue droid. No really, this is a webcam, just wait and see it move\...](/_static/howto/report/ledfxdroid.png)
+![A ledfx issue droid. No really, this is a webcam, just wait and see it move\...](../_static/howto/report/ledfxdroid.png)
 
 ## Discord or Github?
 
@@ -114,7 +114,7 @@ Right click it and select properties, then add -vv to the end of the
 target field. In this example we also have \--open-ui which is useful to
 get straight to the user interface.
 
-![Desktop shortcut](/_static/howto/report/shortcut.png)
+![Desktop shortcut](../_static/howto/report/shortcut.png)
 
 ## How to find the config.json and ledfx.log
 
@@ -157,4 +157,4 @@ If you have read this far, the humble code droids thank you, and look
 forward to their brief respite from the darkness, should they be able to
 solve your problems\...
 
-![10% and 10 minutes, and they should be thankful for that\...](/_static/howto/report/thankyou.png)
+![10% and 10 minutes, and they should be thankful for that\...](../_static/howto/report/thankyou.png)

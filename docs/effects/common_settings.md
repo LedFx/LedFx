@@ -66,7 +66,7 @@ Settings under the advanced switch are hidden unless enabled
 
 Shows how fast LedFx draws the effect, and writes it to the log, too.
 
-See [The frame rate of an effect](/troubleshoot/network.md#the-frame-rate-of-an-effect) for more details.
+See [The frame rate of an effect](../troubleshoot/network.md#the-frame-rate-of-an-effect) for more details.
 
 ### Background Mode
 

@@ -33,7 +33,7 @@ Base colors are assigned to the low, mid, and high audio bands.
 - **FIRE** — Uses red, orange, and yellow for a classic flame look.
 - **PLAGUE** — Uses white, bright green, and dark green for a sickly flame.
 
-![Presets Group 1](/_static/effects/matrix/flame/presets1.png)
+![Presets Group 1](../../_static/effects/matrix/flame/presets1.png)
 
 Some presets disable certain bands entirely by setting their base color to black.
 Particles from disabled bands are **not spawned or rendered**.
@@ -42,7 +42,7 @@ Particles from disabled bands are **not spawned or rendered**.
 - **MID GREEN** — Only renders green, driven by the mid band.
 - **HIGH BLUE** — Only renders blue, driven by the high band.
 
-![Presets Group 2](/_static/effects/matrix/flame/presets2.png)
+![Presets Group 2](../../_static/effects/matrix/flame/presets2.png)
 
 ---
 
@@ -50,7 +50,7 @@ Particles from disabled bands are **not spawned or rendered**.
 
 The Flame effect includes a few unique controls:
 
-![Flame settings](/_static/effects/matrix/flame/settings.png)
+![Flame settings](../../_static/effects/matrix/flame/settings.png)
 
 - **LOW BAND** — Base color for particles driven by the low band-pass filter.
 - **MID BAND** — Base color for particles driven by the mid band-pass filter.

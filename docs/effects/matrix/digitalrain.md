@@ -8,7 +8,7 @@ It is **audio reactive**, using **low**, **mid**, and **high** band-pass audio f
 
 The effect creates vertical "code lines" that fall from top to bottom, each with a glowing head and a fading tail. Colors are assigned from a configurable gradient, with each line getting a random color from the gradient spectrum.
 
-![White Rabbit](/_static/effects/matrix/digitalrain/digitalrain.png)
+![White Rabbit](../../_static/effects/matrix/digitalrain/digitalrain.png)
 
 ```{note}
 Digital Rain renders many individual code lines with multi-segment tails, which can be CPU-intensive on large matrices. If performance is a concern, reduce the **Count** or **Tail segments** settings and monitor frame time in **Advanced → Diag switch**.

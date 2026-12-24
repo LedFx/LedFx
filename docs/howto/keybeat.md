@@ -1,7 +1,7 @@
 # How to: Create a Keybeat gif
 
 ```{note}
-The pictures here are of the [classic page](/guide/classic_page.md), at `/classic/` until
+The pictures here are of the [classic page](../guide/classic_page.md), at `/classic/` until
 the release candidate of LedFx 3.0.0. It also has the frame picker. On the new page, choose the effect
 **Keybeat2d**, press its **Picture** to choose or add one, and type the numbers of the
 frames into **Beat frames**, with spaces between them.
@@ -25,13 +25,13 @@ and test is generally done on a 128 x 128 panel at 16K pixels
 On opening our new device, select the keybeat effect and then hit the
 matrix display button as per (1)
 
-![Select keybeat and turn on the matrix display](/_static/howto/keybeat/keybeat1.png)
+![Select keybeat and turn on the matrix display](../_static/howto/keybeat/keybeat1.png)
 
 You should get this animation which is basically a warning that the
 currently referenced GIF listed in \"image location\" which at this
 point is empty is not valid
 
-![This shows we have an invalid image location](/_static/howto/keybeat/keybeat2.png)
+![This shows we have an invalid image location](../_static/howto/keybeat/keybeat2.png)
 
 To test a valid GIF path lets try a preset, in this case Caddyshack as
 per (1)
@@ -76,7 +76,7 @@ Set (3) to True for ping pong, this will auto play the animation in
 forward and reverse, so you don\'t need to worry if the animation loops
 nicely. For most animations this is very useful.
 
-![Setting the image location and options](/_static/howto/keybeat/keybeat5.png)
+![Setting the image location and options](../_static/howto/keybeat/keybeat5.png)
 
 Half Beat allows you to interpolate beat frames to every second beat, so
 half the playback to the music beat speed (edited)
@@ -98,7 +98,7 @@ ever preset you may of started with so make sure you clear off (1). Just
 replace it all with a space, if your edits don\'t stick. ( hey it\'s a
 bug, we know )
 
-![Setting the beat frames](/_static/howto/keybeat/keybeat6.png)
+![Setting the beat frames](../_static/howto/keybeat/keybeat6.png)
 
 Now we need to set up the real beat frames where we want the animation
 to land on each beat of the music. You could just type them in here
@@ -106,9 +106,9 @@ seperaated by spaces, using external software to examine the GIF, but
 that sounds like no fun, so lets press the button at (1) and use the
 magic developed by Blade
 
-![Fire up the frame selector](/_static/howto/keybeat/keybeat7.png)
+![Fire up the frame selector](../_static/howto/keybeat/keybeat7.png)
 
-![Starts at frame 0](/_static/howto/keybeat/keybeat8.png)
+![Starts at frame 0](../_static/howto/keybeat/keybeat8.png)
 
 We currently have no beat frames, and the blue slider is on frame 0
 
@@ -119,7 +119,7 @@ The frame turns blue so you know the current frame is a beat key, and we
 see the frame number added in the string at the top and marked on the
 slider timeline
 
-![Frame 0 marked as a beat frame](/_static/howto/keybeat/keybeat9.png)
+![Frame 0 marked as a beat frame](../_static/howto/keybeat/keybeat9.png)
 
 Using the slider, next select the next frame to key to the beat, using
 skill and judgement. In this case when the bear has first opened the
@@ -128,14 +128,14 @@ animation frame, and click the main image ( you can deselect a frame the
 same way ). The border turns blue, and 7 is added to the string and to
 the slider timeline
 
-![Frame 7 marked as a beat frame](/_static/howto/keybeat/keybeat10.png)
+![Frame 7 marked as a beat frame](../_static/howto/keybeat/keybeat10.png)
 
 Add more frames until you are satisfied, you can always come back and
 edit until you are happy. In this case I only want 1 more frame at 14.
 The keybeat interpolator will deal with ensuring the intermediate frames
 are played back for maximum smoothness.
 
-![Frame 14 marked as a beat frame](/_static/howto/keybeat/keybeat11.png)
+![Frame 14 marked as a beat frame](../_static/howto/keybeat/keybeat11.png)
 
 When you are done return to the main effect page with OK
 
@@ -147,7 +147,7 @@ DONT FORGET to save your hard work by adding it as a new preset each
 time at (2) you can do this each time with a slightly different name,
 and delete the old one\...
 
-![Saving your hard work](/_static/howto/keybeat/keybeat12.png)
+![Saving your hard work](../_static/howto/keybeat/keybeat12.png)
 
 ## \...Profit
 

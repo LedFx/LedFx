@@ -16,7 +16,7 @@ add.
 - **Ignore** hides what isn't yours. It is still there under **Show … ignored**.
 
 Is yours missing? It has to be on, and on the same network as LedFx. Press **Search
-now**. [Finding devices](/devices/finding_devices.md) says what LedFx can find, and what
+now**. [Finding devices](../devices/finding_devices.md) says what LedFx can find, and what
 can be in the way.
 
 ## By hand
@@ -34,10 +34,10 @@ LEDs**: with too low a number, the last ones stay dark.
 | You have | Choose |
 |---|---|
 | A strip or matrix with WLED | **WLED**. If it is older than WLED 0.13, set **How LedFx sends to WLED** to UDP |
-| Philips Hue | **Philips Hue**, through its bridge: see [Philips Hue](/devices/hue.md) |
-| Keyboard, fans or RAM with lights | **OpenRGB**, through its server: see [OpenRGB](/devices/openrgb.md) |
-| LIFX, Nanoleaf, Govee, Twinkly, Twinkly Squares | The type with that name: see [Devices](/devices/index_devices.rst) |
-| A strip on the pins of a Raspberry Pi | **Raspberry Pi SPI (WS281x)**: see [its page](/devices/spi_ws281x.md) |
+| Philips Hue | **Philips Hue**, through its bridge: see [Philips Hue](../devices/hue.md) |
+| Keyboard, fans or RAM with lights | **OpenRGB**, through its server: see [OpenRGB](../devices/openrgb.md) |
+| LIFX, Nanoleaf, Govee, Twinkly, Twinkly Squares | The type with that name: see [Devices](../devices/index_devices.rst) |
+| A strip on the pins of a Raspberry Pi | **Raspberry Pi SPI (WS281x)**: see [its page](../devices/spi_ws281x.md) |
 | ESPixelStick | **E1.31 (sACN)** |
 | Stage lights, or another LED controller | **Art-Net**, **E1.31 (sACN)** or **DDP**, whichever it takes |
 | No lights yet | **Dummy**: you see the effects on the screen only |
@@ -46,8 +46,8 @@ LEDs**: with too low a number, the last ones stay dark.
 
 - **Devices** says whether LedFx reaches the device. If it is offline, it says why.
 - Choose an effect that needs no sound, such as **Rainbow**. If that shows, look at the
-  [sound](/settings/directing_audio.md) next.
+  [sound](../settings/directing_audio.md) next.
 - Two lights that use the same LEDs can't be on at once. The card of the one that is off
   says which one took over.
 - The colours are there, but they stutter: see
-  [Network and performance](/troubleshoot/network.md).
+  [Network and performance](../troubleshoot/network.md).

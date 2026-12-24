@@ -19,10 +19,10 @@ For a matrix, press **Light settings**, then **Place them on a picture**. Type h
 LEDs there are **Across** and **Down**, and press **Save**. Then choose an effect from
 **Matrix**.
 
-![A matrix that shows Plasma2d](/_static/guide/light.jpg)
+![A matrix that shows Plasma2d](../_static/guide/light.jpg)
 
 **Equalizer2d** shows how loud each part of the sound is, from low to high. That makes it
-good for a look at [what LedFx hears](/settings/directing_audio.md).
+good for a look at [what LedFx hears](../settings/directing_audio.md).
 
 ## A whole house
 

@@ -9,18 +9,18 @@ This guide is about the page that comes with LedFx 3.0.0. If yours looks differe
 
 The **Lights** page starts with four steps, and ticks each one when it is done:
 
-![The first steps on the Lights page](/_static/guide/first-steps.jpg)
+![The first steps on the Lights page](../_static/guide/first-steps.jpg)
 
 1. **Connect your LEDs.** If LedFx found something on your network, one press adds it.
    Otherwise choose what you have: see [Add a light](add_a_light.md). Nothing to
    connect yet? **Try it on the screen** makes a light that is only there: see
-   [Try LedFx without lights](/howto/dummy_matrix.md).
+   [Try LedFx without lights](../howto/dummy_matrix.md).
 2. **Choose the sound.** That is a microphone, what the computer plays, or a sound
-   server in your home. See [Sound and silence](/settings/directing_audio.md).
+   server in your home. See [Sound and silence](../settings/directing_audio.md).
 3. **Choose an effect.** Press a light, then the picture of an effect. It starts at
    once. See [Effects and colours](effects.md).
 4. **Keep it as a scene.** One press brings your lights back to how they are now. See
-   [Scenes](/settings/scenes.md).
+   [Scenes](../settings/scenes.md).
 
 ## Where things are
 
@@ -35,4 +35,4 @@ The **Lights** page starts with four steps, and ticks each one when it is done:
 
 A *device* is the hardware, such as a WLED. A *light* is what you give an effect to.
 LedFx makes a light for each device, and you can make more:
-[one light of several devices, or of a part of one](/howto/virtuals.md).
+[one light of several devices, or of a part of one](../howto/virtuals.md).

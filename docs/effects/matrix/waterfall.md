@@ -20,7 +20,7 @@ The following shows the four presets, ACID, DARK SKY, OCEAN VIEW and RGB.
 
 The Waterfall effect includes a few unique controls:
 
-![Splash](/_static/effects/matrix/waterfall/reset.png)
+![Splash](../../_static/effects/matrix/waterfall/reset.png)
 
 ### BANDS
 

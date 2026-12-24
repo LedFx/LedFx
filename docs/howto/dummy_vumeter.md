@@ -16,6 +16,6 @@ as it comes in, before LedFx evens it out. If you have no light to spare, add a
 | **Size of the peak marks (%)**, **Peak decay** | How wide those marks are, and how fast they come back |
 
 Nothing moves at all? Then LedFx hears nothing: see
-[Sound and silence](/settings/directing_audio.md). Red is only a warning: the sound is louder
+[Sound and silence](../settings/directing_audio.md). Red is only a warning: the sound is louder
 than **Max volume**. If the bar is full all the time, turn the source down, as a sound that
 is too loud gets distorted.

@@ -15,7 +15,7 @@ its rows. If you change it in WLED later, change it here too.
   devices has neither. Set its **Several devices or parts** to **One effect across all of
   them** first.
 
-![A panel of 16 by 16 LEDs, and the questions about the order of its LEDs](/_static/guide/layout.jpg)
+![A panel of 16 by 16 LEDs, and the questions about the order of its LEDs](../_static/guide/layout.jpg)
 
 You see your LEDs from the front. The large dot is the first LED of each device.
 

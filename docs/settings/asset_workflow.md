@@ -15,4 +15,4 @@ one or keep both. Replacing it changes it for every light, preset and scene that
 it. A light that shows it now changes when its effect starts again.
 
 LedFx keeps your pictures in `assets`, inside its own folder. It reads no pictures from
-other folders of the computer. [Security](/security.md) says why.
+other folders of the computer. [Security](../security.md) says why.

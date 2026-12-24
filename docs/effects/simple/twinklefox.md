@@ -6,7 +6,7 @@ Pixels light up and fade out one by one, each in its own time, and sound makes m
 
 It is written after the TwinkleFox and TwinkleCat effects of FastLED and WLED, which don't react to sound.
 
-![Four presets over 10 seconds, with a beat from the fifth second](/_static/effects/simple/twinklefox/presets.png)
+![Four presets over 10 seconds, with a beat from the fifth second](../../_static/effects/simple/twinklefox/presets.png)
 
 Each column is a pixel and time runs down. The beat starts halfway. From left to right: the standard settings, Twinklecat, Calm Twinklefox and Christmas Lights.
 

@@ -14,7 +14,7 @@ scenes, presets and settings.
 - **Start over…** removes everything you made.
 
 The copies that LedFx keeps are in its folder: see
-[Misc Troubleshooting](/troubleshoot/trouble.md).
+[Misc Troubleshooting](../troubleshoot/trouble.md).
 
 To move to another computer, export on the old one and import on the new one. Your own
 [pictures](asset_workflow.md) aren't in the file: copy the folder `assets` too.
@@ -26,7 +26,7 @@ To move to another computer, export on the old one and import on the new one. Yo
 | **Scene at the start**, **Playlist at the start** | What LedFx starts with |
 | **Look for WLEDs at the start** | LedFx adds each WLED it finds |
 | **Look for devices** | LedFx looks for devices on your network, and lists them under **Add a device**. It adds none by itself |
-| **Crash reports**, **Check for updates** | What LedFx sends to the internet: see [Privacy](/privacy.md) |
+| **Crash reports**, **Check for updates** | What LedFx sends to the internet: see [Privacy](../privacy.md) |
 
 Some of those under **Advanced**:
 

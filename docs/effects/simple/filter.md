@@ -12,7 +12,7 @@ It can effectively be used on high pixel count strips and matrix as well for sol
 
 ## Settings
 
-![Filter settings](/_static/effects/simple/filter/filter1.png)
+![Filter settings](../../_static/effects/simple/filter/filter1.png)
 
 Filter is a simple effect with only a few settings
 
@@ -49,4 +49,4 @@ Applies a high level boost algorithm to the current detected level of the band p
 
 This function smoothly blends between a linear response and an aggressive curve that pulls higher values closer to 1 as the boost increases. When boost is 0, the output exactly matches the input. As boost grows toward 1, the function pushes brighter values harder toward the maximum, without over-amplifying lower ones
 
-![Filter settings](/_static/effects/simple/filter/boost_curve.png)
+![Filter settings](../../_static/effects/simple/filter/boost_curve.png)
