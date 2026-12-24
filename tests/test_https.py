@@ -371,6 +371,25 @@ async def test_a_certificate_out_of_its_time_is_used_and_named(
     assert trouble in caplog.text
 
 
+async def test_a_look_at_the_dates_that_fails_stops_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    # As when the file is replaced just then.
+    GOOD.store(tmp_path)
+    port_s = port_of_its_own()
+    look = MagicMock(side_effect=ssl.SSLError("no certificate or crl found"))
+    monkeypatch.setattr("ledfx.http_manager.out_of_its_time", look)
+    caplog.set_level("DEBUG", logger="ledfx.http_manager")
+
+    async with serving(tmp_path, port_s) as (_server, ledfx):
+        assert await answers(f"https://{HOST}:{port_s}")
+
+    look.assert_called_once()
+    ledfx.stop.assert_not_called()
+    (said,) = [record for record in caplog.records if record.exc_info]
+    assert said.levelname == "DEBUG"
+
+
 async def test_a_good_certificate_gives_no_warning(
     tmp_path: Path, caplog: pytest.LogCaptureFixture
 ) -> None:

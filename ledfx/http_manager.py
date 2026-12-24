@@ -102,7 +102,13 @@ class HttpServer:
                 error,
             )
             return
-        if trouble := await asyncio.to_thread(out_of_its_time, ssl_context, chain):
+        try:
+            trouble = await asyncio.to_thread(out_of_its_time, ssl_context, chain)
+        except Exception:
+            # Only a courtesy: HTTPS works without it.
+            _LOGGER.debug("Could not check the dates of %s", chain, exc_info=True)
+            return
+        if trouble:
             _LOGGER.warning(
                 "The certificate in %s %s, so browsers warn of LedFx's https page. "
                 "LedFx reads a new one when it starts.",
