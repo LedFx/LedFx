@@ -48,19 +48,33 @@ class SendspinServers(NetworkAudioServers[SendspinServerConfig]):
     def add(
         self, name: str, server_url: str, client_name: str = DEFAULT_CLIENT_NAME
     ) -> str:
-        """Add a server and return its id, which it gets from name. Raises
-        Invalid for a blank name or a url that can't be a server's, InUse when a server
-        has that id, and ValidationError for a value of another type."""
+        """Add a server and return its id, which is made from name. Raises Invalid
+        for a blank name or a url that can't be a server's, NameInUse when a server
+        has that name, and ValidationError for a value of another type."""
         assert_loop_thread(self._ledfx.loop)
         settings = {"server_url": _checked_url(server_url), "client_name": client_name}
-        server_id = self._free_id(name)
-        self._store_new(server_id, SendspinServerConfig.model_validate(settings))
+        self._ensure_free_name(name)
+        server_id = self._new_id(name)
+        server = SendspinServerConfig.model_validate({"server_name": name, **settings})
+        self._store_new(server_id, server)
         return server_id
 
-    def update(self, server_id: str, changes: Mapping[str, object]) -> None:
-        """Change a server's settings: those in changes, by name. An open
-        stream of the server starts again with them. Raises NotFound, and
-        what add does for a bad value."""
+    def add_unnamed(
+        self, server_id: str, server_url: str, client_name: str = DEFAULT_CLIENT_NAME
+    ) -> None:
+        """Add a server as v1 does, by an id. Raises Conflict when a server has the
+        id, and what add does for a bad value."""
+        assert_loop_thread(self._ledfx.loop)
+        settings = {"server_url": _checked_url(server_url), "client_name": client_name}
+        self._ensure_free_id(server_id)
+        self._store_new(server_id, SendspinServerConfig.model_validate(settings))
+
+    def update(
+        self, server_id: str, changes: Mapping[str, object], *, name: str | None = None
+    ) -> None:
+        """Change a server's settings, those in changes, and its name: all of it or
+        nothing. An open stream of the server starts again with new settings. Raises
+        NotFound, and what add does for a bad value."""
         assert_loop_thread(self._ledfx.loop)
         old = self.get_or_raise(server_id)
         settings = {**old.model_dump(), **changes}
@@ -68,7 +82,7 @@ class SendspinServers(NetworkAudioServers[SendspinServerConfig]):
             settings["server_url"] = _checked_url(
                 changes["server_url"], stored=old.server_url
             )
-        self._replace(server_id, SendspinServerConfig.model_validate(settings))
+        self._replace(server_id, SendspinServerConfig.model_validate(settings), name)
 
 
 def _checked_url(server_url: object, *, stored: str | None = None) -> str:

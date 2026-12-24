@@ -44,6 +44,7 @@ from ledfx.effects.audio import (
     OnDone,
     SilenceObserver,
     is_snapcast_device,
+    name_for_people,
     network_device_name,
 )
 from ledfx.errors import Invalid, Unavailable, UnknownId, ensure_writable
@@ -604,26 +605,28 @@ class AudioService:
         if is_missing:
             if active is None:
                 return Message(
-                    "audio_input_missing", "{name} isn't available.", name=chosen.name
+                    "audio_input_missing",
+                    "{name} isn't available.",
+                    name=name_for_people(chosen.full_name),
                 )
             return Message(
                 "audio_input_missing_uses_another",
                 "{name} isn't available, so LedFx listens to {other}.",
-                name=chosen.name,
-                other=active.name,
+                name=name_for_people(chosen.full_name),
+                other=name_for_people(active.full_name),
             )
         # It didn't open, or it came back and LedFx hasn't tried it yet.
         if active is None:
             return Message(
                 "audio_input_not_used",
                 "{name} is available, but LedFx doesn't listen to it.",
-                name=chosen.name,
+                name=name_for_people(chosen.full_name),
             )
         return Message(
             "audio_input_not_used_uses_another",
             "{name} is available, but LedFx listens to {other}.",
-            name=chosen.name,
-            other=active.name,
+            name=name_for_people(chosen.full_name),
+            other=name_for_people(active.full_name),
         )
 
     async def close(self) -> None:

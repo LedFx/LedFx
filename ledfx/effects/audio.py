@@ -179,6 +179,18 @@ def network_device_name(kind: NetworkSourceKind, server_id: str) -> str:
     return f"{NETWORK_AUDIO_SOURCES[kind]}: {server_id}"
 
 
+def name_for_people(full_name: str) -> str:
+    """An input's name without its host API. A network audio server is listed by its
+    id, so for that one it is the name that somebody gave it."""
+    source = network_audio_source(full_name)
+    if source is None:
+        _host_api, name = split_name(full_name)
+        return name
+    kind, server_id = source
+    servers = SENDSPIN_SERVERS if kind == "Sendspin" else SNAPCAST_SERVERS
+    return servers.get(server_id, {}).get("server_name") or server_id
+
+
 def is_snapcast_device(device_name: str) -> bool:
     source = network_audio_source(device_name)
     return source is not None and source[0] == "Snapcast"
@@ -330,7 +342,7 @@ class SilenceObserver(Protocol):
 
 def _cannot_open(full_name: str) -> str:
     """The problem of an input that is listed but does not open."""
-    _host_api, name = split_name(full_name)
+    name = name_for_people(full_name)
     return (
         f"LedFx could not open {name or 'any audio input'}. "
         "Another program may be using it, or it is unplugged."
@@ -890,10 +902,10 @@ class AudioInputSource:
             "is not available",
             Message(
                 "audio_server_not_available",
-                "{kind} audio source '{id}' is not available. Check your {kind} server "
+                "{kind} audio source '{name}' is not available. Check your {kind} server "
                 "configuration or select a different audio source.",
                 kind=kind,
-                id=server_id,
+                name=name_for_people(network_device_name(kind, server_id)),
             ),
         )
 

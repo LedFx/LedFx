@@ -32,7 +32,10 @@ class SendspinServersEndpoint(RestEndpoint):
                 "Sendspin is not available. Requires Python 3.12+ and aiosendspin package."
             )
 
-        servers = self._ledfx.sendspin_servers.all()
+        servers = {
+            server_id: server.model_dump(exclude={"server_name"})
+            for server_id, server in self._ledfx.sendspin_servers.all().items()
+        }
         return await self.bare_request_success({"servers": servers})
 
     async def post(self, request: web.Request) -> web.Response:
@@ -58,11 +61,11 @@ class SendspinServersEndpoint(RestEndpoint):
             )
             return await self.invalid_request("Required key not provided: 'server_url'")
 
+        # v1-compat: a blank id is "default".
+        server_id = server_id_of(data["id"])
         try:
-            server_id = self._ledfx.sendspin_servers.add(
-                # v1-compat: a blank id is "default". The manager refuses a blank
-                # name.
-                server_id_of(data["id"]),
+            self._ledfx.sendspin_servers.add_unnamed(
+                server_id,
                 data["server_url"],
                 data.get("client_name", DEFAULT_CLIENT_NAME),
             )
@@ -72,7 +75,6 @@ class SendspinServersEndpoint(RestEndpoint):
             )
             return await self.invalid_request(err.detail)
         except Conflict:
-            server_id = server_id_of(data["id"])
             _LOGGER.warning(
                 "POST /api/sendspin/servers: server '%s' already exists",
                 server_id,

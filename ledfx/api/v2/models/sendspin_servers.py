@@ -12,6 +12,7 @@ from ledfx.api.v2.models.network_audio_servers import (
     input_id_of,
 )
 from ledfx.configuration.models import SendspinServerConfig
+from ledfx.network_audio_servers import name_of
 from ledfx.sendspin.config import DEFAULT_CLIENT_NAME
 from ledfx.utilities.security_utils import (
     ws_url_has_login_or_token,
@@ -56,6 +57,7 @@ class SendspinServer(BaseModel):
 
     id: str
     input_id: InputId
+    name: str
     server_url: str = Field(
         description="Without a login, a query or a fragment, which can hold a "
         "token: secrets_set says whether the stored one has one. Sent back as it "
@@ -72,6 +74,7 @@ class SendspinServer(BaseModel):
         return cls(
             id=server_id,
             input_id=input_id_of("Sendspin", server_id),
+            name=name_of(server_id, server),
             server_url=shown_url(server.server_url),
             client_name=server.client_name,
             secrets_set=["server_url"] if has_secret else [],
@@ -102,7 +105,7 @@ def _with_root(url: str) -> str:
 
 
 class SendspinServerCreate(BaseModel):
-    """A Sendspin server to add. Its id comes from its name."""
+    """A Sendspin server to add. Its id is made from its name."""
 
     model_config = _CLOSED
 
@@ -116,6 +119,7 @@ class SendspinServerUpdate(BaseModel):
 
     model_config = _CLOSED
 
+    name: ServerName
     # A client that sends back what GET showed may send "".
     server_url: ShownServerUrl
     client_name: ClientName
@@ -125,5 +129,14 @@ class SendspinServerUpdateView(SendspinServerUpdate):
     """SendspinServerUpdate without the request bounds: what a PATCH is
     checked against for the settings it does not change."""
 
+    name: str
     server_url: str
     client_name: str
+
+    @classmethod
+    def of(cls, server_id: str, server: SendspinServerConfig) -> Self:
+        return cls(
+            name=name_of(server_id, server),
+            server_url=server.server_url,
+            client_name=server.client_name,
+        )

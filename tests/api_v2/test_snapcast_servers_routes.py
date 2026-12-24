@@ -16,6 +16,7 @@ GHOST = f"{SERVERS}/ghost"
 STORED = {
     "id": "kitchen",
     "input_id": input_id("SNAPCAST: kitchen"),
+    "name": "kitchen",
     "host": "192.0.2.1",
     "port": 1704,
     "client_name": "LedFx",
@@ -43,6 +44,7 @@ async def test_add(v2_client: Client) -> None:
     added = {
         "id": "bath-room",
         "input_id": input_id("SNAPCAST: bath-room"),
+        "name": "Bath Room",
         "host": "2001:db8::7",
         "port": 1800,
         "client_name": "LedFx",
@@ -54,13 +56,6 @@ async def test_add(v2_client: Client) -> None:
     core.config_store.request_save.assert_called_once()
     core.snapcast_servers.load.assert_called_once()
     assert told(v2_client) == [(Resource.SNAPCAST_SERVER, "bath-room", "changed")]
-
-
-async def test_a_name_that_gives_a_used_id_is_a_409(v2_client: Client) -> None:
-    resp = await v2_client.post(SERVERS, json={"name": "Kitchen!", "host": "x"})
-    problem = await expect_problem(resp, 409, "conflict")
-    assert problem["in_use_by"] == {"kind": "snapcast_server", "id": "kitchen"}
-    assert await (await v2_client.get(KITCHEN)).json() == STORED
 
 
 @pytest.mark.parametrize(

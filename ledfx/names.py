@@ -1,5 +1,5 @@
 """Names: the labels users give their devices, virtuals, scenes, presets,
-playlists, integrations, venues, colours, gradients and saved effects.
+playlists, integrations, sound servers, venues, colours, gradients and saved effects.
 
 A name is unique within its kind, compared ignoring case and surrounding
 spaces: "Kitchen" and " kitchen " are the same name. A device and a
@@ -104,10 +104,10 @@ _NAME_MISSING = {
     "playlist": Sentence("playlist_name_missing", "A playlist needs a name"),
     "preset": Sentence("preset_name_missing", "A preset needs a name"),
     "scene": Sentence("scene_name_missing", "A scene needs a name"),
-    "Sendspin server": Sentence(
+    "sendspin_server": Sentence(
         "sendspin_server_name_missing", "A Sendspin server needs a name"
     ),
-    "Snapcast server": Sentence(
+    "snapcast_server": Sentence(
         "snapcast_server_name_missing", "A Snapcast server needs a name"
     ),
     "pad_set": Sentence("pad_set_name_missing", "A set of pads needs a name"),
@@ -131,6 +131,14 @@ _NAME_TAKEN = {
     ),
     "preset": Sentence("preset_name_taken", 'A preset called "{name}" already exists'),
     "scene": Sentence("scene_name_taken", 'A scene called "{name}" already exists'),
+    "sendspin_server": Sentence(
+        "sendspin_server_name_taken",
+        'A Sendspin server called "{name}" already exists',
+    ),
+    "snapcast_server": Sentence(
+        "snapcast_server_name_taken",
+        'A Snapcast server called "{name}" already exists',
+    ),
     "pad_set": Sentence(
         "pad_set_name_taken", 'A set of pads called "{name}" already exists'
     ),

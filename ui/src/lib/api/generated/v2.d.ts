@@ -2465,8 +2465,8 @@ export interface paths {
         put?: never;
         /**
          * Add a Sendspin server. It then is one of the audio devices.
-         * @description Its id is made from the name (lowercase, other characters as "-") and
-         *     stays the same. A name that gives the id of another server is a 409.
+         * @description Its id is made from the name (lowercase, other characters as "-") and stays the
+         *     same when the name changes. A name that another Sendspin server has is a 409.
          */
         post: operations["create_sendspin_server"];
         delete?: never;
@@ -2491,10 +2491,11 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * Change a Sendspin server's url, or the name it knows this LedFx by.
-         * @description Only the fields sent change. A server_url as GET shows it keeps the stored
-         *     one, with its login or token. If LedFx is taking its audio from the
-         *     server, it connects again with the new settings.
+         * Change a Sendspin server's name, its url, or the name it knows this LedFx by.
+         * @description Only the fields sent change. A name that another Sendspin server has is a 409.
+         *     A server_url as GET shows it keeps the stored one, with its login or token. If
+         *     LedFx is taking its audio from the server, it connects again with a new url or
+         *     client_name.
          */
         patch: operations["update_sendspin_server"];
         trace?: never;
@@ -2528,8 +2529,8 @@ export interface paths {
         put?: never;
         /**
          * Add a Snapcast server. It then is one of the audio devices.
-         * @description Its id is made from the name (lowercase, other characters as "-") and
-         *     stays the same. A name that gives the id of another server is a 409.
+         * @description Its id is made from the name (lowercase, other characters as "-") and stays the
+         *     same when the name changes. A name that another Snapcast server has is a 409.
          *
          *     When `features.snapcast_flac` in GET /system is false, the server's stream
          *     must use the pcm codec: this LedFx can't decode flac, which is what
@@ -2558,9 +2559,10 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * Change a Snapcast server's address, or the name it knows this LedFx by.
-         * @description Only the fields sent change. If LedFx is taking its audio from the
-         *     server, it connects again with the new settings.
+         * Change a Snapcast server's name, its address, or the name it knows this LedFx by.
+         * @description Only the fields sent change. A name that another Snapcast server has is a 409.
+         *     If LedFx is taking its audio from the server, it connects again with a new host,
+         *     port or client_name.
          */
         patch: operations["update_snapcast_server"];
         trace?: never;
@@ -21733,6 +21735,8 @@ export interface components {
              * @description The audio input that the server is, as GET /audio/devices has it and audio_device_id in PATCH /config takes it
              */
             input_id: string;
+            /** Name */
+            name: string;
             /**
              * Secrets set
              * @description server_url when the stored one has a login, a query or a fragment
@@ -21746,7 +21750,7 @@ export interface components {
         };
         /**
          * SendspinServerCreate
-         * @description A Sendspin server to add. Its id comes from its name.
+         * @description A Sendspin server to add. Its id is made from its name.
          */
         SendspinServerCreate: {
             /**
@@ -21756,7 +21760,7 @@ export interface components {
             client_name?: string;
             /**
              * Name
-             * @description What you call the server. It can't be changed later.
+             * @description What you call the server
              */
             name: string;
             /**
@@ -21777,6 +21781,11 @@ export interface components {
              */
             client_name: string;
             /**
+             * Name
+             * @description What you call the server
+             */
+            name: string;
+            /**
              * Address
              * @description Where the server listens, as ws:// or wss://
              * @example ws://music.local:8927/sendspin
@@ -21793,6 +21802,11 @@ export interface components {
              * @description What the server calls this LedFx
              */
             client_name?: string;
+            /**
+             * Name
+             * @description What you call the server
+             */
+            name?: string;
             /**
              * Address
              * @description Where the server listens, as ws:// or wss://
@@ -22004,12 +22018,14 @@ export interface components {
              * @description The audio input that the server is, as GET /audio/devices has it and audio_device_id in PATCH /config takes it
              */
             input_id: string;
+            /** Name */
+            name: string;
             /** Port */
             port: number;
         };
         /**
          * SnapcastServerCreate
-         * @description A Snapcast server to add. Its id comes from its name.
+         * @description A Snapcast server to add. Its id is made from its name.
          */
         SnapcastServerCreate: {
             /**
@@ -22025,7 +22041,7 @@ export interface components {
             host: string;
             /**
              * Name
-             * @description What you call the server. It can't be changed later.
+             * @description What you call the server
              */
             name: string;
             /**
@@ -22051,6 +22067,11 @@ export interface components {
              */
             host: string;
             /**
+             * Name
+             * @description What you call the server
+             */
+            name: string;
+            /**
              * Port
              * @description Where the snapserver listens for its clients
              */
@@ -22072,6 +22093,11 @@ export interface components {
              * @example music.local
              */
             host?: string;
+            /**
+             * Name
+             * @description What you call the server
+             */
+            name?: string;
             /**
              * Port
              * @description Where the snapserver listens for its clients

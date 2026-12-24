@@ -1145,7 +1145,7 @@ async def test_an_audio_server_has_the_form_that_adds_it(
             "name": "Sendspin",
             "summary": "Plays what Music Assistant or another Sendspin server plays.",
             "advanced": ["client_name"],
-            "changeable": ["server_url", "client_name"],
+            "changeable": ["name", "server_url", "client_name"],
             "secret_parts": ["server_url"],
         },
         {
@@ -1154,7 +1154,7 @@ async def test_an_audio_server_has_the_form_that_adds_it(
             "name": "Snapcast",
             "summary": "Plays what a Snapserver plays in several rooms at once.",
             "advanced": ["port", "client_name"],
-            "changeable": ["host", "port", "client_name"],
+            "changeable": ["name", "host", "port", "client_name"],
             "secret_parts": [],
         },
     ]

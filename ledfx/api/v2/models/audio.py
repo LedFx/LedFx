@@ -11,6 +11,7 @@ from ledfx.api.v2.core.message import (
     without_half_characters,
 )
 from ledfx.audio_inputs import InputKind, InputState, InputStatus, KnownInput
+from ledfx.effects.audio import name_for_people
 
 _CLOSED = ConfigDict(extra="forbid", frozen=True)
 
@@ -33,7 +34,7 @@ class AudioDevice(BaseModel):
         kind = audio_input.kind
         return cls(
             id=audio_input.id,
-            name=without_half_characters(audio_input.name),
+            name=without_half_characters(name_for_people(audio_input.full_name)),
             kind=kind,
             host_api=audio_input.host_api if kind == "system" else None,
             available=available,

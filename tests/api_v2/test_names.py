@@ -42,15 +42,6 @@ class Named:
         return resp.status, await resp.json()
 
 
-SERVERS = [
-    Named(
-        "sendspin_server",
-        "POST",
-        "/sendspin-servers",
-        {"server_url": "ws://bath.test:8927/"},
-    ),
-    Named("snapcast_server", "POST", "/snapcast-servers", {"host": "192.0.2.9"}),
-]
 NAMED = [
     Named("color", "POST", "/colors", {"value": "#010203"}),
     Named("color", "PATCH", f"/colors/{CORAL}"),
@@ -76,6 +67,15 @@ NAMED = [
     Named("device", "PATCH", f"/devices/{IDS.strip}", in_config=True),
     Named("integration", "POST", "/integrations", {"type": "spotify"}, in_config=True),
     Named("integration", "PATCH", DESK, in_config=True),
+    Named(
+        "sendspin_server",
+        "POST",
+        "/sendspin-servers",
+        {"server_url": "ws://bath.test:8927/"},
+    ),
+    Named("sendspin_server", "PATCH", "/sendspin-servers/kitchen"),
+    Named("snapcast_server", "POST", "/snapcast-servers", {"host": "192.0.2.9"}),
+    Named("snapcast_server", "PATCH", "/snapcast-servers/kitchen"),
 ]
 
 
@@ -98,7 +98,7 @@ async def test_the_spaces_around_a_name_go(
 @pytest.mark.parametrize(
     "name", ["", "  ", " " * 129, "\u200b", "\u3164 \ufeff", "\x00\ufe0f"]
 )
-@pytest.mark.parametrize("named", [*NAMED, *SERVERS], ids=_id)
+@pytest.mark.parametrize("named", NAMED, ids=_id)
 async def test_a_blank_name_is_refused_in_a_sentence(
     v2_client: Client, named: Named, name: str
 ) -> None:
@@ -117,7 +117,7 @@ async def test_a_blank_name_is_refused_in_a_sentence(
     assert core_of(v2_client).config.model_dump() == before
 
 
-@pytest.mark.parametrize("named", [*NAMED, *SERVERS], ids=_id)
+@pytest.mark.parametrize("named", NAMED, ids=_id)
 async def test_a_name_has_128_characters_at_most(
     v2_client: Client, named: Named
 ) -> None:
@@ -134,7 +134,7 @@ async def test_a_name_has_128_characters_at_most(
     "name",
     ["two\nlines", "a\tb", "nul\x00", "\x7fdel", "c1\x85x", "a\u2028b", "a\u2029b"],
 )
-@pytest.mark.parametrize("named", [*NAMED, *SERVERS], ids=_id)
+@pytest.mark.parametrize("named", NAMED, ids=_id)
 async def test_a_control_character_is_refused(
     v2_client: Client, named: Named, name: str
 ) -> None:
@@ -167,6 +167,8 @@ async def test_an_invisible_character_inside_a_name_stays(
         ("/effects/rainbow/presets/slow", {"config": {"speed": 1.0}}),
         (f"/colors/{CORAL}", {"value": "#010203"}),
         (BIRD, {"config": {"max_brightness": 0.5}}),
+        ("/sendspin-servers/kitchen", {"client_name": "Lights"}),
+        ("/snapcast-servers/kitchen", {"client_name": "Lights"}),
     ],
 )
 @pytest.mark.parametrize("stored", [" Old ", "  ", "a\nb", "\u200b", "x" * 200])
@@ -182,6 +184,8 @@ async def test_a_stored_name_stays_when_something_else_changes(
     config.venues["ven_stage00000"].name = stored
     config.user_presets["rainbow"]["slow"].name = stored
     config.user_colors[CORAL].name = stored
+    config.sendspin_servers["kitchen"].server_name = stored
+    config.snapcast_servers["kitchen"].server_name = stored
     bird = core.virtuals.get_or_raise(IDS.bird)
     bird._config = bird.config.model_copy(update={"name": stored})
 
@@ -225,20 +229,6 @@ async def test_a_saved_effect_without_a_name_can_be_changed(v2_client: Client) -
     assert resp.status == 200, await resp.text()
 
 
-@pytest.mark.parametrize("server", SERVERS, ids=_id)
-async def test_a_refused_server_name_is_the_one_that_was_typed(
-    v2_client: Client, server: Named
-) -> None:
-    kind = "Sendspin" if "sendspin" in server.path else "Snapcast"
-    status, answer = await server.send(v2_client, "寝室")
-    assert (status, answer["id"]) == (201, "default")
-    status, problem = await server.send(v2_client, "台所")
-    assert status == 409
-    assert problem["detail"] == (
-        f'"台所" gives the id "default", which another {kind} server has'
-    )
-
-
 async def test_both_kinds_of_servers_know_ledfx_by_a_name(v2_client: Client) -> None:
     for kind in ("sendspin", "snapcast"):
         url = f"/api/v2/{kind}-servers/kitchen"
@@ -257,14 +247,6 @@ async def test_a_mapping_needs_no_name(v2_client: Client) -> None:
     resp = await v2_client.patch(url, json={"name": "a\nb"})
     problem = await expect_problem(resp, 422, "validation")
     assert problem["errors"][0]["loc"] == ["body", "name"]
-
-
-async def test_a_server_gets_its_id_from_its_name(v2_client: Client) -> None:
-    for server in SERVERS:
-        status, answer = await server.send(v2_client, " Bath Room ")
-        assert (status, answer["id"]) == (201, "bath-room")
-        status, _ = await server.send(v2_client, "bath room")
-        assert status == 409
 
 
 async def test_pads_without_a_name_are_told_so(v2_client: Client) -> None:

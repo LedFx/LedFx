@@ -30,8 +30,8 @@ async def create_snapcast_server(
 ) -> SnapcastServer:
     """Add a Snapcast server. It then is one of the audio devices.
 
-    Its id is made from the name (lowercase, other characters as "-") and
-    stays the same. A name that gives the id of another server is a 409.
+    Its id is made from the name (lowercase, other characters as "-") and stays the
+    same when the name changes. A name that another Snapcast server has is a 409.
 
     When `features.snapcast_flac` in GET /system is false, the server's stream
     must use the pcm codec: this LedFx can't decode flac, which is what
@@ -55,17 +55,21 @@ async def get_snapcast_server(
 async def update_snapcast_server(
     server_id: ServerIdParam, body: Partial[SnapcastServerUpdate], ledfx: LedFxDep
 ) -> SnapcastServer:
-    """Change a Snapcast server's address, or the name it knows this LedFx by.
+    """Change a Snapcast server's name, its address, or the name it knows this LedFx by.
 
-    Only the fields sent change. If LedFx is taking its audio from the
-    server, it connects again with the new settings.
+    Only the fields sent change. A name that another Snapcast server has is a 409.
+    If LedFx is taking its audio from the server, it connects again with a new host,
+    port or client_name.
     """
     ensure_writable(ledfx)  # safe mode answers before a 404 or a 422
     servers = ledfx.snapcast_servers
+    stored = servers.get_or_raise(server_id)
     update = body.apply(
-        servers.get_or_raise(server_id), view=SnapcastServerUpdateView
+        SnapcastServerUpdateView.of(server_id, stored), view=SnapcastServerUpdateView
     ).model_dump()
-    servers.update(server_id, {path[0]: update[path[0]] for path in body.changed})
+    changes = {path[0]: update[path[0]] for path in body.changed}
+    new_name = changes.pop("name", None)
+    servers.update(server_id, changes, name=new_name)
     return SnapcastServer.of(server_id, servers.get_or_raise(server_id))
 
 

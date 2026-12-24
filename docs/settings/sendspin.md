@@ -76,7 +76,7 @@ on the Docker bridge, add the server manually using its LAN address.
 
 If it isn't found, choose **Sendspin** below that, and type:
 
-- **Name**: what you call the server. It can't be changed later.
+- **Name**: what you call the server.
 - **Address**: where it listens, such as `ws://music.local:8927/sendspin`. It begins with
   `ws://` or `wss://`. With `wss://`, LedFx's computer has to trust the server's
   certificate. If it doesn't, the Audio page says why.
