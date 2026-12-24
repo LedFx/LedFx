@@ -7,7 +7,6 @@ import uuid
 from collections.abc import Callable, Mapping
 from concurrent import futures
 from typing import (
-    TYPE_CHECKING,
     Annotated,
     ClassVar,
     SupportsInt,
@@ -35,24 +34,28 @@ from ledfx.api.client_messages import (
     payload_size,
 )
 from ledfx.api.jsonutil import dumps
+from ledfx.api.web_audio import (
+    WEB_AUDIO_CLIENTS,
+    WEB_AUDIO_SAMPLE_RATES,
+    WebAudioStream,
+    forget_source,
+    list_web_audio,
+    pcm16_to_float32,
+    unlist_web_audio,
+)
 from ledfx.api.websocket_stop import call_on_stop, close_socket
 from ledfx.configuration.fields import coerce
 from ledfx.events import (
-    AudioDeviceListChangedEvent,
     ClientBroadcastEvent,
     ClientConnectedEvent,
     ClientDisconnectedEvent,
     ClientsUpdatedEvent,
     Event,
-    Events,
     FrontendVisualiserDataEvent,
     SongDetectedEvent,
     VisualisationUpdateEvent,
 )
 from ledfx.old_effect_types import filter_with_current_type
-
-if TYPE_CHECKING:
-    from ledfx.core import LedFxCore
 
 _LOGGER = logging.getLogger(__name__)
 MAX_PENDING_MESSAGES = 256
@@ -121,21 +124,6 @@ def why_not_binary(
 
 
 FINAL_ERROR_REPLY_TIMEOUT = 1.0
-MAX_VAL = 32767
-
-
-def pcm16_to_float32(pcm: bytes) -> np.ndarray:
-    """Little-endian signed 16-bit PCM as float32 samples in [-1, 1].
-
-    A sample of 0 or more is divided by 32767 and a negative one by 32768,
-    so both ends of the range map to exactly 1 and -1. The division is done
-    in float64 and rounded once to float32, as dividing each sample as a
-    Python float did: the samples are the same, made in numpy rather than
-    one by one (about 7 times faster for a frame of 500 samples).
-    """
-    samples = np.frombuffer(pcm, dtype="<i2").astype(np.float64)
-    np.divide(samples, np.where(samples >= 0, MAX_VAL, MAX_VAL + 1), out=samples)
-    return samples.astype(np.float32)
 
 
 VALID_CLIENT_TYPES: tuple[ClientType, ...] = get_args(ClientType)
@@ -194,53 +182,12 @@ def websocket_handler(type):
     return function
 
 
-# Each web audio client, with the sample rate of its audio if it sent one.
-WEB_AUDIO_CLIENTS: dict[str, int | None] = {}
-WEB_AUDIO_SAMPLE_RATES = range(8000, 384001)
-# In one message of a client that didn't say its sample rate. LedFx takes them as
-# one block, and the resampler refuses one of more than 256 times its own 500, or
-# of less than a 256th.
-LEAST_SAMPLES_WITHOUT_RATE = 2
-MOST_SAMPLES_WITHOUT_RATE = 96000
-
-ACTIVE_AUDIO_STREAM: "WebAudioStream | None" = None
+ACTIVE_AUDIO_STREAM: WebAudioStream | None = None
 
 # The web UIs from 2.0.110 to 2.2.0-b16 send their "WebSocket v2" audio in
 # binary frames of 1024 16-bit samples, with nothing to mark them as audio.
 UNMARKED_AUDIO_SAMPLES = 1024
 UNMARKED_AUDIO_BYTES = 2 * UNMARKED_AUDIO_SAMPLES
-
-
-# The connections that each of them comes with, the latest last, with the sample rate
-# that each gave. A browser can be back before its old connection ends, and two
-# browsers can have the same name.
-_WEB_AUDIO_CONNECTIONS: "dict[str, dict[WebsocketConnection, int | None]]" = {}
-
-
-def _list_web_audio(
-    connection: "WebsocketConnection",
-    ledfx: "LedFxCore",
-    client: str,
-    sample_rate: int | None,
-) -> None:
-    """Make a browser one of the sound inputs. If it is a new one, say so, and
-    listen to it if it is the chosen one."""
-    is_new = client not in WEB_AUDIO_CLIENTS
-    WEB_AUDIO_CLIENTS[client] = sample_rate
-    rates = _WEB_AUDIO_CONNECTIONS.setdefault(client, {})
-    rates.pop(connection, None)  # it is the latest now
-    rates[connection] = sample_rate
-    if is_new:
-        ledfx.events.fire_event(AudioDeviceListChangedEvent())
-        ledfx.audio_service.take_up_web_audio(client)
-
-
-def _unlist_web_audio(events: Events, client: str) -> None:
-    """The browser sends no more sound: it is no input, and clients hear of it."""
-    _WEB_AUDIO_CONNECTIONS.pop(client, None)
-    if client in WEB_AUDIO_CLIENTS:
-        del WEB_AUDIO_CLIENTS[client]
-        events.fire_event(AudioDeviceListChangedEvent())
 
 
 class WebsocketEndpoint(RestEndpoint):
@@ -320,17 +267,8 @@ class WebsocketConnection:
             self._remove_subscription(subscription_id)
 
     def _stop_web_audio(self) -> None:
-        """The connection has ended, and the sound that came with it. While LedFx
-        stops, the input stays in the list: a restart in this process opens the
-        chosen one before its browser is back."""
-        for client, rates in tuple(_WEB_AUDIO_CONNECTIONS.items()):
-            if self not in rates:
-                continue
-            del rates[self]
-            if rates:
-                WEB_AUDIO_CLIENTS[client] = next(reversed(rates.values()))
-            elif not self._ledfx.stopping:
-                _unlist_web_audio(self._ledfx.events, client)
+        """The connection has ended, and the sound that came with it."""
+        forget_source(self, self._ledfx)
 
     def _remove_subscription(self, subscription_id: object) -> None:
         previous = self._listeners.pop(subscription_id, None)
@@ -1087,13 +1025,13 @@ class WebsocketConnection:
         else:
             _LOGGER.info("Web audio stream opened by client %s", client)
         # Not the rate of an earlier client of that name that sent no stop.
-        _list_web_audio(self, self._ledfx, client, None)
+        list_web_audio(self, self._ledfx, client, None)
 
     @websocket_handler("audio_stream_stop")
     def audio_stream_stop_handler(self, message):
         client = message.get("client")
         _LOGGER.info("Web audio stream closed by client %s", client)
-        _unlist_web_audio(self._ledfx.events, client)
+        unlist_web_audio(self._ledfx.events, client)
 
     @websocket_handler("audio_stream_config")
     def audio_stream_config_handler(self, message):
@@ -1111,7 +1049,7 @@ class WebsocketConnection:
             or sample_rate not in WEB_AUDIO_SAMPLE_RATES
         ):
             sample_rate = None
-        _list_web_audio(self, self._ledfx, client, sample_rate)
+        list_web_audio(self, self._ledfx, client, sample_rate)
         buffer_size = data.get("bufferSize") if isinstance(data, dict) else None
         self._unmarked_audio_client = (
             client if buffer_size == UNMARKED_AUDIO_SAMPLES else None
@@ -1333,73 +1271,3 @@ class WebsocketConnection:
                 client_id=self.uid,
             )
         )
-
-
-class WebAudioStream:
-    def __init__(self, client: str, callback: callable, blocks_per_second: int = 60):
-        self.client = client
-        self.callback = callback
-        self._blocks_per_second = blocks_per_second
-        self._data = None
-        self._active = False
-        # Samples received that do not fill a block yet.
-        self._leftover = np.empty(0, np.float32)
-        # The log has a bad message, and no good one came after it.
-        self._told_of_bad_message = False
-
-    def start(self):
-        self._leftover = np.empty(0, np.float32)
-        self._active = True
-
-    def stop(self):
-        self._active = False
-
-    def close(self):
-        self._active = False
-
-    @property
-    def data(self):
-        return self._data
-
-    @data.setter
-    def data(self, x):
-        self._data = x
-        if self._active:
-            for block in self._blocks(x):
-                try:
-                    self.callback(block, None, None, None)
-                except Exception as e:  # noqa: BLE001
-                    _LOGGER.error("%s", e)
-
-    def drop(self, reason: str) -> None:
-        """A message can't be used. Logged once, until a good one comes: a client
-        can send them without end."""
-        if not self._told_of_bad_message:
-            self._told_of_bad_message = True
-            _LOGGER.warning("Dropped web audio from %s: %s", self.client, reason)
-
-    def _blocks(self, samples: np.ndarray) -> list[np.ndarray]:
-        """The blocks these samples complete.
-
-        LedFx takes each block as 1/blocks_per_second of audio, but a browser
-        sends blocks of its own size (1024 samples). A client that gave no
-        sample rate is trusted to send them at LedFx's rate.
-        """
-        sample_rate = WEB_AUDIO_CLIENTS.get(self.client)
-        if sample_rate is None:
-            least, most = LEAST_SAMPLES_WITHOUT_RATE, MOST_SAMPLES_WITHOUT_RATE
-        else:
-            # A browser sends a fraction of a second at a time. The loop would
-            # stand still while LedFx analyses more than a second at once.
-            least, most = 1, sample_rate
-        if not least <= len(samples) <= most:
-            self.drop(f"{len(samples)} samples at once, not {least} to {most}")
-            return []
-        self._told_of_bad_message = False
-        if sample_rate is None:
-            return [samples]
-        size = sample_rate // self._blocks_per_second
-        waiting = np.concatenate((self._leftover, samples))
-        filled = len(waiting) // size * size
-        self._leftover = waiting[filled:]
-        return [waiting[start : start + size] for start in range(0, filled, size)]

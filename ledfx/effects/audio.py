@@ -49,7 +49,7 @@ except Exception as err:  # noqa: BLE001
     _sounddevice_error = err
 
 import ledfx.api.websocket
-from ledfx.api.websocket import WEB_AUDIO_CLIENTS, WebAudioStream
+from ledfx.api.web_audio import WEB_AUDIO_CLIENTS, WebAudioStream
 from ledfx.audio_inputs import (
     SENDSPIN,
     WEB_AUDIO,

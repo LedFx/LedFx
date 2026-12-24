@@ -447,18 +447,8 @@
     },
     {
       "path": "ledfx/api/websocket.py",
-      "name": "not-a-type",
-      "concise_description": "Expected a type form, got instance of `(obj: object, /) -> TypeIs[(...) -> object]`"
-    },
-    {
-      "path": "ledfx/api/websocket.py",
       "name": "implicit-any-attribute",
       "concise_description": "This expression is implicitly inferred to be `Any | None`. Please provide an explicit type annotation."
-    },
-    {
-      "path": "ledfx/api/websocket.py",
-      "name": "implicit-any-parameter",
-      "concise_description": "`data` is missing an annotation for parameter `x`"
     },
     {
       "path": "ledfx/assets.py",
