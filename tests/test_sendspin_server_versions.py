@@ -388,6 +388,40 @@ async def test_the_servers_volume_and_mute_reach_the_stream(
     await happens(lambda: "sendspin_muted" in listener.silent_as)
 
 
+async def test_the_server_sees_the_volume_and_mute_that_it_set(
+    listener: Listener, host: Host
+) -> None:
+    """It counts what LedFx reports, not what it asked for (#3248)."""
+    await host.start()
+    listener.listen_to(host)
+    player = await host.accept_the_player()
+    assert (player.volume, player.muted) == (100, False)
+
+    player.set_volume(30)
+    await happens(lambda: (player.volume, player.muted) == (30, False))
+    player.set_mute(True)
+    await happens(lambda: (player.volume, player.muted) == (30, True))
+    player.set_mute(False)
+    await happens(lambda: (player.volume, player.muted) == (30, False))
+
+
+async def test_the_volume_and_mute_are_the_same_after_a_reconnect(
+    listener: Listener, host: Host
+) -> None:
+    """Also for a server that has forgotten them."""
+    await host.start()
+    listener.listen_to(host)
+    player = await host.accept_the_player()
+    player.set_volume(30)
+    player.set_mute(True)
+    await happens(lambda: "sendspin_muted" in listener.silent_as)
+
+    await host.restart()
+    player = await host.accept_the_player()
+
+    assert (player.volume, player.muted) == (30, True)
+
+
 async def test_the_server_sends_plain_sound(
     listener: Listener,
     host: Host,

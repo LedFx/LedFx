@@ -96,8 +96,10 @@ def new_client(
     sample_rate: int,
     identity: Identity,
     pairing_store: ClientPairingStore,
+    volume: int,
+    is_muted: bool,
 ) -> SendspinClient:
-    """A client that tells the server what LedFx can play."""
+    """A client that tells the server what LedFx can play, and its volume."""
     # The server takes the first it can send. Plain sound comes first: LedFx has
     # nothing to decode, and one channel, all that LedFx uses, is only 0.8 Mbit/s.
     codecs = [AudioCodec.PCM]
@@ -137,4 +139,6 @@ def new_client(
         ),
         player_support=player_support,
         state_supported_commands=[PlayerCommand.VOLUME, PlayerCommand.MUTE],
+        initial_volume=volume,
+        initial_muted=is_muted,
     )
