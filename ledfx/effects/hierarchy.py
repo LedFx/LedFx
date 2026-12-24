@@ -8,6 +8,7 @@ from pydantic import Field
 from ledfx.color import parse_color
 from ledfx.configuration.fields import CoercedFloat, Color, InForms
 from ledfx.configuration.plugin import TypedConfig
+from ledfx.effects import FLASHING_NOTE
 from ledfx.effects.audio import AudioReactiveEffect
 from ledfx.utils import aggressive_top_end_bias
 
@@ -19,7 +20,8 @@ class Hierarchy(AudioReactiveEffect):
     CATEGORY = "Simple"
     SUMMARY = (
         "The whole light pulses with the bass, and in other colors with the "
-        "mids or highs when there is none."
+        "mids or highs when there is none. "
+        f"{FLASHING_NOTE}"
     )
     SEARCH_WORDS = ("flash", "throb", "vocals", "solid")
     HIDDEN_KEYS: ClassVar[list[str]] = [

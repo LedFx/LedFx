@@ -4,6 +4,7 @@ from pydantic import Field
 
 from ledfx.configuration.fields import CoercedFloat, InForms, OneOf
 from ledfx.configuration.plugin import TypedConfig
+from ledfx.effects import FLASHING_NOTE
 from ledfx.effects.audio import AudioReactiveEffect
 from ledfx.effects.gradient import GradientEffect
 
@@ -22,7 +23,7 @@ class Strobe(AudioReactiveEffect, GradientEffect):
 
     NAME = "BPM Strobe"
     CATEGORY = "BPM"
-    SUMMARY = "The whole light flashes in time with the beat."
+    SUMMARY = f"The whole light flashes in time with the beat. {FLASHING_NOTE}"
     SEARCH_WORDS = ("tempo", "club", "disco", "party", "rave")
     HIDDEN_KEYS: ClassVar[list[str]] = ["gradient_roll", "gradient_roll_bass"]
 

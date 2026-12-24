@@ -7,6 +7,7 @@ from pydantic import Field
 from ledfx.color import parse_color
 from ledfx.configuration.fields import CoercedFloat, CoercedInt, Color, InForms
 from ledfx.configuration.plugin import TypedConfig
+from ledfx.effects import FLASHING_NOTE
 from ledfx.effects.temporal import TemporalEffect
 
 
@@ -17,7 +18,10 @@ class RandomFlashEffect(TemporalEffect):
 
     NAME = "Random Flash"
     CATEGORY = "Non-Reactive"
-    SUMMARY = "Flashes at random places, like lightning, whatever the music does."
+    SUMMARY = (
+        "Flashes at random places, like lightning, whatever the music does. "
+        f"{FLASHING_NOTE}"
+    )
     SEARCH_WORDS = ("storm", "thunder", "strobe", "camera")
     HIDDEN_KEYS: ClassVar[list[str]] = ["flip", "mirror", "speed"]
     # based on fixed speed of 5.0

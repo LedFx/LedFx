@@ -7,7 +7,7 @@ from pydantic import Field
 from ledfx.color import parse_color
 from ledfx.configuration.fields import CoercedFloat, Color, OneOf
 from ledfx.configuration.plugin import TypedConfig
-from ledfx.effects import Mirror
+from ledfx.effects import FLASHING_NOTE, Mirror
 from ledfx.effects.audio import AudioReactiveEffect
 from ledfx.effects.droplets import DROPLET_NAMES, load_droplet
 
@@ -17,7 +17,8 @@ class RainAudioEffect(AudioReactiveEffect):
     CATEGORY = "Classic"
     SUMMARY = (
         "Drops that splash in a color each for bass, mids and highs, whenever "
-        "one gets louder."
+        "one gets louder. "
+        f"{FLASHING_NOTE}"
     )
     SEARCH_WORDS = ("ripples", "water", "storm", "drums")
     USES_MELBANK_RANGE = True

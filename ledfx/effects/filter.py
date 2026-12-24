@@ -7,6 +7,7 @@ from pydantic import Field
 from ledfx.color import parse_color
 from ledfx.configuration.fields import CoercedFloat, Color, OneOf
 from ledfx.configuration.plugin import TypedConfig
+from ledfx.effects import FLASHING_NOTE
 from ledfx.effects.audio import AudioReactiveEffect
 from ledfx.effects.gradient import GradientEffect
 from ledfx.utils import aggressive_top_end_bias
@@ -17,7 +18,10 @@ _LOGGER = logging.getLogger(__name__)
 class Filter(AudioReactiveEffect, GradientEffect):
     NAME = "Filter"
     CATEGORY = "Simple"
-    SUMMARY = "The whole light in one color, which gets brighter with the bass."
+    SUMMARY = (
+        "The whole light in one color, which gets brighter with the bass. "
+        f"{FLASHING_NOTE}"
+    )
     SEARCH_WORDS = ("pulse", "flash", "throb", "solid")
     HIDDEN_KEYS: ClassVar[list[str]] = [
         "background_color",

@@ -2556,7 +2556,7 @@
     "kind": "effect",
     "type": "drop_pulse",
     "name": "Drop Pulse",
-    "summary": "Builds up with the music, bursts from the middle on the drop, then pulses with the kick drum.",
+    "summary": "Builds up with the music, bursts from the middle on the drop, then pulses with the kick drum. Quick changes of a whole light can harm people with photosensitive epilepsy.",
     "search_words": [
       "beat",
       "edm",
@@ -3660,7 +3660,7 @@
     "kind": "effect",
     "type": "filter",
     "name": "Filter",
-    "summary": "The whole light in one color, which gets brighter with the bass.",
+    "summary": "The whole light in one color, which gets brighter with the bass. Quick changes of a whole light can harm people with photosensitive epilepsy.",
     "search_words": [
       "pulse",
       "flash",
@@ -5106,7 +5106,7 @@
     "kind": "effect",
     "type": "hierarchy",
     "name": "Hierarchy",
-    "summary": "The whole light pulses with the bass, and in other colors with the mids or highs when there is none.",
+    "summary": "The whole light pulses with the bass, and in other colors with the mids or highs when there is none. Quick changes of a whole light can harm people with photosensitive epilepsy.",
     "search_words": [
       "flash",
       "throb",
@@ -5935,7 +5935,7 @@
     "kind": "effect",
     "type": "magnitude",
     "name": "Magnitude",
-    "summary": "A gradient that lights up as a whole and dims again with the bass.",
+    "summary": "A gradient that lights up as a whole and dims again with the bass. Quick changes of a whole light can harm people with photosensitive epilepsy.",
     "search_words": [
       "pulse",
       "flash",
@@ -6456,7 +6456,7 @@
     "kind": "effect",
     "type": "melt_and_sparkle",
     "name": "Melt and Sparkle",
-    "summary": "Colors that flow and swell with the bass, with flashes of white on sharp, high sounds.",
+    "summary": "Colors that flow and swell with the bass, with flashes of white on sharp, high sounds. Quick changes of a whole light can harm people with photosensitive epilepsy.",
     "search_words": [
       "glitter",
       "strobe",
@@ -6596,7 +6596,7 @@
     "kind": "effect",
     "type": "metro",
     "name": "Metro",
-    "summary": "Flashes at a steady pace, to test how well lights run together, whatever the music does.",
+    "summary": "Flashes at a steady pace, to test how well lights run together, whatever the music does. Quick changes of a whole light can harm people with photosensitive epilepsy.",
     "search_words": [
       "metronome",
       "sync",
@@ -8810,7 +8810,7 @@
     "kind": "effect",
     "type": "rain",
     "name": "Rain",
-    "summary": "Drops that splash in a color each for bass, mids and highs, whenever one gets louder.",
+    "summary": "Drops that splash in a color each for bass, mids and highs, whenever one gets louder. Quick changes of a whole light can harm people with photosensitive epilepsy.",
     "search_words": [
       "ripples",
       "water",
@@ -9050,7 +9050,7 @@
     "kind": "effect",
     "type": "random_flash",
     "name": "Random Flash",
-    "summary": "Flashes at random places, like lightning, whatever the music does.",
+    "summary": "Flashes at random places, like lightning, whatever the music does. Quick changes of a whole light can harm people with photosensitive epilepsy.",
     "search_words": [
       "storm",
       "thunder",
@@ -9293,7 +9293,7 @@
     "kind": "effect",
     "type": "real_strobe",
     "name": "Strobe",
-    "summary": "The whole light flashes on the beat, with small flashes on the other hits.",
+    "summary": "The whole light flashes on the beat, with small flashes on the other hits. Quick changes of a whole light can harm people with photosensitive epilepsy.",
     "search_words": [
       "club",
       "disco",
@@ -11209,7 +11209,7 @@
     "kind": "effect",
     "type": "spotlight",
     "name": "Spotlight",
-    "summary": "Spots that light up at random places and fade, more of them the louder the music.",
+    "summary": "Spots that light up at random places and fade, more of them the louder the music. Quick changes of a whole light can harm people with photosensitive epilepsy.",
     "search_words": [
       "stage",
       "concert",
@@ -11408,7 +11408,7 @@
     "kind": "effect",
     "type": "strobe",
     "name": "BPM Strobe",
-    "summary": "The whole light flashes in time with the beat.",
+    "summary": "The whole light flashes in time with the beat. Quick changes of a whole light can harm people with photosensitive epilepsy.",
     "search_words": [
       "tempo",
       "club",

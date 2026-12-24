@@ -15,6 +15,17 @@ The settings of the effect are beside the pictures, and count at once. The **i**
 a setting tells what it does, and **Advanced** has those that you rarely need.
 **Copy to…** gives other lights the same effect with the same settings.
 
+:::: note
+::: title
+Note
+:::
+
+Quick changes of a whole light can harm people with photosensitive epilepsy. **Strobe**,
+**BPM Strobe**, **Random Flash**, **Drop Pulse**, **Melt and Sparkle**, **Rain**,
+**Spotlight**, **Metro**, **Filter**, **Hierarchy** and **Magnitude** can make a whole light
+flash.
+::::
+
 ## Presets
 
 A preset is an effect with its settings, under a name. Many come with LedFx. Press

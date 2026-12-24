@@ -10,6 +10,7 @@ from pydantic import Field
 from ledfx.color import parse_color
 from ledfx.configuration.fields import CoercedFloat, CoercedInt, Color
 from ledfx.configuration.plugin import TypedConfig
+from ledfx.effects import FLASHING_NOTE
 from ledfx.effects.audio import AudioReactiveEffect
 from ledfx.effects.gradient import GradientEffect
 
@@ -25,7 +26,8 @@ class SpotlightAudioEffect(AudioReactiveEffect, GradientEffect):
     CATEGORY = "Classic"
     SUMMARY = (
         "Spots that light up at random places and fade, more of them the louder "
-        "the music."
+        "the music. "
+        f"{FLASHING_NOTE}"
     )
     SEARCH_WORDS = ("stage", "concert", "flash", "disco")
     HIDDEN_KEYS: ClassVar[list[str]] = ["gradient_roll", "gradient_roll_bass"]
