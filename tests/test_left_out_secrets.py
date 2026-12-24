@@ -370,6 +370,7 @@ def test_every_type_with_a_secret_has_a_destination() -> None:
         "hue": {"ip_address", "udp_port"},
         "mqtt": {"ip_address", "port"},
         "mqtt_hass": {"ip_address", "port"},
+        "music_assistant": {"ip_address", "port"},
     }
 
 

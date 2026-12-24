@@ -398,7 +398,8 @@ class NowPlaying(BaseModel):
     model_config = _CLOSED
 
     source: str | None = Field(
-        description="Who says so: sendspin, spotify, mpris or smtc; null when nothing plays"
+        description="Who says so: sendspin, spotify, music_assistant, mpris or smtc; null "
+        "when nothing plays"
     )
     actions: list[PlayerAction] = Field(
         description="What the player can do now: each is a POST, such as "

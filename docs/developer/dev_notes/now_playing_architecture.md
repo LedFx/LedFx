@@ -13,7 +13,7 @@ Provides a single internal source of truth for:
 - temporary or permanent album-art display
 - provider-neutral events
 
-There are four providers: **Sendspin**, **Spotify** (through Soloist), **SMTC** (Windows System Media Transport Controls) and **MPRIS** (Linux, see [Linux Now Playing](linux_now_playing.md)). The last two run only while `now_playing_enabled` is on; `core.reconcile_now_playing_runtime()` starts and stops them. The service and the core name no provider: see [Adding a source](#adding-a-source).
+There are five providers: **Sendspin**, **Spotify** (through Soloist), **Music Assistant**, **SMTC** (Windows System Media Transport Controls) and **MPRIS** (Linux, see [Linux Now Playing](linux_now_playing.md)). The last two run only while `now_playing_enabled` is on; `core.reconcile_now_playing_runtime()` starts and stops them. The service and the core name no provider: see [Adding a source](#adding-a-source).
 
 ---
 
@@ -35,6 +35,7 @@ ledfx/nowplaying/
         __init__.py              # lists the sources; local_players() for the core
         sendspin.py              # SendspinNowPlayingProvider
         soloist.py               # SoloistProvider (Spotify)
+        music_assistant.py       # MusicAssistantProvider
         smtc.py                  # SMTCNowPlayingProvider (Windows only)
         mpris.py                 # MPRISNowPlayingProvider (Linux only)
 ```
@@ -50,6 +51,7 @@ Related files outside the package:
 | `ledfx/core.py` | instantiates `NowPlayingService` as `ledfx.now_playing`; starts and stops the providers of `local_players()` |
 | `ledfx/sendspin/stream.py` | creates `SendspinNowPlayingProvider` on connect |
 | `ledfx/integrations/spotify.py` | connects to Soloist, and hands its messages to `SoloistProvider` |
+| `ledfx/integrations/music_assistant.py` | connects to Music Assistant, and hands its messages to `MusicAssistantProvider` |
 
 ---
 
@@ -142,6 +144,7 @@ Multiple providers may send metadata simultaneously. The `rank` that each source
 |---|---|
 | `sendspin` | 10 |
 | `spotify` | 5 |
+| `music_assistant` | 4 |
 | `mpris` | 2 |
 | `smtc` | 1 |
 

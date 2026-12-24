@@ -432,7 +432,7 @@ class IntegrationManager(RegistryLoader[Integration]):
             raise NotFound("Integration", integration_id)
         entry = self._entry(integration_id)
         if entry is not None:
-            entry.active = active
+            entry.active = integration.active  # or switched again
         self._save_change(integration_id)
 
     def add(self, integration_type: str, config: Mapping[str, object]) -> Integration:

@@ -22,6 +22,7 @@ def test_the_settings_that_are_secret() -> None:
         "hue": {"username", "clientkey"},
         "mqtt": {"password"},
         "mqtt_hass": {"password"},
+        "music_assistant": {"token"},
     }
 
 
@@ -54,4 +55,5 @@ def test_the_settings_schemas_say_which_are_secret() -> None:
         ("nanoleaf", "auth_token"),
         ("mqtt", "password"),
         ("mqtt_hass", "password"),
+        ("music_assistant", "token"),
     }

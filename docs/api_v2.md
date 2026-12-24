@@ -774,6 +774,7 @@ Behaviour worth knowing:
   | QLC+ | QLC+ answered | the address was not found when it was switched on. Else LedFx goes on trying |
   | DMX input | LedFx listens. It doesn't say whether a desk sends: `GET …/dmx` does | LedFx can't listen, for example because another program has the port |
   | Spotify | Soloist is logged in, as somebody has chosen it as the speaker in the Spotify app. It stays so while another speaker plays. While it is `connecting`, the `trouble` says that Soloist does not answer (`no_answer`), or that nobody has chosen it yet (`wrong_login`) | never |
+  | Music Assistant | the server accepted the `token` | it refused the `token` (`wrong_login`), or there is none. Else LedFx goes on trying |
   | Sound for WLED | LedFx has somewhere to send. Whether each chosen WLED can follow is in `devices` | `send_to` is `chosen`, and `device_ids` is empty. While it is `connecting`, the `trouble` says which WLED was not found, that the computer is on no network, or (`in_use`) that another device sends on the same port. LedFx sends to all it can reach meanwhile |
 
 - The `devices` of a Sound for WLED integration say of each chosen WLED whether it can
@@ -821,6 +822,10 @@ Behaviour worth knowing:
   the song is in `GET /now-playing`. In v1, `status` says connected while the
   integration is on, with Soloist or without, as LedFx's old page follows Spotify by
   itself.
+- A Music Assistant integration follows what plays on the speakers of that server: the song
+  is in `GET /now-playing`. It needs an `ip_address` and a long-lived access `token`.
+  `speaker` is the id of the player that counts. Empty, it is the first one that plays,
+  until that stops.
 - LedFx starts the scene of a song trigger when the song that plays now
   (`GET /now-playing`) gets to its `position_ms`, so the player must tell its
   position. It knows the song by Spotify's id. Where the player has none, it goes by

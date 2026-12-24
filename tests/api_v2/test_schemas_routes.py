@@ -1250,6 +1250,7 @@ async def test_secret_names_the_passwords_and_tokens(v2_client: Client) -> None:
         "nanoleaf": ["auth_token"],
         "mqtt": ["password"],
         "mqtt_hass": ["password"],
+        "music_assistant": ["token"],
     }
 
 

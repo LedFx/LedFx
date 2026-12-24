@@ -18882,6 +18882,45 @@ export interface components {
              */
             username?: string;
         };
+        /** IntegrationConfigView_music_assistant */
+        IntegrationConfigView_music_assistant: {
+            /**
+             * Description
+             * @description Description of this integration
+             * @default Know what plays on the speakers of Music Assistant
+             */
+            description?: string;
+            /**
+             * Address
+             * @description The host name or IP address of Music Assistant. 127.0.0.1 is the computer LedFx runs on.
+             * @default 127.0.0.1
+             */
+            ip_address?: string;
+            /**
+             * Name
+             * @description What you want to call it.
+             * @default Music Assistant
+             */
+            name?: string;
+            /**
+             * Port
+             * @description Where Music Assistant listens. It is 8095 unless you changed it there.
+             * @default 8095
+             */
+            port?: number;
+            /**
+             * Speaker
+             * @description The one whose song counts. Leave it empty for whichever plays.
+             * @default
+             */
+            speaker?: string;
+            /**
+             * Connect over TLS
+             * @description Only if you switched it on in Music Assistant. The connection is encrypted, and the certificate is checked.
+             * @default false
+             */
+            tls?: boolean;
+        };
         /** IntegrationConfigView_qlc */
         IntegrationConfigView_qlc: {
             /**
@@ -19138,6 +19177,44 @@ export interface components {
              */
             username?: string;
         };
+        /** IntegrationConfig_music_assistant */
+        IntegrationConfig_music_assistant: {
+            /**
+             * Description
+             * @description Description of this integration
+             */
+            description?: string;
+            /**
+             * Address
+             * @description The host name or IP address of Music Assistant. 127.0.0.1 is the computer LedFx runs on.
+             */
+            ip_address?: string;
+            /**
+             * Name
+             * @description What you want to call it.
+             */
+            name?: string;
+            /**
+             * Port
+             * @description Where Music Assistant listens. It is 8095 unless you changed it there.
+             */
+            port?: number;
+            /**
+             * Speaker
+             * @description The one whose song counts. Leave it empty for whichever plays.
+             */
+            speaker?: string;
+            /**
+             * Connect over TLS
+             * @description Only if you switched it on in Music Assistant. The connection is encrypted, and the certificate is checked.
+             */
+            tls?: boolean;
+            /**
+             * Access token
+             * @description Make one in Music Assistant, in your profile, and paste it here.
+             */
+            token?: string | null;
+        };
         /** IntegrationConfig_qlc */
         IntegrationConfig_qlc: {
             /**
@@ -19219,7 +19296,7 @@ export interface components {
              */
             active?: boolean;
             /** Config */
-            config: components["schemas"]["IntegrationConfig_dmx_input"] | components["schemas"]["IntegrationConfig_mqtt"] | components["schemas"]["IntegrationConfig_mqtt_hass"] | components["schemas"]["IntegrationConfig_qlc"] | components["schemas"]["IntegrationConfig_spotify"] | components["schemas"]["IntegrationConfig_wled_audio_sync"];
+            config: components["schemas"]["IntegrationConfig_dmx_input"] | components["schemas"]["IntegrationConfig_mqtt"] | components["schemas"]["IntegrationConfig_mqtt_hass"] | components["schemas"]["IntegrationConfig_music_assistant"] | components["schemas"]["IntegrationConfig_qlc"] | components["schemas"]["IntegrationConfig_spotify"] | components["schemas"]["IntegrationConfig_wled_audio_sync"];
             /** Type */
             type: string;
         };
@@ -19313,7 +19390,7 @@ export interface components {
             /** Active */
             active: boolean;
             /** Config */
-            config: WithRequired<components["schemas"]["IntegrationConfig_dmx_input"], "name" | "description" | "bind_address" | "port" | "update_fps" | "stale_timeout" | "hold_last_look"> | WithRequired<components["schemas"]["IntegrationConfig_mqtt_Partial"], "name" | "topic" | "ip_address" | "port" | "username" | "password" | "tls" | "ca_certificate"> | WithRequired<components["schemas"]["IntegrationConfig_mqtt_hass"], "name" | "topic" | "ip_address" | "port" | "username" | "password" | "tls" | "ca_certificate" | "description"> | WithRequired<components["schemas"]["IntegrationConfig_qlc"], "name" | "description" | "ip_address" | "port"> | WithRequired<components["schemas"]["IntegrationConfig_spotify"], "name" | "description" | "port"> | WithRequired<components["schemas"]["IntegrationConfig_wled_audio_sync"], "name" | "description" | "send_to" | "device_ids" | "port">;
+            config: WithRequired<components["schemas"]["IntegrationConfig_dmx_input"], "name" | "description" | "bind_address" | "port" | "update_fps" | "stale_timeout" | "hold_last_look"> | WithRequired<components["schemas"]["IntegrationConfig_mqtt_Partial"], "name" | "topic" | "ip_address" | "port" | "username" | "password" | "tls" | "ca_certificate"> | WithRequired<components["schemas"]["IntegrationConfig_mqtt_hass"], "name" | "topic" | "ip_address" | "port" | "username" | "password" | "tls" | "ca_certificate" | "description"> | WithRequired<components["schemas"]["IntegrationConfig_music_assistant"], "name" | "description" | "ip_address" | "port" | "token" | "tls" | "speaker"> | WithRequired<components["schemas"]["IntegrationConfig_qlc"], "name" | "description" | "ip_address" | "port"> | WithRequired<components["schemas"]["IntegrationConfig_spotify"], "name" | "description" | "port"> | WithRequired<components["schemas"]["IntegrationConfig_wled_audio_sync"], "name" | "description" | "send_to" | "device_ids" | "port">;
             /**
              * DMX paused
              * @description Only for a DMX input: whether its lights go on with their effects
@@ -19329,7 +19406,7 @@ export interface components {
             /** Active */
             active?: boolean;
             /** Config */
-            config?: components["schemas"]["IntegrationConfig_dmx_input"] | components["schemas"]["IntegrationConfig_mqtt_Partial"] | components["schemas"]["IntegrationConfig_mqtt_hass"] | components["schemas"]["IntegrationConfig_qlc"] | components["schemas"]["IntegrationConfig_spotify"] | components["schemas"]["IntegrationConfig_wled_audio_sync"];
+            config?: components["schemas"]["IntegrationConfig_dmx_input"] | components["schemas"]["IntegrationConfig_mqtt_Partial"] | components["schemas"]["IntegrationConfig_mqtt_hass"] | components["schemas"]["IntegrationConfig_music_assistant"] | components["schemas"]["IntegrationConfig_qlc"] | components["schemas"]["IntegrationConfig_spotify"] | components["schemas"]["IntegrationConfig_wled_audio_sync"];
             /**
              * DMX paused
              * @description Only for a DMX input: whether its lights go on with their effects
@@ -19380,6 +19457,21 @@ export interface components {
              * @enum {string}
              */
             type: "mqtt_hass";
+        });
+        /** Integration_music_assistant */
+        Integration_music_assistant: {
+            config: components["schemas"]["IntegrationConfigView_music_assistant"];
+            /**
+             * Type
+             * @constant
+             */
+            type: "music_assistant";
+        } & (components["schemas"]["IntegrationBase"] & {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "music_assistant";
         });
         /** Integration_qlc */
         Integration_qlc: {
@@ -20232,7 +20324,7 @@ export interface components {
             local_players: boolean;
             /**
              * Source
-             * @description Who says so: sendspin, spotify, mpris or smtc; null when nothing plays
+             * @description Who says so: sendspin, spotify, music_assistant, mpris or smtc; null when nothing plays
              */
             source: string | null;
             track: components["schemas"]["Track"] | null;
@@ -28969,7 +29061,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": ((components["schemas"]["Integration_dmx_input"] | components["schemas"]["Integration_mqtt"] | components["schemas"]["Integration_mqtt_hass"] | components["schemas"]["Integration_qlc"] | components["schemas"]["Integration_spotify"] | components["schemas"]["Integration_wled_audio_sync"]) | components["schemas"]["IntegrationNotLoaded"])[];
+                    "application/json": ((components["schemas"]["Integration_dmx_input"] | components["schemas"]["Integration_mqtt"] | components["schemas"]["Integration_mqtt_hass"] | components["schemas"]["Integration_music_assistant"] | components["schemas"]["Integration_qlc"] | components["schemas"]["Integration_spotify"] | components["schemas"]["Integration_wled_audio_sync"]) | components["schemas"]["IntegrationNotLoaded"])[];
                 };
             };
             /** @description Forbidden */
@@ -29011,7 +29103,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": (components["schemas"]["Integration_dmx_input"] | components["schemas"]["Integration_mqtt"] | components["schemas"]["Integration_mqtt_hass"] | components["schemas"]["Integration_qlc"] | components["schemas"]["Integration_spotify"] | components["schemas"]["Integration_wled_audio_sync"]) | components["schemas"]["IntegrationNotLoaded"];
+                    "application/json": (components["schemas"]["Integration_dmx_input"] | components["schemas"]["Integration_mqtt"] | components["schemas"]["Integration_mqtt_hass"] | components["schemas"]["Integration_music_assistant"] | components["schemas"]["Integration_qlc"] | components["schemas"]["Integration_spotify"] | components["schemas"]["Integration_wled_audio_sync"]) | components["schemas"]["IntegrationNotLoaded"];
                 };
             };
             /** @description Bad Request */
@@ -29096,7 +29188,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": (components["schemas"]["Integration_dmx_input"] | components["schemas"]["Integration_mqtt"] | components["schemas"]["Integration_mqtt_hass"] | components["schemas"]["Integration_qlc"] | components["schemas"]["Integration_spotify"] | components["schemas"]["Integration_wled_audio_sync"]) | components["schemas"]["IntegrationNotLoaded"];
+                    "application/json": (components["schemas"]["Integration_dmx_input"] | components["schemas"]["Integration_mqtt"] | components["schemas"]["Integration_mqtt_hass"] | components["schemas"]["Integration_music_assistant"] | components["schemas"]["Integration_qlc"] | components["schemas"]["Integration_spotify"] | components["schemas"]["Integration_wled_audio_sync"]) | components["schemas"]["IntegrationNotLoaded"];
                 };
             };
             /** @description Forbidden */
@@ -29232,7 +29324,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": (components["schemas"]["Integration_dmx_input"] | components["schemas"]["Integration_mqtt"] | components["schemas"]["Integration_mqtt_hass"] | components["schemas"]["Integration_qlc"] | components["schemas"]["Integration_spotify"] | components["schemas"]["Integration_wled_audio_sync"]) | components["schemas"]["IntegrationNotLoaded"];
+                    "application/json": (components["schemas"]["Integration_dmx_input"] | components["schemas"]["Integration_mqtt"] | components["schemas"]["Integration_mqtt_hass"] | components["schemas"]["Integration_music_assistant"] | components["schemas"]["Integration_qlc"] | components["schemas"]["Integration_spotify"] | components["schemas"]["Integration_wled_audio_sync"]) | components["schemas"]["IntegrationNotLoaded"];
                 };
             };
             /** @description Bad Request */

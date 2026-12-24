@@ -28643,6 +28643,50 @@
         "title": "IntegrationConfigView_mqtt_hass",
         "type": "object"
       },
+      "IntegrationConfigView_music_assistant": {
+        "properties": {
+          "description": {
+            "default": "Know what plays on the speakers of Music Assistant",
+            "description": "Description of this integration",
+            "title": "Description",
+            "type": "string"
+          },
+          "ip_address": {
+            "default": "127.0.0.1",
+            "description": "The host name or IP address of Music Assistant. 127.0.0.1 is the computer LedFx runs on.",
+            "title": "Address",
+            "type": "string"
+          },
+          "name": {
+            "default": "Music Assistant",
+            "description": "What you want to call it.",
+            "title": "Name",
+            "type": "string"
+          },
+          "port": {
+            "default": 8095,
+            "description": "Where Music Assistant listens. It is 8095 unless you changed it there.",
+            "maximum": 65535,
+            "minimum": 1,
+            "title": "Port",
+            "type": "integer"
+          },
+          "speaker": {
+            "default": "",
+            "description": "The one whose song counts. Leave it empty for whichever plays.",
+            "title": "Speaker",
+            "type": "string"
+          },
+          "tls": {
+            "default": false,
+            "description": "Only if you switched it on in Music Assistant. The connection is encrypted, and the certificate is checked.",
+            "title": "Connect over TLS",
+            "type": "boolean"
+          }
+        },
+        "title": "IntegrationConfigView_music_assistant",
+        "type": "object"
+      },
       "IntegrationConfigView_qlc": {
         "properties": {
           "description": {
@@ -29019,6 +29063,64 @@
         "title": "IntegrationConfig_mqtt_hass",
         "type": "object"
       },
+      "IntegrationConfig_music_assistant": {
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "description": "Description of this integration",
+            "maxLength": 8192,
+            "title": "Description",
+            "type": "string"
+          },
+          "ip_address": {
+            "description": "The host name or IP address of Music Assistant. 127.0.0.1 is the computer LedFx runs on.",
+            "maxLength": 253,
+            "title": "Address",
+            "type": "string"
+          },
+          "name": {
+            "description": "What you want to call it.",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "port": {
+            "description": "Where Music Assistant listens. It is 8095 unless you changed it there.",
+            "maximum": 65535,
+            "minimum": 1,
+            "title": "Port",
+            "type": "integer"
+          },
+          "speaker": {
+            "description": "The one whose song counts. Leave it empty for whichever plays.",
+            "maxLength": 8192,
+            "title": "Speaker",
+            "type": "string"
+          },
+          "tls": {
+            "description": "Only if you switched it on in Music Assistant. The connection is encrypted, and the certificate is checked.",
+            "title": "Connect over TLS",
+            "type": "boolean"
+          },
+          "token": {
+            "anyOf": [
+              {
+                "maxLength": 8192,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Make one in Music Assistant, in your profile, and paste it here.",
+            "title": "Access token",
+            "writeOnly": true
+          }
+        },
+        "title": "IntegrationConfig_music_assistant",
+        "type": "object"
+      },
       "IntegrationConfig_qlc": {
         "additionalProperties": false,
         "properties": {
@@ -29153,6 +29255,9 @@
               },
               {
                 "$ref": "#/components/schemas/IntegrationConfig_mqtt_hass"
+              },
+              {
+                "$ref": "#/components/schemas/IntegrationConfig_music_assistant"
               },
               {
                 "$ref": "#/components/schemas/IntegrationConfig_qlc"
@@ -29388,6 +29493,23 @@
               {
                 "allOf": [
                   {
+                    "$ref": "#/components/schemas/IntegrationConfig_music_assistant"
+                  }
+                ],
+                "required": [
+                  "name",
+                  "description",
+                  "ip_address",
+                  "port",
+                  "token",
+                  "tls",
+                  "speaker"
+                ],
+                "type": "object"
+              },
+              {
+                "allOf": [
+                  {
                     "$ref": "#/components/schemas/IntegrationConfig_qlc"
                   }
                 ],
@@ -29462,6 +29584,9 @@
               },
               {
                 "$ref": "#/components/schemas/IntegrationConfig_mqtt_hass"
+              },
+              {
+                "$ref": "#/components/schemas/IntegrationConfig_music_assistant"
               },
               {
                 "$ref": "#/components/schemas/IntegrationConfig_qlc"
@@ -29551,6 +29676,29 @@
           "config"
         ],
         "title": "Integration_mqtt_hass",
+        "type": "object"
+      },
+      "Integration_music_assistant": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/IntegrationBase"
+          }
+        ],
+        "properties": {
+          "config": {
+            "$ref": "#/components/schemas/IntegrationConfigView_music_assistant"
+          },
+          "type": {
+            "const": "music_assistant",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "config"
+        ],
+        "title": "Integration_music_assistant",
         "type": "object"
       },
       "Integration_qlc": {
@@ -31376,7 +31524,7 @@
                 "type": "null"
               }
             ],
-            "description": "Who says so: sendspin, spotify, mpris or smtc; null when nothing plays",
+            "description": "Who says so: sendspin, spotify, music_assistant, mpris or smtc; null when nothing plays",
             "title": "Source"
           },
           "track": {
@@ -49432,6 +49580,7 @@
                             "dmx_input": "#/components/schemas/Integration_dmx_input",
                             "mqtt": "#/components/schemas/Integration_mqtt",
                             "mqtt_hass": "#/components/schemas/Integration_mqtt_hass",
+                            "music_assistant": "#/components/schemas/Integration_music_assistant",
                             "qlc": "#/components/schemas/Integration_qlc",
                             "spotify": "#/components/schemas/Integration_spotify",
                             "wled_audio_sync": "#/components/schemas/Integration_wled_audio_sync"
@@ -49447,6 +49596,9 @@
                           },
                           {
                             "$ref": "#/components/schemas/Integration_mqtt_hass"
+                          },
+                          {
+                            "$ref": "#/components/schemas/Integration_music_assistant"
                           },
                           {
                             "$ref": "#/components/schemas/Integration_qlc"
@@ -49521,6 +49673,7 @@
                           "dmx_input": "#/components/schemas/Integration_dmx_input",
                           "mqtt": "#/components/schemas/Integration_mqtt",
                           "mqtt_hass": "#/components/schemas/Integration_mqtt_hass",
+                          "music_assistant": "#/components/schemas/Integration_music_assistant",
                           "qlc": "#/components/schemas/Integration_qlc",
                           "spotify": "#/components/schemas/Integration_spotify",
                           "wled_audio_sync": "#/components/schemas/Integration_wled_audio_sync"
@@ -49536,6 +49689,9 @@
                         },
                         {
                           "$ref": "#/components/schemas/Integration_mqtt_hass"
+                        },
+                        {
+                          "$ref": "#/components/schemas/Integration_music_assistant"
                         },
                         {
                           "$ref": "#/components/schemas/Integration_qlc"
@@ -49744,6 +49900,7 @@
                           "dmx_input": "#/components/schemas/Integration_dmx_input",
                           "mqtt": "#/components/schemas/Integration_mqtt",
                           "mqtt_hass": "#/components/schemas/Integration_mqtt_hass",
+                          "music_assistant": "#/components/schemas/Integration_music_assistant",
                           "qlc": "#/components/schemas/Integration_qlc",
                           "spotify": "#/components/schemas/Integration_spotify",
                           "wled_audio_sync": "#/components/schemas/Integration_wled_audio_sync"
@@ -49759,6 +49916,9 @@
                         },
                         {
                           "$ref": "#/components/schemas/Integration_mqtt_hass"
+                        },
+                        {
+                          "$ref": "#/components/schemas/Integration_music_assistant"
                         },
                         {
                           "$ref": "#/components/schemas/Integration_qlc"
@@ -49862,6 +50022,7 @@
                           "dmx_input": "#/components/schemas/Integration_dmx_input",
                           "mqtt": "#/components/schemas/Integration_mqtt",
                           "mqtt_hass": "#/components/schemas/Integration_mqtt_hass",
+                          "music_assistant": "#/components/schemas/Integration_music_assistant",
                           "qlc": "#/components/schemas/Integration_qlc",
                           "spotify": "#/components/schemas/Integration_spotify",
                           "wled_audio_sync": "#/components/schemas/Integration_wled_audio_sync"
@@ -49877,6 +50038,9 @@
                         },
                         {
                           "$ref": "#/components/schemas/Integration_mqtt_hass"
+                        },
+                        {
+                          "$ref": "#/components/schemas/Integration_music_assistant"
                         },
                         {
                           "$ref": "#/components/schemas/Integration_qlc"

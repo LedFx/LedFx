@@ -3,12 +3,26 @@ LedFx has to know of it."""
 
 from typing import TYPE_CHECKING, Protocol
 
-from ledfx.nowplaying.providers import mpris, sendspin, smtc, soloist
+from ledfx.nowplaying.providers import (
+    mpris,
+    music_assistant,
+    sendspin,
+    smtc,
+    soloist,
+)
 
 if TYPE_CHECKING:
     from ledfx.core import LedFxCore
 
-__all__ = ["LocalPlayers", "local_players", "mpris", "sendspin", "smtc", "soloist"]
+__all__ = [
+    "LocalPlayers",
+    "local_players",
+    "mpris",
+    "music_assistant",
+    "sendspin",
+    "smtc",
+    "soloist",
+]
 
 
 class LocalPlayers(Protocol):
