@@ -5,7 +5,7 @@
 // still on the host's network, so the config must have only dummy devices.
 import { spawn } from 'node:child_process';
 import { cpSync, existsSync, mkdtempSync, openSync, readFileSync, rmSync } from 'node:fs';
-import { createServer } from 'node:net';
+import { connect, createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
@@ -40,6 +40,18 @@ function freePort() {
 			const address = server.address();
 			if (!address || typeof address === 'string') return fail(new Error('No free port.'));
 			server.close(() => done(address.port));
+		});
+	});
+}
+
+/** Whether somebody listens at a port on loopback. */
+function listens(port: number) {
+	return new Promise<boolean>((done) => {
+		const socket = connect(port, '127.0.0.1');
+		socket.once('error', () => done(false));
+		socket.once('connect', () => {
+			socket.destroy();
+			done(true);
 		});
 	});
 }
@@ -137,7 +149,7 @@ export async function startLedfx({
 			(r) => r.ok,
 			() => false
 		);
-		if (up) break;
+		if (up && (!certificate || (await listens(securePort)))) break;
 		await new Promise((done) => setTimeout(done, 200));
 	}
 	return {

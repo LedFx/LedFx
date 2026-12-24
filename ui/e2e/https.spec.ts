@@ -21,13 +21,16 @@ test('over HTTPS the page connects with wss, and shows the lights live', async (
 		});
 	});
 
-	await page.goto(`${ledfx.secureUrl}/#/lights/${PANEL}`);
+	try {
+		await page.goto(`${ledfx.secureUrl}/#/lights/${PANEL}`);
 
-	await expect(page.getByLabel('Live preview of Panel')).toHaveJSProperty('height', 16);
-	await expect.poll(() => frames).toBeGreaterThan(5);
-	const secure = ledfx.secureUrl.replace('https:', 'wss:');
-	expect(new Set(sockets)).toEqual(new Set([`${secure}/api/v2/websocket`]));
-	await ledfx.stop();
+		await expect(page.getByLabel('Live preview of Panel')).toHaveJSProperty('height', 16);
+		await expect.poll(() => frames).toBeGreaterThan(5);
+		const secure = ledfx.secureUrl.replace('https:', 'wss:');
+		expect(new Set(sockets)).toEqual(new Set([`${secure}/api/v2/websocket`]));
+	} finally {
+		await ledfx.stop();
+	}
 });
 
 /** @param folder where LedFx's two files go; it is not there yet */
