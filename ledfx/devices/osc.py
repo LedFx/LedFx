@@ -13,6 +13,11 @@ from ledfx.devices.native_packet import NativePacketDevice, PacedOutput
 
 _LOGGER = logging.getLogger(__name__)
 
+# Seconds between repeats of an unchanged frame. Only a send can find the receiver
+# gone. OSC programs take the repeats: every message of a frame goes out when one
+# LED changes, so they get values that didn't change all the time.
+KEEPALIVE_S = 2.0
+
 
 class OSCServerDevice(NativePacketDevice[PacedOutput[OSCSender]]):
     """OSC Server 'device' support"""
@@ -94,5 +99,11 @@ class OSCServerDevice(NativePacketDevice[PacedOutput[OSCSender]]):
                 path=self.config.path,
                 starting_addr=self.config.starting_addr,
                 send_type=self.config.send_type,
+                keepalive_interval=KEEPALIVE_S,
             )
         )
+
+    @override
+    def _quiet_before_reachable(self) -> float:
+        # As in UDPRealtimeDevice: an unchanged frame is sent only this often.
+        return super()._quiet_before_reachable() + KEEPALIVE_S

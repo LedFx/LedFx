@@ -16,6 +16,7 @@ from ledfx.devices.ddp import DDPDevice
 from ledfx.devices.e131 import E131Device
 from ledfx.devices.nanoleaf import NanoleafDevice
 from ledfx.devices.native_packet import QUIET_BEFORE_REACHABLE_S
+from ledfx.devices.osc import KEEPALIVE_S, OSCServerDevice
 from ledfx.devices.udp import UDPRealtimeDevice, keepalive_interval
 from ledfx.devices.wled import WLEDDevice
 from tests.native_sender_helpers import SocketE131Senders
@@ -31,17 +32,22 @@ from tests.test_utilities.ports import port_of_its_own
 
 # "WLED" is a WLED device in UDP mode: in its other modes it streams
 # through the DDP or the E1.31 sender.
-ProtocolName = Literal["DDP", "UDP", "E1.31", "Nanoleaf", "WLED"]
-PROTOCOLS: list[ProtocolName] = ["DDP", "UDP", "E1.31", "Nanoleaf", "WLED"]
+ProtocolName = Literal["DDP", "UDP", "OSC", "E1.31", "Nanoleaf", "WLED"]
+PROTOCOLS: list[ProtocolName] = ["DDP", "UDP", "OSC", "E1.31", "Nanoleaf", "WLED"]
 StreamingDevice = (
-    DDPDevice | UDPRealtimeDevice | E131Device | NanoleafDevice | WLEDDevice
+    DDPDevice
+    | UDPRealtimeDevice
+    | OSCServerDevice
+    | E131Device
+    | NanoleafDevice
+    | WLEDDevice
 )
 # Seconds in which a closed port must have been noticed: the OS reports it
 # on a later send than the one it refused, once its answer has come back.
 NOTICE_TIMEOUT_S = 5.0
 
-# Each frame is unlike the one before: the UDP realtime sender sends an
-# unchanged one only as a keepalive.
+# Each frame is unlike the one before: the UDP realtime and OSC senders send
+# an unchanged one only as a keepalive.
 _levels = itertools.cycle(range(1, 256))
 
 
@@ -89,6 +95,11 @@ async def streaming_device(
                     UDPRealtimeDevice.Config.model_validate(
                         {**settings, "port": port, "timeout": udp_timeout}
                     ),
+                )
+            case "OSC":
+                device = OSCServerDevice(
+                    context,
+                    OSCServerDevice.Config.model_validate({**settings, "port": port}),
                 )
             case "E1.31":
                 device = E131Device(context, E131Device.Config.model_validate(settings))
@@ -146,6 +157,8 @@ async def test_a_device_is_offline_from_its_receiver_closing_until_it_is_back(
                 quiet = QUIET_BEFORE_REACHABLE_S
                 if isinstance(device, UDPRealtimeDevice):
                     quiet += keepalive_interval(device.config)
+                if isinstance(device, OSCServerDevice):
+                    quiet += KEEPALIVE_S
                 clock.now += quiet - 0.1
                 send_frame(device)
                 assert not device.online
@@ -171,32 +184,33 @@ async def stream_static_frame(
     return online_after_each
 
 
+# UDP realtime repeats an unchanged frame only as a keepalive, about every half
+# timeout, and OSC every KEEPALIVE_S: only those sends can find the port closed.
 @pytest.mark.parametrize(
-    ("protocol", "udp_timeout"), [("UDP", 1), ("UDP", 5), ("UDP", 20), ("WLED", 1)]
+    ("protocol", "two_keepalives_s"),
+    [("UDP", 1), ("UDP", 5), ("UDP", 20), ("WLED", 1), ("OSC", 4)],
 )
 async def test_a_static_frame_keeps_a_device_offline_until_its_receiver_is_back(
     protocol: ProtocolName,
-    udp_timeout: int,
+    two_keepalives_s: int,
     clock: HandMovedClock,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # UDP realtime repeats an unchanged frame only as a keepalive, about
-    # every half timeout: only those sends can find the port closed.
     use_fast_retries(monkeypatch)
     port = port_of_its_own()
     with udp_receiver(port) as receiver:
-        async with streaming_device(protocol, port, udp_timeout) as device:
+        async with streaming_device(protocol, port, two_keepalives_s) as device:
             assert all(await stream_static_frame(device, clock, 1))
             receiver.close()
             # Two keepalives: the second finds that the first was refused.
-            await stream_static_frame(device, clock, udp_timeout + 1)
+            await stream_static_frame(device, clock, two_keepalives_s + 1)
             assert not device.online
             assert not any(await stream_static_frame(device, clock, 60))
             with udp_receiver(port):
                 # A keepalive that reports the closed port, then a quiet
                 # spell.
                 await stream_static_frame(
-                    device, clock, udp_timeout + QUIET_BEFORE_REACHABLE_S + 1
+                    device, clock, two_keepalives_s + QUIET_BEFORE_REACHABLE_S + 1
                 )
                 assert device.online
                 assert all(await stream_static_frame(device, clock, 30))
