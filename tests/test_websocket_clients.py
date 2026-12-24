@@ -297,17 +297,17 @@ class TestPhase2ClientMetadata:
     ) -> None:
         send = MagicMock()
         monkeypatch.setattr(websocket_connection, "send", send)
-        for set_name in (
-            websocket_connection.set_client_info_handler,
-            websocket_connection.update_client_info_handler,
+        for letter, set_name in (
+            ("x", websocket_connection.set_client_info_handler),
+            ("y", websocket_connection.update_client_info_handler),
         ):
-            set_name({"id": 1, "data": {"name": "x" * 65}})
-            assert websocket_connection.client_name == "x" * 64
+            set_name({"id": 1, "data": {"name": letter * 65}})
+            assert websocket_connection.client_name == letter * 64
             response = send.call_args[0][0]
-            assert response["name"] == "x" * 64
+            assert response["name"] == letter * 64
             assert not response.get("name_conflict")
             [listed] = WebsocketConnection.get_all_clients_metadata().values()
-            assert listed["name"] == "x" * 64
+            assert listed["name"] == letter * 64
 
     @pytest.mark.asyncio
     async def test_the_counter_of_a_taken_name_fits(
