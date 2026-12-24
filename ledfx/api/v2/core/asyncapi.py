@@ -42,6 +42,7 @@ def build_asyncapi(messages: LiveMessages, *, version: str) -> dict[str, object]
         }
     }
     taken: list[type[ClientMessage]] = []
+    streamed: list[BinaryMessage] = []
     sent: list[type[ServerMessage] | BinaryMessage] = [Hello, Refused]
     for handler in messages.handlers:
         name, tags = handler.message_type, [{"name": handler.spec.tag}]
@@ -64,7 +65,16 @@ def build_asyncapi(messages: LiveMessages, *, version: str) -> dict[str, object]
                 "tags": tags,
                 "messages": _refs(handler.spec.sends),
             }
+        if handler.spec.takes:
+            operations[f"{name}.takes"] = {
+                "action": "receive",
+                "channel": _CHANNEL,
+                "summary": f"What the client sends into the stream of {name}.",
+                "tags": tags,
+                "messages": _refs(handler.spec.takes),
+            }
         taken.append(handler.model)
+        streamed.extend(handler.spec.takes)
         sent.extend(answers)
         sent.extend(handler.spec.sends)
     sent = list(dict.fromkeys(sent))
@@ -78,7 +88,7 @@ def build_asyncapi(messages: LiveMessages, *, version: str) -> dict[str, object]
         ),
     ]
     _, components = component_schemas(inputs)
-    every_message: list[Message] = [*taken, *sent]
+    every_message: list[Message] = [*taken, *dict.fromkeys(streamed), *sent]
     document: dict[str, object] = {
         "asyncapi": ASYNCAPI_VERSION,
         "info": {
@@ -91,7 +101,8 @@ def build_asyncapi(messages: LiveMessages, *, version: str) -> dict[str, object]
             " its kind. The layout of a kind never changes: another layout gets a"
             " kind of its own, which comes only to a client that asks for it when"
             " it subscribes. Bytes that no field of the header has are reserved:"
-            " LedFx sends 0, and clients must ignore what they hold.",
+            " LedFx sends 0, and clients must ignore what they hold. A client that"
+            " sends binary messages puts 0 there too.",
         },
         "defaultContentType": "application/json",
         "channels": {

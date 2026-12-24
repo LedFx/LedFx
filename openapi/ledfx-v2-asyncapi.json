@@ -31,6 +31,9 @@
         "Ok": {
           "$ref": "#/components/messages/Ok"
         },
+        "OpenSoundStream": {
+          "$ref": "#/components/messages/OpenSoundStream"
+        },
         "PreviewFrame": {
           "$ref": "#/components/messages/PreviewFrame"
         },
@@ -39,6 +42,9 @@
         },
         "SendClientMessage": {
           "$ref": "#/components/messages/SendClientMessage"
+        },
+        "SoundBlock": {
+          "$ref": "#/components/messages/SoundBlock"
         },
         "SoundSignals": {
           "$ref": "#/components/messages/SoundSignals"
@@ -152,6 +158,14 @@
         },
         "summary": "The message with this id was accepted."
       },
+      "OpenSoundStream": {
+        "description": "GET /audio/devices lists it as an input of the kind web, with this name, until\nthe client closes this id or its connection ends. LedFx listens to it if it is\nthe chosen input and something needs sound. When a chosen input is back under\nits name, LedFx listens to it again. If several streams have one name, LedFx hears\nthe one that opened last, and the one before it once that has ended.\n\nSend the sound as it is made. LedFx takes blocks of up to a tenth of a second,\nas much sound as is played and a tenth more, and a quarter of a second at once\nafter a pause. It leaves out what is over that, and says so with an error once a\nsecond at most.",
+        "name": "open_sound_stream",
+        "payload": {
+          "$ref": "#/components/schemas/OpenSoundStream"
+        },
+        "summary": "Be one of LedFx's sound inputs, and send it sound."
+      },
       "PreviewFrame": {
         "contentType": "application/octet-stream",
         "description": "Little-endian. Byte 0: 1, the kind, whose layout never changes. 1: reserved. 2-3: rows. 4-5: columns. 6-7: reserved. 8-11: the id of the message that opened it. From 12: the pixels, row by row, a byte each for red, green and blue.",
@@ -207,6 +221,47 @@
           "$ref": "#/components/schemas/SendClientMessage"
         },
         "summary": "Send a message to other clients that joined, of v2 or of v1."
+      },
+      "SoundBlock": {
+        "contentType": "application/octet-stream",
+        "description": "Little-endian. Byte 0: 3, the kind, whose layout never changes. 1: reserved. 2-3: rows. 4-5: columns. 6-7: reserved. 8-11: the id of the message that opened it. From 12: the samples of one channel, a signed 16-bit integer each. One row, with a column for each sample: at most a tenth of a second.",
+        "name": "SoundBlock",
+        "payload": {
+          "format": "binary",
+          "type": "string"
+        },
+        "summary": "The next piece of sound.",
+        "x-ledfx-binary-data": {
+          "type": "int16",
+          "values_per_cell": 1
+        },
+        "x-ledfx-binary-header": {
+          "byte_order": "little",
+          "fields": [
+            {
+              "name": "kind",
+              "offset": 0,
+              "type": "uint8"
+            },
+            {
+              "name": "rows",
+              "offset": 2,
+              "type": "uint16"
+            },
+            {
+              "name": "columns",
+              "offset": 4,
+              "type": "uint16"
+            },
+            {
+              "name": "id",
+              "offset": 8,
+              "type": "uint32"
+            }
+          ],
+          "length": 12
+        },
+        "x-ledfx-binary-kind": 3
       },
       "SoundSignals": {
         "description": "It has the sources that were asked for.",
@@ -1033,6 +1088,47 @@
           "fps"
         ],
         "title": "Ok",
+        "type": "object"
+      },
+      "OpenSoundStream": {
+        "additionalProperties": false,
+        "description": "Be one of LedFx's sound inputs, and send it sound.\n\nGET /audio/devices lists it as an input of the kind web, with this name, until\nthe client closes this id or its connection ends. LedFx listens to it if it is\nthe chosen input and something needs sound. When a chosen input is back under\nits name, LedFx listens to it again. If several streams have one name, LedFx hears\nthe one that opened last, and the one before it once that has ended.\n\nSend the sound as it is made. LedFx takes blocks of up to a tenth of a second,\nas much sound as is played and a tenth more, and a quarter of a second at once\nafter a pause. It leaves out what is over that, and says so with an error once a\nsecond at most.",
+        "properties": {
+          "id": {
+            "description": "Chosen by the client. It names what this message opens until a close or the end of the connection; used again, it replaces that.",
+            "maximum": 4294967295,
+            "minimum": 0,
+            "title": "ID",
+            "type": "integer"
+          },
+          "name": {
+            "description": "What people call this input",
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]*$",
+            "title": "Name",
+            "type": "string"
+          },
+          "sample_rate": {
+            "description": "Samples a second, as an AudioContext's sampleRate says",
+            "maximum": 384000,
+            "minimum": 8000,
+            "title": "Sample rate",
+            "type": "integer"
+          },
+          "type": {
+            "const": "open_sound_stream",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "name",
+          "sample_rate"
+        ],
+        "title": "OpenSoundStream",
         "type": "object"
       },
       "Problem": {
@@ -1982,7 +2078,7 @@
   },
   "defaultContentType": "application/json",
   "info": {
-    "description": "What changes in LedFx while it happens, over one websocket. Clients must ignore message types, resources and fields they do not know: new ones are additive. LedFx answers a message it does not know with an error. The first byte of a binary message is its kind. The layout of a kind never changes: another layout gets a kind of its own, which comes only to a client that asks for it when it subscribes. Bytes that no field of the header has are reserved: LedFx sends 0, and clients must ignore what they hold.",
+    "description": "What changes in LedFx while it happens, over one websocket. Clients must ignore message types, resources and fields they do not know: new ones are additive. LedFx answers a message it does not know with an error. The first byte of a binary message is its kind. The layout of a kind never changes: another layout gets a kind of its own, which comes only to a client that asks for it when it subscribes. Bytes that no field of the header has are reserved: LedFx sends 0, and clients must ignore what they hold. A client that sends binary messages puts 0 there too.",
     "title": "LedFx live API",
     "version": "2.0.0"
   },
@@ -2073,6 +2169,53 @@
       "tags": [
         {
           "name": "clients"
+        }
+      ]
+    },
+    "open_sound_stream": {
+      "action": "receive",
+      "channel": {
+        "$ref": "#/channels/websocket"
+      },
+      "messages": [
+        {
+          "$ref": "#/channels/websocket/messages/OpenSoundStream"
+        }
+      ],
+      "reply": {
+        "channel": {
+          "$ref": "#/channels/websocket"
+        },
+        "messages": [
+          {
+            "$ref": "#/channels/websocket/messages/Ok"
+          },
+          {
+            "$ref": "#/channels/websocket/messages/Refused"
+          }
+        ]
+      },
+      "summary": "Be one of LedFx's sound inputs, and send it sound.",
+      "tags": [
+        {
+          "name": "sound"
+        }
+      ]
+    },
+    "open_sound_stream.takes": {
+      "action": "receive",
+      "channel": {
+        "$ref": "#/channels/websocket"
+      },
+      "messages": [
+        {
+          "$ref": "#/channels/websocket/messages/SoundBlock"
+        }
+      ],
+      "summary": "What the client sends into the stream of open_sound_stream.",
+      "tags": [
+        {
+          "name": "sound"
         }
       ]
     },

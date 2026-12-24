@@ -53,6 +53,11 @@ def tables() -> str:
     for name, operation in sorted(operations.items()):
         if as_dict(operation)["action"] != "receive":
             continue
+        if name.endswith(".takes"):
+            streamed = named(operation)
+            received.update(streamed)
+            from_client.extend(row(message, "-") for message in streamed)
+            continue
         [message] = named(operation)
         received.add(message)
         later = [type_of(sent) for sent in named(operations.get(f"{name}.sends"))]

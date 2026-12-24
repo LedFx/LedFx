@@ -136,6 +136,7 @@ TABLET: Json = {"name": "Tablet", "client_type": "display"}
 CASES = {
     "close": Case({}),
     "join_clients": Case(TABLET, another_client_writes),
+    "open_sound_stream": Case({"name": "Tablet", "sample_rate": 48000}),
     "send_client_message": Case(
         {
             "topic": "custom",

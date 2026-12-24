@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 from numpy.typing import NDArray
+from typing_extensions import Buffer
 
 from ledfx.events import AudioDeviceListChangedEvent, Events
 
@@ -33,6 +34,12 @@ MOST_SAMPLES_WITHOUT_RATE = 96000
 # that each gave. A browser can be back before its old connection ends, and two
 # browsers can have the same name.
 _SOURCES: dict[str, dict[Hashable, int | None]] = {}
+
+
+def latest_source(client: str) -> Hashable | None:
+    """Where the latest sound with this name comes from. Of the streams of v2 with one
+    name, only that one is heard."""
+    return next(reversed(_SOURCES.get(client, {})), None)
 
 
 def list_web_audio(
@@ -75,7 +82,7 @@ def forget_source(source: Hashable, ledfx: "LedFxCore") -> None:
             unlist_web_audio(ledfx.events, client)
 
 
-def pcm16_to_float32(pcm: bytes) -> Samples:
+def pcm16_to_float32(pcm: Buffer) -> Samples:
     """Little-endian signed 16-bit PCM as float32 samples in [-1, 1].
 
     A sample of 0 or more is divided by 32767 and a negative one by 32768,
