@@ -14,6 +14,7 @@ Devices
    hue
    lifx
    nanoleaf
+   open_pixel_control
    openrgb
    osc
    spi_ws281x
