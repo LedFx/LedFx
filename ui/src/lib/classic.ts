@@ -1,5 +1,4 @@
-// The page before this one, which LedFx serves at classic/ until the release candidate of 3.0.0.
-// All of this goes with it.
+// The page before this one, which LedFx serves at classic/. All of this goes when that page does.
 
 /** The first part of its addresses for what is only there. It takes them in any case. */
 const ONLY_THERE = ['visualiser', 'yzflow', 'reactflow', 'graph', 'user', 'connect'];

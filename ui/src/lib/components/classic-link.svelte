@@ -1,5 +1,5 @@
 <script lang="ts">
-	// Goes with the classic page, before the release candidate of LedFx 3.0.0.
+	// Goes when the classic page does.
 	import { ParaglideMessage } from '@inlang/paraglide-js-svelte';
 	import { m } from '$lib/paraglide/messages.js';
 </script>

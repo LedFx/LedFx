@@ -1,8 +1,8 @@
 # Frontend
 
 ```{note}
-The BG Visualiser is only in the [classic page](../../guide/classic_page.md), at `/classic/`
-until the release candidate of LedFx 3.0.0. The steps and pictures here are of that page.
+The BG Visualiser is only in the [classic page](../../guide/classic_page.md), at `/classic/`.
+The steps and pictures here are of that page.
 ```
 
 ## Overview

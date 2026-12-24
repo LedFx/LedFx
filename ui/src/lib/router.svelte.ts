@@ -82,8 +82,8 @@ const ROUTES: { name: Address['name']; section: string; params?: (typeof PARAMS)
 ];
 
 /**
- * Where links to the classic page lead here, by its section, which it takes in any case. They go with
- * that page, before the release candidate of 3.0.0.
+ * Where links to the classic page lead here, by its section, which it takes in any case. They go when
+ * that page does.
  */
 const CLASSIC_SECTIONS: Record<string, Address> = {
 	home: { name: 'lights' },

@@ -1,8 +1,8 @@
 """LedFx's two web pages: the one from ui/ at /, and the one before it at /classic/.
 
-The classic page goes away in 3.0.0. Its scripts, styles and fonts name each other
-from the root, so those folders stay there. The new page has its files directly in
-/static, where they are in nobody's way.
+The classic page has what the new one doesn't have yet. Its scripts, styles and fonts
+name each other from the root, so those folders stay there. The new page has its files
+directly in /static, where they are in nobody's way.
 """
 
 import asyncio
