@@ -1,4 +1,6 @@
 node_modules/
+# Your own keys.
+.env
 test-results/
 
 # LedFx's own .gitignore leaves lock files out. This one is needed.

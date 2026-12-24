@@ -20,7 +20,7 @@ npm run verify                        # after a change here: format, lint, types
 
 Build LedFx's web page first: `npm ci && npm run build` in `ui/`. Without it, the tests that go through the page are skipped. Most don't: they use LedFx's API, and look at what reached a light.
 
-`npm run up -- wled` adds WLED's real firmware. Building it the first time takes several minutes.
+`npm run up -- wled` adds WLED's real firmware. Building it the first time takes several minutes. `npm run up -- soloist` adds Spotify: [see below](#spotify).
 
 LedFx runs from this checkout, or from the one that `LEDFX_DIR` names, read-only. After a change there, run `up` again: it starts everything afresh. After a change to the wall, `docker restart ledfx-testbed-wall-1` is enough.
 
@@ -53,13 +53,14 @@ Home Assistant, Music Assistant and the broker have the same account: `testbed` 
 | Sendspin                                                                                                            | a small server with Sendspin's own library                                                         | LedFx hears its music                                                         |
 | Snapcast                                                                                                            | Snapcast's own server                                                                              | LedFx hears its music                                                         |
 | Music Assistant                                                                                                     | Music Assistant                                                                                    | LedFx is one of its players, and hears it                                     |
+| Spotify                                                                                                             | Soloist, Spotify's own speaker program, with `up soloist` and your account                         | LedFx's computer reaches it                                                   |
 | A sound card                                                                                                        | PulseAudio with a speaker that doesn't exist                                                       | LedFx hears what is played on it                                              |
 
 The music is made when it starts, so it isn't anybody's recording.
 
 ## What isn't in it
 
-- **Spotify** needs a real account. **Launchpad**, MIDI and a **Raspberry Pi's pins** need hardware.
+- **Launchpad**, MIDI and a **Raspberry Pi's pins** need hardware.
 - **LIFX** bulbs, tiles and candles: one address is one device, and here it is a strip. Change the last lines of `lifx/Dockerfile` for another.
 - **Nanoleaf's first panels** (Light Panels), which LedFx addresses in another way.
 - **A search that finds WLED's own firmware.** The emulated network card lets no multicast in, so the firmware never hears the question. The wall answers it.
@@ -67,6 +68,24 @@ The music is made when it starts, so it isn't anybody's recording.
 - **A lamp's own limits.** The stand-ins show any number of pixels.
 - **How it looks on real LEDs**, and how long they take. Only a camera can tell. Nor is there Wi-Fi that drops packets.
 - **WLED's firmware at full speed.** The emulated chip takes 60 frames a second, and it answers web requests, but both at once lock it up. The test sends 20. That is the emulation or this unmerged branch ([WLED-MM#303](https://github.com/MoonModules/WLED-MM/pull/303)): it says nothing about a real WLED.
+
+## Spotify
+
+[Soloist](https://developer.spotify.com/personal/documentation/soloist) is Spotify's own speaker program. It needs an account with Premium.
+
+1. [Get a key for Soloist](https://developer.spotify.com/dashboard/soloist) from Spotify.
+2. Write it in `testbed/.env`, which git leaves out, or set the variable yourself:
+
+   ```sh
+   SOLOIST_API_KEY=your key
+   ```
+
+3. Pair it with your account, once: `npm run pair`, and choose "LedFx" from the devices in your Spotify app. The app has to be on the same network as this machine. The key doesn't replace this: Soloist has no other way to log in.
+4. `npm run up -- soloist`
+
+From then on "LedFx" is a speaker in your Spotify app. What you play there comes out of the sound card that LedFx listens to, and LedFx finds Soloist at `127.0.0.1:9090`, as if it ran on the same computer.
+
+The key and the pairing stay in a Docker volume on this machine, also after `down`. `npm run down -- --all` deletes both. Never hand on the image `ledfx-testbed/soloist`: Spotify wants everybody to get the program from them. Each version stops working 90 days after it was made. `up` gets the newest.
 
 ## Record what arrives
 
@@ -112,7 +131,7 @@ LedFx asks a WLED every 2 seconds here how it is. Otherwise it does so every 30.
 
 ## How it stays closed
 
-`lan` is a network without a way out: not to this machine, nor to yours. Only `door` is on a normal network as well. It passes connections from `127.0.0.1` to the services, and starts none itself. That matters because LedFx searches, broadcasts to and drives whatever it finds. Never give another service `ports` or `network_mode: host`. It also asks nobody outside for a service that isn't running, or your network's own `home-assistant` could answer. `isolation.spec.ts` checks all this.
+`lan` is a network without a way out: not to this machine, nor to yours. Only `door` is on a normal network as well, and Soloist when you ask for it. `door` passes connections from `127.0.0.1` to the services, and starts none itself. Soloist plays from Spotify and passes nothing on, so LedFx can't get out through it. `npm run pair` runs Soloist alone on your own network, until it is paired. That matters because LedFx searches, broadcasts to and drives whatever it finds. Never give another service `ports` or `network_mode: host`. `door` also asks nobody outside for a service that isn't running, or your network's own `home-assistant` could answer. `isolation.spec.ts` checks all this.
 
 ## Adding a light
 

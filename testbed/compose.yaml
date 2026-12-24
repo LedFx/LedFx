@@ -1,7 +1,8 @@
 # LedFx among real services, on a network without a way out. See README.md.
 #
-# Only "door" is on a normal network too, and only on 127.0.0.1 of this machine. Never give another
-# service "ports" or "network_mode: host": LedFx searches, broadcasts and drives whatever it finds.
+# Only "door" is on a normal network too, and only on 127.0.0.1 of this machine, and Soloist, which plays
+# from Spotify. Never give another service "ports" or "network_mode: host": LedFx searches, broadcasts and
+# drives whatever it finds.
 name: ledfx-testbed
 
 networks:
@@ -17,6 +18,12 @@ volumes:
   ledfx-env: {}
   uv-cache: {}
   music: {}
+  # That Soloist is paired with your Spotify account. "down --all" forgets it.
+  soloist-data: {}
+
+secrets:
+  soloist_api_key:
+    environment: SOLOIST_API_KEY
 
 services:
   door:
@@ -153,6 +160,57 @@ services:
       start_period: 90s
     cpus: 2
     mem_limit: 1g
+
+  # Spotify's speaker program, only with "up soloist" and a key of your own. LedFx can't get out through
+  # it: it passes nothing on.
+  soloist:
+    profiles: [soloist]
+    build: soloist
+    image: ledfx-testbed/soloist
+    networks: [lan, outside]
+    depends_on: { ledfx: { condition: service_healthy } } # for its address, and its sound card
+    sysctls: { net.ipv4.ip_forward: 0 }
+    secrets: [soloist_api_key]
+    volumes:
+      - soloist-data:/data
+    healthcheck:
+      test: soloist ctl status --data-dir /data
+      interval: 2s
+      start_period: 20s
+    init: true
+    cpus: 1
+    mem_limit: 512m
+
+  # LedFx only looks for Soloist on its own computer. This makes it look as if it were there.
+  soloist-wire:
+    profiles: [soloist]
+    image: ledfx-testbed/soloist
+    network_mode: service:ledfx
+    depends_on: { soloist: { condition: service_healthy } }
+    command: socat TCP-LISTEN:9090,bind=127.0.0.1,fork,reuseaddr TCP:soloist:9090
+    healthcheck:
+      # 2382 is 9090. In state 0A it listens.
+      test: grep -q ":2382 .* 0A " /proc/net/tcp
+      interval: 2s
+      start_period: 20s
+    init: true
+    cpus: 1
+    mem_limit: 64m
+
+  # Pairs Soloist with your account, once: "npm run pair". Your Spotify app has to find it, so for that
+  # long it is on your own network. LedFx isn't, and need not run.
+  soloist-pair:
+    profiles: [pair]
+    build: soloist
+    image: ledfx-testbed/soloist
+    network_mode: host
+    secrets: [soloist_api_key]
+    volumes:
+      - soloist-data:/data
+    command: /start.sh --pair
+    init: true
+    cpus: 1
+    mem_limit: 512m
 
   mosquitto:
     image: eclipse-mosquitto:2@sha256:fa12172a051310efe5bcb7a6a11b77bd5faacb82cbacd7742aa758bf024fd8e4

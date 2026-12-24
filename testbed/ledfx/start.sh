@@ -12,10 +12,12 @@ cd "$HOME"
 export PATH="/env/bin:$PATH" PYTHONPATH=/ledfx PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 as_ledfx=(setpriv --reuid ledfx --regid ledfx --clear-groups --inh-caps=-all --bounding-set=-all)
 
-# A sound card without a speaker. LedFx listens to what is played on it, as it does on a computer.
+# A sound card without a speaker. LedFx listens to what is played on it, as it does on a computer. Soloist
+# plays on it from its own container, so it also takes music over this network.
 export XDG_RUNTIME_DIR="$HOME"
 "${as_ledfx[@]}" pulseaudio --daemonize --exit-idle-time=-1 --log-target=stderr --log-level=error -n \
 	--load="module-native-protocol-unix" \
+	--load="module-native-protocol-tcp auth-anonymous=1" \
 	--load="module-null-sink sink_name=speaker sink_properties=device.description=Speaker"
 "${as_ledfx[@]}" pactl set-default-source speaker.monitor
 
