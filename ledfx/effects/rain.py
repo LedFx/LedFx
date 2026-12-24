@@ -49,7 +49,7 @@ class RainAudioEffect(AudioReactiveEffect):
         lows_sensitivity: Annotated[
             CoercedFloat,
             InForms(
-                title="Threshold for the bass",
+                title="Rise of the bass",
                 help="How much louder the bass has to get for a drop. Lower gives "
                 "more drops.",
             ),
@@ -57,7 +57,7 @@ class RainAudioEffect(AudioReactiveEffect):
         mids_sensitivity: Annotated[
             CoercedFloat,
             InForms(
-                title="Threshold for the mids",
+                title="Rise of the mids",
                 help="How much louder the mids have to get for a drop. Lower gives "
                 "more drops.",
             ),
@@ -65,7 +65,7 @@ class RainAudioEffect(AudioReactiveEffect):
         high_sensitivity: Annotated[
             CoercedFloat,
             InForms(
-                title="Threshold for the highs",
+                title="Rise of the highs",
                 help="How much louder the highs have to get for a drop. Lower gives "
                 "more drops.",
             ),

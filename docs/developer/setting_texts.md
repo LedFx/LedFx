@@ -34,6 +34,7 @@ for the old name in `docs/`.
 | **Reactivity** | How much the sound changes the effect. With **Speed**, **Size**, **Density** or **Spin** before it: how much it changes that |
 | **Response speed** | How quickly the effect follows a change of the sound |
 | **Threshold** | How loud something has to be before it counts |
+| **Rise of …** | How much louder a part of the sound has to get, whatever its loudness |
 | **Smoothing** | Higher or on is calmer, with fewer quick jumps |
 | **Fade speed** | How fast something goes out. Higher is faster |
 | **Afterglow** | How long something stays bright. Higher is longer |

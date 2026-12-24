@@ -9161,7 +9161,7 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
+             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
              */
             background_color?: string;
             /**
@@ -9232,7 +9232,7 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
+             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
              */
             background_color?: string;
             /**
@@ -9313,7 +9313,7 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
+             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
              */
             background_color?: string;
             /**
@@ -9418,7 +9418,7 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
+             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
              */
             background_color?: string;
             /**
@@ -9505,7 +9505,7 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
+             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
              */
             background_color?: string;
             /**
@@ -9595,7 +9595,7 @@ export interface components {
             mirror?: boolean;
             /**
              * Grow from the middle
-             * @description The graph goes up and down from the middle. Off: up from the bottom.
+             * @description The graph goes up and down from the middle. Off: down from the top.
              */
             mirror_effect?: boolean;
             /**
@@ -9620,7 +9620,7 @@ export interface components {
             size?: number;
             /**
              * Show a test pattern
-             * @description To check how the matrix is set up.
+             * @description A white frame, and a line from each corner, the red one from the top left. They show whether the matrix is turned or mirrored.
              */
             test?: boolean;
         };
@@ -9644,12 +9644,12 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
+             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
              */
             background_color?: string;
             /**
              * Fit of the background
-             * @description How it fits this light, if its own has another shape.
+             * @description What to do when the light it comes from has more or fewer LEDs or rows than this one.
              * @enum {string}
              */
             background_stretch?: "2d full" | "2d tile";
@@ -9680,7 +9680,7 @@ export interface components {
             foreground?: string;
             /**
              * Fit of the foreground
-             * @description How it fits this light, if its own has another shape.
+             * @description What to do when the light it comes from has more or fewer LEDs or rows than this one.
              * @enum {string}
              */
             foreground_stretch?: "2d full" | "2d tile";
@@ -9701,7 +9701,7 @@ export interface components {
             mask_cutoff?: number;
             /**
              * Fit of the mask
-             * @description How it fits this light, if its own has another shape.
+             * @description What to do when the light it comes from has more or fewer LEDs or rows than this one.
              * @enum {string}
              */
             mask_stretch?: "2d full" | "2d tile";
@@ -9726,7 +9726,7 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
+             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
              */
             background_color?: string;
             /**
@@ -9807,7 +9807,7 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
+             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
              */
             background_color?: string;
             /**
@@ -9883,7 +9883,7 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
+             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
              */
             background_color?: string;
             /**
@@ -9954,7 +9954,7 @@ export interface components {
             screen?: number;
             /**
              * Show a test pattern
-             * @description To check how the matrix is set up.
+             * @description A white frame, and a line from each corner, the red one from the top left. They show whether the matrix is turned or mirrored.
              */
             test?: boolean;
             /**
@@ -9978,7 +9978,7 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
+             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
              */
             background_color?: string;
             /**
@@ -10003,7 +10003,7 @@ export interface components {
             flip?: boolean;
             /**
              * Threshold
-             * @description Notes weaker than this show nothing.
+             * @description Notes weaker than this only glow faintly.
              */
             floor?: number;
             /**
@@ -10013,7 +10013,7 @@ export interface components {
             gap?: boolean;
             /**
              * Time to follow quieter music (seconds)
-             * @description How long it takes, when the music gets quieter, until its notes are half as bright again.
+             * @description How long the notes take to get bright again after the music gets quieter.
              */
             level_decay_s?: number;
             /**
@@ -10042,7 +10042,7 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
+             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
              */
             background_color?: string;
             /**
@@ -10155,7 +10155,7 @@ export interface components {
             stretch_height?: number;
             /**
              * Show a test pattern
-             * @description To check how the matrix is set up.
+             * @description A white frame, and a line from each corner, the red one from the top left. They show whether the matrix is turned or mirrored.
              */
             test?: boolean;
         };
@@ -10174,7 +10174,7 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
+             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
              */
             background_color?: string;
             /**
@@ -10275,7 +10275,7 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
+             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
              */
             background_color?: string;
             /**
@@ -10383,7 +10383,7 @@ export interface components {
             tail_segments?: number;
             /**
              * Show a test pattern
-             * @description To check how the matrix is set up.
+             * @description A white frame, and a line from each corner, the red one from the top left. They show whether the matrix is turned or mirrored.
              */
             test?: boolean;
             /**
@@ -10407,7 +10407,7 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
+             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
              */
             background_color?: string;
             /**
@@ -10466,7 +10466,7 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
+             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
              */
             background_color?: string;
             /**
@@ -10544,7 +10544,7 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
+             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
              */
             background_color?: string;
             /**
@@ -10631,7 +10631,7 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
+             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
              */
             background_color?: string;
             /**
@@ -10702,7 +10702,7 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
+             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
              */
             background_color?: string;
             /**
@@ -10817,7 +10817,7 @@ export interface components {
             peak_marks?: boolean;
             /**
              * Size of the peak marks (%)
-             * @description How much of the height each mark covers. 0: no marks.
+             * @description How much of the height each mark covers. On a bar it is one LED at least.
              */
             peak_percent?: number;
             /**
@@ -10853,7 +10853,7 @@ export interface components {
             spin_multiplier?: number;
             /**
              * Show a test pattern
-             * @description To check how the matrix is set up.
+             * @description A white frame, and a line from each corner, the red one from the top left. They show whether the matrix is turned or mirrored.
              */
             test?: boolean;
         };
@@ -10872,7 +10872,7 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
+             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
              */
             background_color?: string;
             /**
@@ -10943,7 +10943,7 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
+             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
              */
             background_color?: string;
             /**
@@ -11036,7 +11036,7 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
+             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
              */
             background_color?: string;
             /**
@@ -11127,7 +11127,7 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
+             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
              */
             background_color?: string;
             /**
@@ -11216,7 +11216,7 @@ export interface components {
             spawn_rate?: number;
             /**
              * Show a test pattern
-             * @description To check how the matrix is set up.
+             * @description A white frame, and a line from each corner, the red one from the top left. They show whether the matrix is turned or mirrored.
              */
             test?: boolean;
             /**
@@ -11240,7 +11240,7 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
+             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
              */
             background_color?: string;
             /**
@@ -11296,7 +11296,7 @@ export interface components {
             rotate?: number;
             /**
              * Show a test pattern
-             * @description To check how the matrix is set up.
+             * @description A white frame, and a line from each corner, the red one from the top left. They show whether the matrix is turned or mirrored.
              */
             test?: boolean;
         };
@@ -11315,7 +11315,7 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
+             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
              */
             background_color?: string;
             /**
@@ -11403,7 +11403,7 @@ export interface components {
             rotate?: number;
             /**
              * Show a test pattern
-             * @description To check how the matrix is set up.
+             * @description A white frame, and a line from each corner, the red one from the top left. They show whether the matrix is turned or mirrored.
              */
             test?: boolean;
         };
@@ -11422,7 +11422,7 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
+             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
              */
             background_color?: string;
             /**
@@ -11499,7 +11499,7 @@ export interface components {
             rotate?: number;
             /**
              * Show a test pattern
-             * @description To check how the matrix is set up.
+             * @description A white frame, and a line from each corner, the red one from the top left. They show whether the matrix is turned or mirrored.
              */
             test?: boolean;
         };
@@ -11518,7 +11518,7 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
+             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
              */
             background_color?: string;
             /**
@@ -11604,7 +11604,7 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
+             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
              */
             background_color?: string;
             /**
@@ -11656,7 +11656,7 @@ export interface components {
             mirror?: boolean;
             /**
              * Moving brightness
-             * @description The brightness goes up and down along the light by itself, whatever the music does.
+             * @description A part of the light is darker, and that part moves by itself, whatever the music does.
              */
             modulate?: boolean;
             /**
@@ -11691,7 +11691,7 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
+             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
              */
             background_color?: string;
             /**
@@ -11778,7 +11778,7 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
+             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
              */
             background_color?: string;
             /**
@@ -11875,7 +11875,7 @@ export interface components {
             spin?: boolean;
             /**
              * Show a test pattern
-             * @description To check how the matrix is set up.
+             * @description A white frame, and a line from each corner, the red one from the top left. They show whether the matrix is turned or mirrored.
              */
             test?: boolean;
         };
@@ -11894,7 +11894,7 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
+             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
              */
             background_color?: string;
             /**
@@ -11970,7 +11970,7 @@ export interface components {
             force_fit?: boolean;
             /**
              * Half speed
-             * @description Takes two beats for what else takes one.
+             * @description A frame on the beat comes on every second beat, so the picture moves half as fast.
              */
             half_beat?: boolean;
             /**
@@ -12031,7 +12031,7 @@ export interface components {
             stretch_vertical?: number;
             /**
              * Show a test pattern
-             * @description To check how the matrix is set up.
+             * @description A white frame, and a line from each corner, the red one from the top left. They show whether the matrix is turned or mirrored.
              */
             test?: boolean;
         };
@@ -12050,7 +12050,7 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
+             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
              */
             background_color?: string;
             /**
@@ -12136,7 +12136,7 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
+             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
              */
             background_color?: string;
             /**
@@ -12208,7 +12208,7 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
+             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
              */
             background_color?: string;
             /**
@@ -12289,7 +12289,7 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
+             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
              */
             background_color?: string;
             /**
@@ -12346,12 +12346,12 @@ export interface components {
             mirror?: boolean;
             /**
              * Reactivity
-             * @description How much speed the bass adds to the bands. It is as much at every Speed.
+             * @description How much speed the bass adds to the flow. It is as much at every Speed.
              */
             reactivity?: number;
             /**
              * Speed
-             * @description How fast the bands flow by themselves. What the bass adds is up to Reactivity.
+             * @description How fast the stripes flow by themselves. What the bass adds is up to Reactivity.
              */
             speed?: number;
         };
@@ -12370,11 +12370,11 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
+             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
              */
             background_color?: string;
             /**
-             * Brightness of the bands
+             * Brightness of the stripes
              * @description Lower lets the white flashes stand out more.
              */
             bg_bright?: number;
@@ -12426,7 +12426,7 @@ export interface components {
              */
             gradient_source?: "auto" | "manual" | "album";
             /**
-             * Width of the bands
+             * Width of the stripes
              * @description Higher leaves less darkness between them.
              */
             lava_width?: number;
@@ -12437,12 +12437,12 @@ export interface components {
             mirror?: boolean;
             /**
              * Reactivity
-             * @description How much the bass speeds up the bright bands, shifts their colors and makes them swell.
+             * @description How much the bass speeds up the bright stripes, shifts their colors and makes them swell.
              */
             reactivity?: number;
             /**
              * Speed
-             * @description How fast the bright bands flow. The white flashes do not follow it.
+             * @description How fast the bright stripes flow. The white flashes do not follow it.
              */
             speed?: number;
             /**
@@ -12456,8 +12456,8 @@ export interface components {
              */
             strobe_decay_rate?: number;
             /**
-             * Flashes in a row
-             * @description How soon one flash can follow the last. At 0 there is one a second at most.
+             * How often it can flash
+             * @description Higher lets one flash follow the last sooner. At 0 there is one a second at most.
              */
             strobe_rate?: number;
             /**
@@ -12486,7 +12486,7 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
+             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
              */
             background_color?: string;
             /**
@@ -12561,7 +12561,7 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
+             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
              */
             background_color?: string;
             /**
@@ -12644,7 +12644,7 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
+             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
              */
             background_color?: string;
             /**
@@ -12747,7 +12747,7 @@ export interface components {
             stretch?: number;
             /**
              * Show a test pattern
-             * @description To check how the matrix is set up.
+             * @description A white frame, and a line from each corner, the red one from the top left. They show whether the matrix is turned or mirrored.
              */
             test?: boolean;
             /**
@@ -12776,7 +12776,7 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
+             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
              */
             background_color?: string;
             /**
@@ -12917,7 +12917,7 @@ export interface components {
             speed_option_1?: number;
             /**
              * Show a test pattern
-             * @description To check how the matrix is set up.
+             * @description A white frame, and a line from each corner, the red one from the top left. They show whether the matrix is turned or mirrored.
              */
             test?: boolean;
             /**
@@ -12974,7 +12974,7 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
+             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
              */
             background_color?: string;
             /**
@@ -13050,7 +13050,7 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
+             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
              */
             background_color?: string;
             /**
@@ -13125,7 +13125,7 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
+             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
              */
             background_color?: string;
             /**
@@ -13229,7 +13229,7 @@ export interface components {
             rotate?: number;
             /**
              * Show a test pattern
-             * @description To check how the matrix is set up.
+             * @description A white frame, and a line from each corner, the red one from the top left. They show whether the matrix is turned or mirrored.
              */
             test?: boolean;
             /**
@@ -13253,7 +13253,7 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
+             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
              */
             background_color?: string;
             /**
@@ -13362,7 +13362,7 @@ export interface components {
             stretch_vertical?: number;
             /**
              * Show a test pattern
-             * @description To check how the matrix is set up.
+             * @description A white frame, and a line from each corner, the red one from the top left. They show whether the matrix is turned or mirrored.
              */
             test?: boolean;
         };
@@ -13381,7 +13381,7 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
+             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
              */
             background_color?: string;
             /**
@@ -13463,7 +13463,7 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
+             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
              */
             background_color?: string;
             /**
@@ -13555,7 +13555,7 @@ export interface components {
             star?: number;
             /**
              * Show a test pattern
-             * @description To check how the matrix is set up.
+             * @description A white frame, and a line from each corner, the red one from the top left. They show whether the matrix is turned or mirrored.
              */
             test?: boolean;
             /**
@@ -13589,7 +13589,7 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
+             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
              */
             background_color?: string;
             /**
@@ -13619,7 +13619,7 @@ export interface components {
              */
             high_color?: string;
             /**
-             * Threshold for the highs
+             * Rise of the highs
              * @description How much louder the highs have to get for a drop. Lower gives more drops.
              */
             high_sensitivity?: number;
@@ -13630,7 +13630,7 @@ export interface components {
              */
             lows_color?: string;
             /**
-             * Threshold for the bass
+             * Rise of the bass
              * @description How much louder the bass has to get for a drop. Lower gives more drops.
              */
             lows_sensitivity?: number;
@@ -13641,7 +13641,7 @@ export interface components {
              */
             mids_color?: string;
             /**
-             * Threshold for the mids
+             * Rise of the mids
              * @description How much louder the mids have to get for a drop. Lower gives more drops.
              */
             mids_sensitivity?: number;
@@ -13678,7 +13678,7 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
+             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
              */
             background_color?: string;
             /**
@@ -13732,7 +13732,7 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
+             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
              */
             background_color?: string;
             /**
@@ -13802,7 +13802,7 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
+             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
              */
             background_color?: string;
             /**
@@ -13911,7 +13911,7 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
+             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
              */
             background_color?: string;
             /**
@@ -13995,7 +13995,7 @@ export interface components {
             mirror?: boolean;
             /**
              * Moving brightness
-             * @description The brightness goes up and down along the light by itself, whatever the music does.
+             * @description A part of the light is darker, and that part moves by itself, whatever the music does.
              */
             modulate?: boolean;
             /**
@@ -14045,7 +14045,7 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
+             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
              */
             background_color?: string;
             /**
@@ -14178,7 +14178,7 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
+             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
              */
             background_color?: string;
             /**
@@ -14262,8 +14262,8 @@ export interface components {
              */
             gradient_source?: "auto" | "manual" | "album";
             /**
-             * Loudness measured by
-             * @description How LedFx finds out how loud the bass, the mids and the highs are.
+             * Bass, mids and highs from
+             * @description Which sounds each of the three bars listens to.
              * @enum {string}
              */
             input_source?: "Power" | "Melbank";
@@ -14308,7 +14308,7 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
+             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
              */
             background_color?: string;
             /**
@@ -14385,7 +14385,7 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
+             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
              */
             background_color?: string;
             /**
@@ -14462,7 +14462,7 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
+             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
              */
             background_color?: string;
             /**
@@ -14498,7 +14498,7 @@ export interface components {
             mirror?: boolean;
             /**
              * Moving brightness
-             * @description The brightness goes up and down along the light by itself, whatever the music does.
+             * @description A part of the light is darker, and that part moves by itself, whatever the music does.
              */
             modulate?: boolean;
             /**
@@ -14533,7 +14533,7 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
+             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
              */
             background_color?: string;
             /**
@@ -14631,7 +14631,7 @@ export interface components {
             stretch?: number;
             /**
              * Show a test pattern
-             * @description To check how the matrix is set up.
+             * @description A white frame, and a line from each corner, the red one from the top left. They show whether the matrix is turned or mirrored.
              */
             test?: boolean;
             /**
@@ -14655,7 +14655,7 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
+             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
              */
             background_color?: string;
             /**
@@ -14754,7 +14754,7 @@ export interface components {
             speed?: number;
             /**
              * Show a test pattern
-             * @description To check how the matrix is set up.
+             * @description A white frame, and a line from each corner, the red one from the top left. They show whether the matrix is turned or mirrored.
              */
             test?: boolean;
         };
@@ -14773,7 +14773,7 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
+             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
              */
             background_color?: string;
             /**
@@ -14822,7 +14822,7 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
+             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
              */
             background_color?: string;
             /**
@@ -14930,7 +14930,7 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
+             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
              */
             background_color?: string;
             /**
@@ -15023,7 +15023,7 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
+             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
              */
             background_color?: string;
             /**
@@ -15154,7 +15154,7 @@ export interface components {
             speed_option_1?: number;
             /**
              * Show a test pattern
-             * @description To check how the matrix is set up.
+             * @description A white frame, and a line from each corner, the red one from the top left. They show whether the matrix is turned or mirrored.
              */
             test?: boolean;
             /**
@@ -15200,7 +15200,7 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
+             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
              */
             background_color?: string;
             /**
@@ -15302,7 +15302,7 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
+             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
              */
             background_color?: string;
             /**
@@ -15385,7 +15385,7 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
+             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
              */
             background_color?: string;
             /**
@@ -15486,7 +15486,7 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
+             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
              */
             background_color?: string;
             /**
@@ -15532,7 +15532,7 @@ export interface components {
             dump?: boolean;
             /**
              * Fade out
-             * @description How much darker a sound gets on its way. At 0 it stays as bright.
+             * @description How far a sound gives way to the background color as it falls. At 0 no background shows.
              */
             fade_out?: number;
             /**
@@ -15589,7 +15589,7 @@ export interface components {
             rotate?: number;
             /**
              * Show a test pattern
-             * @description To check how the matrix is set up.
+             * @description A white frame, and a line from each corner, the red one from the top left. They show whether the matrix is turned or mirrored.
              */
             test?: boolean;
         };
@@ -15608,7 +15608,7 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
+             * @description Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.
              */
             background_color?: string;
             /**

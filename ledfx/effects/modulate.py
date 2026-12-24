@@ -28,7 +28,7 @@ class ModulateEffect(Effect):
             bool,
             InForms(
                 title="Moving brightness",
-                help="The brightness goes up and down along the light by itself, "
+                help="A part of the light is darker, and that part moves by itself, "
                 "whatever the music does.",
             ),
         ] = Field(False, description="Brightness modulation")
@@ -37,6 +37,10 @@ class ModulateEffect(Effect):
             InForms(
                 title="Pattern of the brightness",
                 help="How it moves, while Moving brightness is on.",
+                choice_help={
+                    "sine": "Bright and dark run along the light.",
+                    "breath": "The lit part grows and shrinks.",
+                },
             ),
         ] = Field("sine", description="Choose an animation")
         modulation_speed: Annotated[

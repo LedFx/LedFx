@@ -51,7 +51,10 @@ class Equalizer2d(Twod, GradientEffect):
     class Config(Twod.Config, GradientEffect.Config):
         peak_percent: Annotated[
             CoercedInt,
-            InForms(help="How much of the height each mark covers. 0: no marks."),
+            InForms(
+                help="How much of the height each mark covers. On a bar it is one LED "
+                "at least."
+            ),
         ] = Field(
             1,
             description="Size of the tracer bar that follows a filtered value",

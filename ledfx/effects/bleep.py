@@ -220,8 +220,8 @@ class Bleep(Twod, GradientEffect):
             bool,
             InForms(
                 title="Grow from the middle",
-                help="The graph goes up and down from the middle. Off: up from the "
-                "bottom.",
+                help="The graph goes up and down from the middle. Off: down from "
+                "the top.",
             ),
         ] = Field(False, description="mirror effect")
         grad_power: Annotated[

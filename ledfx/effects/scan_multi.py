@@ -111,9 +111,11 @@ class ScanMultiAudioEffect(AudioReactiveEffect, GradientEffect):
             str,
             OneOf(list(SCAN_MULTI_SOURCES.keys())),
             InForms(
-                title="Loudness measured by",
-                help="How LedFx finds out how loud the bass, the mids and the highs "
-                "are.",
+                title="Bass, mids and highs from",
+                help="Which sounds each of the three bars listens to.",
+                choice_help={
+                    "Melbank": "From its lowest to its highest frequency, in three parts.",
+                },
             ),
         ] = Field("Power", description="Audio processing source for low, mid, high")
         attack: Annotated[

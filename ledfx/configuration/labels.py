@@ -49,8 +49,8 @@ LABELS: Mapping[str, Mapping[str, str]] = {
         "None": "None",
     },
     "input_source": {
-        "Power": "Power of the lows, mids and highs",
-        "Melbank": "Average of each third of the bands",
+        "Power": "The usual ranges",
+        "Melbank": "The range of this light",
     },
     "mask_stretch": _FITTED,
     "mixing_mode": {
@@ -83,7 +83,7 @@ LABELS: Mapping[str, Mapping[str, str]] = {
         "Progressive": "Along the whole height",
         "Stretch": "Along each bar",
     },
-    "pulse_strip": {"Off": "Off", "Lows": "Lows", "Mids": "Mids", "Highs": "Highs"},
+    "pulse_strip": {"Off": "Off", "Lows": "Bass", "Mids": "Mids", "Highs": "Highs"},
     "raindrop_animation": {"Blob": "Blob", "Laser": "Laser", "Ripple": "Ripple"},
     "resize_method": {
         "Fastest": "Fastest",

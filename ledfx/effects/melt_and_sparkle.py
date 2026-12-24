@@ -27,28 +27,28 @@ class MeltSparkle(AudioReactiveEffect, HSVEffect):
         speed: Annotated[
             CoercedFloat,
             InForms(
-                help="How fast the bright bands flow. The white flashes do not "
+                help="How fast the bright stripes flow. The white flashes do not "
                 "follow it."
             ),
         ] = Field(0.5, description="Effect Speed modifier", ge=0.001, le=1)
         reactivity: Annotated[
             CoercedFloat,
             InForms(
-                help="How much the bass speeds up the bright bands, shifts their "
+                help="How much the bass speeds up the bright stripes, shifts their "
                 "colors and makes them swell."
             ),
         ] = Field(0.5, description="Audio Reactive modifier", ge=0.0001, le=1)
         bg_bright: Annotated[
             CoercedFloat,
             InForms(
-                title="Brightness of the bands",
+                title="Brightness of the stripes",
                 help="Lower lets the white flashes stand out more.",
             ),
         ] = Field(0.4, description="Brightness of the melt effect", ge=0, le=1)
         lava_width: Annotated[
             CoercedFloat,
             InForms(
-                title="Width of the bands",
+                title="Width of the stripes",
                 help="Higher leaves less darkness between them.",
             ),
         ] = Field(0.5, description="Size of the melting lava sections", ge=0, le=1)
@@ -68,9 +68,9 @@ class MeltSparkle(AudioReactiveEffect, HSVEffect):
         strobe_rate: Annotated[
             CoercedFloat,
             InForms(
-                title="Flashes in a row",
-                help="How soon one flash can follow the last. At 0 there is one a "
-                "second at most.",
+                title="How often it can flash",
+                help="Higher lets one flash follow the last sooner. At 0 there is one "
+                "a second at most.",
             ),
         ] = Field(0.75, description="Higher numbers -> more strobes", ge=0, le=1)
         strobe_width: Annotated[

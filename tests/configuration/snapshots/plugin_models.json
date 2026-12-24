@@ -50,7 +50,7 @@
     "title": "Background Color",
     "type": "string",
     "x-ledfx-v2": {
-     "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+     "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
      "title": "Background color"
     }
    },
@@ -220,7 +220,7 @@
     "title": "Background Color",
     "type": "string",
     "x-ledfx-v2": {
-     "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+     "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
      "title": "Background color"
     }
    },
@@ -412,7 +412,7 @@
     "title": "Background Color",
     "type": "string",
     "x-ledfx-v2": {
-     "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+     "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
      "title": "Background color"
     }
    },
@@ -785,7 +785,7 @@
     "title": "Background Color",
     "type": "string",
     "x-ledfx-v2": {
-     "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+     "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
      "title": "Background color"
     }
    },
@@ -859,7 +859,7 @@
     "title": "Background Color",
     "type": "string",
     "x-ledfx-v2": {
-     "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+     "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
      "title": "Background color"
     }
    },
@@ -992,7 +992,7 @@
     "title": "Test",
     "type": "boolean",
     "x-ledfx-v2": {
-     "description": "To check how the matrix is set up."
+     "description": "A white frame, and a line from each corner, the red one from the top left. They show whether the matrix is turned or mirrored."
     }
    },
    "dump": {
@@ -1026,7 +1026,7 @@
     "title": "Mirror Effect",
     "type": "boolean",
     "x-ledfx-v2": {
-     "description": "The graph goes up and down from the middle. Off: up from the bottom.",
+     "description": "The graph goes up and down from the middle. Off: down from the top.",
      "title": "Grow from the middle"
     }
    },
@@ -1160,7 +1160,7 @@
     "title": "Background Color",
     "type": "string",
     "x-ledfx-v2": {
-     "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+     "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
      "title": "Background color"
     }
    },
@@ -1214,7 +1214,7 @@
     "title": "Mask Stretch",
     "type": "string",
     "x-ledfx-v2": {
-     "description": "How it fits this light, if its own has another shape.",
+     "description": "What to do when the light it comes from has more or fewer LEDs or rows than this one.",
      "title": "Fit of the mask"
     }
    },
@@ -1228,7 +1228,7 @@
     "title": "Background Stretch",
     "type": "string",
     "x-ledfx-v2": {
-     "description": "How it fits this light, if its own has another shape.",
+     "description": "What to do when the light it comes from has more or fewer LEDs or rows than this one.",
      "title": "Fit of the background"
     }
    },
@@ -1242,7 +1242,7 @@
     "title": "Foreground Stretch",
     "type": "string",
     "x-ledfx-v2": {
-     "description": "How it fits this light, if its own has another shape.",
+     "description": "What to do when the light it comes from has more or fewer LEDs or rows than this one.",
      "title": "Fit of the foreground"
     }
    },
@@ -1352,7 +1352,7 @@
     "title": "Background Color",
     "type": "string",
     "x-ledfx-v2": {
-     "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+     "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
      "title": "Background color"
     }
    },
@@ -1536,7 +1536,7 @@
     "title": "Background Color",
     "type": "string",
     "x-ledfx-v2": {
-     "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+     "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
      "title": "Background color"
     }
    },
@@ -1700,7 +1700,7 @@
     "title": "Background Color",
     "type": "string",
     "x-ledfx-v2": {
-     "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+     "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
      "title": "Background color"
     }
    },
@@ -1779,7 +1779,7 @@
     "title": "Test",
     "type": "boolean",
     "x-ledfx-v2": {
-     "description": "To check how the matrix is set up."
+     "description": "A white frame, and a line from each corner, the red one from the top left. They show whether the matrix is turned or mirrored."
     }
    },
    "dump": {
@@ -1918,7 +1918,7 @@
     "title": "Background Color",
     "type": "string",
     "x-ledfx-v2": {
-     "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+     "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
      "title": "Background color"
     }
    },
@@ -1970,7 +1970,7 @@
     "title": "Floor",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "Notes weaker than this show nothing.",
+     "description": "Notes weaker than this only glow faintly.",
      "title": "Threshold"
     }
    },
@@ -1982,7 +1982,7 @@
     "title": "Level Decay S",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "How long it takes, when the music gets quieter, until its notes are half as bright again.",
+     "description": "How long the notes take to get bright again after the music gets quieter.",
      "title": "Time to follow quieter music (seconds)"
     }
    },
@@ -2060,7 +2060,7 @@
     "title": "Background Color",
     "type": "string",
     "x-ledfx-v2": {
-     "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+     "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
      "title": "Background color"
     }
    },
@@ -2193,7 +2193,7 @@
     "title": "Test",
     "type": "boolean",
     "x-ledfx-v2": {
-     "description": "To check how the matrix is set up."
+     "description": "A white frame, and a line from each corner, the red one from the top left. They show whether the matrix is turned or mirrored."
     }
    },
    "dump": {
@@ -2354,7 +2354,7 @@
     "title": "Background Color",
     "type": "string",
     "x-ledfx-v2": {
-     "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+     "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
      "title": "Background color"
     }
    },
@@ -2572,7 +2572,7 @@
     "title": "Background Color",
     "type": "string",
     "x-ledfx-v2": {
-     "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+     "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
      "title": "Background color"
     }
    },
@@ -2695,7 +2695,7 @@
     "title": "Test",
     "type": "boolean",
     "x-ledfx-v2": {
-     "description": "To check how the matrix is set up."
+     "description": "A white frame, and a line from each corner, the red one from the top left. They show whether the matrix is turned or mirrored."
     }
    },
    "dump": {
@@ -2882,7 +2882,7 @@
     "title": "Background Color",
     "type": "string",
     "x-ledfx-v2": {
-     "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+     "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
      "title": "Background color"
     }
    },
@@ -2996,7 +2996,7 @@
     "title": "Background Color",
     "type": "string",
     "x-ledfx-v2": {
-     "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+     "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
      "title": "Background color"
     }
    },
@@ -3183,7 +3183,7 @@
     "title": "Background Color",
     "type": "string",
     "x-ledfx-v2": {
-     "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+     "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
      "title": "Background color"
     }
    },
@@ -3367,7 +3367,7 @@
     "title": "Background Color",
     "type": "string",
     "x-ledfx-v2": {
-     "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+     "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
      "title": "Background color"
     }
    },
@@ -3546,7 +3546,7 @@
     "title": "Background Color",
     "type": "string",
     "x-ledfx-v2": {
-     "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+     "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
      "title": "Background color"
     }
    },
@@ -3679,7 +3679,7 @@
     "title": "Test",
     "type": "boolean",
     "x-ledfx-v2": {
-     "description": "To check how the matrix is set up."
+     "description": "A white frame, and a line from each corner, the red one from the top left. They show whether the matrix is turned or mirrored."
     }
    },
    "dump": {
@@ -3715,7 +3715,7 @@
     "title": "Peak Percent",
     "type": "integer",
     "x-ledfx-v2": {
-     "description": "How much of the height each mark covers. 0: no marks."
+     "description": "How much of the height each mark covers. On a bar it is one LED at least."
     }
    },
    "peak_decay": {
@@ -3919,7 +3919,7 @@
     "title": "Background Color",
     "type": "string",
     "x-ledfx-v2": {
-     "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+     "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
      "title": "Background color"
     }
    },
@@ -4082,7 +4082,7 @@
     "title": "Background Color",
     "type": "string",
     "x-ledfx-v2": {
-     "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+     "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
      "title": "Background color"
     }
    },
@@ -4294,7 +4294,7 @@
     "title": "Background Color",
     "type": "string",
     "x-ledfx-v2": {
-     "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+     "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
      "title": "Background color"
     }
    },
@@ -4499,7 +4499,7 @@
     "title": "Background Color",
     "type": "string",
     "x-ledfx-v2": {
-     "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+     "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
      "title": "Background color"
     }
    },
@@ -4578,7 +4578,7 @@
     "title": "Test",
     "type": "boolean",
     "x-ledfx-v2": {
-     "description": "To check how the matrix is set up."
+     "description": "A white frame, and a line from each corner, the red one from the top left. They show whether the matrix is turned or mirrored."
     }
    },
    "dump": {
@@ -4741,7 +4741,7 @@
     "title": "Background Color",
     "type": "string",
     "x-ledfx-v2": {
-     "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+     "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
      "title": "Background color"
     }
    },
@@ -4820,7 +4820,7 @@
     "title": "Test",
     "type": "boolean",
     "x-ledfx-v2": {
-     "description": "To check how the matrix is set up."
+     "description": "A white frame, and a line from each corner, the red one from the top left. They show whether the matrix is turned or mirrored."
     }
    },
    "dump": {
@@ -4902,7 +4902,7 @@
     "title": "Background Color",
     "type": "string",
     "x-ledfx-v2": {
-     "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+     "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
      "title": "Background color"
     }
    },
@@ -4981,7 +4981,7 @@
     "title": "Test",
     "type": "boolean",
     "x-ledfx-v2": {
-     "description": "To check how the matrix is set up."
+     "description": "A white frame, and a line from each corner, the red one from the top left. They show whether the matrix is turned or mirrored."
     }
    },
    "dump": {
@@ -5141,7 +5141,7 @@
     "title": "Background Color",
     "type": "string",
     "x-ledfx-v2": {
-     "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+     "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
      "title": "Background color"
     }
    },
@@ -5235,7 +5235,7 @@
     "title": "Test",
     "type": "boolean",
     "x-ledfx-v2": {
-     "description": "To check how the matrix is set up."
+     "description": "A white frame, and a line from each corner, the red one from the top left. They show whether the matrix is turned or mirrored."
     }
    },
    "dump": {
@@ -5348,7 +5348,7 @@
     "title": "Background Color",
     "type": "string",
     "x-ledfx-v2": {
-     "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+     "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
      "title": "Background color"
     }
    },
@@ -5544,7 +5544,7 @@
     "title": "Background Color",
     "type": "string",
     "x-ledfx-v2": {
-     "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+     "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
      "title": "Background color"
     }
    },
@@ -5594,7 +5594,7 @@
     "title": "Modulate",
     "type": "boolean",
     "x-ledfx-v2": {
-     "description": "The brightness goes up and down along the light by itself, whatever the music does.",
+     "description": "A part of the light is darker, and that part moves by itself, whatever the music does.",
      "title": "Moving brightness"
     }
    },
@@ -5609,7 +5609,11 @@
     "type": "string",
     "x-ledfx-v2": {
      "description": "How it moves, while Moving brightness is on.",
-     "title": "Pattern of the brightness"
+     "title": "Pattern of the brightness",
+     "x-ledfx-choice-help": {
+      "breath": "The lit part grows and shrinks.",
+      "sine": "Bright and dark run along the light."
+     }
     }
    },
    "modulation_speed": {
@@ -5743,7 +5747,7 @@
     "title": "Background Color",
     "type": "string",
     "x-ledfx-v2": {
-     "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+     "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
      "title": "Background color"
     }
    },
@@ -5921,7 +5925,7 @@
     "title": "Background Color",
     "type": "string",
     "x-ledfx-v2": {
-     "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+     "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
      "title": "Background color"
     }
    },
@@ -6000,7 +6004,7 @@
     "title": "Test",
     "type": "boolean",
     "x-ledfx-v2": {
-     "description": "To check how the matrix is set up."
+     "description": "A white frame, and a line from each corner, the red one from the top left. They show whether the matrix is turned or mirrored."
     }
    },
    "dump": {
@@ -6178,7 +6182,7 @@
     "title": "Background Color",
     "type": "string",
     "x-ledfx-v2": {
-     "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+     "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
      "title": "Background color"
     }
    },
@@ -6272,7 +6276,7 @@
     "title": "Test",
     "type": "boolean",
     "x-ledfx-v2": {
-     "description": "To check how the matrix is set up."
+     "description": "A white frame, and a line from each corner, the red one from the top left. They show whether the matrix is turned or mirrored."
     }
    },
    "dump": {
@@ -6442,7 +6446,7 @@
     "title": "Half Beat",
     "type": "boolean",
     "x-ledfx-v2": {
-     "description": "Takes two beats for what else takes one.",
+     "description": "A frame on the beat comes on every second beat, so the picture moves half as fast.",
      "title": "Half speed"
     }
    },
@@ -6512,7 +6516,7 @@
     "title": "Background Color",
     "type": "string",
     "x-ledfx-v2": {
-     "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+     "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
      "title": "Background color"
     }
    },
@@ -6708,7 +6712,7 @@
     "title": "Background Color",
     "type": "string",
     "x-ledfx-v2": {
-     "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+     "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
      "title": "Background color"
     }
    },
@@ -6876,7 +6880,7 @@
     "title": "Background Color",
     "type": "string",
     "x-ledfx-v2": {
-     "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+     "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
      "title": "Background color"
     }
    },
@@ -7060,7 +7064,7 @@
     "title": "Background Color",
     "type": "string",
     "x-ledfx-v2": {
-     "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+     "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
      "title": "Background color"
     }
    },
@@ -7176,7 +7180,7 @@
     "title": "Speed",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "How fast the bands flow by themselves. What the bass adds is up to Reactivity."
+     "description": "How fast the stripes flow by themselves. What the bass adds is up to Reactivity."
     }
    },
    "reactivity": {
@@ -7187,7 +7191,7 @@
     "title": "Reactivity",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "How much speed the bass adds to the bands. It is as much at every Speed."
+     "description": "How much speed the bass adds to the flow. It is as much at every Speed."
     }
    }
   },
@@ -7244,7 +7248,7 @@
     "title": "Background Color",
     "type": "string",
     "x-ledfx-v2": {
-     "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+     "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
      "title": "Background color"
     }
    },
@@ -7360,7 +7364,7 @@
     "title": "Speed",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "How fast the bright bands flow. The white flashes do not follow it."
+     "description": "How fast the bright stripes flow. The white flashes do not follow it."
     }
    },
    "reactivity": {
@@ -7371,7 +7375,7 @@
     "title": "Reactivity",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "How much the bass speeds up the bright bands, shifts their colors and makes them swell."
+     "description": "How much the bass speeds up the bright stripes, shifts their colors and makes them swell."
     }
    },
    "bg_bright": {
@@ -7383,7 +7387,7 @@
     "type": "number",
     "x-ledfx-v2": {
      "description": "Lower lets the white flashes stand out more.",
-     "title": "Brightness of the bands"
+     "title": "Brightness of the stripes"
     }
    },
    "lava_width": {
@@ -7395,7 +7399,7 @@
     "type": "number",
     "x-ledfx-v2": {
      "description": "Higher leaves less darkness between them.",
-     "title": "Width of the bands"
+     "title": "Width of the stripes"
     }
    },
    "strobe_threshold": {
@@ -7418,8 +7422,8 @@
     "title": "Strobe Rate",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "How soon one flash can follow the last. At 0 there is one a second at most.",
-     "title": "Flashes in a row"
+     "description": "Higher lets one flash follow the last sooner. At 0 there is one a second at most.",
+     "title": "How often it can flash"
     }
    },
    "strobe_width": {
@@ -7588,7 +7592,7 @@
     "title": "Background Color",
     "type": "string",
     "x-ledfx-v2": {
-     "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+     "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
      "title": "Background color"
     }
    },
@@ -7678,7 +7682,7 @@
     "title": "Background Color",
     "type": "string",
     "x-ledfx-v2": {
-     "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+     "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
      "title": "Background color"
     }
    },
@@ -7875,7 +7879,7 @@
     "title": "Background Color",
     "type": "string",
     "x-ledfx-v2": {
-     "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+     "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
      "title": "Background color"
     }
    },
@@ -8008,7 +8012,7 @@
     "title": "Test",
     "type": "boolean",
     "x-ledfx-v2": {
-     "description": "To check how the matrix is set up."
+     "description": "A white frame, and a line from each corner, the red one from the top left. They show whether the matrix is turned or mirrored."
     }
    },
    "dump": {
@@ -8161,7 +8165,7 @@
     "title": "Background Color",
     "type": "string",
     "x-ledfx-v2": {
-     "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+     "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
      "title": "Background color"
     }
    },
@@ -8294,7 +8298,7 @@
     "title": "Test",
     "type": "boolean",
     "x-ledfx-v2": {
-     "description": "To check how the matrix is set up."
+     "description": "A white frame, and a line from each corner, the red one from the top left. They show whether the matrix is turned or mirrored."
     }
    },
    "dump": {
@@ -8597,7 +8601,7 @@
     "title": "Background Color",
     "type": "string",
     "x-ledfx-v2": {
-     "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+     "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
      "title": "Background color"
     }
    },
@@ -8865,7 +8869,7 @@
     "title": "Background Color",
     "type": "string",
     "x-ledfx-v2": {
-     "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+     "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
      "title": "Background color"
     }
    },
@@ -8954,7 +8958,7 @@
     "title": "Background Color",
     "type": "string",
     "x-ledfx-v2": {
-     "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+     "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
      "title": "Background color"
     }
    },
@@ -9087,7 +9091,7 @@
     "title": "Test",
     "type": "boolean",
     "x-ledfx-v2": {
-     "description": "To check how the matrix is set up."
+     "description": "A white frame, and a line from each corner, the red one from the top left. They show whether the matrix is turned or mirrored."
     }
    },
    "dump": {
@@ -9245,7 +9249,7 @@
     "title": "Background Color",
     "type": "string",
     "x-ledfx-v2": {
-     "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+     "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
      "title": "Background color"
     }
    },
@@ -9378,7 +9382,7 @@
     "title": "Test",
     "type": "boolean",
     "x-ledfx-v2": {
-     "description": "To check how the matrix is set up."
+     "description": "A white frame, and a line from each corner, the red one from the top left. They show whether the matrix is turned or mirrored."
     }
    },
    "dump": {
@@ -9515,7 +9519,7 @@
     "title": "Background Color",
     "type": "string",
     "x-ledfx-v2": {
-     "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+     "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
      "title": "Background color"
     }
    },
@@ -9722,7 +9726,7 @@
     "title": "Background Color",
     "type": "string",
     "x-ledfx-v2": {
-     "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+     "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
      "title": "Background color"
     }
    },
@@ -9801,7 +9805,7 @@
     "title": "Test",
     "type": "boolean",
     "x-ledfx-v2": {
-     "description": "To check how the matrix is set up."
+     "description": "A white frame, and a line from each corner, the red one from the top left. They show whether the matrix is turned or mirrored."
     }
    },
    "dump": {
@@ -9991,7 +9995,7 @@
     "title": "Background Color",
     "type": "string",
     "x-ledfx-v2": {
-     "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+     "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
      "title": "Background color"
     }
    },
@@ -10102,7 +10106,7 @@
     "type": "number",
     "x-ledfx-v2": {
      "description": "How much louder the bass has to get for a drop. Lower gives more drops.",
-     "title": "Threshold for the bass"
+     "title": "Rise of the bass"
     }
    },
    "mids_sensitivity": {
@@ -10114,7 +10118,7 @@
     "type": "number",
     "x-ledfx-v2": {
      "description": "How much louder the mids have to get for a drop. Lower gives more drops.",
-     "title": "Threshold for the mids"
+     "title": "Rise of the mids"
     }
    },
    "high_sensitivity": {
@@ -10126,7 +10130,7 @@
     "type": "number",
     "x-ledfx-v2": {
      "description": "How much louder the highs have to get for a drop. Lower gives more drops.",
-     "title": "Threshold for the highs"
+     "title": "Rise of the highs"
     }
    },
    "raindrop_animation": {
@@ -10198,7 +10202,7 @@
     "title": "Background Color",
     "type": "string",
     "x-ledfx-v2": {
-     "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+     "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
      "title": "Background color"
     }
    },
@@ -10319,7 +10323,7 @@
     "title": "Background Color",
     "type": "string",
     "x-ledfx-v2": {
-     "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+     "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
      "title": "Background color"
     }
    },
@@ -10472,7 +10476,7 @@
     "title": "Background Color",
     "type": "string",
     "x-ledfx-v2": {
-     "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+     "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
      "title": "Background color"
     }
    },
@@ -10748,7 +10752,7 @@
     "title": "Background Color",
     "type": "string",
     "x-ledfx-v2": {
-     "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+     "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
      "title": "Background color"
     }
    },
@@ -10798,7 +10802,7 @@
     "title": "Modulate",
     "type": "boolean",
     "x-ledfx-v2": {
-     "description": "The brightness goes up and down along the light by itself, whatever the music does.",
+     "description": "A part of the light is darker, and that part moves by itself, whatever the music does.",
      "title": "Moving brightness"
     }
    },
@@ -10813,7 +10817,11 @@
     "type": "string",
     "x-ledfx-v2": {
      "description": "How it moves, while Moving brightness is on.",
-     "title": "Pattern of the brightness"
+     "title": "Pattern of the brightness",
+     "x-ledfx-choice-help": {
+      "breath": "The lit part grows and shrinks.",
+      "sine": "Bright and dark run along the light."
+     }
     }
    },
    "modulation_speed": {
@@ -11049,7 +11057,7 @@
     "title": "Background Color",
     "type": "string",
     "x-ledfx-v2": {
-     "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+     "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
      "title": "Background color"
     }
    },
@@ -11340,7 +11348,7 @@
     "title": "Background Color",
     "type": "string",
     "x-ledfx-v2": {
-     "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+     "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
      "title": "Background color"
     }
    },
@@ -11565,8 +11573,11 @@
     "title": "Input Source",
     "type": "string",
     "x-ledfx-v2": {
-     "description": "How LedFx finds out how loud the bass, the mids and the highs are.",
-     "title": "Loudness measured by"
+     "description": "Which sounds each of the three bars listens to.",
+     "title": "Bass, mids and highs from",
+     "x-ledfx-choice-help": {
+      "Melbank": "From its lowest to its highest frequency, in three parts."
+     }
     }
    },
    "attack": {
@@ -11637,7 +11648,7 @@
     "title": "Background Color",
     "type": "string",
     "x-ledfx-v2": {
-     "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+     "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
      "title": "Background color"
     }
    },
@@ -11802,7 +11813,7 @@
     "title": "Background Color",
     "type": "string",
     "x-ledfx-v2": {
-     "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+     "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
      "title": "Background color"
     }
    },
@@ -11988,7 +11999,7 @@
     "title": "Background Color",
     "type": "string",
     "x-ledfx-v2": {
-     "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+     "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
      "title": "Background color"
     }
    },
@@ -12038,7 +12049,7 @@
     "title": "Modulate",
     "type": "boolean",
     "x-ledfx-v2": {
-     "description": "The brightness goes up and down along the light by itself, whatever the music does.",
+     "description": "A part of the light is darker, and that part moves by itself, whatever the music does.",
      "title": "Moving brightness"
     }
    },
@@ -12053,7 +12064,11 @@
     "type": "string",
     "x-ledfx-v2": {
      "description": "How it moves, while Moving brightness is on.",
-     "title": "Pattern of the brightness"
+     "title": "Pattern of the brightness",
+     "x-ledfx-choice-help": {
+      "breath": "The lit part grows and shrinks.",
+      "sine": "Bright and dark run along the light."
+     }
     }
    },
    "modulation_speed": {
@@ -12143,7 +12158,7 @@
     "title": "Background Color",
     "type": "string",
     "x-ledfx-v2": {
-     "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+     "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
      "title": "Background color"
     }
    },
@@ -12276,7 +12291,7 @@
     "title": "Test",
     "type": "boolean",
     "x-ledfx-v2": {
-     "description": "To check how the matrix is set up."
+     "description": "A white frame, and a line from each corner, the red one from the top left. They show whether the matrix is turned or mirrored."
     }
    },
    "dump": {
@@ -12417,7 +12432,7 @@
     "title": "Background Color",
     "type": "string",
     "x-ledfx-v2": {
-     "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+     "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
      "title": "Background color"
     }
    },
@@ -12550,7 +12565,7 @@
     "title": "Test",
     "type": "boolean",
     "x-ledfx-v2": {
-     "description": "To check how the matrix is set up."
+     "description": "A white frame, and a line from each corner, the red one from the top left. They show whether the matrix is turned or mirrored."
     }
    },
    "dump": {
@@ -12683,7 +12698,7 @@
     "title": "Background Color",
     "type": "string",
     "x-ledfx-v2": {
-     "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+     "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
      "title": "Background color"
     }
    },
@@ -12793,7 +12808,7 @@
     "title": "Background Color",
     "type": "string",
     "x-ledfx-v2": {
-     "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+     "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
      "title": "Background color"
     }
    },
@@ -13037,7 +13052,7 @@
     "title": "Background Color",
     "type": "string",
     "x-ledfx-v2": {
-     "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+     "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
      "title": "Background color"
     }
    },
@@ -13255,7 +13270,7 @@
     "title": "Background Color",
     "type": "string",
     "x-ledfx-v2": {
-     "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+     "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
      "title": "Background color"
     }
    },
@@ -13388,7 +13403,7 @@
     "title": "Test",
     "type": "boolean",
     "x-ledfx-v2": {
-     "description": "To check how the matrix is set up."
+     "description": "A white frame, and a line from each corner, the red one from the top left. They show whether the matrix is turned or mirrored."
     }
    },
    "dump": {
@@ -13661,7 +13676,7 @@
     "title": "Background Color",
     "type": "string",
     "x-ledfx-v2": {
-     "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+     "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
      "title": "Background color"
     }
    },
@@ -13895,7 +13910,7 @@
     "title": "Background Color",
     "type": "string",
     "x-ledfx-v2": {
-     "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+     "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
      "title": "Background color"
     }
    },
@@ -14072,7 +14087,7 @@
     "title": "Background Color",
     "type": "string",
     "x-ledfx-v2": {
-     "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+     "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
      "title": "Background color"
     }
    },
@@ -14305,7 +14320,7 @@
     "title": "Background Color",
     "type": "string",
     "x-ledfx-v2": {
-     "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+     "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
      "title": "Background color"
     }
    },
@@ -14438,7 +14453,7 @@
     "title": "Test",
     "type": "boolean",
     "x-ledfx-v2": {
-     "description": "To check how the matrix is set up."
+     "description": "A white frame, and a line from each corner, the red one from the top left. They show whether the matrix is turned or mirrored."
     }
    },
    "dump": {
@@ -14516,7 +14531,7 @@
     "title": "Fade Out",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "How much darker a sound gets on its way. At 0 it stays as bright."
+     "description": "How far a sound gives way to the background color as it falls. At 0 no background shows."
     }
    }
   },
@@ -14562,7 +14577,7 @@
     "title": "Background Color",
     "type": "string",
     "x-ledfx-v2": {
-     "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+     "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
      "title": "Background color"
     }
    },

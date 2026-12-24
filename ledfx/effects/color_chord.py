@@ -42,7 +42,9 @@ class ColorChord(AudioReactiveEffect):
     class Config(AudioReactiveEffect.Config):
         floor: Annotated[
             CoercedFloat,
-            InForms(title="Threshold", help="Notes weaker than this show nothing."),
+            InForms(
+                title="Threshold", help="Notes weaker than this only glow faintly."
+            ),
         ] = Field(
             0.04,
             description="Note strength shown as dark: below it a note lights nothing",
@@ -53,8 +55,8 @@ class ColorChord(AudioReactiveEffect):
             CoercedFloat,
             InForms(
                 title="Time to follow quieter music (seconds)",
-                help="How long it takes, when the music gets quieter, until its notes "
-                "are half as bright again.",
+                help="How long the notes take to get bright again after the music "
+                "gets quieter.",
             ),
         ] = Field(
             4.0,

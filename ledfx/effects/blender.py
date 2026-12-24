@@ -128,7 +128,8 @@ class Blender(AudioReactiveEffect):
             OneOf(list(STRETCH_FUNCS_MAPPING.keys())),
             InForms(
                 title="Fit of the mask",
-                help="How it fits this light, if its own has another shape.",
+                help="What to do when the light it comes from has more or fewer LEDs or "
+                "rows than this one.",
             ),
         ] = Field(
             "2d full",
@@ -139,7 +140,8 @@ class Blender(AudioReactiveEffect):
             OneOf(list(STRETCH_FUNCS_MAPPING.keys())),
             InForms(
                 title="Fit of the background",
-                help="How it fits this light, if its own has another shape.",
+                help="What to do when the light it comes from has more or fewer LEDs or "
+                "rows than this one.",
             ),
         ] = Field(
             "2d full",
@@ -150,7 +152,8 @@ class Blender(AudioReactiveEffect):
             OneOf(list(STRETCH_FUNCS_MAPPING.keys())),
             InForms(
                 title="Fit of the foreground",
-                help="How it fits this light, if its own has another shape.",
+                help="What to do when the light it comes from has more or fewer LEDs or "
+                "rows than this one.",
             ),
         ] = Field(
             "2d full",

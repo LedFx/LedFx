@@ -198,7 +198,9 @@ class Keybeat2d(Twod, GifBase):
         half_beat: Annotated[
             bool,
             InForms(
-                title="Half speed", help="Takes two beats for what else takes one."
+                title="Half speed",
+                help="A frame on the beat comes on every second beat, so the picture "
+                "moves half as fast.",
             ),
         ] = Field(False, description="half the beat input impulse, slow things down")
         image_brightness: Annotated[

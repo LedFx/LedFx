@@ -62,7 +62,8 @@ class Waterfall(Twod, GradientEffect):
         fade_out: Annotated[
             CoercedFloat,
             InForms(
-                help="How much darker a sound gets on its way. At 0 it stays as bright."
+                help="How far a sound gives way to the background color as it falls. "
+                "At 0 no background shows."
             ),
         ] = Field(0.0, description="Fade out the waterfall effect", ge=0.0, le=1.0)
 

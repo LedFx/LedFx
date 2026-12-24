@@ -9081,7 +9081,7 @@
             "type": "number"
           },
           "background_color": {
-            "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+            "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
             "format": "color",
             "title": "Background color",
             "type": "string"
@@ -9183,7 +9183,7 @@
             "type": "number"
           },
           "background_color": {
-            "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+            "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
             "format": "color",
             "title": "Background color",
             "type": "string"
@@ -9295,7 +9295,7 @@
             "type": "number"
           },
           "background_color": {
-            "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+            "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
             "format": "color",
             "title": "Background color",
             "type": "string"
@@ -9465,7 +9465,7 @@
             "type": "number"
           },
           "background_color": {
-            "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+            "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
             "format": "color",
             "title": "Background color",
             "type": "string"
@@ -9598,7 +9598,7 @@
             "type": "number"
           },
           "background_color": {
-            "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+            "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
             "format": "color",
             "title": "Background color",
             "type": "string"
@@ -9739,7 +9739,7 @@
             "type": "boolean"
           },
           "mirror_effect": {
-            "description": "The graph goes up and down from the middle. Off: up from the bottom.",
+            "description": "The graph goes up and down from the middle. Off: down from the top.",
             "title": "Grow from the middle",
             "type": "boolean"
           },
@@ -9772,7 +9772,7 @@
             "type": "integer"
           },
           "test": {
-            "description": "To check how the matrix is set up.",
+            "description": "A white frame, and a line from each corner, the red one from the top left. They show whether the matrix is turned or mirrored.",
             "title": "Show a test pattern",
             "type": "boolean"
           }
@@ -9809,13 +9809,13 @@
             "type": "number"
           },
           "background_color": {
-            "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+            "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
             "format": "color",
             "title": "Background color",
             "type": "string"
           },
           "background_stretch": {
-            "description": "How it fits this light, if its own has another shape.",
+            "description": "What to do when the light it comes from has more or fewer LEDs or rows than this one.",
             "enum": [
               "2d full",
               "2d tile"
@@ -9859,7 +9859,7 @@
             "x-ledfx-enum-source": "virtuals"
           },
           "foreground_stretch": {
-            "description": "How it fits this light, if its own has another shape.",
+            "description": "What to do when the light it comes from has more or fewer LEDs or rows than this one.",
             "enum": [
               "2d full",
               "2d tile"
@@ -9891,7 +9891,7 @@
             "type": "number"
           },
           "mask_stretch": {
-            "description": "How it fits this light, if its own has another shape.",
+            "description": "What to do when the light it comes from has more or fewer LEDs or rows than this one.",
             "enum": [
               "2d full",
               "2d tile"
@@ -9934,7 +9934,7 @@
             "type": "number"
           },
           "background_color": {
-            "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+            "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
             "format": "color",
             "title": "Background color",
             "type": "string"
@@ -10048,7 +10048,7 @@
             "type": "number"
           },
           "background_color": {
-            "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+            "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
             "format": "color",
             "title": "Background color",
             "type": "string"
@@ -10157,7 +10157,7 @@
             "type": "number"
           },
           "background_color": {
-            "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+            "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
             "format": "color",
             "title": "Background color",
             "type": "string"
@@ -10252,7 +10252,7 @@
             "type": "integer"
           },
           "test": {
-            "description": "To check how the matrix is set up.",
+            "description": "A white frame, and a line from each corner, the red one from the top left. They show whether the matrix is turned or mirrored.",
             "title": "Show a test pattern",
             "type": "boolean"
           },
@@ -10289,7 +10289,7 @@
             "type": "number"
           },
           "background_color": {
-            "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+            "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
             "format": "color",
             "title": "Background color",
             "type": "string"
@@ -10319,7 +10319,7 @@
             "type": "boolean"
           },
           "floor": {
-            "description": "Notes weaker than this show nothing.",
+            "description": "Notes weaker than this only glow faintly.",
             "maximum": 0.5,
             "minimum": 0.0,
             "title": "Threshold",
@@ -10331,7 +10331,7 @@
             "type": "boolean"
           },
           "level_decay_s": {
-            "description": "How long it takes, when the music gets quieter, until its notes are half as bright again.",
+            "description": "How long the notes take to get bright again after the music gets quieter.",
             "maximum": 30.0,
             "minimum": 0.1,
             "title": "Time to follow quieter music (seconds)",
@@ -10375,7 +10375,7 @@
             "type": "number"
           },
           "background_color": {
-            "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+            "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
             "format": "color",
             "title": "Background color",
             "type": "string"
@@ -10538,7 +10538,7 @@
             "type": "number"
           },
           "test": {
-            "description": "To check how the matrix is set up.",
+            "description": "A white frame, and a line from each corner, the red one from the top left. They show whether the matrix is turned or mirrored.",
             "title": "Show a test pattern",
             "type": "boolean"
           }
@@ -10568,7 +10568,7 @@
             "type": "number"
           },
           "background_color": {
-            "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+            "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
             "format": "color",
             "title": "Background color",
             "type": "string"
@@ -10710,7 +10710,7 @@
             "type": "number"
           },
           "background_color": {
-            "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+            "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
             "format": "color",
             "title": "Background color",
             "type": "string"
@@ -10861,7 +10861,7 @@
             "type": "integer"
           },
           "test": {
-            "description": "To check how the matrix is set up.",
+            "description": "A white frame, and a line from each corner, the red one from the top left. They show whether the matrix is turned or mirrored.",
             "title": "Show a test pattern",
             "type": "boolean"
           },
@@ -10898,7 +10898,7 @@
             "type": "number"
           },
           "background_color": {
-            "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+            "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
             "format": "color",
             "title": "Background color",
             "type": "string"
@@ -10979,7 +10979,7 @@
             "type": "number"
           },
           "background_color": {
-            "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+            "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
             "format": "color",
             "title": "Background color",
             "type": "string"
@@ -11082,7 +11082,7 @@
             "type": "number"
           },
           "background_color": {
-            "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+            "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
             "format": "color",
             "title": "Background color",
             "type": "string"
@@ -11213,7 +11213,7 @@
             "type": "number"
           },
           "background_color": {
-            "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+            "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
             "format": "color",
             "title": "Background color",
             "type": "string"
@@ -11315,7 +11315,7 @@
             "type": "number"
           },
           "background_color": {
-            "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+            "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
             "format": "color",
             "title": "Background color",
             "type": "string"
@@ -11476,7 +11476,7 @@
             "type": "boolean"
           },
           "peak_percent": {
-            "description": "How much of the height each mark covers. 0: no marks.",
+            "description": "How much of the height each mark covers. On a bar it is one LED at least.",
             "maximum": 5,
             "minimum": 0,
             "title": "Size of the peak marks (%)",
@@ -11531,7 +11531,7 @@
             "type": "number"
           },
           "test": {
-            "description": "To check how the matrix is set up.",
+            "description": "A white frame, and a line from each corner, the red one from the top left. They show whether the matrix is turned or mirrored.",
             "title": "Show a test pattern",
             "type": "boolean"
           }
@@ -11561,7 +11561,7 @@
             "type": "number"
           },
           "background_color": {
-            "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+            "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
             "format": "color",
             "title": "Background color",
             "type": "string"
@@ -11663,7 +11663,7 @@
             "type": "number"
           },
           "background_color": {
-            "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+            "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
             "format": "color",
             "title": "Background color",
             "type": "string"
@@ -11802,7 +11802,7 @@
             "type": "number"
           },
           "background_color": {
-            "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+            "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
             "format": "color",
             "title": "Background color",
             "type": "string"
@@ -11930,7 +11930,7 @@
             "type": "number"
           },
           "background_color": {
-            "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+            "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
             "format": "color",
             "title": "Background color",
             "type": "string"
@@ -12043,7 +12043,7 @@
             "type": "number"
           },
           "test": {
-            "description": "To check how the matrix is set up.",
+            "description": "A white frame, and a line from each corner, the red one from the top left. They show whether the matrix is turned or mirrored.",
             "title": "Show a test pattern",
             "type": "boolean"
           },
@@ -12080,7 +12080,7 @@
             "type": "number"
           },
           "background_color": {
-            "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+            "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
             "format": "color",
             "title": "Background color",
             "type": "string"
@@ -12154,7 +12154,7 @@
             "type": "integer"
           },
           "test": {
-            "description": "To check how the matrix is set up.",
+            "description": "A white frame, and a line from each corner, the red one from the top left. They show whether the matrix is turned or mirrored.",
             "title": "Show a test pattern",
             "type": "boolean"
           }
@@ -12184,7 +12184,7 @@
             "type": "number"
           },
           "background_color": {
-            "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+            "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
             "format": "color",
             "title": "Background color",
             "type": "string"
@@ -12320,7 +12320,7 @@
             "type": "integer"
           },
           "test": {
-            "description": "To check how the matrix is set up.",
+            "description": "A white frame, and a line from each corner, the red one from the top left. They show whether the matrix is turned or mirrored.",
             "title": "Show a test pattern",
             "type": "boolean"
           }
@@ -12350,7 +12350,7 @@
             "type": "number"
           },
           "background_color": {
-            "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+            "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
             "format": "color",
             "title": "Background color",
             "type": "string"
@@ -12460,7 +12460,7 @@
             "type": "integer"
           },
           "test": {
-            "description": "To check how the matrix is set up.",
+            "description": "A white frame, and a line from each corner, the red one from the top left. They show whether the matrix is turned or mirrored.",
             "title": "Show a test pattern",
             "type": "boolean"
           }
@@ -12490,7 +12490,7 @@
             "type": "number"
           },
           "background_color": {
-            "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+            "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
             "format": "color",
             "title": "Background color",
             "type": "string"
@@ -12611,7 +12611,7 @@
             "type": "number"
           },
           "background_color": {
-            "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+            "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
             "format": "color",
             "title": "Background color",
             "type": "string"
@@ -12681,7 +12681,7 @@
             "type": "boolean"
           },
           "modulate": {
-            "description": "The brightness goes up and down along the light by itself, whatever the music does.",
+            "description": "A part of the light is darker, and that part moves by itself, whatever the music does.",
             "title": "Moving brightness",
             "type": "boolean"
           },
@@ -12693,6 +12693,10 @@
             ],
             "title": "Pattern of the brightness",
             "type": "string",
+            "x-ledfx-choice-help": {
+              "breath": "The lit part grows and shrinks.",
+              "sine": "Bright and dark run along the light."
+            },
             "x-ledfx-labels": {
               "breath": "Longer and shorter",
               "sine": "Wave"
@@ -12738,7 +12742,7 @@
             "type": "number"
           },
           "background_color": {
-            "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+            "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
             "format": "color",
             "title": "Background color",
             "type": "string"
@@ -12849,7 +12853,7 @@
             "type": "number"
           },
           "background_color": {
-            "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+            "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
             "format": "color",
             "title": "Background color",
             "type": "string"
@@ -12983,7 +12987,7 @@
             "type": "boolean"
           },
           "test": {
-            "description": "To check how the matrix is set up.",
+            "description": "A white frame, and a line from each corner, the red one from the top left. They show whether the matrix is turned or mirrored.",
             "title": "Show a test pattern",
             "type": "boolean"
           }
@@ -13013,7 +13017,7 @@
             "type": "number"
           },
           "background_color": {
-            "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+            "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
             "format": "color",
             "title": "Background color",
             "type": "string"
@@ -13110,7 +13114,7 @@
             "type": "boolean"
           },
           "half_beat": {
-            "description": "Takes two beats for what else takes one.",
+            "description": "A frame on the beat comes on every second beat, so the picture moves half as fast.",
             "title": "Half speed",
             "type": "boolean"
           },
@@ -13193,7 +13197,7 @@
             "type": "integer"
           },
           "test": {
-            "description": "To check how the matrix is set up.",
+            "description": "A white frame, and a line from each corner, the red one from the top left. They show whether the matrix is turned or mirrored.",
             "title": "Show a test pattern",
             "type": "boolean"
           }
@@ -13223,7 +13227,7 @@
             "type": "number"
           },
           "background_color": {
-            "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+            "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
             "format": "color",
             "title": "Background color",
             "type": "string"
@@ -13344,7 +13348,7 @@
             "type": "number"
           },
           "background_color": {
-            "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+            "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
             "format": "color",
             "title": "Background color",
             "type": "string"
@@ -13458,7 +13462,7 @@
             "type": "number"
           },
           "background_color": {
-            "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+            "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
             "format": "color",
             "title": "Background color",
             "type": "string"
@@ -13572,7 +13576,7 @@
             "type": "number"
           },
           "background_color": {
-            "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+            "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
             "format": "color",
             "title": "Background color",
             "type": "string"
@@ -13647,14 +13651,14 @@
             "type": "boolean"
           },
           "reactivity": {
-            "description": "How much speed the bass adds to the bands. It is as much at every Speed.",
+            "description": "How much speed the bass adds to the flow. It is as much at every Speed.",
             "maximum": 1,
             "minimum": 0.0001,
             "title": "Reactivity",
             "type": "number"
           },
           "speed": {
-            "description": "How fast the bands flow by themselves. What the bass adds is up to Reactivity.",
+            "description": "How fast the stripes flow by themselves. What the bass adds is up to Reactivity.",
             "maximum": 1,
             "minimum": 0.001,
             "title": "Speed",
@@ -13686,7 +13690,7 @@
             "type": "number"
           },
           "background_color": {
-            "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+            "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
             "format": "color",
             "title": "Background color",
             "type": "string"
@@ -13695,7 +13699,7 @@
             "description": "Lower lets the white flashes stand out more.",
             "maximum": 1,
             "minimum": 0,
-            "title": "Brightness of the bands",
+            "title": "Brightness of the stripes",
             "type": "number"
           },
           "blur": {
@@ -13766,7 +13770,7 @@
             "description": "Higher leaves less darkness between them.",
             "maximum": 1,
             "minimum": 0,
-            "title": "Width of the bands",
+            "title": "Width of the stripes",
             "type": "number"
           },
           "mirror": {
@@ -13775,14 +13779,14 @@
             "type": "boolean"
           },
           "reactivity": {
-            "description": "How much the bass speeds up the bright bands, shifts their colors and makes them swell.",
+            "description": "How much the bass speeds up the bright stripes, shifts their colors and makes them swell.",
             "maximum": 1,
             "minimum": 0.0001,
             "title": "Reactivity",
             "type": "number"
           },
           "speed": {
-            "description": "How fast the bright bands flow. The white flashes do not follow it.",
+            "description": "How fast the bright stripes flow. The white flashes do not follow it.",
             "maximum": 1,
             "minimum": 0.001,
             "title": "Speed",
@@ -13803,10 +13807,10 @@
             "type": "number"
           },
           "strobe_rate": {
-            "description": "How soon one flash can follow the last. At 0 there is one a second at most.",
+            "description": "Higher lets one flash follow the last sooner. At 0 there is one a second at most.",
             "maximum": 1,
             "minimum": 0,
-            "title": "Flashes in a row",
+            "title": "How often it can flash",
             "type": "number"
           },
           "strobe_threshold": {
@@ -13849,7 +13853,7 @@
             "type": "number"
           },
           "background_color": {
-            "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+            "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
             "format": "color",
             "title": "Background color",
             "type": "string"
@@ -13948,7 +13952,7 @@
             "type": "number"
           },
           "background_color": {
-            "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+            "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
             "format": "color",
             "title": "Background color",
             "type": "string"
@@ -14080,7 +14084,7 @@
             "type": "number"
           },
           "background_color": {
-            "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+            "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
             "format": "color",
             "title": "Background color",
             "type": "string"
@@ -14224,7 +14228,7 @@
             "type": "number"
           },
           "test": {
-            "description": "To check how the matrix is set up.",
+            "description": "A white frame, and a line from each corner, the red one from the top left. They show whether the matrix is turned or mirrored.",
             "title": "Show a test pattern",
             "type": "boolean"
           },
@@ -14266,7 +14270,7 @@
             "type": "number"
           },
           "background_color": {
-            "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+            "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
             "format": "color",
             "title": "Background color",
             "type": "string"
@@ -14473,7 +14477,7 @@
             "type": "number"
           },
           "test": {
-            "description": "To check how the matrix is set up.",
+            "description": "A white frame, and a line from each corner, the red one from the top left. They show whether the matrix is turned or mirrored.",
             "title": "Show a test pattern",
             "type": "boolean"
           },
@@ -14578,7 +14582,7 @@
             "type": "number"
           },
           "background_color": {
-            "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+            "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
             "format": "color",
             "title": "Background color",
             "type": "string"
@@ -14687,7 +14691,7 @@
             "type": "number"
           },
           "background_color": {
-            "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+            "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
             "format": "color",
             "title": "Background color",
             "type": "string"
@@ -14784,7 +14788,7 @@
             "type": "number"
           },
           "background_color": {
-            "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+            "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
             "format": "color",
             "title": "Background color",
             "type": "string"
@@ -14940,7 +14944,7 @@
             "type": "integer"
           },
           "test": {
-            "description": "To check how the matrix is set up.",
+            "description": "A white frame, and a line from each corner, the red one from the top left. They show whether the matrix is turned or mirrored.",
             "title": "Show a test pattern",
             "type": "boolean"
           },
@@ -14977,7 +14981,7 @@
             "type": "number"
           },
           "background_color": {
-            "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+            "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
             "format": "color",
             "title": "Background color",
             "type": "string"
@@ -15140,7 +15144,7 @@
             "type": "integer"
           },
           "test": {
-            "description": "To check how the matrix is set up.",
+            "description": "A white frame, and a line from each corner, the red one from the top left. They show whether the matrix is turned or mirrored.",
             "title": "Show a test pattern",
             "type": "boolean"
           }
@@ -15170,7 +15174,7 @@
             "type": "number"
           },
           "background_color": {
-            "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+            "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
             "format": "color",
             "title": "Background color",
             "type": "string"
@@ -15285,7 +15289,7 @@
             "type": "number"
           },
           "background_color": {
-            "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+            "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
             "format": "color",
             "title": "Background color",
             "type": "string"
@@ -15418,7 +15422,7 @@
             "type": "number"
           },
           "test": {
-            "description": "To check how the matrix is set up.",
+            "description": "A white frame, and a line from each corner, the red one from the top left. They show whether the matrix is turned or mirrored.",
             "title": "Show a test pattern",
             "type": "boolean"
           },
@@ -15469,7 +15473,7 @@
             "type": "number"
           },
           "background_color": {
-            "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+            "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
             "format": "color",
             "title": "Background color",
             "type": "string"
@@ -15508,7 +15512,7 @@
             "description": "How much louder the highs have to get for a drop. Lower gives more drops.",
             "maximum": 0.3,
             "minimum": 0.03,
-            "title": "Threshold for the highs",
+            "title": "Rise of the highs",
             "type": "number"
           },
           "lows_color": {
@@ -15521,7 +15525,7 @@
             "description": "How much louder the bass has to get for a drop. Lower gives more drops.",
             "maximum": 0.3,
             "minimum": 0.03,
-            "title": "Threshold for the bass",
+            "title": "Rise of the bass",
             "type": "number"
           },
           "mids_color": {
@@ -15534,7 +15538,7 @@
             "description": "How much louder the mids have to get for a drop. Lower gives more drops.",
             "maximum": 0.3,
             "minimum": 0.03,
-            "title": "Threshold for the mids",
+            "title": "Rise of the mids",
             "type": "number"
           },
           "mirror": {
@@ -15554,7 +15558,7 @@
             "type": "string",
             "x-ledfx-labels": {
               "Highs": "Highs",
-              "Lows": "Lows",
+              "Lows": "Bass",
               "Mids": "Mids",
               "Off": "Off"
             }
@@ -15600,7 +15604,7 @@
             "type": "number"
           },
           "background_color": {
-            "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+            "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
             "format": "color",
             "title": "Background color",
             "type": "string"
@@ -15674,7 +15678,7 @@
             "type": "number"
           },
           "background_color": {
-            "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+            "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
             "format": "color",
             "title": "Background color",
             "type": "string"
@@ -15768,7 +15772,7 @@
             "type": "number"
           },
           "background_color": {
-            "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+            "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
             "format": "color",
             "title": "Background color",
             "type": "string"
@@ -15964,7 +15968,7 @@
             "type": "number"
           },
           "background_color": {
-            "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+            "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
             "format": "color",
             "title": "Background color",
             "type": "string"
@@ -16081,7 +16085,7 @@
             "type": "boolean"
           },
           "modulate": {
-            "description": "The brightness goes up and down along the light by itself, whatever the music does.",
+            "description": "A part of the light is darker, and that part moves by itself, whatever the music does.",
             "title": "Moving brightness",
             "type": "boolean"
           },
@@ -16093,6 +16097,10 @@
             ],
             "title": "Pattern of the brightness",
             "type": "string",
+            "x-ledfx-choice-help": {
+              "breath": "The lit part grows and shrinks.",
+              "sine": "Bright and dark run along the light."
+            },
             "x-ledfx-labels": {
               "breath": "Longer and shorter",
               "sine": "Wave"
@@ -16157,7 +16165,7 @@
             "type": "number"
           },
           "background_color": {
-            "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+            "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
             "format": "color",
             "title": "Background color",
             "type": "string"
@@ -16348,7 +16356,7 @@
             "type": "number"
           },
           "background_color": {
-            "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+            "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
             "format": "color",
             "title": "Background color",
             "type": "string"
@@ -16453,16 +16461,19 @@
             }
           },
           "input_source": {
-            "description": "How LedFx finds out how loud the bass, the mids and the highs are.",
+            "description": "Which sounds each of the three bars listens to.",
             "enum": [
               "Power",
               "Melbank"
             ],
-            "title": "Loudness measured by",
+            "title": "Bass, mids and highs from",
             "type": "string",
+            "x-ledfx-choice-help": {
+              "Melbank": "From its lowest to its highest frequency, in three parts."
+            },
             "x-ledfx-labels": {
-              "Melbank": "Average of each third of the bands",
-              "Power": "Power of the lows, mids and highs"
+              "Melbank": "The range of this light",
+              "Power": "The usual ranges"
             }
           },
           "mirror": {
@@ -16522,7 +16533,7 @@
             "type": "number"
           },
           "background_color": {
-            "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+            "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
             "format": "color",
             "title": "Background color",
             "type": "string"
@@ -16621,7 +16632,7 @@
             "type": "number"
           },
           "background_color": {
-            "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+            "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
             "format": "color",
             "title": "Background color",
             "type": "string"
@@ -16720,7 +16731,7 @@
             "type": "number"
           },
           "background_color": {
-            "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+            "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
             "format": "color",
             "title": "Background color",
             "type": "string"
@@ -16761,7 +16772,7 @@
             "type": "boolean"
           },
           "modulate": {
-            "description": "The brightness goes up and down along the light by itself, whatever the music does.",
+            "description": "A part of the light is darker, and that part moves by itself, whatever the music does.",
             "title": "Moving brightness",
             "type": "boolean"
           },
@@ -16773,6 +16784,10 @@
             ],
             "title": "Pattern of the brightness",
             "type": "string",
+            "x-ledfx-choice-help": {
+              "breath": "The lit part grows and shrinks.",
+              "sine": "Bright and dark run along the light."
+            },
             "x-ledfx-labels": {
               "breath": "Longer and shorter",
               "sine": "Wave"
@@ -16818,7 +16833,7 @@
             "type": "number"
           },
           "background_color": {
-            "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+            "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
             "format": "color",
             "title": "Background color",
             "type": "string"
@@ -16955,7 +16970,7 @@
             "type": "number"
           },
           "test": {
-            "description": "To check how the matrix is set up.",
+            "description": "A white frame, and a line from each corner, the red one from the top left. They show whether the matrix is turned or mirrored.",
             "title": "Show a test pattern",
             "type": "boolean"
           },
@@ -16992,7 +17007,7 @@
             "type": "number"
           },
           "background_color": {
-            "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+            "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
             "format": "color",
             "title": "Background color",
             "type": "string"
@@ -17141,7 +17156,7 @@
             "type": "number"
           },
           "test": {
-            "description": "To check how the matrix is set up.",
+            "description": "A white frame, and a line from each corner, the red one from the top left. They show whether the matrix is turned or mirrored.",
             "title": "Show a test pattern",
             "type": "boolean"
           }
@@ -17171,7 +17186,7 @@
             "type": "number"
           },
           "background_color": {
-            "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+            "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
             "format": "color",
             "title": "Background color",
             "type": "string"
@@ -17238,7 +17253,7 @@
             "type": "number"
           },
           "background_color": {
-            "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+            "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
             "format": "color",
             "title": "Background color",
             "type": "string"
@@ -17385,7 +17400,7 @@
             "type": "number"
           },
           "background_color": {
-            "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+            "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
             "format": "color",
             "title": "Background color",
             "type": "string"
@@ -17539,7 +17554,7 @@
             "type": "number"
           },
           "background_color": {
-            "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+            "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
             "format": "color",
             "title": "Background color",
             "type": "string"
@@ -17734,7 +17749,7 @@
             "type": "number"
           },
           "test": {
-            "description": "To check how the matrix is set up.",
+            "description": "A white frame, and a line from each corner, the red one from the top left. They show whether the matrix is turned or mirrored.",
             "title": "Show a test pattern",
             "type": "boolean"
           },
@@ -17815,7 +17830,7 @@
             "type": "number"
           },
           "background_color": {
-            "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+            "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
             "format": "color",
             "title": "Background color",
             "type": "string"
@@ -17969,7 +17984,7 @@
             "type": "number"
           },
           "background_color": {
-            "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+            "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
             "format": "color",
             "title": "Background color",
             "type": "string"
@@ -18074,7 +18089,7 @@
             "type": "number"
           },
           "background_color": {
-            "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+            "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
             "format": "color",
             "title": "Background color",
             "type": "string"
@@ -18216,7 +18231,7 @@
             "type": "number"
           },
           "background_color": {
-            "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+            "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
             "format": "color",
             "title": "Background color",
             "type": "string"
@@ -18282,7 +18297,7 @@
             "type": "boolean"
           },
           "fade_out": {
-            "description": "How much darker a sound gets on its way. At 0 it stays as bright.",
+            "description": "How far a sound gives way to the background color as it falls. At 0 no background shows.",
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Fade out",
@@ -18356,7 +18371,7 @@
             "type": "integer"
           },
           "test": {
-            "description": "To check how the matrix is set up.",
+            "description": "A white frame, and a line from each corner, the red one from the top left. They show whether the matrix is turned or mirrored.",
             "title": "Show a test pattern",
             "type": "boolean"
           }
@@ -18386,7 +18401,7 @@
             "type": "number"
           },
           "background_color": {
-            "description": "Shows where the effect draws nothing. Black: the LEDs are off there.",
+            "description": "Is mixed into the picture, and shows alone where the effect draws nothing. Black: no background.",
             "format": "color",
             "title": "Background color",
             "type": "string"

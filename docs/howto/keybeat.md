@@ -72,27 +72,27 @@ Ensure that (2) is true to force stretch the image to the display ( or
 if you are adventurous, you can leave that false and play with center
 and stretch sliders
 
-Set (3) to True for ping pong, this will auto play the animation in
+Switch on **Bounce** (3), which will auto play the animation in
 forward and reverse, so you don\'t need to worry if the animation loops
 nicely. For most animations this is very useful.
 
 ![Setting the image location and options](../_static/howto/keybeat/keybeat5.png)
 
-Half Beat allows you to interpolate beat frames to every second beat, so
-half the playback to the music beat speed (edited)
+**Half speed** puts a frame on the beat on every second beat, so the
+animation plays at half the speed
 
-Ping pong skip will ignore the start and end key frames on playback
-which sometimes helps to stop a ping pong playback from looking glitchy.
+**Fewer beats at the turn** will ignore the start and end key frames on playback
+which sometimes helps to stop a bouncing playback from looking glitchy.
 Just try it when everything else is done or ignore it.
 
-Skip frames is to allow removal of bad animation frames from playback
+**Frames to leave out** is to allow removal of bad animation frames from playback
 and interploation calculations, some very nice GIFs tend to have some
 bad frames in the beginning or end, so you can remove them if you have
 to. Generally ensure this field is empty
 
 ## Setting up the beat key frames
 
-Beat frames is the heart of the engine for matching the animation to the
+**Frames on the beat** is the heart of the engine for matching the animation to the
 music beat. Right now we have inherited values from CaddyShack or which
 ever preset you may of started with so make sure you clear off (1). Just
 replace it all with a space, if your edits don\'t stick. ( hey it\'s a

@@ -36,9 +36,13 @@ class Twod(AudioReactiveEffect):
         rotate: Annotated[
             CoercedInt, InForms(help="By how many quarter turns the picture is turned.")
         ] = Field(0, description="90 Degree rotations", ge=0, le=3)
-        test: Annotated[bool, InForms(help="To check how the matrix is set up.")] = (
-            Field(False, description="ignore audio input")
-        )
+        test: Annotated[
+            bool,
+            InForms(
+                help="A white frame, and a line from each corner, the red one from the "
+                "top left. They show whether the matrix is turned or mirrored."
+            ),
+        ] = Field(False, description="ignore audio input")
         dump: Annotated[
             bool,
             InForms(

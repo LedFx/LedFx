@@ -12,7 +12,7 @@ A 0 to 1 range slider to apply as a multiplier against the final rendered effect
 
 ### Background color
 
-What shows where the effect draws nothing. With black, the LEDs are off there.
+Is mixed into the picture, and shows alone where the effect draws nothing. Black is no background. On a matrix, **Background mode** can keep it out of what the effect draws.
 
 ### Background brightness
 

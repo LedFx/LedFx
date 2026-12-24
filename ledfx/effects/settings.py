@@ -16,7 +16,8 @@ BackgroundColor = Annotated[
     Color,
     InForms(
         title="Background color",
-        help="Shows where the effect draws nothing. Black: the LEDs are off there.",
+        help="Is mixed into the picture, and shows alone where the effect draws "
+        "nothing. Black: no background.",
     ),
 ]
 
