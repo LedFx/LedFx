@@ -441,6 +441,7 @@ async def test_it_connects_again_after_qlc_closed(
         await troubles.first("The connection to 127.0.0.1 was lost.")
         await until(lambda: integration.status == Status.CONNECTED)
         assert integration.trouble is None
+        assert troubles.codes == [TroubleCode.LOST]
         await integration._send_payload({"2": 0})
         await until(lambda: qlc.received == ["2|0"])
         await integration.deactivate()

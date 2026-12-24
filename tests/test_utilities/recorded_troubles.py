@@ -22,6 +22,10 @@ class RecordedTroubles:
         self._troubles.append(trouble)
         return trouble
 
+    @property
+    def codes(self) -> list[TroubleCode | None]:
+        return [trouble.code for trouble in self._troubles]
+
     async def first(self, reason: str) -> Trouble:
         """The first trouble with this reason, once there is one."""
         async with asyncio.timeout(10):
