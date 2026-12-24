@@ -385,6 +385,9 @@ test('from an address, it opens without touching the light', async ({ page, requ
 	await page.goto(`/#/lights/${SHELF}`);
 	await page.getByRole('link', { name: 'Change its layers' }).click();
 	await expect(page.getByText('“Shelf strip” is trying this out')).toBeVisible();
+	// The page says so before LedFx has answered. One that goes before that can't end the draft, and
+	// LedFx does it after 5 s. Once it is renewed, the page knows it.
+	await expect.poll(async () => (await drafts(request))[0]?.duration_s).toBe(150);
 	await page.reload();
 	await expect(page.getByText('Not tried out on “Shelf strip” yet.')).toBeVisible();
 	await expect.poll(() => drafts(request)).toEqual([]);
