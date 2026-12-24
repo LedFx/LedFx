@@ -1,29 +1,55 @@
-# from ledfx.events import Event
-# import importlib
-# import pkgutil
+import asyncio
+import json
 import logging
 from typing import Annotated, NamedTuple
 
-# import aiohttp
-# import asyncio
+import aiohttp
 from pydantic import Field, JsonValue
 from typing_extensions import override
 
-from ledfx.configuration.fields import HIDDEN, X_REQUIRED, InForms
+from ledfx.configuration.fields import ADVANCED, HIDDEN, X_REQUIRED, CoercedInt, InForms
 from ledfx.configuration.plugin import PluginConfig, TypedConfig
 from ledfx.errors import Conflict, NotFound, ensure_writable
-from ledfx.integrations import Integration
+from ledfx.integrations import Integration, Status
+from ledfx.loop_thread import log_failure_of
 from ledfx.messages import Message
+from ledfx.nowplaying.providers.soloist import (
+    AuthState,
+    DeviceChanged,
+    PlaybackState,
+    PositionSync,
+    SoloistEvent,
+    SoloistProvider,
+)
+from ledfx.trouble import TroubleCode
 from ledfx.utils import finite_number
 
-# import numpy as np
-
-
-# import time
-# import os
-# import re
-
 _LOGGER = logging.getLogger(__name__)
+
+# Soloist's WebSocket has no login, so LedFx never looks for it elsewhere.
+SOLOIST_HOST = "127.0.0.1"
+# Seconds that Soloist has to accept the connection, and that LedFx waits after one
+# failed or ended.
+OPEN_TIMEOUT = 5
+RETRY_AFTER = 5
+
+_EVENTS: dict[str, type[SoloistEvent]] = {
+    "auth_state": AuthState,
+    "device_changed": DeviceChanged,
+    "playback_state": PlaybackState,
+    "position_sync": PositionSync,
+}
+
+
+def event_in(message: str) -> SoloistEvent | None:
+    """None for one that LedFx has no use for."""
+    try:
+        content = json.loads(message)
+        model = _EVENTS.get(content["type"])
+        return None if model is None else model.model_validate(content)
+    except (ValueError, KeyError, TypeError) as error:
+        _LOGGER.warning("Soloist sent a message that LedFx can't read: %r", error)
+        return None
 
 
 def trigger_id_of(song_id: JsonValue, song_position: JsonValue) -> str:
@@ -57,12 +83,10 @@ class Spotify(Integration):
         "Activate scenes with Spotify Connect [BETA]. Requires Spotify Premium."
     )
     TITLE = "Spotify"
-    # LedFx keeps which song starts which scene, and a client does the rest.
     SUMMARY = (
-        "Songs that you play on Spotify start your scenes, but only while an app "
-        "follows the player and starts them: LedFx can't do that itself."
+        "LedFx knows the song that you play on Spotify, through Soloist, Spotify's own "
+        "speaker program."
     )
-    WORKS_BY_ITSELF = False
 
     class Config(PluginConfig):
         name: Annotated[
@@ -77,6 +101,11 @@ class Spotify(Integration):
             description="Description of this integration",
             json_schema_extra={X_REQUIRED: True},
         )
+        port: Annotated[
+            CoercedInt,
+            ADVANCED,
+            InForms(help="Of Soloist on LedFx's computer: the number after --ws."),
+        ] = Field(9090, description="Port of Soloist's WebSocket", ge=1, le=65535)
 
     config = TypedConfig(Config)
 
@@ -88,6 +117,8 @@ class Spotify(Integration):
         # {scene_id: {trigger_id: [song_id, song_name, song_position]}},
         # persisted as this integration's entry data.
         self.restore_from_data(data)
+        self._soloist = SoloistProvider(ledfx)
+        self._following: asyncio.Task[None] | None = None
 
     def restore_from_data(self, data):
         """A scene whose triggers are damaged is left out."""
@@ -257,8 +288,79 @@ class Spotify(Integration):
         del self._data[scene_id]
         return True
 
-    async def connect(self, msg=None):
-        await super().connect()
+    @property
+    @override
+    def status_in_v1(self) -> Status:
+        """LedFx's old page follows Spotify by itself, and starts the scenes. It
+        only does so while this says connected, with Soloist or without."""
+        return Status.CONNECTED if self.active else self.status
 
+    @override
+    async def connect(self, msg=None):
+        await self._stop_following()
+        self._following = asyncio.create_task(self._follow_soloist())
+        log_failure_of(self._following)
+
+    @override
     async def disconnect(self, msg=None):
+        await self._stop_following()
         await super().disconnect()
+
+    async def _stop_following(self) -> None:
+        following, self._following = self._following, None
+        if following is not None:
+            following.cancel()
+            await asyncio.wait([following])
+
+    async def _follow_soloist(self) -> None:
+        """Connect again each time the connection ends, until cancelled."""
+        async with aiohttp.ClientSession() as session:
+            while True:
+                try:
+                    await self._listen_to_soloist(session)
+                except (aiohttp.ClientError, TimeoutError) as error:
+                    _LOGGER.debug("Soloist does not answer: %r", error)
+                finally:
+                    self._soloist.clear()
+                self._show_connected(False)
+                self._failed(
+                    TroubleCode.NO_ANSWER,
+                    Message(
+                        "spotify_soloist_not_answering",
+                        "Soloist, Spotify's speaker program, does not answer on LedFx's "
+                        "computer at port {port}.",
+                        port=self.config.port,
+                    ),
+                )
+                await asyncio.sleep(RETRY_AFTER)
+
+    async def _listen_to_soloist(self, session: aiohttp.ClientSession) -> None:
+        """Returns when Soloist ends the connection."""
+        async with asyncio.timeout(OPEN_TIMEOUT):
+            websocket = await session.ws_connect(
+                f"ws://{SOLOIST_HOST}:{self.config.port}",
+                timeout=aiohttp.ClientWSTimeout(ws_close=1),
+            )
+        async with websocket:
+            async for message in websocket:
+                if message.type is not aiohttp.WSMsgType.TEXT:
+                    continue
+                event = event_in(message.data)
+                if isinstance(event, AuthState):
+                    self._show_login(event)
+                if event is not None:
+                    self._soloist.hear(event)
+
+    def _show_login(self, state: AuthState) -> None:
+        """Soloist logs in when somebody chooses it in the Spotify app."""
+        self._show_connected(state.logged_in)
+        if not state.logged_in:
+            self._failed(
+                TroubleCode.WRONG_LOGIN,
+                Message(
+                    "spotify_soloist_not_chosen",
+                    'Soloist runs, but nobody has chosen it yet. Choose "{speaker}" as '
+                    "the speaker in your Spotify app.",
+                    speaker=state.device_name,
+                ),
+            )

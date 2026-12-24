@@ -32,7 +32,7 @@ class IntegrationsEndpoint(RestEndpoint):
                 "id": integration.id,
                 "type": integration.type,
                 "active": integration.active,
-                "status": integration.status,
+                "status": integration.status_in_v1,
                 "beta": integration.beta,
                 "data": integration.data,
                 "config": integration.config,

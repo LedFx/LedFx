@@ -14688,6 +14688,17 @@
     "title": "Description",
     "type": "string",
     "x-ledfx-required": true
+   },
+   "port": {
+    "default": 9090,
+    "description": "Port of Soloist's WebSocket",
+    "maximum": 65535,
+    "minimum": 1,
+    "title": "Port",
+    "type": "integer",
+    "x-ledfx-v2": {
+     "description": "Of Soloist on LedFx's computer: the number after --ws."
+    }
    }
   },
   "type": "object"

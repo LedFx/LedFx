@@ -12355,6 +12355,14 @@
       "title": "Description",
       "description": "Description of this integration",
       "default": "Activate scenes with Spotify"
+     },
+     "port": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 65535,
+      "title": "Port",
+      "description": "Port of Soloist's WebSocket",
+      "default": 9090
      }
     },
     "required": [

@@ -7,7 +7,8 @@ with:
 
     LEDFX_UPDATE_GOLDENS=1 uv run pytest tests/v1_golden -q
 
-Only the Spotify integration is switched on: it connects to nothing.
+Only the Spotify integration is switched on: it only looks
+for a Soloist on this computer.
 """
 
 import asyncio

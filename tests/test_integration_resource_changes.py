@@ -19,8 +19,13 @@ REMOVED = ("integration", "spotify", "removed")
 
 
 @pytest.fixture
-async def ledfx() -> AsyncIterator[MagicMock]:
-    """One Spotify integration, switched off. It connects to nothing."""
+async def ledfx(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[MagicMock]:
+    """One Spotify integration, switched off. It connects at once."""
+
+    async def connect(self: Spotify) -> None:
+        self._show_connected(True)
+
+    monkeypatch.setattr(Spotify, "connect", connect)
     ledfx = fake_ledfx(
         {
             "scenes": {"party": {"name": "Party", "virtuals": {}}},

@@ -654,7 +654,7 @@ async def test_integration_update_keeps_it_as_active_as_it_was(
     ledfx = fake_ledfx(
         {"integrations": [{"id": "sp", "type": "spotify", "active": was_active}]}
     )
-    # Spotify connects to nothing: let it switch on and off for real.
+    # Spotify only looks on this computer: let it switch on and off for real.
     ledfx.loop = asyncio.get_running_loop()
     ledfx.integrations = IntegrationManager(ledfx)
     ledfx.integrations.create_from_config(ledfx.config.integrations)

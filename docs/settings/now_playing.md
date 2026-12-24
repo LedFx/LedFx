@@ -8,6 +8,8 @@ Open **Audio** and press **Show it on your lights**.
 ## Who says what plays
 
 - A [Sendspin](sendspin.md) server, such as Music Assistant, says it by itself.
+- **Spotify**, once you added it under Integrations, says it through Soloist, Spotify's own
+  speaker program, on LedFx's computer. Its songs have a cover only while the next one is on.
 - **Players on LedFx's computer** reads what the media players there play, on Windows and
   Linux. It is off until you switch it on, because LedFx then sends artist and title to
   MusicBrainz to find the cover: see [Privacy](../privacy.md). Switching it off again
