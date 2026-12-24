@@ -19,6 +19,9 @@
         "Hello": {
           "$ref": "#/components/messages/Hello"
         },
+        "JoinClients": {
+          "$ref": "#/components/messages/JoinClients"
+        },
         "Log": {
           "$ref": "#/components/messages/Log"
         },
@@ -113,6 +116,14 @@
           "$ref": "#/components/schemas/Hello"
         },
         "summary": "Always the first message."
+      },
+      "JoinClients": {
+        "description": "GET /clients lists the client until it closes this id or its connection ends.\nThe clients of the API v1's websocket are among them. A name that another\nclient has is refused. To change the name or the type, send this again with the\nsame id.",
+        "name": "join_clients",
+        "payload": {
+          "$ref": "#/components/schemas/JoinClients"
+        },
+        "summary": "Say who you are, and join the clients that know of each other."
       },
       "Log": {
         "name": "log",
@@ -590,6 +601,61 @@
           "id"
         ],
         "title": "InUseBy",
+        "type": "object"
+      },
+      "JoinClients": {
+        "additionalProperties": false,
+        "description": "Say who you are, and join the clients that know of each other.\n\nGET /clients lists the client until it closes this id or its connection ends.\nThe clients of the API v1's websocket are among them. A name that another\nclient has is refused. To change the name or the type, send this again with the\nsame id.",
+        "properties": {
+          "client_type": {
+            "description": "What kind of client it is",
+            "enum": [
+              "controller",
+              "visualiser",
+              "mobile",
+              "display",
+              "api",
+              "not-set",
+              "unknown"
+            ],
+            "title": "Client type",
+            "type": "string"
+          },
+          "id": {
+            "description": "Chosen by the client. It names what this message opens until a close or the end of the connection; used again, it replaces that.",
+            "maximum": 4294967295,
+            "minimum": 0,
+            "title": "ID",
+            "type": "integer"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "minLength": 1,
+                "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What people call this client. Null for a name that LedFx makes from the client's id",
+            "title": "Name"
+          },
+          "type": {
+            "const": "join_clients",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "name",
+          "client_type"
+        ],
+        "title": "JoinClients",
         "type": "object"
       },
       "Log": {
@@ -1670,6 +1736,36 @@
         }
       ],
       "summary": "The first message of a connection."
+    },
+    "join_clients": {
+      "action": "receive",
+      "channel": {
+        "$ref": "#/channels/websocket"
+      },
+      "messages": [
+        {
+          "$ref": "#/channels/websocket/messages/JoinClients"
+        }
+      ],
+      "reply": {
+        "channel": {
+          "$ref": "#/channels/websocket"
+        },
+        "messages": [
+          {
+            "$ref": "#/channels/websocket/messages/Ok"
+          },
+          {
+            "$ref": "#/channels/websocket/messages/Refused"
+          }
+        ]
+      },
+      "summary": "Say who you are, and join the clients that know of each other.",
+      "tags": [
+        {
+          "name": "clients"
+        }
+      ]
     },
     "subscribe_audio_level": {
       "action": "receive",

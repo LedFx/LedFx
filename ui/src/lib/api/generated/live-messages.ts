@@ -6,6 +6,7 @@ type Schemas = components['schemas'];
 /** What a client can send, by its type. */
 export interface ClientMessages {
 	close: Schemas['Close'];
+	join_clients: Schemas['JoinClients'];
 	subscribe_audio_level: Schemas['SubscribeAudioLevel'];
 	subscribe_changes: Schemas['SubscribeChanges'];
 	subscribe_device_preview: Schemas['SubscribeDevicePreview'];

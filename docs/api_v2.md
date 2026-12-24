@@ -390,7 +390,7 @@ LedFx itself:
 | `GET /system/update` | Whether there is a newer release. `status` is `turned_off` when the setting `check_for_updates` is off |
 | `GET /system/crash-report-example` | A crash report as LedFx would send it, for an error that did not happen, to show before you ask |
 | `POST /system/shutdown`, `/system/restart` | Stop or restart, at once or after `{"delay_s": 5}` |
-| `GET /clients` | The clients with an open websocket |
+| `GET /clients` | The clients that said who they are over the websocket, of v2 or of v1 |
 | `GET /serial-ports` | The serial ports of LedFx's computer; a device's `com_port` takes the `id` |
 | `POST /notifications` | Show a notification in the tray: `{"title": "Hello", "text": "world"}` |
 | `POST /logs` | Write a line to LedFx's log: `{"text": "…"}`, one a second for each address |
@@ -1142,6 +1142,20 @@ is a number from 0 to 1, as it comes from the sound, before `rise_ms` and
 `info` up, without the login and query of any URL. `missed` says how many lines
 were left out for a client that was too slow.
 
+**The clients** say who they are with `join_clients`, and are then in
+`GET /clients` until they close that id or go:
+
+```text
+client  {"type": "join_clients", "id": 2, "name": "Kitchen tablet", "client_type": "display"}
+LedFx   {"type": "ok", "id": 2, "fps": null}
+```
+
+No two clients have one name. If another client has it, the answer is an `error` with
+the status 409. With `null`, LedFx makes a name from the client's id. Sent again with
+the same id, the message changes the name or the type. The clients that said who they
+are over v1's websocket are in the same list, and v1's `GET /api/clients` has those of
+v2 too.
+
 **A lighting desk** (`subscribe_dmx`): what a DMX input hears, so that a
 client can show which channels move. The first `dmx` comes at once. After
 that, all universes come again whenever a value changes, at most as often as the
@@ -1157,6 +1171,7 @@ The messages and their fields are in an AsyncAPI 3.1 document, at
 | Client message | Fields | What it does | LedFx sends later |
 |---|---|---|---|
 | `close` | - | End what the message with this id opened. | - |
+| `join_clients` | `name`, `client_type` | Say who you are, and join the clients that know of each other. | - |
 | `subscribe_audio_level` | - | Hear ten times a second how loud the sound is. | `audio_level` |
 | `subscribe_changes` | `resources` | Hear which resources change. | `changes` |
 | `subscribe_device_preview` | `max_pixels`, `fps`, `device_id` | Watch what a device is sent, or would be if the lights weren't off. | `PreviewFrame` |

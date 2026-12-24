@@ -2666,7 +2666,7 @@
         "type": "object"
       },
       "ConnectedClient": {
-        "description": "A client with an open websocket. It names itself, so its name can be null.",
+        "description": "A client that said who it is over a websocket, of v2 (join_clients) or of v1.\nA v1 client can leave out its name, so it can be null.",
         "properties": {
           "connected_at": {
             "anyOf": [
@@ -42108,7 +42108,7 @@
             "description": "Internal Server Error"
           }
         },
-        "summary": "List the clients with an open websocket.",
+        "summary": "List the clients that said who they are over the websocket, of v2 or of v1.",
         "tags": [
           "system"
         ]
