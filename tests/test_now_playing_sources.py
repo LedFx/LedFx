@@ -62,7 +62,13 @@ def test_its_songs_are_looked_up_only_when_people_allow_it(
 
 def test_the_service_names_no_source() -> None:
     text = Path(ledfx.nowplaying.service.__file__).read_text(encoding="utf-8")
-    assert sources._known.keys() == {"sendspin", "spotify", "mpris", "smtc"}
+    assert sources._known.keys() == {
+        "sendspin",
+        "spotify",
+        "music_assistant",
+        "mpris",
+        "smtc",
+    }
     assert [name for name in sources._known if f'"{name}"' in text] == []
 
 

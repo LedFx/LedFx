@@ -78,6 +78,7 @@ IDS_IN_INTEGRATION_DATA = {
     "mqtt": None,
     "mqtt_hass": None,
     "wled_audio_sync": None,
+    "music_assistant": None,
 }
 
 

@@ -181,6 +181,15 @@
             }
           },
           {
+            "music_assistant": {
+              "schema": "39271b62df0d5a6516df8322dfdcb94b88a6d3baf4b97dc615761096817376fb",
+              "id": "music_assistant",
+              "name": "Music Assistant",
+              "description": "Know what plays on the speakers of Music Assistant",
+              "beta": false
+            }
+          },
+          {
             "qlc": {
               "schema": "86c091e8a7d809f455eddb1c573928546b2ede88c4e7c888a4d15de72ab88dc9",
               "id": "qlc",

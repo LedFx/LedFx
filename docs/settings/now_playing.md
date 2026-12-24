@@ -12,14 +12,36 @@ Open **Audio** and press **Show it on your lights**.
   speaker program, on LedFx's computer. LedFx searches for a song's cover only while **Players
   on LedFx's computer** is on, because that tells MusicBrainz what plays. The cover stays until
   the next song.
+- **Music Assistant**, once you added it under Integrations, says what plays on any of its
+  speakers: see [below](#music-assistant).
 - **Players on LedFx's computer** reads what the media players there play, on Windows and
   Linux. It is off until you switch it on, because LedFx then sends artist and title to
   MusicBrainz to find the cover: see [Privacy](../privacy.md). Switching it off again
   deletes the cover that LedFx kept.
 
-If several play at the same time, a Sendspin server comes first, then Spotify, then the
-players on LedFx's computer. One that is paused for more than a few seconds makes room for
-one that plays.
+If several play at the same time, a Sendspin server comes first, then Spotify, then Music
+Assistant, then the players on LedFx's computer. One that is paused for more than a few
+seconds makes room for one that plays.
+
+## Music Assistant
+
+If your music plays *through* LedFx, as one of Music Assistant's
+[Sendspin](sendspin.md) speakers, you need nothing more. Add the integration when the music
+plays on other speakers, and LedFx hears it with a microphone, for example. You need Music
+Assistant 2.7 or newer.
+
+1. In Music Assistant, open your profile, and make a long-lived access token there. It is
+   shown only once, and is good for a year: LedFx then says that it needs a new one.
+2. In LedFx, add **Music Assistant** under Integrations. Enter the address that you open
+   Music Assistant with, without `http://` and the port, and the token.
+
+LedFx takes the song and the cover from the first speaker that plays, and stays with that
+one until it stops, or is paused for more than a few seconds while another one plays. If
+several people listen in your home, choose the speaker that counts. Speakers that play as
+a group count as one.
+
+LedFx gives the token to that address only. If you change the address, it asks for the
+token again.
 
 ## What your lights can do
 

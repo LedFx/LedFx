@@ -12317,6 +12317,66 @@
    "description": "MQTT Integration for Home Assistant",
    "beta": true
   },
+  "music_assistant": {
+   "schema": {
+    "properties": {
+     "name": {
+      "type": "string",
+      "title": "Name",
+      "description": "Name of this integration instance and associated settings",
+      "default": "Music Assistant"
+     },
+     "description": {
+      "type": "string",
+      "title": "Description",
+      "description": "Description of this integration",
+      "default": "Know what plays on the speakers of Music Assistant"
+     },
+     "ip_address": {
+      "type": "string",
+      "title": "Ip Address",
+      "description": "Music Assistant's ip address or host name",
+      "default": "127.0.0.1"
+     },
+     "port": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 65535,
+      "title": "Port",
+      "description": "Music Assistant's port",
+      "default": 8095
+     },
+     "token": {
+      "type": "string",
+      "title": "Token",
+      "description": "Long-lived access token of Music Assistant",
+      "default": ""
+     },
+     "tls": {
+      "type": "boolean",
+      "title": "Tls",
+      "description": "Connect to Music Assistant over TLS",
+      "default": false
+     },
+     "speaker": {
+      "type": "string",
+      "title": "Speaker",
+      "description": "Id of the player to follow; empty for any",
+      "default": ""
+     }
+    },
+    "required": [
+     "name",
+     "description",
+     "ip_address",
+     "port"
+    ]
+   },
+   "id": "music_assistant",
+   "name": "Music Assistant",
+   "description": "Know what plays on the speakers of Music Assistant",
+   "beta": false
+  },
   "qlc": {
    "schema": {
     "properties": {

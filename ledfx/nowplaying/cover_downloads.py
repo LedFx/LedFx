@@ -50,8 +50,11 @@ class CoverDownloads:
 
     def has_to_wait(self, url: str) -> bool:
         """It failed, and its next try isn't due yet."""
+        return self.seconds_to_wait(url) > 0
+
+    def seconds_to_wait(self, url: str) -> float:
         may_try_at, _ = self._failures.get(url, (0, 0))
-        return monotonic() < may_try_at
+        return max(0, may_try_at - monotonic())
 
     def failed(self, url: str) -> None:
         """Also for a cover that was downloaded, and is no use."""

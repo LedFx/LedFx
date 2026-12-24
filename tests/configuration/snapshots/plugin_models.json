@@ -16913,6 +16913,83 @@
   },
   "type": "object"
  },
+ "ledfx.integrations.music_assistant:music_assistant": {
+  "additionalProperties": true,
+  "properties": {
+   "name": {
+    "default": "Music Assistant",
+    "description": "Name of this integration instance and associated settings",
+    "title": "Name",
+    "type": "string",
+    "x-ledfx-required": true,
+    "x-ledfx-v2": {
+     "description": "What you want to call it."
+    }
+   },
+   "description": {
+    "default": "Know what plays on the speakers of Music Assistant",
+    "description": "Description of this integration",
+    "title": "Description",
+    "type": "string",
+    "x-ledfx-required": true
+   },
+   "ip_address": {
+    "default": "127.0.0.1",
+    "description": "Music Assistant's ip address or host name",
+    "title": "Ip Address",
+    "type": "string",
+    "x-ledfx-required": true,
+    "x-ledfx-v2": {
+     "description": "The host name or IP address of Music Assistant. 127.0.0.1 is the computer LedFx runs on.",
+     "title": "Address"
+    }
+   },
+   "port": {
+    "default": 8095,
+    "description": "Music Assistant's port",
+    "maximum": 65535,
+    "minimum": 1,
+    "title": "Port",
+    "type": "integer",
+    "x-ledfx-required": true,
+    "x-ledfx-v2": {
+     "description": "Where Music Assistant listens. It is 8095 unless you changed it there."
+    }
+   },
+   "token": {
+    "default": "",
+    "description": "Long-lived access token of Music Assistant",
+    "title": "Token",
+    "type": "string",
+    "writeOnly": true,
+    "x-ledfx-v2": {
+     "description": "Make one in Music Assistant, in your profile, and paste it here.",
+     "title": "Access token"
+    }
+   },
+   "tls": {
+    "default": false,
+    "description": "Connect to Music Assistant over TLS",
+    "title": "Tls",
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "Only if you switched it on in Music Assistant. The connection is encrypted, and the certificate is checked.",
+     "title": "Connect over TLS"
+    }
+   },
+   "speaker": {
+    "default": "",
+    "description": "Id of the player to follow; empty for any",
+    "title": "Speaker",
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "The one whose song counts. Leave it empty for whichever plays.",
+     "title": "Speaker"
+    }
+   }
+  },
+  "type": "object"
+ },
  "ledfx.integrations.qlc:qlc": {
   "additionalProperties": true,
   "properties": {

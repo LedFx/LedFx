@@ -167,6 +167,7 @@ SETTINGS: dict[str, dict[str, object]] = {
     "nanoleaf": {"name": "Leaf", "ip_address": "127.0.0.1"},
     "mqtt": {"name": "MQTT", "ip_address": "127.0.0.1", "topic": "ledfx", "port": 9},
     "mqtt_hass": {"name": "HA", "ip_address": "127.0.0.1", "port": 9},
+    "music_assistant": {"name": "MA", "ip_address": "127.0.0.1", "port": 9},
 }
 
 

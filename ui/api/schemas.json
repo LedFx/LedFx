@@ -15803,6 +15803,78 @@
           "title": "Name",
           "description": "What you want to call it.",
           "type": "string",
+          "default": "Music Assistant"
+        },
+        "description": {
+          "title": "Description",
+          "description": "Description of this integration",
+          "type": "string",
+          "default": "Know what plays on the speakers of Music Assistant"
+        },
+        "ip_address": {
+          "title": "Address",
+          "description": "The host name or IP address of Music Assistant. 127.0.0.1 is the computer LedFx runs on.",
+          "type": "string",
+          "default": "127.0.0.1"
+        },
+        "port": {
+          "title": "Port",
+          "description": "Where Music Assistant listens. It is 8095 unless you changed it there.",
+          "type": "integer",
+          "default": 8095,
+          "minimum": 1,
+          "maximum": 65535
+        },
+        "token": {
+          "title": "Access token",
+          "description": "Make one in Music Assistant, in your profile, and paste it here.",
+          "type": "string",
+          "default": "",
+          "writeOnly": true
+        },
+        "tls": {
+          "title": "Connect over TLS",
+          "description": "Only if you switched it on in Music Assistant. The connection is encrypted, and the certificate is checked.",
+          "type": "boolean",
+          "default": false
+        },
+        "speaker": {
+          "title": "Speaker",
+          "description": "The one whose song counts. Leave it empty for whichever plays.",
+          "type": "string",
+          "default": ""
+        }
+      },
+      "additionalProperties": true
+    },
+    "kind": "integration",
+    "type": "music_assistant",
+    "name": "Music Assistant",
+    "summary": "LedFx knows the song that plays on your speakers in Music Assistant.",
+    "can_add": true,
+    "beta": false,
+    "discoverable_with": null,
+    "advanced": [
+      "name",
+      "port"
+    ],
+    "hidden": [
+      "description"
+    ],
+    "secret": [
+      "token"
+    ]
+  },
+  {
+    "schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "title": "Config",
+      "type": "object",
+      "properties": {
+        "name": {
+          "title": "Name",
+          "description": "What you want to call it.",
+          "type": "string",
           "default": "QLC+"
         },
         "description": {
