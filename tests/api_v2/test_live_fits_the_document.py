@@ -44,6 +44,7 @@ from ledfx.integrations.dmx_input import DMXInput
 from ledfx.log_queue import LogQueue
 from ledfx.preview import PreviewKind, PreviewSampler
 from ledfx.signals import SignalWatchers
+from ledfx.song_parts import SongParts
 from ledfx.spectrum import Spectrum
 from ledfx.utils import WLED
 from tests.api_v2.live_client import Json, LiveClient
@@ -155,6 +156,7 @@ CASES = {
     "subscribe_draft_preview": Case({"draft_id": DRAFT}),  # it is drawn at once
     "subscribe_log": Case({}, something_is_logged),
     "subscribe_signals": Case({"fps": 60}, what_can_be_followed_is_heard),
+    "subscribe_song_part": Case({}),  # LedFx answers at once
     "subscribe_spectrum": Case({"fps": 60}, the_sound_is_read),
     "subscribe_virtual_diagnostics": Case({"virtual_id": ROOM}, a_second_is_drawn),
     "subscribe_virtual_preview": Case(
@@ -181,6 +183,7 @@ async def v2_ledfx(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[MagicMock]:
         core.wled_reports = WledReports(core.loop)
         core.spectrum = Spectrum(core)
         core.signals = SignalWatchers(core)
+        core.song_parts = SongParts(core)
         core.log_queue = LogQueue(core.loop)
         wall = WLEDDevice(
             device_context(),

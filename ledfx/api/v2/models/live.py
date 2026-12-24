@@ -22,6 +22,7 @@ from ledfx.api.v2.models.dmx_input import Universe
 from ledfx.effect_builder.follow import Signals
 from ledfx.effect_builder.sources import SourceName
 from ledfx.events import Resource, ResourceChange
+from ledfx.song_parts import SongPart
 
 LogLevel = Literal["info", "warning", "error", "critical"]
 MAX_ID = 2**32 - 1  # it has 4 bytes in a binary message
@@ -291,6 +292,19 @@ class AudioLevel(ServerMessage):
         " min_volume, which smooths it hardly at all. null when LedFx hears nothing:"
         " no input is open, or it sends no sound. null comes once, and the numbers go"
         " on with the sound"
+    )
+
+
+class SongPartHeard(ServerMessage):
+    """Which part of a song LedFx hears now."""
+
+    type: Literal["song_part"] = "song_part"
+    id: StreamId
+    part: SongPart | None = Field(
+        description="build leads up to a drop, breakdown is a calm part, and normal is"
+        " all else. LedFx learned them from electronic music, goes by the beat and is"
+        " sometimes wrong; it hears a drop about a second late. null while LedFx hears"
+        " nothing: no input is open, or it has been silent for a second"
     )
 
 

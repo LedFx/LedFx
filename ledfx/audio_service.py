@@ -102,7 +102,7 @@ class AudioService:
     def __init__(self, core: LedFxCore) -> None:
         self._core = core
         self._silence_observer: SilenceObserver | None = None
-        self._sound = SoundWatch(self._say_running_or_silent)
+        self._sound = SoundWatch(self._sound_began_or_ended)
         self._pipewire: PipeWireWatch | None = None
         self._look: asyncio.Future[Exception | None] | None = None  # the latest
         self._source: AudioAnalysisSource | None = None
@@ -569,11 +569,20 @@ class AudioService:
         )
 
     def _input_state(self) -> InputState:
-        if self.stream_active and self._sound.hears_sound():
+        if self.stream_active and self.hears_sound:
             return "running"
         if self.input_problem() is not None:
             return "failed"
         return "silent" if self.stream_active else "idle"
+
+    @property
+    def hears_sound(self) -> bool:
+        """Whether the sound was louder than min_volume within the last second."""
+        return self._sound.hears_sound()
+
+    def _sound_began_or_ended(self) -> None:
+        self._say_running_or_silent()
+        self._core.song_parts.tell()
 
     def _say_running_or_silent(self) -> None:
         """Tell the clients that the open input changed between the two. The

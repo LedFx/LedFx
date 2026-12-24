@@ -49,6 +49,9 @@
         "SendClientMessage": {
           "$ref": "#/components/messages/SendClientMessage"
         },
+        "SongPartHeard": {
+          "$ref": "#/components/messages/SongPartHeard"
+        },
         "SoundBlock": {
           "$ref": "#/components/messages/SoundBlock"
         },
@@ -81,6 +84,9 @@
         },
         "SubscribeSignals": {
           "$ref": "#/components/messages/SubscribeSignals"
+        },
+        "SubscribeSongPart": {
+          "$ref": "#/components/messages/SubscribeSongPart"
         },
         "SubscribeSpectrum": {
           "$ref": "#/components/messages/SubscribeSpectrum"
@@ -277,6 +283,13 @@
         },
         "summary": "Send a message to other clients that joined, of v2 or of v1."
       },
+      "SongPartHeard": {
+        "name": "song_part",
+        "payload": {
+          "$ref": "#/components/schemas/SongPartHeard"
+        },
+        "summary": "Which part of a song LedFx hears now."
+      },
       "SoundBlock": {
         "contentType": "application/octet-stream",
         "description": "Little-endian. Byte 0: 3, the kind, whose layout never changes. 1: reserved. 2-3: rows. 4-5: columns. 6-7: reserved. 8-11: the id of the message that opened it. From 12: the samples of one channel, a signed 16-bit integer each. One row, with a column for each sample: at most a tenth of a second.",
@@ -429,6 +442,14 @@
           "$ref": "#/components/schemas/SubscribeSignals"
         },
         "summary": "Hear what a setting can follow in the sound."
+      },
+      "SubscribeSongPart": {
+        "description": "LedFx works it out only while a client or an effect wants it. It doesn't open\nthe input: LedFx listens to sound while an effect needs it.",
+        "name": "subscribe_song_part",
+        "payload": {
+          "$ref": "#/components/schemas/SubscribeSongPart"
+        },
+        "summary": "Hear which part of a song plays, now and whenever it changes."
       },
       "SubscribeSpectrum": {
         "description": "The bands and their loudness are what the effects work with. They come only\nwhile LedFx listens to sound, which it does while an effect needs it. Only\nthe newest frame waits for a slow client.",
@@ -1523,6 +1544,48 @@
         "title": "SendClientMessage",
         "type": "object"
       },
+      "SongPartHeard": {
+        "description": "Which part of a song LedFx hears now.",
+        "properties": {
+          "id": {
+            "maximum": 4294967295,
+            "minimum": 0,
+            "title": "ID",
+            "type": "integer"
+          },
+          "part": {
+            "anyOf": [
+              {
+                "enum": [
+                  "normal",
+                  "build",
+                  "drop",
+                  "breakdown"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "build leads up to a drop, breakdown is a calm part, and normal is all else. LedFx learned them from electronic music, goes by the beat and is sometimes wrong; it hears a drop about a second late. null while LedFx hears nothing: no input is open, or it has been silent for a second",
+            "title": "Part"
+          },
+          "type": {
+            "const": "song_part",
+            "default": "song_part",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "id",
+          "part"
+        ],
+        "title": "SongPartHeard",
+        "type": "object"
+      },
       "SoundSignals": {
         "description": "What a setting can follow in the sound now.\n\nIt has the sources that were asked for.",
         "properties": {
@@ -1930,6 +1993,30 @@
           "type"
         ],
         "title": "SubscribeSignals",
+        "type": "object"
+      },
+      "SubscribeSongPart": {
+        "additionalProperties": false,
+        "description": "Hear which part of a song plays, now and whenever it changes.\n\nLedFx works it out only while a client or an effect wants it. It doesn't open\nthe input: LedFx listens to sound while an effect needs it.",
+        "properties": {
+          "id": {
+            "description": "Chosen by the client. It names what this message opens until a close or the end of the connection; used again, it replaces that.",
+            "maximum": 4294967295,
+            "minimum": 0,
+            "title": "ID",
+            "type": "integer"
+          },
+          "type": {
+            "const": "subscribe_song_part",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "type"
+        ],
+        "title": "SubscribeSongPart",
         "type": "object"
       },
       "SubscribeSpectrum": {
@@ -2710,6 +2797,53 @@
       "tags": [
         {
           "name": "signals"
+        }
+      ]
+    },
+    "subscribe_song_part": {
+      "action": "receive",
+      "channel": {
+        "$ref": "#/channels/websocket"
+      },
+      "messages": [
+        {
+          "$ref": "#/channels/websocket/messages/SubscribeSongPart"
+        }
+      ],
+      "reply": {
+        "channel": {
+          "$ref": "#/channels/websocket"
+        },
+        "messages": [
+          {
+            "$ref": "#/channels/websocket/messages/Ok"
+          },
+          {
+            "$ref": "#/channels/websocket/messages/Refused"
+          }
+        ]
+      },
+      "summary": "Hear which part of a song plays, now and whenever it changes.",
+      "tags": [
+        {
+          "name": "song part"
+        }
+      ]
+    },
+    "subscribe_song_part.sends": {
+      "action": "send",
+      "channel": {
+        "$ref": "#/channels/websocket"
+      },
+      "messages": [
+        {
+          "$ref": "#/channels/websocket/messages/SongPartHeard"
+        }
+      ],
+      "summary": "What subscribe_song_part opens.",
+      "tags": [
+        {
+          "name": "song part"
         }
       ]
     },

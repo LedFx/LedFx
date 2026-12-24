@@ -93,6 +93,7 @@ from ledfx.sendspin import SENDSPIN_AVAILABLE
 from ledfx.sendspin.config import is_always_on as is_sendspin_device
 from ledfx.snapcast.config import HOSTAPI_NAME as SNAPCAST_HOSTAPI
 from ledfx.snapcast.stream import SnapcastAudioStream
+from ledfx.song_parts import SongPart
 from ledfx.stall_watch import SeenInput, StallWatch
 from ledfx.utils import currently_frozen
 
@@ -2276,6 +2277,12 @@ TEMPO_RANGE_BPM: dict[str, float] = {"slow": 90.0, "house": 128.0, "fast": 170.0
 
 # Song sections, as aubio.sections reports them (SongSection.section).
 SECTION_OTHER, SECTION_BUILDUP, SECTION_DROP, SECTION_BREAKDOWN = 0, 1, 2, 3
+_PART_OF_SECTION: dict[int, SongPart] = {
+    SECTION_OTHER: "normal",
+    SECTION_BUILDUP: "build",
+    SECTION_DROP: "drop",
+    SECTION_BREAKDOWN: "breakdown",
+}
 # aubio.sections' model is trained on 1024-point windows: built with LedFx's
 # fft_size (4096) instead, it misses breakdowns and drops it finds at 1024.
 # Its window stays 1024 whatever fft_size is; hop and rate are the analysis's.
@@ -2290,6 +2297,11 @@ class SongSection:
     intensity: float  # 0 (breakdown) to 1 (drop)
     riser: float  # 0 to 1: rises over the beats before an expected drop
     drop_start: bool  # a drop starts on this block
+
+    @property
+    def part(self) -> SongPart:
+        """The section, as clients are told it."""
+        return _PART_OF_SECTION[self.section]
 
 
 @dataclass(frozen=True)
@@ -2561,10 +2573,14 @@ class AudioAnalysisSource(AudioInputSource):
             self._sections_tick,
             self._drums_frame,
             self._tell_signals,
+            self._tell_song_part,
         )
 
     def _tell_signals(self) -> None:
         self._ledfx.signals.hear(self)
+
+    def _tell_song_part(self) -> None:
+        self._ledfx.song_parts.hear(self)
 
     def initialise_analysis(self):
         # melbanks
