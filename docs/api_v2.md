@@ -584,7 +584,8 @@ Settings schemas, for making forms (`?language=` for [their texts](#texts-for-pe
   answers leave out a login, a query and a fragment. Sendspin is missing where
   LedFx can't use it.
 - An effect's `summary` says in one sentence what it shows, and what in the music
-  it follows: the beat, the bass, the volume or nothing. `search_words` are other
+  it follows: the beat, the bass, the volume or nothing. A second sentence says it if
+  the effect can harm people with photosensitive epilepsy. `search_words` are other
   English words that people may search for, such as "logo" for Image. A saved
   effect has neither.
 - An effect's `uses_rows` is true when it draws on the virtual's rows, so is made

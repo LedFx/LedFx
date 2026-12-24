@@ -31,6 +31,7 @@ from typing_extensions import override  # typing.override is Python 3.12+
 
 from ledfx.configuration.fields import CoercedFloat, InForms
 from ledfx.configuration.plugin import TypedConfig
+from ledfx.effects import FLASHING_NOTE
 from ledfx.effects.audio import (
     SECTION_BREAKDOWN,
     SECTION_BUILDUP,
@@ -92,7 +93,8 @@ class DropPulse(AudioReactiveEffect):
     CATEGORY = "Classic"
     SUMMARY = (
         "Builds up with the music, bursts from the middle on the drop, then "
-        "pulses with the kick drum."
+        "pulses with the kick drum. "
+        f"{FLASHING_NOTE}"
     )
     SEARCH_WORDS = ("beat", "edm", "dance", "techno", "club", "explosion")
 

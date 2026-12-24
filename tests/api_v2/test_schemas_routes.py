@@ -74,7 +74,7 @@ from ledfx.configuration.schema import (
     registered,
 )
 from ledfx.devices import Device
-from ledfx.effects import Effect
+from ledfx.effects import FLASHING_NOTE, Effect
 from ledfx.effects.audio import AudioReactiveEffect
 from ledfx.effects.scan_multi import ScanMultiAudioEffect
 from ledfx.effects.texter2d import Texter2d
@@ -1429,9 +1429,32 @@ def test_every_device_type_says_what_it_is_for() -> None:
         assert "virtual" not in summary.lower(), type_id
 
 
+def test_effects_that_flash_a_whole_light_say_that_it_can_harm() -> None:
+    assert {
+        type_id
+        for type_id, effect in registered(Effect).items()
+        if (EffectSchema.of(type_id, effect).summary or "").endswith(FLASHING_NOTE)
+    } == {
+        "drop_pulse",
+        "filter",
+        "hierarchy",
+        "magnitude",
+        "melt_and_sparkle",
+        "metro",
+        "rain",
+        "random_flash",
+        "real_strobe",
+        "spotlight",
+        "strobe",
+    }
+
+
 def test_every_effect_type_says_what_it_shows_and_follows() -> None:
     effects = registered(Effect)
-    summaries = {t: effect.SUMMARY for t, effect in effects.items()}
+    summaries = {
+        t: (effect.SUMMARY or "").removesuffix(f" {FLASHING_NOTE}")
+        for t, effect in effects.items()
+    }
     assert len(set(summaries.values())) == len(summaries)
     follows_nothing = set()
     for type_id, summary in summaries.items():

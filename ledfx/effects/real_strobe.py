@@ -13,6 +13,7 @@ from ledfx.configuration.fields import (
     InForms,
 )
 from ledfx.configuration.plugin import TypedConfig
+from ledfx.effects import FLASHING_NOTE
 from ledfx.effects.audio import AudioReactiveEffect
 from ledfx.effects.gradient import GradientEffect
 from ledfx.effects.waiting import WaitingHits
@@ -62,7 +63,8 @@ class Strobe(AudioReactiveEffect, GradientEffect):
     NAME = "Strobe"
     CATEGORY = "Classic"
     SUMMARY = (
-        "The whole light flashes on the beat, with small flashes on the other hits."
+        "The whole light flashes on the beat, with small flashes on the other hits. "
+        f"{FLASHING_NOTE}"
     )
     SEARCH_WORDS = ("club", "disco", "party", "rave", "lightning", "drums")
     HIDDEN_KEYS: ClassVar[list[str]] = ["gradient_roll", "gradient_roll_bass"]

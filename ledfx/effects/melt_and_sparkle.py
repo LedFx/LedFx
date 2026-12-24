@@ -5,7 +5,7 @@ from pydantic import Field
 
 from ledfx.configuration.fields import CoercedFloat, InForms
 from ledfx.configuration.plugin import TypedConfig
-from ledfx.effects import USUAL_FRAME_RATE, smooth
+from ledfx.effects import FLASHING_NOTE, USUAL_FRAME_RATE, smooth
 from ledfx.effects.audio import AudioReactiveEffect
 from ledfx.effects.hsv_effect import HSVEffect
 from ledfx.effects.math import triangle
@@ -17,7 +17,8 @@ class MeltSparkle(AudioReactiveEffect, HSVEffect):
     CATEGORY = "Atmospheric"
     SUMMARY = (
         "Colors that flow and swell with the bass, with flashes of white on "
-        "sharp, high sounds."
+        "sharp, high sounds. "
+        f"{FLASHING_NOTE}"
     )
     SEARCH_WORDS = ("glitter", "strobe", "twinkle", "liquid", "lava")
     USES_MELBANK_RANGE = True

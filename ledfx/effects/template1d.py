@@ -31,7 +31,8 @@ class Template1d(AudioReactiveEffect):
     # creating new categories without a good reason!
     CATEGORY = "Classic"
     # SUMMARY says in one sentence what the effect shows, and what in the music it follows:
-    # the beat, the bass, the volume, or nothing
+    # the beat, the bass, the volume, or nothing. If it can make a whole light flash, end it
+    # with ledfx.effects.FLASHING_NOTE
     SUMMARY = "Two bars that grow with each beat and each four beats."
     # SEARCH_WORDS are other words people may search for, that NAME and SUMMARY don't have
     SEARCH_WORDS = ("tempo", "rhythm")

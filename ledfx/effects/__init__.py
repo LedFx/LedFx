@@ -39,6 +39,11 @@ if TYPE_CHECKING:
 
 _LOGGER = logging.getLogger(__name__)
 
+# Ends the SUMMARY of every effect that can make a whole light flash.
+FLASHING_NOTE = (
+    "Quick changes of a whole light can harm people with photosensitive epilepsy."
+)
+
 
 class DummyEffect:
     config = PluginConfig()
@@ -322,9 +327,9 @@ class Effect(BaseRegistry):
 
     NAME = ""
     CATEGORY: ClassVar[str]  # every registered effect sets it
-    # What it shows and what in the music it follows, in one sentence, and other
-    # words that people search for. Every effect type of LedFx sets both; one of
-    # an extension may not.
+    # What it shows and what in the music it follows, in one sentence, with
+    # FLASHING_NOTE after it where that fits, and other words that people search
+    # for. Every effect type of LedFx sets both; one of an extension may not.
     SUMMARY: ClassVar[str | None] = None
     SEARCH_WORDS: ClassVar[tuple[str, ...]] = ()
     # over ride in effect children to hide existing keys from UI

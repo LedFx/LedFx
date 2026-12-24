@@ -8,6 +8,7 @@ from pydantic import Field
 from ledfx.color import parse_color
 from ledfx.configuration.fields import CoercedFloat, CoercedInt, Color
 from ledfx.configuration.plugin import TypedConfig
+from ledfx.effects import FLASHING_NOTE
 from ledfx.effects.audio import AudioReactiveEffect
 from ledfx.utils import Graph
 
@@ -38,7 +39,8 @@ class MetroEffect(AudioReactiveEffect):
     CATEGORY = "Diagnostic"
     SUMMARY = (
         "Flashes at a steady pace, to test how well lights run together, "
-        "whatever the music does."
+        "whatever the music does. "
+        f"{FLASHING_NOTE}"
     )
     SEARCH_WORDS = ("metronome", "sync", "delay", "latency", "diagnostic")
     HIDDEN_KEYS: ClassVar[list[str]] = ["background_brightness", "blur", "mirror"]

@@ -4,6 +4,7 @@ from pydantic import Field
 
 from ledfx.configuration.fields import OneOf
 from ledfx.configuration.plugin import TypedConfig
+from ledfx.effects import FLASHING_NOTE
 from ledfx.effects.audio import AudioReactiveEffect
 from ledfx.effects.gradient import GradientEffect
 
@@ -11,7 +12,10 @@ from ledfx.effects.gradient import GradientEffect
 class MagnitudeAudioEffect(AudioReactiveEffect, GradientEffect):
     NAME = "Magnitude"
     CATEGORY = "Classic"
-    SUMMARY = "A gradient that lights up as a whole and dims again with the bass."
+    SUMMARY = (
+        "A gradient that lights up as a whole and dims again with the bass. "
+        f"{FLASHING_NOTE}"
+    )
     SEARCH_WORDS = ("pulse", "flash", "throb", "brightness")
 
     class Config(GradientEffect.Config):
