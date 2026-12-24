@@ -6967,18 +6967,8 @@
     },
     {
       "path": "ledfx/integrations/spotify.py",
-      "name": "missing-override-decorator",
-      "concise_description": "Class member `Spotify.connect` overrides a member in a parent class but is missing an `@override` decorator"
-    },
-    {
-      "path": "ledfx/integrations/spotify.py",
       "name": "implicit-any-parameter",
       "concise_description": "`connect` is missing an annotation for parameter `msg`"
-    },
-    {
-      "path": "ledfx/integrations/spotify.py",
-      "name": "missing-override-decorator",
-      "concise_description": "Class member `Spotify.disconnect` overrides a member in a parent class but is missing an `@override` decorator"
     },
     {
       "path": "ledfx/integrations/spotify.py",

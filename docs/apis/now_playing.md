@@ -463,7 +463,7 @@ on: a client counts on from `position` and `timestamp`.
 
 ## Provider Integration
 
-The Now Playing Service supports **Sendspin**, and the media players on this computer through **SMTC** (Windows) and **MPRIS** (Linux). LedFx reads those two only while the `now_playing_enabled` setting (`PUT /api/config`) is on; it is off by default. Sendspin is not behind that setting. When connected to a Sendspin server, track metadata and artwork URLs are automatically forwarded to the Now Playing Service.
+The Now Playing Service supports **Sendspin**, and the media players on this computer through **SMTC** (Windows) and **MPRIS** (Linux). LedFx reads those two only while the `now_playing_enabled` setting (`PUT /api/config`) is on; it is off by default. Sendspin is not behind that setting, and neither is **Spotify**: with its integration on, LedFx reads what Soloist, Spotify's speaker program, plays on this computer, and not what the account plays on another speaker. When connected to a Sendspin server, track metadata and artwork URLs are automatically forwarded to the Now Playing Service.
 
 Sendspin provides:
 - Track title, artist, album

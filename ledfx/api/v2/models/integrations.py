@@ -149,7 +149,7 @@ class IntegrationBase(BaseModel):
     status: IntegrationStatus = Field(
         description="off: active is false. connecting: it goes on trying, also "
         "after a failure (trouble then says which). connected: it works; a DMX "
-        "input listens, and Spotify needs no connection. failed: it gave up, until "
+        "input listens. failed: it gave up, until "
         "it is switched off and on again or its settings change."
     )
     trouble: Trouble | None = Field(

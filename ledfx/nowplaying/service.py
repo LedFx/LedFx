@@ -77,12 +77,19 @@ class _Source:
     # A player on this computer, which now_playing_enabled switches. A Sendspin
     # server that the user added is not one.
     is_switched: bool = False
+    # Its covers are there only while now_playing_enabled is on, and come after
+    # their track.
+    covers_are_switched: bool = False
 
 
 _SOURCES = {
     "sendspin": _Source(priority=10, brings_covers=True),
-    "mpris": _Source(priority=2, is_switched=True),
-    "smtc": _Source(priority=1, brings_covers=True, is_switched=True),
+    # Asks for a lookup itself, only with the switch on.
+    "spotify": _Source(priority=5, brings_covers=True, covers_are_switched=True),
+    "mpris": _Source(priority=2, is_switched=True, covers_are_switched=True),
+    "smtc": _Source(
+        priority=1, brings_covers=True, is_switched=True, covers_are_switched=True
+    ),
 }
 
 
@@ -525,13 +532,16 @@ class NowPlayingService:
         """Drop the track of a player on this computer, and the cover on disk:
         somebody who turns a privacy switch off does not expect the last cover
         to stay. What a Sendspin server shows is not behind the switch, so it
-        stays, with its cover."""
+        stays, with its cover, and so does a song on Spotify, without one."""
         assert_loop_thread(self._ledfx.loop)
+        # Else a search that still runs would bring its cover after all.
+        self._art_resolver.forget_track()
         active = self._state.active_source_id
         if active is not None and _source(active).is_switched:
             self.clear(active)
         elif active is not None and self._shows_a_players_cover():
-            # A Sendspin track without a cover still has the player's.
+            # The track stays, without the cover that LedFx looked up for it, or
+            # that a player had before.
             self.clear_artwork(active)
         config_dir = getattr(self._ledfx, "config_dir", None)
         if not config_dir:
@@ -565,13 +575,13 @@ class NowPlayingService:
         source_id = self._state.active_source_id
         if artwork is None or artwork.source_id != source_id:
             return False
-        if not _source(source_id).is_switched:
+        if not _source(source_id).covers_are_switched:
             return True
         return self._cover_of == _names(self._state.metadata)
 
     def _shows_a_players_cover(self) -> bool:
         artwork = self._state.artwork
-        return artwork is not None and _source(artwork.source_id).is_switched
+        return artwork is not None and _source(artwork.source_id).covers_are_switched
 
     def get_current(self) -> NowPlayingState:
         """Return the current Now Playing state.

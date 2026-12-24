@@ -314,6 +314,10 @@ class Integration(BaseRegistry):
     def status(self):
         return self._status
 
+    @property
+    def status_in_v1(self) -> Status:
+        return self.status
+
     def _set_status(self, status: Status) -> None:
         """Change the status, and keep the trouble."""
         self._set_state(status, self._trouble)

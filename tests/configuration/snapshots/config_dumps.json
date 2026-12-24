@@ -68,7 +68,7 @@
   "effects:single_color": "f3d3be6fe857ce3fbccb80ef03afb8fb46d5285fa25b4e510c2b2db17586e266",
   "integrations:mqtt_hass": "0fd2e50a2f37b14725efecd56b3ec9920eb28dca5673c21b895f74fdfb3d7122",
   "integrations:qlc": "d82c1ebbc95507b6ef679d112326ca0710bce6cea2b2f7695425821ee9a46a6f",
-  "integrations:spotify": "099ec76ec2aac38ebf8a9e700462a365b81329bfa0052b13d34e3505c7929f6b"
+  "integrations:spotify": "7f9177b8a2dd0bb4d08a69248c66845f44783e220db5232680bcbc2cf509fd4e"
  },
  "remapping_config.json": {
   "config": "1f3495e0a2b4a166ea72db04f044da49a51e4fbf441df5491f3418fb5de637e9",
@@ -184,7 +184,7 @@
   "integrations:mqtt": "f2da7fd5c81377ecbd0468b78d5d13a718002597a9e81d8b8ebd3832d7075c98",
   "integrations:mqtt_hass": "55bbc2430158f6bedfaf8087e78aa62ca2ad0cac6681339ee1bb7094296dc494",
   "integrations:qlc": "82d991eaf1879dc98f0ebe70474975d5aec606a0beeeeba0e336ea9160dfbaab",
-  "integrations:spotify": "0e29a8f9ef663205de8f0b9233fa1adc47ae94531a86dee2f8735ca0054e3e67"
+  "integrations:spotify": "6c5c576ebd062b01239407f3967c51f5fc5ebce87e5db76b477710284a601835"
  },
  "virtuals_remapping_hell.json": {
   "config": "e399d5dad9f844a13fb460d0f625834cfa3e4e1fdbd4ff179293bfe60a7d4add",

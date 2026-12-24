@@ -1,5 +1,5 @@
 """/api/v2/integrations/{integration_id}/triggers over the real Spotify
-integration, which connects to nothing."""
+integration, which stays switched off."""
 
 from typing import TypedDict
 from unittest.mock import MagicMock

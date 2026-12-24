@@ -150,7 +150,7 @@ CONFIG: dict[str, object] = {
 async def core() -> AsyncIterator[MagicMock]:
     """A fake core whose real IntegrationManager holds a Spotify and a QLC+
     integration, both switched off. Spotify is the one switched on: it
-    connects to nothing."""
+    only looks for a Soloist on this computer."""
     core = fake_ledfx(CONFIG)
     core.loop = asyncio.get_running_loop()
     core.integrations = IntegrationManager(core)
@@ -189,6 +189,7 @@ async def test_add_stores_a_new_integration_switched_off(core: MagicMock) -> Non
     assert stored(core, added.id).config == {
         "name": "My Spotify",
         "description": "Activate scenes with Spotify",
+        "port": 9090,
     }
     core.config_store.request_save.assert_called_once()
 

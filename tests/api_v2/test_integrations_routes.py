@@ -465,12 +465,6 @@ async def test_one_that_still_closes_its_connection_is_off(v2_client: Client) ->
     assert await status_of(v2_client, "int_desk000000") == "off"
 
 
-async def test_spotify_has_nothing_to_wait_for(v2_client: Client) -> None:
-    await patch(v2_client, "int_mvs1c00000", {"active": True})
-    await asyncio.sleep(0)
-    assert await status_of(v2_client, "int_mvs1c00000") == "connected"
-
-
 async def test_a_dmx_input_whose_port_is_taken_has_failed(v2_client: Client) -> None:
     core_of(v2_client).loop = asyncio.get_running_loop()
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as other_program:

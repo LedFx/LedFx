@@ -957,9 +957,7 @@ def test_every_integration_says_what_people_get_from_it() -> None:
     for type_id, integration in integrations.items():
         assert integration.SUMMARY.endswith("."), type_id
         assert integration.SUMMARY.count(".") == 1, type_id
-    works_by_itself = {t for t, i in integrations.items() if i.WORKS_BY_ITSELF}
-    assert set(integrations) - works_by_itself == {"spotify"}
-    assert "LedFx can't do that itself" in integrations["spotify"].SUMMARY
+        assert integration.WORKS_BY_ITSELF, type_id
 
 
 async def test_discoverable_is_true_of_the_devices_that_have_a_search(
@@ -1106,7 +1104,7 @@ async def test_other_kinds_say_what_a_form_needs(v2_client: Client) -> None:
     }
     others = {item["type"]: (item["name"], item["can_add"]) for item in integrations}
     assert others["mqtt_hass"] == ("Home Assistant", True)
-    assert others["spotify"] == ("Spotify", False)
+    assert others["spotify"] == ("Spotify", True)
     restart = {
         item["type"]: item["restart"]
         for item in await _get(v2_client, f"{SCHEMAS}/config")

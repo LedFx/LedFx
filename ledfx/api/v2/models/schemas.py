@@ -537,8 +537,7 @@ class IntegrationSchema(_SettingsSchema):
     can_add: bool = Field(
         description="Whether to offer people to add one, also when there is one "
         "already. LedFx adds one of any type, but one of a type with false does "
-        "nothing until a client does its part: for Spotify, a client that follows "
-        "the player and starts the scenes. The summary then gives the reason."
+        "nothing until a client does its part. The summary then gives the reason."
     )
     beta: bool
     discoverable_with: IntegrationSearch | None = Field(

@@ -15,7 +15,7 @@ test('connect to Home Assistant, with a password that stays with LedFx', async (
 	};
 	await page.goto('/#/settings');
 	await page.getByRole('link', { name: 'Add an integration' }).click();
-	await expect(page.getByRole('link', { name: /Spotify/ })).toBeHidden(); // nothing to do here yet
+	await expect(page.getByRole('link', { name: /Spotify/ })).toBeVisible();
 	await page.getByRole('link', { name: /Home Assistant/ }).click();
 
 	// What it is good for, and what it needs, before any setting.

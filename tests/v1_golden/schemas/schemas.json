@@ -191,7 +191,7 @@
           },
           {
             "spotify": {
-              "schema": "c2f7980dae655ad777a81004320a40565989506a8c138949b7edb9c558fde8b8",
+              "schema": "2e90b5cbcad81fa8f8d37df9d564e73f017fe32466b095d6c3ac89d8a85e9a07",
               "id": "spotify",
               "name": "Spotify",
               "description": "Activate scenes with Spotify Connect [BETA]. Requires Spotify Premium.",
