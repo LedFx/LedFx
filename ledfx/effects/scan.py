@@ -43,9 +43,14 @@ class ScanAudioEffect(AudioReactiveEffect, GradientEffect, ModulateEffect):
         blur: Blur = Field(3.0, description="Amount to blur the effect", ge=0.0, le=10)
         mirror: Mirror = Field(False, description="Mirror the effect")
         bounce: Bounce = Field(True, description="bounce the scan")
-        scan_width: RunnerLength = Field(
-            30, description="Width of scan eye in %", ge=1, le=100
-        )
+        scan_width: Annotated[
+            RunnerLength,
+            InForms(
+                title="Length of the bar (%)",
+                help="How much of the light it covers. Several bars share the light, "
+                "and each covers this much of its share.",
+            ),
+        ] = Field(30, description="Width of scan eye in %", ge=1, le=100)
         speed: Annotated[
             CoercedInt,
             InForms(

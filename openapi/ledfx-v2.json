@@ -10319,7 +10319,7 @@
             "type": "boolean"
           },
           "floor": {
-            "description": "Notes weaker than this only glow faintly.",
+            "description": "A note weaker than this only glows faintly. The light is dark when all notes together are weaker.",
             "maximum": 0.5,
             "minimum": 0.0,
             "title": "Threshold",
@@ -12951,7 +12951,7 @@
             "x-ledfx-picture": true
           },
           "min_size": {
-            "description": "How large the picture is in silence: at 0.3, a third of the light.",
+            "description": "How much of the matrix's width and height the picture may fill in silence: at 0.3, a third. A picture with fewer pixels than that is not enlarged.",
             "maximum": 1.0,
             "minimum": 0.0,
             "title": "Smallest size",
@@ -13089,7 +13089,7 @@
             "type": "boolean"
           },
           "fake_beat": {
-            "description": "A steady beat of its own, without any music.",
+            "description": "A steady beat in place of the one in the music. The picture still stops in silence.",
             "title": "Test beat",
             "type": "boolean"
           },
@@ -16121,7 +16121,7 @@
             "type": "number"
           },
           "scan_width": {
-            "description": "How much of the light it covers.",
+            "description": "How much of the light it covers. Several bars share the light, and each covers this much of its share.",
             "maximum": 100,
             "minimum": 1,
             "title": "Length of the bar (%)",
@@ -16600,7 +16600,7 @@
             "type": "integer"
           },
           "threshold": {
-            "description": "Sounds quieter than this show nothing. At 0 every sound shows.",
+            "description": "Higher leaves out more of the quiet sounds. At 0 every sound shows.",
             "maximum": 1,
             "minimum": 0,
             "title": "Threshold",
@@ -16699,7 +16699,7 @@
             "type": "number"
           },
           "threshold": {
-            "description": "Sounds quieter than this show nothing. At 0 every sound shows.",
+            "description": "Higher leaves out more of the quiet sounds. At 0 every sound shows.",
             "maximum": 1,
             "minimum": 0,
             "title": "Threshold",
@@ -17337,7 +17337,7 @@
             }
           },
           "gradient_speed": {
-            "description": "How many times a second new spots go through the whole gradient. At 0 they stay near its start.",
+            "description": "How many times a second new spots go through the whole gradient. At 0 they stay at about the same place in it.",
             "maximum": 3.0,
             "minimum": 0.0,
             "title": "Color speed",

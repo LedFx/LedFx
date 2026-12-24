@@ -1970,7 +1970,7 @@
     "title": "Floor",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "Notes weaker than this only glow faintly.",
+     "description": "A note weaker than this only glows faintly. The light is dark when all notes together are weaker.",
      "title": "Threshold"
     }
    },
@@ -6078,7 +6078,7 @@
     "title": "Min Size",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "How large the picture is in silence: at 0.3, a third of the light.",
+     "description": "How much of the matrix's width and height the picture may fill in silence: at 0.3, a third. A picture with fewer pixels than that is not enlarged.",
      "title": "Smallest size"
     }
    },
@@ -6396,7 +6396,7 @@
     "title": "Fake Beat",
     "type": "boolean",
     "x-ledfx-v2": {
-     "description": "A steady beat of its own, without any music.",
+     "description": "A steady beat in place of the one in the music. The picture still stops in silence.",
      "title": "Test beat"
     }
    },
@@ -10927,7 +10927,7 @@
     "title": "Scan Width",
     "type": "integer",
     "x-ledfx-v2": {
-     "description": "How much of the light it covers.",
+     "description": "How much of the light it covers. Several bars share the light, and each covers this much of its share.",
      "title": "Length of the bar (%)"
     }
    },
@@ -11743,7 +11743,7 @@
     "title": "Threshold",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "Sounds quieter than this show nothing. At 0 every sound shows."
+     "description": "Higher leaves out more of the quiet sounds. At 0 every sound shows."
     }
    },
    "color_lows": {
@@ -11909,7 +11909,7 @@
     "title": "Threshold",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "Sounds quieter than this show nothing. At 0 every sound shows."
+     "description": "Higher leaves out more of the quiet sounds. At 0 every sound shows."
     }
    },
    "color_lows": {
@@ -12960,7 +12960,7 @@
     "title": "Gradient Speed",
     "type": "number",
     "x-ledfx-v2": {
-     "description": "How many times a second new spots go through the whole gradient. At 0 they stay near its start.",
+     "description": "How many times a second new spots go through the whole gradient. At 0 they stay at about the same place in it.",
      "title": "Color speed"
     }
    },

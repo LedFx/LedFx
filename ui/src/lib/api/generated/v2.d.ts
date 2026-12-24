@@ -10003,7 +10003,7 @@ export interface components {
             flip?: boolean;
             /**
              * Threshold
-             * @description Notes weaker than this only glow faintly.
+             * @description A note weaker than this only glows faintly. The light is dark when all notes together are weaker.
              */
             floor?: number;
             /**
@@ -11845,7 +11845,7 @@ export interface components {
             image_source?: string;
             /**
              * Smallest size
-             * @description How large the picture is in silence: at 0.3, a third of the light.
+             * @description How much of the matrix's width and height the picture may fill in silence: at 0.3, a third. A picture with fewer pixels than that is not enlarged.
              */
             min_size?: number;
             /**
@@ -11945,7 +11945,7 @@ export interface components {
             dump?: boolean;
             /**
              * Test beat
-             * @description A steady beat of its own, without any music.
+             * @description A steady beat in place of the one in the music. The picture still stops in silence.
              */
             fake_beat?: boolean;
             /**
@@ -14016,7 +14016,7 @@ export interface components {
             multiplier?: number;
             /**
              * Length of the bar (%)
-             * @description How much of the light it covers.
+             * @description How much of the light it covers. Several bars share the light, and each covers this much of its share.
              */
             scan_width?: number;
             /**
@@ -14366,7 +14366,7 @@ export interface components {
             speed?: number;
             /**
              * Threshold
-             * @description Sounds quieter than this show nothing. At 0 every sound shows.
+             * @description Higher leaves out more of the quiet sounds. At 0 every sound shows.
              */
             threshold?: number;
         };
@@ -14443,7 +14443,7 @@ export interface components {
             scroll_per_sec?: number;
             /**
              * Threshold
-             * @description Sounds quieter than this show nothing. At 0 every sound shows.
+             * @description Higher leaves out more of the quiet sounds. At 0 every sound shows.
              */
             threshold?: number;
         };
@@ -14886,7 +14886,7 @@ export interface components {
             gradient_source?: "auto" | "manual" | "album";
             /**
              * Color speed
-             * @description How many times a second new spots go through the whole gradient. At 0 they stay near its start.
+             * @description How many times a second new spots go through the whole gradient. At 0 they stay at about the same place in it.
              */
             gradient_speed?: number;
             /**

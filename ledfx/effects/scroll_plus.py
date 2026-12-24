@@ -48,7 +48,8 @@ class ScrollAudioEffect(AudioReactiveEffect):
         threshold: Annotated[
             CoercedFloat,
             InForms(
-                help="Sounds quieter than this show nothing. At 0 every sound shows."
+                help="Higher leaves out more of the quiet sounds. At 0 every sound "
+                "shows."
             ),
         ] = Field(
             0.0,

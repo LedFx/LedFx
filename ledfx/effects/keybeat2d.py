@@ -159,7 +159,9 @@ class Keybeat2d(Twod, GifBase):
         fake_beat: Annotated[
             bool,
             InForms(
-                title="Test beat", help="A steady beat of its own, without any music."
+                title="Test beat",
+                help="A steady beat in place of the one in the music. The picture "
+                "still stops in silence.",
             ),
         ] = Field(False, description="Trigger test code with 0.05 beat per frame")
         keep_aspect_ratio: Annotated[

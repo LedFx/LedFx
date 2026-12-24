@@ -102,7 +102,7 @@ class SpotlightAudioEffect(AudioReactiveEffect, GradientEffect):
             InForms(
                 title="Color speed",
                 help="How many times a second new spots go through the whole "
-                "gradient. At 0 they stay near its start.",
+                "gradient. At 0 they stay at about the same place in it.",
             ),
         ] = Field(
             0.12,

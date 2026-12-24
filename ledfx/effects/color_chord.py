@@ -43,7 +43,9 @@ class ColorChord(AudioReactiveEffect):
         floor: Annotated[
             CoercedFloat,
             InForms(
-                title="Threshold", help="Notes weaker than this only glow faintly."
+                title="Threshold",
+                help="A note weaker than this only glows faintly. The light is dark "
+                "when all notes together are weaker.",
             ),
         ] = Field(
             0.04,

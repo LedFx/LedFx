@@ -73,8 +73,9 @@ class Imagespin(Twod):
             CoercedFloat,
             InForms(
                 title="Smallest size",
-                help="How large the picture is in silence: at 0.3, a third of the "
-                "light.",
+                help="How much of the matrix's width and height the picture may fill "
+                "in silence: at 0.3, a third. A picture with fewer pixels than that "
+                "is not enlarged.",
             ),
         ] = Field(
             0.3, description="The minimum size multiplier for the image", ge=0.0, le=1.0
