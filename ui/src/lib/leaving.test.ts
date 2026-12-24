@@ -45,6 +45,114 @@ test('a step away from unsaved changes waits, and a refused one leaves the histo
 	forget();
 });
 
+/** A form that is being saved, until LedFx takes it or refuses it. */
+function beginSave() {
+	let isUnsaved = true;
+	let answer = () => {};
+	const saving = new Promise<void>((resolve) => (answer = resolve));
+	const forget = watchUnsaved(
+		() => isUnsaved,
+		() => saving
+	);
+	const take = () => ((isUnsaved = false), answer());
+	return { take, refuse: answer, forget, saving, isUnsaved: () => isUnsaved };
+}
+
+test('a step during a save goes on once LedFx has it', async () => {
+	goTo({ name: 'devices' });
+	await shows('devices');
+	const { take, forget } = beginSave();
+	goTo({ name: 'audio' });
+	await at('#/audio');
+	await at('#/devices');
+	expect([router.current.name, router.leaving]).toEqual(['devices', undefined]);
+	take();
+	await shows('audio');
+	expect(router.leaving).toBeUndefined();
+	forget();
+});
+
+test('it asks when LedFx refused the save', async () => {
+	goTo({ name: 'devices' });
+	await shows('devices');
+	const { refuse, forget } = beginSave();
+	goTo({ name: 'audio' });
+	await at('#/audio');
+	await at('#/devices');
+	refuse();
+	await asks();
+	expect(router.current.name).toBe('devices');
+	router.stay();
+	forget();
+});
+
+test('it goes on from the page that the save opened, which Back leads to', async () => {
+	goTo({ name: 'devices' });
+	await shows('devices');
+	const { take, forget } = beginSave();
+	const arrives = new Promise((done) => window.addEventListener('popstate', done, { once: true }));
+	goTo({ name: 'audio' });
+	await arrives;
+	goTo({ name: 'log' }, { replace: true }); // before the step is taken back
+	take();
+	await shows('audio');
+	history.back();
+	await shows('log');
+	forget();
+});
+
+test('it also waits for a save that another form begins meanwhile', async () => {
+	goTo({ name: 'devices' });
+	await shows('devices');
+	const first = beginSave();
+	const second = beginSave();
+	let begun = false;
+	second.forget();
+	const forget = watchUnsaved(
+		() => second.isUnsaved(),
+		() => (begun ? second.saving : undefined)
+	);
+	goTo({ name: 'audio' });
+	await at('#/audio');
+	await at('#/devices');
+	begun = true;
+	first.take();
+	await new Promise((done) => setTimeout(done, 50));
+	expect([router.current.name, router.leaving]).toEqual(['devices', undefined]);
+	second.take();
+	await shows('audio');
+	first.forget();
+	forget();
+});
+
+test('of two steps during a save the last one counts', async () => {
+	goTo({ name: 'devices' });
+	await shows('devices');
+	const { take, forget } = beginSave();
+	for (const name of ['audio', 'scenes'] as const) {
+		goTo({ name });
+		await at(`#/${name}`);
+		await at('#/devices');
+	}
+	take();
+	await shows('scenes');
+	forget();
+});
+
+test('it asks after a while when LedFx doesn’t answer, and still goes on by itself', async () => {
+	goTo({ name: 'devices' });
+	await shows('devices');
+	const { take, forget } = beginSave();
+	goTo({ name: 'audio' });
+	await at('#/audio');
+	await at('#/devices');
+	await vi.waitFor(() => expect(router.leaving).toBe(1), { timeout: 7000 });
+	take();
+	await shows('audio');
+	expect(router.leaving).toBeUndefined();
+	forget();
+}, 10_000);
+
 test('a link to the page one is on changes nothing about the way back', async () => {
 	goTo({ name: 'devices' });
 	await shows('devices');

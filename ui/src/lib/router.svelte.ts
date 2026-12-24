@@ -9,7 +9,7 @@ import type {
 } from '$lib/api/types';
 import { classicAddress } from '$lib/classic';
 import { closeTopDialog } from '$lib/state/open-dialogs';
-import { hasUnsaved } from '$lib/state/unsaved';
+import { hasUnsaved, saved } from '$lib/state/unsaved';
 
 export type Route =
 	| { name: 'lights' }
@@ -137,9 +137,13 @@ export function goTo(address: Address, { replace = false } = {}): void {
 	else location.hash = href(address);
 }
 
+/** How long a step waits for a save before it asks: LedFx may never answer. */
+const PATIENCE_MS = 5000;
+
 /**
- * Back closes an open dialog first. Also keeps somebody on a page with unsaved changes. Each entry of the history gets its place in it, so
- * that a step that is refused can be taken back, which leaves the history as it was.
+ * Back closes an open dialog first. Also keeps somebody on a page with unsaved changes. Each entry of
+ * the history gets its place in it, so that a step that is refused can be taken back, which leaves
+ * the history as it was.
  */
 class Router {
 	current = $state.raw<Route>(parseRoute(location.hash));
@@ -148,6 +152,10 @@ class Router {
 	#place: number = history.state?.place ?? 0;
 	#hash = location.hash;
 	#allowed = false;
+	/** The step that the page is held for. A newer one takes its place. */
+	#held?: object;
+	/** While a step is taken back: the browser takes a moment. */
+	#back?: { done: Promise<void>; isDone: () => void };
 
 	constructor() {
 		history.replaceState({ place: this.#place }, '');
@@ -169,11 +177,14 @@ class Router {
 	}
 
 	replace(address: Address): void {
+		// Else it would replace the page that somebody wants to go to.
+		if (this.#back) return void this.#back.done.then(() => this.replace(address));
 		history.replaceState(history.state, '', href(address));
 		this.#show();
 	}
 
 	stay(): void {
+		this.#held = undefined;
 		this.leaving = undefined;
 	}
 
@@ -181,7 +192,25 @@ class Router {
 		if (this.leaving === undefined) return;
 		this.#allowed = true;
 		history.go(this.leaving);
-		this.leaving = undefined;
+		this.stay();
+	}
+
+	/** Takes a step back until what is being saved is saved. Then it goes on, or asks what is to be lost. */
+	async #hold(step: number): Promise<void> {
+		const held = (this.#held = {});
+		const ask = () => {
+			if (this.#held === held) this.leaving = step;
+		};
+		let isDone = () => {};
+		const done = new Promise<void>((resolve) => (isDone = resolve));
+		this.#back = { done, isDone };
+		history.go(-step);
+		await done;
+		const late = setTimeout(ask, PATIENCE_MS);
+		await saved();
+		clearTimeout(late);
+		ask();
+		if (this.#held === held && !hasUnsaved()) this.leave();
 	}
 
 	#arrive(): void {
@@ -196,9 +225,10 @@ class Router {
 		} else if (isSame) {
 			// The same page, as after a step was taken back.
 			this.#place = place;
+			this.#back?.isDone();
+			this.#back = undefined;
 		} else if (!this.#allowed && step && hasUnsaved()) {
-			this.leaving = step;
-			history.go(-step);
+			void this.#hold(step);
 		} else {
 			const classic = classicAddress(location.hash);
 			if (classic) {
@@ -207,6 +237,7 @@ class Router {
 				return;
 			}
 			this.#place = place;
+			this.#held = undefined;
 			this.#show();
 		}
 	}
