@@ -17,7 +17,7 @@ import sys
 import uuid
 from collections.abc import AsyncIterator, Callable
 from pathlib import Path
-from types import SimpleNamespace
+from types import ModuleType, SimpleNamespace
 from typing import TYPE_CHECKING
 from unittest.mock import MagicMock
 
@@ -398,7 +398,7 @@ async def test_the_server_sends_plain_sound(
     from aiosendspin.server.audio import AudioFormat
 
     # The server loads PyAV before it sends anything, but plain sound goes past it.
-    monkeypatch.setitem(sys.modules, "av", MagicMock())
+    monkeypatch.setitem(sys.modules, "av", ModuleType("av"))
     monkeypatch.setattr(
         "aiosendspin.server.roles.player.capabilities.flac_encoder_available",
         lambda: True,
