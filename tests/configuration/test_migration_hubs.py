@@ -13,7 +13,7 @@ from ledfx.ids import IdKind, is_id
 
 Entry = dict[str, object]
 
-LOGIN = {"username": "u5er", "clientkey": "k3y"}
+LOGIN = {"username": "u5er", "clientkey": "key-of-the-bridge"}
 
 
 def hue(device_id: str, **changes: object) -> Entry:
@@ -95,7 +95,7 @@ def test_a_hue_that_was_never_paired_has_a_hub_without_a_login() -> None:
     [
         hue("a", ip_address=None),
         hue("a", username=5),
-        hue("a", clientkey=["k3y"]),
+        hue("a", clientkey=["key-of-the-bridge"]),
         openrgb("a", port="six"),
         openrgb("a", port=0),
         openrgb("a", port=True),
@@ -114,7 +114,7 @@ def test_a_device_it_cannot_read_stays_and_is_reported(device: Entry) -> None:
     assert kept["path"] == "devices.a.config"
     assert kept["code"] == "unreadable_hub"
     assert kept["thing"] == {"kind": "device", "id": "a"}
-    assert "k3y" not in json.dumps(report.kept)
+    assert "key-of-the-bridge" not in json.dumps(report.kept)
 
 
 @pytest.mark.parametrize(

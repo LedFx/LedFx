@@ -30,7 +30,12 @@ def entry(type_id: str, **config: object) -> Entry:
 MQTT = entry("mqtt", name="M", ip_address="10.0.0.2", port=1883, password="hunter2")
 NANOLEAF = entry("nanoleaf", name="N", ip_address="10.0.0.3", auth_token="t0ken")
 HUE = entry(
-    "hue", name="H", ip_address="10.0.0.4", username="u5er", clientkey="k3y", udp_port=1
+    "hue",
+    name="H",
+    ip_address="10.0.0.4",
+    username="u5er",
+    clientkey="key-of-the-bridge",
+    udp_port=1,
 )
 # Its module is gone, so nothing says which of its settings are secret.
 GONE = entry("gone", name="G", ip_address="10.0.0.5", api_key="s3cret")
@@ -69,7 +74,7 @@ NOTHING = a_config()
 def test_the_export_holds_no_secret_and_says_which_it_left_out() -> None:
     file = exported(EVERYTHING)
 
-    for secret in ("hunter2", "t0ken", "u5er", "k3y", "s3cret"):
+    for secret in ("hunter2", "t0ken", "u5er", "key-of-the-bridge", "s3cret"):
         assert secret not in str(file)
     assert file["integrations"] == [
         {
