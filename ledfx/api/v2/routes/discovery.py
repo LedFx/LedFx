@@ -1,5 +1,5 @@
-"""v2 discovery: search for devices, Sendspin servers and MQTT brokers, and add
-none."""
+"""v2 discovery: search for devices, Sendspin servers, MQTT brokers and Music
+Assistant, and add none."""
 
 from ledfx.api.v2.core.binding import LedFxDep
 from ledfx.api.v2.core.jobs import GrowingList, JobsDep
@@ -13,6 +13,11 @@ from ledfx.mqtt_discovery import (
     FoundBroker,
     FoundHomeAssistant,
     find_mqtt,
+)
+from ledfx.music_assistant_discovery import (
+    MUSIC_ASSISTANT_SEARCH_S,
+    FoundMusicAssistant,
+    find_music_assistant,
 )
 from ledfx.sendspin import ensure_sendspin_available
 from ledfx.sendspin.discovery import (
@@ -132,6 +137,26 @@ async def discover_mqtt(ledfx: LedFxDep, jobs: JobsDep) -> Job:
     return jobs.running("discover-mqtt") or jobs.start(
         "discover-mqtt",
         find_mqtt(ledfx.mdns, found, MQTT_SEARCH_S),
+        result=found,
+        can_cancel=True,
+    )
+
+
+@router.post("/discovery/music-assistant", status=202)
+async def discover_music_assistant(ledfx: LedFxDep, jobs: JobsDep) -> Job:
+    """Search the network for Music Assistant servers.
+
+    Answers at once with a job, which runs for about 3 seconds, and for 6 at
+    most when a server is slow to answer; read it with GET /jobs/{job_id}. Its
+    result grows as servers answer. The search adds nothing: to use one, create
+    an integration of type music_assistant with its address as ip_address, its
+    port, and an access token that a person makes in Music Assistant. While a
+    search runs, another request gets the same job.
+    """
+    found = GrowingList[FoundMusicAssistant]()
+    return jobs.running("discover-music-assistant") or jobs.start(
+        "discover-music-assistant",
+        find_music_assistant(ledfx.mdns, found, MUSIC_ASSISTANT_SEARCH_S),
         result=found,
         can_cancel=True,
     )

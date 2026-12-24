@@ -27796,6 +27796,36 @@
         "title": "FoundLaunchpad",
         "type": "object"
       },
+      "FoundMusicAssistant": {
+        "description": "A Music Assistant server on the network. To use it, create an integration of\ntype music_assistant with this address as its ip_address, this port, and an access\ntoken.",
+        "properties": {
+          "address": {
+            "title": "Address",
+            "type": "string"
+          },
+          "found": {
+            "const": "music_assistant",
+            "title": "Found",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "port": {
+            "title": "Port",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "found",
+          "name",
+          "address",
+          "port"
+        ],
+        "title": "FoundMusicAssistant",
+        "type": "object"
+      },
       "FoundSendspinServer": {
         "description": "A Sendspin server on the network. To add it, create a Sendspin server\nwith this name and server_url.",
         "properties": {
@@ -29360,7 +29390,10 @@
           "discoverable_with": {
             "anyOf": [
               {
-                "const": "mqtt",
+                "enum": [
+                  "mqtt",
+                  "music-assistant"
+                ],
                 "type": "string"
               },
               {
@@ -29788,6 +29821,7 @@
               "discover-launchpad",
               "discover-sendspin",
               "discover-mqtt",
+              "discover-music-assistant",
               "refresh-audio-devices",
               "pair",
               "set-up-wled"
@@ -29865,6 +29899,12 @@
                       "$ref": "#/components/schemas/FoundHomeAssistant"
                     }
                   ]
+                },
+                "type": "array"
+              },
+              {
+                "items": {
+                  "$ref": "#/components/schemas/FoundMusicAssistant"
                 },
                 "type": "array"
               },
@@ -45196,6 +45236,68 @@
           }
         },
         "summary": "Search the network for MQTT brokers and Home Assistant.",
+        "tags": [
+          "discovery"
+        ]
+      }
+    },
+    "/api/v2/discovery/music-assistant": {
+      "post": {
+        "description": "Answers at once with a job, which runs for about 3 seconds, and for 6 at\nmost when a server is slow to answer; read it with GET /jobs/{job_id}. Its\nresult grows as servers answer. The search adds nothing: to use one, create\nan integration of type music_assistant with its address as ip_address, its\nport, and an access token that a person makes in Music Assistant. While a\nsearch runs, another request gets the same job.",
+        "operationId": "discover_music_assistant",
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Job"
+                }
+              }
+            },
+            "description": "Accepted"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Search the network for Music Assistant servers.",
         "tags": [
           "discovery"
         ]

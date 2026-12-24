@@ -15853,7 +15853,7 @@
     "summary": "LedFx knows the song that plays on your speakers in Music Assistant.",
     "can_add": true,
     "beta": false,
-    "discoverable_with": null,
+    "discoverable_with": "music-assistant",
     "advanced": [
       "name",
       "port"

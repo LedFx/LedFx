@@ -60,6 +60,7 @@ from ledfx.loop_thread import (
 )
 from ledfx.mdns import Mdns
 from ledfx.mqtt_discovery import BROKER_SERVICE, HOME_ASSISTANT_SERVICE
+from ledfx.music_assistant_discovery import MUSIC_ASSISTANT_SERVICE
 from ledfx.name_lookup import LedFxLoop, lookups_given_up
 from ledfx.nowplaying import NowPlayingService
 from ledfx.nowplaying.providers import LocalPlayers, local_players
@@ -643,6 +644,7 @@ class LedFxCore:
                 SENDSPIN_SERVICE,
                 BROKER_SERVICE,
                 HOME_ASSISTANT_SERVICE,
+                MUSIC_ASSISTANT_SERVICE,
             )
         )
         self.integrations = IntegrationManager(self)

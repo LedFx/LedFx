@@ -619,6 +619,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/discovery/music-assistant": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Search the network for Music Assistant servers.
+         * @description Answers at once with a job, which runs for about 3 seconds, and for 6 at
+         *     most when a server is slow to answer; read it with GET /jobs/{job_id}. Its
+         *     result grows as servers answer. The search adds nothing: to use one, create
+         *     an integration of type music_assistant with its address as ip_address, its
+         *     port, and an access token that a person makes in Music Assistant. While a
+         *     search runs, another request gets the same job.
+         */
+        post: operations["discover_music_assistant"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/discovery/sendspin": {
         parameters: {
             query?: never;
@@ -18364,6 +18389,25 @@ export interface components {
             type: "launchpad";
         };
         /**
+         * FoundMusicAssistant
+         * @description A Music Assistant server on the network. To use it, create an integration of
+         *     type music_assistant with this address as its ip_address, this port, and an access
+         *     token.
+         */
+        FoundMusicAssistant: {
+            /** Address */
+            address: string;
+            /**
+             * Found
+             * @constant
+             */
+            found: "music_assistant";
+            /** Name */
+            name: string;
+            /** Port */
+            port: number;
+        };
+        /**
          * FoundSendspinServer
          * @description A Sendspin server on the network. To add it, create a Sendspin server
          *     with this name and server_url.
@@ -19350,7 +19394,7 @@ export interface components {
              * Discoverable with
              * @description The search that finds what it connects to, such as an MQTT broker: POST /discovery/{discoverable_with}. Null when there is none.
              */
-            discoverable_with: "mqtt" | null;
+            discoverable_with: ("mqtt" | "music-assistant") | null;
             /**
              * Hidden
              * @description Settings not to show.
@@ -19536,12 +19580,12 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "discover-wled" | "discover-lifx" | "discover-launchpad" | "discover-sendspin" | "discover-mqtt" | "refresh-audio-devices" | "pair" | "set-up-wled";
+            kind: "discover-wled" | "discover-lifx" | "discover-launchpad" | "discover-sendspin" | "discover-mqtt" | "discover-music-assistant" | "refresh-audio-devices" | "pair" | "set-up-wled";
             problem: components["schemas"]["Problem"] | null;
             /** @default null */
             progress?: components["schemas"]["WaitingFor"] | null;
             /** Result */
-            result: (components["schemas"]["FoundWLED"] | components["schemas"]["FoundLIFX"] | components["schemas"]["FoundLaunchpad"])[] | components["schemas"]["FoundSendspinServer"][] | (components["schemas"]["FoundBroker"] | components["schemas"]["FoundHomeAssistant"])[] | components["schemas"]["Paired"] | components["schemas"]["WledSetUp"] | null;
+            result: (components["schemas"]["FoundWLED"] | components["schemas"]["FoundLIFX"] | components["schemas"]["FoundLaunchpad"])[] | components["schemas"]["FoundSendspinServer"][] | (components["schemas"]["FoundBroker"] | components["schemas"]["FoundHomeAssistant"])[] | components["schemas"]["FoundMusicAssistant"][] | components["schemas"]["Paired"] | components["schemas"]["WledSetUp"] | null;
             /**
              * Status
              * @enum {string}
@@ -25482,6 +25526,62 @@ export interface operations {
         };
     };
     discover_mqtt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Job"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unsupported Media Type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    discover_music_assistant: {
         parameters: {
             query?: never;
             header?: never;
