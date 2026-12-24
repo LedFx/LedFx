@@ -19,4 +19,10 @@ export function watchUnsaved(
 export const hasUnsaved = () => [...forms].some(({ isUnsaved }) => isUnsaved());
 
 /** Resolves when no save is under way, whether LedFx took it or refused it. */
-export const saved = () => Promise.allSettled([...forms].map(({ saving }) => saving()));
+export async function saved(): Promise<void> {
+	const saves = () => [...forms].map(({ saving }) => saving());
+	const ended = saves();
+	await Promise.allSettled(ended);
+	// Another form may have begun to save meanwhile.
+	if (saves().some((save) => !ended.includes(save))) await saved();
+}

@@ -55,7 +55,7 @@ function beginSave() {
 		() => saving
 	);
 	const take = () => ((isUnsaved = false), answer());
-	return { take, refuse: answer, forget };
+	return { take, refuse: answer, forget, saving, isUnsaved: () => isUnsaved };
 }
 
 test('a step during a save goes on once LedFx has it', async () => {
@@ -98,6 +98,30 @@ test('it goes on from the page that the save opened, which Back leads to', async
 	await shows('audio');
 	history.back();
 	await shows('log');
+	forget();
+});
+
+test('it also waits for a save that another form begins meanwhile', async () => {
+	goTo({ name: 'devices' });
+	await shows('devices');
+	const first = beginSave();
+	const second = beginSave();
+	let begun = false;
+	second.forget();
+	const forget = watchUnsaved(
+		() => second.isUnsaved(),
+		() => (begun ? second.saving : undefined)
+	);
+	goTo({ name: 'audio' });
+	await at('#/audio');
+	await at('#/devices');
+	begun = true;
+	first.take();
+	await new Promise((done) => setTimeout(done, 50));
+	expect([router.current.name, router.leaving]).toEqual(['devices', undefined]);
+	second.take();
+	await shows('audio');
+	first.forget();
 	forget();
 });
 
