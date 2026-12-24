@@ -223,6 +223,40 @@ async def test_a_config_with_little_in_it_can_be_imported(
     assert core.config.global_brightness == 1.0
 
 
+def stored_id(core: MagicMock) -> str:
+    """The id in config.json, as a restart would read it."""
+    return ConfigStore.load(core.config_store.config_dir).data.instance_id
+
+
+async def test_a_reset_ledfx_is_still_the_same_one(core: MagicMock) -> None:
+    core.config.instance_id = "this-one"
+
+    await core.settings.reset()
+
+    assert stored_id(core) == "this-one"
+
+
+@pytest.mark.parametrize(
+    ("in_the_file", "id_after"),
+    [
+        ({"instance_id": "the-old-computer"}, "the-old-computer"),
+        # Such as the example of the guide, which many people load.
+        ({}, "this-one"),
+        ({"instance_id": ""}, "this-one"),
+    ],
+)
+async def test_an_import_takes_the_id_of_the_file(
+    core: MagicMock, in_the_file: dict[str, object], id_after: str
+) -> None:
+    core.config.instance_id = "this-one"
+
+    await core.settings.import_config(
+        {**FRESH_2_0_58, **in_the_file}, take_access_settings=False
+    )
+
+    assert stored_id(core) == id_after
+
+
 async def test_a_fresh_export_can_be_imported(core: MagicMock) -> None:
     await core.settings.reset()
     file = core.settings.export(include_secrets=False)

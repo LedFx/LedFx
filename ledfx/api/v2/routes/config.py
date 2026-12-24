@@ -156,6 +156,9 @@ async def import_config(body: ConfigFile, ledfx: LedFxDep) -> ConfigImported:
     changes them. Only when config.json did not load does LedFx take the
     file's host, if it is a loopback address.
 
+    LedFx takes the file's id, which GET /system shows, so on another computer it
+    is the same LedFx to its clients. If the file has none, LedFx keeps its own.
+
     The file's integrations replace LedFx's, with the servers they connect
     to, such as an MQTT broker. Warn the user before importing a file from
     someone else.
@@ -175,7 +178,7 @@ async def import_config(body: ConfigFile, ledfx: LedFxDep) -> ConfigImported:
 async def reset_config(ledfx: LedFxDep) -> None:
     """Bring every setting back to its default, and restart LedFx.
 
-    Devices, virtuals, scenes and everything else go. LedFx backs up the
-    config it has. It also works in safe mode, and ends it.
+    Devices, virtuals, scenes and everything else go. Only the id in GET /system
+    stays. LedFx backs up the config it has. It also works in safe mode, and ends it.
     """
     await ledfx.settings.reset()

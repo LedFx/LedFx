@@ -17,7 +17,12 @@ The copies that LedFx keeps are in its folder: see
 [Misc Troubleshooting](../troubleshoot/trouble.md).
 
 To move to another computer, export on the old one and import on the new one. Your own
-[pictures](asset_workflow.md) aren't in the file: copy the folder `assets` too.
+[pictures](asset_workflow.md) aren't in the file: copy the folder `assets` too. Other programs
+that know your LedFx, such as Home Assistant, then take the new computer for the same LedFx.
+
+Do both computers keep running LedFx? Then such a program takes the two for one. To give
+one of them an identity of its own, stop LedFx there, take the line `instance_id` out of
+[`config.json`](../troubleshoot/trouble.md), and start it again. LedFx has no button for this.
 
 ## Settings
 

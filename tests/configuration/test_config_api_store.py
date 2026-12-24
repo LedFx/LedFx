@@ -28,7 +28,7 @@ def _setup(tmp_path: Path) -> tuple[ConfigEndpoint, ConfigStore, MagicMock]:
     store = ConfigStore.load(str(tmp_path))
     store.data.port = 1234  # marks the pre-request config
     assert store.save_now()
-    core = MagicMock()
+    core = MagicMock(config=store.data)
     core.config_store = store
     core.settings = Settings(core)
     return ConfigEndpoint(core), store, core
@@ -53,7 +53,7 @@ async def test_delete_backs_up_writes_defaults_and_leaves_safe_mode(
     (tmp_path / "config.json").write_text("{bad")
     store = ConfigStore.load(str(tmp_path))
     assert store.error
-    core = MagicMock()
+    core = MagicMock(config=store.data)
     core.config_store = store
     core.settings = Settings(core)
 
@@ -70,11 +70,13 @@ async def test_delete_backs_up_writes_defaults_and_leaves_safe_mode(
 
 
 async def test_delete_without_config_file_goes_ahead(tmp_path: Path) -> None:
-    endpoint, _store, _core = _setup(tmp_path)
+    endpoint, store, _core = _setup(tmp_path)
+    store.data.instance_id = "this-one"
     (tmp_path / "config.json").unlink()
     response = await endpoint.delete()
     assert response.status == 200
     assert _disk(tmp_path)["port"] == 8888
+    assert _disk(tmp_path)["instance_id"] == "this-one"
     assert not _backups(tmp_path, "DELETE")
 
 
@@ -152,7 +154,7 @@ async def test_unreadable_config_can_be_reset_or_imported(
     try:
         store = ConfigStore.load(str(tmp_path))
         assert store.error
-        core = MagicMock()
+        core = MagicMock(config=store.data)
         core.config_store = store
         core.settings = Settings(core)
 

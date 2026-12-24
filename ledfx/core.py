@@ -161,6 +161,8 @@ class LedFxCore:
         self.asset_work = AssetWork()
         if not self.config.instance_id:
             self.config.instance_id = str(uuid.uuid4())
+            if not self.config_store.read_only:
+                self.config_store.request_save()  # or the next start has another
         in_the_setup = take_answer_of_setup(
             config_dir, can_be_stored=self.config_store.error is None
         )

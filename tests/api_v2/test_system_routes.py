@@ -27,6 +27,7 @@ from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.virtuals_core import enter_safe_mode, install_virtuals
 
 SYSTEM = "/api/v2/system"
+INSTANCE_ID = "3f0e7a52-9c1d-4b86-a2f4-6d5c8b7e9a10"
 POWER = [("shutdown", SHUTDOWN_EXIT_CODE), ("restart", RESTART_EXIT_CODE)]
 
 
@@ -43,6 +44,7 @@ def v2_ledfx(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> MagicMock:
     monkeypatch.setattr("ledfx.api.v2.models.system.runs_in_container", lambda: False)
     core = install_virtuals(fake_ledfx())
     core.config_dir = str(tmp_path)
+    core.config.instance_id = INSTANCE_ID
     core.http.base_url = "http://10.0.0.2:8888"
     core.hosts = ["10.0.0.2", "10.0.0.3"]
     core.icon = Icon()
@@ -58,6 +60,7 @@ async def test_get_answers_what_a_client_needs_at_its_start(v2_client: Client) -
 
     assert resp.status == 200
     assert await resp.json() == {
+        "id": INSTANCE_ID,
         "name": "LedFx Controller",
         "version": PROJECT_VERSION,
         "api_versions": ["v1", "v2"],
@@ -132,6 +135,7 @@ async def test_get_of_a_release_in_safe_mode_that_is_still_starting(
     assert body["dev_mode"] is True
     assert (body["is_release"], body["github_sha"]) == (True, "abc1234")
     assert body["config_error"] == core.config_store.error
+    assert body["id"] is None  # made up for this run
     assert body["silence_scene"] is None
 
 
