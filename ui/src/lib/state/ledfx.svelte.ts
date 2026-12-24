@@ -327,6 +327,10 @@ export class LedFx {
 		return this.playlists.find((playlist) => playlist.id === id);
 	}
 
+	isPlaying(id: PlaylistId): boolean {
+		return this.player?.playlist === id && !this.player.paused;
+	}
+
 	venue(id: VenueId): Venue | undefined {
 		return this.venues.find((venue) => venue.id === id);
 	}

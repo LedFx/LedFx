@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { m } from '$lib/paraglide/messages.js';
+	import CheckIcon from '@lucide/svelte/icons/check';
 	import PencilIcon from '@lucide/svelte/icons/pencil';
 	import type { Swatch } from '$lib/api/types';
 	import { Button } from '$lib/components/ui/button';
@@ -64,7 +65,7 @@
 				<button
 					type="button"
 					aria-pressed={each.id === chosen?.id}
-					class="grid grid-cols-[1fr_7rem] items-center gap-3 rounded-md p-2 text-left text-sm hover:bg-accent aria-pressed:bg-accent"
+					class="grid grid-cols-[1fr_7rem_1rem] items-center gap-3 rounded-md p-2 text-left text-sm hover:bg-accent aria-pressed:bg-accent"
 					onclick={() => choose(each)}
 				>
 					<span
@@ -72,6 +73,9 @@
 						style:background={cssGradient(each.css)}
 					></span>
 					<span class="truncate">{each.name}</span>
+					{#if each.id === chosen?.id}
+						<CheckIcon class="size-4 text-primary-strong" aria-hidden="true" />
+					{/if}
 				</button>
 			{/each}
 			<AllColoursLink />

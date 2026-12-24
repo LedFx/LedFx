@@ -8,20 +8,25 @@
 	interface Props {
 		/** What it turns on. */
 		name: string;
+		/** What a message calls it, where the name is a sentence. */
+		short?: string;
 		isOn: boolean;
 		turn: (on: boolean) => Promise<unknown>;
 		disabled?: boolean;
 		title?: string;
 		class?: string;
 	}
-	let { name, isOn, turn, disabled = false, ...rest }: Props = $props();
+	let { name, short = name, isOn, turn, disabled = false, ...rest }: Props = $props();
 
 	const draft = new Draft(
 		(changes) => turn(changes.on as boolean),
 		(_, on, reason) =>
-			toast.error(on ? m.quick_switch_stays_off({ name }) : m.quick_switch_stays_on({ name }), {
-				description: reason
-			})
+			toast.error(
+				on ? m.quick_switch_stays_off({ name: short }) : m.quick_switch_stays_on({ name: short }),
+				{
+					description: reason
+				}
+			)
 	);
 </script>
 

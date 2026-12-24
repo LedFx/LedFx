@@ -59,8 +59,9 @@
 
 	async function start(type: string) {
 		starting = type;
-		const started = await attempt(m.light_page_failed(), async () =>
-			tellSwitchedOff(ledfx, await ledfx.api.startEffect(id, type))
+		const started = await attempt(
+			m.shared_not_started({ name: ledfx.effectName(type) }),
+			async () => tellSwitchedOff(ledfx, await ledfx.api.startEffect(id, type))
 		);
 		starting = undefined;
 		if (started) panel = 'settings';

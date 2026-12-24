@@ -121,9 +121,9 @@
 			<StatusText tone="neutral" text={m.dmx_links_silent()} />
 		{/if}
 		<div class="flex items-center gap-3 text-sm">
-			{m.dmx_links_has_lights()}
+			{m.desk_switch_label()}
 			<QuickSwitch
-				name={m.dmx_links_has_lights()}
+				name={m.desk_switch_label()}
 				isOn={integration.isDeskPaused !== true}
 				turn={(on) => ledfx.api.setDeskPaused(integration.id, !on)}
 			/>

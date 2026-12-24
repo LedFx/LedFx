@@ -28,6 +28,7 @@ export const CHANGES = {
 	changePads: ['venues'],
 	chooseInput: ['audio'],
 	control: ['playlists'],
+	controlSong: ['nowPlaying'],
 	copyEffect: ['lights'],
 	dismissUpdateReport: ['report'],
 	duplicateLight: ['lights'],

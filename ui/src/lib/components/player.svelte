@@ -1,45 +1,42 @@
 <!-- The playlist that plays, on every page where it changes what you see. Nothing without one. -->
 <script lang="ts">
 	import { m } from '$lib/paraglide/messages.js';
-	import PauseIcon from '@lucide/svelte/icons/pause';
-	import PlayIcon from '@lucide/svelte/icons/play';
-	import SkipBackIcon from '@lucide/svelte/icons/skip-back';
-	import SkipForwardIcon from '@lucide/svelte/icons/skip-forward';
-	import SquareIcon from '@lucide/svelte/icons/square';
 	import { ParaglideMessage } from '@inlang/paraglide-js-svelte';
-	import type { PlaylistId } from '$lib/api/types';
+	import { keepFocus } from '$lib/focus';
 	import { href } from '$lib/router.svelte';
 	import { attempt } from '$lib/state/attempt';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
-	import IconButton from './icon-button.svelte';
-	import TimeBar from './time-bar.svelte';
+	import PlayTime from './play-time.svelte';
+	import Transport from './transport.svelte';
 
 	interface Props {
-		/** The playlist whose page this is on: the page has the button that plays and pauses it. */
-		pageOf?: PlaylistId;
 		/** Its buttons are for a thumb that nobody looks at. */
 		big?: boolean;
 	}
-	let { pageOf, big = false }: Props = $props();
+	let { big = false }: Props = $props();
 	const ledfx = useLedFx();
 	const player = $derived(ledfx.player);
 
-	const press = (action: Parameters<typeof ledfx.api.control>[0]) =>
-		attempt(m.player_failed(), () => ledfx.api.control(action));
+	const LABELS = {
+		previous: m.player_previous,
+		play: m.player_play,
+		pause: m.player_pause,
+		next: m.player_next,
+		stop: m.player_stop
+	};
+	const CAN = Object.keys(LABELS) as (keyof typeof LABELS)[];
+	const press = (action: keyof typeof LABELS) =>
+		attempt(m.player_failed(), () => ledfx.api.control(action === 'play' ? 'resume' : action));
+
+	let section = $state<HTMLElement>();
+	// It goes when the playlist is stopped, also elsewhere.
+	$effect.pre(() => {
+		if (!player && section?.contains(document.activeElement)) void keepFocus();
+	});
 </script>
 
-{#snippet button(label: string, icon: typeof PlayIcon, action: Parameters<typeof press>[0])}
-	<IconButton
-		size="icon-lg"
-		class={big ? 'size-12 [&_svg]:size-6!' : undefined}
-		{label}
-		{icon}
-		onclick={() => press(action)}
-	/>
-{/snippet}
-
 {#if player}
-	<section aria-label={m.player_label()} class="relative mb-6 overflow-hidden panel">
+	<section bind:this={section} aria-label={m.player_label()} class="mb-6 panel">
 		<div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 px-4 py-3">
 			<div class="min-w-40 flex-1">
 				<p class="truncate font-medium">
@@ -47,7 +44,7 @@
 				</p>
 				<p class="truncate text-sm text-muted-foreground">
 					<ParaglideMessage
-						message={player.paused ? m.player_paused : m.player_place}
+						message={m.player_place}
 						inputs={{
 							place: player.place,
 							count: player.count,
@@ -61,21 +58,9 @@
 						{/snippet}
 					</ParaglideMessage>
 				</p>
+				<PlayTime progress={player.progress} isPaused={player.paused} />
 			</div>
-			<div class="flex gap-1">
-				{@render button(m.player_previous(), SkipBackIcon, 'previous')}
-				{#if player.playlist !== pageOf}
-					<!-- One button, so that it keeps the focus. -->
-					{@render button(
-						player.paused ? m.player_resume() : m.player_pause(),
-						player.paused ? PlayIcon : PauseIcon,
-						player.paused ? 'resume' : 'pause'
-					)}
-				{/if}
-				{@render button(m.player_next(), SkipForwardIcon, 'next')}
-				{@render button(m.player_stop(), SquareIcon, 'stop')}
-			</div>
+			<Transport can={CAN} isPaused={player.paused} labels={LABELS} {press} {big} />
 		</div>
-		<TimeBar progress={player.progress} />
 	</section>
 {/if}

@@ -13,6 +13,7 @@
 	import { goTo, href } from '$lib/router.svelte';
 	import { attempt } from '$lib/state/attempt';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
+	import { tellSwitchedOff } from '$lib/switched-off';
 	import { byName, freeName } from '$lib/text';
 
 	/** The light whose page led here. */
@@ -34,7 +35,7 @@
 			action: m.own_effects_run_action(),
 			cancel: m.own_effects_not_now(),
 			choose: async (id) => {
-				await ledfx.api.startEffect(id, effect);
+				tellSwitchedOff(ledfx, await ledfx.api.startEffect(id, effect));
 				goTo({ name: 'light', id });
 			}
 		};

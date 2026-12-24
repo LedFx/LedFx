@@ -5,10 +5,10 @@
 	import type { CoverStyle } from '$lib/api/types';
 	import { Button } from '$lib/components/ui/button';
 	import { m } from '$lib/paraglide/messages.js';
-	import { PICTURE_STYLES } from '$lib/picture-styles';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
 	import { PictureList } from '$lib/state/picture-list.svelte';
 	import { Submission } from '$lib/state/submission.svelte';
+	import CoverStylePicker from '../cover-style.svelte';
 	import ErrorText from '../error-text.svelte';
 	import PictureDialog from './picture-dialog.svelte';
 
@@ -43,18 +43,6 @@
 </Button>
 <ErrorText message={submission.problem} />
 {#if gradients}
-	<div role="group" aria-label={m.picture_colours_styles()} class="grid grid-cols-3 gap-2">
-		{#each PICTURE_STYLES as { key, label } (key)}
-			<button
-				type="button"
-				aria-pressed={key === style}
-				class="grid gap-1.5 rounded-md border p-1.5 text-center text-xs hover:border-ring aria-pressed:border-primary aria-pressed:ring-1 aria-pressed:ring-primary"
-				onclick={() => choose(key)}
-			>
-				<span class="h-4 rounded-sm" style:background={gradients[key]}></span>
-				{label()}
-			</button>
-		{/each}
-	</div>
+	<CoverStylePicker {gradients} chosen={style} onchoose={choose} />
 {/if}
 <PictureDialog bind:open path="" {list} canBeNone={false} onchange={read} />

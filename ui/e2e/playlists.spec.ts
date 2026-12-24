@@ -51,14 +51,15 @@ test('make a playlist, set its times, play it, skip, pause and remove it', async
 	const player = page.getByRole('region', { name: 'Playlist', exact: true });
 	await expect(player).toContainText('Party');
 	await expect(player).toContainText('1 of 2');
-	// The page's one button does both. The player has its own on the other pages.
-	await page.getByRole('button', { name: 'Pause', exact: true }).click();
-	await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeFocused();
-	expect(await read(request, '/api/v2/playlist-player')).toMatchObject({ paused: true });
-	await expect(player.getByRole('button', { name: 'Next scene' })).toBeVisible();
-	await expect(player.getByRole('button', { name: 'Go on with the playlist' })).toBeHidden();
+	// From here on the player has the button, as on every page.
+	await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeHidden();
+	await expect(player.getByRole('button', { name: 'Pause the playlist' })).toBeFocused();
 	await page.keyboard.press('Enter');
-	await expect(page.getByRole('button', { name: 'Pause', exact: true })).toBeFocused();
+	await expect(player.getByRole('button', { name: 'Play the playlist' })).toBeFocused();
+	expect(await read(request, '/api/v2/playlist-player')).toMatchObject({ paused: true });
+	await expect(player).toContainText(/Paused at \d:\d\d \/ \d:\d\d/);
+	await page.keyboard.press('Enter');
+	await expect(player.getByRole('button', { name: 'Pause the playlist' })).toBeFocused();
 	await expect(player).toContainText('1 of 2');
 	await page.getByRole('link', { name: 'Scenes' }).first().click();
 	const card = page.getByRole('button', { name: 'Friday night', exact: true });
@@ -67,14 +68,20 @@ test('make a playlist, set its times, play it, skip, pause and remove it', async
 	await expect(player).toContainText('2 of 2');
 	await expect(player).toContainText('Calm');
 	await player.getByRole('button', { name: 'Pause the playlist' }).click();
-	await expect(player.getByRole('button', { name: 'Go on with the playlist' })).toBeVisible();
+	await expect(player.getByRole('button', { name: 'Play the playlist' })).toBeVisible();
 	await expect(player).toContainText('Paused');
+	await expect(card).toHaveAttribute('aria-pressed', 'false');
 	await card.click(); // goes on, instead of starting again
 	await expect(player.getByRole('button', { name: 'Pause the playlist' })).toBeVisible();
+	await card.click();
+	await expect(player.getByRole('button', { name: 'Play the playlist' })).toBeVisible();
+	await card.click();
+	await expect(card).toHaveAttribute('aria-pressed', 'true');
 	await expect(player).toContainText('2 of 2');
 	await page.getByRole('link', { name: 'Lights' }).click();
 	await player.getByRole('button', { name: 'Stop the playlist' }).click();
 	await expect(player).toBeHidden();
+	await expect(page.getByRole('heading', { name: 'Lights', level: 1 })).toBeFocused();
 
 	// Every scene, also later ones: LedFx keeps that as an empty list, so it is never one by accident.
 	await page.goBack();

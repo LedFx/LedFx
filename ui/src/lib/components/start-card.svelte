@@ -9,7 +9,7 @@
 	import type { Snippet } from 'svelte';
 	import { Button } from '$lib/components/ui/button';
 	import * as DropdownMenu from '$lib/components/ui/dropdown-menu';
-	import { attempt } from '$lib/state/attempt';
+	import { Starting } from '$lib/state/starting.svelte';
 
 	interface Props {
 		name: string;
@@ -17,6 +17,8 @@
 		/** It is what happens now. */
 		current?: boolean;
 		start?: () => Promise<void>;
+		/** What a message says when LedFx refuses. */
+		failure?: string;
 		/** Opens a dialog about it, for one that can't be started. */
 		edit?: () => void;
 		/** The address of its page, for one that can't be started. */
@@ -26,19 +28,24 @@
 		/** Items of the menu. */
 		menu: Snippet;
 	}
-	let { name, summary, current = false, start, edit, to, children, menu }: Props = $props();
+	let {
+		name,
+		summary,
+		current = false,
+		start,
+		failure = m.shared_not_started({ name }),
+		edit,
+		to,
+		children,
+		menu
+	}: Props = $props();
 
 	const COVER = 'truncate text-left outline-none after:absolute after:inset-0';
-	let starting = $state(false);
-	async function press(start: () => Promise<void>) {
-		starting = true;
-		await attempt(m.shared_not_started({ name }), start);
-		starting = false;
-	}
+	const starting = new Starting();
 </script>
 
 <article
-	aria-busy={starting}
+	aria-busy={starting.busy}
 	class={[
 		'relative overflow-hidden panel transition-colors focus-within:border-ring hover:border-ring aria-busy:animate-pulse',
 		current && 'border-primary ring-1 ring-primary'
@@ -50,7 +57,12 @@
 			<h3 class="flex items-center gap-1.5 font-medium">
 				<!-- This covers the card; the menu lies above it. -->
 				{#if start}
-					<button type="button" aria-pressed={current} class={COVER} onclick={() => press(start)}>
+					<button
+						type="button"
+						aria-pressed={current}
+						class={COVER}
+						onclick={() => starting.run(failure, start)}
+					>
 						{name}
 					</button>
 				{:else if edit}

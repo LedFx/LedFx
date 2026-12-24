@@ -100,6 +100,7 @@ test('says what a WLED still needs, and sets it up when asked', async ({ page, r
 	expect(shelf.sync().mode).toBe(SYNC.OFF);
 
 	shelf.lock(false);
+	await expect(setUp).toBeEnabled();
 	await setUp.focus();
 	await page.keyboard.press('Enter');
 	await expect(row).toContainText('Setting it up.');

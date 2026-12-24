@@ -21,7 +21,7 @@
 			<button
 				type="button"
 				aria-pressed={isChosen?.(value)}
-				class="grid content-start gap-1.5 rounded-lg border p-1.5 text-xs text-muted-foreground hover:border-input aria-pressed:border-primary aria-pressed:text-foreground"
+				class="grid content-start gap-1.5 rounded-lg border p-1.5 text-xs text-muted-foreground hover:border-ring aria-pressed:border-primary aria-pressed:text-foreground aria-pressed:ring-1 aria-pressed:ring-primary"
 				onclick={() => onchoose(value)}
 			>
 				{@render picture(value)}

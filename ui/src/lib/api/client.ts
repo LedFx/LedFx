@@ -65,7 +65,7 @@ import {
 } from './v2/playlists';
 import { chooseInput, getAudio } from './v2/audio';
 import { exportConfig, getConfig, importConfig, resetConfig, updateConfig } from './v2/config';
-import { getNowPlaying, setPlayersAsked, updateNowPlaying } from './v2/now-playing';
+import { controlSong, getNowPlaying, setPlayersAsked, updateNowPlaying } from './v2/now-playing';
 import {
 	addSongMoment,
 	getSongMoments,
@@ -271,6 +271,7 @@ export const api = {
 	nowPlaying: getNowPlaying,
 	updateNowPlaying,
 	setPlayersAsked,
+	controlSong,
 	songMoments: getSongMoments,
 	addSongMoment,
 	setSceneOfMoment,

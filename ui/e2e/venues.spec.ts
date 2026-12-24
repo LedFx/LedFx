@@ -71,11 +71,12 @@ test('make a set of pads, colour its lights, change its pads, size and lights, a
 	await expect.poll(() => isGreen(preview)).toBe(true);
 	const pad = pads.getByRole('button', { name: 'Pad 2' });
 	await expect(pad).toHaveAttribute('aria-pressed', 'true');
-	const back = page.getByRole('button', { name: 'Back to their own colours' });
-	await back.click();
+	const hint = page.getByText('Press the pad again');
+	await expect(hint).toBeVisible();
+	await pad.click();
 	await expect.poll(() => isGreen(preview)).toBe(false);
 	await expect(pad).toHaveAttribute('aria-pressed', 'false');
-	await expect(back).toBeDisabled();
+	await expect(hint).toBeHidden();
 
 	// Pressed elsewhere.
 	const activePad = `/api/v2/pad-sets/${before.id}/active-pad`;
@@ -93,7 +94,7 @@ test('make a set of pads, colour its lights, change its pads, size and lights, a
 	await request.patch(`/api/v2/virtuals/${SHELF}`, { data: { active: true } });
 	await expect(off).toBeHidden();
 	await expect.poll(() => isGreen(preview)).toBe(true);
-	await back.click();
+	await pad.click();
 
 	// A light that is in another venue moves.
 	const bar = await (await request.post('/api/v2/pad-sets', { data: { name: 'Bar' } })).json();
@@ -227,7 +228,7 @@ test('a pad lights a light that has no effect too', async ({ page, request }) =>
 	await expect(tried).toBeVisible();
 	await request.delete(`/api/v2/effect-drafts/${(await draft.json()).id}`);
 	await expect(tried).toBeHidden();
-	await page.getByRole('button', { name: 'Back to their own colours' }).click();
+	await pad.click();
 	await expect(preview).toBeHidden();
 	await request.delete(`/api/v2/pad-sets/${venue.id}`);
 });

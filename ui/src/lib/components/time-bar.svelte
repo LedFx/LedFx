@@ -1,4 +1,4 @@
-<!-- How much of its time something has played, at the bottom of what is around it. -->
+<!-- How much of its time something has played. -->
 <script lang="ts">
 	import { positionAt, type Progress } from '$lib/progress';
 
@@ -6,15 +6,17 @@
 </script>
 
 {#if progress.duration}
-	{#key progress}
-		<div
-			aria-hidden="true"
-			class="time absolute inset-x-0 bottom-0 h-0.5 origin-left bg-primary"
-			style:animation-duration="{progress.duration}ms"
-			style:animation-delay="{-positionAt(progress, performance.now())}ms"
-			style:animation-play-state={progress.isPlaying ? 'running' : 'paused'}
-		></div>
-	{/key}
+	<div class="mt-1.5 h-0.5 overflow-hidden rounded-full bg-muted">
+		{#key progress}
+			<div
+				aria-hidden="true"
+				class="time h-full origin-left bg-primary"
+				style:animation-duration="{progress.duration}ms"
+				style:animation-delay="{-positionAt(progress, performance.now())}ms"
+				style:animation-play-state={progress.isPlaying ? 'running' : 'paused'}
+			></div>
+		{/key}
+	</div>
 {/if}
 
 <style>

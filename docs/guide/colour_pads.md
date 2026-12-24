@@ -11,7 +11,7 @@ in that colour.
 3. Press **Change**, then a pad, to give the pad a colour or a gradient.
 4. Press **Use**. Now a pad colours the lights.
 
-**Back to their own colours** ends it. A light without an effect shows the colour of the
+Press the pad again, and the lights have their own colours back. A light without an effect shows the colour of the
 pad until then; a light that is switched off stays off.
 
 **Name and size** has the number of pads.
