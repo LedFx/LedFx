@@ -1441,6 +1441,7 @@ class AudioInputSource:
                     device["client"],
                     self._audio_sample_callback,
                     self._config.sample_rate,
+                    self._ledfx.loop,
                 )
             elif SENDSPIN_AVAILABLE and hostapis[device["hostapi"]]["name"] == SENDSPIN:
                 from ledfx.sendspin.stream import SendspinAudioStream

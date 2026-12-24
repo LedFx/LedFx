@@ -1204,10 +1204,15 @@ client  <binary: 12 bytes of header, then the samples>
 ```
 
 `GET /audio/devices` lists it as an input of the kind `web`, and `PATCH /config` chooses
-it, as any other. It ends with a `close` of that id, or with the connection. If it was
-the chosen input, LedFx hears silence, and listens again when a stream of that name
-opens. If several streams have one name, LedFx hears the one that opened last, and the
-one before it once that has ended.
+it, as any other. It ends with a `close` of that id, or with the connection. When the
+chosen input sends nothing for a quarter of a second, or has ended, LedFx hears silence.
+It listens again when a stream of that name opens. If several streams have one name,
+LedFx hears the one that opened last, and the one before it once that has ended. A client
+of v1's websocket and one of v2's shouldn't use the same name: they would disturb each
+other.
+
+A browser gives a page the microphone and an `AudioWorklet` only over `https`, or on
+`localhost`: see [LedFx over HTTPS](howto/https.md).
 
 Each `SoundBlock` is a binary message with the header of a preview: kind 3, one row, a
 column for each sample, the `id` of the stream, and 0 in the reserved bytes. Then
