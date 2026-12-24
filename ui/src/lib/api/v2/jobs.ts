@@ -1,6 +1,6 @@
 // Searches run as jobs of LedFx: start one, then read it at each of LedFx's notices until it has ended.
 import { m } from '../../paraglide/messages.js';
-import { ApiError, messageOf } from '../errors';
+import { ApiError, canPass, messageOf } from '../errors';
 import type { components } from '../generated/v2';
 import { answer, v2 } from '../http';
 
@@ -37,8 +37,7 @@ export async function readJob(job_id: string, signal: AbortSignal): Promise<Job>
 		try {
 			return await answer(v2.GET('/api/v2/jobs/{job_id}', { params: { path: { job_id } }, signal }));
 		} catch (error) {
-			const isPassing = error instanceof ApiError && (error.status === 0 || error.status >= 500);
-			if (!isPassing || signal.aborted) throw error;
+			if (!canPass(error) || signal.aborted) throw error;
 			await pause(signal);
 		}
 	}

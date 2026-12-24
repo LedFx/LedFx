@@ -404,6 +404,29 @@ test('from an address, it opens without touching the light', async ({ page, requ
 	await expect(page.getByText('“Shelf strip” is dark: no layer shows.')).toBeVisible();
 });
 
+test('a save that LedFx had no time for can be tried again', async ({ page, request }) => {
+	await run(request, SHELF, 'rainbow'); // else it asks first, as a light runs it
+	await open(page);
+	await page.getByRole('button', { name: 'Show the layers' }).click();
+	const drafts = '**/api/v2/effect-drafts/**';
+	await page.route(drafts, (route) =>
+		route.fulfill({ status: 503, json: { title: 'Busy', status: 503, detail: 'LedFx is busy.' } })
+	);
+	const width = page.getByRole('spinbutton', { name: 'Width' });
+	await width.fill('0.2');
+	await width.press('Tab');
+	await expect(page.getByText('LedFx is busy.')).toBeVisible();
+	const save = page.getByRole('button', { name: 'Save', exact: true });
+	await save.click();
+	await expect(page.getByText('It wasn’t saved')).toBeVisible();
+	await expect(save).toBeEnabled();
+
+	await page.unroute(drafts);
+	await save.click();
+	await expect(page.getByRole('heading', { name: 'Shelf strip', level: 1 })).toBeVisible();
+	expect((await saved(request)).waves!.width).toBe(0.2);
+});
+
 test('work that was not saved is there again after the browser threw the page away', async ({
 	page,
 	context,

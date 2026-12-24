@@ -1,4 +1,4 @@
-import { ApiError, isGone, messageOf } from '$lib/api/errors';
+import { ApiError, canPass, isGone, messageOf } from '$lib/api/errors';
 import type { VirtualId } from '$lib/api/types';
 import type { DraftSound, EffectDraft, Shape } from '$lib/api/v2/effect-drafts';
 import { m } from '$lib/paraglide/messages.js';
@@ -257,5 +257,6 @@ export class DraftSession {
 
 function reasonsOf(error: unknown, sent: Definition): Reason[] {
 	const errors = error instanceof ApiError ? error.errors : [];
-	return errors.length > 0 ? errorsOf(errors, sent) : [{ message: messageOf(error) }];
+	if (errors.length > 0) return errorsOf(errors, sent);
+	return [{ message: messageOf(error), canPass: canPass(error) }];
 }
