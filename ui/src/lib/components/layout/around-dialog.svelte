@@ -1,10 +1,10 @@
 <!-- Puts a strip around something, such as a screen or a window. -->
 <script lang="ts">
-	import { Button } from '$lib/components/ui/button';
-	import * as Dialog from '$lib/components/ui/dialog';
+	import ConfirmDialog from '$lib/components/confirm-dialog.svelte';
 	import { Label } from '$lib/components/ui/label';
 	import NumberInput from '$lib/components/schema-form/number-input.svelte';
 	import Switcher from '$lib/components/switcher.svelte';
+	import { keepFocus } from '$lib/focus';
 	import { around, fit, type Frame, type Side } from '$lib/layout/change';
 	import { CORNER_NAMES } from '$lib/layout/corner-names';
 	import { CORNERS, type Block, type Corner } from '$lib/layout/layout';
@@ -49,63 +49,50 @@
 	const used = $derived(Object.values(counts).reduce((sum, each) => sum + each, 0));
 </script>
 
-<Dialog.Root bind:open onOpenChangeComplete={(isOpen) => !isOpen && (typed = {})}>
-	<Dialog.Content class="sm:max-w-lg">
-		<Dialog.Header>
-			<Dialog.Title>{m.around_dialog_title()}</Dialog.Title>
-			<Dialog.Description>
-				{m.around_dialog_about()}
-			</Dialog.Description>
-		</Dialog.Header>
-		<LayoutPicture layout={picture} nameOf={() => ''} countOf={() => undefined} />
-		<div class="grid grid-cols-2 gap-3">
-			{#each SIDES as { side, label } (side)}
-				<div class="flex items-center justify-between gap-2">
-					<Label for="{uid}-{side}" class="font-normal">{label}</Label>
-					<NumberInput
-						id="{uid}-{side}"
-						class="w-20"
-						min={0}
-						step={1}
-						value={counts[side]}
-						onchange={(value) => (typed = { ...typed, [side]: value! })}
-						keeps
-					/>
-				</div>
-			{/each}
-		</div>
-		<p
-			role="status"
-			class={['text-sm', used > count ? 'text-destructive' : 'text-muted-foreground']}
-		>
-			{used > count
-				? m.around_dialog_too_many({ used, count })
-				: m.around_dialog_used({ used, count })}
-		</p>
-		<div class="grid gap-2">
-			<p class="text-sm font-medium">{m.around_dialog_first_led()}</p>
-			<Switcher
-				bind:value={corner}
-				label={m.around_dialog_first_led()}
-				options={CORNER_OPTIONS}
-				class="max-sm:grid-flow-row max-sm:grid-cols-2"
-			/>
-			<Switcher bind:value={way} label={m.around_dialog_way()} options={WAYS} />
-		</div>
-		<Dialog.Footer>
-			<Button variant="outline" size="lg" onclick={() => (open = false)}>
-				{m.action_cancel()}
-			</Button>
-			<Button
-				size="lg"
-				disabled={used > count || used === 0}
-				onclick={() => {
-					ondone(picture.blocks);
-					open = false;
-				}}
-			>
-				{m.around_dialog_place()}
-			</Button>
-		</Dialog.Footer>
-	</Dialog.Content>
-</Dialog.Root>
+<ConfirmDialog
+	bind:open
+	title={m.around_dialog_title()}
+	description={m.around_dialog_about()}
+	action={m.around_dialog_place()}
+	variant="default"
+	canConfirm={used > 0 && used <= count}
+	confirm={async () => ondone(picture.blocks)}
+	onclosed={() => {
+		typed = {};
+		void keepFocus();
+	}}
+	class="sm:max-w-lg"
+>
+	<LayoutPicture layout={picture} nameOf={() => ''} countOf={() => undefined} />
+	<div class="grid grid-cols-2 gap-3">
+		{#each SIDES as { side, label } (side)}
+			<div class="flex items-center justify-between gap-2">
+				<Label for="{uid}-{side}" class="font-normal">{label}</Label>
+				<NumberInput
+					id="{uid}-{side}"
+					class="w-20"
+					min={0}
+					step={1}
+					value={counts[side]}
+					onchange={(value) => (typed = { ...typed, [side]: value! })}
+					keeps
+				/>
+			</div>
+		{/each}
+	</div>
+	<p role="status" class={['text-sm', used > count ? 'text-destructive' : 'text-muted-foreground']}>
+		{used > count
+			? m.around_dialog_too_many({ used, count })
+			: m.around_dialog_used({ used, count })}
+	</p>
+	<div class="grid gap-2">
+		<p class="text-sm font-medium">{m.around_dialog_first_led()}</p>
+		<Switcher
+			bind:value={corner}
+			label={m.around_dialog_first_led()}
+			options={CORNER_OPTIONS}
+			class="max-sm:grid-flow-row max-sm:grid-cols-2"
+		/>
+		<Switcher bind:value={way} label={m.around_dialog_way()} options={WAYS} />
+	</div>
+</ConfirmDialog>

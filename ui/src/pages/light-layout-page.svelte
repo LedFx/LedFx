@@ -21,6 +21,7 @@
 		segmentsOf,
 		type Block
 	} from '$lib/layout/layout';
+	import { keepFocus } from '$lib/focus';
 	import { m } from '$lib/paraglide/messages.js';
 	import { href } from '$lib/router.svelte';
 	import { LayoutDraft } from '$lib/state/layout-draft.svelte';
@@ -170,6 +171,7 @@
 	function replace(at: number, blocks: Block[]) {
 		draft.change(layout.blocks.toSpliced(at, 1, ...blocks));
 		chosen = undefined;
+		void keepFocus();
 	}
 
 	async function save() {

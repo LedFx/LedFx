@@ -24,6 +24,7 @@
 		confirm: () => Promise<void>;
 		/** Once it has faded. */
 		onclosed?: () => void;
+		class?: string;
 		/** What else happens, or has to be chosen. */
 		children?: Snippet;
 	}
@@ -39,6 +40,7 @@
 		confirm,
 		// What was removed often had the button that opened this.
 		onclosed = keepFocus,
+		class: className,
 		children
 	}: Props = $props();
 
@@ -74,7 +76,7 @@
 		onclosed();
 	}}
 >
-	<Dialog.Content>
+	<Dialog.Content class={className}>
 		<form onsubmit={submit} class="contents">
 			<Dialog.Header>
 				<Dialog.Title>{title}</Dialog.Title>

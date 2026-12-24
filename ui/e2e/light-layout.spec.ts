@@ -148,9 +148,15 @@ test('a strip around a window has a hole in the middle', async ({ page, request 
 		'121 of 120 LEDs: that is more than there are'
 	);
 	await expect(dialog.getByRole('button', { name: 'Place it' })).toBeDisabled();
+	await dialog.getByRole('spinbutton', { name: 'On the left' }).press('Enter');
+	await expect(dialog).toBeVisible();
 	await dialog.getByRole('spinbutton', { name: 'On the left' }).fill('15');
 	await dialog.getByRole('spinbutton', { name: 'On the left' }).press('Tab');
-	await dialog.getByRole('button', { name: 'Place it' }).click();
+	await expect(dialog.getByRole('button', { name: 'Place it' })).toBeEnabled();
+	await dialog.getByRole('spinbutton', { name: 'On the left' }).press('Enter');
+	await expect(dialog).toBeHidden();
+	const title = page.getByRole('heading', { level: 1 });
+	await expect(title).toBeFocused(); // the button that opened it is gone
 	await expect(page.getByText('32 across, 17 down: 90 LEDs and 454 gaps')).toBeVisible();
 	await form.getByRole('button', { name: 'Save' }).click();
 	await expect(form.getByRole('button', { name: 'Save' })).toBeDisabled();
@@ -172,6 +178,11 @@ test('two in one place can’t be saved, and undo puts it right', async ({ page,
 	await makePicture(page, 'Two strips', ['Shelf strip', 'Desk']);
 	const form = page.getByRole('form', { name: 'Where the LEDs are' });
 	const save = form.getByRole('button', { name: 'Save' });
+	// What is taken away takes its button with it.
+	await form.getByRole('button', { name: /^Desk: / }).click();
+	await form.getByRole('button', { name: 'Remove “Desk”' }).click();
+	await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+	await page.getByRole('button', { name: 'Undo' }).click();
 	await form.getByRole('button', { name: /^Desk: / }).press('ArrowDown');
 	await expect(form.getByText(/^These are in the same place: /)).toBeVisible();
 	await expect(save).toBeDisabled();
