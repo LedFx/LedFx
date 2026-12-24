@@ -229,7 +229,7 @@ export const GUIDES: Partial<Record<string, Guide>> = {
 			m.integration_guides_spotify_check_old,
 			m.integration_guides_spotify_check_docker
 		],
-		use: { title: m.integration_guides_spotify_use, part: SongMoments },
+		use: { title: m.song_moments_list, part: SongMoments },
 		removes: m.integration_guides_spotify_removes
 	},
 	// https://www.music-assistant.io/settings/profile/#long-lived-access-tokens

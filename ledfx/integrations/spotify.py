@@ -2,7 +2,7 @@ import asyncio
 import json
 import logging
 from functools import partial
-from typing import Annotated, NamedTuple
+from typing import Annotated
 
 import aiohttp
 from pydantic import Field, JsonValue
@@ -37,7 +37,6 @@ from ledfx.nowplaying.providers.soloist import (
     SoloistProvider,
 )
 from ledfx.trouble import TroubleCode
-from ledfx.utils import finite_number
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -65,22 +64,6 @@ def event_in(message: str) -> SoloistEvent | None:
     except (ValueError, KeyError, TypeError) as error:
         _LOGGER.warning("Soloist sent a message that LedFx can't read: %r", error)
         return None
-
-
-class SongTrigger(NamedTuple):
-    """A moment of a song, and the scene that it activates. v1 checks nothing of
-    the song: it stores what JSON it is sent, such as a number for a name."""
-
-    id: str
-    scene_id: str
-    song_id: JsonValue
-    song_name: JsonValue
-    song_position: JsonValue
-
-    @property
-    def position_ms(self) -> float | None:
-        """song_position, or None when v1 stored something that is no number."""
-        return finite_number(self.song_position)
 
 
 Triggers = dict[str, dict[str, object]]
@@ -206,30 +189,6 @@ class Spotify(Integration):
             if scene_id in scenes
         }
 
-    def song_triggers(self) -> list[SongTrigger]:
-        """Every trigger. A damaged stored one is left out."""
-        return [
-            SongTrigger(trigger_id, scene_id, *moment)
-            for scene_id, triggers in self.triggers.items()
-            for trigger_id, moment in triggers.items()
-            if isinstance(moment, list) and len(moment) == 3
-        ]
-
-    def song_trigger(self, trigger_id: str) -> SongTrigger:
-        """Raises NotFound when there is no such trigger."""
-        for trigger in self.song_triggers():
-            if trigger.id == trigger_id:
-                return trigger
-        raise NotFound("Trigger", trigger_id)
-
-    def song_trigger_at(self, song_id: str, position_ms: float) -> SongTrigger | None:
-        """The trigger for a moment of a song. v1 may have stored 1000 as 1000.0,
-        which gives it another id."""
-        for trigger in self.song_triggers():
-            if str(trigger.song_id) == song_id and trigger.position_ms == position_ms:
-                return trigger
-        return None
-
     def scene_of_trigger(self, trigger_id: str) -> str | None:
         """The id of the scene that a trigger activates, or None when there
         is no such trigger."""
@@ -282,27 +241,13 @@ class Spotify(Integration):
         trigger_id = trigger_id_of(song_id, song_position)
         self._check_trigger(trigger_id)
         ensure_writable(self._ledfx)
-        moments = self._shown_moments(trigger_id)
-        self.delete_trigger(trigger_id)
-        self.add_trigger(
-            scene_id,
-            song_id,
-            song_name,
-            song_position,
-            was=moments[0] if moments else None,
-        )
-        self._ledfx.integrations.store_data(self.id)
-
-    def rename_song(self, trigger_id: str, song_name: str) -> None:
-        """Store another name for the song of a trigger, which goes on
-        activating its scene, also one that is gone.
-
-        Raises NotFound when there is no such trigger."""
-        trigger = self.song_trigger(trigger_id)
-        ensure_writable(self._ledfx)
-        self.add_trigger(
-            trigger.scene_id, trigger.song_id, song_name, trigger.song_position
-        )
+        shown = self._shown_moments(trigger_id)
+        was = shown[0] if shown else None
+        # v1 puts a moved one last. But of two scenes at one moment the first starts:
+        # beside one of another integration it keeps its place.
+        is_alone = len(self._moments(trigger_id)) == len(shown)
+        self.delete_trigger(trigger_id, keep=None if is_alone else was)
+        self.add_trigger(scene_id, song_id, song_name, song_position, was=was)
         self._ledfx.integrations.store_data(self.id)
 
     def remove_trigger(self, trigger_id: str) -> None:
@@ -351,12 +296,15 @@ class Spotify(Integration):
         moment that this one takes the place of."""
         trigger_id = trigger_id_of(song_id, song_position)
         trigger: list[JsonValue] = [song_id, song_name, song_position]
+        moments = self._ledfx.song_moments
         for moment in self._moments(trigger_id):
-            if moment.scene_id == scene_id:
-                was = moment
+            if moment.scene_id == scene_id and moment != was:
+                if was is None:
+                    was = moment
+                else:
+                    moments.remove(moment.id)
         self._data.setdefault(scene_id, {}).pop(trigger_id, None)
         song = read_trigger(trigger)
-        moments = self._ledfx.song_moments
         if song is None:
             if was is not None:
                 moments.remove(was.id)
@@ -371,37 +319,18 @@ class Spotify(Integration):
                 SongMoment(id=moment_id, scene_id=SceneId(scene_id), **song._asdict())
             )
 
-    def delete_trigger(self, trigger_id: str) -> None:
+    def delete_trigger(self, trigger_id: str, keep: SongMoment | None = None) -> None:
         """Without a check, and without storing this integration's data."""
         for moment in self._shown_moments(trigger_id):
-            self._ledfx.song_moments.remove(moment.id)
+            if moment != keep:
+                self._ledfx.song_moments.remove(moment.id)
         for triggers in self._data.values():
             triggers.pop(trigger_id, None)
 
     @override
-    def entries_for_scene(self, scene_id: str) -> list[str]:
-        """The ids of the scene's song triggers."""
-        return [
-            trigger.id
-            for trigger in self.song_triggers()
-            if trigger.scene_id == scene_id
-        ]
-
-    @override
     def forget_scene(self, scene_id: str) -> bool:
-        """Drop the song triggers of a deleted scene. LedFx drops its moments, too
-        (SceneManager.destroy), but clients read them here."""
-        if scene_id not in self.triggers:
-            return False
-        self._data.pop(scene_id, None)
-        self._ledfx.song_moments.forget_scene(scene_id)
-        return True
-
-    @override
-    def on_removed(self) -> None:
-        """Without a Spotify integration nobody could see or remove the moments."""
-        if all(entry.type != self.type for entry in self._ledfx.config.integrations):
-            self._ledfx.song_moments.clear()
+        """Its moments go with it, too (SceneManager.destroy)."""
+        return self._data.pop(scene_id, None) is not None
 
     @property
     @override

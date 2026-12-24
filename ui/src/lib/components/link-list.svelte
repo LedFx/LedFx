@@ -24,6 +24,8 @@
 		cantAdd?: string | Snippet;
 		/** Why none can be added or changed now. */
 		blocked?: string;
+		/** Shows beside the button that makes a new one. */
+		beside?: Snippet;
 		/** Without it they are always on. */
 		turn?: (link: Link, on: boolean) => Promise<void>;
 		/** Without one: a new one. */
@@ -40,6 +42,7 @@
 		add = m.action_add(),
 		blocked,
 		cantAdd = blocked,
+		beside,
 		turn,
 		edit,
 		remove,
@@ -72,6 +75,8 @@
 		<p class="flex-1 text-sm text-muted-foreground">
 			{#if typeof cantAdd === 'string'}{cantAdd}{:else}{@render cantAdd()}{/if}
 		</p>
+	{:else if beside}
+		<div class="min-w-0 flex-1">{@render beside()}</div>
 	{/if}
 	<Button variant="outline" disabled={cantAdd !== undefined} onclick={() => edit()}>
 		<PlusIcon />{add}

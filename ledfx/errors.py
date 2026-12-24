@@ -105,6 +105,7 @@ _NOT_FOUND = {
     "Snapcast server": Sentence(
         "snapcast_server_not_found", "Snapcast server '{id}' not found"
     ),
+    "Song moment": Sentence("song_moment_not_found", "Song moment '{id}' not found"),
     "Trigger": Sentence("spotify_trigger_not_found", "Trigger '{id}' not found"),
     "Venue": Sentence("pad_set_not_found", "Set of pads '{id}' not found"),
     "Virtual": Sentence("light_not_found", "Light '{id}' not found"),

@@ -128,6 +128,7 @@ class SceneRemoval:
 
     playlist_ids: list[str]  # those deleted: it is their only scene
     shortened_playlist_ids: list[str]
+    song_moment_ids: list[str]
     # The ids of what each integration drops, by the integration's id.
     integration_entries: dict[str, list[str]]
     is_startup_scene: bool
@@ -629,6 +630,11 @@ class SceneManager:
             shortened_playlist_ids=[
                 playlist_id for playlist_id, items in items_left.items() if items
             ],
+            song_moment_ids=[
+                moment.id
+                for moment in self._ledfx.song_moments.all()
+                if moment.scene_id == scene_id
+            ],
             integration_entries=self._ledfx.integrations.entries_for_scene(scene_id),
             is_startup_scene=config.startup_scene_id == scene_id,
             is_silence_scene=config.silence_scene.scene_id == scene_id,
@@ -638,8 +644,8 @@ class SceneManager:
     async def destroy(self, scene_id: str) -> None:
         """Delete a scene and every stored reference to it, in one save:
         playlist items (a playlist left with none is deleted, and stopped
-        if it is running), the startup and silence scenes, Spotify triggers
-        and QLC+ events."""
+        if it is running), the startup and silence scenes, moments of
+        songs and QLC+ events."""
         ensure_writable(self._ledfx)
         self.cancel_pending(scene_id)
         if scene_id not in self._scenes:

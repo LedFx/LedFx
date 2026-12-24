@@ -144,9 +144,10 @@ async def test_a_new_config_changed_it(ledfx: MagicMock) -> None:
 
 
 async def test_new_data_changed_it(ledfx: MagicMock) -> None:
+    [moment] = ledfx.config.song_moments
     spotify(ledfx).delete_trigger("song1-0")
     ledfx.integrations.store_data("spotify")
-    assert await settled(ledfx) == [CHANGED]
+    assert await settled(ledfx) == [("song_moment", moment.id, "removed"), CHANGED]
 
 
 async def test_a_deleted_scene_changed_the_one_with_its_triggers(

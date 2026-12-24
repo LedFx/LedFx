@@ -5,10 +5,13 @@ import asyncio
 import logging
 from typing import TYPE_CHECKING
 
-from ledfx.configuration.models import SongMoment
-from ledfx.errors import SafeMode, ensure_writable
-from ledfx.events import Event, Resource, ResourceChangedEvent
+from ledfx.configuration.fields import SceneId
+from ledfx.configuration.models import SongMoment, replace_model
+from ledfx.errors import InUse, NotFound, SafeMode, UnknownId, ensure_writable
+from ledfx.events import Event, Resource, ResourceChange, ResourceChangedEvent
+from ledfx.ids import IdKind, new_id
 from ledfx.loop_thread import assert_loop_thread
+from ledfx.messages import Message
 from ledfx.nowplaying.models import TrackMetadata
 from ledfx.nowplaying.same_song import Song, is_same_song
 
@@ -61,6 +64,72 @@ class SongMoments:
     def all(self) -> list[SongMoment]:
         return self._ledfx.config.song_moments
 
+    def get_or_raise(self, moment_id: str) -> SongMoment:
+        for moment in self.all():
+            if moment.id == moment_id:
+                return moment
+        raise NotFound("Song moment", moment_id)
+
+    def create(
+        self,
+        scene_id: str,
+        *,
+        title: str,
+        artist: str,
+        song_id: str | None,
+        duration_ms: int,
+        position_ms: int,
+    ) -> SongMoment:
+        """Raises UnknownId when there is no such scene, and InUse when this moment
+        starts one already."""
+        ensure_writable(self._ledfx)
+        self._check_scene(scene_id)
+        song = Song(title, artist, duration_ms, song_id)
+        for moment in self.all():
+            if moment.position_ms == position_ms and is_same_song(moment, song):
+                scene = self._ledfx.scenes.names_by_id().get(moment.scene_id)
+                raise InUse(
+                    Message(
+                        "song_moment_taken",
+                        'This moment of the song starts the scene "{scene}" already',
+                        scene=scene or moment.scene_id,
+                    ),
+                    "song_moment",
+                    moment.id,
+                )
+        created = SongMoment(
+            id=new_id(IdKind.SONG_MOMENT, {moment.id for moment in self.all()}),
+            scene_id=SceneId(scene_id),
+            title=title,
+            artist=artist,
+            song_id=song_id,
+            duration_ms=duration_ms,
+            position_ms=position_ms,
+        )
+        self.put(created)
+        return created
+
+    def set_scene(self, moment_id: str, scene_id: str) -> SongMoment:
+        """Make a moment start another scene. NotFound or UnknownId for one of them
+        that isn't there."""
+        ensure_writable(self._ledfx)
+        moment = self.get_or_raise(moment_id)
+        if scene_id != moment.scene_id:
+            self._check_scene(scene_id)
+            moment = replace_model(moment, scene_id=SceneId(scene_id))
+            self.put(moment)
+        return moment
+
+    def delete(self, moment_id: str) -> None:
+        """Raises NotFound when there is no such moment."""
+        ensure_writable(self._ledfx)
+        self.get_or_raise(moment_id)
+        self.remove(moment_id)
+
+    def _check_scene(self, scene_id: str) -> None:
+        if self._ledfx.scenes.get(scene_id) is None:
+            raise UnknownId("scene", scene_id, loc=("body", "scene_id"))
+
     def put(self, moment: SongMoment) -> None:
         """Store moment in the place of the one with its id, or as a new one."""
         moments = list(self.all())
@@ -78,21 +147,30 @@ class SongMoments:
         """Remove the moments of a deleted scene."""
         self._store([moment for moment in self.all() if moment.scene_id != scene_id])
 
-    def clear(self) -> None:
-        self._store([])
-
     def _store(self, moments: list[SongMoment]) -> None:
         assert_loop_thread(self._ledfx.loop)
-        if moments == self.all():
+        before = {moment.id: moment for moment in self.all()}
+        after = {moment.id: moment for moment in moments}
+        if after == before:
             return
         ensure_writable(self._ledfx)
         self._ledfx.config.song_moments = moments
         self._ledfx.config_store.request_save()
+        for moment_id in before.keys() - after.keys():
+            self._tell(moment_id, "removed")
+        for moment_id, moment in after.items():
+            if moment != before.get(moment_id):
+                self._tell(moment_id, "changed")
+
+    def _tell(self, moment_id: str, change: ResourceChange) -> None:
+        self._ledfx.events.fire_event(
+            ResourceChangedEvent(Resource.SONG_MOMENT, moment_id, change)
+        )
 
     def _on_change(self, event: Event) -> None:
         if isinstance(event, ResourceChangedEvent) and event.resource not in (
             Resource.NOW_PLAYING,  # a pause, a jump
-            Resource.INTEGRATION,  # another moment, through a Spotify integration
+            Resource.SONG_MOMENT,
         ):
             return
         before = self._track
@@ -100,6 +178,13 @@ class SongMoments:
         position = _position_ms(track)
         if position is not None and not _goes_on(before, track):
             self._passed_ms = -1 if position < _SONG_BEGINS_MS else position
+        elif (
+            position is not None
+            and isinstance(event, ResourceChangedEvent)
+            and event.resource is Resource.SONG_MOMENT
+        ):
+            # One that somebody stored just now starts its scene the next time.
+            self._passed_ms = max(self._passed_ms, position)
         self._wait_for_next_moment()
 
     def _wait_for_next_moment(self) -> None:
@@ -109,11 +194,7 @@ class SongMoments:
         position = _position_ms(track)
         if track is None or not track.playing or position is None:
             return
-        # Without a Spotify integration nobody can see or remove the moments yet.
-        if all(entry.type != "spotify" for entry in self._ledfx.config.integrations):
-            return
-        # A moment that a change overtook still starts, but no old one that was
-        # stored just now.
+        # A moment that a change overtook still starts.
         after = max(self._passed_ms, position - _JUMP_MS)
         song = Song.of(track)
         to_come = [

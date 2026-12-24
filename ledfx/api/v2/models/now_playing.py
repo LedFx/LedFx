@@ -302,8 +302,7 @@ class Track(BaseModel):
     album: str | None
     track_id: str | None
     song_id: str | None = Field(
-        description="Spotify's id of the song, as a song trigger of the Spotify "
-        "integration has it; null when the source doesn't tell it"
+        description="Spotify's id of the song; null when the source doesn't tell it"
     )
     url: str | None = Field(
         description="A page of the song, for people to open; null when there is none",

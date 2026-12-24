@@ -3,6 +3,8 @@
 	import CoverStyle from '$lib/components/cover-style.svelte';
 	import NowPlayingUse from '$lib/components/now-playing-use.svelte';
 	import PageHeader from '$lib/components/page-header.svelte';
+	import PageSection from '$lib/components/page-section.svelte';
+	import SongMoments from '$lib/components/song-moments.svelte';
 	import SwitchBox from '$lib/components/switch-box.svelte';
 	import OptionControl from '$lib/components/schema-form/option-control.svelte';
 	import Track from '$lib/components/track.svelte';
@@ -79,5 +81,8 @@
 			title={m.now_playing_cover_title()}
 			about={m.now_playing_cover_about()}
 		/>
+		<PageSection title={m.song_moments_list()} about={m.song_moments_list_about()}>
+			<SongMoments />
+		</PageSection>
 	</div>
 {/if}

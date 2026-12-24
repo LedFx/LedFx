@@ -55,7 +55,8 @@ token again.
 | **Artist and title** | They run across the light, which then goes on with what it did |
 | **The cover** | The light shows it, and then goes on with what it did |
 
-For each you choose the lights. Artist and title, and the cover, look best on a matrix.
+Under **Scenes in songs** you choose the [moments in a song](../guide/spotify.md) at which a
+scene starts. For the three switches you choose the lights. Artist and title, and the cover, look best on a matrix.
 
 One effect can do it differently from the others: **When a track with a cover plays**,
 under **Advanced** in its settings, can keep its own gradient or always take the cover's.

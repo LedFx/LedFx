@@ -30,7 +30,9 @@ export interface SceneRemoval {
 	playlists: PlaylistId[];
 	/** Those that stay, without it. */
 	shorter: PlaylistId[];
-	/** Triggers and listeners of integrations that are removed. */
+	/** How many moments in songs start it. They are removed. */
+	songMoments: number;
+	/** What integrations do at the scene, and no longer do. */
 	triggers: { from: IntegrationId[]; count: number };
 	/** LedFx starts with this scene, or with one of those playlists. */
 	isStartup: boolean;
@@ -79,6 +81,7 @@ export async function getSceneRemoval(id: SceneId): Promise<SceneRemoval> {
 	return {
 		playlists: plan.playlist_ids as PlaylistId[],
 		shorter: plan.shortened_playlist_ids as PlaylistId[],
+		songMoments: plan.song_moment_ids.length,
 		triggers: {
 			from: plan.integrations.map(({ integration_id }) => integration_id as IntegrationId),
 			count: entries(plan.integrations)

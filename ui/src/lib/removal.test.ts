@@ -64,7 +64,8 @@ test('says what a scene takes with it', () => {
 	const removal = {
 		playlists: ['encore'],
 		shorter: ['friday', 'night'],
-		triggers: { from: ['spotify'], count: 3 },
+		songMoments: 2,
+		triggers: { from: ['desk'], count: 3 },
 		isStartup: true,
 		isStartupPlaylist: true,
 		isForSilence: true
@@ -72,7 +73,8 @@ test('says what a scene takes with it', () => {
 	expect(sceneRemovalSentences(removal, nameOf)).toEqual([
 		'The playlist “ENCORE” has no other scene, and is removed with it.',
 		'The playlists “FRIDAY” and “NIGHT” stay, without this scene.',
-		'3 triggers of “SPOTIFY” are removed with it.',
+		'It no longer starts at 2 moments in songs.',
+		'3 triggers of “DESK” are removed with it.',
 		'LedFx starts with this scene now, and will start with none.',
 		'LedFx starts with that playlist now, and will start with none.',
 		'It plays when the sound goes silent, which is then switched off.'

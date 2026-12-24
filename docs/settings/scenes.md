@@ -24,7 +24,7 @@ start** in the [settings](general.md).
 These can start your scenes too:
 
 - a [playlist](playlists.md), one after another
-- a [moment in a song](../guide/spotify.md) on Spotify
+- a [moment in a song](../guide/spotify.md)
 - [Home Assistant](../guide/home_assistant.md), or anything that sends an MQTT message
 - the silence, when the music stops: see [Sound and silence](directing_audio.md)
 

@@ -12,6 +12,7 @@ from ledfx.configuration.models import (
     Playlist,
     Scene,
     SilenceSceneConfig,
+    SongMoment,
     Venue,
 )
 from ledfx.integrations import IntegrationManager
@@ -55,6 +56,8 @@ SPARE = "int_spare00000"
 ON_BIRD = "dmx_b1rd000000"
 ON_STAGE = "dmx_stage00000"
 UNUSABLE = "dmx_br0ken0000"
+AT_PARTY = "mom_0000000001"
+AT_CALM = "mom_0000000002"
 RAINBOW: dict[str, object] = {"type": "rainbow", "config": {}}
 SHOWS_BIRD: dict[str, object] = {
     "type": "radial",
@@ -109,16 +112,16 @@ def v2_ledfx(monkeypatch: pytest.MonkeyPatch) -> Iterator[MagicMock]:
                 "track_text": {"virtual_ids": [IDS.matrix]},
             }
         )
+        config.song_moments = [
+            SongMoment(id=AT_PARTY, scene_id=PARTY, title="Song", position_ms=1000),
+            SongMoment(id=AT_CALM, scene_id=CALM, title="Song", position_ms=2000),
+        ]
         party_filter = {"scene_id": PARTY}
         config.integrations = [
             IntegrationEntry(
                 id=MUSIC,
                 type="spotify",
                 config={"name": "Music"},
-                data={
-                    PARTY: {"song-1000": ["song", "Song", 1000]},
-                    CALM: {"song-2000": ["song", "Song", 2000]},
-                },
             ),
             IntegrationEntry(
                 id=DESK,
@@ -286,9 +289,9 @@ async def test_removing_a_scene(v2_client: Client) -> None:
         "playlist_ids": [ONLY_PARTY],
         "shortened_playlist_ids": [EVENING],
         "integrations": [
-            {"integration_id": MUSIC, "entry_ids": ["song-1000"]},
             {"integration_id": DESK, "entry_ids": [to_party]},
         ],
+        "song_moment_ids": [AT_PARTY],
         "startup_scene": True,
         "startup_playlist": True,
         "silence_scene": True,
@@ -304,8 +307,8 @@ async def test_removing_a_scene(v2_client: Client) -> None:
     )
     left = await (await v2_client.get(f"/api/v2/integrations/{DESK}/listeners")).json()
     assert [listener["id"] for listener in left] == [to_every_scene]
-    triggers = await v2_client.get(f"/api/v2/integrations/{MUSIC}/triggers")
-    assert [trigger["id"] for trigger in await triggers.json()] == ["song-2000"]
+    moments = await (await v2_client.get("/api/v2/song-moments")).json()
+    assert [moment["id"] for moment in moments] == [AT_CALM]
 
 
 async def test_removing_a_scene_that_nothing_uses(v2_client: Client) -> None:
@@ -313,6 +316,7 @@ async def test_removing_a_scene_that_nothing_uses(v2_client: Client) -> None:
         "playlist_ids": [],
         "shortened_playlist_ids": [],
         "integrations": [],
+        "song_moment_ids": [],
         "startup_scene": False,
         "startup_playlist": False,
         "silence_scene": False,

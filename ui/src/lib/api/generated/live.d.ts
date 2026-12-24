@@ -517,7 +517,7 @@ export interface components {
          * @description What can change, as API v2 names it.
          * @enum {string}
          */
-        Resource: "virtual" | "device" | "hub" | "scene" | "preset" | "playlist" | "playlist_player" | "color" | "gradient" | "effect" | "effect_draft" | "schema" | "integration" | "config" | "audio_device" | "system" | "now_playing" | "client" | "asset" | "sendspin_server" | "snapcast_server" | "pad_set" | "migration_report" | "job" | "found_device";
+        Resource: "virtual" | "device" | "hub" | "scene" | "preset" | "playlist" | "playlist_player" | "color" | "gradient" | "effect" | "effect_draft" | "schema" | "integration" | "config" | "audio_device" | "system" | "now_playing" | "client" | "asset" | "sendspin_server" | "snapcast_server" | "pad_set" | "song_moment" | "migration_report" | "job" | "found_device";
         /**
          * ResourceNotice
          * @description One thing to read again.

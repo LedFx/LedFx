@@ -65,7 +65,6 @@ SHOWS: Mapping[str, Resource] = {
     "/integrations/{integration_id}": Resource.INTEGRATION,
     "/integrations/{integration_id}/listeners": Resource.INTEGRATION,
     "/integrations/{integration_id}/mappings": Resource.INTEGRATION,
-    "/integrations/{integration_id}/triggers": Resource.INTEGRATION,
     "/jobs/{job_id}": Resource.JOB,
     "/now-playing": Resource.NOW_PLAYING,
     "/playlist-player": Resource.PLAYLIST_PLAYER,
@@ -79,6 +78,7 @@ SHOWS: Mapping[str, Resource] = {
     "/sendspin-servers": Resource.SENDSPIN_SERVER,
     "/sendspin-servers/{server_id}": Resource.SENDSPIN_SERVER,
     "/snapcast-servers": Resource.SNAPCAST_SERVER,
+    "/song-moments": Resource.SONG_MOMENT,
     "/snapcast-servers/{server_id}": Resource.SNAPCAST_SERVER,
     "/system": Resource.SYSTEM,
     "/system/migration-report": Resource.MIGRATION_REPORT,
@@ -172,6 +172,7 @@ DESK = "/integrations/int_desk000000"
 RAINBOW_LISTENER = "lst_0000000001"
 MIXER = "/integrations/int_m1xer00000"
 MATRIX_MAPPING = "dmx_0000000001"
+SONG_MOMENT = "mom_0000000001"
 WAVE = "eff_0000000001"
 DRAFT = "drf_0000000001"
 FLASH = "fls_0000000001"
@@ -283,21 +284,20 @@ CALLS: Mapping[str, Call] = {
     "DELETE /integrations/{integration_id}/mappings/{mapping_id}": Call(
         f"{MIXER}/mappings/{MATRIX_MAPPING}"
     ),
-    "POST /integrations/{integration_id}/triggers": Call(
-        "/integrations/int_mvs1c00000/triggers",
+    "POST /song-moments": Call(
+        "/song-moments",
         {
             "scene_id": "scn_ca1m000000",
-            "song_id": "song2",
-            "song_name": "Two",
+            "title": "Two",
+            "artist": "Band",
+            "duration_ms": 200_000,
             "position_ms": 0,
         },
     ),
-    "PATCH /integrations/{integration_id}/triggers/{trigger_id}": Call(
-        "/integrations/int_mvs1c00000/triggers/song1-0", {"scene_id": "scn_ca1m000000"}
+    "PATCH /song-moments/{song_moment_id}": Call(
+        f"/song-moments/{SONG_MOMENT}", {"scene_id": "scn_ca1m000000"}
     ),
-    "DELETE /integrations/{integration_id}/triggers/{trigger_id}": Call(
-        "/integrations/int_mvs1c00000/triggers/song1-0"
-    ),
+    "DELETE /song-moments/{song_moment_id}": Call(f"/song-moments/{SONG_MOMENT}"),
     "POST /logs": Call("/logs", {"text": "Hello"}),
     "PATCH /now-playing": Call(
         "/now-playing", {"config": {"gradient": {"enabled": True}}}
@@ -549,12 +549,19 @@ CONFIG: dict[str, object] = {
     },
     "sendspin_servers": {"kitchen": {"server_url": "ws://kitchen.test:8927/"}},
     "snapcast_servers": {"kitchen": {"host": "192.0.2.1"}},
+    "song_moments": [
+        {
+            "id": SONG_MOMENT,
+            "scene_id": "scn_party00000",
+            "title": "Song One",
+            "position_ms": 0,
+        }
+    ],
     "integrations": [
         {
             "id": "int_mvs1c00000",
             "type": "spotify",
             "config": {"name": "Music"},
-            "data": {"scn_party00000": {"song1-0": ["song1", "Song One", 0]}},
         },
         {
             "id": "int_desk000000",
@@ -643,6 +650,8 @@ async def v2_ledfx(
 
 
 Shown = dict[tuple[Resource, str | None], list[object]]
+# No route reads one of these, and what the list has as its id.
+_ONLY_IN_A_LIST = {Resource.ASSET: "path", Resource.SONG_MOMENT: "id"}
 
 
 async def _shown(client: Client) -> Shown:
@@ -675,9 +684,9 @@ async def _shown(client: Client) -> Shown:
     }
     shown: Shown = {}
     for path, resource in SHOWS.items():
-        if resource is Resource.ASSET:  # only the list shows them
-            for asset in cast(list[Json], await _answer(client, path)):
-                shown[resource, str(asset["path"])] = [asset]
+        if resource in _ONLY_IN_A_LIST:
+            for item in cast(list[Json], await _answer(client, path)):
+                shown[resource, str(item[_ONLY_IN_A_LIST[resource]])] = [item]
             continue
         if resource not in ids:  # there is only one
             answer = await _answer(client, path)

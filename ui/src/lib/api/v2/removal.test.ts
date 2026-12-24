@@ -24,18 +24,20 @@ test('leaves out what is being removed, and counts the DMX links', async () => {
 	});
 });
 
-test('counts the triggers of a scene, and says which integrations have them', async () => {
+test('counts what starts at a scene, and says which integrations have it', async () => {
 	vi.mocked(v2.GET).mockResolvedValueOnce({
 		playlist_ids: ['encore'],
 		shortened_playlist_ids: [],
-		integrations: [{ integration_id: 'spotify', entry_ids: ['a', 'b', 'c'] }],
+		song_moment_ids: ['x', 'y'],
+		integrations: [{ integration_id: 'desk', entry_ids: ['a', 'b', 'c'] }],
 		startup_scene: true,
 		startup_playlist: false,
 		silence_scene: false
 	} as never);
 	await expect(getSceneRemoval('calm' as SceneId)).resolves.toMatchObject({
 		playlists: ['encore'],
-		triggers: { from: ['spotify'], count: 3 },
+		songMoments: 2,
+		triggers: { from: ['desk'], count: 3 },
 		isStartup: true,
 		isForSilence: false
 	});

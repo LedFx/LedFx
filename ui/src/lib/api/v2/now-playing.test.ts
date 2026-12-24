@@ -79,12 +79,16 @@ test('asks for the picture again when the cover is another', () => {
 	expect(cover('a1')).not.toBe(cover('b2'));
 });
 
-test('names a song of Spotify as today’s page does', () => {
+test('knows a song by its title, artist and length', () => {
 	const read = (known: object) =>
-		readNowPlaying({ ...nothing, config, track: { ...track, ...known } }).track?.spotify;
-	const url = 'https://open.spotify.com/track/2JRo0gjbX4GrCqBYdRohoo';
+		readNowPlaying({ ...nothing, config, track: { ...track, ...known } }).track;
+	const song = { title: 'Steady Beat', artist: 'Test Bed', duration: 90_000 };
+	expect(read({ duration_ms: 90_000 })?.song).toEqual(song);
+	expect(read({ duration_ms: 90_000, artist: null })?.song).toBeUndefined();
+	expect(read({ duration_ms: null })?.song).toBeUndefined(); // a radio station
 	const song_id = '2JRo0gjbX4GrCqBYdRohoo';
-	expect(read({})).toBeUndefined();
-	expect(read({ song_id, url })).toEqual({ id: song_id, name: 'Steady Beat - Test Bed', url });
-	expect(read({ song_id, url, artist: null })?.name).toBe('Steady Beat');
+	const url = `https://open.spotify.com/track/${song_id}`;
+	const known = read({ duration_ms: 90_000, song_id, url });
+	expect(known).toMatchObject({ song: { ...song, spotifyId: song_id }, spotifyUrl: url });
+	expect(read({ url })?.spotifyUrl).toBeUndefined();
 });

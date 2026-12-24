@@ -85,7 +85,6 @@ PATH_PARAM_FIXTURES: dict[str, str] = {
 }
 # Routes that only one type of integration has, and the id of one.
 _INTEGRATION_WITH: dict[str, str] = {
-    "/integrations/{integration_id}/triggers": "int_mvs1c00000",
     "/integrations/{integration_id}/listeners": "int_desk000000",
     "/integrations/{integration_id}/event-types": "int_desk000000",
     "/integrations/{integration_id}/widgets": "int_desk000000",
@@ -351,6 +350,7 @@ def test_layer_get_routes_are_discovered() -> None:
         "/hubs/{hub_id}/available-devices",
         "/pad-sets",
         "/pad-sets/{pad_set_id}",
+        "/song-moments",
         "/integrations",
         "/integrations/{integration_id}",
         *_INTEGRATION_WITH,

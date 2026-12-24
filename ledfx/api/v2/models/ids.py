@@ -63,8 +63,9 @@ GradientIdParam = Annotated[str, JsonExtra({X_ENUM_SOURCE: "gradients"}), _ID]
 IntegrationIdParam = Annotated[
     str, StringConstraints(pattern=id_pattern(IdKind.INTEGRATION))
 ]
-# <song id>-<position>, with room for the longest song id v2 takes.
-TriggerIdParam = Annotated[str, StringConstraints(min_length=1, max_length=300)]
+SongMomentIdParam = Annotated[
+    str, StringConstraints(pattern=id_pattern(IdKind.SONG_MOMENT))
+]
 ListenerIdParam = Annotated[
     str, StringConstraints(pattern=id_pattern(IdKind.QLC_LISTENER))
 ]
