@@ -73,7 +73,7 @@ test('a scene starts when the sound stops, and goes when it is back', async ({
 	await silence.getByRole('combobox', { name: 'Scene', exact: true }).click();
 	await page.getByRole('option', { name: 'Quiet' }).click();
 	await expect(silence).not.toContainText('Nothing has changed yet.');
-	const seconds = silence.getByRole('spinbutton', { name: 'Seconds of silence' });
+	const seconds = silence.getByRole('spinbutton', { name: 'Time of silence (seconds)' });
 	await seconds.fill('0.5');
 	await seconds.press('Enter');
 	await silence.getByRole('switch', { name: 'Change the lights when the sound stops' }).click();

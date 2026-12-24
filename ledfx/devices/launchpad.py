@@ -10,7 +10,7 @@ from typing_extensions import TypedDict, override
 import ledfx.devices.launchpad_lib as launchpad
 from ledfx.configuration.fields import X_REQUIRED, InForms, OutputSetting
 from ledfx.configuration.plugin import TypedConfig
-from ledfx.devices import Device, SubVirtual
+from ledfx.devices import ICON, Device, SubVirtual
 from ledfx.devices.context import DeviceContext
 from ledfx.devices.output_supervisor import (
     OpenAttempt,
@@ -206,13 +206,15 @@ class LaunchpadDevice(Device[LaunchpadOutput]):
             ge=1,
             json_schema_extra={X_REQUIRED: True},
         )
-        rows: int = Field(
+        rows: Annotated[int, InForms(help="How many rows of pads it has.")] = Field(
             9,
             description="Number of individual rows",
             ge=1,
             json_schema_extra={X_REQUIRED: True},
         )
-        icon_name: str = Field("launchpad", description="Icon for the device*")
+        icon_name: Annotated[str, ICON] = Field(
+            "launchpad", description="Icon for the device*"
+        )
         create_segments: Annotated[
             bool,
             InForms(
@@ -220,10 +222,23 @@ class LaunchpadDevice(Device[LaunchpadOutput]):
                 help="Only when you add the Launchpad.",
             ),
         ] = Field(False, description="Auto-Generate a virtual for each segments")
-        alpha_options: bool = Field(
-            False, description="Dark and dangerous features of the damned"
-        )
-        diag: bool = Field(False, description="enable timing diagnostics in logger")
+        alpha_options: Annotated[
+            bool,
+            InForms(
+                title="Shorter messages",
+                help="For a Launchpad S or an older Mini: LedFx sends less for "
+                "each picture. Turn it off if pads show wrong colors.",
+                advanced=True,
+            ),
+        ] = Field(False, description="Dark and dangerous features of the damned")
+        diag: Annotated[
+            bool,
+            InForms(
+                title="Write times to the log",
+                help="How long LedFx takes to send each picture.",
+                advanced=True,
+            ),
+        ] = Field(False, description="enable timing diagnostics in logger")
 
     config = TypedConfig(Config)
 

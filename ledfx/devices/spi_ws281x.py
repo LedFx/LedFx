@@ -186,12 +186,30 @@ class SPI_WS281X(Device[SpiStripOutput]):
             ge=1,
             json_schema_extra={X_REQUIRED: True},
         )
-        spi_bus: Annotated[Literal[0, 1], OutputSetting()] = Field(
+        spi_bus: Annotated[
+            Literal[0, 1],
+            OutputSetting(),
+            InForms(
+                title="SPI bus",
+                help="Where the data wire of the LEDs is. Bus 0 is GPIO 10 (pin "
+                "19). Bus 1 is GPIO 20 (pin 38), and needs extra setup.",
+            ),
+        ] = Field(
             0,
             description="SPI bus the LEDs are connected to: bus 0 is GPIO 10 (pin 19), bus 1 is GPIO 20 (pin 38) and needs extra setup",
             json_schema_extra={X_REQUIRED: True},
         )
-        color_order: Annotated[str, OneOf(RGB_MAPPING), OutputSetting()] = Field(
+        color_order: Annotated[
+            str,
+            OneOf(RGB_MAPPING),
+            OutputSetting(),
+            InForms(
+                title="Color order",
+                help="The order in which the LEDs take red, green and blue. GRB is "
+                "right for most strips; try another one if colors are "
+                "swapped.",
+            ),
+        ] = Field(
             "GRB",
             description="Order the strip takes its colors in, GRB for most strips. White always comes last",
         )
@@ -200,7 +218,8 @@ class SPI_WS281X(Device[SpiStripOutput]):
             OneOf(WHITE_FUNCS_MAPPING.keys()),
             OutputSetting(),
             InForms(
-                help="What the white LEDs of an RGBW strip (SK6812) do. A WS2812B strip has none."
+                title="White LEDs",
+                help="What the white LEDs of an RGBW strip (SK6812) do. A WS2812B strip has none.",
             ),
         ] = Field(
             "None",

@@ -163,7 +163,7 @@ class NowPlayingTrackTextUpdate(NowPlayingTrackTextSettings):
     duration_s: Annotated[
         Seconds,
         InForms(
-            title="Seconds",
+            title="Time (seconds)",
             help="How long the text stays. 0: until another effect starts.",
         ),
     ]
@@ -197,7 +197,7 @@ class NowPlayingAlbumArtUpdate(NowPlayingAlbumArtSettings):
     duration_s: Annotated[
         Seconds,
         InForms(
-            title="Seconds",
+            title="Time (seconds)",
             help="How long the cover stays. 0: until another effect starts.",
         ),
     ]

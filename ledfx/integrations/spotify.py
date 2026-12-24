@@ -8,7 +8,7 @@ import aiohttp
 from pydantic import Field, JsonValue
 from typing_extensions import override
 
-from ledfx.configuration.fields import ADVANCED, HIDDEN, X_REQUIRED, CoercedInt, InForms
+from ledfx.configuration.fields import HIDDEN, X_REQUIRED, CoercedInt, InForms
 from ledfx.configuration.plugin import PluginConfig, TypedConfig
 from ledfx.connecting import stay_connected
 from ledfx.errors import Conflict, NotFound, ensure_writable
@@ -105,8 +105,11 @@ class Spotify(Integration):
         )
         port: Annotated[
             CoercedInt,
-            ADVANCED,
-            InForms(help="Of Soloist on LedFx's computer: the number after --ws."),
+            InForms(
+                help="Where Soloist listens on LedFx's computer: the number after "
+                "--ws. It is 9090 unless you changed it there.",
+                advanced=True,
+            ),
         ] = Field(9090, description="Port of Soloist's WebSocket", ge=1, le=65535)
 
     config = TypedConfig(Config)

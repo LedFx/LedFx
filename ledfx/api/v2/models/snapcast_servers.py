@@ -26,14 +26,18 @@ Host = Annotated[
         min_length=1,
         max_length=255,
         title="Address",
-        description="The host name or IP address of the snapserver, without a port",
+        description="The host name or IP address of the snapserver, without a port.",
         examples=["music.local"],
     ),
     AfterValidator(checked_host),
 ]
 Port = Annotated[
     int,
-    Field(ge=1, le=65535, description="Where the snapserver listens for its clients"),
+    Field(
+        ge=1,
+        le=65535,
+        description="Where the snapserver listens for its clients. It is 1704 unless you changed it there.",
+    ),
 ]
 
 

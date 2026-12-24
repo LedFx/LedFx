@@ -14705,7 +14705,11 @@
     "default": "mdi:led-strip",
     "description": "https://material-ui.com/components/material-icons/",
     "title": "Icon Name",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "The picture beside its name.",
+     "title": "Icon"
+    }
    },
    "center_offset": {
     "default": 0,
@@ -14736,7 +14740,11 @@
     "type": "string",
     "x-ledfx-enum-source": "com_ports",
     "x-ledfx-legacy-source": "com_ports",
-    "x-ledfx-required": true
+    "x-ledfx-required": true,
+    "x-ledfx-v2": {
+     "description": "Where the device is plugged into the computer.",
+     "title": "Serial port"
+    }
    },
    "baudrate": {
     "default": 500000,
@@ -14746,7 +14754,8 @@
     "type": "integer",
     "x-ledfx-required": true,
     "x-ledfx-v2": {
-     "description": "How many bits per second LedFx sends. The device has to be set to the same number."
+     "description": "How many bits per second LedFx sends. The device has to be set to the same number.",
+     "title": "Baud rate"
     }
    },
    "pixel_count": {
@@ -14774,7 +14783,11 @@
     ],
     "title": "Color Order",
     "type": "string",
-    "x-ledfx-required": true
+    "x-ledfx-required": true,
+    "x-ledfx-v2": {
+     "description": "The order in which the LEDs take red, green and blue. Try another one if colors are swapped.",
+     "title": "Color order"
+    }
    }
   },
   "required": [
@@ -14798,7 +14811,11 @@
     "default": "mdi:led-strip",
     "description": "https://material-ui.com/components/material-icons/",
     "title": "Icon Name",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "The picture beside its name.",
+     "title": "Icon"
+    }
    },
    "center_offset": {
     "default": 0,
@@ -14828,7 +14845,9 @@
     "type": "string",
     "x-ledfx-required": true,
     "x-ledfx-v2": {
-     "minLength": 1
+     "description": "The host name or IP address of the device.",
+     "minLength": 1,
+     "title": "Address"
     }
    },
    "pixel_count": {
@@ -14848,7 +14867,10 @@
     "description": "DMX universe for the device",
     "minimum": 0,
     "title": "Universe",
-    "type": "integer"
+    "type": "integer",
+    "x-ledfx-v2": {
+     "description": "The first universe that the device listens to."
+    }
    },
    "packet_size": {
     "default": 510,
@@ -14858,20 +14880,29 @@
     "title": "Packet Size",
     "type": "integer",
     "x-ledfx-v2": {
-     "description": "How many channels of each DMX universe the device uses."
+     "description": "How many channels of each universe the device uses. 510 is enough for 170 LEDs.",
+     "title": "Channels in a universe"
     }
    },
    "pre_amble": {
     "default": "",
     "description": "Channel bytes to insert before the RGB data",
     "title": "Pre Amble",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "Values from 0 to 255 for a device that wants something before the colors, such as 255 for a dimmer. Put a comma between them.",
+     "title": "Channels before the LEDs"
+    }
    },
    "post_amble": {
     "default": "",
     "description": "Channel bytes to insert after the RGB data",
     "title": "Post Amble",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "The same for a device that wants something after the colors.",
+     "title": "Channels after the LEDs"
+    }
    },
    "pixels_per_device": {
     "default": 0,
@@ -14880,7 +14911,8 @@
     "title": "Pixels Per Device",
     "type": "integer",
     "x-ledfx-v2": {
-     "description": "If several Art-Net devices share these pixels: how many each one takes. The pre and post amble are sent for each. 0: one device takes them all."
+     "description": "If several devices share these LEDs: how many each one has. The channels before and after the LEDs are sent for each. 0: one device has them all.",
+     "title": "LEDs for each device"
     }
    },
    "dmx_start_address": {
@@ -14889,13 +14921,21 @@
     "maximum": 512,
     "minimum": 1,
     "title": "Dmx Start Address",
-    "type": "integer"
+    "type": "integer",
+    "x-ledfx-v2": {
+     "description": "The channel of the first universe that the device starts at.",
+     "title": "First channel"
+    }
    },
    "even_packet_size": {
     "default": true,
     "description": "Whether to use even packet size",
     "title": "Even Packet Size",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "Some devices want one, so LedFx adds a channel where it is odd.",
+     "title": "Even number of channels"
+    }
    },
    "rgb_order": {
     "default": "RGB",
@@ -14909,7 +14949,11 @@
      "BGR"
     ],
     "title": "Rgb Order",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "The order in which the LEDs take red, green and blue. Try another one if colors are swapped.",
+     "title": "Color order"
+    }
    },
    "white_mode": {
     "default": "None",
@@ -14923,14 +14967,18 @@
     "title": "White Mode",
     "type": "string",
     "x-ledfx-v2": {
-     "description": "What the white LEDs of an RGBW strip do."
+     "description": "What the white LEDs of an RGBW strip do.",
+     "title": "White LEDs"
     }
    },
    "port": {
     "default": 6454,
     "description": "port",
     "title": "Port",
-    "type": "integer"
+    "type": "integer",
+    "x-ledfx-v2": {
+     "description": "Where the device listens. It is 6454 unless you changed it there."
+    }
    }
   },
   "required": [
@@ -14955,7 +15003,11 @@
     "default": "mdi:led-strip",
     "description": "https://material-ui.com/components/material-icons/",
     "title": "Icon Name",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "The picture beside its name.",
+     "title": "Icon"
+    }
    },
    "center_offset": {
     "default": 0,
@@ -14985,7 +15037,9 @@
     "type": "string",
     "x-ledfx-required": true,
     "x-ledfx-v2": {
-     "minLength": 1
+     "description": "The host name or IP address of the device.",
+     "minLength": 1,
+     "title": "Address"
     }
    },
    "pixel_count": {
@@ -15007,7 +15061,10 @@
     "minimum": 1,
     "title": "Port",
     "type": "integer",
-    "x-ledfx-required": true
+    "x-ledfx-required": true,
+    "x-ledfx-v2": {
+     "description": "Where the device listens. It is 4048 unless you changed it there."
+    }
    },
    "destination_id": {
     "default": 1,
@@ -15015,7 +15072,11 @@
     "maximum": 255,
     "minimum": 1,
     "title": "Destination Id",
-    "type": "integer"
+    "type": "integer",
+    "x-ledfx-v2": {
+     "description": "For a device with several outputs: the number of the one to light. 1 is right for WLED and Falcon Player.",
+     "title": "Output of the device"
+    }
    }
   },
   "required": [
@@ -15040,7 +15101,11 @@
     "default": "mdi:led-strip",
     "description": "https://material-ui.com/components/material-icons/",
     "title": "Icon Name",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "The picture beside its name.",
+     "title": "Icon"
+    }
    },
    "center_offset": {
     "default": 0,
@@ -15098,7 +15163,11 @@
     "default": "mdi:led-strip",
     "description": "https://material-ui.com/components/material-icons/",
     "title": "Icon Name",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "The picture beside its name.",
+     "title": "Icon"
+    }
    },
    "center_offset": {
     "default": 0,
@@ -15132,6 +15201,8 @@
     "title": "Transmission",
     "type": "string",
     "x-ledfx-v2": {
+     "description": "Most controllers take both. To one address is lighter on the network.",
+     "title": "Send to",
      "x-ledfx-labels": {
       "multicast": "To the whole network (multicast)",
       "unicast": "To one address (unicast)"
@@ -15152,6 +15223,10 @@
     "title": "Ip Address",
     "x-ledfx-required-when": {
      "transmission": "unicast"
+    },
+    "x-ledfx-v2": {
+     "description": "The host name or IP address of the device. Only for sending to one address.",
+     "title": "Address"
     }
    },
    "pixel_count": {
@@ -15171,7 +15246,10 @@
     "description": "DMX universe for the device",
     "minimum": 1,
     "title": "Universe",
-    "type": "integer"
+    "type": "integer",
+    "x-ledfx-v2": {
+     "description": "The first universe that the device listens to."
+    }
    },
    "universe_size": {
     "default": 510,
@@ -15180,7 +15258,8 @@
     "title": "Universe Size",
     "type": "integer",
     "x-ledfx-v2": {
-     "description": "How many channels of each DMX universe the device uses."
+     "description": "How many channels of each universe the device uses. 510 is enough for 170 LEDs.",
+     "title": "Channels in a universe"
     }
    },
    "channel_offset": {
@@ -15188,7 +15267,11 @@
     "description": "Channel offset within the DMX universe",
     "minimum": 0,
     "title": "Channel Offset",
-    "type": "integer"
+    "type": "integer",
+    "x-ledfx-v2": {
+     "description": "How many channels of the first universe come before the LEDs.",
+     "title": "Channels to skip"
+    }
    },
    "packet_priority": {
     "default": 100,
@@ -15196,7 +15279,11 @@
     "maximum": 200,
     "minimum": 0,
     "title": "Packet Priority",
-    "type": "integer"
+    "type": "integer",
+    "x-ledfx-v2": {
+     "description": "If several programs send to the device, it follows the one with the highest number.",
+     "title": "Priority"
+    }
    }
   },
   "required": [
@@ -15220,7 +15307,11 @@
     "default": "mdi:led-strip",
     "description": "https://material-ui.com/components/material-icons/",
     "title": "Icon Name",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "The picture beside its name.",
+     "title": "Icon"
+    }
    },
    "center_offset": {
     "default": 0,
@@ -15238,7 +15329,9 @@
     "type": "string",
     "x-ledfx-required": true,
     "x-ledfx-v2": {
-     "minLength": 1
+     "description": "The host name or IP address of the device.",
+     "minLength": 1,
+     "title": "Address"
     }
    },
    "pixel_count": {
@@ -15270,13 +15363,21 @@
     "default": false,
     "description": "Bypass check for device status check response on port 4003",
     "title": "Ignore Status",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "LedFx sends colors also while the light doesn't answer. It can't tell then whether the light is there.",
+     "title": "Send without an answer"
+    }
    },
    "stretch_to_fit": {
     "default": false,
     "description": "Some archane setting to make the pixel pattern stretch to fit the device",
     "title": "Stretch To Fit",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "Try it if the colors cover only a part of the light.",
+     "title": "Stretch over the light"
+    }
    }
   },
   "required": [
@@ -15301,7 +15402,11 @@
     "default": "mdi:led-strip",
     "description": "https://material-ui.com/components/material-icons/",
     "title": "Icon Name",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "The picture beside its name.",
+     "title": "Icon"
+    }
    },
    "center_offset": {
     "default": 0,
@@ -15331,20 +15436,30 @@
     "type": "string",
     "x-ledfx-required": true,
     "x-ledfx-v2": {
-     "minLength": 1
+     "description": "The host name or IP address of the Hue bridge.",
+     "minLength": 1,
+     "title": "Address"
     }
    },
    "group_name": {
     "description": "Entertainment zone group name",
     "title": "Group Name",
     "type": "string",
-    "x-ledfx-required": true
+    "x-ledfx-required": true,
+    "x-ledfx-v2": {
+     "description": "Its name in the Hue app.",
+     "title": "Entertainment area"
+    }
    },
    "udp_port": {
     "default": 2100,
     "description": "port",
     "title": "Udp Port",
-    "type": "integer"
+    "type": "integer",
+    "x-ledfx-v2": {
+     "description": "Where the bridge takes the colors. It is always 2100 on a Hue bridge.",
+     "title": "Port"
+    }
    },
    "pixel_order": {
     "default": "position",
@@ -15356,6 +15471,8 @@
     "title": "Pixel Order",
     "type": "string",
     "x-ledfx-v2": {
+     "description": "Which lamp is the first LED of the light, and which the last.",
+     "title": "Order of the lamps",
      "x-ledfx-labels": {
       "channel": "As they were added in the Hue app",
       "position": "From left to right"
@@ -15422,13 +15539,20 @@
     "minimum": 1,
     "title": "Rows",
     "type": "integer",
-    "x-ledfx-required": true
+    "x-ledfx-required": true,
+    "x-ledfx-v2": {
+     "description": "How many rows of pads it has."
+    }
    },
    "icon_name": {
     "default": "launchpad",
     "description": "Icon for the device*",
     "title": "Icon Name",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "The picture beside its name.",
+     "title": "Icon"
+    }
    },
    "create_segments": {
     "default": false,
@@ -15444,13 +15568,21 @@
     "default": false,
     "description": "Dark and dangerous features of the damned",
     "title": "Alpha Options",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "For a Launchpad S or an older Mini: LedFx sends less for each picture. Turn it off if pads show wrong colors.",
+     "title": "Shorter messages"
+    }
    },
    "diag": {
     "default": false,
     "description": "enable timing diagnostics in logger",
     "title": "Diag",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "How long LedFx takes to send each picture.",
+     "title": "Write times to the log"
+    }
    }
   },
   "required": [
@@ -15474,7 +15606,11 @@
     "default": "mdi:led-strip",
     "description": "https://material-ui.com/components/material-icons/",
     "title": "Icon Name",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "The picture beside its name.",
+     "title": "Icon"
+    }
    },
    "center_offset": {
     "default": 0,
@@ -15492,7 +15628,9 @@
     "type": "string",
     "x-ledfx-required": true,
     "x-ledfx-v2": {
-     "minLength": 1
+     "description": "The host name or IP address of the device.",
+     "minLength": 1,
+     "title": "Address"
     }
    },
    "pixel_count": {
@@ -15534,7 +15672,11 @@
     "x-ledfx-legacy": {
      "omit": true
     },
-    "x-ledfx-omit-default": true
+    "x-ledfx-omit-default": true,
+    "x-ledfx-v2": {
+     "description": "LedFx read it from the light.",
+     "title": "Serial number"
+    }
    },
    "lifx_class": {
     "anyOf": [
@@ -15552,7 +15694,11 @@
     "x-ledfx-legacy": {
      "omit": true
     },
-    "x-ledfx-omit-default": true
+    "x-ledfx-omit-default": true,
+    "x-ledfx-v2": {
+     "description": "What LedFx's library for LIFX takes the light for.",
+     "title": "LIFX class"
+    }
    },
    "lifx_type": {
     "anyOf": [
@@ -15570,7 +15716,11 @@
     "x-ledfx-legacy": {
      "omit": true
     },
-    "x-ledfx-omit-default": true
+    "x-ledfx-omit-default": true,
+    "x-ledfx-v2": {
+     "description": "A light, a strip, a matrix or a mirror.",
+     "title": "Kind of light"
+    }
    },
    "matrix_width": {
     "anyOf": [
@@ -15588,7 +15738,11 @@
     "x-ledfx-legacy": {
      "omit": true
     },
-    "x-ledfx-omit-default": true
+    "x-ledfx-omit-default": true,
+    "x-ledfx-v2": {
+     "description": "Of a matrix.",
+     "title": "Width (LEDs)"
+    }
    },
    "matrix_height": {
     "anyOf": [
@@ -15606,7 +15760,11 @@
     "x-ledfx-legacy": {
      "omit": true
     },
-    "x-ledfx-omit-default": true
+    "x-ledfx-omit-default": true,
+    "x-ledfx-v2": {
+     "description": "Of a matrix.",
+     "title": "Height (LEDs)"
+    }
    }
   },
   "required": [
@@ -15631,7 +15789,11 @@
     "default": "mdi:led-strip",
     "description": "https://material-ui.com/components/material-icons/",
     "title": "Icon Name",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "The picture beside its name.",
+     "title": "Icon"
+    }
    },
    "center_offset": {
     "default": 0,
@@ -15661,20 +15823,29 @@
     "type": "string",
     "x-ledfx-required": true,
     "x-ledfx-v2": {
-     "minLength": 1
+     "description": "The host name or IP address of the device.",
+     "minLength": 1,
+     "title": "Address"
     }
    },
    "port": {
     "default": 16021,
     "description": "port",
     "title": "Port",
-    "type": "integer"
+    "type": "integer",
+    "x-ledfx-v2": {
+     "description": "Where the panels listen. For a Nanoleaf it is 16021."
+    }
    },
    "udp_port": {
     "default": 60222,
     "description": "port",
     "title": "Udp Port",
-    "type": "integer"
+    "type": "integer",
+    "x-ledfx-v2": {
+     "description": "Where the panels take colors over UDP. It is 60222 on nearly all of them.",
+     "title": "Port for colors"
+    }
    },
    "auth_token": {
     "anyOf": [
@@ -15689,7 +15860,11 @@
     "description": "Auth token",
     "title": "Auth Token",
     "writeOnly": true,
-    "x-ledfx-omit-default": true
+    "x-ledfx-omit-default": true,
+    "x-ledfx-v2": {
+     "description": "Leave it empty: LedFx gets one when you hold the power button of the panels.",
+     "title": "Access token"
+    }
    },
    "sync_mode": {
     "default": "UDP",
@@ -15728,7 +15903,11 @@
     "default": "mdi:led-strip",
     "description": "https://material-ui.com/components/material-icons/",
     "title": "Icon Name",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "The picture beside its name.",
+     "title": "Icon"
+    }
    },
    "center_offset": {
     "default": 0,
@@ -15758,7 +15937,9 @@
     "type": "string",
     "x-ledfx-required": true,
     "x-ledfx-v2": {
-     "minLength": 1
+     "description": "The host name or IP address of the device.",
+     "minLength": 1,
+     "title": "Address"
     }
    },
    "pixel_count": {
@@ -15793,7 +15974,10 @@
     "maximum": 65535,
     "minimum": 1,
     "title": "Port",
-    "type": "integer"
+    "type": "integer",
+    "x-ledfx-v2": {
+     "description": "Where the server listens. It is 7890 unless you changed it there."
+    }
    },
    "channel": {
     "default": 0,
@@ -15802,7 +15986,10 @@
     "minimum": 0,
     "title": "Channel",
     "type": "integer",
-    "x-ledfx-required": true
+    "x-ledfx-required": true,
+    "x-ledfx-v2": {
+     "description": "Which of the server's outputs shows the colors. 0 is all of them."
+    }
    }
   },
   "required": [
@@ -15818,7 +16005,11 @@
     "default": "mdi:led-strip",
     "description": "https://material-ui.com/components/material-icons/",
     "title": "Icon Name",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "The picture beside its name.",
+     "title": "Icon"
+    }
    },
    "center_offset": {
     "default": 0,
@@ -15848,7 +16039,9 @@
     "type": "string",
     "x-ledfx-required": true,
     "x-ledfx-v2": {
-     "minLength": 1
+     "description": "The host name or IP address of the device.",
+     "minLength": 1,
+     "title": "Address"
     }
    },
    "name": {
@@ -15891,7 +16084,10 @@
     "minimum": 1,
     "title": "Port",
     "type": "integer",
-    "x-ledfx-required": true
+    "x-ledfx-required": true,
+    "x-ledfx-v2": {
+     "description": "Where the SDK server of OpenRGB listens. It is 6742 unless you changed it there."
+    }
    },
    "create_segments": {
     "default": false,
@@ -15926,7 +16122,11 @@
     "default": "mdi:led-strip",
     "description": "https://material-ui.com/components/material-icons/",
     "title": "Icon Name",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "The picture beside its name.",
+     "title": "Icon"
+    }
    },
    "center_offset": {
     "default": 0,
@@ -15956,7 +16156,9 @@
     "type": "string",
     "x-ledfx-required": true,
     "x-ledfx-v2": {
-     "minLength": 1
+     "description": "The host name or IP address of the device.",
+     "minLength": 1,
+     "title": "Address"
     }
    },
    "port": {
@@ -15966,7 +16168,10 @@
     "minimum": 1,
     "title": "Port",
     "type": "integer",
-    "x-ledfx-required": true
+    "x-ledfx-required": true,
+    "x-ledfx-v2": {
+     "description": "Where the program or device listens for OSC."
+    }
    },
    "pixel_count": {
     "default": 1,
@@ -16002,9 +16207,9 @@
      },
      "x-ledfx-labels": {
       "All_To_One": "One message for all LEDs",
-      "One_Argument": "A message for each LED, one argument",
-      "Three_Addresses": "A message for each color of an LED",
-      "Three_Arguments": "A message for each LED, three arguments"
+      "One_Argument": "A message per LED, as a list",
+      "Three_Addresses": "A message per color of an LED",
+      "Three_Arguments": "A message per LED, three numbers"
      }
     }
    },
@@ -16014,14 +16219,21 @@
     "minimum": 0,
     "title": "Starting Addr",
     "type": "integer",
-    "x-ledfx-required": true
+    "x-ledfx-required": true,
+    "x-ledfx-v2": {
+     "description": "The number that {address} in the path starts with. It goes up by one with each message.",
+     "title": "First number"
+    }
    },
    "path": {
     "default": "/0/dmx/{address}",
     "description": "The OSC Path to send to - Placeholders: {address} -> this will start at the starting_addr and count up",
     "title": "Path",
     "type": "string",
-    "x-ledfx-required": true
+    "x-ledfx-required": true,
+    "x-ledfx-v2": {
+     "description": "The OSC address to send to. {address} stands for the number."
+    }
    }
   },
   "required": [
@@ -16046,7 +16258,11 @@
     "default": "mdi:led-strip",
     "description": "https://material-ui.com/components/material-icons/",
     "title": "Icon Name",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "The picture beside its name.",
+     "title": "Icon"
+    }
    },
    "center_offset": {
     "default": 0,
@@ -16094,7 +16310,11 @@
     ],
     "title": "Gpio Pin",
     "type": "integer",
-    "x-ledfx-required": true
+    "x-ledfx-required": true,
+    "x-ledfx-v2": {
+     "description": "The pin of the Raspberry Pi that the data wire of the LEDs is on.",
+     "title": "GPIO pin"
+    }
    },
    "color_order": {
     "default": "RGB",
@@ -16108,7 +16328,11 @@
      "BGR"
     ],
     "title": "Color Order",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "The order in which the LEDs take red, green and blue. Try another one if colors are swapped.",
+     "title": "Color order"
+    }
    },
    "white_mode": {
     "default": "None",
@@ -16122,7 +16346,8 @@
     "title": "White Mode",
     "type": "string",
     "x-ledfx-v2": {
-     "description": "What the white LEDs of an RGBW strip do."
+     "description": "What the white LEDs of an RGBW strip do.",
+     "title": "White LEDs"
     }
    }
   },
@@ -16147,7 +16372,11 @@
     "default": "mdi:led-strip",
     "description": "https://material-ui.com/components/material-icons/",
     "title": "Icon Name",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "The picture beside its name.",
+     "title": "Icon"
+    }
    },
    "center_offset": {
     "default": 0,
@@ -16192,7 +16421,11 @@
     ],
     "title": "Spi Bus",
     "type": "integer",
-    "x-ledfx-required": true
+    "x-ledfx-required": true,
+    "x-ledfx-v2": {
+     "description": "Where the data wire of the LEDs is. Bus 0 is GPIO 10 (pin 19). Bus 1 is GPIO 20 (pin 38), and needs extra setup.",
+     "title": "SPI bus"
+    }
    },
    "color_order": {
     "default": "GRB",
@@ -16206,7 +16439,11 @@
      "BGR"
     ],
     "title": "Color Order",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "The order in which the LEDs take red, green and blue. GRB is right for most strips; try another one if colors are swapped.",
+     "title": "Color order"
+    }
    },
    "white_mode": {
     "default": "None",
@@ -16220,7 +16457,8 @@
     "title": "White Mode",
     "type": "string",
     "x-ledfx-v2": {
-     "description": "What the white LEDs of an RGBW strip (SK6812) do. A WS2812B strip has none."
+     "description": "What the white LEDs of an RGBW strip (SK6812) do. A WS2812B strip has none.",
+     "title": "White LEDs"
     }
    }
   },
@@ -16245,7 +16483,11 @@
     "default": "mdi:led-strip",
     "description": "https://material-ui.com/components/material-icons/",
     "title": "Icon Name",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "The picture beside its name.",
+     "title": "Icon"
+    }
    },
    "center_offset": {
     "default": 0,
@@ -16275,7 +16517,9 @@
     "type": "string",
     "x-ledfx-required": true,
     "x-ledfx-v2": {
-     "minLength": 1
+     "description": "The host name or IP address of the device.",
+     "minLength": 1,
+     "title": "Address"
     }
    },
    "layout": {
@@ -16310,7 +16554,8 @@
     "title": "White Mode",
     "type": "string",
     "x-ledfx-v2": {
-     "description": "What the white LEDs of an RGB+W light do. Other lights have none."
+     "description": "What the white LEDs of an RGB+W light do. Other lights have none.",
+     "title": "White LEDs"
     }
    }
   },
@@ -16336,7 +16581,11 @@
     "default": "mdi:led-strip",
     "description": "https://material-ui.com/components/material-icons/",
     "title": "Icon Name",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "The picture beside its name.",
+     "title": "Icon"
+    }
    },
    "center_offset": {
     "default": 0,
@@ -16366,7 +16615,9 @@
     "type": "string",
     "x-ledfx-required": true,
     "x-ledfx-v2": {
-     "minLength": 1
+     "description": "The host name or IP address of the device.",
+     "minLength": 1,
+     "title": "Address"
     }
    },
    "panel_count": {
@@ -16375,7 +16626,11 @@
     "minimum": 1,
     "title": "Panel Count",
     "type": "integer",
-    "x-ledfx-required": true
+    "x-ledfx-required": true,
+    "x-ledfx-v2": {
+     "description": "How many Twinkly Squares hang together, each with 8 by 8 LEDs.",
+     "title": "Number of panels"
+    }
    }
   },
   "required": [
@@ -16400,7 +16655,11 @@
     "default": "mdi:led-strip",
     "description": "https://material-ui.com/components/material-icons/",
     "title": "Icon Name",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "The picture beside its name.",
+     "title": "Icon"
+    }
    },
    "center_offset": {
     "default": 0,
@@ -16430,7 +16689,9 @@
     "type": "string",
     "x-ledfx-required": true,
     "x-ledfx-v2": {
-     "minLength": 1
+     "description": "The host name or IP address of the device.",
+     "minLength": 1,
+     "title": "Address"
     }
    },
    "pixel_count": {
@@ -16452,7 +16713,10 @@
     "minimum": 1,
     "title": "Port",
     "type": "integer",
-    "x-ledfx-required": true
+    "x-ledfx-required": true,
+    "x-ledfx-v2": {
+     "description": "Where the device listens. It is 21324 unless you changed it there."
+    }
    },
    "udp_packet_type": {
     "default": "DRGB",
@@ -16467,7 +16731,11 @@
     ],
     "title": "Udp Packet Type",
     "type": "string",
-    "x-ledfx-required": true
+    "x-ledfx-required": true,
+    "x-ledfx-v2": {
+     "description": "How LedFx packs the colors. The device has to know it.",
+     "title": "Format"
+    }
    },
    "timeout": {
     "default": 1,
@@ -16477,15 +16745,19 @@
     "title": "Timeout",
     "type": "integer",
     "x-ledfx-v2": {
-     "description": "How long it waits after LedFx stops before it shows its own effect. 255: for ever.",
-     "title": "Seconds until the device goes its own way again"
+     "description": "How long the device waits after LedFx stops before it shows its own effect. 255: for ever.",
+     "title": "Time until its own effect (seconds)"
     }
    },
    "minimise_traffic": {
     "default": true,
     "description": "Won't send updates if nothing has changed on the LED device",
     "title": "Minimise Traffic",
-    "type": "boolean"
+    "type": "boolean",
+    "x-ledfx-v2": {
+     "description": "While all LEDs stay as they are, LedFx only repeats the picture now and then.",
+     "title": "Send only changes"
+    }
    }
   },
   "required": [
@@ -16534,7 +16806,9 @@
     "type": "string",
     "x-ledfx-required": true,
     "x-ledfx-v2": {
-     "minLength": 1
+     "description": "The host name or IP address of the device.",
+     "minLength": 1,
+     "title": "Address"
     }
    },
    "sync_mode": {
@@ -16574,7 +16848,11 @@
     "default": "wled",
     "description": "Icon for the device*",
     "title": "Icon Name",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "The picture beside its name.",
+     "title": "Icon"
+    }
    }
   },
   "required": [
@@ -16599,7 +16877,11 @@
     "default": "mdi:led-strip",
     "description": "https://material-ui.com/components/material-icons/",
     "title": "Icon Name",
-    "type": "string"
+    "type": "string",
+    "x-ledfx-v2": {
+     "description": "The picture beside its name.",
+     "title": "Icon"
+    }
    },
    "center_offset": {
     "default": 0,
@@ -16629,7 +16911,9 @@
     "type": "string",
     "x-ledfx-required": true,
     "x-ledfx-v2": {
-     "minLength": 1
+     "description": "The host name or IP address of the device.",
+     "minLength": 1,
+     "title": "Address"
     }
    },
    "pixel_count": {
@@ -16715,7 +16999,7 @@
     "type": "number",
     "x-ledfx-v2": {
      "description": "0: never. Some desks only repeat themselves every 4 seconds.",
-     "title": "Seconds until a desk counts as gone"
+     "title": "A desk is gone after (seconds)"
     }
    },
    "hold_last_look": {
@@ -16764,8 +17048,8 @@
     "type": "string",
     "x-ledfx-required": true,
     "x-ledfx-v2": {
-     "description": "127.0.0.1 is the computer LedFx runs on.",
-     "title": "Address of the broker"
+     "description": "The host name or IP address of the MQTT broker. 127.0.0.1 is the computer LedFx runs on.",
+     "title": "Address"
     }
    },
    "port": {
@@ -16777,7 +17061,7 @@
     "type": "integer",
     "x-ledfx-required": true,
     "x-ledfx-v2": {
-     "description": "Usually 1883, or 8883 over TLS."
+     "description": "Where the broker listens. It is usually 1883, or 8883 over TLS."
     }
    },
    "username": {
@@ -16795,7 +17079,11 @@
     "description": "MQTT password",
     "title": "Password",
     "type": "string",
-    "writeOnly": true
+    "writeOnly": true,
+    "x-ledfx-v2": {
+     "description": "The one that goes with the username.",
+     "title": "Password"
+    }
    },
    "tls": {
     "default": false,
@@ -16851,8 +17139,8 @@
     "type": "string",
     "x-ledfx-required": true,
     "x-ledfx-v2": {
-     "description": "With Home Assistant's own broker, the address of Home Assistant. 127.0.0.1 is the computer LedFx runs on.",
-     "title": "Address of the broker"
+     "description": "The host name or IP address of the MQTT broker. With Home Assistant's own broker, that of Home Assistant. 127.0.0.1 is the computer LedFx runs on.",
+     "title": "Address"
     }
    },
    "port": {
@@ -16864,7 +17152,7 @@
     "type": "integer",
     "x-ledfx-required": true,
     "x-ledfx-v2": {
-     "description": "Usually 1883, or 8883 over TLS."
+     "description": "Where the broker listens. It is usually 1883, or 8883 over TLS."
     }
    },
    "username": {
@@ -16882,7 +17170,11 @@
     "description": "MQTT password",
     "title": "Password",
     "type": "string",
-    "writeOnly": true
+    "writeOnly": true,
+    "x-ledfx-v2": {
+     "description": "The one that goes with the username.",
+     "title": "Password"
+    }
    },
    "tls": {
     "default": false,
@@ -17017,8 +17309,8 @@
     "type": "string",
     "x-ledfx-required": true,
     "x-ledfx-v2": {
-     "description": "Of the computer it runs on. 127.0.0.1 is the computer LedFx runs on.",
-     "title": "Address of QLC+"
+     "description": "The host name or IP address of the computer that QLC+ runs on. 127.0.0.1 is the one LedFx runs on.",
+     "title": "Address"
     }
    },
    "port": {
@@ -17028,7 +17320,10 @@
     "minimum": 1,
     "title": "Port",
     "type": "integer",
-    "x-ledfx-required": true
+    "x-ledfx-required": true,
+    "x-ledfx-v2": {
+     "description": "Where QLC+ listens for its web page. It is 9999 unless you changed it there."
+    }
    }
   },
   "type": "object"
@@ -17061,7 +17356,7 @@
     "title": "Port",
     "type": "integer",
     "x-ledfx-v2": {
-     "description": "Of Soloist on LedFx's computer: the number after --ws."
+     "description": "Where Soloist listens on LedFx's computer: the number after --ws. It is 9090 unless you changed it there."
     }
    }
   },
@@ -17133,7 +17428,7 @@
     "title": "Port",
     "type": "integer",
     "x-ledfx-v2": {
-     "description": "The same as in the WLEDs. Only one device may send on a port: with two, the lights jump between them."
+     "description": "Where the WLEDs listen. It is 11988 unless you changed it there. Only one device may send on a port: with two, the lights jump between them."
     }
    }
   },

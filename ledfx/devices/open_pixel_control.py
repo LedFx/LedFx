@@ -165,13 +165,29 @@ class OpenPixelControl(NetworkedDevice[OpcOutput]):
                 help="Nearly every server takes TCP, and few take UDP.",
             ),
         ] = Field("TCP", description="Whether to send over TCP or UDP")
-        port: Annotated[int, OutputSetting()] = Field(
+        port: Annotated[
+            int,
+            OutputSetting(),
+            InForms(
+                help="Where the server listens. It is 7890 unless you changed it "
+                "there.",
+                advanced=True,
+            ),
+        ] = Field(
             7890,
             description="Port of the Open Pixel Control server",
             ge=1,
             le=65535,
         )
-        channel: Annotated[int, OutputSetting()] = Field(
+        channel: Annotated[
+            int,
+            OutputSetting(),
+            InForms(
+                help="Which of the server's outputs shows the colors. 0 is all of "
+                "them.",
+                advanced=True,
+            ),
+        ] = Field(
             0,
             description="Channel to send pixel data",
             ge=0,

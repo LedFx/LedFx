@@ -22,14 +22,14 @@ Please appreciate LedFx Dev don't have access to the Nanoleaf variants, so if yo
 3. LedFx adds it and makes a light for it, which opens next.
 
 It isn't in the list? Then press **Add a device** and choose **Nanoleaf**. Type a name and
-the **IP address**, which your router shows. Leave the ports as they are, and **Auth token**
+its **Address**, which your router shows. Leave the ports as they are, and **Access token**
 empty. Press **Add**: LedFx says what to press on the Nanoleaf. Do that, and press
 **Add** again within 30 seconds.
 
 LedFx can't use Nanoleaf lights that have only Bluetooth or Thread.
 
 After a reset of the Nanoleaf you need a new token. Open the device under **Devices**,
-remove the stored **Auth token** and press **Save**. Hold the power button as in step 2, and
+remove the stored **Access token** and press **Save**. Hold the power button as in step 2, and
 within 30 seconds press **Restart LedFx** in the settings.
 
 If the panels show nothing, set **How LedFx sends to nanoleaf** to TCP. That is limited to

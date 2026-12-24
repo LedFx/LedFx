@@ -156,7 +156,10 @@ class InForms:
         if self.leads:
             said[X_LEADS] = True
         json_schema = handler(schema)
-        return {**json_schema, X_V2: said} if said else json_schema
+        if not said:
+            return json_schema
+        # What the type itself says of v2 stays, as a host's minLength.
+        return {**json_schema, X_V2: {**json_schema.get(X_V2, {}), **said}}
 
 
 ADVANCED = InForms(advanced=True)

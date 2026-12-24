@@ -526,7 +526,7 @@ async def test_every_kind_names_what_to_show_on_request_and_what_to_hide(
         assert set(told) <= set(settings), item["type"]
         assert len(set(told)) == len(told), item["type"]
         if item["kind"] == "device":  # also one with a refresh_rate of its own
-            assert as_list(item["advanced"]) == ["center_offset", "refresh_rate"]
+            assert as_list(item["advanced"])[:2] == ["center_offset", "refresh_rate"]
         if item["kind"] == "integration" and "description" in settings:
             assert item["hidden"] == ["description"]
 
@@ -719,7 +719,7 @@ async def test_titles_are_in_sentence_case_and_name_no_id(v2_client: Client) -> 
     }
     assert not capital
     # An id that people compare with one that they see elsewhere.
-    ids = {"Bridge ID", "DDP destination ID", "Hardware ID"}
+    ids = {"Bridge ID", "Hardware ID"}
     assert {title for title in titles if title.endswith((" ID", " Id"))} == ids
 
 
@@ -737,7 +737,6 @@ async def test_titles_are_in_sentence_case_and_name_no_id(v2_client: Client) -> 
         ("decay_per_sec", "Decay per second"),
         ("grad_power", "Gradient power"),
         ("max_size_mb", "Max size (MB)"),
-        ("destination_id", "DDP destination ID"),
     ],
 )
 def test_a_setting_without_a_title_gets_a_plain_one(name: str, title: str) -> None:
@@ -978,6 +977,36 @@ async def test_an_integration_says_which_search_finds_what_it_connects_to(
         assert f"/api/v2/discovery/{search}" in paths
 
 
+async def test_each_help_ends_as_a_sentence(v2_client: Client) -> None:
+    for item in await _get(v2_client, SCHEMAS):
+        settings = as_dict(as_dict(item["schema"])["properties"])
+        for name in set(settings) - set(as_list(item.get("hidden", []))):
+            help_text = str(as_dict(settings[name]).get("description", "."))
+            assert help_text.endswith((".", "?", "…")), f"{item['type']}: {name}"
+
+
+async def test_an_address_and_a_port_look_the_same_everywhere(
+    v2_client: Client,
+) -> None:
+    """For whoever has filled in one thing, the next one looks familiar."""
+    titles: dict[str, set[object]] = {"address": set(), "port": set()}
+    in_sight = set()
+    for kind in ("device", "integration", "hub", "audio_server"):
+        for item in await _get(v2_client, f"{SCHEMAS}/{kind}"):
+            settings = as_dict(as_dict(item["schema"])["properties"])
+            for name, setting in settings.items():
+                if name in ("ip_address", "address", "host", "server_url"):
+                    titles["address"].add(as_dict(setting)["title"])
+                if name == "port":
+                    titles["port"].add(as_dict(setting)["title"])
+                    assert "listen" in str(as_dict(setting)["description"])
+                    if name not in as_list(item["advanced"]):
+                        in_sight.add(item["type"])
+    assert titles == {"address": {"Address"}, "port": {"Port"}}
+    # No port is usual for OSC: each program has its own.
+    assert in_sight == {"osc"}
+
+
 async def test_making_lights_of_the_parts_is_asked_in_a_persons_words(
     v2_client: Client,
 ) -> None:
@@ -1046,7 +1075,13 @@ async def test_other_kinds_say_what_a_form_needs(v2_client: Client) -> None:
         "type": "e131",
         "name": "E1.31 (sACN)",
         "summary": "Stage lights and LED controllers that take sACN.",
-        "advanced": ["center_offset", "refresh_rate"],
+        "advanced": [
+            "center_offset",
+            "refresh_rate",
+            "universe_size",
+            "channel_offset",
+            "packet_priority",
+        ],
         "hidden": [],
         "secret": [],
         "discoverable": False,

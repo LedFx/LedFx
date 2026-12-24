@@ -46,7 +46,7 @@ Switch on **Change the lights when the sound stops**, and choose **What to do**:
 - **Let go of the lights**: they show their own effects, or another program. The rest goes
   dark.
 
-**Seconds of silence** is how long LedFx waits before that. When the sound is back, the
+**Time of silence (seconds)** is how long LedFx waits before that. When the sound is back, the
 lights go on with what they did before.
 
 To make it dark yourself, see [Lights off](../guide/lights_off.md).

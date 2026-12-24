@@ -3564,8 +3564,8 @@ export interface components {
              */
             onset_low_latency?: "auto" | "on" | "off";
             /**
-             * Onset method
-             * @description Method used to detect onsets. superflux reports onsets sooner than hfc but misses more of them in full mixes; for faster onsets on most music, use hfc (with onset_low_latency on or auto).
+             * How to find a new sound
+             * @description For effects that react to each drum or note. hfc is right for most music. superflux is a little faster, but misses more when much plays at once.
              * @default hfc
              * @enum {string}
              */
@@ -3578,8 +3578,8 @@ export interface components {
              */
             pitch_method?: "yinfft" | "yin" | "yinfast" | "pyinfft";
             /**
-             * Pitch tolerance
-             * @description Pitch detection tolerance. Has no effect with pyinfft.
+             * Tolerance of the note
+             * @description Higher takes a sound for a note sooner, also one that is less clear. Changes nothing with pyinfft.
              * @default 0.8
              */
             pitch_tolerance?: number;
@@ -3591,7 +3591,7 @@ export interface components {
             readonly sample_rate?: number;
             /**
              * Beats per minute
-             * @description Centre of the tempo range, in bpm, when tempo_range is custom.
+             * @description The speed to look for the beat at. Only when Tempo range is My own.
              * @default 120
              */
             tempo_bpm?: number;
@@ -3651,8 +3651,8 @@ export interface components {
              */
             onset_low_latency?: "auto" | "on" | "off";
             /**
-             * Onset method
-             * @description Method used to detect onsets. superflux reports onsets sooner than hfc but misses more of them in full mixes; for faster onsets on most music, use hfc (with onset_low_latency on or auto).
+             * How to find a new sound
+             * @description For effects that react to each drum or note. hfc is right for most music. superflux is a little faster, but misses more when much plays at once.
              * @default hfc
              * @enum {string}
              */
@@ -3665,14 +3665,14 @@ export interface components {
              */
             pitch_method?: "yinfft" | "yin" | "yinfast" | "pyinfft";
             /**
-             * Pitch tolerance
-             * @description Pitch detection tolerance. Has no effect with pyinfft.
+             * Tolerance of the note
+             * @description Higher takes a sound for a note sooner, also one that is less clear. Changes nothing with pyinfft.
              * @default 0.8
              */
             pitch_tolerance?: number;
             /**
              * Beats per minute
-             * @description Centre of the tempo range, in bpm, when tempo_range is custom.
+             * @description The speed to look for the beat at. Only when Tempo range is My own.
              * @default 120
              */
             tempo_bpm?: number;
@@ -3727,8 +3727,8 @@ export interface components {
              */
             onset_low_latency?: "auto" | "on" | "off";
             /**
-             * Onset method
-             * @description Method used to detect onsets. superflux reports onsets sooner than hfc but misses more of them in full mixes; for faster onsets on most music, use hfc (with onset_low_latency on or auto).
+             * How to find a new sound
+             * @description For effects that react to each drum or note. hfc is right for most music. superflux is a little faster, but misses more when much plays at once.
              * @enum {string}
              */
             onset_method?: "energy" | "hfc" | "complex" | "phase" | "wphase" | "specdiff" | "kl" | "mkl" | "specflux" | "superflux";
@@ -3739,13 +3739,13 @@ export interface components {
              */
             pitch_method?: "yinfft" | "yin" | "yinfast" | "pyinfft";
             /**
-             * Pitch tolerance
-             * @description Pitch detection tolerance. Has no effect with pyinfft.
+             * Tolerance of the note
+             * @description Higher takes a sound for a note sooner, also one that is less clear. Changes nothing with pyinfft.
              */
             pitch_tolerance?: number;
             /**
              * Beats per minute
-             * @description Centre of the tempo range, in bpm, when tempo_range is custom.
+             * @description The speed to look for the beat at. Only when Tempo range is My own.
              */
             tempo_bpm?: number;
             /**
@@ -4130,34 +4130,34 @@ export interface components {
         /** Config */
         Config: {
             /**
-             * Allow null origin
-             * @description Accept browser requests whose Origin is "null"
+             * Web pages without an address
+             * @description Lets a page use LedFx that you opened from a file. Leave it off if you don't need it: every website can make such a page.
              */
             allow_null_origin?: boolean;
             /**
-             * Allowed hosts
-             * @description Extra host names (e.g. "ledfx.example.com") that browsers may use to reach LedFx. "*" allows every name
+             * Names that LedFx is reached by
+             * @description Such as ledfx.example.com, if you gave LedFx a name of your own. Local names and IP addresses always work. With * every name does.
              */
             allowed_hosts?: string[];
             /**
-             * Allowed origins
-             * @description Extra web origins (e.g. "https://ledfx.example.com") allowed to use the API from a browser. "*" allows every origin
+             * Web pages that may use LedFx
+             * @description Their addresses, such as https://ledfx.example.com. LedFx's own page always may, and so may those in your network. With * every website can change your LedFx.
              */
             allowed_origins?: string[];
             audio?: components["schemas"]["AudioSettings"];
             /**
              * Check for updates
-             * @description Ask GitHub for the newest release of LedFx when it starts and when a client looks for updates
+             * @description LedFx asks GitHub for its newest release when it starts, and when a page looks for updates.
              */
             check_for_updates?: boolean;
             /**
              * Crash reports
-             * @description Send a report to LedFx's developers, at sentry.io, when something goes wrong in LedFx. A report holds the version of LedFx and Python, the kind of system, the kind of error, where in the code it happened, and which steps in the code came before it. Messages are left out, as they can hold names of devices, addresses, files and settings. Until you choose, LedFx sends nothing
+             * @description Send a report to LedFx's developers, at sentry.io, when something goes wrong in LedFx. A report holds the version of LedFx and Python, the kind of system, the kind of error, where in the code it happened, and which steps in the code came before it. Messages are left out, as they can hold names of devices, addresses, files and settings. Until you choose, LedFx sends nothing.
              */
             crash_reports?: boolean | null;
             /**
-             * Create WLED segments
-             * @description Adds a light for each segment of a WLED, when the WLED is added.
+             * A light for each WLED segment
+             * @description LedFx also makes one for each segment when you add a WLED, whatever its own setting says.
              */
             create_segments?: boolean;
             /**
@@ -4205,8 +4205,8 @@ export interface components {
             melbank_collection?: components["schemas"]["MelbankEntry"][];
             melbanks?: components["schemas"]["MelbanksSettings"];
             /**
-             * Create OpenRGB segments
-             * @description Adds a light for each zone of an OpenRGB device, when the device is added.
+             * A light for each OpenRGB zone
+             * @description LedFx also makes one for each zone when you add a device from OpenRGB, whatever its own setting says.
              */
             openrgb_create_segments?: boolean;
             /**
@@ -4242,12 +4242,12 @@ export interface components {
             snapcast_always_on?: boolean;
             /**
              * Playlist at the start
-             * @description The playlist that LedFx starts with.
+             * @description It starts right after the scene at the start, and can change the same lights.
              */
             startup_playlist_id?: string;
             /**
              * Scene at the start
-             * @description The scene that LedFx starts with.
+             * @description Without one, the lights go on with what they showed when LedFx stopped.
              */
             startup_scene_id?: string;
         };
@@ -4316,8 +4316,8 @@ export interface components {
          */
         ConfigUpdate: {
             /**
-             * Allow null origin
-             * @description Accept browser requests whose Origin is "null"
+             * Web pages without an address
+             * @description Lets a page use LedFx that you opened from a file. Leave it off if you don't need it: every website can make such a page.
              * @default false
              */
             allow_null_origin?: boolean;
@@ -4334,19 +4334,19 @@ export interface components {
             audio: components["schemas"]["AudioSettingsUpdate"];
             /**
              * Check for updates
-             * @description Ask GitHub for the newest release of LedFx when it starts and when a client looks for updates
+             * @description LedFx asks GitHub for its newest release when it starts, and when a page looks for updates.
              * @default true
              */
             check_for_updates?: boolean;
             /**
              * Crash reports
-             * @description Send a report to LedFx's developers, at sentry.io, when something goes wrong in LedFx. A report holds the version of LedFx and Python, the kind of system, the kind of error, where in the code it happened, and which steps in the code came before it. Messages are left out, as they can hold names of devices, addresses, files and settings. Until you choose, LedFx sends nothing
+             * @description Send a report to LedFx's developers, at sentry.io, when something goes wrong in LedFx. A report holds the version of LedFx and Python, the kind of system, the kind of error, where in the code it happened, and which steps in the code came before it. Messages are left out, as they can hold names of devices, addresses, files and settings. Until you choose, LedFx sends nothing.
              * @default null
              */
             crash_reports?: boolean | null;
             /**
-             * Create WLED segments
-             * @description Adds a light for each segment of a WLED, when the WLED is added.
+             * A light for each WLED segment
+             * @description LedFx also makes one for each segment when you add a WLED, whatever its own setting says.
              * @default false
              */
             create_segments?: boolean;
@@ -4403,8 +4403,8 @@ export interface components {
             melbank_collection: components["schemas"]["MelbankEntryUpdate"][];
             melbanks: components["schemas"]["MelbanksSettingsUpdate"];
             /**
-             * Create OpenRGB segments
-             * @description Adds a light for each zone of an OpenRGB device, when the device is added.
+             * A light for each OpenRGB zone
+             * @description LedFx also makes one for each zone when you add a device from OpenRGB, whatever its own setting says.
              * @default false
              */
             openrgb_create_segments?: boolean;
@@ -4447,13 +4447,13 @@ export interface components {
             snapcast_always_on?: boolean;
             /**
              * Playlist at the start
-             * @description The playlist that LedFx starts with.
+             * @description It starts right after the scene at the start, and can change the same lights.
              * @default
              */
             startup_playlist_id?: string;
             /**
              * Scene at the start
-             * @description The scene that LedFx starts with.
+             * @description Without one, the lights go on with what they showed when LedFx stopped.
              * @default
              */
             startup_scene_id?: string;
@@ -4464,8 +4464,8 @@ export interface components {
          */
         ConfigUpdatePartial: {
             /**
-             * Allow null origin
-             * @description Accept browser requests whose Origin is "null"
+             * Web pages without an address
+             * @description Lets a page use LedFx that you opened from a file. Leave it off if you don't need it: every website can make such a page.
              */
             allow_null_origin?: boolean;
             /**
@@ -4481,17 +4481,17 @@ export interface components {
             audio?: components["schemas"]["AudioSettingsUpdatePartial"];
             /**
              * Check for updates
-             * @description Ask GitHub for the newest release of LedFx when it starts and when a client looks for updates
+             * @description LedFx asks GitHub for its newest release when it starts, and when a page looks for updates.
              */
             check_for_updates?: boolean;
             /**
              * Crash reports
-             * @description Send a report to LedFx's developers, at sentry.io, when something goes wrong in LedFx. A report holds the version of LedFx and Python, the kind of system, the kind of error, where in the code it happened, and which steps in the code came before it. Messages are left out, as they can hold names of devices, addresses, files and settings. Until you choose, LedFx sends nothing
+             * @description Send a report to LedFx's developers, at sentry.io, when something goes wrong in LedFx. A report holds the version of LedFx and Python, the kind of system, the kind of error, where in the code it happened, and which steps in the code came before it. Messages are left out, as they can hold names of devices, addresses, files and settings. Until you choose, LedFx sends nothing.
              */
             crash_reports?: boolean | null;
             /**
-             * Create WLED segments
-             * @description Adds a light for each segment of a WLED, when the WLED is added.
+             * A light for each WLED segment
+             * @description LedFx also makes one for each segment when you add a WLED, whatever its own setting says.
              */
             create_segments?: boolean;
             /**
@@ -4539,8 +4539,8 @@ export interface components {
             melbank_collection?: components["schemas"]["MelbankEntryUpdate"][];
             melbanks?: components["schemas"]["MelbanksSettingsUpdatePartial"];
             /**
-             * Create OpenRGB segments
-             * @description Adds a light for each zone of an OpenRGB device, when the device is added.
+             * A light for each OpenRGB zone
+             * @description LedFx also makes one for each zone when you add a device from OpenRGB, whatever its own setting says.
              */
             openrgb_create_segments?: boolean;
             /**
@@ -4576,12 +4576,12 @@ export interface components {
             snapcast_always_on?: boolean;
             /**
              * Playlist at the start
-             * @description The playlist that LedFx starts with.
+             * @description It starts right after the scene at the start, and can change the same lights.
              */
             startup_playlist_id?: string;
             /**
              * Scene at the start
-             * @description The scene that LedFx starts with.
+             * @description Without one, the lights go on with what they showed when LedFx stopped.
              */
             startup_scene_id?: string;
         };
@@ -4768,20 +4768,20 @@ export interface components {
             center_offset?: number;
             /**
              * Color order
-             * @description Color order
+             * @description The order in which the LEDs take red, green and blue. Try another one if colors are swapped.
              * @default RGB
              * @enum {string}
              */
             color_order?: "RGB" | "RBG" | "GRB" | "BRG" | "GBR" | "BGR";
             /**
-             * COM port
-             * @description COM port for Adalight compatible device
+             * Serial port
+             * @description Where the device is plugged into the computer.
              * @default
              */
             com_port?: string;
             /**
-             * Icon name
-             * @description https://material-ui.com/components/material-icons/
+             * Icon
+             * @description The picture beside its name.
              * @default mdi:led-strip
              */
             icon_name?: string;
@@ -4858,26 +4858,26 @@ export interface components {
              */
             center_offset?: number;
             /**
-             * DMX start address
-             * @description The start address within the universe
+             * First channel
+             * @description The channel of the first universe that the device starts at.
              * @default 1
              */
             dmx_start_address?: number;
             /**
-             * Even packet size
-             * @description Whether to use even packet size
+             * Even number of channels
+             * @description Some devices want one, so LedFx adds a channel where it is odd.
              * @default true
              */
             even_packet_size?: boolean;
             /**
-             * Icon name
-             * @description https://material-ui.com/components/material-icons/
+             * Icon
+             * @description The picture beside its name.
              * @default mdi:led-strip
              */
             icon_name?: string;
             /**
-             * IP address
-             * @description Hostname or IP address of the device
+             * Address
+             * @description The host name or IP address of the device.
              */
             ip_address: string;
             /**
@@ -4886,8 +4886,8 @@ export interface components {
              */
             name: string;
             /**
-             * Packet size
-             * @description How many channels of each DMX universe the device uses.
+             * Channels in a universe
+             * @description How many channels of each universe the device uses. 510 is enough for 170 LEDs.
              * @default 510
              */
             packet_size?: number;
@@ -4898,26 +4898,26 @@ export interface components {
              */
             pixel_count?: number;
             /**
-             * Pixels per device
-             * @description If several Art-Net devices share these pixels: how many each one takes. The pre and post amble are sent for each. 0: one device takes them all.
+             * LEDs for each device
+             * @description If several devices share these LEDs: how many each one has. The channels before and after the LEDs are sent for each. 0: one device has them all.
              * @default 0
              */
             pixels_per_device?: number;
             /**
              * Port
-             * @description port
+             * @description Where the device listens. It is 6454 unless you changed it there.
              * @default 6454
              */
             port?: number;
             /**
-             * Bytes after the LEDs
-             * @description Channel bytes to insert after the RGB data
+             * Channels after the LEDs
+             * @description The same for a device that wants something after the colors.
              * @default
              */
             post_amble?: string;
             /**
-             * Bytes before the LEDs
-             * @description Channel bytes to insert before the RGB data
+             * Channels before the LEDs
+             * @description Values from 0 to 255 for a device that wants something before the colors, such as 255 for a dimmer. Put a comma between them.
              * @default
              */
             pre_amble?: string;
@@ -4974,20 +4974,20 @@ export interface components {
              */
             refresh_rate?: number;
             /**
-             * RGB order
-             * @description RGB data order mode, supported for physical hardware that just doesn't play by the rules
+             * Color order
+             * @description The order in which the LEDs take red, green and blue. Try another one if colors are swapped.
              * @default RGB
              * @enum {string}
              */
             rgb_order?: "RGB" | "RBG" | "GRB" | "GBR" | "BRG" | "BGR";
             /**
              * Universe
-             * @description DMX universe for the device
+             * @description The first universe that the device listens to.
              * @default 0
              */
             universe?: number;
             /**
-             * White mode
+             * White LEDs
              * @description What the white LEDs of an RGBW strip do.
              * @default None
              * @enum {string}
@@ -5003,20 +5003,20 @@ export interface components {
              */
             center_offset?: number;
             /**
-             * DDP destination ID
-             * @description DDP destination ID (1=default, 2-249=custom, 250=config, 251=status, 254=DMX, 255=all)
+             * Output of the device
+             * @description For a device with several outputs: the number of the one to light. 1 is right for WLED and Falcon Player.
              * @default 1
              */
             destination_id?: number;
             /**
-             * Icon name
-             * @description https://material-ui.com/components/material-icons/
+             * Icon
+             * @description The picture beside its name.
              * @default mdi:led-strip
              */
             icon_name?: string;
             /**
-             * IP address
-             * @description Hostname or IP address of the device
+             * Address
+             * @description The host name or IP address of the device.
              */
             ip_address: string;
             /**
@@ -5032,7 +5032,7 @@ export interface components {
             pixel_count?: number;
             /**
              * Port
-             * @description Port for the UDP device
+             * @description Where the device listens. It is 4048 unless you changed it there.
              * @default 4048
              */
             port?: number;
@@ -5098,8 +5098,8 @@ export interface components {
              */
             center_offset?: number;
             /**
-             * Icon name
-             * @description https://material-ui.com/components/material-icons/
+             * Icon
+             * @description The picture beside its name.
              * @default mdi:led-strip
              */
             icon_name?: string;
@@ -5176,20 +5176,20 @@ export interface components {
              */
             center_offset?: number;
             /**
-             * Channel offset
-             * @description Channel offset within the DMX universe
+             * Channels to skip
+             * @description How many channels of the first universe come before the LEDs.
              * @default 0
              */
             channel_offset?: number;
             /**
-             * Icon name
-             * @description https://material-ui.com/components/material-icons/
+             * Icon
+             * @description The picture beside its name.
              * @default mdi:led-strip
              */
             icon_name?: string;
             /**
-             * IP address
-             * @description Hostname or IP address of the device (unicast only)
+             * Address
+             * @description The host name or IP address of the device. Only for sending to one address.
              * @default null
              */
             ip_address?: string | null;
@@ -5199,8 +5199,8 @@ export interface components {
              */
             name: string;
             /**
-             * Packet priority
-             * @description Priority given to the sACN packets for this device
+             * Priority
+             * @description If several programs send to the device, it follows the one with the highest number.
              * @default 100
              */
             packet_priority?: number;
@@ -5263,21 +5263,21 @@ export interface components {
              */
             refresh_rate?: number;
             /**
-             * Transmission
-             * @description Unicast sends to ip_address; multicast sends each universe to its sACN multicast group
+             * Send to
+             * @description Most controllers take both. To one address is lighter on the network.
              * @default unicast
              * @enum {string}
              */
             transmission?: "unicast" | "multicast";
             /**
              * Universe
-             * @description DMX universe for the device
+             * @description The first universe that the device listens to.
              * @default 1
              */
             universe?: number;
             /**
-             * Universe size
-             * @description How many channels of each DMX universe the device uses.
+             * Channels in a universe
+             * @description How many channels of each universe the device uses. 510 is enough for 170 LEDs.
              * @default 510
              */
             universe_size?: number;
@@ -5291,20 +5291,20 @@ export interface components {
              */
             center_offset?: number;
             /**
-             * Icon name
-             * @description https://material-ui.com/components/material-icons/
+             * Icon
+             * @description The picture beside its name.
              * @default mdi:led-strip
              */
             icon_name?: string;
             /**
-             * Ignore status
-             * @description Bypass check for device status check response on port 4003
+             * Send without an answer
+             * @description LedFx sends colors also while the light doesn't answer. It can't tell then whether the light is there.
              * @default false
              */
             ignore_status?: boolean;
             /**
-             * IP address
-             * @description Hostname or IP address of the device
+             * Address
+             * @description The host name or IP address of the device.
              */
             ip_address: string;
             /**
@@ -5371,8 +5371,8 @@ export interface components {
              */
             refresh_rate?: number;
             /**
-             * Stretch to fit
-             * @description Some archane setting to make the pixel pattern stretch to fit the device
+             * Stretch over the light
+             * @description Try it if the colors cover only a part of the light.
              * @default false
              */
             stretch_to_fit?: boolean;
@@ -5386,13 +5386,13 @@ export interface components {
              */
             center_offset?: number;
             /**
-             * Group name
-             * @description Entertainment zone group name
+             * Entertainment area
+             * @description Its name in the Hue app.
              */
             group_name: string;
             /**
-             * Icon name
-             * @description https://material-ui.com/components/material-icons/
+             * Icon
+             * @description The picture beside its name.
              * @default mdi:led-strip
              */
             icon_name?: string;
@@ -5402,8 +5402,8 @@ export interface components {
              */
             name: string;
             /**
-             * Pixel order
-             * @description Order of the zone's lights as pixels. 'position' sorts them left to right by the positions set in the Hue app (ties are broken by depth, then height). 'channel' follows the order the lights were added to the Entertainment area
+             * Order of the lamps
+             * @description Which lamp is the first LED of the light, and which the last.
              * @default position
              * @enum {string}
              */
@@ -5461,8 +5461,8 @@ export interface components {
              */
             refresh_rate?: number;
             /**
-             * UDP port
-             * @description port
+             * Port
+             * @description Where the bridge takes the colors. It is always 2100 on a Hue bridge.
              * @default 2100
              */
             udp_port?: number;
@@ -5470,8 +5470,8 @@ export interface components {
         /** DeviceConfigView_launchpad */
         DeviceConfigView_launchpad: {
             /**
-             * Alpha options
-             * @description Dark and dangerous features of the damned
+             * Shorter messages
+             * @description For a Launchpad S or an older Mini: LedFx sends less for each picture. Turn it off if pads show wrong colors.
              * @default false
              */
             alpha_options?: boolean;
@@ -5488,14 +5488,14 @@ export interface components {
              */
             create_segments?: boolean;
             /**
-             * Log how long drawing takes
-             * @description enable timing diagnostics in logger
+             * Write times to the log
+             * @description How long LedFx takes to send each picture.
              * @default false
              */
             diag?: boolean;
             /**
-             * Icon name
-             * @description Icon for the device*
+             * Icon
+             * @description The picture beside its name.
              * @default launchpad
              */
             icon_name?: string;
@@ -5564,7 +5564,7 @@ export interface components {
             refresh_rate?: number;
             /**
              * Rows
-             * @description Number of individual rows
+             * @description How many rows of pads it has.
              * @default 9
              */
             rows?: number;
@@ -5578,34 +5578,34 @@ export interface components {
              */
             center_offset?: number;
             /**
-             * Icon name
-             * @description https://material-ui.com/components/material-icons/
+             * Icon
+             * @description The picture beside its name.
              * @default mdi:led-strip
              */
             icon_name?: string;
             /**
-             * IP address
-             * @description Hostname or IP address of the device
+             * Address
+             * @description The host name or IP address of the device.
              */
             ip_address: string;
             /**
              * LIFX class
-             * @description lifx-async device class (detected)
+             * @description What LedFx's library for LIFX takes the light for.
              */
             readonly lifx_class?: string | null;
             /**
-             * LIFX type
-             * @description Light, strip, matrix or mirror (detected)
+             * Kind of light
+             * @description A light, a strip, a matrix or a mirror.
              */
             readonly lifx_type?: string | null;
             /**
-             * Matrix height
-             * @description Matrix height (detected)
+             * Height (LEDs)
+             * @description Of a matrix.
              */
             readonly matrix_height?: number | null;
             /**
-             * Matrix width
-             * @description Matrix width (detected)
+             * Width (LEDs)
+             * @description Of a matrix.
              */
             readonly matrix_width?: number | null;
             /**
@@ -5672,8 +5672,8 @@ export interface components {
              */
             refresh_rate?: number;
             /**
-             * Serial
-             * @description Device serial (detected)
+             * Serial number
+             * @description LedFx read it from the light.
              */
             readonly serial?: string | null;
         };
@@ -5686,14 +5686,14 @@ export interface components {
              */
             center_offset?: number;
             /**
-             * Icon name
-             * @description https://material-ui.com/components/material-icons/
+             * Icon
+             * @description The picture beside its name.
              * @default mdi:led-strip
              */
             icon_name?: string;
             /**
-             * IP address
-             * @description Hostname or IP address of the device
+             * Address
+             * @description The host name or IP address of the device.
              */
             ip_address: string;
             /**
@@ -5703,7 +5703,7 @@ export interface components {
             name: string;
             /**
              * Port
-             * @description port
+             * @description Where the panels listen. For a Nanoleaf it is 16021.
              * @default 16021
              */
             port?: number;
@@ -5767,8 +5767,8 @@ export interface components {
              */
             sync_mode?: "TCP" | "UDP";
             /**
-             * UDP port
-             * @description port
+             * Port for colors
+             * @description Where the panels take colors over UDP. It is 60222 on nearly all of them.
              * @default 60222
              */
             udp_port?: number;
@@ -5783,19 +5783,19 @@ export interface components {
             center_offset?: number;
             /**
              * Channel
-             * @description Channel to send pixel data
+             * @description Which of the server's outputs shows the colors. 0 is all of them.
              * @default 0
              */
             channel?: number;
             /**
-             * Icon name
-             * @description https://material-ui.com/components/material-icons/
+             * Icon
+             * @description The picture beside its name.
              * @default mdi:led-strip
              */
             icon_name?: string;
             /**
-             * IP address
-             * @description Hostname or IP address of the device
+             * Address
+             * @description The host name or IP address of the device.
              */
             ip_address: string;
             /**
@@ -5811,7 +5811,7 @@ export interface components {
             pixel_count?: number;
             /**
              * Port
-             * @description Port of the Open Pixel Control server
+             * @description Where the server listens. It is 7890 unless you changed it there.
              * @default 7890
              */
             port?: number;
@@ -5890,8 +5890,8 @@ export interface components {
              */
             create_segments?: boolean;
             /**
-             * Icon name
-             * @description https://material-ui.com/components/material-icons/
+             * Icon
+             * @description The picture beside its name.
              * @default mdi:led-strip
              */
             icon_name?: string;
@@ -5974,14 +5974,14 @@ export interface components {
              */
             center_offset?: number;
             /**
-             * Icon name
-             * @description https://material-ui.com/components/material-icons/
+             * Icon
+             * @description The picture beside its name.
              * @default mdi:led-strip
              */
             icon_name?: string;
             /**
-             * IP address
-             * @description Hostname or IP address of the device
+             * Address
+             * @description The host name or IP address of the device.
              */
             ip_address: string;
             /**
@@ -5991,7 +5991,7 @@ export interface components {
             name: string;
             /**
              * Path
-             * @description The OSC Path to send to - Placeholders: {address} -> this will start at the starting_addr and count up
+             * @description The OSC address to send to. {address} stands for the number.
              * @default /0/dmx/{address}
              */
             path?: string;
@@ -6003,7 +6003,7 @@ export interface components {
             pixel_count?: number;
             /**
              * Port
-             * @description Port of the OSC server
+             * @description Where the program or device listens for OSC.
              * @default 9000
              */
             port?: number;
@@ -6067,8 +6067,8 @@ export interface components {
              */
             send_type?: "One_Argument" | "Three_Arguments" | "Three_Addresses" | "All_To_One";
             /**
-             * Starting address
-             * @description Starting address/id of the OSC device
+             * First number
+             * @description The number that {address} in the path starts with. It goes up by one with each message.
              * @default 0
              */
             starting_addr?: number;
@@ -6083,21 +6083,21 @@ export interface components {
             center_offset?: number;
             /**
              * Color order
-             * @description RGB data order mode, supported for physical hardware that just doesn't play by the rules
+             * @description The order in which the LEDs take red, green and blue. Try another one if colors are swapped.
              * @default RGB
              * @enum {string}
              */
             color_order?: "RGB" | "RBG" | "GRB" | "GBR" | "BRG" | "BGR";
             /**
              * GPIO pin
-             * @description Raspberry Pi GPIO pin your LEDs are connected to
+             * @description The pin of the Raspberry Pi that the data wire of the LEDs is on.
              * @default 10
              * @enum {integer}
              */
             gpio_pin?: 10 | 12 | 13 | 18 | 21;
             /**
-             * Icon name
-             * @description https://material-ui.com/components/material-icons/
+             * Icon
+             * @description The picture beside its name.
              * @default mdi:led-strip
              */
             icon_name?: string;
@@ -6165,7 +6165,7 @@ export interface components {
              */
             refresh_rate?: number;
             /**
-             * White mode
+             * White LEDs
              * @description What the white LEDs of an RGBW strip do.
              * @default None
              * @enum {string}
@@ -6182,14 +6182,14 @@ export interface components {
             center_offset?: number;
             /**
              * Color order
-             * @description Order the strip takes its colors in, GRB for most strips. White always comes last
+             * @description The order in which the LEDs take red, green and blue. GRB is right for most strips; try another one if colors are swapped.
              * @default GRB
              * @enum {string}
              */
             color_order?: "RGB" | "RBG" | "GRB" | "GBR" | "BRG" | "BGR";
             /**
-             * Icon name
-             * @description https://material-ui.com/components/material-icons/
+             * Icon
+             * @description The picture beside its name.
              * @default mdi:led-strip
              */
             icon_name?: string;
@@ -6258,13 +6258,13 @@ export interface components {
             refresh_rate?: number;
             /**
              * SPI bus
-             * @description SPI bus the LEDs are connected to: bus 0 is GPIO 10 (pin 19), bus 1 is GPIO 20 (pin 38) and needs extra setup
+             * @description Where the data wire of the LEDs is. Bus 0 is GPIO 10 (pin 19). Bus 1 is GPIO 20 (pin 38), and needs extra setup.
              * @default 0
              * @enum {integer}
              */
             spi_bus?: 0 | 1;
             /**
-             * White mode
+             * White LEDs
              * @description What the white LEDs of an RGBW strip (SK6812) do. A WS2812B strip has none.
              * @default None
              * @enum {string}
@@ -6280,14 +6280,14 @@ export interface components {
              */
             center_offset?: number;
             /**
-             * Icon name
-             * @description https://material-ui.com/components/material-icons/
+             * Icon
+             * @description The picture beside its name.
              * @default mdi:led-strip
              */
             icon_name?: string;
             /**
-             * IP address
-             * @description Hostname or IP address of the device
+             * Address
+             * @description The host name or IP address of the device.
              */
             ip_address: string;
             /**
@@ -6355,7 +6355,7 @@ export interface components {
              */
             refresh_rate?: number;
             /**
-             * White mode
+             * White LEDs
              * @description What the white LEDs of an RGB+W light do. Other lights have none.
              * @default Accurate
              * @enum {string}
@@ -6371,14 +6371,14 @@ export interface components {
              */
             center_offset?: number;
             /**
-             * Icon name
-             * @description https://material-ui.com/components/material-icons/
+             * Icon
+             * @description The picture beside its name.
              * @default mdi:led-strip
              */
             icon_name?: string;
             /**
-             * IP address
-             * @description Hostname or IP address of the device
+             * Address
+             * @description The host name or IP address of the device.
              */
             ip_address: string;
             /**
@@ -6387,8 +6387,8 @@ export interface components {
              */
             name: string;
             /**
-             * Panel count
-             * @description Number of 8x8 Twinkly Squares panels
+             * Number of panels
+             * @description How many Twinkly Squares hang together, each with 8 by 8 LEDs.
              * @default 1
              */
             panel_count?: number;
@@ -6454,19 +6454,19 @@ export interface components {
              */
             center_offset?: number;
             /**
-             * Icon name
-             * @description https://material-ui.com/components/material-icons/
+             * Icon
+             * @description The picture beside its name.
              * @default mdi:led-strip
              */
             icon_name?: string;
             /**
-             * IP address
-             * @description Hostname or IP address of the device
+             * Address
+             * @description The host name or IP address of the device.
              */
             ip_address: string;
             /**
-             * Minimise traffic
-             * @description Won't send updates if nothing has changed on the LED device
+             * Send only changes
+             * @description While all LEDs stay as they are, LedFx only repeats the picture now and then.
              * @default true
              */
             minimise_traffic?: boolean;
@@ -6483,7 +6483,7 @@ export interface components {
             pixel_count?: number;
             /**
              * Port
-             * @description Port for the UDP device
+             * @description Where the device listens. It is 21324 unless you changed it there.
              * @default 21324
              */
             port?: number;
@@ -6540,14 +6540,14 @@ export interface components {
              */
             refresh_rate?: number;
             /**
-             * Seconds until the device goes its own way again
-             * @description How long it waits after LedFx stops before it shows its own effect. 255: for ever.
+             * Time until its own effect (seconds)
+             * @description How long the device waits after LedFx stops before it shows its own effect. 255: for ever.
              * @default 1
              */
             timeout?: number;
             /**
-             * UDP packet type
-             * @description RGB packet encoding
+             * Format
+             * @description How LedFx packs the colors. The device has to know it.
              * @default DRGB
              * @enum {string}
              */
@@ -6568,14 +6568,14 @@ export interface components {
              */
             create_segments?: boolean;
             /**
-             * Icon name
-             * @description Icon for the device*
+             * Icon
+             * @description The picture beside its name.
              * @default wled
              */
             icon_name?: string;
             /**
-             * IP address
-             * @description Hostname or IP address of the device
+             * Address
+             * @description The host name or IP address of the device.
              */
             ip_address: string;
             /**
@@ -6658,14 +6658,14 @@ export interface components {
              */
             center_offset?: number;
             /**
-             * Icon name
-             * @description https://material-ui.com/components/material-icons/
+             * Icon
+             * @description The picture beside its name.
              * @default mdi:led-strip
              */
             icon_name?: string;
             /**
-             * IP address
-             * @description Hostname or IP address of the device
+             * Address
+             * @description The host name or IP address of the device.
              */
             ip_address: string;
             /**
@@ -6746,18 +6746,18 @@ export interface components {
             center_offset?: number;
             /**
              * Color order
-             * @description Color order
+             * @description The order in which the LEDs take red, green and blue. Try another one if colors are swapped.
              * @enum {string}
              */
             color_order?: "RGB" | "RBG" | "GRB" | "BRG" | "GBR" | "BGR";
             /**
-             * COM port
-             * @description COM port for Adalight compatible device
+             * Serial port
+             * @description Where the device is plugged into the computer.
              */
             com_port?: string;
             /**
-             * Icon name
-             * @description https://material-ui.com/components/material-icons/
+             * Icon
+             * @description The picture beside its name.
              */
             icon_name?: string;
             /**
@@ -6830,23 +6830,23 @@ export interface components {
              */
             center_offset?: number;
             /**
-             * DMX start address
-             * @description The start address within the universe
+             * First channel
+             * @description The channel of the first universe that the device starts at.
              */
             dmx_start_address?: number;
             /**
-             * Even packet size
-             * @description Whether to use even packet size
+             * Even number of channels
+             * @description Some devices want one, so LedFx adds a channel where it is odd.
              */
             even_packet_size?: boolean;
             /**
-             * Icon name
-             * @description https://material-ui.com/components/material-icons/
+             * Icon
+             * @description The picture beside its name.
              */
             icon_name?: string;
             /**
-             * IP address
-             * @description Hostname or IP address of the device
+             * Address
+             * @description The host name or IP address of the device.
              */
             ip_address?: string;
             /**
@@ -6855,8 +6855,8 @@ export interface components {
              */
             name?: string;
             /**
-             * Packet size
-             * @description How many channels of each DMX universe the device uses.
+             * Channels in a universe
+             * @description How many channels of each universe the device uses. 510 is enough for 170 LEDs.
              */
             packet_size?: number;
             /**
@@ -6865,23 +6865,23 @@ export interface components {
              */
             pixel_count?: number;
             /**
-             * Pixels per device
-             * @description If several Art-Net devices share these pixels: how many each one takes. The pre and post amble are sent for each. 0: one device takes them all.
+             * LEDs for each device
+             * @description If several devices share these LEDs: how many each one has. The channels before and after the LEDs are sent for each. 0: one device has them all.
              */
             pixels_per_device?: number;
             /**
              * Port
-             * @description port
+             * @description Where the device listens. It is 6454 unless you changed it there.
              */
             port?: number;
             /**
-             * Bytes after the LEDs
-             * @description Channel bytes to insert after the RGB data
+             * Channels after the LEDs
+             * @description The same for a device that wants something after the colors.
              */
             post_amble?: string;
             /**
-             * Bytes before the LEDs
-             * @description Channel bytes to insert before the RGB data
+             * Channels before the LEDs
+             * @description Values from 0 to 255 for a device that wants something before the colors, such as 255 for a dimmer. Put a comma between them.
              */
             pre_amble?: string;
             /**
@@ -6936,18 +6936,18 @@ export interface components {
              */
             refresh_rate?: number;
             /**
-             * RGB order
-             * @description RGB data order mode, supported for physical hardware that just doesn't play by the rules
+             * Color order
+             * @description The order in which the LEDs take red, green and blue. Try another one if colors are swapped.
              * @enum {string}
              */
             rgb_order?: "RGB" | "RBG" | "GRB" | "GBR" | "BRG" | "BGR";
             /**
              * Universe
-             * @description DMX universe for the device
+             * @description The first universe that the device listens to.
              */
             universe?: number;
             /**
-             * White mode
+             * White LEDs
              * @description What the white LEDs of an RGBW strip do.
              * @enum {string}
              */
@@ -6961,18 +6961,18 @@ export interface components {
              */
             center_offset?: number;
             /**
-             * DDP destination ID
-             * @description DDP destination ID (1=default, 2-249=custom, 250=config, 251=status, 254=DMX, 255=all)
+             * Output of the device
+             * @description For a device with several outputs: the number of the one to light. 1 is right for WLED and Falcon Player.
              */
             destination_id?: number;
             /**
-             * Icon name
-             * @description https://material-ui.com/components/material-icons/
+             * Icon
+             * @description The picture beside its name.
              */
             icon_name?: string;
             /**
-             * IP address
-             * @description Hostname or IP address of the device
+             * Address
+             * @description The host name or IP address of the device.
              */
             ip_address?: string;
             /**
@@ -6987,7 +6987,7 @@ export interface components {
             pixel_count?: number;
             /**
              * Port
-             * @description Port for the UDP device
+             * @description Where the device listens. It is 4048 unless you changed it there.
              */
             port?: number;
             /**
@@ -7050,8 +7050,8 @@ export interface components {
              */
             center_offset?: number;
             /**
-             * Icon name
-             * @description https://material-ui.com/components/material-icons/
+             * Icon
+             * @description The picture beside its name.
              */
             icon_name?: string;
             /**
@@ -7124,18 +7124,18 @@ export interface components {
              */
             center_offset?: number;
             /**
-             * Channel offset
-             * @description Channel offset within the DMX universe
+             * Channels to skip
+             * @description How many channels of the first universe come before the LEDs.
              */
             channel_offset?: number;
             /**
-             * Icon name
-             * @description https://material-ui.com/components/material-icons/
+             * Icon
+             * @description The picture beside its name.
              */
             icon_name?: string;
             /**
-             * IP address
-             * @description Hostname or IP address of the device (unicast only)
+             * Address
+             * @description The host name or IP address of the device. Only for sending to one address.
              */
             ip_address?: string | null;
             /**
@@ -7144,8 +7144,8 @@ export interface components {
              */
             name?: string;
             /**
-             * Packet priority
-             * @description Priority given to the sACN packets for this device
+             * Priority
+             * @description If several programs send to the device, it follows the one with the highest number.
              */
             packet_priority?: number;
             /**
@@ -7205,19 +7205,19 @@ export interface components {
              */
             refresh_rate?: number;
             /**
-             * Transmission
-             * @description Unicast sends to ip_address; multicast sends each universe to its sACN multicast group
+             * Send to
+             * @description Most controllers take both. To one address is lighter on the network.
              * @enum {string}
              */
             transmission?: "unicast" | "multicast";
             /**
              * Universe
-             * @description DMX universe for the device
+             * @description The first universe that the device listens to.
              */
             universe?: number;
             /**
-             * Universe size
-             * @description How many channels of each DMX universe the device uses.
+             * Channels in a universe
+             * @description How many channels of each universe the device uses. 510 is enough for 170 LEDs.
              */
             universe_size?: number;
         };
@@ -7229,18 +7229,18 @@ export interface components {
              */
             center_offset?: number;
             /**
-             * Icon name
-             * @description https://material-ui.com/components/material-icons/
+             * Icon
+             * @description The picture beside its name.
              */
             icon_name?: string;
             /**
-             * Ignore status
-             * @description Bypass check for device status check response on port 4003
+             * Send without an answer
+             * @description LedFx sends colors also while the light doesn't answer. It can't tell then whether the light is there.
              */
             ignore_status?: boolean;
             /**
-             * IP address
-             * @description Hostname or IP address of the device
+             * Address
+             * @description The host name or IP address of the device.
              */
             ip_address?: string;
             /**
@@ -7305,8 +7305,8 @@ export interface components {
              */
             refresh_rate?: number;
             /**
-             * Stretch to fit
-             * @description Some archane setting to make the pixel pattern stretch to fit the device
+             * Stretch over the light
+             * @description Try it if the colors cover only a part of the light.
              */
             stretch_to_fit?: boolean;
         };
@@ -7318,13 +7318,13 @@ export interface components {
              */
             center_offset?: number;
             /**
-             * Group name
-             * @description Entertainment zone group name
+             * Entertainment area
+             * @description Its name in the Hue app.
              */
             group_name?: string;
             /**
-             * Icon name
-             * @description https://material-ui.com/components/material-icons/
+             * Icon
+             * @description The picture beside its name.
              */
             icon_name?: string;
             /**
@@ -7333,8 +7333,8 @@ export interface components {
              */
             name?: string;
             /**
-             * Pixel order
-             * @description Order of the zone's lights as pixels. 'position' sorts them left to right by the positions set in the Hue app (ties are broken by depth, then height). 'channel' follows the order the lights were added to the Entertainment area
+             * Order of the lamps
+             * @description Which lamp is the first LED of the light, and which the last.
              * @enum {string}
              */
             pixel_order?: "channel" | "position";
@@ -7390,16 +7390,16 @@ export interface components {
              */
             refresh_rate?: number;
             /**
-             * UDP port
-             * @description port
+             * Port
+             * @description Where the bridge takes the colors. It is always 2100 on a Hue bridge.
              */
             udp_port?: number;
         };
         /** DeviceConfig_launchpad_Partial */
         DeviceConfig_launchpad_Partial: {
             /**
-             * Alpha options
-             * @description Dark and dangerous features of the damned
+             * Shorter messages
+             * @description For a Launchpad S or an older Mini: LedFx sends less for each picture. Turn it off if pads show wrong colors.
              */
             alpha_options?: boolean;
             /**
@@ -7413,13 +7413,13 @@ export interface components {
              */
             create_segments?: boolean;
             /**
-             * Log how long drawing takes
-             * @description enable timing diagnostics in logger
+             * Write times to the log
+             * @description How long LedFx takes to send each picture.
              */
             diag?: boolean;
             /**
-             * Icon name
-             * @description Icon for the device*
+             * Icon
+             * @description The picture beside its name.
              */
             icon_name?: string;
             /**
@@ -7485,7 +7485,7 @@ export interface components {
             refresh_rate?: number;
             /**
              * Rows
-             * @description Number of individual rows
+             * @description How many rows of pads it has.
              */
             rows?: number;
         };
@@ -7497,33 +7497,33 @@ export interface components {
              */
             center_offset?: number;
             /**
-             * Icon name
-             * @description https://material-ui.com/components/material-icons/
+             * Icon
+             * @description The picture beside its name.
              */
             icon_name?: string;
             /**
-             * IP address
-             * @description Hostname or IP address of the device
+             * Address
+             * @description The host name or IP address of the device.
              */
             ip_address?: string;
             /**
              * LIFX class
-             * @description lifx-async device class (detected)
+             * @description What LedFx's library for LIFX takes the light for.
              */
             readonly lifx_class?: string | null;
             /**
-             * LIFX type
-             * @description Light, strip, matrix or mirror (detected)
+             * Kind of light
+             * @description A light, a strip, a matrix or a mirror.
              */
             readonly lifx_type?: string | null;
             /**
-             * Matrix height
-             * @description Matrix height (detected)
+             * Height (LEDs)
+             * @description Of a matrix.
              */
             readonly matrix_height?: number | null;
             /**
-             * Matrix width
-             * @description Matrix width (detected)
+             * Width (LEDs)
+             * @description Of a matrix.
              */
             readonly matrix_width?: number | null;
             /**
@@ -7588,16 +7588,16 @@ export interface components {
              */
             refresh_rate?: number;
             /**
-             * Serial
-             * @description Device serial (detected)
+             * Serial number
+             * @description LedFx read it from the light.
              */
             readonly serial?: string | null;
         };
         /** DeviceConfig_nanoleaf_Partial */
         DeviceConfig_nanoleaf_Partial: {
             /**
-             * Auth token
-             * @description Auth token
+             * Access token
+             * @description Leave it empty: LedFx gets one when you hold the power button of the panels.
              */
             auth_token?: string | null;
             /**
@@ -7606,13 +7606,13 @@ export interface components {
              */
             center_offset?: number;
             /**
-             * Icon name
-             * @description https://material-ui.com/components/material-icons/
+             * Icon
+             * @description The picture beside its name.
              */
             icon_name?: string;
             /**
-             * IP address
-             * @description Hostname or IP address of the device
+             * Address
+             * @description The host name or IP address of the device.
              */
             ip_address?: string;
             /**
@@ -7622,7 +7622,7 @@ export interface components {
             name?: string;
             /**
              * Port
-             * @description port
+             * @description Where the panels listen. For a Nanoleaf it is 16021.
              */
             port?: number;
             /**
@@ -7683,8 +7683,8 @@ export interface components {
              */
             sync_mode?: "TCP" | "UDP";
             /**
-             * UDP port
-             * @description port
+             * Port for colors
+             * @description Where the panels take colors over UDP. It is 60222 on nearly all of them.
              */
             udp_port?: number;
         };
@@ -7697,17 +7697,17 @@ export interface components {
             center_offset?: number;
             /**
              * Channel
-             * @description Channel to send pixel data
+             * @description Which of the server's outputs shows the colors. 0 is all of them.
              */
             channel?: number;
             /**
-             * Icon name
-             * @description https://material-ui.com/components/material-icons/
+             * Icon
+             * @description The picture beside its name.
              */
             icon_name?: string;
             /**
-             * IP address
-             * @description Hostname or IP address of the device
+             * Address
+             * @description The host name or IP address of the device.
              */
             ip_address?: string;
             /**
@@ -7722,7 +7722,7 @@ export interface components {
             pixel_count?: number;
             /**
              * Port
-             * @description Port of the Open Pixel Control server
+             * @description Where the server listens. It is 7890 unless you changed it there.
              */
             port?: number;
             /**
@@ -7796,8 +7796,8 @@ export interface components {
              */
             create_segments?: boolean;
             /**
-             * Icon name
-             * @description https://material-ui.com/components/material-icons/
+             * Icon
+             * @description The picture beside its name.
              */
             icon_name?: string;
             /**
@@ -7875,13 +7875,13 @@ export interface components {
              */
             center_offset?: number;
             /**
-             * Icon name
-             * @description https://material-ui.com/components/material-icons/
+             * Icon
+             * @description The picture beside its name.
              */
             icon_name?: string;
             /**
-             * IP address
-             * @description Hostname or IP address of the device
+             * Address
+             * @description The host name or IP address of the device.
              */
             ip_address?: string;
             /**
@@ -7891,7 +7891,7 @@ export interface components {
             name?: string;
             /**
              * Path
-             * @description The OSC Path to send to - Placeholders: {address} -> this will start at the starting_addr and count up
+             * @description The OSC address to send to. {address} stands for the number.
              */
             path?: string;
             /**
@@ -7901,7 +7901,7 @@ export interface components {
             pixel_count?: number;
             /**
              * Port
-             * @description Port of the OSC server
+             * @description Where the program or device listens for OSC.
              */
             port?: number;
             /**
@@ -7962,8 +7962,8 @@ export interface components {
              */
             send_type?: "One_Argument" | "Three_Arguments" | "Three_Addresses" | "All_To_One";
             /**
-             * Starting address
-             * @description Starting address/id of the OSC device
+             * First number
+             * @description The number that {address} in the path starts with. It goes up by one with each message.
              */
             starting_addr?: number;
         };
@@ -7976,19 +7976,19 @@ export interface components {
             center_offset?: number;
             /**
              * Color order
-             * @description RGB data order mode, supported for physical hardware that just doesn't play by the rules
+             * @description The order in which the LEDs take red, green and blue. Try another one if colors are swapped.
              * @enum {string}
              */
             color_order?: "RGB" | "RBG" | "GRB" | "GBR" | "BRG" | "BGR";
             /**
              * GPIO pin
-             * @description Raspberry Pi GPIO pin your LEDs are connected to
+             * @description The pin of the Raspberry Pi that the data wire of the LEDs is on.
              * @enum {integer}
              */
             gpio_pin?: 10 | 12 | 13 | 18 | 21;
             /**
-             * Icon name
-             * @description https://material-ui.com/components/material-icons/
+             * Icon
+             * @description The picture beside its name.
              */
             icon_name?: string;
             /**
@@ -8053,7 +8053,7 @@ export interface components {
              */
             refresh_rate?: number;
             /**
-             * White mode
+             * White LEDs
              * @description What the white LEDs of an RGBW strip do.
              * @enum {string}
              */
@@ -8068,13 +8068,13 @@ export interface components {
             center_offset?: number;
             /**
              * Color order
-             * @description Order the strip takes its colors in, GRB for most strips. White always comes last
+             * @description The order in which the LEDs take red, green and blue. GRB is right for most strips; try another one if colors are swapped.
              * @enum {string}
              */
             color_order?: "RGB" | "RBG" | "GRB" | "GBR" | "BRG" | "BGR";
             /**
-             * Icon name
-             * @description https://material-ui.com/components/material-icons/
+             * Icon
+             * @description The picture beside its name.
              */
             icon_name?: string;
             /**
@@ -8140,12 +8140,12 @@ export interface components {
             refresh_rate?: number;
             /**
              * SPI bus
-             * @description SPI bus the LEDs are connected to: bus 0 is GPIO 10 (pin 19), bus 1 is GPIO 20 (pin 38) and needs extra setup
+             * @description Where the data wire of the LEDs is. Bus 0 is GPIO 10 (pin 19). Bus 1 is GPIO 20 (pin 38), and needs extra setup.
              * @enum {integer}
              */
             spi_bus?: 0 | 1;
             /**
-             * White mode
+             * White LEDs
              * @description What the white LEDs of an RGBW strip (SK6812) do. A WS2812B strip has none.
              * @enum {string}
              */
@@ -8159,13 +8159,13 @@ export interface components {
              */
             center_offset?: number;
             /**
-             * Icon name
-             * @description https://material-ui.com/components/material-icons/
+             * Icon
+             * @description The picture beside its name.
              */
             icon_name?: string;
             /**
-             * IP address
-             * @description Hostname or IP address of the device
+             * Address
+             * @description The host name or IP address of the device.
              */
             ip_address?: string;
             /**
@@ -8231,7 +8231,7 @@ export interface components {
              */
             refresh_rate?: number;
             /**
-             * White mode
+             * White LEDs
              * @description What the white LEDs of an RGB+W light do. Other lights have none.
              * @enum {string}
              */
@@ -8245,13 +8245,13 @@ export interface components {
              */
             center_offset?: number;
             /**
-             * Icon name
-             * @description https://material-ui.com/components/material-icons/
+             * Icon
+             * @description The picture beside its name.
              */
             icon_name?: string;
             /**
-             * IP address
-             * @description Hostname or IP address of the device
+             * Address
+             * @description The host name or IP address of the device.
              */
             ip_address?: string;
             /**
@@ -8260,8 +8260,8 @@ export interface components {
              */
             name?: string;
             /**
-             * Panel count
-             * @description Number of 8x8 Twinkly Squares panels
+             * Number of panels
+             * @description How many Twinkly Squares hang together, each with 8 by 8 LEDs.
              */
             panel_count?: number;
             /**
@@ -8324,18 +8324,18 @@ export interface components {
              */
             center_offset?: number;
             /**
-             * Icon name
-             * @description https://material-ui.com/components/material-icons/
+             * Icon
+             * @description The picture beside its name.
              */
             icon_name?: string;
             /**
-             * IP address
-             * @description Hostname or IP address of the device
+             * Address
+             * @description The host name or IP address of the device.
              */
             ip_address?: string;
             /**
-             * Minimise traffic
-             * @description Won't send updates if nothing has changed on the LED device
+             * Send only changes
+             * @description While all LEDs stay as they are, LedFx only repeats the picture now and then.
              */
             minimise_traffic?: boolean;
             /**
@@ -8350,7 +8350,7 @@ export interface components {
             pixel_count?: number;
             /**
              * Port
-             * @description Port for the UDP device
+             * @description Where the device listens. It is 21324 unless you changed it there.
              */
             port?: number;
             /**
@@ -8405,13 +8405,13 @@ export interface components {
              */
             refresh_rate?: number;
             /**
-             * Seconds until the device goes its own way again
-             * @description How long it waits after LedFx stops before it shows its own effect. 255: for ever.
+             * Time until its own effect (seconds)
+             * @description How long the device waits after LedFx stops before it shows its own effect. 255: for ever.
              */
             timeout?: number;
             /**
-             * UDP packet type
-             * @description RGB packet encoding
+             * Format
+             * @description How LedFx packs the colors. The device has to know it.
              * @enum {string}
              */
             udp_packet_type?: "DRGB" | "WARLS" | "DRGBW" | "DNRGB" | "adaptive_smallest" | "RGB (HyperHDR)";
@@ -8429,13 +8429,13 @@ export interface components {
              */
             create_segments?: boolean;
             /**
-             * Icon name
-             * @description Icon for the device*
+             * Icon
+             * @description The picture beside its name.
              */
             icon_name?: string;
             /**
-             * IP address
-             * @description Hostname or IP address of the device
+             * Address
+             * @description The host name or IP address of the device.
              */
             ip_address?: string;
             /**
@@ -8514,13 +8514,13 @@ export interface components {
              */
             center_offset?: number;
             /**
-             * Icon name
-             * @description https://material-ui.com/components/material-icons/
+             * Icon
+             * @description The picture beside its name.
              */
             icon_name?: string;
             /**
-             * IP address
-             * @description Hostname or IP address of the device
+             * Address
+             * @description The host name or IP address of the device.
              */
             ip_address?: string;
             /**
@@ -18524,13 +18524,13 @@ export interface components {
         HubCreate: {
             /**
              * Address
-             * @description The computer that OpenRGB runs on: its host name or IPv4 address. 127.0.0.1 is the one LedFx runs on
+             * @description The computer that OpenRGB runs on: its host name or IPv4 address. 127.0.0.1 is the one LedFx runs on.
              * @example 192.0.2.20
              */
             address: string;
             /**
              * Name
-             * @description Left out, LedFx picks one
+             * @description Left out, LedFx picks one.
              */
             name?: string;
             /**
@@ -18604,7 +18604,7 @@ export interface components {
         HubUpdate: {
             /**
              * Address
-             * @description Its IPv4 address or host name, without a port
+             * @description Its IPv4 address or host name, without a port.
              * @example 192.0.2.20
              */
             address: string;
@@ -18623,7 +18623,7 @@ export interface components {
         HubUpdatePartial: {
             /**
              * Address
-             * @description Its IPv4 address or host name, without a port
+             * @description Its IPv4 address or host name, without a port.
              * @example 192.0.2.20
              */
             address?: string;
@@ -18642,7 +18642,7 @@ export interface components {
         HuePairing: {
             /**
              * Address
-             * @description Its IPv4 address or host name, without a port
+             * @description Its IPv4 address or host name, without a port.
              * @example 192.0.2.20
              */
             address: string;
@@ -18773,7 +18773,7 @@ export interface components {
              */
             port?: number;
             /**
-             * Seconds until a desk counts as gone
+             * A desk is gone after (seconds)
              * @description 0: never. Some desks only repeat themselves every 4 seconds.
              * @default 5
              */
@@ -18794,8 +18794,8 @@ export interface components {
              */
             ca_certificate?: string;
             /**
-             * Address of the broker
-             * @description 127.0.0.1 is the computer LedFx runs on.
+             * Address
+             * @description The host name or IP address of the MQTT broker. 127.0.0.1 is the computer LedFx runs on.
              * @default 127.0.0.1
              */
             ip_address?: string;
@@ -18807,7 +18807,7 @@ export interface components {
             name?: string;
             /**
              * Port
-             * @description Usually 1883, or 8883 over TLS.
+             * @description Where the broker listens. It is usually 1883, or 8883 over TLS.
              * @default 1883
              */
             port?: number;
@@ -18846,8 +18846,8 @@ export interface components {
              */
             description?: string;
             /**
-             * Address of the broker
-             * @description With Home Assistant's own broker, the address of Home Assistant. 127.0.0.1 is the computer LedFx runs on.
+             * Address
+             * @description The host name or IP address of the MQTT broker. With Home Assistant's own broker, that of Home Assistant. 127.0.0.1 is the computer LedFx runs on.
              * @default 127.0.0.1
              */
             ip_address?: string;
@@ -18859,7 +18859,7 @@ export interface components {
             name?: string;
             /**
              * Port
-             * @description Usually 1883, or 8883 over TLS.
+             * @description Where the broker listens. It is usually 1883, or 8883 over TLS.
              * @default 1883
              */
             port?: number;
@@ -18930,8 +18930,8 @@ export interface components {
              */
             description?: string;
             /**
-             * Address of QLC+
-             * @description Of the computer it runs on. 127.0.0.1 is the computer LedFx runs on.
+             * Address
+             * @description The host name or IP address of the computer that QLC+ runs on. 127.0.0.1 is the one LedFx runs on.
              * @default 127.0.0.1
              */
             ip_address?: string;
@@ -18943,7 +18943,7 @@ export interface components {
             name?: string;
             /**
              * Port
-             * @description QLC+ port
+             * @description Where QLC+ listens for its web page. It is 9999 unless you changed it there.
              * @default 9999
              */
             port?: number;
@@ -18964,7 +18964,7 @@ export interface components {
             name?: string;
             /**
              * Port
-             * @description Of Soloist on LedFx's computer: the number after --ws.
+             * @description Where Soloist listens on LedFx's computer: the number after --ws. It is 9090 unless you changed it there.
              * @default 9090
              */
             port?: number;
@@ -18991,7 +18991,7 @@ export interface components {
             name?: string;
             /**
              * Port
-             * @description The same as in the WLEDs. Only one device may send on a port: with two, the lights jump between them.
+             * @description Where the WLEDs listen. It is 11988 unless you changed it there. Only one device may send on a port: with two, the lights jump between them.
              * @default 11988
              */
             port?: number;
@@ -19031,7 +19031,7 @@ export interface components {
              */
             port?: number;
             /**
-             * Seconds until a desk counts as gone
+             * A desk is gone after (seconds)
              * @description 0: never. Some desks only repeat themselves every 4 seconds.
              */
             stale_timeout?: number;
@@ -19049,8 +19049,8 @@ export interface components {
              */
             ca_certificate?: string;
             /**
-             * Address of the broker
-             * @description 127.0.0.1 is the computer LedFx runs on.
+             * Address
+             * @description The host name or IP address of the MQTT broker. 127.0.0.1 is the computer LedFx runs on.
              */
             ip_address?: string;
             /**
@@ -19060,12 +19060,12 @@ export interface components {
             name?: string;
             /**
              * Password
-             * @description MQTT password
+             * @description The one that goes with the username.
              */
             password?: string | null;
             /**
              * Port
-             * @description Usually 1883, or 8883 over TLS.
+             * @description Where the broker listens. It is usually 1883, or 8883 over TLS.
              */
             port?: number;
             /**
@@ -19093,8 +19093,8 @@ export interface components {
              */
             ca_certificate?: string;
             /**
-             * Address of the broker
-             * @description 127.0.0.1 is the computer LedFx runs on.
+             * Address
+             * @description The host name or IP address of the MQTT broker. 127.0.0.1 is the computer LedFx runs on.
              */
             ip_address?: string;
             /**
@@ -19104,12 +19104,12 @@ export interface components {
             name?: string;
             /**
              * Password
-             * @description MQTT password
+             * @description The one that goes with the username.
              */
             password?: string | null;
             /**
              * Port
-             * @description Usually 1883, or 8883 over TLS.
+             * @description Where the broker listens. It is usually 1883, or 8883 over TLS.
              */
             port?: number;
             /**
@@ -19142,8 +19142,8 @@ export interface components {
              */
             description?: string;
             /**
-             * Address of the broker
-             * @description With Home Assistant's own broker, the address of Home Assistant. 127.0.0.1 is the computer LedFx runs on.
+             * Address
+             * @description The host name or IP address of the MQTT broker. With Home Assistant's own broker, that of Home Assistant. 127.0.0.1 is the computer LedFx runs on.
              */
             ip_address?: string;
             /**
@@ -19153,12 +19153,12 @@ export interface components {
             name?: string;
             /**
              * Password
-             * @description MQTT password
+             * @description The one that goes with the username.
              */
             password?: string | null;
             /**
              * Port
-             * @description Usually 1883, or 8883 over TLS.
+             * @description Where the broker listens. It is usually 1883, or 8883 over TLS.
              */
             port?: number;
             /**
@@ -19223,8 +19223,8 @@ export interface components {
              */
             description?: string;
             /**
-             * Address of QLC+
-             * @description Of the computer it runs on. 127.0.0.1 is the computer LedFx runs on.
+             * Address
+             * @description The host name or IP address of the computer that QLC+ runs on. 127.0.0.1 is the one LedFx runs on.
              */
             ip_address?: string;
             /**
@@ -19234,7 +19234,7 @@ export interface components {
             name?: string;
             /**
              * Port
-             * @description QLC+ port
+             * @description Where QLC+ listens for its web page. It is 9999 unless you changed it there.
              */
             port?: number;
         };
@@ -19252,7 +19252,7 @@ export interface components {
             name?: string;
             /**
              * Port
-             * @description Of Soloist on LedFx's computer: the number after --ws.
+             * @description Where Soloist listens on LedFx's computer: the number after --ws. It is 9090 unless you changed it there.
              */
             port?: number;
         };
@@ -19275,7 +19275,7 @@ export interface components {
             name?: string;
             /**
              * Port
-             * @description The same as in the WLEDs. Only one device may send on a port: with two, the lights jump between them.
+             * @description Where the WLEDs listen. It is 11988 unless you changed it there. Only one device may send on a port: with two, the lights jump between them.
              */
             port?: number;
             /**
@@ -20014,14 +20014,14 @@ export interface components {
         /** MelbankSettings */
         MelbankSettings: {
             /**
-             * Max frequency
-             * @description The highest sound in this range, in Hz. It has to be above the lowest.
+             * Highest frequency (Hz)
+             * @description The highest sound in this range. It has to be above the lowest.
              * @default 15000
              */
             max_frequency?: number;
             /**
-             * Min frequency
-             * @description The lowest sound in this range, in Hz.
+             * Lowest frequency (Hz)
+             * @description The lowest sound in this range.
              * @default 20
              */
             min_frequency?: number;
@@ -20034,13 +20034,13 @@ export interface components {
         /** MelbankSettingsUpdate */
         MelbankSettingsUpdate: {
             /**
-             * Max frequency
-             * @description The highest sound in this range, in Hz. It has to be above the lowest.
+             * Highest frequency (Hz)
+             * @description The highest sound in this range. It has to be above the lowest.
              */
             max_frequency?: number;
             /**
-             * Min frequency
-             * @description The lowest sound in this range, in Hz.
+             * Lowest frequency (Hz)
+             * @description The lowest sound in this range.
              */
             min_frequency?: number;
             /**
@@ -20257,13 +20257,13 @@ export interface components {
         NanoleafPairing: {
             /**
              * Address
-             * @description Its IPv4 address or host name, without a port
+             * @description Its IPv4 address or host name, without a port.
              * @example 192.0.2.20
              */
             address: string;
             /**
              * Name
-             * @description Left out, LedFx picks one
+             * @description Left out, LedFx picks one.
              */
             name?: string | null;
             /** Port */
@@ -20355,7 +20355,7 @@ export interface components {
         /** NowPlayingAlbumArtUpdate */
         NowPlayingAlbumArtUpdate: {
             /**
-             * Seconds
+             * Time (seconds)
              * @description How long the cover stays. 0: until another effect starts.
              */
             duration_s: number;
@@ -20373,7 +20373,7 @@ export interface components {
         /** NowPlayingAlbumArtUpdate */
         NowPlayingAlbumArtUpdatePartial: {
             /**
-             * Seconds
+             * Time (seconds)
              * @description How long the cover stays. 0: until another effect starts.
              */
             duration_s?: number;
@@ -20533,7 +20533,7 @@ export interface components {
         /** NowPlayingTrackTextUpdate */
         NowPlayingTrackTextUpdate: {
             /**
-             * Seconds
+             * Time (seconds)
              * @description How long the text stays. 0: until another effect starts.
              */
             duration_s: number;
@@ -20556,7 +20556,7 @@ export interface components {
         /** NowPlayingTrackTextUpdate */
         NowPlayingTrackTextUpdatePartial: {
             /**
-             * Seconds
+             * Time (seconds)
              * @description How long the text stays. 0: until another effect starts.
              */
             duration_s?: number;
@@ -21847,7 +21847,7 @@ export interface components {
         SendspinServerCreate: {
             /**
              * LedFx's name there
-             * @description What the server calls this LedFx
+             * @description What the server calls this LedFx.
              */
             client_name?: string;
             /**
@@ -21857,7 +21857,7 @@ export interface components {
             name: string;
             /**
              * Address
-             * @description Where the server listens, as ws:// or wss://
+             * @description Its ws:// or wss:// address, where it listens for players.
              * @example ws://music.local:8927/sendspin
              */
             server_url: string;
@@ -21869,7 +21869,7 @@ export interface components {
         SendspinServerUpdate: {
             /**
              * LedFx's name there
-             * @description What the server calls this LedFx
+             * @description What the server calls this LedFx.
              */
             client_name: string;
             /**
@@ -21879,7 +21879,7 @@ export interface components {
             name: string;
             /**
              * Address
-             * @description Where the server listens, as ws:// or wss://
+             * @description Its ws:// or wss:// address, where it listens for players.
              * @example ws://music.local:8927/sendspin
              */
             server_url: string;
@@ -21891,7 +21891,7 @@ export interface components {
         SendspinServerUpdatePartial: {
             /**
              * LedFx's name there
-             * @description What the server calls this LedFx
+             * @description What the server calls this LedFx.
              */
             client_name?: string;
             /**
@@ -21901,7 +21901,7 @@ export interface components {
             name?: string;
             /**
              * Address
-             * @description Where the server listens, as ws:// or wss://
+             * @description Its ws:// or wss:// address, where it listens for players.
              * @example ws://music.local:8927/sendspin
              */
             server_url?: string;
@@ -22009,7 +22009,7 @@ export interface components {
         SilenceSceneSettings: {
             /**
              * What to do
-             * @description What LedFx does in silence
+             * @description LedFx does it once the silence has lasted for the time you set.
              */
             action: components["schemas"]["ActivateScene"] | components["schemas"]["GoDark"] | components["schemas"]["LetGo"];
             /**
@@ -22019,7 +22019,7 @@ export interface components {
              */
             enabled?: boolean;
             /**
-             * Seconds of silence
+             * Time of silence (seconds)
              * @description How long LedFx waits before it changes the lights.
              * @default 5
              */
@@ -22029,7 +22029,7 @@ export interface components {
         SilenceSceneSettingsUpdate: {
             /**
              * What to do
-             * @description What LedFx does in silence
+             * @description LedFx does it once the silence has lasted for the time you set.
              */
             action: components["schemas"]["ActivateSceneBody"] | components["schemas"]["GoDark"] | components["schemas"]["LetGo"];
             /**
@@ -22039,7 +22039,7 @@ export interface components {
              */
             enabled?: boolean;
             /**
-             * Seconds of silence
+             * Time of silence (seconds)
              * @description How long LedFx waits before it changes the lights.
              * @default 5
              */
@@ -22049,7 +22049,7 @@ export interface components {
         SilenceSceneSettingsUpdatePartial: {
             /**
              * What to do
-             * @description What LedFx does in silence
+             * @description LedFx does it once the silence has lasted for the time you set.
              */
             action?: components["schemas"]["ActivateSceneBody"] | components["schemas"]["GoDark"] | components["schemas"]["LetGo"];
             /**
@@ -22058,7 +22058,7 @@ export interface components {
              */
             enabled?: boolean;
             /**
-             * Seconds of silence
+             * Time of silence (seconds)
              * @description How long LedFx waits before it changes the lights.
              */
             timeout_s?: number;
@@ -22122,12 +22122,12 @@ export interface components {
         SnapcastServerCreate: {
             /**
              * LedFx's name there
-             * @description What the server calls this LedFx
+             * @description What the server calls this LedFx.
              */
             client_name?: string;
             /**
              * Address
-             * @description The host name or IP address of the snapserver, without a port
+             * @description The host name or IP address of the snapserver, without a port.
              * @example music.local
              */
             host: string;
@@ -22138,7 +22138,7 @@ export interface components {
             name: string;
             /**
              * Port
-             * @description Where the snapserver listens for its clients
+             * @description Where the snapserver listens for its clients. It is 1704 unless you changed it there.
              */
             port?: number;
         };
@@ -22149,12 +22149,12 @@ export interface components {
         SnapcastServerUpdate: {
             /**
              * LedFx's name there
-             * @description What the server calls this LedFx
+             * @description What the server calls this LedFx.
              */
             client_name: string;
             /**
              * Address
-             * @description The host name or IP address of the snapserver, without a port
+             * @description The host name or IP address of the snapserver, without a port.
              * @example music.local
              */
             host: string;
@@ -22165,7 +22165,7 @@ export interface components {
             name: string;
             /**
              * Port
-             * @description Where the snapserver listens for its clients
+             * @description Where the snapserver listens for its clients. It is 1704 unless you changed it there.
              */
             port: number;
         };
@@ -22176,12 +22176,12 @@ export interface components {
         SnapcastServerUpdatePartial: {
             /**
              * LedFx's name there
-             * @description What the server calls this LedFx
+             * @description What the server calls this LedFx.
              */
             client_name?: string;
             /**
              * Address
-             * @description The host name or IP address of the snapserver, without a port
+             * @description The host name or IP address of the snapserver, without a port.
              * @example music.local
              */
             host?: string;
@@ -22192,7 +22192,7 @@ export interface components {
             name?: string;
             /**
              * Port
-             * @description Where the snapserver listens for its clients
+             * @description Where the snapserver listens for its clients. It is 1704 unless you changed it there.
              */
             port?: number;
         };
@@ -22820,13 +22820,13 @@ export interface components {
              */
             center_offset?: number;
             /**
-             * Frequency max
-             * @description The highest sound that the light reacts to, in Hz.
+             * Highest frequency (Hz)
+             * @description The highest sound that the light reacts to.
              */
             frequency_max?: number;
             /**
-             * Frequency min
-             * @description The lowest sound that the light reacts to, in Hz.
+             * Lowest frequency (Hz)
+             * @description The lowest sound that the light reacts to.
              */
             frequency_min?: number;
             /**
@@ -22835,13 +22835,13 @@ export interface components {
              */
             grouping?: number;
             /**
-             * Icon name
-             * @description The icon of the light.
+             * Icon
+             * @description The picture beside its name.
              */
             icon_name?: string;
             /**
              * Several devices or parts
-             * @description Span: Effect spans all segments. Copy: Effect copied on each segment
+             * @description Only for a light of several parts: one effect goes across all of them, or each shows the same.
              * @enum {string}
              */
             mapping?: "span" | "copy";
@@ -22857,12 +22857,12 @@ export interface components {
             name: string;
             /**
              * Preview only
-             * @description Preview the pixels without updating the devices
+             * @description The light shows on the page alone: LedFx sends nothing to its devices.
              */
             preview_only?: boolean;
             /**
              * Rotate
-             * @description 90 Degree rotations
+             * @description By how many quarter turns the picture is turned.
              */
             rotate?: number;
             /**
@@ -22871,14 +22871,14 @@ export interface components {
              */
             rows?: number;
             /**
-             * Transition mode
-             * @description Type of transition between effects
+             * Transition
+             * @description How one effect goes over into the next.
              * @enum {string}
              */
             transition_mode?: "Add" | "Dissolve" | "Push" | "Slide" | "Iris" | "Through White" | "Through Black" | "None";
             /**
-             * Transition time
-             * @description How many seconds the change from one effect to the next takes.
+             * Transition time (seconds)
+             * @description How long the change from one effect to the next takes.
              */
             transition_time?: number;
         };
@@ -22894,13 +22894,13 @@ export interface components {
              */
             center_offset?: number;
             /**
-             * Frequency max
-             * @description The highest sound that the light reacts to, in Hz.
+             * Highest frequency (Hz)
+             * @description The highest sound that the light reacts to.
              */
             frequency_max?: number;
             /**
-             * Frequency min
-             * @description The lowest sound that the light reacts to, in Hz.
+             * Lowest frequency (Hz)
+             * @description The lowest sound that the light reacts to.
              */
             frequency_min?: number;
             /**
@@ -22909,13 +22909,13 @@ export interface components {
              */
             grouping?: number;
             /**
-             * Icon name
-             * @description The icon of the light.
+             * Icon
+             * @description The picture beside its name.
              */
             icon_name?: string;
             /**
              * Several devices or parts
-             * @description Span: Effect spans all segments. Copy: Effect copied on each segment
+             * @description Only for a light of several parts: one effect goes across all of them, or each shows the same.
              * @enum {string}
              */
             mapping?: "span" | "copy";
@@ -22931,12 +22931,12 @@ export interface components {
             name?: string;
             /**
              * Preview only
-             * @description Preview the pixels without updating the devices
+             * @description The light shows on the page alone: LedFx sends nothing to its devices.
              */
             preview_only?: boolean;
             /**
              * Rotate
-             * @description 90 Degree rotations
+             * @description By how many quarter turns the picture is turned.
              */
             rotate?: number;
             /**
@@ -22945,14 +22945,14 @@ export interface components {
              */
             rows?: number;
             /**
-             * Transition mode
-             * @description Type of transition between effects
+             * Transition
+             * @description How one effect goes over into the next.
              * @enum {string}
              */
             transition_mode?: "Add" | "Dissolve" | "Push" | "Slide" | "Iris" | "Through White" | "Through Black" | "None";
             /**
-             * Transition time
-             * @description How many seconds the change from one effect to the next takes.
+             * Transition time (seconds)
+             * @description How long the change from one effect to the next takes.
              */
             transition_time?: number;
         };
@@ -22965,14 +22965,14 @@ export interface components {
              */
             center_offset: number;
             /**
-             * Frequency max
-             * @description The highest sound that the light reacts to, in Hz.
+             * Highest frequency (Hz)
+             * @description The highest sound that the light reacts to.
              * @default 15000
              */
             frequency_max: number;
             /**
-             * Frequency min
-             * @description The lowest sound that the light reacts to, in Hz.
+             * Lowest frequency (Hz)
+             * @description The lowest sound that the light reacts to.
              * @default 20
              */
             frequency_min: number;
@@ -22983,14 +22983,14 @@ export interface components {
              */
             grouping: number;
             /**
-             * Icon name
-             * @description The icon of the light.
+             * Icon
+             * @description The picture beside its name.
              * @default mdi:led-strip-variant
              */
             icon_name: string;
             /**
              * Several devices or parts
-             * @description Span: Effect spans all segments. Copy: Effect copied on each segment
+             * @description Only for a light of several parts: one effect goes across all of them, or each shows the same.
              * @default span
              * @enum {string}
              */
@@ -23008,13 +23008,13 @@ export interface components {
             name: string;
             /**
              * Preview only
-             * @description Preview the pixels without updating the devices
+             * @description The light shows on the page alone: LedFx sends nothing to its devices.
              * @default false
              */
             preview_only: boolean;
             /**
              * Rotate
-             * @description 90 Degree rotations
+             * @description By how many quarter turns the picture is turned.
              * @default 0
              */
             rotate: number;
@@ -23025,15 +23025,15 @@ export interface components {
              */
             rows: number;
             /**
-             * Transition mode
-             * @description Type of transition between effects
+             * Transition
+             * @description How one effect goes over into the next.
              * @default Add
              * @enum {string}
              */
             transition_mode: "Add" | "Dissolve" | "Push" | "Slide" | "Iris" | "Through White" | "Through Black" | "None";
             /**
-             * Transition time
-             * @description How many seconds the change from one effect to the next takes.
+             * Transition time (seconds)
+             * @description How long the change from one effect to the next takes.
              * @default 0.4
              */
             transition_time: number;

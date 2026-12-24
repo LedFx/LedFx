@@ -340,25 +340,46 @@ class HueDevice(NetworkedDevice[HueOutput]):
     SENDS_CAN_WAIT = True
 
     class Config(NetworkedDevice.Config):
-        ip_address: Annotated[Host, OutputSetting()] = Field(
+        ip_address: Annotated[
+            Host,
+            OutputSetting(),
+            InForms(
+                title="Address", help="The host name or IP address of the Hue bridge."
+            ),
+        ] = Field(
             description="Hostname or IP address of the Hue bridge",
             json_schema_extra={X_REQUIRED: True},
         )
         # The zone's id and channels are discovered from its name, so a
         # new name reopens the output once they are found again.
-        group_name: Annotated[str, OutputSetting()] = Field(
+        group_name: Annotated[
+            str,
+            OutputSetting(),
+            InForms(title="Entertainment area", help="Its name in the Hue app."),
+        ] = Field(
             description="Entertainment zone group name",
             json_schema_extra={X_REQUIRED: True},
         )
-        udp_port: Annotated[int, OutputSetting()] = Field(2100, description="port")
+        udp_port: Annotated[
+            int,
+            OutputSetting(),
+            InForms(
+                title="Port",
+                help="Where the bridge takes the colors. It is always 2100 on a "
+                "Hue bridge.",
+                advanced=True,
+            ),
+        ] = Field(2100, description="port")
         pixel_order: Annotated[
             Literal["channel", "position"],
             OutputSetting(),
             InForms(
+                title="Order of the lamps",
+                help="Which lamp is the first LED of the light, and which the last.",
                 labels={
                     "channel": "As they were added in the Hue app",
                     "position": "From left to right",
-                }
+                },
             ),
         ] = Field(
             "position",

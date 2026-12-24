@@ -13,11 +13,20 @@ stored files.
 - **The help says what you see when you change it,** to somebody who has never seen the
   effect. Which way is more? What happens at 0? When does it change nothing? Read the
   code first.
+- **A help is one sentence or more,** each with its full stop.
 - **No words of the code:** no filter, impulse, melbank, virtual or multiplier.
 - **"Color"** has one spelling everywhere, and a hook refuses the other one.
 - **The unit is in the name,** in brackets: (seconds), (ms), (Hz), (%), (LEDs), (pixels).
 - What several effects have is in `ledfx/effects/settings.py`, with its name and help. Use it
   from there. Only its `description` for API v1 is written again.
+
+What LedFx connects to is asked in the same way everywhere: **Name**, **Address**, **Port**,
+then the user and password or the **Access token**, then the rest.
+
+- **Address** takes a host name or an IP address, and the help says of what.
+- **Port** says who listens there and what the usual number is. It is under **Advanced**, unless
+  there is no usual one.
+- Under **Advanced** is also what somebody with one ordinary controller never touches.
 
 After a change, make [the catalogue](translations.md) and the API's schemas again, and look
 for the old name in `docs/`.

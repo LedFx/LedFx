@@ -646,7 +646,6 @@ _TITLES = {
     "cpu_secs": "Measure the CPU over (seconds)",
     "debug_asyncio": "Debug mode of asyncio",
     "deep_diag": "Draw diagnostics on the light",
-    "destination_id": "DDP destination ID",
     "diag": "Log how long drawing takes",
     "dmx_address_start": "DMX start address",
     "down": "Vertical offset (pixels)",

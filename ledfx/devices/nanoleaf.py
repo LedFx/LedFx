@@ -423,9 +423,34 @@ class NanoleafDevice(NetworkedDevice[NanoleafOutput]):
     SENDS_CAN_WAIT = False
 
     class Config(NetworkedDevice.Config):
-        port: Annotated[int, OutputSetting()] = Field(16021, description="port")
-        udp_port: Annotated[int, OutputSetting()] = Field(60222, description="port")
-        auth_token: Annotated[str | None, Secret(), OutputSetting()] = Field(
+        port: Annotated[
+            int,
+            OutputSetting(),
+            InForms(
+                help="Where the panels listen. For a Nanoleaf it is 16021.",
+                advanced=True,
+            ),
+        ] = Field(16021, description="port")
+        udp_port: Annotated[
+            int,
+            OutputSetting(),
+            InForms(
+                title="Port for colors",
+                help="Where the panels take colors over UDP. It is 60222 on nearly "
+                "all of them.",
+                advanced=True,
+            ),
+        ] = Field(60222, description="port")
+        auth_token: Annotated[
+            str | None,
+            Secret(),
+            OutputSetting(),
+            InForms(
+                title="Access token",
+                help="Leave it empty: LedFx gets one when you hold the power "
+                "button of the panels.",
+            ),
+        ] = Field(
             None, description="Auth token", json_schema_extra={X_OMIT_DEFAULT: True}
         )
         sync_mode: Annotated[
@@ -744,12 +769,16 @@ class NanoleafDevice(NetworkedDevice[NanoleafOutput]):
                         raise RefusedConfig(
                             Message(
                                 "nanoleaf_token_not_accepted",
-                                "The Nanoleaf does not accept this auth_token. "
+                                "The Nanoleaf does not accept this access token. "
                                 "Clear it, hold the Nanoleaf's power button for "
                                 "5 to 7 seconds, until its lights flash, then "
-                                "try again",
+                                "try again.",
                             ),
                             setting="auth_token",
+                            with_ids="The Nanoleaf does not accept this auth_token. "
+                            "Clear it, hold the Nanoleaf's power button for "
+                            "5 to 7 seconds, until its lights flash, then "
+                            "try again",
                             bad_answer=error.bad_answer,
                         ) from None
                     raise

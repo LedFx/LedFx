@@ -13,7 +13,13 @@ from typing_extensions import override
 
 from ledfx.configuration.fields import X_REQUIRED, InForms, OutputSetting, RequiredWhen
 from ledfx.configuration.plugin import TypedConfig
-from ledfx.devices import LED_COUNT, AddressLookupDevice, Device
+from ledfx.devices import (
+    FIRST_UNIVERSE,
+    LED_COUNT,
+    UNIVERSE_CHANNELS,
+    AddressLookupDevice,
+    Device,
+)
 from ledfx.devices.addresses import Host, OptionalHost, address_text
 from ledfx.devices.context import DeviceContext
 from ledfx.devices.native_packet import ConnectionlessOutput
@@ -127,10 +133,13 @@ class E131Device(AddressLookupDevice[ConnectionlessOutput[E131Output]]):
             Literal["unicast", "multicast"],
             OutputSetting(),
             InForms(
+                title="Send to",
+                help="Most controllers take both. To one address is lighter on the "
+                "network.",
                 labels={
                     "unicast": "To one address (unicast)",
                     "multicast": "To the whole network (multicast)",
-                }
+                },
             ),
         ] = Field(
             "unicast",
@@ -147,6 +156,11 @@ class E131Device(AddressLookupDevice[ConnectionlessOutput[E131Output]]):
                 "unicast",
                 Message("e131_address_missing", "unicast needs an ip_address"),
             ),
+            InForms(
+                title="Address",
+                help="The host name or IP address of the device. Only for sending "
+                "to one address.",
+            ),
         ] = Field(
             None, description="Hostname or IP address of the device (unicast only)"
         )
@@ -156,18 +170,35 @@ class E131Device(AddressLookupDevice[ConnectionlessOutput[E131Output]]):
             ge=1,
             json_schema_extra={X_REQUIRED: True},
         )
-        universe: Annotated[int, OutputSetting()] = Field(
-            1, description="DMX universe for the device", ge=1
-        )
+        universe: Annotated[
+            int,
+            OutputSetting(),
+            FIRST_UNIVERSE,
+        ] = Field(1, description="DMX universe for the device", ge=1)
         universe_size: Annotated[
             int,
             OutputSetting(),
-            InForms(help="How many channels of each DMX universe the device uses."),
+            UNIVERSE_CHANNELS,
         ] = Field(510, description="Size of each DMX universe", ge=1)
-        channel_offset: Annotated[int, OutputSetting()] = Field(
-            0, description="Channel offset within the DMX universe", ge=0
-        )
-        packet_priority: Annotated[int, OutputSetting()] = Field(
+        channel_offset: Annotated[
+            int,
+            OutputSetting(),
+            InForms(
+                title="Channels to skip",
+                help="How many channels of the first universe come before the LEDs.",
+                advanced=True,
+            ),
+        ] = Field(0, description="Channel offset within the DMX universe", ge=0)
+        packet_priority: Annotated[
+            int,
+            OutputSetting(),
+            InForms(
+                title="Priority",
+                help="If several programs send to the device, it follows the one "
+                "with the highest number.",
+                advanced=True,
+            ),
+        ] = Field(
             100,
             description="Priority given to the sACN packets for this device",
             ge=0,
@@ -245,10 +276,11 @@ class E131Device(AddressLookupDevice[ConnectionlessOutput[E131Output]]):
         refused, typed in or found by looking up a host name."""
         if destination.is_multicast:
             raise OutputUnsupported(
-                str(not_unicast_message(destination)),
+                _not_unicast(destination),
                 told=Message(
                     "e131_transmission_not_multicast",
-                    "The address of this device is a multicast group, not one device. Set the transmission setting to multicast.",
+                    "The address of this device is a multicast group, not one device. "
+                    'Under "Send to", choose "To the whole network (multicast)".',
                 ),
             )
         return self._sender_output(destination)
@@ -295,14 +327,22 @@ def check_unicast_address(address: Host) -> None:
     a device stored with one still loads, and is refused when its output
     opens (_connect_to)."""
     if address == "multicast" or is_sacn_group(address):
-        raise BadValue(not_unicast_message(address))
+        raise BadValue(not_unicast_message(address), v1_text=_not_unicast(address))
+
+
+def _not_unicast(address: Host | IPv4Address) -> str:
+    """For v1 and the log, which know the setting by its key."""
+    return (
+        f'{address} is not a unicast address: set transmission "multicast" '
+        "to send each universe to its sACN multicast group"
+    )
 
 
 def not_unicast_message(address: Host | IPv4Address) -> Message:
     return Message(
         "e131_address_is_multicast",
-        '{address} is not a unicast address: set transmission "multicast" '
-        "to send each universe to its sACN multicast group",
+        "{address} is a multicast group, not the address of one device. "
+        'Under "Send to", choose "To the whole network (multicast)".',
         address=str(address),
     )
 

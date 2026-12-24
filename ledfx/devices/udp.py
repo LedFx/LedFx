@@ -43,7 +43,15 @@ class UDPRealtimeDevice(NativePacketDevice[PacedOutput[UDPRealtimeSender]]):
             ge=1,
             json_schema_extra={X_REQUIRED: True},
         )
-        port: Annotated[int, OutputSetting()] = Field(
+        port: Annotated[
+            int,
+            OutputSetting(),
+            InForms(
+                help="Where the device listens. It is 21324 unless you changed it "
+                "there.",
+                advanced=True,
+            ),
+        ] = Field(
             21324,
             description="Port for the UDP device",
             ge=1,
@@ -51,7 +59,13 @@ class UDPRealtimeDevice(NativePacketDevice[PacedOutput[UDPRealtimeSender]]):
             json_schema_extra={X_REQUIRED: True},
         )
         udp_packet_type: Annotated[
-            str, OneOf(list(SUPPORTED_PACKETS)), OutputSetting()
+            str,
+            OneOf(list(SUPPORTED_PACKETS)),
+            OutputSetting(),
+            InForms(
+                title="Format",
+                help="How LedFx packs the colors. The device has to know it.",
+            ),
         ] = Field(
             "DRGB",
             description="RGB packet encoding",
@@ -61,9 +75,9 @@ class UDPRealtimeDevice(NativePacketDevice[PacedOutput[UDPRealtimeSender]]):
             int,
             OutputSetting(),
             InForms(
-                title="Seconds until the device goes its own way again",
-                help="How long it waits after LedFx stops before it shows its own "
-                "effect. 255: for ever.",
+                title="Time until its own effect (seconds)",
+                help="How long the device waits after LedFx stops before it shows "
+                "its own effect. 255: for ever.",
             ),
         ] = Field(
             1,
@@ -71,7 +85,16 @@ class UDPRealtimeDevice(NativePacketDevice[PacedOutput[UDPRealtimeSender]]):
             ge=1,
             le=255,
         )
-        minimise_traffic: Annotated[bool, OutputSetting()] = Field(
+        minimise_traffic: Annotated[
+            bool,
+            OutputSetting(),
+            InForms(
+                title="Send only changes",
+                help="While all LEDs stay as they are, LedFx only repeats the "
+                "picture now and then.",
+                advanced=True,
+            ),
+        ] = Field(
             True,
             description="Won't send updates if nothing has changed on the LED device",
         )

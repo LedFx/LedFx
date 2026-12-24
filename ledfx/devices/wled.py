@@ -16,7 +16,7 @@ from typing_extensions import TypedDict, override
 
 from ledfx.configuration.fields import HIDDEN, InForms, OutputSetting
 from ledfx.configuration.plugin import TypedConfig
-from ledfx.devices import MatrixShape, NetworkedDevice, Preparation, SubVirtual
+from ledfx.devices import ICON, MatrixShape, NetworkedDevice, Preparation, SubVirtual
 from ledfx.devices.addresses import address_text
 from ledfx.devices.context import DeviceContext
 from ledfx.devices.ddp import DDPDevice, check_ddp_config, ddp_sender
@@ -357,7 +357,9 @@ class WLEDDevice(NativePacketDevice[WLEDSender]):
                 "one segment.",
             ),
         ] = Field(False, description="Import WLED segments into LedFx")
-        icon_name: str = Field("wled", description="Icon for the device*")
+        icon_name: Annotated[str, ICON] = Field(
+            "wled", description="Icon for the device*"
+        )
         # Read from the device by its probe, not set by the user: left out
         # of the schema. None until a probe has found it.
         pixel_count: Annotated[SkipJsonSchema[int | None], OutputSetting()] = Field(

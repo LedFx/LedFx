@@ -306,11 +306,28 @@ class Govee(NetworkedDevice[GoveeOutput]):
             ),
             description="Target rate that pixels are sent to the device",
         )
-        ignore_status: Annotated[bool, OutputSetting()] = Field(
+        ignore_status: Annotated[
+            bool,
+            OutputSetting(),
+            InForms(
+                title="Send without an answer",
+                help="LedFx sends colors also while the light doesn't answer. It "
+                "can't tell then whether the light is there.",
+                advanced=True,
+            ),
+        ] = Field(
             False,
             description="Bypass check for device status check response on port 4003",
         )
-        stretch_to_fit: Annotated[bool, OutputSetting()] = Field(
+        stretch_to_fit: Annotated[
+            bool,
+            OutputSetting(),
+            InForms(
+                title="Stretch over the light",
+                help="Try it if the colors cover only a part of the light.",
+                advanced=True,
+            ),
+        ] = Field(
             False,
             description="Some archane setting to make the pixel pattern stretch to fit the device",
         )
@@ -355,7 +372,8 @@ class Govee(NetworkedDevice[GoveeOutput]):
                 f"cannot open its UDP socket, try the ignore status setting: {error}",
                 told=Message(
                     "govee_port_not_opened",
-                    "The port that Govee lights answer on could not be opened. Try the setting to ignore the status.",
+                    "The port that Govee lights answer on could not be opened. "
+                    'To use the light all the same, turn on "Send without an answer".',
                 ),
             ) from error
         output = GoveeOutput(udp, str(destination), stretch_to_fit)
