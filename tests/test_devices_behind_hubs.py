@@ -11,6 +11,7 @@ import pytest
 
 from ledfx.api.config import ConfigEndpoint
 from ledfx.configuration.hubs import all_settings
+from ledfx.configuration.migrations import CURRENT_SCHEMA_VERSION
 from ledfx.configuration.migrations.hubs import give_devices_hubs
 from ledfx.configuration.migrations.report import MigrationReport
 from ledfx.configuration.models import DeviceEntry, HubEntry, LedFxConfig
@@ -346,12 +347,16 @@ async def test_v1_shows_a_device_of_no_known_type_that_names_a_hub(
     assert '\\"id\\": \\"odd\\", \\"type\\": \\"gone\\"' in json.dumps(answer)
 
 
-async def test_what_v1_exports_comes_back_with_hubs(tmp_path: Path) -> None:
-    """v1 exports whole devices, in a file that says it is of this version."""
+@pytest.mark.parametrize("version", [13, CURRENT_SCHEMA_VERSION])
+async def test_what_v1_exports_comes_back_with_hubs(
+    tmp_path: Path, version: int
+) -> None:
+    """v1 exports whole devices, in a file that says it is of the version that LedFx
+    had then."""
     core = fake_ledfx()
     give_real_store(core, tmp_path)
     exported: Entry = {
-        "schema_version": 13,
+        "schema_version": version,
         "devices": [hue("Lounge"), hue("Hall", group_name="Hall")],
     }
     await core.settings.import_config(exported, take_access_settings=False)
