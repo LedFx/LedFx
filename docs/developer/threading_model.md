@@ -291,9 +291,9 @@ on the loop. The device never opens or closes it itself.
   published when a send fails, and reports only the change: offline at
   the first failed send, online again once `QUIET_BEFORE_REACHABLE_S`
   (4 s) pass with no send failing: longer than the 3 s or so between
-  the OS's reports about a host that is off. A UDP realtime device waits
-  one keepalive interval longer, as it sends an unchanged frame only
-  that often. Once every send has failed for
+  the OS's reports about a host that is off. A UDP realtime or OSC
+  device waits one keepalive interval longer, as it sends an unchanged
+  frame only that often. Once every send has failed for
   `FAILING_BEFORE_LOST_S` (10 s), with none succeeding between, it
   raises `OutputLost`, and the supervisor reopens it with a new sender:
   a connected UDP socket keeps the source address it connected from, so

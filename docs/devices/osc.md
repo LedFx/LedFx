@@ -98,3 +98,10 @@ The server whichs handles the fixture is listening at
 The OSC Device does the same as all the others,
 except the OSC Device sends the RGB data to a
 server matching the OSC Protocol.
+
+LedFx sends a message for every light each time one of them changes.
+While nothing changes, it sends the same messages again every 2 seconds:
+that is how it finds out that your server is gone, and shows the device offline.
+It can only do so if your network or the server's computer says that nothing arrives.
+With a firewall that drops messages in silence, the device goes on showing online.
+A server that starts again, or missed a message, has the right colors after that too.
