@@ -184,3 +184,32 @@ test('says at each setting why it can’t be saved', async ({ page, request }) =
 	await request.delete(`/api/v2/playlists/${id}`);
 	await removeScene(request, calm);
 });
+
+test('the time of a scene goes on where it was when you change pages', async ({
+	page,
+	request
+}) => {
+	const scene = await addScene(request, 'Calm', SHELF, 'rainbow');
+	const made = await request.post('/api/v2/playlists', {
+		data: { name: 'Friday', items: [{ scene_id: scene }], default_duration_ms: 20_000 }
+	});
+	const player = page.getByRole('region', { name: 'Playlist', exact: true });
+	/** The part of its time that has passed, as the bar shows it. */
+	const passed = () =>
+		player.evaluate((element) => {
+			const bar = element.getAnimations({ subtree: true }).find((a) => a instanceof CSSAnimation);
+			return bar?.effect?.getComputedTiming().progress ?? 0;
+		});
+
+	await page.goto('/#/scenes');
+	await page.getByRole('button', { name: 'Friday', exact: true }).click();
+	await expect.poll(passed).toBeGreaterThan(0.15);
+	await page.getByRole('link', { name: 'Lights' }).first().click();
+	await expect(page.getByRole('heading', { name: 'Lights', level: 1 })).toBeVisible();
+	expect(await passed()).toBeGreaterThan(0.15);
+
+	await player.getByRole('button', { name: 'Stop the playlist' }).click();
+	await expect(player).toBeHidden();
+	await request.delete(`/api/v2/playlists/${(await made.json()).id}`);
+	await removeScene(request, scene);
+});

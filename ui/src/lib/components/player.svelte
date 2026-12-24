@@ -12,6 +12,7 @@
 	import { attempt } from '$lib/state/attempt';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
 	import IconButton from './icon-button.svelte';
+	import TimeBar from './time-bar.svelte';
 
 	interface Props {
 		/** The playlist whose page this is on: the page has the button that plays and pauses it. */
@@ -75,25 +76,6 @@
 				{@render button(m.player_stop(), SquareIcon, 'stop')}
 			</div>
 		</div>
-		{#key player}
-			<div
-				aria-hidden="true"
-				class="time absolute inset-x-0 bottom-0 h-0.5 origin-left bg-primary"
-				style:animation-duration="{player.duration}ms"
-				style:animation-delay="{player.left - player.duration}ms"
-				style:animation-play-state={player.paused ? 'paused' : 'running'}
-			></div>
-		{/key}
+		<TimeBar progress={player.progress} />
 	</section>
 {/if}
-
-<style>
-	.time {
-		animation: fill linear both;
-	}
-	@keyframes fill {
-		from {
-			transform: scaleX(0);
-		}
-	}
-</style>

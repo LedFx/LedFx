@@ -4,6 +4,7 @@ import { DEFAULT_DURATION_MS } from '../generated/limits';
 import type { components } from '../generated/v2';
 import { answer, v2 } from '../http';
 import type { PlaylistId, SceneId } from '../types';
+import type { Progress } from '../../progress';
 
 type Shown = components['schemas']['Playlist'];
 
@@ -52,9 +53,8 @@ export interface Player {
 	place: number;
 	count: number;
 	paused: boolean;
-	/** How long the scene plays, and what is left of that. In milliseconds. */
-	duration: number;
-	left: number;
+	/** Of the scene. */
+	progress: Progress;
 }
 
 /** The shortest and the longest time are one setting in LedFx: both, or neither. */
@@ -151,7 +151,11 @@ export async function getPlayer(): Promise<Player | null> {
 		place: (position ?? 0) + 1,
 		count: scene_ids.length,
 		paused,
-		duration: player.duration_ms ?? 0,
-		left: player.remaining_ms ?? 0
+		progress: {
+			position: (player.duration_ms ?? 0) - (player.remaining_ms ?? 0),
+			duration: player.duration_ms ?? undefined,
+			isPlaying: !paused,
+			readAt: performance.now()
+		}
 	};
 }
