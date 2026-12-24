@@ -3,6 +3,7 @@ import { readFrame, type Frame } from '$lib/preview/frame';
 import type { Pictured, Wanted } from '$lib/preview/previews';
 import { websocketUrl } from './address';
 import { valuesOf, type DmxValues } from '$lib/dmx';
+import type { components } from './generated/live';
 import { BINARY_LAYOUTS } from './generated/live-messages';
 import { LiveSocket } from './live-socket';
 import { Notices, type Notice, type Resource } from './notices';
@@ -50,6 +51,8 @@ export interface FrameRate {
 		rssi: number | null;
 	}[];
 }
+
+export type SongPart = NonNullable<components['schemas']['SongPartHeard']['part']>;
 
 export interface LiveOptions {
 	onStatus: (status: ConnectionStatus) => void;
@@ -146,6 +149,17 @@ export class Live {
 		return this.#socket.open(
 			{ type: 'subscribe_audio_level' },
 			{ onMessage: ({ level }) => listener(level) }
+		);
+	}
+
+	/**
+	 * The part of the song that LedFx hears, at once and at each change. null while it hears nothing:
+	 * this doesn't make it listen.
+	 */
+	onSongPart(listener: (part: SongPart | null) => void): () => void {
+		return this.#socket.open(
+			{ type: 'subscribe_song_part' },
+			{ onMessage: ({ part }) => listener(part) }
 		);
 	}
 
