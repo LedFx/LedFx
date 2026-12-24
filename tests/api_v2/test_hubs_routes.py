@@ -93,7 +93,7 @@ async def v2_ledfx(
                 "name": "Upstairs",
                 "address": OLD,
                 "port": 443,
-                "login": {"username": "me", "clientkey": "k3y"},
+                "login": {"username": "me", "clientkey": "key-of-the-bridge"},
                 "bridge_id": BRIDGE_ID,
                 "certificate": CERTIFICATE,
             },
@@ -207,7 +207,7 @@ async def test_the_areas_of_a_bridge(
         },
     ]
     assert [(a.certificate, a.username) for a in asked] == [(CERTIFICATE, "me")]
-    assert "k3y" not in str(await behind(v2_client, BRIDGE))
+    assert "key-of-the-bridge" not in str(await behind(v2_client, BRIDGE))
     assert len(asked) == 2  # each time
 
 
@@ -707,7 +707,7 @@ async def test_a_hub_shows_no_login(v2_client: Client) -> None:
     }
     listed = await (await v2_client.get(HUBS)).text()
     assert [hub["name"] for hub in json.loads(listed)] == ["Upstairs", "Tower"]
-    assert "k3y" not in listed
+    assert "key-of-the-bridge" not in listed
 
 
 async def test_a_hub_that_was_not_asked_yet_is_offline_without_trouble(
@@ -1070,7 +1070,7 @@ async def test_a_hub_with_devices_goes_only_with_them(v2_client: Client) -> None
     assert [hub.name for hub in core.config.hubs] == ["Tower"]
     assert [entry.id for entry in core.config.devices] == [BOARD]
     assert list(core.devices) == [BOARD]
-    assert "k3y" not in core.config.model_dump_json()
+    assert "key-of-the-bridge" not in core.config.model_dump_json()
 
 
 async def test_removal_says_what_goes_with_a_hub_and_its_devices(

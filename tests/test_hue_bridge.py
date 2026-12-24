@@ -237,7 +237,7 @@ def access_with(certificate: str | None) -> BridgeAccess:
         address=IPv4Address(HERE),
         certificate=certificate,
         username="me",
-        clientkey="k3y",
+        clientkey="key-of-the-bridge",
         application_id=None,
     )
 
@@ -263,7 +263,7 @@ async def test_an_unknown_bridge_gets_no_login(bridge: Bridge) -> None:
 def test_no_login_is_in_the_text_of_an_access() -> None:
     access = access_with(None)
     assert "me" not in repr(access).replace("name", "")
-    assert "k3y" not in repr(access)
+    assert "key-of-the-bridge" not in repr(access)
     without = access.without_login()
     assert (without.username, without.clientkey) == (None, None)
 

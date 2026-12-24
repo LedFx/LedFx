@@ -13,7 +13,7 @@ HUE = {
     "ip_address": "10.0.0.4",
     "group_name": "Lounge",
     "username": "u5er",
-    "clientkey": "k3y",
+    "clientkey": "key-of-the-bridge",
 }
 OPENRGB = {"name": "Board", "ip_address": "10.0.0.5", "port": 6742, "openrgb_id": 0}
 
@@ -88,7 +88,8 @@ async def test_what_runs_changes_nothing_in_an_imported_config(
 
 
 @pytest.mark.parametrize(
-    "changes", [{"username": "n3w", "clientkey": "ff"}, {"ip_address": "10.0.0.9"}]
+    "changes",
+    [{"username": "new-login", "clientkey": "ff"}, {"ip_address": "10.0.0.9"}],
 )
 def test_a_hub_keeps_its_id_and_name_with_its_only_device(
     store: ConfigStore, changes: dict[str, object]
@@ -120,7 +121,7 @@ def test_a_hub_with_a_new_login_can_be_another_bridge(store: ConfigStore) -> Non
     add(store, "a", "hue", **HUE)
     hub = store.data.hubs[0]
     hub.bridge_id, hub.certificate = "0" * 16, "a" * 64
-    store.store_device_settings("a", {**HUE, "username": "n3w"})
+    store.store_device_settings("a", {**HUE, "username": "new-login"})
     (hub,) = store.data.hubs
     assert (hub.bridge_id, hub.certificate) == (None, None)
 
@@ -136,7 +137,7 @@ def test_a_hub_goes_only_without_a_device(store: ConfigStore) -> None:
     assert store.data.hubs == [hub]
     store.drop_unused_hubs([hub.id])
     assert store.data.hubs == []
-    assert "k3y" not in store.serialise()
+    assert "key-of-the-bridge" not in store.serialise()
 
 
 def test_a_device_whose_hub_is_gone_has_no_settings_to_run_with(
@@ -183,7 +184,7 @@ def test_a_hub_of_a_development_version_is_read() -> None:
 def test_no_login_is_in_the_text_of_an_entry(store: ConfigStore) -> None:
     add(store, "a", "hue", **HUE)
     for text in (repr(store.data.hubs), repr(store.data.devices), str(store.data)):
-        assert "k3y" not in text
+        assert "key-of-the-bridge" not in text
         assert "u5er" not in text
 
 

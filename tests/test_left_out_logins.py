@@ -14,7 +14,7 @@ load_plugin_registries()
 
 Entry = dict[str, object]
 
-LOGIN = {"username": "u5er", "clientkey": "k3y"}
+LOGIN = {"username": "u5er", "clientkey": "key-of-the-bridge"}
 HUB: Entry = {
     "id": "hub_0123456789",
     "type": "hue",
@@ -72,7 +72,7 @@ TO_PAIR = [
 def test_the_export_leaves_the_login_out_and_marks_the_hub() -> None:
     file = exported(a_config())
     assert "u5er" not in str(file)
-    assert "k3y" not in str(file)
+    assert "key-of-the-bridge" not in str(file)
     assert the_hub_of(file)["secrets_left_out"] == ["clientkey", "username"]
 
 

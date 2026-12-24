@@ -33,7 +33,7 @@ PAIRING = "/api/v2/pairing"
 HUB = "hub_br1dge0000"
 AGAIN = f"/api/v2/hubs/{HUB}/pairing"
 LOUNGE, KITCHEN = "dev_l0unge0000", "dev_k1tchen000"
-NEW_LOGIN = HubLogin(username="n3w", clientkey="ff00")
+NEW_LOGIN = HubLogin(username="new-login", clientkey="ff00")
 
 
 @dataclass
@@ -170,7 +170,7 @@ async def test_a_new_bridge_becomes_a_hub_once_its_button_is_pressed(
     assert logins(core) == {(OLD, "me", "00", "0ld")}
     shown = await (await v2_client.get(f"/api/v2/hubs/{hub.id}")).json()
     assert (shown["online"], shown["device_ids"]) == (True, [])
-    assert "n3w" not in str(done) + str(shown)
+    assert "new-login" not in str(done) + str(shown)
 
 
 @pytest.mark.parametrize(
@@ -201,7 +201,7 @@ async def test_a_known_bridge_keeps_its_hub(
     hub = core.config.hubs[0]
     assert (hub.name, hub.address, hub.login) == ("Upstairs", NEW, NEW_LOGIN)
     assert len(core.config.hubs) == 2
-    assert logins(core) == {(NEW, "n3w", "ff00", None)}
+    assert logins(core) == {(NEW, "new-login", "ff00", None)}
     assert network.got_login == []
 
 
@@ -274,7 +274,7 @@ async def test_a_hub_is_paired_again_for_all_of_its_devices(
     network.pressed.add(OLD)
     done = await ended(v2_client, await started(v2_client, AGAIN))
     assert done["result"] == {"hub_id": HUB, "device_id": None}
-    assert logins(core) == {(OLD, "n3w", "ff00", None)}
+    assert logins(core) == {(OLD, "new-login", "ff00", None)}
     assert len(core.config.hubs) == 2
     assert {entry.hub_id for entry in core.config.devices} == {HUB}
     assert "0ld" not in core.config.model_dump_json()
@@ -450,7 +450,7 @@ async def test_a_move_does_not_undo_a_pairing_that_ended_meanwhile(
     await expect_problem(response, 409, "conflict")
     hub = core.config.hubs[0]
     assert (hub.address, hub.login, hub.bridge_id) == (OLD, NEW_LOGIN, other.bridge_id)
-    assert logins(core) == {(OLD, "n3w", "ff00", None)}
+    assert logins(core) == {(OLD, "new-login", "ff00", None)}
 
 
 @pytest.mark.parametrize(
