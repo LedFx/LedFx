@@ -64,6 +64,9 @@ no sound card, so this is also the way for **Docker, a NAS or a server**.
   your speakers, or it hears nothing.
 - [Snapcast](../settings/snapcast.md)
 
+Does Music Assistant play on speakers that LedFx can't join, and LedFx hears them with a microphone?
+Then it can still [know the song](../settings/now_playing.md#music-assistant), for its cover's colors.
+
 [Music Assistant](https://www.music-assistant.io/) is free. It needs a computer that stays on, and is
 worth setting up if you want music and lights in several rooms.
 

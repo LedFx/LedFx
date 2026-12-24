@@ -29,6 +29,8 @@ export interface SpotifySong {
 
 export type SongAction = Answer['actions'][number];
 export interface NowPlaying {
+	/** Who says what plays, by LedFx's name for it. */
+	source?: string;
 	track?: {
 		title: string;
 		about: string;
@@ -53,10 +55,11 @@ export async function getNowPlaying(): Promise<NowPlaying> {
 	return readNowPlaying(await answer(v2.GET('/api/v2/now-playing')));
 }
 
-export function readNowPlaying({ track, artwork, config, actions, local_players }: Answer): NowPlaying {
+export function readNowPlaying({ source, track, artwork, config, actions, local_players }: Answer): NowPlaying {
 	const known = [track?.title, track?.artist, track?.album].filter((text) => text) as string[];
 	const [title, ...about] = known;
 	return {
+		source: source ?? undefined,
 		track:
 			track && title !== undefined
 				? {

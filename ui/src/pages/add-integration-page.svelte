@@ -2,7 +2,6 @@
 	import PageSection from '$lib/components/page-section.svelte';
 	import PlugIcon from '@lucide/svelte/icons/plug';
 	import type { Settings } from '$lib/api/types';
-	import BrokerSearch from '$lib/components/broker-search.svelte';
 	import IntegrationGuide from '$lib/components/integration-guide.svelte';
 	import PageHeader from '$lib/components/page-header.svelte';
 	import SettingsForm from '$lib/components/settings-form.svelte';
@@ -55,9 +54,9 @@
 	<div class="grid max-w-5xl grid-cols-1 items-start gap-8 lg:grid-cols-2">
 		{#if guide}<IntegrationGuide {guide} />{/if}
 		<PageSection title={m.shared_connection()}>
-			{#if guide?.findsBroker}
+			{#if guide?.search}
 				<div class="mb-4 grid">
-					<BrokerSearch choose={(settings) => form?.fill(settings)} />
+					<guide.search choose={(settings) => form?.fill(settings)} />
 				</div>
 			{/if}
 			<SettingsForm

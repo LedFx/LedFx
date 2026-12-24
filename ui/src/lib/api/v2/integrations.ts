@@ -90,10 +90,45 @@ export async function findBrokers(
 ): Promise<void> {
 	await runJob(
 		(signal) => answer(v2.POST('/api/v2/discovery/mqtt', { signal })),
-		(each: Found): each is FoundBroker => 'found' in each,
+		(each: Found): each is FoundBroker =>
+			'found' in each && (each.found === 'broker' || each.found === 'home_assistant'),
 		tell,
 		signal
 	);
+}
+
+export type FoundMusicAssistant = components['schemas']['FoundMusicAssistant'];
+
+export async function findMusicAssistants(
+	tell: (found: FoundMusicAssistant[]) => void,
+	signal: AbortSignal
+): Promise<void> {
+	await runJob(
+		(signal) => answer(v2.POST('/api/v2/discovery/music-assistant', { signal })),
+		(each: Found): each is FoundMusicAssistant =>
+			'found' in each && each.found === 'music_assistant',
+		tell,
+		signal
+	);
+}
+
+/** One of Music Assistant's, or a group of them. */
+export interface Speaker {
+	id: string;
+	name: string;
+	isThere: boolean;
+	isPlaying: boolean;
+}
+
+/** Those of a Music Assistant that LedFx is connected to. */
+export async function getSpeakers(id: IntegrationId): Promise<Speaker[]> {
+	const speakers = await answer(v2.GET('/api/v2/integrations/{integration_id}/speakers', at(id)));
+	return speakers.map(({ id, name, online, is_playing }) => ({
+		id,
+		name,
+		isThere: online,
+		isPlaying: is_playing
+	}));
 }
 
 /** Adds one and turns it on. */

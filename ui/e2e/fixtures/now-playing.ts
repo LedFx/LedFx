@@ -15,7 +15,7 @@ const TRACK = {
 /** Makes up a track, as no player is here. The test bed has a real one. */
 export async function play(
 	page: Page,
-	answer: () => { track?: object | null; artwork?: object; actions?: string[] }
+	answer: () => { source?: string; track?: object | null; artwork?: object; actions?: string[] }
 ) {
 	await page.route('**/api/v2/now-playing', async (route) => {
 		if (route.request().method() !== 'GET') return route.fallback();

@@ -248,6 +248,113 @@ test('a broker that the search finds is filled in, and not saved', async ({ page
 	expect(await read(request, '/api/v2/integrations')).toEqual([]);
 });
 
+test('Music Assistant: found, let in with a token, and a speaker chosen', async ({
+	page,
+	request
+}) => {
+	await answerSearches(page, {
+		'music-assistant': {
+			result: [
+				{ found: 'music_assistant', name: 'Music Assistant', address: '192.0.2.40', port: 8095 }
+			]
+		}
+	});
+	await page.goto('/#/add-integration/music_assistant');
+	const form = page.getByRole('form', { name: 'Integration settings' });
+	await expect(form.getByText('Speaker')).toBeHidden(); // it is chosen once LedFx is connected
+	await page.getByRole('button', { name: 'Search' }).click();
+	await page.getByRole('button', { name: 'Use Music Assistant' }).click();
+	await expect(form.getByRole('textbox', { name: /^Address/ })).toHaveValue('192.0.2.40');
+
+	// Nothing answers there, so what a server would say is made up.
+	const { id } = await (
+		await request.post('/api/v2/integrations', {
+			data: { type: 'music_assistant', config: { token: 'made-up' }, active: false }
+		})
+	).json();
+	let status = 'connecting';
+	await page.route(/\/api\/v2\/integrations$/, async (route) => {
+		const response = await route.fetch();
+		const all = (await response.json()) as object[];
+		await route.fulfill({ json: all.map((each) => ({ ...each, active: true, status })) });
+	});
+	let speakers = [
+		{ id: 'p2', name: 'Kitchen', online: true, is_playing: true },
+		{ id: 'p1', name: 'Bedroom', online: false, is_playing: false }
+	];
+	await page.route('**/api/v2/integrations/*/speakers', (route) =>
+		route.fulfill({ json: speakers })
+	);
+	await play(page, () => ({ source: 'music_assistant', actions: ['pause'] }));
+	const stored = async () =>
+		(await read(request, `/api/v2/integrations/${id}`)).config.speaker as string;
+
+	await page.goto('about:blank'); // what was filled in isn't sent
+	await page.goto(`/#/integrations/${id}`);
+	const choice = page.getByRole('region', { name: 'Whose song counts' });
+	await expect(choice).toContainText('Once LedFx is connected');
+	await expect(choice.getByRole('radio')).toHaveCount(0);
+
+	status = 'connected';
+	await page.reload();
+	await expect(choice).toContainText('Steady Beat');
+	await expect(choice.getByRole('button', { name: 'Pause the song' })).toBeVisible();
+	const rows = choice.getByRole('listitem');
+	await expect(rows).toHaveText([
+		/^\s*Whichever plays\s*$/,
+		/Bedroom\s*Not there now/,
+		/Kitchen\s*Playing/
+	]);
+	await expect(choice.getByRole('radio', { name: 'Whichever plays' })).toBeChecked();
+	await choice.getByRole('radio', { name: /Kitchen/ }).check();
+	await expect.poll(stored).toBe('p2');
+	await expect(choice.getByRole('link', { name: 'Show it on your lights' })).toBeVisible();
+
+	// By keyboard, the focus stays and the last one counts.
+	await choice.getByRole('radio', { name: 'Whichever plays' }).focus();
+	await choice.getByRole('radio', { name: /Kitchen/ }).focus();
+	await page.keyboard.press('ArrowUp');
+	await page.keyboard.press('ArrowUp');
+	await expect.poll(stored).toBe('');
+	await expect(choice.getByRole('radio', { name: 'Whichever plays' })).toBeFocused();
+	await page.keyboard.press('ArrowUp');
+	await expect.poll(stored).toBe('p2');
+
+	// LedFx doesn't tell when a speaker starts, stops or goes.
+	speakers = [
+		{ id: 'p2', name: 'Kitchen', online: true, is_playing: false },
+		{ id: 'p1', name: 'Bedroom', online: true, is_playing: true }
+	];
+	await expect(rows.nth(1)).toHaveText(/Bedroom\s*Playing/, { timeout: 10_000 });
+	await expect(rows.nth(2)).toHaveText(/^\s*Kitchen\s*$/);
+
+	// The chosen one is in sight, however many there are.
+	const others = Array.from({ length: 60 }, (_, at) => ({
+		id: `o${at}`,
+		name: `Attic ${at}`,
+		online: true,
+		is_playing: false
+	}));
+	speakers.push(...others);
+	await page.reload();
+	await choice.getByRole('list').evaluate((list) => list.scrollIntoView({ block: 'end' }));
+	await expect(choice.getByRole('radio', { name: /Kitchen/ })).toBeInViewport();
+	speakers = speakers.slice(0, 2);
+
+	// One that is gone stays chosen, without its id.
+	speakers = speakers.slice(1);
+	const gone = choice.getByRole('radio', { name: /The speaker you chose before/ });
+	await expect(gone).toBeChecked({ timeout: 10_000 });
+	await expect(choice).not.toContainText('p2');
+	await choice.getByRole('radio', { name: 'Whichever plays' }).check();
+	await expect.poll(stored).toBe('');
+	await expect(gone).toBeHidden();
+	speakers = [];
+	await expect(choice).toContainText('has no speakers yet', { timeout: 10_000 });
+
+	await request.delete(`/api/v2/integrations/${id}`);
+});
+
 test('a search for a broker that finds none doesn’t say there is none', async ({ page }) => {
 	await answerSearches(page, {});
 	await page.goto('/#/add-integration/mqtt');

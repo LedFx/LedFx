@@ -54,7 +54,7 @@ Wide screens have a side bar; phones have a bar at the bottom with the same item
   each time where you see it: three answers cover all 16 wirings of a panel. *Check* lights the LED you press. *Around a screen or window* makes the four sides from their counts.
   LedFx stores segments only, so `src/lib/layout/layout.ts` finds the blocks in them again. What no wiring explains stays as it is, and can still be moved. The words segment, matrix
   rows, virtual and calibration don't appear.
-- **Integrations:** Settings → *Add an integration* → what it is good for, a type to choose, with its icon and sentence → a page that says what you get and what has to be there first, with the maker's own steps, beside a short form. For MQTT and Home Assistant a search above the form finds brokers and fills in the address and port → its
+- **Integrations:** Settings → *Add an integration* → what it is good for, a type to choose, with its icon and sentence → a page that says what you get and what has to be there first, with the maker's own steps, beside a short form. For MQTT, Home Assistant and Music Assistant a search above the form fills in the address and port → its
   page, which says how the connection goes, what to look at when there is none, and what to do next. The texts are in `src/lib/integration-guides.ts`.
 - **A second light like one:** *Light settings* → ⋯ → *Duplicate…* → a name → the copy opens, with the same parts, settings and effect, and off. Starting it turns off the lights on the same LEDs, and the dialog says so.
   LedFx makes the copy in one request.
@@ -110,6 +110,10 @@ The same action is the same control, at the same place, with the same word, icon
 | Add | *New* for what a person makes, *Add* for what is there already. Filled in the header of the page that lists it, else with an outline. A form that adds is headed “Add WLED”, say, and its button says *Add* | |
 | Search the network | *Search*, then *Search again*, with an outline where the page’s main action is another one. What it finds are rows with *Add*, or with what else comes next | `find-panel.svelte`, `found-row.svelte` |
 | Choose a type | A row each, which can have an icon, a sentence and a note such as *You have 2* | `type-list.svelte` |
+| Choose one of a list, which counts at once | A row each with a round mark, its name, and how it is. It counts at once, and the last one pressed stays | `radio-row.svelte`, `choice.svelte.ts` |
+| Choose a few by their looks | Pictures side by side | `choice.svelte` |
+| Fill in an address from the network | A search above the form. *Use* fills it in, and saves nothing | `address-search.svelte` |
+| Say what an integration gives and needs | A guide beside the form, and its own part on its page | `integration-guides.ts` |
 | Filter a list | “Search 12 types”. With no match it says so and has *Show all*, which clears the filter and goes back to the search | `search-field.svelte`, `no-match.svelte` |
 | Say how something is | A dot in its color, and a word | `status-text.svelte` |
 | Say what is wrong with a thing | A box with a red border above what is on its page | `trouble-box.svelte` |
