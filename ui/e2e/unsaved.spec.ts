@@ -52,6 +52,55 @@ test('asks before a link, Back or a reload loses what is typed', async ({ page, 
 	expect((await read(request, '/api/v2/devices'))[0].config.name).toBe('Shelf strip');
 });
 
+test('a link during a save waits for it, and asks only when LedFx refuses', async ({
+	page,
+	request
+}) => {
+	await page.goto('/#/devices');
+	await page.getByRole('link', { name: 'Shelf strip' }).first().click();
+	const form = page.getByRole('form', { name: 'Device settings' });
+	const name = form.getByRole('textbox', { name: 'Name' });
+	const menu = page.getByRole('navigation', { name: 'Main' });
+	const title = (name: string) => page.getByRole('heading', { name, level: 1 });
+
+	// A slow LedFx: it has the change, and tells everybody, before the answer is here.
+	let answer = () => {};
+	let isRefused = false;
+	await page.route('**/api/v2/devices/*', async (route) => {
+		if (route.request().method() !== 'PATCH') return route.continue();
+		const response = isRefused ? undefined : await route.fetch();
+		await new Promise<void>((resolve) => (answer = resolve));
+		await route.fulfill(response ? { response } : { status: 500, json: {} });
+	});
+	const saveAndGo = async (typed: string) => {
+		await name.fill(typed);
+		await form.getByRole('button', { name: 'Save' }).click();
+		await expect(form.getByRole('button', { name: 'Saving…' })).toBeVisible();
+		if (!isRefused) await expect(title(typed)).toBeVisible();
+		await menu.getByRole('link', { name: 'Scenes' }).click();
+		await expect(page).toHaveURL(/#\/devices\/./);
+		await expect(question(page)).toBeHidden();
+	};
+
+	isRefused = true;
+	await saveAndGo('Shelf');
+	answer();
+	await question(page).getByRole('button', { name: 'Stay' }).click();
+	await expect(name).toHaveValue('Shelf');
+
+	isRefused = false;
+	await saveAndGo('Shelf at the wall');
+	answer();
+	await expect(title('Scenes')).toBeVisible();
+	await expect(question(page)).toBeHidden();
+	await page.goBack();
+	await expect(name).toHaveValue('Shelf at the wall');
+
+	await page.unroute('**/api/v2/devices/*');
+	const [{ id }] = await read(request, '/api/v2/devices');
+	await request.patch(`/api/v2/devices/${id}`, { data: { config: { name: 'Shelf strip' } } });
+});
+
 test('Back closes a dialog, and leaves the page only without one', async ({ page }) => {
 	const title = (name: string) => page.getByRole('heading', { name, level: 1 });
 	await page.goto('/#/devices');

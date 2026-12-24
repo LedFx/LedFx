@@ -112,7 +112,13 @@
 	onMount(() => void keepFocus());
 
 	let isSaving = $state(false);
-	onMount(() => watchUnsaved(() => !isSaving && isUnsaved));
+	let saving: Promise<unknown> | undefined;
+	onMount(() =>
+		watchUnsaved(
+			() => isUnsaved,
+			() => saving
+		)
+	);
 	$effect(() => {
 		if (isUnsaved) keepWork(id, { from: base.effect.definition, now: toDefinition(history.value) });
 		else forgetWork(id);
@@ -195,7 +201,8 @@
 	let didReplace = $state(false);
 	const replaces = $derived(didReplace || isNewer);
 
-	async function save(name?: string) {
+	const save = (name?: string) => (saving = saveAndLeave(name));
+	async function saveAndLeave(name?: string) {
 		let shows: VirtualId | null;
 		const focused = document.activeElement as HTMLElement | null;
 		isSaving = true;
@@ -257,7 +264,7 @@
 			: m.effect_editor_own_settings({ light: first.name })}
 	canReplace={!isRemoved && history.value !== base.saved}
 	canSave={problems.length === 0}
-	onsave={askToSave}
+	onsave={() => (saving = askToSave())}
 	onsaveas={id ? () => (dialog = 'save-as') : undefined}
 	back={light
 		? { to: href({ name: 'light', id: light.id }), label: light.name }

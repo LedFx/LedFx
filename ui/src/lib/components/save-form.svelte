@@ -41,7 +41,13 @@
 	/** Somebody types in a field that takes it when they leave it, so there may be something to save. */
 	let isTyping = $state(false);
 
-	onMount(() => watchUnsaved(() => isUnsaved || isTyping));
+	let saving: Promise<void> | undefined;
+	onMount(() =>
+		watchUnsaved(
+			() => isUnsaved || isTyping,
+			() => saving
+		)
+	);
 
 	let form: HTMLFormElement;
 	let content: HTMLElement;
@@ -51,7 +57,7 @@
 		isTyping = false;
 		if (!canSave) return; // what was typed is what was there
 		const focused = document.activeElement;
-		await onsave();
+		await (saving = onsave());
 		await tick();
 		const isLost = document.activeElement === document.body;
 		if (isLost && focused instanceof HTMLElement && content.contains(focused)) focused.focus();
