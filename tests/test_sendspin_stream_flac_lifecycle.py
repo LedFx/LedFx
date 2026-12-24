@@ -53,18 +53,14 @@ class TestFinishFlacDecoderHelper:
         mock_decoder = MagicMock()
         stream._flac_decoder = mock_decoder
         stream._flac_fmt_logged = True
-        stream._flac_pending_play_time_us = 99999
-        stream._flac_pending_sample_rate = 44100
-        stream._flac_pending_samples_emitted = 500
+        stream._flac_play_times_us.append(99999)
 
         stream._finish_flac_decoder("test reason")
 
         mock_decoder.finish.assert_called_once()
         assert stream._flac_decoder is None
         assert stream._flac_fmt_logged is False
-        assert stream._flac_pending_play_time_us == 0
-        assert stream._flac_pending_sample_rate == 48000
-        assert stream._flac_pending_samples_emitted == 0
+        assert not stream._flac_play_times_us
 
     def test_exception_in_finish_is_swallowed(self, stream: "SendspinAudioStream"):
         mock_decoder = MagicMock()

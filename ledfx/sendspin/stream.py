@@ -9,6 +9,7 @@ import heapq
 import logging
 import threading
 import time
+from collections import deque
 from collections.abc import Callable, Mapping
 from dataclasses import replace
 from pathlib import Path
@@ -197,14 +198,11 @@ class SendspinAudioStream:
         self._flac_decoder: _FlacDecoder | None = None
         self._flac_bit_depth: int = 16  # bit depth negotiated with server
         self._flac_fmt_logged: bool = False
-        # Timing context for the pyFLAC write callback.
-        # These are set immediately before each decoder.process() call so
-        # the callback can stamp every decoded PCM block with the correct
-        # play timestamp, even when one compressed chunk yields multiple
-        # callback invocations.
-        self._flac_pending_play_time_us: int = 0
-        self._flac_pending_sample_rate: int = self.DEFAULT_SAMPLE_RATE
-        self._flac_pending_samples_emitted: int = 0
+        # pyFLAC decodes in a thread of its own, some time after a chunk was
+        # given to it. So the play times of the chunks wait here for their audio.
+        self._flac_play_times_us: deque[int] = deque()
+        # Where the audio decoded last ends. Only pyFLAC's thread uses it.
+        self._flac_decoded_until_us: int = 0
 
         # Leftover samples from previous frame, carried over so every
         # callback receives exactly _SUB_CHUNK_SAMPLES samples.
@@ -283,9 +281,7 @@ class SendspinAudioStream:
             if audio_format.codec == AudioCodec.FLAC:
                 # pyFLAC path: decoded PCM is delivered to
                 # _flac_write_callback which calls _schedule_mono_samples
-                # directly.  Set the timing context before process() so the
-                # callback can timestamp each decoded PCM block correctly,
-                # even when one compressed chunk produces multiple blocks.
+                # directly.
                 if self._flac_decoder is None:
                     _LOGGER.info(
                         "Initialising FLAC decoder on first chunk "
@@ -296,13 +292,12 @@ class SendspinAudioStream:
                         audio_format.pcm_format.channels,
                     )
                     self._init_flac_decoder(audio_format)
-                self._flac_pending_play_time_us = play_time_us
-                self._flac_pending_sample_rate = sample_rate
-                self._flac_pending_samples_emitted = 0
                 try:
                     decoder = self._flac_decoder
                     if decoder is None:
                         raise RuntimeError("FLAC decoder failed to initialize")
+                    # First, since the callback can come before process() returns.
+                    self._flac_play_times_us.append(play_time_us)
                     decoder.process(chunk_data)
                 except Exception as e:
                     _LOGGER.warning(
@@ -372,7 +367,7 @@ class SendspinAudioStream:
         (Stage 2) share identical leftover-handling and scheduling logic
         without duplication.  Keeping the scheduling in one place also means
         the FLAC backend can be purely callback-driven (pyFLAC fires this
-        from within process()) without any duplicate heap/leftover state.
+        in its own thread) without any duplicate heap/leftover state.
 
         Args:
             samples:      Mono float32 numpy array of decoded audio.
@@ -525,10 +520,6 @@ class SendspinAudioStream:
                 )
                 codec_header = b"fLaC" + block_hdr + codec_header
             # Header contains only metadata — no audio expected.
-            # Initialise pending timing state to safe defaults.
-            self._flac_pending_play_time_us = 0
-            self._flac_pending_sample_rate = pcm.sample_rate
-            self._flac_pending_samples_emitted = 0
             try:
                 decoder.process(codec_header)
                 _LOGGER.debug(
@@ -559,20 +550,26 @@ class SendspinAudioStream:
         num_samples: int,
     ) -> None:
         """
-        pyFLAC write callback - called synchronously during process().
+        pyFLAC write callback - called in pyFLAC's own thread, for one block.
 
         ``audio`` is a NumPy array of shape ``(num_samples, num_channels)``
         with dtype ``int16`` (or matching the source bit depth).  Sample
         values are scaled to the source bit depth range
         (e.g. 16-bit FLAC yields values in ``[-32768, 32767]``).
 
-        Timing: ``_flac_pending_play_time_us`` is the play timestamp of the
-        first sample in the current compressed chunk.  Each callback
-        invocation advances the base timestamp by the number of mono samples
-        already emitted for that chunk so multiple FLAC frames within one
-        compressed chunk are stamped correctly.
+        Timing: each block takes the play time of the next chunk, as
+        aiosendspin puts one block in a chunk.  When no chunk waits, the block
+        is a further one of the last chunk and follows the audio before it.
         """
         try:
+            if self._flac_play_times_us:
+                play_time_us = self._flac_play_times_us.popleft()
+            else:
+                play_time_us = self._flac_decoded_until_us
+            self._flac_decoded_until_us = play_time_us + int(
+                num_samples / sample_rate * 1_000_000
+            )
+
             if not self._flac_fmt_logged:
                 _LOGGER.info(
                     "pyFLAC first block: dtype=%s shape=%s rate=%d "
@@ -584,12 +581,6 @@ class SendspinAudioStream:
                     num_samples,
                 )
                 self._flac_fmt_logged = True
-
-            # Advance the base timestamp by however many mono samples have
-            # already been emitted for this compressed chunk.
-            current_play_time_us = self._flac_pending_play_time_us + int(
-                self._flac_pending_samples_emitted / sample_rate * 1_000_000
-            )
 
             # Normalise to float32 in approximately [-1.0, 1.0].
             # pyFLAC delivers int32 with values in the range of the source
@@ -603,8 +594,7 @@ class SendspinAudioStream:
             else:
                 mono = audio.flatten().astype(np.float32) / scale
 
-            self._schedule_mono_samples(mono, current_play_time_us, sample_rate)
-            self._flac_pending_samples_emitted += num_samples
+            self._schedule_mono_samples(mono, play_time_us, sample_rate)
 
         except Exception:
             _LOGGER.exception("Error in pyFLAC write callback")
@@ -631,9 +621,8 @@ class SendspinAudioStream:
             _LOGGER.warning("FLAC decoder finish(%s) failed: %s", reason, e)
         self._flac_decoder = None
         self._flac_fmt_logged = False
-        self._flac_pending_play_time_us = 0
-        self._flac_pending_sample_rate = self.DEFAULT_SAMPLE_RATE
-        self._flac_pending_samples_emitted = 0
+        # finish() has ended pyFLAC's thread.
+        self._flac_play_times_us.clear()
 
     @staticmethod
     def _unpack_int24(data: bytes) -> NDArray[np.int32]:

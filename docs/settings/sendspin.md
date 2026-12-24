@@ -23,9 +23,9 @@ line tool doesn't have it yet (version 9.1.0, December 2026).
 
 With an older server LedFx says "This Sendspin server is too old for LedFx" in
 its log and as the reason the audio input doesn't work. Update Music Assistant,
-and LedFx connects by itself within about a minute. It says the same if something
-other than a Sendspin server answers at the address, so check that if your Music
-Assistant is new enough.
+and LedFx connects by itself within about a minute. It can say the same if
+something other than a Sendspin server answers at the address, so check that if
+your Music Assistant is new enough.
 
 Going back from LedFx 3 to LedFx 2? LedFx 2 can't read the Sendspin pairings that
 LedFx 3 saved. It still plays without them, but can't save new pairings. To
