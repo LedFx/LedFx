@@ -51,15 +51,16 @@ repos:
         language: pygrep
         entry: '\]\(/|^\[[^\]]+\]: +/'
         files: ^docs/.*\.md$
-  # What people read has one spelling: the docs, the texts of LedFx and the API.
+  # One spelling in texts, code and comments. The files that old versions of LedFx
+  # wrote have the other one, so what reads them has it too.
   - repo: local
     hooks:
       - id: color-not-colour
         name: color, not colour
         language: pygrep
         entry: '(?i)colour'
-        files: ^(docs/|ledfx/translations/|openapi/|testbed/|ui/)
         types: [text]
+        exclude: ^(ledfx/configuration/migrations/legacy\.py|tests/configuration/legacy/.*|\.pre-commit-config\.yaml)$
   # Renovate bumps ledfx/api/v2/docs/SCALAR_VERSION; this rebuilds the vendored
   # bundle to match, and autofix commits the result to the PR. A no-op (and
   # offline) when the bundle is already in step.
