@@ -38699,6 +38699,42 @@
             ],
             "title": "Artist"
           },
+          "duration_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How long the track is; null when the source doesn't tell it, as for a live stream",
+            "title": "Duration (ms)"
+          },
+          "is_playing": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "false while it is paused or stopped; null when the source doesn't tell it",
+            "title": "Is playing"
+          },
+          "position_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where the track is at the time of this answer. While is_playing is true, count on from here: a change notice comes after a pause, a resume or a seek, but not as it plays on. null when the source doesn't tell it",
+            "title": "Position (ms)"
+          },
           "title": {
             "anyOf": [
               {
@@ -38726,7 +38762,10 @@
           "title",
           "artist",
           "album",
-          "track_id"
+          "track_id",
+          "position_ms",
+          "duration_ms",
+          "is_playing"
         ],
         "title": "Track",
         "type": "object"

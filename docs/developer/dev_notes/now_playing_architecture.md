@@ -69,7 +69,7 @@ class TrackMetadata:
     updated_at: Optional[float] = None
 ```
 
-`position`, `duration` and `playing` are what the provider had when it reported; nothing polls for them. `track_identity()` returns `(title, artist, album, track_id)` — used for change detection.
+`position`, `duration` and `playing` are what the provider had when it reported; nothing polls for them. `position_now()` moves the position on from when the `TrackMetadata` was made, so make it as soon as the position is read. v2 shows that one, and gets a notice only when a client that counts on by itself would be wrong (`_counts_wrong` in `service.py`). `track_identity()` returns `(title, artist, album, track_id)` — used for change detection.
 
 ### ArtworkReference
 

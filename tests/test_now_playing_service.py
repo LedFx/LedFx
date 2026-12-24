@@ -6,6 +6,7 @@ import io
 import ipaddress
 import os
 import time
+from collections.abc import Callable
 from pathlib import Path
 from typing import cast
 from unittest.mock import MagicMock, patch
@@ -15,6 +16,7 @@ import pytest
 from PIL import Image
 from pydantic import ValidationError
 
+from ledfx.api.v2.resource_notices import notices_of
 from ledfx.assets import Assets
 from ledfx.configuration.fields import VirtualId
 from ledfx.configuration.models import GlobalEffectUpdate, Preset
@@ -259,6 +261,147 @@ class TestNowPlayingServiceSetMetadata:
 
         assert meta.updated_at >= before
         assert meta.updated_at <= after
+
+
+class _Clock:
+    """The clock that positions count on, moved by hand."""
+
+    def __init__(self) -> None:
+        self.now = 1000.0
+
+    def __call__(self) -> float:
+        return self.now
+
+
+@pytest.fixture
+def clock(monkeypatch: pytest.MonkeyPatch) -> _Clock:
+    clock = _Clock()
+    monkeypatch.setattr("ledfx.nowplaying.models.monotonic", clock)
+    return clock
+
+
+def _song(
+    position: float | None = None,
+    *,
+    title: str | None = "Song",
+    duration: float | None = 210.0,
+    playing: bool | None = True,
+) -> TrackMetadata:
+    return TrackMetadata(
+        source_id="mpris",
+        title=title,
+        position=position,
+        duration=duration,
+        playing=playing,
+    )
+
+
+class TestPositionNow:
+    def test_it_goes_on_while_the_track_plays(self, clock: _Clock) -> None:
+        song = _song(10.0)
+        clock.now += 2
+        assert song.position_now() == 12.0
+
+    @pytest.mark.parametrize("playing", [False, None])
+    def test_it_stays_while_nobody_says_that_it_plays(
+        self, clock: _Clock, playing: bool | None
+    ) -> None:
+        song = _song(10.0, playing=playing)
+        clock.now += 2
+        assert song.position_now() == 10.0
+
+    def test_it_ends_with_the_track(self, clock: _Clock) -> None:
+        song = _song(209.0)
+        clock.now += 5
+        assert song.position_now() == 210.0
+
+    def test_a_track_of_unknown_length_goes_on(self, clock: _Clock) -> None:
+        song = _song(209.0, duration=None)
+        clock.now += 5
+        assert song.position_now() == 214.0
+
+    def test_none_stays_none(self, clock: _Clock) -> None:
+        song = _song(None)
+        clock.now += 2
+        assert song.position_now() is None
+
+
+class TestNoticesOfThePosition:
+    """Who shows the position counts on from the last answer. A notice comes when
+    that goes wrong, and not before."""
+
+    @pytest.fixture
+    def told(
+        self, service: NowPlayingService, ledfx: _DummyLedFx
+    ) -> Callable[..., int]:
+        """Reports a track, and says how many notices that sent."""
+
+        def report(song: TrackMetadata) -> int:
+            before = len(ledfx.events.fired)
+            service.set_metadata("mpris", song)
+            notices = [
+                notice
+                for event in ledfx.events.fired[before:]
+                for notice in notices_of(event)
+            ]
+            assert all(notice.resource == Resource.NOW_PLAYING for notice in notices)
+            return len(notices)
+
+        return report
+
+    # Some players tell no title, as for a stream.
+    @pytest.mark.parametrize("title", ["Song", None])
+    def test_plain_progress_sends_none(
+        self, told: Callable[..., int], clock: _Clock, title: str | None
+    ) -> None:
+        assert told(_song(10.0, title=title)) > 0
+        for second in range(1, 11):
+            clock.now += 1
+            late = 0.4 * (second % 2)  # players round, and are late at times
+            assert told(_song(10.0 + second - late, title=title)) == 0
+
+    def test_each_pause_resume_and_seek_sends_one(
+        self, told: Callable[..., int], clock: _Clock
+    ) -> None:
+        told(_song(10.0))
+        clock.now += 1
+        assert told(_song(11.0, playing=False)) == 1
+        clock.now += 60
+        assert told(_song(11.0, playing=False)) == 0
+        assert told(_song(11.0)) == 1
+        clock.now += 1
+        assert told(_song(17.0)) == 1  # five seconds on
+        assert told(_song(17.0, playing=False)) == 1
+        assert told(_song(12.0, playing=False)) == 1  # back, while it is paused
+        assert told(_song(12.0, playing=False)) == 0
+
+    def test_the_same_song_again_sends_one(
+        self, told: Callable[..., int], clock: _Clock
+    ) -> None:
+        told(_song(209.0))
+        clock.now += 1
+        assert told(_song(0.0)) == 1
+
+    def test_what_a_source_tells_later_sends_one(
+        self, told: Callable[..., int], clock: _Clock
+    ) -> None:
+        told(_song(duration=None, playing=None))
+        assert told(_song(duration=None, playing=False)) == 1
+        assert told(_song(duration=210.0, playing=False)) == 1
+        assert told(_song(0.0, playing=False)) == 1
+        assert told(_song(None, playing=False)) == 1
+
+    def test_the_computers_clock_may_be_set(
+        self,
+        told: Callable[..., int],
+        clock: _Clock,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """The position is as of each answer, so nobody has to read it again."""
+        told(_song(10.0))
+        clock.now += 1
+        monkeypatch.setattr("ledfx.nowplaying.service.time.time", lambda: 5.0)
+        assert told(_song(11.0)) == 0
 
 
 class TestCoverWithAUrl:

@@ -282,6 +282,10 @@ class NowPlayingUpdate(BaseModel):
 # ---- what plays ----
 
 
+def _in_ms(seconds: float | None) -> int | None:
+    return None if seconds is None else round(seconds * 1000)
+
+
 class Track(BaseModel):
     """The track that plays, as its source names it."""
 
@@ -291,6 +295,19 @@ class Track(BaseModel):
     artist: str | None
     album: str | None
     track_id: str | None
+    position_ms: int | None = Field(
+        description="Where the track is at the time of this answer. While is_playing "
+        "is true, count on from here: a change notice comes after a pause, a resume "
+        "or a seek, but not as it plays on. null when the source doesn't tell it"
+    )
+    duration_ms: int | None = Field(
+        description="How long the track is; null when the source doesn't tell it, as "
+        "for a live stream"
+    )
+    is_playing: bool | None = Field(
+        description="false while it is paused or stopped; null when the source "
+        "doesn't tell it"
+    )
 
     @classmethod
     def of(cls, metadata: TrackMetadata) -> Self:
@@ -299,6 +316,9 @@ class Track(BaseModel):
             artist=metadata.artist,
             album=metadata.album,
             track_id=metadata.track_id,
+            position_ms=_in_ms(metadata.position_now()),
+            duration_ms=_in_ms(metadata.duration),
+            is_playing=metadata.playing,
         )
 
 

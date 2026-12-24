@@ -106,7 +106,15 @@ async def test_read_a_track_and_its_cover(v2_client: Client) -> None:
     # are.
     assert await resp.json() == {
         "source": "sendspin",
-        "track": {"title": "Song", "artist": "Artist", "album": None, "track_id": None},
+        "track": {
+            "title": "Song",
+            "artist": "Artist",
+            "album": None,
+            "track_id": None,
+            "position_ms": None,
+            "duration_ms": None,
+            "is_playing": None,
+        },
         "artwork": {
             "src": "now_playing/now_playing.png",
             "content_type": "image/png",
@@ -120,6 +128,36 @@ async def test_read_a_track_and_its_cover(v2_client: Client) -> None:
         "local_players": False,
         "config": DEFAULTS,
     }
+
+
+async def test_the_position_is_as_of_the_answer(
+    v2_client: Client, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    now = 1000.0
+    monkeypatch.setattr("ledfx.nowplaying.models.monotonic", lambda: now)
+
+    async def timing() -> tuple[object, object, object]:
+        track = (await (await v2_client.get(NOW_PLAYING)).json())["track"]
+        return track["position_ms"], track["duration_ms"], track["is_playing"]
+
+    def report(position: float, *, playing: bool) -> None:
+        song = TrackMetadata(
+            source_id="mpris",
+            title="Song",
+            position=position,
+            duration=210.4567,
+            playing=playing,
+        )
+        core_of(v2_client).now_playing.set_metadata("mpris", song)
+
+    report(10.0, playing=True)
+    now += 2
+    assert await timing() == (12000, 210457, True)
+    now += 300
+    assert await timing() == (210457, 210457, True)
+    report(30.25, playing=False)
+    now += 2
+    assert await timing() == (30250, 210457, False)
 
 
 async def test_a_cover_is_one_of_the_users_assets(

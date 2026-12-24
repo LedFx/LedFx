@@ -22031,6 +22031,21 @@ export interface components {
             album: string | null;
             /** Artist */
             artist: string | null;
+            /**
+             * Duration (ms)
+             * @description How long the track is; null when the source doesn't tell it, as for a live stream
+             */
+            duration_ms: number | null;
+            /**
+             * Is playing
+             * @description false while it is paused or stopped; null when the source doesn't tell it
+             */
+            is_playing: boolean | null;
+            /**
+             * Position (ms)
+             * @description Where the track is at the time of this answer. While is_playing is true, count on from here: a change notice comes after a pause, a resume or a seek, but not as it plays on. null when the source doesn't tell it
+             */
+            position_ms: number | null;
             /** Title */
             title: string | null;
             /** Track */

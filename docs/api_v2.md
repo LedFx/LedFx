@@ -393,9 +393,14 @@ Now playing:
 
 | Method and path | What it does |
 |---|---|
-| `GET /now-playing` | The track that plays, its cover with the gradients made from it, and the settings (`local_players` and `config`). `track` and `artwork` are `null` when nothing plays |
+| `GET /now-playing` | The track that plays and where in it (`position_ms`, `duration_ms`, `is_playing`), its cover with the gradients made from it, and the settings (`local_players` and `config`). `track` and `artwork` are `null` when nothing plays |
 | `PATCH /now-playing` | Change only the settings you send, for example `{"config": {"gradient": {"enabled": true}}}` |
 
+- `track.position_ms` is where the track is at the time of the answer, so the clock of
+  the client doesn't matter. While `is_playing` is true, count on from there. After a
+  pause, a resume, a seek or another length, the `now_playing` notice comes: read again.
+  None comes as the track plays on, so there is no need to ask from time to time. A
+  source that doesn't tell one of the three has `null` there.
 - `artwork.src` is LedFx's own copy of the picture: its path in the user's
   assets (`now_playing/now_playing.png`), which an effect's `image_source` takes.
   It can stay the same for the next cover; `artwork.hash` changes. The address
