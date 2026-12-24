@@ -1,0 +1,86 @@
+# Raises locked packages that have a published security fix, in one PR that a person
+# merges. tools/security_fixes.py says why Renovate doesn't do this.
+name: Security fixes
+
+on:
+  schedule:
+    - cron: "23 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-fixes
+  cancel-in-progress: false
+
+jobs:
+  raise:
+    name: Raise packages with a security fix
+    if: github.repository == 'LedFx/LedFx'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: ui/package.json
+          package-manager-cache: false
+      - name: Look for fixes and lock them
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          uv run --frozen --only-group dev python tools/security_fixes.py > "$RUNNER_TEMP/body.md"
+          cat "$RUNNER_TEMP/body.md" >> "$GITHUB_STEP_SUMMARY"
+      # The app token, not GITHUB_TOKEN: a PR made with that one starts no CI.
+      - name: Mint the ledfx-automation token
+        id: bot-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ secrets.AUTOMATION_APP_CLIENT_ID }}
+          private-key: ${{ secrets.AUTOMATION_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+      - name: Open, renew or close the PR
+        env:
+          GH_TOKEN: ${{ steps.bot-token.outputs.token }}
+          BRANCH: automation/security-fixes
+          TITLE: "chore(deps): raise packages with security fixes"
+        run: |
+          pr=$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number // empty')
+          if git diff --quiet; then
+            if [ -n "$pr" ]; then
+              gh pr close "$pr" --delete-branch --comment "Nothing is left to raise on main."
+            fi
+            exit 0
+          fi
+          {
+            echo
+            echo "A release younger than 14 days has a dated entry in \`pyproject.toml\`. The entry goes"
+            echo "out again at that age, also through this PR. \`security-fixes.yml\` writes this branch"
+            echo "again when there is another fix: commits added by hand are lost then."
+          } >> "$RUNNER_TEMP/body.md"
+          git checkout --quiet -B "$BRANCH"
+          git -c user.name="ledfx-automation[bot]" \
+            -c user.email="ledfx-automation[bot]@users.noreply.github.com" \
+            commit --quiet --all --message "$TITLE"
+          gh auth setup-git
+          # The same locks pushed again would only start all checks again.
+          if git fetch --quiet origin "$BRANCH" &&
+            git diff --quiet FETCH_HEAD HEAD -- pyproject.toml uv.lock ui/package*.json testbed/package*.json; then
+            echo "The branch has these fixes already."
+          else
+            git push --force origin "$BRANCH"
+          fi
+          if [ -n "$pr" ]; then
+            gh pr edit "$pr" --body-file "$RUNNER_TEMP/body.md"
+          else
+            gh pr create --base main --head "$BRANCH" --title "$TITLE" --label dependencies \
+              --body-file "$RUNNER_TEMP/body.md"
+          fi
