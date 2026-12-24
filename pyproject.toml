@@ -130,9 +130,9 @@ asyncio_mode = "auto"
 timeout = 30
 
 [tool.uv]
-# 0.12.12 is the first release that also keeps files uploaded after the
-# exclude-newer cutoff out of uv.lock. Renovate and setup-uv both read this.
-required-version = ">=0.12.12"
+# Older releases write uv.lock in another form, so its lines went back and forth
+# with whoever locked last. Renovate and setup-uv both read this.
+required-version = ">=0.13.9"
 # Match Renovate's 14-day minimumReleaseAge (LedFx/renovate-config), including
 # for lock file maintenance, which Renovate does not delay.
 exclude-newer = "14 days"
