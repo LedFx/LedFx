@@ -8,7 +8,7 @@ import numpy as np
 from PIL import Image
 from pydantic import Field
 
-from ledfx.configuration.fields import CoercedFloat, CoercedInt, OneOf
+from ledfx.configuration.fields import CoercedFloat, CoercedInt, InForms, OneOf
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.effects.audio import AudioReactiveEffect
 from ledfx.effects.twod import Twod
@@ -90,25 +90,55 @@ class GameOfLifeVisualiser(Twod):
 
     class Config(Twod.Config):
         health_checks: Annotated[
-            str, OneOf([option.value for option in HealthOptions])
+            str,
+            OneOf([option.value for option in HealthOptions]),
+            InForms(
+                title="Start again",
+                help="When LedFx fills the matrix with new cells, because the old "
+                "ones came to a stop.",
+            ),
         ] = Field(
             HealthOptions.ALL.value,
             description="Check for and correct common unhealthy states",
         )
-        base_game_speed: CoercedInt = Field(
-            30, description="Base number of steps per second to run", ge=1, le=60
-        )
-        health_check_interval: CoercedInt = Field(
-            5, description="Number of seconds between health checks", ge=1, le=30
-        )
+        base_game_speed: Annotated[
+            CoercedInt,
+            InForms(
+                title="Speed",
+                help="How many steps the game makes in a second when the sound is "
+                "loudest.",
+            ),
+        ] = Field(30, description="Base number of steps per second to run", ge=1, le=60)
+        health_check_interval: Annotated[
+            CoercedInt,
+            InForms(
+                title="Time between checks (seconds)",
+                help="How often LedFx looks whether the cells came to a stop.",
+            ),
+        ] = Field(5, description="Number of seconds between health checks", ge=1, le=30)
         frequency_range: Annotated[
-            str, OneOf(list(AudioReactiveEffect.POWER_FUNCS_MAPPING.keys()))
+            str,
+            OneOf(list(AudioReactiveEffect.POWER_FUNCS_MAPPING.keys())),
+            InForms(help="The part of the sound that speeds the game up."),
         ] = Field(
             "Lows (beat+bass)",
             description="Frequency range for life generation impulse",
         )
-        beat_inject: bool = Field(True, description="Generate entities on beat")
-        impulse_decay: CoercedFloat = Field(
+        beat_inject: Annotated[
+            bool,
+            InForms(
+                title="New cells on the beat",
+                help="Each beat puts a few more cells on the matrix.",
+            ),
+        ] = Field(True, description="Generate entities on beat")
+        impulse_decay: Annotated[
+            CoercedFloat,
+            InForms(
+                title="Fade speed of a beat",
+                help="How fast the game slows down again after a beat. At 0.01 it "
+                "always runs at full speed.",
+            ),
+        ] = Field(
             0.05,
             description="Decay filter applied to the life generation impulse",
             ge=0.01,

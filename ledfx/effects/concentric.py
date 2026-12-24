@@ -4,9 +4,9 @@ import numpy as np
 from PIL import Image, ImageFilter
 from pydantic import Field
 
-from ledfx.configuration.fields import HIDDEN, CoercedFloat, OneOf
+from ledfx.configuration.fields import HIDDEN, CoercedFloat, InForms
 from ledfx.configuration.plugin import TypedConfig
-from ledfx.effects.audio import AudioReactiveEffect
+from ledfx.effects.audio import FrequencyRange
 from ledfx.effects.gradient import GradientEffect
 from ledfx.effects.twod import Twod
 
@@ -37,26 +37,52 @@ class Concentric(Twod, GradientEffect):
         background_mode: Annotated[Literal["additive", "overwrite"], HIDDEN] = Field(
             "additive"
         )
-        frequency_range: Annotated[
-            str, OneOf(list(AudioReactiveEffect.POWER_FUNCS_MAPPING.keys()))
-        ] = Field("Lows (beat+bass)", description="Frequency range for beat detection")
-        invert: bool = Field(False, description="Invert propagation direction")
-        power_multiplier: CoercedFloat = Field(
-            0.5, description="Frequency range's power multiplier", ge=0.0, le=1.0
+        frequency_range: FrequencyRange = Field(
+            "Lows (beat+bass)", description="Frequency range for beat detection"
         )
-        gradient_scale: CoercedFloat = Field(
-            1, description="Scales the gradient", ge=0.1, le=10.0
-        )
-        stretch_height: CoercedFloat = Field(
-            1, description="Stretches the gradient vertically", ge=0.1, le=5.0
-        )
-        center_smoothing: CoercedFloat = Field(
-            0.5, description="Soften the center point", ge=0.0, le=5.0
-        )
+        invert: Annotated[
+            bool,
+            InForms(
+                title="Run inwards",
+                help="The rings run to the middle. Off: away from it.",
+            ),
+        ] = Field(False, description="Invert propagation direction")
+        power_multiplier: Annotated[
+            CoercedFloat,
+            InForms(
+                title="Reactivity",
+                help="How much faster the rings run the louder the sound is. At 0 the "
+                "sound changes nothing.",
+            ),
+        ] = Field(0.5, description="Frequency range's power multiplier", ge=0.0, le=1.0)
+        gradient_scale: Annotated[
+            CoercedFloat,
+            InForms(
+                title="Width of the rings", help="Higher gives fewer and wider rings."
+            ),
+        ] = Field(1, description="Scales the gradient", ge=0.1, le=10.0)
+        stretch_height: Annotated[
+            CoercedFloat,
+            InForms(
+                title="Height of the rings",
+                help="At 1 they are round, and above it taller than wide.",
+            ),
+        ] = Field(1, description="Stretches the gradient vertically", ge=0.1, le=5.0)
+        center_smoothing: Annotated[
+            CoercedFloat,
+            InForms(
+                title="Soft middle",
+                help="How much the smallest rings run into each other. 0: not at all.",
+            ),
+        ] = Field(0.5, description="Soften the center point", ge=0.0, le=5.0)
         # To avoid static during breaks etc...
-        idle_speed: CoercedFloat = Field(
-            1, description="Idle motion speed", ge=0.0, le=1
-        )
+        idle_speed: Annotated[
+            CoercedFloat,
+            InForms(
+                title="Speed",
+                help="How fast the rings run by themselves, also in silence.",
+            ),
+        ] = Field(1, description="Idle motion speed", ge=0.0, le=1)
 
     config = TypedConfig(Config)
 

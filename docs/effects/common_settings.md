@@ -10,21 +10,21 @@ Settings in both 1d Strip and 2d Matrix effects.
 
 A 0 to 1 range slider to apply as a multiplier against the final rendered effect
 
-### Background Color
+### Background color
 
-A simple color picker for use in background render operations
+Is mixed into the picture, and shows alone where the effect draws nothing. Black is no background. On a matrix, **Background mode** can keep it out of what the effect draws.
 
-### Background Brightness
+### Background brightness
 
-A brightness slider modifier applied to background color
+How bright the background color is.
 
-### Gradient Roll
+### Color speed (`gradient_roll`)
 
 In effects that use a gradient. Shifts the gradient a little further every frame, range 0 to 10. 0 holds it still.
 
-### Gradient Roll Bass
+### Extra color speed with the bass (`gradient_roll_bass`)
 
-In audio reactive effects that have Gradient Roll. Rolls the gradient faster while the bass is loud, range 0 to 10. 0 (default) ignores the music, 1 rolls up to twice as fast, 10 up to eleven times as fast. It does nothing while Gradient Roll is 0.
+In audio reactive effects that have Color speed. Rolls the gradient faster while the bass is loud, range 0 to 10. 0 (default) ignores the music, 1 rolls up to twice as fast, 10 up to eleven times as fast. It does nothing while Color speed is 0.
 
 ## 1d Strip Only
 
@@ -34,7 +34,7 @@ Common settings specific to 1d strip effects.
 
 Amount to blur the effect, range 0 to 10
 
-### Flip
+### Turn around (`flip`)
 
 Will swap the left to right order of the effect render
 
@@ -46,13 +46,13 @@ Mirrors the effect render about the center point
 
 Common settings specific to 2d Matrix effects.
 
-### Flip Horizontal
+### Flip horizontal
 
-Will flip the 2d matrix in the horizontal plane. Reverse the left to rigth rendering
+Swaps left and right.
 
-### Flip Vertical
+### Flip vertical
 
-Will flip the 2d matrix in the vertical plane. Reverse the top to bottom rendering
+Swaps top and bottom.
 
 ### Rotate
 
@@ -68,7 +68,7 @@ Shows how fast LedFx draws the effect, and writes it to the log, too.
 
 See [The frame rate of an effect](../troubleshoot/network.md#the-frame-rate-of-an-effect) for more details.
 
-### Background Mode
+### Background mode
 
 Currently only implemented for 2d matrix effects. Some effects where background mode is not practical or applicable have all background controls default and hidden.
 

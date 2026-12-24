@@ -38,15 +38,15 @@ There are several controls for the Radial effect, but once understood, their app
 
 It is important to understand the basic principle of the Radial Effect.
 
-Via the setting of **SOURCE VIRTUAL** the current 1d pixel frame from that source virtual is rendered into the matrix space and then rotated about the center in a sweep to fill the matrix.
+Via the setting of **Source light** the current 1d pixel frame from that source virtual is rendered into the matrix space and then rotated about the center in a sweep to fill the matrix.
 
 In the default configuration this should produce a well formed circular effect.
 
-### Source Virtual example
+### Source light example
 
 A 1d strip static effect, in this case **gradient**, is being used to keep images consistent in the following examples.
 
-An audio reactive effect for the **SOURCE VIRTUAL** is where things really come alive!
+An audio reactive effect for the **Source light** is where things really come alive!
 
 ![source virtual](../../_static/effects/matrix/radial/radial3.png)
 
@@ -56,53 +56,53 @@ Left maps to the matrix center, and right to the outside edge. Then the strip is
 
 ![Render details](../../_static/effects/matrix/radial/radial4.png)
 
-This gives a clean circular pattern that will update live as the Source Virtual renders its own effect.
+This gives a clean circular pattern that will update live as the source light renders its own effect.
 
 ![Radial circle](../../_static/effects/matrix/radial/radial5.png)
 
-**ROTATE** and **BRIGHTNESS** are standard matrix controls for 90 degree step rotation and overall effect brightness, and not specific to Radial.
+**Rotate** and **Brightness** are standard matrix controls for 90 degree step rotation and overall effect brightness, and not specific to Radial.
 
 ### Edges
 
-**EDGES** at the default 0 implies a circular mapping.
+**Edges** at the default 0 implies a circular mapping.
 
-Moving **EDGES** to 1 will trigger a linear mapping from the center out, leading to a mirrored vertical pattern.
+Moving **Edges** to 1 will trigger a linear mapping from the center out, leading to a mirrored vertical pattern.
 
 ![Radial Linear](../../_static/effects/matrix/radial/radial6.png)
 
-**EDGES** set to 2 will trigger an oval.
+**Edges** set to 2 will trigger an oval.
 
 ![Radial Oval](../../_static/effects/matrix/radial/radial7.png)
 
-**EDGES** set to 3 gives us the first true polygon effect
+**Edges** set to 3 gives us the first true polygon effect
 
 ![Radial Triangle](../../_static/effects/matrix/radial/radial8.png)
 
-Things become more predictable as **EDGES** moves from 3 all the way up to 8
+Things become more predictable as **Edges** moves from 3 all the way up to 8
 
 ![Radial Octagon](../../_static/effects/matrix/radial/radial9.png)
 
-### Polygon Switch
+### Straight edges
 
-The **POLYGON** switch allows the inversion of the edge mapping for values 3 and above. It has no effect for values of 0 to 2.
+The **Straight edges** switch allows the inversion of the edge mapping for values 3 and above. It has no effect for values of 0 to 2.
 
-Using the example of a 3 edge triangle, turning the **POLYGON** switch to False we get
+Using the example of a 3 edge triangle, turning the **Straight edges** switch off we get
 
 ![Radial Inverted Triangle](../../_static/effects/matrix/radial/radial10.png)
 
-Here is 5 edge, to set us up for the **STAR** slider example
+Here is 5 edge, to set us up for the **Star** slider example
 
 ![Radial Inverted Pentagon](../../_static/effects/matrix/radial/radial11.png)
 
-### Star Slider
+### Star
 
-The **STAR** slider allows the polygon edges to be pushed or pulled around the center point. Note it has no effect if the **POLYGON** switch is False.
+The **Star** slider allows the polygon edges to be pushed or pulled around the center point. Note it has no effect if **Straight edges** is off.
 
-First lets turn **POLYGON** back to True so we get a well formed pentagon.
+First lets turn **Straight edges** back on so we get a well formed pentagon.
 
 ![Radial Pentagon](../../_static/effects/matrix/radial/radial12.png)
 
-Move the **STAR** slider to -0.11, as negative values give sharper points, and we achieve a well formed pentangle.
+Move the **Star** slider to -0.11, as negative values give sharper points, and we achieve a well formed pentangle.
 
 ![Radial pentangle](../../_static/effects/matrix/radial/radial13.png)
 
@@ -110,33 +110,33 @@ Moving the slider further we can deform the polygon to the extreme, in this case
 
 ![Radial Pentaleaf](../../_static/effects/matrix/radial/radial14.png)
 
-Positive **STAR** values give a more organic effect, in this example at 0.28
+Positive **Star** values give a more organic effect, in this example at 0.28
 
 ![Radial Pentagonic](../../_static/effects/matrix/radial/radial15.png)
 
 ### Rotation
 
-The **ROTATION** slider allows the effect to be smoothly rotated to any position if the **SPIN** slider is set to zero, so it is otherwise static. So triangles for example can be precisely pointed down.
+The **Rotation** slider allows the effect to be smoothly rotated to any position if the **Spin** slider is set to zero, so it is otherwise static. So triangles for example can be precisely pointed down.
 
 ![Radial Triangle Down](../../_static/effects/matrix/radial/radial16.png)
 
 ### Twist
 
-**TWIST** is used to impose a spiral transform onto the effect.
+**Twist** is used to impose a spiral transform onto the effect.
 
 Partial values such as 0.5 will apply the spiral, but start and end will not match, generating an artifact.
 
-In these examples we will twist with **EDGES** set to 0 for a circular effect.
+In these examples we will twist with **Edges** set to 0 for a circular effect.
 
 ![Radial Circle Twist a little](../../_static/effects/matrix/radial/radial17.png)
 
-Whole numbers will give a well formed spiral effect with the number of spokes matching the value, so in this example **TWIST** is set to 3
+Whole numbers will give a well formed spiral effect with the number of spokes matching the value, so in this example **Twist** is set to 3
 
 ![Radial Circle Twist a little](../../_static/effects/matrix/radial/radial18.png)
 
 ### Spin
 
-The **SPIN** slider can be used to spin the effect in a clockwise or anti-clockwise direction, using the selected **FREQUENCY RANGE** as the audio impulse and the **SPIN** slider magnitude to influence the level of impulse injected into the spin filter.
+The **Spin** slider can be used to spin the effect in a clockwise or anti-clockwise direction, using the selected **Frequency range** as the audio impulse and the **Spin** slider magnitude to influence the level of impulse injected into the spin filter.
 
 <picture>
    <source srcset="../../_static/effects/matrix/radial/radial19.gif" type="image/webp">
@@ -144,9 +144,9 @@ The **SPIN** slider can be used to spin the effect in a clockwise or anti-clockw
 </picture>
 <br><br>
 
-### X and Y offset
+### The middle
 
-Finally the **X OFFSET** and **Y OFFSET** sliders can be used to place the center of the effect anywhere in the matrix. In this case, we will push the center into the top left corner and have the 3 pointed inverted polygon sweeping past.
+Finally **Middle, from left to right** and **Middle, from top to bottom** can be used to place the center of the effect anywhere in the matrix. In this case, we will push the center into the top left corner and have the 3 pointed inverted polygon sweeping past.
 
 <picture>
    <source srcset="../../_static/effects/matrix/radial/radial20.gif" type="image/webp">

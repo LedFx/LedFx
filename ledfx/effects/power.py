@@ -1,12 +1,15 @@
+from typing import Annotated
+
 import numpy as np
 from pydantic import Field
 
 from ledfx.color import parse_color
-from ledfx.configuration.fields import CoercedFloat, Color
+from ledfx.configuration.fields import CoercedFloat, Color, InForms
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.effects import Mirror
 from ledfx.effects.audio import AudioReactiveEffect
 from ledfx.effects.gradient import GradientEffect
+from ledfx.effects.settings import Blur
 
 
 class PowerAudioEffect(AudioReactiveEffect, GradientEffect):
@@ -21,14 +24,30 @@ class PowerAudioEffect(AudioReactiveEffect, GradientEffect):
 
     class Config(GradientEffect.Config):
         mirror: Mirror = Field(True, description="Mirror the effect")
-        blur: CoercedFloat = Field(
-            0.0, description="Amount to blur the effect", ge=0.0, le=10
-        )
-        sparks_color: Color = Field("#ffffff", description="Flash on percussive hits")
-        bass_decay_rate: CoercedFloat = Field(
+        blur: Blur = Field(0.0, description="Amount to blur the effect", ge=0.0, le=10)
+        sparks_color: Annotated[
+            Color,
+            InForms(
+                title="Color of the sparks",
+                help="They light up on each hit, such as a drum.",
+            ),
+        ] = Field("#ffffff", description="Flash on percussive hits")
+        bass_decay_rate: Annotated[
+            CoercedFloat,
+            InForms(
+                title="Fade speed of the bass",
+                help="How fast the bar fades after the bass. Higher is faster.",
+            ),
+        ] = Field(
             0.05, description="Bass decay rate. Higher -> decays faster.", ge=0, le=1
         )
-        sparks_decay_rate: CoercedFloat = Field(
+        sparks_decay_rate: Annotated[
+            CoercedFloat,
+            InForms(
+                title="Fade speed of the sparks",
+                help="How fast they go out. Higher is faster.",
+            ),
+        ] = Field(
             0.15, description="Sparks decay rate. Higher -> decays faster.", ge=0, le=1
         )
 

@@ -5,12 +5,17 @@ So the LEDs at its ends are as bright as the share of them that it covers.
 """
 
 from functools import lru_cache
-from typing import Literal, NamedTuple
+from typing import Annotated, Literal, NamedTuple
 
 import numpy as np
 from numpy.typing import NDArray
 
-Align = Literal["left", "right", "invert", "center"]
+from ledfx.configuration.fields import InForms
+
+Align = Annotated[
+    Literal["left", "right", "invert", "center"],
+    InForms(help="Where in its part of the light each bar starts."),
+]
 
 # Bars with fewer LEDs than this, on average, have partly lit ends. On longer
 # ones each step is small, and a sharp end looks better.

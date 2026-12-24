@@ -28,16 +28,36 @@ class Strobe(AudioReactiveEffect, GradientEffect):
     HIDDEN_KEYS: ClassVar[list[str]] = ["gradient_roll", "gradient_roll_bass"]
 
     class Config(GradientEffect.Config):
-        strobe_frequency: Annotated[str, OneOf(list(STROBE_MAPPINGS.keys()))] = Field(
+        strobe_frequency: Annotated[
+            str,
+            OneOf(list(STROBE_MAPPINGS.keys())),
+            InForms(
+                title="Flashes per beat",
+                help="How often the light flashes in each beat.",
+            ),
+        ] = Field(
             list(STROBE_MAPPINGS.keys())[1], description="How many strobes per beat"
         )
-        strobe_decay: CoercedFloat = Field(
+        strobe_decay: Annotated[
+            CoercedFloat,
+            InForms(
+                title="Fade speed of a flash",
+                help="How fast each flash goes out. Higher is shorter and sharper.",
+            ),
+        ] = Field(
             1.5,
             description="How rapidly a single strobe hit fades. Higher -> faster fade",
             ge=1,
             le=10,
         )
-        beat_decay: CoercedFloat = Field(
+        beat_decay: Annotated[
+            CoercedFloat,
+            InForms(
+                title="Fade speed within a beat",
+                help="How much darker each flash of a beat is than the one before. At "
+                "0 all are as bright.",
+            ),
+        ] = Field(
             2,
             description="How much the strobes fade across the beat. Higher -> less bright strobes towards end of beat",
             ge=0,
@@ -46,6 +66,7 @@ class Strobe(AudioReactiveEffect, GradientEffect):
         strobe_pattern: Annotated[
             Literal["****", "*.*.", ".*.*", "*...", "...*"],
             InForms(
+                title="Beats with a flash",
                 help="On which beats of four it flashes. LedFx can't hear which beat "
                 "is the first of a bar, so try another if it is off.",
                 labels={

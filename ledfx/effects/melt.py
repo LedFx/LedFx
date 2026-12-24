@@ -13,21 +13,21 @@ from ledfx.effects.hsv_effect import HSVEffect
 class Melt(AudioReactiveEffect, HSVEffect):
     NAME = "Melt"
     CATEGORY = "Atmospheric"
-    SUMMARY = "Bands of color that flow into each other, faster with the bass."
+    SUMMARY = "Stripes of color that flow into each other, faster with the bass."
     SEARCH_WORDS = ("liquid", "waves", "psychedelic", "ambient")
 
     class Config(HSVEffect.Config):
         speed: Annotated[
             CoercedFloat,
             InForms(
-                help="How fast the bands flow by themselves. What the bass adds is "
+                help="How fast the stripes flow by themselves. What the bass adds is "
                 "up to Reactivity."
             ),
         ] = Field(0.5, description="Effect Speed modifier", ge=0.001, le=1)
         reactivity: Annotated[
             CoercedFloat,
             InForms(
-                help="How much speed the bass adds to the bands. It is as much at "
+                help="How much speed the bass adds to the flow. It is as much at "
                 "every Speed."
             ),
         ] = Field(0.5, description="Audio Reactive modifier", ge=0.0001, le=1)

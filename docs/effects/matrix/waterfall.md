@@ -22,7 +22,7 @@ The Waterfall effect includes a few unique controls:
 
 ![Splash](../../_static/effects/matrix/waterfall/reset.png)
 
-### BANDS
+### Bars
 
 Controls how many vertical frequency bands are displayed across the matrix width. Each band represents a portion of the audio frequency spectrum.
 
@@ -33,7 +33,7 @@ More bands provide finer frequency resolution but may be harder to distinguish o
 
 ---
 
-### DROP SECS
+### Time to fall (seconds)
 
 Controls the scrolling speed by setting how many seconds it takes for the waterfall to scroll from the top to the bottom of the matrix (or from center to edge in center mode).
 
@@ -43,7 +43,7 @@ Controls the scrolling speed by setting how many seconds it takes for the waterf
 Lower values create faster scrolling, higher values create slower, more gradual movement.
 
 
-### FADE OUT
+### Fade out
 
 Adds a fade effect to the waterfall as it scrolls away from the source position.
 
@@ -52,7 +52,7 @@ Adds a fade effect to the waterfall as it scrolls away from the source position.
 
 At 0.0, there is no fading and the full scrolling history is visible. At 1.0, maximum fade is applied, creating a gradient fade toward the background color.
 
-### CENTER
+### Fall from the middle
 
 Enables center scrolling mode where the waterfall originates from the middle of the matrix and scrolls outward in both directions.
 
@@ -64,7 +64,7 @@ When enabled, the effect becomes symmetrical, with the newest audio data always 
 
 ## Advanced Settings
 
-### MAX VS MEAN
+### Loudest value, not the average
 
 Controls how audio intensity is calculated for each frequency band.
 
@@ -75,9 +75,9 @@ Controls how audio intensity is calculated for each frequency band.
 
 Using max makes the effect more responsive to peaks and transients, while mean provides a smoother, more averaged response.
 
-### BACKGROUND COLOR and BACKGROUND BRIGHTNESS
+### Background color and background brightness
 
-These settings only apply when FADE OUT is non-zero
+These settings only apply while **Fade out** is above 0
 
 - **Background color**: Sets the color that the waterfall fades toward, default is Black
 - **Background brightness**: Controls the brightness of the background, default is 1.0

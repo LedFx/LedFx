@@ -21,11 +21,11 @@ from ledfx.configuration.fields import (
     X_LEGACY,
     X_OMIT_DEFAULT,
     CoercedFloat,
-    Color,
     InForms,
     fields_from_source,
 )
 from ledfx.configuration.plugin import PluginConfig, TypedConfig
+from ledfx.effects.settings import BackgroundColor, Blur
 from ledfx.effects.utils.logsec_helper import LogSecHelper
 from ledfx.events import EffectUpdatedEvent
 from ledfx.palette import palette_ids_in
@@ -352,9 +352,7 @@ class Effect(BaseRegistry):
 
     # Basic effect properties that can be applied to all effects
     class Config(PluginConfig):
-        blur: CoercedFloat = Field(
-            0.0, description="Amount to blur the effect", ge=0.0, le=10
-        )
+        blur: Blur = Field(0.0, description="Amount to blur the effect", ge=0.0, le=10)
         flip: Annotated[
             bool,
             InForms(
@@ -363,17 +361,18 @@ class Effect(BaseRegistry):
             ),
         ] = Field(False, description="Flip the effect")
         mirror: Mirror = Field(False, description="Mirror the effect")
-        brightness: CoercedFloat = Field(
-            1.0, description="Brightness of strip", ge=0.0, le=1.0
-        )
-        background_color: Color = Field(
+        brightness: Annotated[
+            CoercedFloat,
+            InForms(help="At 0.5, all that the effect shows is half as bright."),
+        ] = Field(1.0, description="Brightness of strip", ge=0.0, le=1.0)
+        background_color: BackgroundColor = Field(
             "#000000", description="Apply a background color"
         )
         background_brightness: Annotated[
             CoercedFloat,
             InForms(
-                help="How bright the background color is. You see no change while that "
-                "is black."
+                help="How bright the background color is. You see no change while "
+                "that is black."
             ),
         ] = Field(1.0, description="Brightness of the background color", ge=0.0, le=1.0)
         diag: Annotated[

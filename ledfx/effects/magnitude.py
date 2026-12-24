@@ -1,11 +1,8 @@
-from typing import Annotated
-
 from pydantic import Field
 
-from ledfx.configuration.fields import OneOf
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.effects import FLASHING_NOTE
-from ledfx.effects.audio import AudioReactiveEffect
+from ledfx.effects.audio import AudioReactiveEffect, FrequencyRange
 from ledfx.effects.gradient import GradientEffect
 
 
@@ -19,9 +16,7 @@ class MagnitudeAudioEffect(AudioReactiveEffect, GradientEffect):
     SEARCH_WORDS = ("pulse", "flash", "throb", "brightness")
 
     class Config(GradientEffect.Config):
-        frequency_range: Annotated[
-            str, OneOf(list(AudioReactiveEffect.POWER_FUNCS_MAPPING.keys()))
-        ] = Field(
+        frequency_range: FrequencyRange = Field(
             "Lows (beat+bass)", description="Frequency range for the beat detection"
         )
 

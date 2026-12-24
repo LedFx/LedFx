@@ -4,13 +4,22 @@ import numpy as np
 from pydantic import Field
 
 from ledfx.color import parse_color
-from ledfx.configuration.fields import CoercedFloat, CoercedInt, Color, InForms, OneOf
+from ledfx.configuration.fields import CoercedInt, InForms
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.effects import Mirror
-from ledfx.effects.audio import AudioReactiveEffect
+from ledfx.effects.audio import AudioReactiveEffect, FrequencyRange
 from ledfx.effects.gradient import GradientEffect
 from ledfx.effects.modulate import ModulateEffect
 from ledfx.effects.scan_eye import move_eye
+from ledfx.effects.settings import (
+    Blur,
+    Bounce,
+    DimsWithSound,
+    RunnerColor,
+    RunnerLength,
+    RunnerReactivity,
+    UseGradient,
+)
 
 
 class ScanAudioEffect(AudioReactiveEffect, GradientEffect, ModulateEffect):
@@ -31,14 +40,17 @@ class ScanAudioEffect(AudioReactiveEffect, GradientEffect, ModulateEffect):
     clear = np.array([0.0, 0.0, 0.0])
 
     class Config(GradientEffect.Config, ModulateEffect.Config):
-        blur: CoercedFloat = Field(
-            3.0, description="Amount to blur the effect", ge=0.0, le=10
-        )
+        blur: Blur = Field(3.0, description="Amount to blur the effect", ge=0.0, le=10)
         mirror: Mirror = Field(False, description="Mirror the effect")
-        bounce: bool = Field(True, description="bounce the scan")
-        scan_width: CoercedInt = Field(
-            30, description="Width of scan eye in %", ge=1, le=100
-        )
+        bounce: Bounce = Field(True, description="bounce the scan")
+        scan_width: Annotated[
+            RunnerLength,
+            InForms(
+                title="Length of the bar (%)",
+                help="How much of the light it covers. Several bars share the light, "
+                "and each covers this much of its share.",
+            ),
+        ] = Field(30, description="Width of scan eye in %", ge=1, le=100)
         speed: Annotated[
             CoercedInt,
             InForms(
@@ -46,25 +58,34 @@ class ScanAudioEffect(AudioReactiveEffect, GradientEffect, ModulateEffect):
                 "faster; silence stops it."
             ),
         ] = Field(50, description="Scan base % per second", ge=0, le=100)
-        color_scan: Color = Field("#FF0000", description="Color of scan")
-        frequency_range: Annotated[
-            str, OneOf(list(AudioReactiveEffect.POWER_FUNCS_MAPPING.keys()))
-        ] = Field(
+        color_scan: RunnerColor = Field("#FF0000", description="Color of scan")
+        frequency_range: FrequencyRange = Field(
             "Lows (beat+bass)", description="Frequency range for the beat detection"
         )
-        multiplier: CoercedFloat = Field(
+        multiplier: RunnerReactivity = Field(
             3.0, description="Speed impact multiplier", ge=0.0, le=5.0
         )
-        color_intensity: bool = Field(
+        color_intensity: DimsWithSound = Field(
             True, description="Adjust color intensity based on audio power"
         )
-        use_grad: bool = Field(False, description="Use colors from gradient selector")
-        full_grad: bool = Field(
-            False, description="spread the gradient colors across the scan"
+        use_grad: UseGradient = Field(
+            False, description="Use colors from gradient selector"
         )
-        count: CoercedInt = Field(
-            1, description="Number of scan to render", ge=1, le=10
-        )
+        full_grad: Annotated[
+            bool,
+            InForms(
+                title="Whole gradient along the light",
+                help="The bar shows the part of the gradient that it runs over. Off: "
+                "it has one color at a time.",
+            ),
+        ] = Field(False, description="spread the gradient colors across the scan")
+        count: Annotated[
+            CoercedInt,
+            InForms(
+                title="Bars",
+                help="How many bars run at the same time, each as far from the next.",
+            ),
+        ] = Field(1, description="Number of scan to render", ge=1, le=10)
 
     config = TypedConfig(Config)
 

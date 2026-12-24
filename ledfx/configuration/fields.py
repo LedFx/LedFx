@@ -44,9 +44,6 @@ X_PICTURE = "x-ledfx-picture"  # the value names a picture
 X_REQUIRED = "x-ledfx-required"  # legacy: key listed as required although defaulted
 X_OMIT_DEFAULT = "x-ledfx-omit-default"  # legacy: optional key without a default
 X_LEGACY = "x-ledfx-legacy"  # legacy: overrides for the legacy property
-# v1: its description of a setting that v2 describes in other words. v1's
-# schemas stay as they are.
-X_V1_DESCRIPTION = "x-ledfx-v1-description"
 X_READONLY = "readOnly"  # JSON Schema 2020-12: shown in the UI, not editable
 X_WRITEONLY = "writeOnly"  # JSON Schema 2020-12: a secret; v2 takes it, never shows it
 X_RESTART = "x-ledfx-restart"  # changing this core field requires a restart
@@ -62,7 +59,6 @@ BACKEND_ONLY_KEYS = (
     X_LEGACY,
     X_RESTART,
     X_LEGACY_SOURCE,
-    X_V1_DESCRIPTION,
     X_V2,
 )
 

@@ -8,6 +8,7 @@ from pydantic import Field
 from ledfx.color import parse_color
 from ledfx.configuration.fields import CoercedFloat, CoercedInt, Color, InForms
 from ledfx.configuration.plugin import TypedConfig
+from ledfx.effects.settings import BackgroundColor
 from ledfx.effects.temporal import TemporalEffect
 from ledfx.utils import Teleplot
 
@@ -38,19 +39,39 @@ class PixelsEffect(TemporalEffect):
         speed: CoercedFloat = Field(20.0, description="Locked to 20 fps", ge=20, le=20)
         step_period: Annotated[
             CoercedFloat,
-            InForms(help="How many seconds pass before the next pixels light up."),
+            InForms(
+                title="Time per step (seconds)",
+                help="How long it takes until the next LEDs light up.",
+            ),
         ] = Field(
             1.0, description="Time between each pixel step to light up", ge=0.01, le=5.0
         )
-        pixels: CoercedInt = Field(
-            1, description="Number of pixels each step", ge=1, le=32
+        pixels: Annotated[
+            CoercedInt,
+            InForms(title="LEDs per step", help="How many LEDs light up in each step."),
+        ] = Field(1, description="Number of pixels each step", ge=1, le=32)
+        background_color: BackgroundColor = Field(
+            "#000000", description="Background color"
         )
-        background_color: Color = Field("#000000", description="Background color")
-        pixel_color: Color = Field("#FFFFFF", description="Pixel color to light up")
-        build_up: bool = Field(False, description="Single or building pixels")
-        color_blend: bool = Field(
-            False, description="Restart effect on color change, for transitions"
-        )
+        pixel_color: Annotated[
+            Color, InForms(title="Color of the LEDs", help="Of those that are lit.")
+        ] = Field("#FFFFFF", description="Pixel color to light up")
+        build_up: Annotated[
+            bool,
+            InForms(
+                title="Keep them lit",
+                help="The LEDs of earlier steps stay on until the end is reached. "
+                "Off: only those of this step are on.",
+            ),
+        ] = Field(False, description="Single or building pixels")
+        color_blend: Annotated[
+            bool,
+            InForms(
+                title="Blend to a new color",
+                help="When you change a color, the light goes over to it with its "
+                "transition.",
+            ),
+        ] = Field(False, description="Restart effect on color change, for transitions")
 
     config = TypedConfig(Config)
 

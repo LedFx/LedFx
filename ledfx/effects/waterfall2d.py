@@ -1,12 +1,14 @@
 import logging
+from typing import Annotated
 
 import numpy as np
 from PIL import Image, ImageDraw
 from pydantic import Field
 
-from ledfx.configuration.fields import CoercedFloat, CoercedInt
+from ledfx.configuration.fields import CoercedFloat, InForms
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.effects.gradient import GradientEffect
+from ledfx.effects.settings import BarCount, ShowsLoudest
 from ledfx.effects.twod import Twod
 
 _LOGGER = logging.getLogger(__name__)
@@ -34,22 +36,36 @@ class Waterfall(Twod, GradientEffect):
     ]
 
     class Config(Twod.Config, GradientEffect.Config):
-        center: bool = Field(False, description="Center the waterfall")
-        max_vs_mean: bool = Field(
+        center: Annotated[
+            bool,
+            InForms(
+                title="Fall from the middle",
+                help="New sounds come in at the middle and move to both sides. Off: "
+                "they come in at the top.",
+            ),
+        ] = Field(False, description="Center the waterfall")
+        max_vs_mean: ShowsLoudest = Field(
             False, description="Use max or mean value for bar size"
         )
-        bands: CoercedInt = Field(
+        bands: BarCount = Field(
             16, description="Number of frequency bands", ge=1, le=64
         )
-        drop_secs: CoercedFloat = Field(
+        drop_secs: Annotated[
+            CoercedFloat,
+            InForms(help="How long a sound takes from where it comes in to the edge."),
+        ] = Field(
             3.0,
             description="Seconds for the waterfall to drop from the top to bottom of the matrix",
             ge=0.1,
             le=10.0,
         )
-        fade_out: CoercedFloat = Field(
-            0.0, description="Fade out the waterfall effect", ge=0.0, le=1.0
-        )
+        fade_out: Annotated[
+            CoercedFloat,
+            InForms(
+                help="How far a sound gives way to the background color as it falls. "
+                "At 0 no background shows."
+            ),
+        ] = Field(0.0, description="Fade out the waterfall effect", ge=0.0, le=1.0)
 
     config = TypedConfig(Config)
 

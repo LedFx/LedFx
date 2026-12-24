@@ -123,42 +123,83 @@ class Blender(AudioReactiveEffect):
     ]
 
     class Config(AudioReactiveEffect.Config):
-        mask_stretch: Annotated[str, OneOf(list(STRETCH_FUNCS_MAPPING.keys()))] = Field(
+        mask_stretch: Annotated[
+            str,
+            OneOf(list(STRETCH_FUNCS_MAPPING.keys())),
+            InForms(
+                title="Fit of the mask",
+                help="What to do when the light it comes from has more or fewer LEDs or "
+                "rows than this one.",
+            ),
+        ] = Field(
             "2d full",
             description="How to stretch the mask source pixles to the effect pixels",
         )
         background_stretch: Annotated[
-            str, OneOf(list(STRETCH_FUNCS_MAPPING.keys()))
+            str,
+            OneOf(list(STRETCH_FUNCS_MAPPING.keys())),
+            InForms(
+                title="Fit of the background",
+                help="What to do when the light it comes from has more or fewer LEDs or "
+                "rows than this one.",
+            ),
         ] = Field(
             "2d full",
             description="How to stretch the background source pixles to the effect pixels",
         )
         foreground_stretch: Annotated[
-            str, OneOf(list(STRETCH_FUNCS_MAPPING.keys()))
+            str,
+            OneOf(list(STRETCH_FUNCS_MAPPING.keys())),
+            InForms(
+                title="Fit of the foreground",
+                help="What to do when the light it comes from has more or fewer LEDs or "
+                "rows than this one.",
+            ),
         ] = Field(
             "2d full",
             description="How to stretch the foreground source pixles to the effect pixels",
         )
         mask: Annotated[
-            VirtualIdSetting, InForms(help="The light whose picture is the mask.")
+            VirtualIdSetting,
+            InForms(
+                help="The light that decides what you see: the foreground where it is "
+                "bright, the background where it is dark."
+            ),
         ] = Field(
             VirtualId(""),
             description="The virtual from which to source the mask",
         )
         foreground: Annotated[
-            VirtualIdSetting, InForms(help="The light whose picture is the foreground.")
+            VirtualIdSetting,
+            InForms(help="The light that you see where the mask is bright."),
         ] = Field(
             VirtualId(""),
             description="The virtual from which to source the foreground",
         )
         background: Annotated[
-            VirtualIdSetting, InForms(help="The light whose picture is the background.")
+            VirtualIdSetting,
+            InForms(help="The light that you see where the mask is dark."),
         ] = Field(
             VirtualId(""),
             description="The virtual from which to source the background",
         )
-        invert_mask: bool = Field(False, description="Switch Foreground and Background")
-        mask_cutoff: CoercedFloat = Field(
+        invert_mask: Annotated[
+            bool,
+            InForms(
+                title="Invert the mask",
+                help="You see the foreground where the mask is dark, and the "
+                "background where it is bright.",
+            ),
+        ] = Field(False, description="Switch Foreground and Background")
+        mask_cutoff: Annotated[
+            CoercedFloat,
+            InForms(
+                title="Cut-off of the mask",
+                help="At 1 the two lights mix by how bright the mask is. Below 1 each "
+                "place shows one of them, and the lower it is, the brighter the "
+                "mask has to be for the foreground.",
+            ),
+        ] = Field(
             1.0,
             description="1 default = luminance as alpha, anything below 1 is mask cutoff",
             ge=0.01,

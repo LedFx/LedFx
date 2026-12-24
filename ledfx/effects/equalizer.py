@@ -1,10 +1,10 @@
 import numpy as np
 from pydantic import Field
 
-from ledfx.configuration.fields import CoercedInt
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.effects.audio import AudioReactiveEffect
 from ledfx.effects.gradient import GradientEffect
+from ledfx.effects.settings import BarCount
 from ledfx.effects.utils.few_leds import Align, bars_on, covered, has_few_leds
 
 # Bars with fewer LEDs than this show their loudest tone. The average of all the
@@ -24,7 +24,7 @@ class EQAudioEffect(AudioReactiveEffect, GradientEffect):
 
     class Config(GradientEffect.Config):
         align: Align = Field("left", description="Alignment of bands")
-        gradient_repeat: CoercedInt = Field(
+        gradient_repeat: BarCount = Field(
             6, description="Repeat the gradient into segments", ge=1, le=16
         )
 

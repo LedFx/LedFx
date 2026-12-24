@@ -1,10 +1,10 @@
 import logging
-from typing import Literal
+from typing import Annotated, Literal
 
 import numpy as np
 from pydantic import Field
 
-from ledfx.configuration.fields import CoercedFloat
+from ledfx.configuration.fields import CoercedFloat, InForms
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.effects import Effect
 
@@ -24,13 +24,32 @@ class ModulateEffect(Effect):
     # _thread = None
 
     class Config(Effect.Config):
-        modulate: bool = Field(False, description="Brightness modulation")
-        modulation_effect: Literal["sine", "breath"] = Field(
-            "sine", description="Choose an animation"
-        )
-        modulation_speed: CoercedFloat = Field(
-            0.5, description="Animation speed", ge=0.01, le=1
-        )
+        modulate: Annotated[
+            bool,
+            InForms(
+                title="Moving brightness",
+                help="A part of the light is darker, and that part moves by itself, "
+                "whatever the music does.",
+            ),
+        ] = Field(False, description="Brightness modulation")
+        modulation_effect: Annotated[
+            Literal["sine", "breath"],
+            InForms(
+                title="Pattern of the brightness",
+                help="How it moves, while Moving brightness is on.",
+                choice_help={
+                    "sine": "Bright and dark run along the light.",
+                    "breath": "The lit part grows and shrinks.",
+                },
+            ),
+        ] = Field("sine", description="Choose an animation")
+        modulation_speed: Annotated[
+            CoercedFloat,
+            InForms(
+                title="Speed of the brightness",
+                help="How fast it moves, while Moving brightness is on.",
+            ),
+        ] = Field(0.5, description="Animation speed", ge=0.01, le=1)
 
     config = TypedConfig(Config)
 

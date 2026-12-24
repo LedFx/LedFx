@@ -155,19 +155,6 @@ async def test_nobody_changes_the_shared_schemas(
 
 
 SILENCE_ACTIONS = ("ActivateScene", "GoDark", "LetGo")
-# The settings that v2 describes in other words than v1.
-DESCRIBED_ANEW = {("effect", "noise2d"): "intensity"}
-
-
-def _with_v2_description(schema: object, setting: str, v2: object) -> object:
-    """A copy of a v1 schema, with v2's description of one setting, which must
-    be another one."""
-    copy = as_dict(json.loads(json.dumps(schema)))
-    v1_setting = as_dict(as_dict(copy["properties"])[setting])
-    v2_setting = as_dict(as_dict(as_dict(v2)["properties"])[setting])
-    assert v1_setting["description"] != v2_setting["description"]
-    v1_setting["description"] = v2_setting["description"]
-    return copy
 
 
 def _without_silence_scene(schema: object) -> dict[str, object]:
@@ -319,8 +306,6 @@ async def test_every_schema_says_what_v1_says(v2_client: Client) -> None:
     expected["integration", "mqtt"] = {**mqtt, "required": ["topic"]}
     for item, (key, schema) in zip(listed, expected.items(), strict=True):
         sent = as_dict(item["schema"])
-        if key in DESCRIBED_ANEW:
-            schema = _with_v2_description(schema, DESCRIBED_ANEW[key], sent)
         if key[0] == "device":
             schema = _with_the_address_required(key[1], as_dict(schema))
             schema = _with_what_is_not_told_required(key[1], as_dict(schema))

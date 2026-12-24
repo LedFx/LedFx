@@ -27,16 +27,34 @@ class Twod(AudioReactiveEffect):
     ]
 
     class Config(AudioReactiveEffect.Config):
-        flip_horizontal: bool = Field(False, description="flip the image horizontally")
-        flip_vertical: bool = Field(False, description="flip the image vertically")
-        rotate: CoercedInt = Field(0, description="90 Degree rotations", ge=0, le=3)
-        test: bool = Field(False, description="ignore audio input")
-        dump: bool = Field(False, description="dump image")
+        flip_horizontal: Annotated[bool, InForms(help="Swaps left and right.")] = Field(
+            False, description="flip the image horizontally"
+        )
+        flip_vertical: Annotated[bool, InForms(help="Swaps top and bottom.")] = Field(
+            False, description="flip the image vertically"
+        )
+        rotate: Annotated[
+            CoercedInt, InForms(help="By how many quarter turns the picture is turned.")
+        ] = Field(0, description="90 Degree rotations", ge=0, le=3)
+        test: Annotated[
+            bool,
+            InForms(
+                help="A white frame, and a line from each corner, the red one from the "
+                "top left. They show whether the matrix is turned or mirrored."
+            ),
+        ] = Field(False, description="ignore audio input")
+        dump: Annotated[
+            bool,
+            InForms(
+                help="Opens the next frame as a picture on the computer that LedFx "
+                "runs on."
+            ),
+        ] = Field(False, description="dump image")
         background_mode: Annotated[
             Literal["additive", "overwrite"],
             InForms(
-                help="Where the background color shows. You see no change while it is "
-                "black.",
+                help="Where the background color shows. You see no change while it "
+                "is black.",
                 choice_help={
                     "additive": "Mixed into the whole picture.",
                     "overwrite": "Only where the effect draws nothing.",

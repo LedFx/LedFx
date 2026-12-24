@@ -32,16 +32,29 @@ class RandomFlashEffect(TemporalEffect):
         speed: CoercedFloat = Field(
             5.0, description="Speed of the effect", ge=0.1, le=10
         )
-        hit_color: Color = Field("#FFFFFF", description="Hit color")
+        hit_color: Annotated[
+            Color,
+            InForms(title="Color of the flash", help="What the LEDs of a flash show."),
+        ] = Field("#FFFFFF", description="Hit color")
         hit_duration: Annotated[
-            CoercedFloat, InForms(help="How many seconds a flash takes to fade out.")
+            CoercedFloat,
+            InForms(
+                title="Fade time (seconds)", help="How long a flash takes to fade out."
+            ),
         ] = Field(0.5, description="Hit duration", ge=0.1, le=5.0)
-        hit_probability_per_sec: CoercedFloat = Field(
-            0.1, description="Probability of hit per second", ge=0.01, le=1.0
-        )
+        hit_probability_per_sec: Annotated[
+            CoercedFloat,
+            InForms(
+                title="Chance of a flash per second",
+                help="At 0.1 there is one every 10 seconds or so.",
+            ),
+        ] = Field(0.1, description="Probability of hit per second", ge=0.01, le=1.0)
         hit_relative_size: Annotated[
             CoercedInt,
-            InForms(help="How much of the light one flash covers, in percent."),
+            InForms(
+                title="Size of a flash (%)",
+                help="How much of the light one flash covers.",
+            ),
         ] = Field(10, description="Hit size relative to LED strip", ge=1, le=100)
 
     config = TypedConfig(Config)

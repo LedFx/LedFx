@@ -21,15 +21,15 @@ In Carousel, Pulse and Fade the words come one after another:
 - **Extra movement** has the bass hurry the words along.
 - A word that is wider than the display gets smaller until it fits. On a matrix of 16x16 or smaller a long word can get too small to read: Side scroll shows it best.
 - In Pulse the word grows with the bass at once, and shrinks slowly. A slow beat makes it pulse, and a fast one keeps it large.
-- With **Alpha** the brightness follows the sound. In Carousel that goes for the words behind.
+- With **Dim with the sound** the brightness follows the sound. In Carousel that goes for the words behind.
 
 Before LedFx 3.0.0 these three looked the same as Wave. A light, scene or preset that has one of them keeps its settings, and shows what the name says now.
 
 ## Scroll Direction
 
-Which way Side Scroll moves the text: **Right to Left**, as on a news ticker, or **Left to Right**. Set **Scroll speed** to 0 to have the text stand still in the middle.
+Which way Side scroll moves the text: **Right to left**, as on a news ticker, or **Left to right**. Set **Scroll speed** to 0 to have the text stand still in the middle.
 
-For a text that starts with a Hebrew or Arabic letter, choose **Left to Right**: its first word then comes first, and its words stand from right to left. All other texts keep their words from left to right.
+For a text that starts with a Hebrew or Arabic letter, choose **Left to right**: its first word then comes first, and its words stand from right to left. All other texts keep their words from left to right.
 
 ## Hebrew and Arabic
 

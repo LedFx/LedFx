@@ -5,9 +5,9 @@ import numpy as np
 from PIL import Image
 from pydantic import Field
 
-from ledfx.configuration.fields import CoercedFloat, OneOf
+from ledfx.configuration.fields import CoercedFloat, InForms
 from ledfx.configuration.plugin import TypedConfig
-from ledfx.effects.audio import AudioReactiveEffect
+from ledfx.effects.audio import FrequencyRange
 from ledfx.effects.gradient import GradientEffect
 from ledfx.effects.twod import Twod
 
@@ -29,32 +29,51 @@ class Plasma2d(Twod, GradientEffect):
     ADVANCED_KEYS = Twod.ADVANCED_KEYS + []
 
     class Config(Twod.Config, GradientEffect.Config):
-        frequency_range: Annotated[
-            str, OneOf(list(AudioReactiveEffect.POWER_FUNCS_MAPPING.keys()))
-        ] = Field(
+        frequency_range: FrequencyRange = Field(
             "Lows (beat+bass)", description="Frequency range for the beat detection"
         )
-        density_vertical: CoercedFloat = Field(
-            0.1, description="Lets pretend its vertical density", ge=0.01, le=0.3
-        )
-        twist: CoercedFloat = Field(
-            0.07, description="Like a slice of lemon", ge=0.01, le=0.3
-        )
-        radius: CoercedFloat = Field(
+        density_vertical: Annotated[
+            CoercedFloat,
+            InForms(
+                title="Waves across", help="Higher gives more waves from left to right."
+            ),
+        ] = Field(0.1, description="Lets pretend its vertical density", ge=0.01, le=0.3)
+        twist: Annotated[
+            CoercedFloat,
+            InForms(
+                title="Waves down", help="Higher gives more waves from top to bottom."
+            ),
+        ] = Field(0.07, description="Like a slice of lemon", ge=0.01, le=0.3)
+        radius: Annotated[
+            CoercedFloat,
+            InForms(
+                title="Rings", help="Higher gives more rings, which start in a corner."
+            ),
+        ] = Field(
             0.2,
             description="If you squint its the distance from the center",
             ge=0.01,
             le=1.0,
         )
-        density: CoercedFloat = Field(
+        density: Annotated[
+            CoercedFloat,
+            InForms(
+                title="Reactivity",
+                help="How much smaller and more the waves get the louder the sound is.",
+            ),
+        ] = Field(
             0.5,
             description="kinda how small the plasma is, but who realy knows",
             ge=0.001,
             le=2.0,
         )
-        lower: CoercedFloat = Field(
-            0.01, description="lower band of density", ge=0.01, le=1.0
-        )
+        lower: Annotated[
+            CoercedFloat,
+            InForms(
+                title="Detail",
+                help="Higher gives more and smaller waves, also in silence.",
+            ),
+        ] = Field(0.01, description="lower band of density", ge=0.01, le=1.0)
 
     config = TypedConfig(Config)
 

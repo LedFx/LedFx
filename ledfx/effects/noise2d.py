@@ -9,13 +9,13 @@ from pydantic import Field
 from pyfastnoiselite import pyfastnoiselite as fnl
 
 from ledfx.configuration.fields import (
-    X_V1_DESCRIPTION,
     CoercedFloat,
     CoercedInt,
     InForms,
 )
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.effects.gradient import GradientEffect
+from ledfx.effects.settings import BeatFade
 from ledfx.effects.twod import Twod
 from ledfx.effects.utils.noise_plane import noise_plane
 from ledfx.events import Event, GeneralDiagEvent
@@ -51,24 +51,45 @@ class Noise2d(Twod, GradientEffect):
             CoercedFloat,
             InForms(help="How fast the pattern flows. At 0, only the bass moves it."),
         ] = Field(1, description="Speed of the effect", ge=0, le=5)
-        intensity: CoercedInt = Field(
+        intensity: Annotated[
+            CoercedInt,
+            InForms(
+                title="Smoothing",
+                help="Higher is softer and calmer: more of the last picture stays in "
+                "the next.",
+            ),
+        ] = Field(
             128,
-            description="How much of the last picture stays in the next: higher is softer and slower",
+            description="intensity of the effect",
             ge=0,
             le=255,
-            json_schema_extra={X_V1_DESCRIPTION: "intensity of the effect"},
         )
-        stretch: CoercedFloat = Field(
-            1.5, description="Stretch of the effect", ge=0.5, le=1.5
-        )
-        zoom: CoercedFloat = Field(2, description="zoom density", ge=0.5, le=20)
-        impulse_decay: CoercedFloat = Field(
+        stretch: Annotated[
+            CoercedFloat,
+            InForms(
+                title="Contrast",
+                help="Higher uses more of the gradient, up to its first and last "
+                "colors.",
+            ),
+        ] = Field(1.5, description="Stretch of the effect", ge=0.5, le=1.5)
+        zoom: Annotated[
+            CoercedFloat,
+            InForms(title="Detail", help="Higher gives more and smaller clouds."),
+        ] = Field(2, description="zoom density", ge=0.5, le=20)
+        impulse_decay: BeatFade = Field(
             0.06,
             description="Decay filter applied to the impulse for development",
             ge=0.01,
             le=0.3,
         )
-        multiplier: CoercedFloat = Field(
+        multiplier: Annotated[
+            CoercedFloat,
+            InForms(
+                title="Reactivity",
+                help="How far the picture zooms out with the bass. At 0 the sound "
+                "changes nothing.",
+            ),
+        ] = Field(
             2.0, description="audio injection multiplier, 0 is none", ge=0.0, le=4.0
         )
 

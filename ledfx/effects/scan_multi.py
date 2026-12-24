@@ -5,12 +5,23 @@ import numpy as np
 from pydantic import Field
 
 from ledfx.color import parse_color
-from ledfx.configuration.fields import CoercedFloat, CoercedInt, Color, InForms, OneOf
+from ledfx.configuration.fields import CoercedFloat, CoercedInt, InForms, OneOf
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.effects import Mirror
 from ledfx.effects.audio import AudioReactiveEffect
 from ledfx.effects.gradient import GradientEffect
 from ledfx.effects.scan_eye import move_eye
+from ledfx.effects.settings import (
+    BassColor,
+    Blur,
+    Bounce,
+    DimsWithSound,
+    HighsColor,
+    MidsColor,
+    RunnerLength,
+    RunnerReactivity,
+    UseGradient,
+)
 from ledfx.utils import Graph
 
 # this is kept as an example of how to use the graph util
@@ -69,12 +80,10 @@ class ScanMultiAudioEffect(AudioReactiveEffect, GradientEffect):
     _sources: ClassVar[dict[str, str]] = SCAN_MULTI_SOURCES
 
     class Config(GradientEffect.Config):
-        blur: CoercedFloat = Field(
-            3.0, description="Amount to blur the effect", ge=0.0, le=10
-        )
+        blur: Blur = Field(3.0, description="Amount to blur the effect", ge=0.0, le=10)
         mirror: Mirror = Field(False, description="Mirror the effect")
-        bounce: bool = Field(True, description="bounce the scan")
-        scan_width: CoercedInt = Field(
+        bounce: Bounce = Field(True, description="bounce the scan")
+        scan_width: RunnerLength = Field(
             30, description="Width of scan eye in %", ge=1, le=100
         )
         speed: Annotated[
@@ -84,34 +93,61 @@ class ScanMultiAudioEffect(AudioReactiveEffect, GradientEffect):
                 "of the sound is, and silence stops it."
             ),
         ] = Field(50, description="Scan base % per second", ge=0, le=100)
-        color_low: Color = Field("#FF0000", description="Color of low power scan")
-        color_mid: Color = Field("#00FF00", description="Color of mid power scan")
-        color_high: Color = Field("#0000FF", description="Color of high power scan")
-        multiplier: CoercedFloat = Field(
+        color_low: BassColor = Field("#FF0000", description="Color of low power scan")
+        color_mid: MidsColor = Field("#00FF00", description="Color of mid power scan")
+        color_high: HighsColor = Field(
+            "#0000FF", description="Color of high power scan"
+        )
+        multiplier: RunnerReactivity = Field(
             3.0, description="Speed impact multiplier", ge=0.0, le=5.0
         )
-        color_intensity: bool = Field(
+        color_intensity: DimsWithSound = Field(
             True, description="Adjust color intensity based on audio power"
         )
-        use_grad: bool = Field(False, description="Use colors from gradient selector")
-        input_source: Annotated[str, OneOf(list(SCAN_MULTI_SOURCES.keys()))] = Field(
-            "Power", description="Audio processing source for low, mid, high"
+        use_grad: UseGradient = Field(
+            False, description="Use colors from gradient selector"
         )
-        attack: CoercedFloat = Field(
+        input_source: Annotated[
+            str,
+            OneOf(list(SCAN_MULTI_SOURCES.keys())),
+            InForms(
+                title="Bass, mids and highs from",
+                help="Which sounds each of the three bars listens to.",
+                choice_help={
+                    "Melbank": "From its lowest to its highest frequency, in three parts.",
+                },
+            ),
+        ] = Field("Power", description="Audio processing source for low, mid, high")
+        attack: Annotated[
+            CoercedFloat,
+            InForms(
+                title="Rise speed",
+                help="How fast the bars follow a sound that gets louder. Only with "
+                "Smoothing.",
+            ),
+        ] = Field(
             0.9,
             description="Filter damping on attack, lower number is more",
             ge=0.01,
             le=0.99999,
         )
-        decay: CoercedFloat = Field(
+        decay: Annotated[
+            CoercedFloat,
+            InForms(
+                title="Fall speed",
+                help="How fast the bars follow a sound that gets quieter. Only with "
+                "Smoothing.",
+            ),
+        ] = Field(
             0.7,
             description="Filter damping on decay, lower number is more",
             ge=0.01,
             le=0.99999,
         )
-        filter: bool = Field(
-            False, description="Enable damping filters on attack and decay"
-        )
+        filter: Annotated[
+            bool,
+            InForms(title="Smoothing", help="The bars follow the sound more calmly."),
+        ] = Field(False, description="Enable damping filters on attack and decay")
 
     config = TypedConfig(Config)
 

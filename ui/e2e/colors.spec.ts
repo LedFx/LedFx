@@ -113,7 +113,7 @@ test('a setting keeps its saved colour when another of the light has it too', as
 	const config = { color_lows: dusk.id, color_mids: dusk.id };
 	expect((await request.put(effect, { data: { type: 'energy', config } })).ok()).toBe(true);
 	await page.goto(`/#/lights/${SHELF}`);
-	await page.getByRole('button', { name: 'Color lows', exact: true }).click();
+	await page.getByRole('button', { name: 'Color of the bass', exact: true }).click();
 	await page.getByRole('button', { name: 'Remove “Dusk”' }).click();
 	const asks = page.getByRole('dialog', { name: 'Remove “Dusk”?' });
 	await asks.getByRole('button', { name: 'Remove', exact: true }).click();

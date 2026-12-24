@@ -33,7 +33,13 @@ class Glitch(AudioReactiveEffect, HSVEffect):
                 "every Speed."
             ),
         ] = Field(0.2, description="Audio Reactive modifier", ge=0.00001, le=1.0)
-        saturation_threshold: CoercedFloat = Field(
+        saturation_threshold: Annotated[
+            CoercedFloat,
+            InForms(
+                title="Strength of the colors",
+                help="At 1 all colors are full. Lower lets some of them turn pale.",
+            ),
+        ] = Field(
             1, description="Ensure the saturation is above this value", ge=0.0, le=1.0
         )
 

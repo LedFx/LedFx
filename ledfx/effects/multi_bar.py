@@ -3,10 +3,11 @@ from typing import Annotated, ClassVar, Literal
 import numpy as np
 from pydantic import Field
 
-from ledfx.configuration.fields import CoercedFloat, InForms
+from ledfx.configuration.fields import InForms
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.effects.audio import AudioReactiveEffect
 from ledfx.effects.gradient import GradientEffect
+from ledfx.effects.settings import ColorStep, EaseMethod
 
 
 class MultiBarAudioEffect(AudioReactiveEffect, GradientEffect):
@@ -27,10 +28,10 @@ class MultiBarAudioEffect(AudioReactiveEffect, GradientEffect):
                 },
             ),
         ] = Field("wipe", description="Choose from different animations")
-        ease_method: Literal["ease_in_out", "ease_in", "ease_out", "linear"] = Field(
+        ease_method: EaseMethod = Field(
             "linear", description="Acceleration profile of bar"
         )
-        color_step: CoercedFloat = Field(
+        color_step: ColorStep = Field(
             0.125, description="Amount of color change per beat", ge=0.0625, le=0.5
         )
 

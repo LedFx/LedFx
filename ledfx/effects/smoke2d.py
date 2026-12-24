@@ -10,6 +10,7 @@ from pyfastnoiselite import pyfastnoiselite as fnl
 from ledfx.configuration.fields import CoercedFloat, InForms
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.effects.gradient import GradientEffect
+from ledfx.effects.settings import BeatFade
 from ledfx.effects.twod import Twod
 from ledfx.effects.utils.noise_plane import noise_plane
 
@@ -37,22 +38,37 @@ class Smoke2d(Twod, GradientEffect):
             CoercedFloat,
             InForms(help="How fast the smoke drifts. At 0, only the bass moves it."),
         ] = Field(1, description="Speed of movement through noise space", ge=0, le=5)
-        stretch: CoercedFloat = Field(
+        stretch: Annotated[
+            CoercedFloat,
+            InForms(
+                title="Contrast",
+                help="Higher uses more of the gradient, up to its first and last "
+                "colors.",
+            ),
+        ] = Field(
             1.5,
             description="Stretch of the noise before mapping to gradient (contrast-like)",
             ge=0.5,
             le=3.0,
         )
-        zoom: CoercedFloat = Field(
-            2, description="Zoom density (higher = denser detail)", ge=0.1, le=15
-        )
-        impulse_decay: CoercedFloat = Field(
+        zoom: Annotated[
+            CoercedFloat,
+            InForms(title="Detail", help="Higher gives more and finer smoke."),
+        ] = Field(2, description="Zoom density (higher = denser detail)", ge=0.1, le=15)
+        impulse_decay: BeatFade = Field(
             0.06,
             description="Decay filter applied to the impulse for development",
             ge=0.01,
             le=0.3,
         )
-        multiplier: CoercedFloat = Field(
+        multiplier: Annotated[
+            CoercedFloat,
+            InForms(
+                title="Reactivity",
+                help="How far the picture zooms out with the bass. At 0 the sound "
+                "changes nothing.",
+            ),
+        ] = Field(
             2.0, description="Audio injection multiplier, 0 is none", ge=0.0, le=4.0
         )
 

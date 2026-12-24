@@ -1,10 +1,10 @@
-from typing import ClassVar
+from typing import Annotated, ClassVar
 
 import numpy as np
 from pydantic import Field
 
 from ledfx.color import parse_color
-from ledfx.configuration.fields import CoercedFloat, CoercedInt, Color
+from ledfx.configuration.fields import CoercedFloat, CoercedInt, Color, InForms
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.effects.audio import AudioReactiveEffect
 
@@ -24,25 +24,63 @@ class VuMeterAudioEffect(AudioReactiveEffect):
     ]
 
     class Config(AudioReactiveEffect.Config):
-        peak_decay: CoercedFloat = Field(
+        peak_decay: Annotated[
+            CoercedFloat,
+            InForms(
+                title="Fall speed of the peak marks",
+                help="How fast the marks go back to the volume of now.",
+            ),
+        ] = Field(
             0.1,
             description="Decay filter applied to raw volume to track peak, 0 is None",
             ge=0.01,
             le=0.3,
         )
-        color_min: Color = Field("#0000FF", description="Color of min volume cutoff")
-        color_max: Color = Field("#FF0000", description="Color of max volume warning")
-        color_mid: Color = Field("#00FF00", description="Color of heathy volume range")
-        color_peak: Color = Field("#FFFFFF", description="Color of peak inidicator")
-        peak_percent: CoercedInt = Field(
+        color_min: Annotated[
+            Color,
+            InForms(
+                title="Color of silence",
+                help="For the part of the bar that LedFx counts as silence.",
+            ),
+        ] = Field("#0000FF", description="Color of min volume cutoff")
+        color_max: Annotated[
+            Color,
+            InForms(
+                title="Color of too loud",
+                help="For the part of the bar above Too loud from.",
+            ),
+        ] = Field("#FF0000", description="Color of max volume warning")
+        color_mid: Annotated[
+            Color,
+            InForms(
+                title="Color of the volume",
+                help="For the part of the bar between silence and too loud.",
+            ),
+        ] = Field("#00FF00", description="Color of heathy volume range")
+        color_peak: Annotated[
+            Color,
+            InForms(
+                title="Color of the peak marks",
+                help="They show how loud and how quiet it was a moment ago.",
+            ),
+        ] = Field("#FFFFFF", description="Color of peak inidicator")
+        peak_percent: Annotated[
+            CoercedInt,
+            InForms(help="How much of the light each mark covers. 0: no marks."),
+        ] = Field(
             1,
             description="% size of peak indicator that follows the filtered volume",
             ge=0,
             le=5,
         )
-        max_volume: CoercedFloat = Field(
-            0.8, description="Cut off limit for max volume warning", ge=0, le=1
-        )
+        max_volume: Annotated[
+            CoercedFloat,
+            InForms(
+                title="Too loud from",
+                help="The volume from which the bar has the color of too loud. 1 is "
+                "as loud as it gets.",
+            ),
+        ] = Field(0.8, description="Cut off limit for max volume warning", ge=0, le=1)
 
     config = TypedConfig(Config)
 

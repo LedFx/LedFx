@@ -18,7 +18,7 @@ In this example, three devices with 1,024, 4,096, and 16,384 pixels
 
 ```{note}
 Particle effects are inherently more CPU-intensive.
-If performance is a concern, monitor frame time in **Advanced → Diag switch**.
+If performance is a concern, look at the frame rate with **Advanced → Show the frame rate**.
 ```
 
 All further examples in this guide use a **64×64** matrix for illustration.
@@ -52,14 +52,14 @@ The Flame effect includes a few unique controls:
 
 ![Flame settings](../../_static/effects/matrix/flame/settings.png)
 
-- **LOW BAND** — Base color for particles driven by the low band-pass filter.
-- **MID BAND** — Base color for particles driven by the mid band-pass filter.
-- **HIGH BAND** — Base color for particles driven by the high band-pass filter.
+- **Color of the bass** — Base color for particles driven by the low band-pass filter.
+- **Color of the mids** — Base color for particles driven by the mid band-pass filter.
+- **Color of the highs** — Base color for particles driven by the high band-pass filter.
 
-- **BLUR AMOUNT** — Horizontal blur applied to soften particles.
-- **SPAWN RATE** — Controls how many new particles are generated, relative to the matrix width.
-- **VELOCITY** — Approximate number of seconds a particle takes to travel from bottom to top. On spawn, this is randomized between 0.5× and 1.2× the set value.
-- **INTENSITY** — Scales how strongly audio input affects wobble and lift.
+- **Blur (LEDs)** — How far each flame runs into the LEDs around it.
+- **Flames** — Controls how many new particles are generated, relative to the matrix width.
+- **Speed** — How often a second a particle could travel from bottom to top: at 0.5 it takes about two seconds. On spawn, this is randomized between 0.5× and 1.2× the set value.
+- **Reactivity** — Scales how strongly audio input affects wobble and lift.
   Setting this to **0** produces a steady, non-audio-reactive flame.
 
 ---

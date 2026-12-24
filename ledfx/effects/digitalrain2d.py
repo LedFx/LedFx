@@ -1,12 +1,14 @@
 import logging
 import random
+from typing import Annotated
 
 import numpy as np
 from pydantic import Field
 
-from ledfx.configuration.fields import CoercedFloat, CoercedInt, Gradient
+from ledfx.configuration.fields import CoercedFloat, CoercedInt, Gradient, InForms
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.effects.gradient import GradientEffect
+from ledfx.effects.settings import BeatFade
 from ledfx.effects.twod import Twod
 
 _LOGGER = logging.getLogger(__name__)
@@ -118,41 +120,85 @@ class DigitalRain2d(Twod, GradientEffect):
     ADVANCED_KEYS = Twod.ADVANCED_KEYS + ["tail_segments", "impulse_decay"]
 
     class Config(Twod.Config, GradientEffect.Config):
-        gradient: Gradient = Field(
+        gradient: Annotated[
+            Gradient,
+            InForms(help="The colors of the lines. Each line has one of them."),
+        ] = Field(
             "linear-gradient(90deg, rgb(0, 199, 140) 0%, rgb(0, 255, 50) 100%)",
             description="Color gradient to display",
         )
-        count: CoercedFloat = Field(
+        count: Annotated[
+            CoercedFloat,
+            InForms(
+                title="Lines",
+                help="How many lines there can be at the same time, for each LED "
+                "across the matrix: at 1.9, nearly two.",
+            ),
+        ] = Field(
             1.9,
             description="Number of code lines in the matrix as a multiplier of matrix pixel width",
             ge=0.01,
             le=4.0,
         )
-        add_speed: CoercedFloat = Field(
+        add_speed: Annotated[
+            CoercedFloat,
+            InForms(
+                title="New lines per second", help="Higher fills the matrix sooner."
+            ),
+        ] = Field(
             30.0, description="Number of code lines to add per second", ge=0.1, le=30.0
         )
-        width: CoercedInt = Field(
-            1, description="Width of code lines as % of matrix", ge=1, le=30
-        )
-        run_seconds: CoercedFloat = Field(
+        width: Annotated[
+            CoercedInt,
+            InForms(
+                title="Width of a line (%)",
+                help="How much of the matrix one line takes from left to right. It is "
+                "one LED at least.",
+            ),
+        ] = Field(1, description="Width of code lines as % of matrix", ge=1, le=30)
+        run_seconds: Annotated[
+            CoercedFloat,
+            InForms(
+                help="How long the fastest lines take from top to bottom when there "
+                "is no sound."
+            ),
+        ] = Field(
             2.0,
             description="Minimum number of seconds for a code line to run from top to bottom",
             ge=1,
             le=10.0,
         )
-        tail: CoercedInt = Field(
+        tail: Annotated[
+            CoercedInt,
+            InForms(
+                title="Length of the tail (%)",
+                help="How much of the matrix the tail of a line covers from top to "
+                "bottom.",
+            ),
+        ] = Field(
             67, description="Code line tail length as a % of the matrix", ge=1, le=100
         )
-        tail_segments: CoercedInt = Field(
-            10, description="Number of tail segments", ge=2, le=30
-        )
-        impulse_decay: CoercedFloat = Field(
+        tail_segments: Annotated[
+            CoercedInt,
+            InForms(
+                title="Steps in the tail",
+                help="In how many steps the tail gets darker. More is smoother.",
+            ),
+        ] = Field(10, description="Number of tail segments", ge=2, le=30)
+        impulse_decay: BeatFade = Field(
             0.01,
             description="Decay filter applied to the impulse for development",
             ge=0.01,
             le=0.3,
         )
-        multiplier: CoercedFloat = Field(
+        multiplier: Annotated[
+            CoercedFloat,
+            InForms(
+                title="Reactivity",
+                help="How much faster the lines fall the louder the sound is. At 0 "
+                "the sound changes nothing.",
+            ),
+        ] = Field(
             10, description="audio injection multiplier, 0 is none", ge=0.0, le=10
         )
 

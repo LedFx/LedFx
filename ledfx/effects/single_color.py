@@ -20,11 +20,13 @@ class SingleColorEffect(TemporalEffect, ModulateEffect):
         speed: Annotated[
             CoercedFloat,
             InForms(
-                help="How fast the brightness moves. You see no change while "
-                "Modulate is off."
+                help="How fast the brightness moves. You see no change while Moving "
+                "brightness is off."
             ),
         ] = Field(1.0, description="Speed of the effect", ge=0.1, le=10)
-        color: Color = Field("#FF0000", description="Color of strip")
+        color: Annotated[Color, InForms(help="The color of the whole light.")] = Field(
+            "#FF0000", description="Color of strip"
+        )
 
     config = TypedConfig(Config)
 

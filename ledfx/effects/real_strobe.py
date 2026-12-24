@@ -70,27 +70,58 @@ class Strobe(AudioReactiveEffect, GradientEffect):
     HIDDEN_KEYS: ClassVar[list[str]] = ["gradient_roll", "gradient_roll_bass"]
 
     class Config(GradientEffect.Config):
-        gradient: Gradient = Field(
+        gradient: Annotated[
+            Gradient,
+            InForms(help="The colors of the large flash, one after the other."),
+        ] = Field(
             LEDFX_GRADIENTS["Dancefloor"],
             description="Color scheme for bass strobe to cycle through",
             json_schema_extra={X_LEGACY: {"default": "Dancefloor"}},
         )
-        color_step: CoercedFloat = Field(
+        color_step: Annotated[
+            CoercedFloat,
+            InForms(
+                title="Color step",
+                help="How far each new color of the large flash is from the last one "
+                "in the gradient: at 0.25, a quarter of it. At 0 it keeps one "
+                "color.",
+            ),
+        ] = Field(
             0.0625, description="Amount of color change per bass strobe", ge=0, le=0.25
         )
-        bass_strobe_decay_rate: CoercedFloat = Field(
+        bass_strobe_decay_rate: Annotated[
+            CoercedFloat,
+            InForms(
+                title="Fade speed of the large flash",
+                help="How fast it goes out. At 1 there is none.",
+            ),
+        ] = Field(
             0.5,
             description="Bass strobe decay rate. Higher -> decays faster.",
             ge=0,
             le=1,
         )
-        strobe_color: Color = Field(
-            "#FFFFFF", description="color for percussive strobes"
-        )
-        strobe_width: CoercedInt = Field(
-            10, description="Percussive strobe width, in pixels", ge=0, le=1000
-        )
-        strobe_decay_rate: CoercedFloat = Field(
+        strobe_color: Annotated[
+            Color,
+            InForms(
+                title="Color of the small flashes",
+                help="They are on top of the large one.",
+            ),
+        ] = Field("#FFFFFF", description="color for percussive strobes")
+        strobe_width: Annotated[
+            CoercedInt,
+            InForms(
+                title="Length of the small flashes (LEDs)",
+                help="How many LEDs each of them covers.",
+            ),
+        ] = Field(10, description="Percussive strobe width, in pixels", ge=0, le=1000)
+        strobe_decay_rate: Annotated[
+            CoercedFloat,
+            InForms(
+                title="Fade speed of the small flashes",
+                help="How fast they go out. Higher is faster.",
+            ),
+        ] = Field(
             0.5,
             description="Percussive strobe decay rate. Higher -> decays faster.",
             ge=0,
@@ -99,8 +130,9 @@ class Strobe(AudioReactiveEffect, GradientEffect):
         color_shift_delay: Annotated[
             CoercedFloat,
             InForms(
-                help="How many seconds the bass strobe keeps a color before it takes "
-                "the next one of the gradient."
+                title="Time per color (seconds)",
+                help="How long the large flash keeps a color before it takes the "
+                "next one.",
             ),
         ] = Field(
             1,
@@ -113,6 +145,7 @@ class Strobe(AudioReactiveEffect, GradientEffect):
         bass_strobe_trigger: Annotated[
             Trigger,
             InForms(
+                title="Trigger of the large flash",
                 help="What sets off the flash of the whole light.",
                 labels=_TRIGGER_LABELS,
                 choice_help=_TRIGGER_LINES,
@@ -124,7 +157,8 @@ class Strobe(AudioReactiveEffect, GradientEffect):
         strobe_trigger: Annotated[
             Trigger,
             InForms(
-                help="What sets off the small flashes.",
+                title="Trigger of the small flashes",
+                help="What sets off the flashes on a part of the light.",
                 labels=_TRIGGER_LABELS,
                 choice_help=_TRIGGER_LINES,
             ),

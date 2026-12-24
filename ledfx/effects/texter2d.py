@@ -20,6 +20,7 @@ from ledfx.configuration.fields import (
 )
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.effects.gradient import GradientEffect
+from ledfx.effects.settings import BeatFade, DimsWithSound
 from ledfx.effects.twod import Twod
 from ledfx.effects.utils.overlay import Overlay
 from ledfx.effects.utils.pose import interpolate_to_length, tween
@@ -76,7 +77,7 @@ class Texter2d(Twod, GradientEffect):
     ADVANCED_KEYS = Twod.ADVANCED_KEYS + ["resize_method", "deep_diag"]
 
     class Config(Twod.Config, GradientEffect.Config):
-        alpha: bool = Field(False, description="apply alpha effect to text")
+        alpha: DimsWithSound = Field(False, description="apply alpha effect to text")
         option_1: Annotated[
             bool,
             InForms(
@@ -96,17 +97,34 @@ class Texter2d(Twod, GradientEffect):
         ] = Field(
             0.5, description="general value slider for text effects", ge=0.0, le=1.0
         )
-        font: Annotated[str, OneOf(list(FONT_MAPPINGS.keys()))] = Field(
-            "Press Start 2P", description="Font to render text with"
+        font: Annotated[
+            str,
+            OneOf(list(FONT_MAPPINGS.keys())),
+            InForms(help="What the letters look like."),
+        ] = Field("Press Start 2P", description="Font to render text with")
+        text: Annotated[str, InForms(help="What the light shows.")] = Field(
+            "Your text here", description="Your text to display"
         )
-        text: str = Field("Your text here", description="Your text to display")
-        height_percent: CoercedInt = Field(
+        height_percent: Annotated[
+            CoercedInt,
+            InForms(
+                title="Size of the text (%)",
+                help="Compared to the height of the light. Some fonts come out larger "
+                "or smaller.",
+            ),
+        ] = Field(
             100,
             description="Font size as a percentage of the display height, fonts are unpredictable!",
             ge=10,
             le=150,
         )
-        text_color: Color = Field("#FFFFFF", description="Color of text")
+        text_color: Annotated[
+            Color,
+            InForms(
+                title="Color of the text",
+                help="You see no change while Use the gradient is on.",
+            ),
+        ] = Field("#FFFFFF", description="Color of text")
         resize_method: Annotated[
             str,
             OneOf([resize_method.value for resize_method in ResizeMethods]),
@@ -130,20 +148,40 @@ class Texter2d(Twod, GradientEffect):
                 },
             ),
         ] = Field("Side Scroll", description="Text effect to apply to configuration")
-        deep_diag: bool = Field(False, description="Diagnostic overlayed on matrix")
-        use_gradient: bool = Field(False, description="Use gradient for word colors")
-        impulse_decay: CoercedFloat = Field(
+        deep_diag: Annotated[
+            bool,
+            InForms(
+                help="The sound as a graph on top of the text, to look for what goes "
+                "wrong."
+            ),
+        ] = Field(False, description="Diagnostic overlayed on matrix")
+        use_gradient: Annotated[
+            bool,
+            InForms(
+                title="Use the gradient",
+                help="The words have its colors. Off: all have the color of the text.",
+            ),
+        ] = Field(False, description="Use gradient for word colors")
+        impulse_decay: BeatFade = Field(
             0.1,
             description="Decay filter applied to the impulse for development",
             ge=0.01,
             le=0.3,
         )
-        multiplier: CoercedFloat = Field(
-            1, description="multiplier of audio effect injection", ge=0.0, le=10
-        )
-        speed_option_1: CoercedFloat = Field(
-            1, description="general speed slider for text effects", ge=0.0, le=3
-        )
+        multiplier: Annotated[
+            CoercedFloat,
+            InForms(
+                title="Reactivity",
+                help="How much the sound moves the words. At 0 it changes nothing.",
+            ),
+        ] = Field(1, description="multiplier of audio effect injection", ge=0.0, le=10)
+        speed_option_1: Annotated[
+            CoercedFloat,
+            InForms(
+                help="How fast Side scroll moves the text. At 0 it stands still in "
+                "the middle."
+            ),
+        ] = Field(1, description="general speed slider for text effects", ge=0.0, le=3)
         scroll_direction: Annotated[
             Literal["Right to Left", "Left to Right"],
             InForms(help="Which way Side scroll moves the text."),

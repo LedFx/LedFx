@@ -41,21 +41,42 @@ class Water(AudioReactiveEffect, HSVEffect):
                 "between two counts as the lower one."
             ),
         ] = Field(1, description="Effect Speed modifier", ge=1, le=3)
-        vertical_shift: CoercedFloat = Field(
-            0.12, description="Vertical Shift", ge=-0.2, le=1
-        )
-        bass_size: CoercedFloat = Field(
-            8, description="Size of bass ripples", ge=0, le=15
-        )
-        mids_size: CoercedFloat = Field(
-            6, description="Size of mids ripples", ge=0, le=15
-        )
-        high_size: CoercedFloat = Field(
-            3, description="Size of high ripples", ge=0, le=15
-        )
-        viscosity: CoercedFloat = Field(
-            6, description="Viscosity of ripples", ge=2, le=12
-        )
+        vertical_shift: Annotated[
+            CoercedFloat,
+            InForms(
+                title="Glow between the ripples",
+                help="Higher keeps the light brighter where there is no ripple. Below "
+                "0 it is darker, and only high ripples show.",
+            ),
+        ] = Field(0.12, description="Vertical Shift", ge=-0.2, le=1)
+        bass_size: Annotated[
+            CoercedFloat,
+            InForms(
+                title="Height of the bass ripples",
+                help="Higher is brighter. At 0 the bass makes none.",
+            ),
+        ] = Field(8, description="Size of bass ripples", ge=0, le=15)
+        mids_size: Annotated[
+            CoercedFloat,
+            InForms(
+                title="Height of the mids ripples",
+                help="Higher is brighter. At 0 the mids make none.",
+            ),
+        ] = Field(6, description="Size of mids ripples", ge=0, le=15)
+        high_size: Annotated[
+            CoercedFloat,
+            InForms(
+                title="Height of the highs ripples",
+                help="Higher is brighter. At 0 the highs make none.",
+            ),
+        ] = Field(3, description="Size of high ripples", ge=0, le=15)
+        viscosity: Annotated[
+            CoercedFloat,
+            InForms(
+                title="Reach of the ripples",
+                help="Higher lets them run further before they are gone.",
+            ),
+        ] = Field(6, description="Viscosity of ripples", ge=2, le=12)
 
     config = TypedConfig(Config)
 

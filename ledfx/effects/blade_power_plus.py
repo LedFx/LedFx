@@ -5,11 +5,12 @@ from typing import Annotated
 import numpy as np
 from pydantic import Field
 
-from ledfx.configuration.fields import CoercedFloat, Color, OneOf
+from ledfx.configuration.fields import CoercedFloat, InForms
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.effects import Mirror
-from ledfx.effects.audio import AudioReactiveEffect
+from ledfx.effects.audio import AudioReactiveEffect, FrequencyRange
 from ledfx.effects.hsv_effect import HSVEffect
+from ledfx.effects.settings import BackgroundColor, Blur
 
 RGB = namedtuple("RGB", "red, green, blue")
 hsv = namedtuple("hsv", "hue, saturation, value")
@@ -25,17 +26,27 @@ class BladePowerPlus(AudioReactiveEffect, HSVEffect):
 
     class Config(HSVEffect.Config):
         mirror: Mirror = Field(False, description="Mirror the effect")
-        blur: CoercedFloat = Field(
-            2, description="Amount to blur the effect", ge=0.0, le=10
-        )
-        decay: CoercedFloat = Field(0.7, description="Rate of color decay", ge=0, le=1)
-        multiplier: CoercedFloat = Field(
+        blur: Blur = Field(2, description="Amount to blur the effect", ge=0.0, le=10)
+        decay: Annotated[
+            CoercedFloat,
+            InForms(
+                title="Afterglow",
+                help="How long the bar glows after a beat. Higher is longer.",
+            ),
+        ] = Field(0.7, description="Rate of color decay", ge=0, le=1)
+        multiplier: Annotated[
+            CoercedFloat,
+            InForms(
+                title="Reactivity",
+                help="How far the bar jumps with the sound. At 0 there is none.",
+            ),
+        ] = Field(
             0.5, description="Make the reactive bar bigger/smaller", ge=0.0, le=1.0
         )
-        background_color: Color = Field("#000000", description="Color of Background")
-        frequency_range: Annotated[
-            str, OneOf(list(AudioReactiveEffect.POWER_FUNCS_MAPPING.keys()))
-        ] = Field(
+        background_color: BackgroundColor = Field(
+            "#000000", description="Color of Background"
+        )
+        frequency_range: FrequencyRange = Field(
             "Lows (beat+bass)", description="Frequency range for the beat detection"
         )
 

@@ -6,10 +6,11 @@ import numpy as np
 from pydantic import Field
 
 from ledfx.color import parse_color
-from ledfx.configuration.fields import CoercedFloat, Color, InForms
+from ledfx.configuration.fields import CoercedFloat, InForms
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.effects import FLASHING_NOTE
 from ledfx.effects.audio import AudioReactiveEffect
+from ledfx.effects.settings import BassColor, HighsColor, MidsColor
 from ledfx.utils import aggressive_top_end_bias
 
 _LOGGER = logging.getLogger(__name__)
@@ -33,22 +34,43 @@ class Hierarchy(AudioReactiveEffect):
     ]
 
     class Config(AudioReactiveEffect.Config):
-        color_lows: Color = Field("#FF0000", description="Color of low, bassy sounds")
-        color_mids: Color = Field("#00FF00", description="Color of midrange sounds")
-        color_high: Color = Field("#0000FF", description="Color of high sounds")
-        brightness_boost: CoercedFloat = Field(
+        color_lows: BassColor = Field(
+            "#FF0000", description="Color of low, bassy sounds"
+        )
+        color_mids: MidsColor = Field("#00FF00", description="Color of midrange sounds")
+        color_high: HighsColor = Field("#0000FF", description="Color of high sounds")
+        brightness_boost: Annotated[
+            CoercedFloat,
+            InForms(
+                help="Makes sounds of medium loudness brighter too. 0: as bright as "
+                "they are loud."
+            ),
+        ] = Field(
             0.0,
             description="Boost the brightness of the effect on a parabolic curve",
             ge=0.0,
             le=1.0,
         )
-        threshold_lows: CoercedFloat = Field(
+        threshold_lows: Annotated[
+            CoercedFloat,
+            InForms(
+                title="Threshold for the bass",
+                help="While the bass is quieter than this, the light follows the mids.",
+            ),
+        ] = Field(
             0.05,
             description="If Lows are below this value, Mids are used.",
             ge=0.0,
             le=1.0,
         )
-        threshold_mids: CoercedFloat = Field(
+        threshold_mids: Annotated[
+            CoercedFloat,
+            InForms(
+                title="Threshold for the mids",
+                help="While the mids are quieter than this too, the light follows the "
+                "highs.",
+            ),
+        ] = Field(
             0.05,
             description="If Mids are below this value, Highs are used",
             ge=0.0,
@@ -57,8 +79,9 @@ class Hierarchy(AudioReactiveEffect):
         switch_time: Annotated[
             CoercedFloat,
             InForms(
-                help="How many seconds the lows or the mids have to stay below their "
-                "threshold before the next higher sounds take over."
+                title="Time before the switch (seconds)",
+                help="How long the bass or the mids have to stay below their "
+                "threshold before the next higher sounds take over.",
             ),
         ] = Field(
             0.1,

@@ -26,8 +26,8 @@ This effect leverages the high-performance FastNoiseLite library with vectorized
 
 The Smoke effect includes a few unique controls:
 
-**SPEED** Controls how quickly the smoke pattern moves through noise space.<br>
-**STRETCH**  Controls the contrast of the noise pattern before it's mapped to your gradient.<br>
-**ZOOM** Controls the density and scale of the smoke detail.<br>
-**IMPULSE DECAY** Controls the decay filter applied to the audio impulse signal.<br>
-**MULTIPLIER** Controls how strongly audio affects the effect (audio injection multiplier).<br>
+**Speed** Controls how quickly the smoke pattern moves through noise space.<br>
+**Contrast**  Controls the contrast of the noise pattern before it's mapped to your gradient.<br>
+**Detail** Controls the density and scale of the smoke detail.<br>
+**Fade speed of a beat** Controls the decay filter applied to the audio impulse signal.<br>
+**Reactivity** Controls how strongly audio affects the effect (audio injection multiplier).<br>

@@ -6,9 +6,9 @@ from numpy.typing import NDArray
 from PIL import Image
 from pydantic import Field
 
-from ledfx.configuration.fields import CoercedFloat, CoercedInt, InForms, OneOf
+from ledfx.configuration.fields import CoercedFloat, CoercedInt, InForms
 from ledfx.configuration.plugin import TypedConfig
-from ledfx.effects.audio import AudioReactiveEffect
+from ledfx.effects.audio import FrequencyRange
 from ledfx.effects.gradient import GradientEffect
 from ledfx.effects.twod import Twod
 
@@ -42,34 +42,52 @@ class Plasmawled(Twod, GradientEffect):
     ADVANCED_KEYS = Twod.ADVANCED_KEYS + []
 
     class Config(Twod.Config, GradientEffect.Config):
-        frequency_range: Annotated[
-            str, OneOf(list(AudioReactiveEffect.POWER_FUNCS_MAPPING.keys()))
-        ] = Field(
+        frequency_range: FrequencyRange = Field(
             "Lows (beat+bass)", description="Frequency range for the beat detection"
         )
         speed: Annotated[
             CoercedInt,
             InForms(
                 help="Higher is slower: at 255 the plasma moves half as fast as at "
-                "127. Without sound it stands still, unless Speed "
-                "multiplication is 0."
+                "127. Without sound it stands still, unless Speed reactivity is "
+                "0."
             ),
         ] = Field(128, description="Speed multiplier", ge=0, le=255)
-        stretch_horizontal: CoercedInt = Field(
+        stretch_horizontal: Annotated[
+            CoercedInt,
+            InForms(
+                title="Waves down", help="Higher gives more waves from top to bottom."
+            ),
+        ] = Field(
             128,
             description="Smaller is less block in horizontal dimension",
             ge=0,
             le=255,
         )
-        stretch_vertical: CoercedInt = Field(
+        stretch_vertical: Annotated[
+            CoercedInt,
+            InForms(
+                title="Waves across", help="Higher gives more waves from left to right."
+            ),
+        ] = Field(
             128, description="Smaller is less block in vertical dimension", ge=0, le=255
         )
-        size_multiplication: CoercedFloat = Field(
-            0.4, description="Sound to size multiplier", ge=0.0, le=1.0
-        )
-        speed_multiplication: CoercedFloat = Field(
-            0.4, description="Sound to speed multiplier", ge=0.0, le=1.0
-        )
+        size_multiplication: Annotated[
+            CoercedFloat,
+            InForms(
+                title="Size reactivity",
+                help="How much the waves grow with the sound. At 0 they keep their "
+                "size.",
+            ),
+        ] = Field(0.4, description="Sound to size multiplier", ge=0.0, le=1.0)
+        speed_multiplication: Annotated[
+            CoercedFloat,
+            InForms(
+                title="Speed reactivity",
+                help="How much the sound drives the waves. At 0 they move by "
+                "themselves.",
+            ),
+        ] = Field(0.4, description="Sound to speed multiplier", ge=0.0, le=1.0)
 
     config = TypedConfig(Config)
 

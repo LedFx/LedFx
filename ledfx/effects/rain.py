@@ -5,11 +5,12 @@ import numpy as np
 from pydantic import Field
 
 from ledfx.color import parse_color
-from ledfx.configuration.fields import CoercedFloat, Color, OneOf
+from ledfx.configuration.fields import CoercedFloat, InForms, OneOf
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.effects import FLASHING_NOTE, Mirror
 from ledfx.effects.audio import AudioReactiveEffect
 from ledfx.effects.droplets import DROPLET_NAMES, load_droplet
+from ledfx.effects.settings import BassColor, HighsColor, MidsColor
 
 
 class RainAudioEffect(AudioReactiveEffect):
@@ -28,26 +29,50 @@ class RainAudioEffect(AudioReactiveEffect):
         # TODO drops should be controlled by some sort of effectlet class,
         # which will provide a list of available drop names rather than just
         # this static range
-        lows_color: Color = Field("white", description="color for low sounds, ie beats")
-        pulse_strip: Literal["Off", "Lows", "Mids", "Highs"] = Field(
-            "Off", description="Pulse the entire strip to the beat"
+        lows_color: BassColor = Field(
+            "white", description="color for low sounds, ie beats"
         )
-        mids_color: Color = Field("red", description="color for mid sounds, ie vocals")
-        high_color: Color = Field(
+        pulse_strip: Annotated[
+            Literal["Off", "Lows", "Mids", "Highs"],
+            InForms(
+                title="Flash the whole light",
+                help="For this part of the sound the whole light flashes, in place of "
+                "a drop.",
+            ),
+        ] = Field("Off", description="Pulse the entire strip to the beat")
+        mids_color: MidsColor = Field(
+            "red", description="color for mid sounds, ie vocals"
+        )
+        high_color: HighsColor = Field(
             "blue", description="color for high sounds, ie hi hat"
         )
-        lows_sensitivity: CoercedFloat = Field(
-            0.1, description="Sensitivity to low sounds", ge=0.03, le=0.3
-        )
-        mids_sensitivity: CoercedFloat = Field(
-            0.05, description="Sensitivity to mid sounds", ge=0.03, le=0.3
-        )
-        high_sensitivity: CoercedFloat = Field(
-            0.1, description="Sensitivity to high sounds", ge=0.03, le=0.3
-        )
-        raindrop_animation: Annotated[str, OneOf(DROPLET_NAMES)] = Field(
-            "Ripple", description="Droplet animation style"
-        )
+        lows_sensitivity: Annotated[
+            CoercedFloat,
+            InForms(
+                title="Rise of the bass",
+                help="How much louder the bass has to get for a drop. Lower gives "
+                "more drops.",
+            ),
+        ] = Field(0.1, description="Sensitivity to low sounds", ge=0.03, le=0.3)
+        mids_sensitivity: Annotated[
+            CoercedFloat,
+            InForms(
+                title="Rise of the mids",
+                help="How much louder the mids have to get for a drop. Lower gives "
+                "more drops.",
+            ),
+        ] = Field(0.05, description="Sensitivity to mid sounds", ge=0.03, le=0.3)
+        high_sensitivity: Annotated[
+            CoercedFloat,
+            InForms(
+                title="Rise of the highs",
+                help="How much louder the highs have to get for a drop. Lower gives "
+                "more drops.",
+            ),
+        ] = Field(0.1, description="Sensitivity to high sounds", ge=0.03, le=0.3)
+        raindrop_animation: Annotated[
+            str, OneOf(DROPLET_NAMES), InForms(title="Drops", help="How a drop looks.")
+        ] = Field("Ripple", description="Droplet animation style")
 
     config = TypedConfig(Config)
 

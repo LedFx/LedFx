@@ -5,10 +5,10 @@ from typing import Annotated, ClassVar
 from PIL import Image
 from pydantic import Field
 
-from ledfx.configuration.fields import CoercedFloat, InForms, OneOf, PictureSrc
+from ledfx.configuration.fields import CoercedFloat, InForms, PictureSrc
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.consts import LEDFX_ASSETS_PATH
-from ledfx.effects.audio import AudioReactiveEffect
+from ledfx.effects.audio import FrequencyRange
 from ledfx.effects.twod import Twod
 from ledfx.effects.utils.image_asset import ImageAsset, LoadedImage
 from ledfx.utils import get_icon_path
@@ -46,27 +46,62 @@ class Imagespin(Twod):
     ADVANCED_KEYS = Twod.ADVANCED_KEYS + ["pattern", "bilinear"]
 
     class Config(Twod.Config):
-        pattern: bool = Field(False, description="use a test pattern")
-        frequency_range: Annotated[
-            str, OneOf(list(AudioReactiveEffect.POWER_FUNCS_MAPPING.keys()))
-        ] = Field(
+        pattern: Annotated[
+            bool,
+            InForms(
+                title="Show a test card",
+                help="A picture for checking colors, in place of yours.",
+            ),
+        ] = Field(False, description="use a test pattern")
+        frequency_range: FrequencyRange = Field(
             "Lows (beat+bass)", description="Frequency range for the beat detection"
         )
-        multiplier: CoercedFloat = Field(
+        multiplier: Annotated[
+            CoercedFloat,
+            InForms(
+                title="Reactivity",
+                help="How much the picture grows with the sound, and turns while Spin "
+                "is on. At 0 the sound changes nothing.",
+            ),
+        ] = Field(
             0.5,
             description="Applied to the audio input to amplify effect",
             ge=0.0,
             le=1.0,
         )
-        min_size: CoercedFloat = Field(
+        min_size: Annotated[
+            CoercedFloat,
+            InForms(
+                title="Smallest size",
+                help="How much of the matrix's width and height the picture may fill "
+                "in silence: at 0.3, a third. A picture with fewer pixels than that "
+                "is not enlarged.",
+            ),
+        ] = Field(
             0.3, description="The minimum size multiplier for the image", ge=0.0, le=1.0
         )
-        bilinear: bool = Field(
+        bilinear: Annotated[
+            bool,
+            InForms(
+                title="Smooth picture",
+                help="Looks better when the picture grows or turns, and takes LedFx a "
+                "little longer.",
+            ),
+        ] = Field(
             False,
             description="default NEAREST, use BILINEAR for smoother scaling, expensive on runtime takes a few ms",
         )
-        spin: bool = Field(False, description="spin image according to filter impulse")
-        clip: bool = Field(
+        spin: Annotated[bool, InForms(help="The picture turns with the sound.")] = (
+            Field(False, description="spin image according to filter impulse")
+        )
+        clip: Annotated[
+            bool,
+            InForms(
+                title="Keep the corners",
+                help="Makes the picture smaller while it turns, so that all of it "
+                "stays in sight. Off: its corners are cut off.",
+            ),
+        ] = Field(
             False,
             description="When spinning the image, force fit to frame, or allow clipping",
         )

@@ -13,12 +13,13 @@ as steady blocks of colour.
 """
 
 import colorsys
+from typing import Annotated
 
 import numpy as np
 from pydantic import Field
 from typing_extensions import override  # typing.override is Python 3.12+
 
-from ledfx.configuration.fields import CoercedFloat
+from ledfx.configuration.fields import CoercedFloat, InForms
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.effects import USUAL_FRAME_RATE
 from ledfx.effects.audio import AudioAnalysisSource, AudioReactiveEffect, HeldNotes
@@ -39,22 +40,42 @@ class ColorChord(AudioReactiveEffect):
     SEARCH_WORDS = ("pitch", "harmony", "melody", "key", "tone")
 
     class Config(AudioReactiveEffect.Config):
-        floor: CoercedFloat = Field(
+        floor: Annotated[
+            CoercedFloat,
+            InForms(
+                title="Threshold",
+                help="A note weaker than this only glows faintly. The light is dark "
+                "when all notes together are weaker.",
+            ),
+        ] = Field(
             0.04,
             description="Note strength shown as dark: below it a note lights nothing",
             ge=0.0,
             le=0.5,
         )
-        level_decay_s: CoercedFloat = Field(
+        level_decay_s: Annotated[
+            CoercedFloat,
+            InForms(
+                title="Time to follow quieter music (seconds)",
+                help="How long the notes take to get bright again after the music "
+                "gets quieter.",
+            ),
+        ] = Field(
             4.0,
             description="Seconds for the levels the notes are measured against to fall by half",
             ge=0.1,
             le=30.0,
         )
-        smoothing: CoercedFloat = Field(
-            0.3, description="How much of the last frame stays", ge=0.0, le=0.95
+        smoothing: Annotated[
+            CoercedFloat,
+            InForms(
+                help="Higher is softer and calmer: more of the last picture stays in "
+                "the next."
+            ),
+        ] = Field(0.3, description="How much of the last frame stays", ge=0.0, le=0.95)
+        gap: Annotated[bool, InForms(help="A dark LED between the notes.")] = Field(
+            True, description="A dark LED between segments"
         )
-        gap: bool = Field(True, description="A dark LED between segments")
 
     config = TypedConfig(Config)
 

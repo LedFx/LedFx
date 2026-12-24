@@ -17,7 +17,6 @@ from ledfx.configuration.fields import (
     X_OMIT_DEFAULT,
     X_REQUIRED,
     X_REQUIRED_WHEN,
-    X_V1_DESCRIPTION,
     X_V2,
     get_enum_source,
 )
@@ -118,18 +117,6 @@ def _without_keys(node: object, keys: Sequence[str]) -> object:
         return {k: _without_keys(v, keys) for k, v in node.items() if k not in keys}
     if isinstance(node, list):
         return [_without_keys(v, keys) for v in node]
-    return node
-
-
-def _with_v1_descriptions(node: object) -> object:
-    """node with v1's description of each setting that v2 describes anew."""
-    if isinstance(node, dict):
-        described = {k: _with_v1_descriptions(v) for k, v in node.items()}
-        if X_V1_DESCRIPTION in node:
-            described["description"] = node[X_V1_DESCRIPTION]
-        return described
-    if isinstance(node, list):
-        return [_with_v1_descriptions(v) for v in node]
     return node
 
 
@@ -272,7 +259,6 @@ def export_changing_schema(model: type[BaseModel]) -> JsonSchemaValue:
 def _exported(schema: object, api: Literal["v1", "v2"]) -> JsonSchemaValue:
     if api == "v1":
         hidden = (*BACKEND_ONLY_KEYS, *V2_ONLY_SETTINGS)
-        schema = _with_v1_descriptions(schema)
     else:
         hidden = (*_NOT_IN_V2, *V1_ONLY_SETTINGS)
         schema = _with_conditions(_with_v2_keywords(schema))
@@ -382,7 +368,7 @@ def _legacy_object(
                 raise ValueError(f"{schema.get('title')}.{name}: {exc}") from exc
         prop["title"] = raw.get("title", generate_title(name))
         if "description" in raw:
-            prop["description"] = raw.get(X_V1_DESCRIPTION, raw["description"])
+            prop["description"] = raw["description"]
         if not raw.get(X_OMIT_DEFAULT):
             if "default" in raw:
                 prop["default"] = raw["default"]

@@ -1,12 +1,15 @@
+from typing import Annotated
+
 import numpy as np
 from pydantic import Field
 
 from ledfx.color import RGB
-from ledfx.configuration.fields import CoercedFloat
+from ledfx.configuration.fields import CoercedFloat, InForms
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.effects import Mirror
 from ledfx.effects.audio import MAX_MIDI, MIN_MIDI, AudioReactiveEffect
 from ledfx.effects.gradient import GradientEffect
+from ledfx.effects.settings import Blur
 
 
 class PitchSpectrumAudioEffect(AudioReactiveEffect, GradientEffect):
@@ -20,16 +23,22 @@ class PitchSpectrumAudioEffect(AudioReactiveEffect, GradientEffect):
     USES_MELBANK_RANGE = True
 
     class Config(GradientEffect.Config):
-        blur: CoercedFloat = Field(
-            1.0, description="Amount to blur the effect", ge=0.0, le=10
-        )
+        blur: Blur = Field(1.0, description="Amount to blur the effect", ge=0.0, le=10)
         mirror: Mirror = Field(True, description="Mirror the effect")
-        fade_rate: CoercedFloat = Field(
-            0.15, description="Rate at which notes fade", ge=0.0, le=1.0
-        )
-        responsiveness: CoercedFloat = Field(
-            0.15, description="Responsiveness to note changes", ge=0.0, le=1.0
-        )
+        fade_rate: Annotated[
+            CoercedFloat,
+            InForms(
+                title="Fade speed", help="How fast the notes go out. Higher is faster."
+            ),
+        ] = Field(0.15, description="Rate at which notes fade", ge=0.0, le=1.0)
+        responsiveness: Annotated[
+            CoercedFloat,
+            InForms(
+                title="Response speed",
+                help="How fast the color follows the note that plays. Higher is "
+                "livelier, lower is calmer.",
+            ),
+        ] = Field(0.15, description="Responsiveness to note changes", ge=0.0, le=1.0)
 
     config = TypedConfig(Config)
 
