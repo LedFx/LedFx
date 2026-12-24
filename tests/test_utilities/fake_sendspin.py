@@ -63,6 +63,9 @@ class FakeServer:
         # the stream looks at it.
         self.clock_us = 1_000_000_000
         self.clock_step_us = 0
+        # Whether the client knows the server's clock by now.
+        self.is_synchronized = True
+        self._metadata: MetadataStatePayload | None = None
         self._connected = threading.Event()
         self._listeners: defaultdict[str, list[Callable[..., None]]] = defaultdict(list)
         self._loop: asyncio.AbstractEventLoop | None = None
@@ -100,6 +103,18 @@ class FakeServer:
     def now_us(self) -> int:
         self.clock_us += self.clock_step_us
         return self.clock_us
+
+    def is_time_synchronized(self) -> bool:
+        return self.is_synchronized
+
+    def current_track_position(self) -> int | None:
+        """As the real client counts it: from the timestamp, at the track's speed."""
+        metadata = self._metadata
+        if metadata is None or metadata.progress is None or not self.is_synchronized:
+            return None
+        progress = metadata.progress
+        since_us = self.clock_us - metadata.timestamp
+        return progress.track_progress + since_us * progress.playback_speed // 1_000_000
 
     async def connect(self, _url: str) -> None:
         self.attempts += 1
@@ -145,7 +160,10 @@ class FakeServer:
     def set_playback_speed(self, speed: int | None) -> None:
         """None tells of a track without progress."""
         progress = None if speed is None else Progress(0, 1000, speed)
-        metadata = MetadataStatePayload(timestamp=1, progress=progress)
+        self.tell_track(MetadataStatePayload(timestamp=1, progress=progress))
+
+    def tell_track(self, metadata: MetadataStatePayload) -> None:
+        self._metadata = metadata
         self.tell("metadata", ServerStatePayload(metadata=metadata))
 
     def send(self, value: float, samples: int, play_us: int) -> None:

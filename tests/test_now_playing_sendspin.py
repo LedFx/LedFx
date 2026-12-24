@@ -38,6 +38,7 @@ class _MetadataStatePayload:
     artist: str | None = None
     album: str | None = None
     artwork_url: str | None = None
+    progress: None = None
 
 
 @dataclass

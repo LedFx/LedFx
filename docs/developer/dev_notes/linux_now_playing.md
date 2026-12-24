@@ -85,14 +85,18 @@ If no players remain, provider clears mpris state in `NowPlayingService`.
 ## Metadata Flow
 
 Metadata refresh source:
-- On each relevant `PropertiesChanged` signal (filtered to active player owner)
+- On each relevant `PropertiesChanged` or `Seeked` signal (filtered to active player owner)
 - On active-player switch (forced immediate refresh)
 
 Refresh operation:
 1. Call `GetAll("org.mpris.MediaPlayer2.Player")`
-2. Read `PlaybackStatus` and `Metadata`
-3. Normalize title/artist/album/track_id
+2. Read `PlaybackStatus`, `Metadata` and `Position`. A player that leaves `Position` out
+   has none
+3. Normalize title/artist/album/track_id, and give the length and the position in seconds
 4. Forward `TrackMetadata(source_id="mpris", ...)` via `now_playing.set_metadata(...)`
+
+Nothing asks for the position as the track goes on: `TrackMetadata.position_now()` counts
+from the last one, and a pause or a jump brings the next.
 
 Clear behavior:
 - If status is `Stopped` and metadata has no content fields, provider calls
@@ -146,6 +150,7 @@ Covered behaviors:
 - lifecycle no-op/reset behavior
 - active-player ranking/selection
 - metadata forwarding and clear behavior
+- the position with a player on a D-Bus of its own (`tests/test_now_playing_mpris_bus.py`)
 - provider does not set artwork directly (resolver-driven artwork path)
 
 Outstanding operational check:

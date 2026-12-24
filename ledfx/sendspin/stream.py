@@ -84,6 +84,16 @@ class _LedFxConfig(LedFxNowPlaying, Protocol):
     def events(self) -> Events: ...
 
 
+async def _tell_position(
+    client: SendspinClient, provider: SendspinNowPlayingProvider
+) -> None:
+    """Tell where the track is once the client knows the server's clock: the first
+    metadata after a connect can come before that."""
+    while not client.is_time_synchronized():
+        await asyncio.sleep(0.1)
+    provider.on_position(client.current_track_position())
+
+
 class SendspinAudioStream:
     """
     Audio stream that receives Sendspin audio chunks and feeds LedFx.
@@ -648,9 +658,14 @@ class SendspinAudioStream:
         client.add_group_update_listener(self._group_update_handler)
         client.add_metadata_listener(self._metadata_pause_handler)
         client.add_server_command_listener(self._server_command_handler)
-        if self._now_playing_provider is not None:
-            client.add_metadata_listener(self._now_playing_provider.on_metadata)
-            client.add_artwork_listener(self._now_playing_provider.on_artwork)
+        provider = self._now_playing_provider
+        if provider is not None:
+            client.add_metadata_listener(
+                lambda state: provider.on_metadata(
+                    state, client.current_track_position()
+                )
+            )
+            client.add_artwork_listener(provider.on_artwork)
         connection = SendspinConnection(client)
         self._client = client
         tasks: list[asyncio.Task[None]] = []
@@ -668,6 +683,8 @@ class SendspinAudioStream:
                 asyncio.create_task(self._playback_scheduler(client)),
                 asyncio.create_task(connection.wait_until_it_ends()),
             ]
+            if provider is not None:
+                tasks.append(asyncio.create_task(_tell_position(client, provider)))
             await asyncio.gather(*tasks)
         except asyncio.CancelledError:
             _LOGGER.debug("_connect_and_receive cancelled (id=%s)", id(self))
