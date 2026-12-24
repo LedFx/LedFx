@@ -375,6 +375,36 @@ export interface components {
             type: "ok";
         };
         /**
+         * OpenPictureStream
+         * @description Send pictures to the lights that have the Frontend effect.
+         *
+         *     The effect fits a picture to its lights. It shows one stream at a time: the first
+         *     that sends a picture, until that has sent none for 3 seconds and another one does.
+         *     It keeps the last picture when the stream ends, by a close of this id or with its
+         *     connection.
+         *
+         *     Send at most 60 pictures a second of up to 65536 pixels, and no larger ones than the
+         *     lights need. LedFx leaves out what is over that, and says so with an error once a
+         *     second at most.
+         */
+        OpenPictureStream: {
+            /**
+             * ID
+             * @description Chosen by the client. It names what this message opens until a close or the end of the connection; used again, it replaces that.
+             */
+            id: number;
+            /**
+             * Name
+             * @description What people call this stream
+             */
+            name: string;
+            /**
+             * Type
+             * @constant
+             */
+            type: "open_picture_stream";
+        };
+        /**
          * OpenSoundStream
          * @description Be one of LedFx's sound inputs, and send it sound.
          *

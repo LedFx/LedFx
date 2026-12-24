@@ -1223,10 +1223,24 @@ comes a little-endian signed 16-bit integer for each sample of one channel. The 
 | Sample rate | 8000 to 384000 a second |
 | One block | up to a tenth of a second |
 | In all | as much sound as is played and a tenth more, and a quarter of a second at once after a pause |
-| Streams | 4 for each connection |
+| Streams | 4 for each connection, with those of pictures |
 
 LedFx leaves out what is over a limit. For that, and for a block that isn't right, it
 sends an `error` with the `id`, at most one a second for each stream. The stream goes on.
+
+**Pictures from a browser.** `open_picture_stream`, with a `name`, lets the client send
+what it draws to the lights that have the Frontend effect. Each `Picture` is a binary
+message with the same header: kind 4, its rows and columns, and the `id` of the stream.
+Then come the red, green and blue of each pixel, a byte each, row by row from the top
+left. The effect fits a picture to its lights, so a larger one than they need is only
+more work.
+
+A picture has at most 65536 pixels, such as 256 rows of 256 or 128 rows of 512, and
+LedFx takes 60 a second. What is over that is left out, with an `error` as for sound. Sound and pictures together, a
+connection can send 4 streams.
+
+The effect shows one stream at a time: the first that sends a picture, until that has
+sent none for 3 seconds and another one does. When a stream ends, its last picture stays.
 
 **A lighting desk** (`subscribe_dmx`): what a DMX input hears, so that a
 client can show which channels move. The first `dmx` comes at once. After
@@ -1244,6 +1258,8 @@ The messages and their fields are in an AsyncAPI 3.1 document, at
 |---|---|---|---|
 | `close` | - | End what the message with this id opened. | - |
 | `join_clients` | `name`, `client_type` | Say who you are, and hear what other clients send you. | `client_messages` |
+| `open_picture_stream` | `name` | Send pictures to the lights that have the Frontend effect. | - |
+| `Picture` | binary | The next picture. | - |
 | `open_sound_stream` | `name`, `sample_rate` | Be one of LedFx's sound inputs, and send it sound. | - |
 | `SoundBlock` | binary | The next piece of sound. | - |
 | `send_client_message` | `topic`, `to`, `payload` | Send a message to other clients that joined, of v2 or of v1. | - |
@@ -1291,7 +1307,6 @@ than one call. The options of a call can differ.
 
 | v1 | Planned in v2 |
 |---|---|
-| `GET /api/websocket` | `GET /websocket`. Not there yet: Visualiser frames from the browser |
 
 ### Covered by v2
 
@@ -1416,6 +1431,7 @@ than one call. The options of a call can differ.
 | `POST /api/snapcast/servers` | `POST /snapcast-servers` |
 | `PUT /api/snapcast/servers/{server_id}` | `PATCH /snapcast-servers/{server_id}` |
 | `DELETE /api/snapcast/servers/{server_id}` | `DELETE /snapcast-servers/{server_id}` |
+| `GET /api/websocket` | `GET /websocket` |
 | `GET /api/log` | `GET /websocket` |
 
 ### Not carried over

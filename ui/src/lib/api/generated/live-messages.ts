@@ -7,6 +7,7 @@ type Schemas = components['schemas'];
 export interface ClientMessages {
 	close: Schemas['Close'];
 	join_clients: Schemas['JoinClients'];
+	open_picture_stream: Schemas['OpenPictureStream'];
 	open_sound_stream: Schemas['OpenSoundStream'];
 	send_client_message: Schemas['SendClientMessage'];
 	subscribe_audio_level: Schemas['SubscribeAudioLevel'];
@@ -45,6 +46,7 @@ export const BINARY_KINDS = {
 
 /** The first byte of what a client sends as bytes, by its name. Its parts are where LedFx has them. */
 export const CLIENT_BINARY_KINDS = {
+	Picture: 4,
 	SoundBlock: 3
 } as const;
 
