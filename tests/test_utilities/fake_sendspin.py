@@ -35,7 +35,7 @@ from ledfx.sendspin.stream import (
     _LedFxConfig,
 )
 
-CLIENT = "ledfx.sendspin.stream.SendspinClient"
+CLIENT = "ledfx.sendspin.connection.SendspinClient"
 RATE = 48000
 PIECE = 800  # the samples LedFx gets at a time
 PIECE_US = PIECE * 1_000_000 // RATE

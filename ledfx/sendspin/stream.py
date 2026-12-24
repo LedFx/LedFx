@@ -5,22 +5,18 @@ receiving audio from a Sendspin server and converting it to LedFx's expected for
 """
 
 import asyncio
-import heapq
 import logging
 import threading
 import time
 from collections.abc import Callable, Mapping
 from dataclasses import replace
-from pathlib import Path
 from typing import Protocol
 
 import numpy as np
 from aiosendspin.client import SendspinClient
 from aiosendspin.client.models import AudioFormat
-from aiosendspin.models import AudioCodec, PlayerCommand, Roles
-from aiosendspin.models.artwork import ArtworkChannel, ArtworkStatePayload
+from aiosendspin.models import AudioCodec, PlayerCommand
 from aiosendspin.models.core import (
-    DeviceInfo,
     GroupUpdatePayload,
     ServerCommandPayload,
     ServerStatePayload,
@@ -28,20 +24,15 @@ from aiosendspin.models.core import (
     StreamStartMessage,
 )
 from aiosendspin.models.metadata import MetadataStatePayload
-from aiosendspin.models.player import ClientHelloPlayerSupport, SupportedAudioFormat
-from aiosendspin.models.types import ArtworkSource, PictureFormat
 from aiosendspin.noise import (
     ClientPairingStore,
-    FileClientPairingStore,
     HandshakeAbortedError,
     Identity,
     InitRejectedError,
-    InMemoryClientPairingStore,
 )
 from numpy.typing import NDArray
 
 from ledfx import flac
-from ledfx.consts import PROJECT_VERSION
 from ledfx.events import AudioSourceErrorEvent, Events
 from ledfx.loop_thread import call_on_loop, log_failure_of
 from ledfx.messages import Message, Told
@@ -50,23 +41,13 @@ from ledfx.nowplaying.providers.sendspin import (
     LedFxNowPlaying,
     SendspinNowPlayingProvider,
 )
-from ledfx.sendspin.config import BUFFER_CAPACITY, MANUFACTURER, PRODUCT_NAME
-from ledfx.sendspin.identity import load_or_create_identity
+from ledfx.sendspin.connection import new_client
+from ledfx.sendspin.identity import load_identity_and_pairings
+from ledfx.sendspin.pcm import to_float32_mono
+from ledfx.sendspin.playback import SUB_CHUNK_SAMPLES, PlaybackBuffer
 from ledfx.utilities.security_utils import url_for_log
 
 _LOGGER = logging.getLogger(__name__)
-
-# Maximum samples per sub-chunk delivered to LedFx.
-# Large FLAC frames (e.g. 4608 samples = 96ms) are split into pieces
-# of this size so the FFT / beat-detection updates at ~60 Hz,
-# matching sounddevice's blocksize = device_rate / sample_rate
-# (e.g. 44100/60 = 735 for local mic, 48000/60 = 800 for Sendspin).
-_SUB_CHUNK_SAMPLES = 800  # ~16.7 ms at 48 kHz → 60 Hz update rate
-
-# Late sub-chunks are dropped silently unless they are this far behind,
-# in which case a throttled warning is logged (timing is likely broken).
-_LATE_WARN_THRESHOLD_US = 1_000_000
-_LATE_WARN_INTERVAL_S = 30.0
 
 _SERVER_TOO_OLD = Message(
     "sendspin_server_too_old",
@@ -173,21 +154,10 @@ class SendspinAudioStream:
         # it hasn't in this attempt.
         self._connected_at: float | None = None
 
-        # Timestamp-sorted playback buffer: heap of (play_time_us, seq, audio)
-        self._chunk_buffer: list[tuple[int, int, NDArray[np.float32]]] = []
-        self._chunk_seq: int = 0
+        self._buffer = PlaybackBuffer()
         self._scheduler_task: asyncio.Task[None] | None = None
 
-        # Leftover samples from previous frame, carried over so every
-        # callback receives exactly _SUB_CHUNK_SAMPLES samples.
-        self._leftover: NDArray[np.float32] = np.array([], dtype=np.float32)
-        self._leftover_ts: int = 0  # play-time (us) of leftover samples
-
         self._damage_told = False  # once a stream, that it sent damaged audio
-
-        # Throttling state for the "sub-chunks dropped as late" warning.
-        self._late_dropped: int = 0
-        self._late_warn_time: float | None = None
 
         # When the scheduler last handed LedFx audio (time.monotonic()), or
         # None before the first: the silence feed fills the gaps. Stream
@@ -207,8 +177,7 @@ class SendspinAudioStream:
         self._sendspin_volume = 100
         self._sendspin_disconnected = False
         self._heartbeat_task: asyncio.Task[None] | None = None
-        self._identity: Identity | None = None
-        self._pairing_store: ClientPairingStore | None = None
+        self._identity_and_pairings: tuple[Identity, ClientPairingStore] | None = None
 
         _LOGGER.info(
             "Sendspin stream initialized for server: %s (id=%s)",
@@ -259,11 +228,11 @@ class SendspinAudioStream:
             if audio_format.codec == AudioCodec.FLAC:
                 mono = flac.decode(audio_format.codec_header or b"", chunk_data)
             else:
-                mono = self._convert_to_float32_mono(chunk_data, audio_format)
-            self._schedule_mono_samples(mono, play_time_us, sample_rate)
+                mono = to_float32_mono(chunk_data, audio_format)
+            self._buffer.add(mono, play_time_us, sample_rate, self._client.now_us())
         except flac.FlacError as err:
             # What comes next doesn't follow the audio before.
-            self._leftover = np.array([], dtype=np.float32)
+            self._buffer.drop_leftover()
             if not self._damage_told:
                 self._damage_told = True
                 _LOGGER.warning("Sendspin sent damaged audio: %s", err)
@@ -274,185 +243,6 @@ class SendspinAudioStream:
                 e,
                 exc_info=True,
             )
-
-    def _now_us(self, loop: asyncio.AbstractEventLoop) -> int:
-        """Return "now" in the same clock domain as ``compute_play_time()``.
-
-        aiosendspin computes play times with the client's own clock
-        (``RawMonotonicClock`` = CLOCK_MONOTONIC_RAW on Linux), while
-        ``loop.time()`` is CLOCK_MONOTONIC, which is slewed by NTP.  On
-        long-running hosts the two drift apart by seconds, so comparing
-        a play time against ``loop.time()`` drops every chunk with less
-        lead time than the drift, or delays chunks by the drift.
-        The loop clock is only a fallback when no client exists.
-        """
-        client = self._client
-        if client is not None:
-            return client.now_us()
-        return int(loop.time() * 1_000_000)
-
-    def _warn_late_drop(self, late_us: int) -> None:
-        """Log a throttled warning when sub-chunks arrive far too late."""
-        self._late_dropped += 1
-        if late_us < _LATE_WARN_THRESHOLD_US:
-            return
-        now = time.monotonic()
-        if (
-            self._late_warn_time is not None
-            and now - self._late_warn_time < _LATE_WARN_INTERVAL_S
-        ):
-            return
-        self._late_warn_time = now
-        _LOGGER.warning(
-            "Sendspin audio arriving %.1f s past its play time; "
-            "dropped %d late sub-chunks (id=%s)",
-            late_us / 1_000_000,
-            self._late_dropped,
-            id(self),
-        )
-        self._late_dropped = 0
-
-    def _schedule_mono_samples(
-        self,
-        samples: NDArray[np.float32],
-        play_time_us: int,
-        sample_rate: int,
-    ) -> None:
-        """
-        Schedule decoded mono float32 samples into the heap playback buffer.
-
-        Args:
-            samples:      Mono float32 numpy array of decoded audio.
-            play_time_us: Intended play time (µs) for the first sample in
-                          *samples*.  Ignored when leftover samples from the
-                          previous chunk are prepended - in that case the
-                          leftover's saved timestamp is used as the base.
-            sample_rate:  Sample rate of *samples* in Hz.
-        """
-        sub_duration_us = int(_SUB_CHUNK_SAMPLES / sample_rate * 1_000_000)
-        loop = self._loop
-        if loop is None:
-            return
-        now_us = self._now_us(loop)
-
-        # Prepend any leftover samples from the previous frame and use
-        # the leftover's original timestamp as the base so carryover
-        # samples keep their scheduled play time.
-        if len(self._leftover) > 0:
-            samples = np.concatenate([self._leftover, samples])
-            base_ts = self._leftover_ts
-            self._leftover = np.array([], dtype=np.float32)
-        else:
-            base_ts = play_time_us
-
-        total_samples = len(samples)
-        n_full = total_samples // _SUB_CHUNK_SAMPLES
-        remainder = total_samples % _SUB_CHUNK_SAMPLES
-
-        # Per-sub-chunk late check: drop only sub-chunks whose play time
-        # is already in the past instead of discarding the entire packet.
-        if n_full > 0:
-            for i in range(n_full):
-                sub_play = base_ts + i * sub_duration_us
-                if sub_play < now_us:
-                    self._warn_late_drop(now_us - sub_play)
-                    continue
-                start = i * _SUB_CHUNK_SAMPLES
-                end = start + _SUB_CHUNK_SAMPLES
-                self._chunk_seq += 1
-                heapq.heappush(
-                    self._chunk_buffer,
-                    (
-                        sub_play,
-                        self._chunk_seq,
-                        samples[start:end].copy(),
-                    ),
-                )
-
-        # Save leftover samples with their scheduled play time.
-        if remainder > 0:
-            self._leftover = samples[n_full * _SUB_CHUNK_SAMPLES :].copy()
-            self._leftover_ts = base_ts + n_full * sub_duration_us
-
-    def _convert_to_float32_mono(
-        self, data: bytes, audio_format: AudioFormat
-    ) -> NDArray[np.float32]:
-        """
-        Convert Sendspin PCM audio to LedFx format (float32 mono).
-
-        Args:
-            data: Raw audio bytes
-            audio_format: Audio format information from Sendspin
-
-        Returns:
-            numpy array of float32 mono audio samples
-        """
-        codec = audio_format.codec
-        pcm = audio_format.pcm_format
-        bit_depth = pcm.bit_depth
-        channels = pcm.channels
-
-        # Handle PCM (most common)
-        if codec == AudioCodec.PCM:
-            if bit_depth == 16:
-                # int16 PCM
-                audio = np.frombuffer(data, dtype=np.int16)
-                audio_float = audio.astype(np.float32) / 32768.0
-            elif bit_depth == 24:
-                # 24-bit packed as 3 bytes per sample
-                audio = self._unpack_int24(data)
-                audio_float = audio.astype(np.float32) / 8388608.0
-            elif bit_depth == 32:
-                # int32 PCM
-                audio = np.frombuffer(data, dtype=np.int32)
-                audio_float = audio.astype(np.float32) / 2147483648.0
-            else:
-                raise ValueError(f"Unsupported bit depth: {bit_depth}")
-
-        else:
-            raise ValueError(f"Unsupported codec: {codec}")
-
-        # Convert stereo to mono if needed
-        if channels == 2:
-            # Reshape to (samples, 2) and average across channels
-            audio_float = np.mean(audio_float.reshape(-1, 2), axis=1)
-        elif channels > 2:
-            # Multi-channel: take first channel
-            audio_float = audio_float[::channels]
-
-        return audio_float.astype(np.float32)
-
-    @staticmethod
-    def _unpack_int24(data: bytes) -> NDArray[np.int32]:
-        """
-        Unpack 24-bit little-endian signed integers.
-
-        Args:
-            data: Bytes containing packed 24-bit samples
-
-        Returns:
-            numpy array of int32 values
-        """
-        # Reshape to (n_samples, 3) for vectorized processing
-        raw = np.frombuffer(data, dtype=np.uint8)
-        raw = raw[: len(raw) - len(raw) % 3].reshape(-1, 3)
-        # Combine bytes: little-endian 24-bit
-        samples = (
-            raw[:, 0].astype(np.int32)
-            | (raw[:, 1].astype(np.int32) << 8)
-            | (raw[:, 2].astype(np.int32) << 16)
-        )
-        # Sign-extend from 24-bit
-        samples = (samples ^ 0x800000) - 0x800000
-        return samples.astype(np.int32)
-
-    def _clear_playback_buffer(self) -> int:
-        """Discard queued audio and any partial chunk from the previous stream."""
-        self._leftover = np.array([], dtype=np.float32)
-        self._leftover_ts = 0
-        discarded = len(self._chunk_buffer)
-        self._chunk_buffer.clear()
-        return discarded
 
     def _stream_start_handler(self, stream_start_msg: StreamStartMessage) -> None:
         """
@@ -475,7 +265,7 @@ class SendspinAudioStream:
             return
 
         self._damage_told = False
-        self._clear_playback_buffer()
+        self._buffer.clear()
 
         # Arm the watchdog: we now expect audio chunks to arrive.
         self._expecting_audio = True
@@ -503,7 +293,7 @@ class SendspinAudioStream:
         self._last_audio_chunk_time = None
         self._sendspin_paused = True
         # Flush buffered audio so visualisation stops immediately.
-        buf_len = self._clear_playback_buffer()
+        buf_len = self._buffer.clear()
         if buf_len:
             _LOGGER.info(
                 "Playback buffer flushed on stream end (discarded_chunks=%d, id=%s)",
@@ -512,27 +302,20 @@ class SendspinAudioStream:
             )
         self._report_sendspin_state("sendspin_stream_ended")
 
-    def _drop_playback_from(self, server_timestamp: int | None) -> int:
-        """Discard the queued audio from this server time on, all with None."""
-        client = self._client
-        if server_timestamp is None or client is None:
-            return self._clear_playback_buffer()
-        cutoff = client.compute_play_time(server_timestamp)
-        # The partial chunk is the newest audio, so it goes in any case.
-        self._leftover = np.array([], dtype=np.float32)
-        self._leftover_ts = 0
-        kept = [queued for queued in self._chunk_buffer if queued[0] < cutoff]
-        discarded = len(self._chunk_buffer) - len(kept)
-        heapq.heapify(kept)
-        self._chunk_buffer = kept
-        return discarded
-
     def _stream_clear_handler(self, message: StreamClearMessage) -> None:
         """Called on stream/clear (e.g. seek). Flush the playback buffer."""
         roles = message.payload.roles
         if roles is not None and "player" not in roles:
             return
-        buf_len = self._drop_playback_from(message.payload.from_timestamp)
+        buffer, begin, client = (
+            self._buffer,
+            message.payload.from_timestamp,
+            self._client,
+        )
+        if begin is None or client is None:
+            buf_len = buffer.clear()
+        else:
+            buf_len = buffer.clear_from(client.compute_play_time(begin))
         _LOGGER.info(
             "Playback buffer cleared (stream/clear, roles=%s, discarded_chunks=%d)",
             roles,
@@ -595,7 +378,7 @@ class SendspinAudioStream:
             return
 
         # playback_speed == 0 → paused: flush buffered audio immediately.
-        buf_len = self._clear_playback_buffer()
+        buf_len = self._buffer.clear()
         if buf_len:
             _LOGGER.info(
                 "Playback paused — flushed %d buffered chunks (id=%s)",
@@ -610,7 +393,7 @@ class SendspinAudioStream:
 
     def _sub_chunk_period(self) -> float:
         """Seconds of audio in one sub-chunk: how often LedFx hears audio."""
-        return _SUB_CHUNK_SAMPLES / self._configured_sample_rate()
+        return SUB_CHUNK_SAMPLES / self._configured_sample_rate()
 
     def _deliver(self, chunk: NDArray[np.float32]) -> None:
         """Hand one sub-chunk to LedFx's audio callback."""
@@ -631,7 +414,7 @@ class SendspinAudioStream:
         last = self._last_delivery
         if last is None or now - last < 2 * self._sub_chunk_period():
             return
-        self._deliver(np.zeros(_SUB_CHUNK_SAMPLES, dtype=np.float32))
+        self._deliver(np.zeros(SUB_CHUNK_SAMPLES, dtype=np.float32))
 
     async def _feed_silence(self) -> None:
         """While the stream is open, fill gaps in the audio with silence at
@@ -642,19 +425,10 @@ class SendspinAudioStream:
             self._deliver_silence_if_quiet(time.monotonic())
             await asyncio.sleep(period)
 
-    async def _playback_scheduler(self) -> None:
+    async def _playback_scheduler(self, client: SendspinClient) -> None:
         """Release buffered chunks to LedFx at their scheduled play time."""
         while self._active:
-            chunk = None
-            if self._chunk_buffer:
-                play_time_us = self._chunk_buffer[0][0]
-                loop = self._loop
-                if loop is None:
-                    break
-                now_us = self._now_us(loop)
-                if play_time_us <= now_us:
-                    _, _, chunk = heapq.heappop(self._chunk_buffer)
-
+            chunk = self._buffer.take_due(client.now_us())
             if chunk is not None:
                 self._deliver(chunk)
                 self._audio_delivered(time.monotonic())
@@ -752,7 +526,7 @@ class SendspinAudioStream:
                         id(self),
                     )
 
-        self._clear_playback_buffer()
+        self._buffer.clear()
 
         # Ensure no stale client/loop references survive.
         self._client = None
@@ -965,44 +739,6 @@ class SendspinAudioStream:
         if told and self._on_problem is not None:
             self._on_problem(None)
 
-    async def _get_identity_and_pairing_store(
-        self,
-    ) -> tuple[Identity, ClientPairingStore]:
-        """Return the stable client identity and pairing store for this stream."""
-        if self._identity is not None and self._pairing_store is not None:
-            return self._identity, self._pairing_store
-
-        config_dir = self._ledfx.config_dir if self._ledfx is not None else None
-        identity: Identity | None = None
-        pairing_store: ClientPairingStore | None = None
-        # A read failure must not block connecting: the reconnect loop would
-        # retry it forever. Fall back to a session-only identity/pairing store.
-        if config_dir:
-            directory = Path(config_dir)
-            try:
-                identity = await asyncio.to_thread(load_or_create_identity, directory)
-            except OSError as err:
-                _LOGGER.warning(
-                    "Sendspin identity unavailable (%s); using a temporary one", err
-                )
-            try:
-                pairing_store = await FileClientPairingStore.open(
-                    directory / "sendspin_pairings.json"
-                )
-            except (OSError, ValueError, TypeError, KeyError) as err:
-                _LOGGER.warning(
-                    "Sendspin pairing store unavailable (%s); pairings won't be saved",
-                    err,
-                )
-        if identity is None:
-            identity = Identity.generate()
-        if pairing_store is None:
-            pairing_store = InMemoryClientPairingStore()
-
-        self._identity = identity
-        self._pairing_store = pairing_store
-        return identity, pairing_store
-
     async def _connect_and_receive(self) -> None:
         """Connect to Sendspin server and start receiving audio."""
         server_url = self.config.get("server_url")
@@ -1012,14 +748,17 @@ class SendspinAudioStream:
         if not isinstance(client_name, str) or not client_name:
             client_name = "LedFx"
         sample_rate = self._configured_sample_rate()
-        buffer_capacity = BUFFER_CAPACITY
 
         # Ensure stop_event exists (needed when called from _run_client
         # but also when called directly in tests).
         if self._stop_event is None:
             self._stop_event = asyncio.Event()
 
-        identity, pairing_store = await self._get_identity_and_pairing_store()
+        if self._identity_and_pairings is None:
+            self._identity_and_pairings = await load_identity_and_pairings(
+                self._ledfx.config_dir if self._ledfx is not None else None
+            )
+        identity, pairing_store = self._identity_and_pairings
         pairing_config = await pairing_store.get_pairing_config()
         if not pairing_config.unpaired_access_enabled:
             await pairing_store.store_pairing_config(
@@ -1034,56 +773,7 @@ class SendspinAudioStream:
         )
 
         try:
-            # Build supported format list — prefer FLAC (lower bandwidth)
-            # then fall back to PCM. Server picks the first mutually supported.
-            # Request mono since LedFx downmixes to mono anyway.
-            supported_formats: list[SupportedAudioFormat] = []
-            if flac.FLAC_AVAILABLE:
-                supported_formats.append(
-                    SupportedAudioFormat(
-                        codec=AudioCodec.FLAC,
-                        channels=1,
-                        sample_rate=sample_rate,
-                        bit_depth=16,
-                    ),
-                )
-            supported_formats.append(
-                SupportedAudioFormat(
-                    codec=AudioCodec.PCM,
-                    channels=1,
-                    sample_rate=sample_rate,
-                    bit_depth=16,
-                ),
-            )
-
-            player_support = ClientHelloPlayerSupport(
-                supported_formats=supported_formats,
-                buffer_capacity=buffer_capacity,
-            )
-
-            client = SendspinClient(
-                identity=identity,
-                client_name=client_name,
-                roles=[Roles.PLAYER, Roles.METADATA, Roles.ARTWORK],
-                artwork_state=ArtworkStatePayload(
-                    channels=[
-                        ArtworkChannel(
-                            source=ArtworkSource.ALBUM,
-                            format=PictureFormat.JPEG,
-                            width=512,
-                            height=512,
-                        )
-                    ]
-                ),
-                pairing_store=pairing_store,
-                device_info=DeviceInfo(
-                    product_name=PRODUCT_NAME,
-                    manufacturer=MANUFACTURER,
-                    software_version=PROJECT_VERSION,
-                ),
-                player_support=player_support,
-                state_supported_commands=[PlayerCommand.VOLUME, PlayerCommand.MUTE],
-            )
+            client = new_client(client_name, sample_rate, identity, pairing_store)
             self._client = client
 
             # Per-connection event set by the disconnect callback so the
@@ -1163,7 +853,9 @@ class SendspinAudioStream:
 
             # Start the playback scheduler that drains the buffer at the
             # correct timestamps.
-            self._scheduler_task = asyncio.ensure_future(self._playback_scheduler())
+            self._scheduler_task = asyncio.ensure_future(
+                self._playback_scheduler(client)
+            )
 
             # Keep connection alive — exit if stop() signals or the server
             # disconnects (detected via the disconnect callback above).
@@ -1210,7 +902,7 @@ class SendspinAudioStream:
                     pass
             self._scheduler_task = None
 
-            self._clear_playback_buffer()
+            self._buffer.clear()
 
             # Disarm the watchdog whenever a connection tears down so that the
             # reconnect delay (backoff sleep) is not mistaken for "no audio".

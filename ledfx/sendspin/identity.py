@@ -1,11 +1,18 @@
 """Persistent Sendspin identity shared by streams in one config directory."""
 
+import asyncio
 import logging
 import os
 import tempfile
 from pathlib import Path
 
-from aiosendspin.noise import Identity, b64url_decode
+from aiosendspin.noise import (
+    ClientPairingStore,
+    FileClientPairingStore,
+    Identity,
+    InMemoryClientPairingStore,
+    b64url_decode,
+)
 
 from ledfx.fsutil import fsync_directory
 
@@ -53,3 +60,36 @@ def load_or_create_identity(directory: Path) -> Identity:
         return identity
     finally:
         temporary_path.unlink(missing_ok=True)
+
+
+async def load_identity_and_pairings(
+    config_dir: str | None,
+) -> tuple[Identity, ClientPairingStore]:
+    """The client identity and the pairing store of a config directory."""
+    identity: Identity | None = None
+    pairing_store: ClientPairingStore | None = None
+    # A read failure must not block connecting: the reconnect loop would
+    # retry it forever. Fall back to a session-only identity/pairing store.
+    if config_dir:
+        directory = Path(config_dir)
+        try:
+            identity = await asyncio.to_thread(load_or_create_identity, directory)
+        except OSError as err:
+            _LOGGER.warning(
+                "Sendspin identity unavailable (%s); using a temporary one", err
+            )
+        try:
+            pairing_store = await FileClientPairingStore.open(
+                directory / "sendspin_pairings.json"
+            )
+        except (OSError, ValueError, TypeError, KeyError) as err:
+            _LOGGER.warning(
+                "Sendspin pairing store unavailable (%s); pairings won't be saved",
+                err,
+            )
+    if identity is None:
+        identity = Identity.generate()
+    if pairing_store is None:
+        pairing_store = InMemoryClientPairingStore()
+
+    return identity, pairing_store
