@@ -30,7 +30,6 @@ from sentry_sdk.integrations.logging import (
 )
 from sentry_sdk.integrations.threading import ThreadingIntegration
 from sentry_sdk.transport import HttpTransport, Transport
-from sentry_sdk.utils import event_from_exception
 from typing_extensions import override
 
 from ledfx.consts import PROJECT_VERSION
@@ -347,8 +346,6 @@ def example_report() -> dict[str, object]:
         try:
             raise OSError(28, "No space left on device", os.path.expanduser("~/a.png"))
         except OSError as error:
-            event, hint = event_from_exception(error)
-        # Not scope.capture_exception, which adds the real lines of the log.
-        client.capture_event(event, hint, scope)
+            scope.capture_exception(error)
     client.close(timeout=0)
     return cast("dict[str, object]", kept.reports[0])

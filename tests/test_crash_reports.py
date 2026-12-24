@@ -345,12 +345,18 @@ def test_the_example_is_what_a_real_report_looks_like(sent: list[Envelope]) -> N
         assert personal not in text
 
 
-def test_an_example_shows_nothing_of_the_real_log(sent: list[Envelope]) -> None:
+def test_an_example_while_reports_are_on(sent: list[Envelope]) -> None:
     start_crash_reports()
-    _LOGGER.info("Adding device %s", "Kitchen")
-    lines = json.dumps(example_report()["breadcrumbs"])
-    assert "example_report" in lines
-    assert "test_an_example_shows" not in lines
+    _LOGGER.info("Adding device %s", "Anna's lamp")
+    for _ in range(2):
+        text = json.dumps(example_report())
+        assert "ENOSPC" in text
+        assert "Adding device" not in text
+        assert "Anna" not in text
+    assert sent == []
+
+    fail(OSError(28, "No space left on device"))
+    assert len(reports(sent)) == 1
 
 
 def test_an_example_sends_nothing_later_either(sent: list[Envelope]) -> None:
