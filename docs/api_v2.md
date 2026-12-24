@@ -1163,6 +1163,37 @@ with that id ends the membership, as it replaces whatever has the id. The client
 said who they are over v1's websocket are in the same list, and v1's `GET /api/clients`
 has those of v2 too.
 
+A client that has joined can send the others a message, for example to keep two
+screens on the same scene:
+
+```text
+client  {"type": "send_client_message", "id": 3, "topic": "scene_sync", "to": {"mode": "all"}, "payload": {"scene_id": "scn_4f8k2m9x4q"}}
+LedFx   {"type": "ok", "id": 3, "fps": null}
+```
+
+The others get it under the id that they joined with:
+
+```text
+LedFx   {"type": "client_messages", "id": 2, "messages": [{"sender": {"id": "0f3c…", "name": "Kitchen tablet", "client_type": "display"}, "topic": "scene_sync", "payload": {"scene_id": "scn_4f8k2m9x4q"}}], "missed": 0}
+```
+
+| `to` | Who gets it |
+|---|---|
+| `{"mode": "all"}` | Every client but the sender |
+| `{"mode": "type", "client_type": "display"}` | The clients of that type, the sender too if it is one |
+| `{"mode": "names", "names": ["Wall"]}` | The clients with these names, as `GET /clients` has them |
+| `{"mode": "ids", "client_ids": ["0f3c…"]}` | The clients with these ids of `GET /clients` |
+
+LedFx passes the `payload` on without a look at it: an object of up to 2 KB as JSON
+without spaces between its parts, as `JSON.stringify` writes it (413 if it is larger).
+When nobody gets the message, the answer is a 409. For a slow client 64 messages wait,
+and `missed` says how many before them were left out. LedFx has no login, so a client
+takes a message for a hint and not for an order from someone it knows.
+
+The clients of v1's websocket take part: they send with `broadcast` and hear
+`client_broadcast`. Each of them hears every message, whoever it is for, and finds
+in `target_uuids` whether it is meant. So a message is no place for a secret.
+
 **A lighting desk** (`subscribe_dmx`): what a DMX input hears, so that a
 client can show which channels move. The first `dmx` comes at once. After
 that, all universes come again whenever a value changes, at most as often as the
@@ -1178,7 +1209,8 @@ The messages and their fields are in an AsyncAPI 3.1 document, at
 | Client message | Fields | What it does | LedFx sends later |
 |---|---|---|---|
 | `close` | - | End what the message with this id opened. | - |
-| `join_clients` | `name`, `client_type` | Say who you are, and join the clients that know of each other. | - |
+| `join_clients` | `name`, `client_type` | Say who you are, and hear what other clients send you. | `client_messages` |
+| `send_client_message` | `topic`, `to`, `payload` | Send a message to other clients that joined, of v2 or of v1. | - |
 | `subscribe_audio_level` | - | Hear ten times a second how loud the sound is. | `audio_level` |
 | `subscribe_changes` | `resources` | Hear which resources change. | `changes` |
 | `subscribe_device_preview` | `max_pixels`, `fps`, `device_id` | Watch what a device is sent, or would be if the lights weren't off. | `PreviewFrame` |
@@ -1196,6 +1228,7 @@ The messages and their fields are in an AsyncAPI 3.1 document, at
 | `SpectrumFrame` | binary | How loud each band of the sound is now. |
 | `audio_level` | `level` | How loud the sound is that LedFx hears now. |
 | `changes` | `changes` | What changed since the last one of these, each thing once. |
+| `client_messages` | `messages`, `missed` | New messages from other clients, oldest first. |
 | `dmx` | `universes` | The DMX that a DMX input hears. |
 | `error` | `problem` | A message was refused, and changed nothing. The connection stays open. |
 | `hello` | `client_id`, `api_version` | Always the first message. |
@@ -1222,7 +1255,7 @@ than one call. The options of a call can differ.
 
 | v1 | Planned in v2 |
 |---|---|
-| `GET /api/websocket` | `GET /websocket`. Not there yet: Messages between clients, and sound and visualiser frames from the browser |
+| `GET /api/websocket` | `GET /websocket`. Not there yet: Sound and visualiser frames from the browser |
 
 ### Covered by v2
 

@@ -266,7 +266,7 @@ class LogLine(BaseModel):
     text: Annotated[str, Field(min_length=1, max_length=MAX_LINE_LENGTH)]
 
 
-def _as_text(said: object) -> str | None:
+def as_text(said: object) -> str | None:
     """What a client says about itself, as text that JSON can hold. The
     websocket doesn't check it."""
     if said is None:
@@ -292,9 +292,9 @@ class ConnectedClient(BaseModel):
         return [
             cls(
                 id=client_id,
-                name=_as_text(client["name"]),
+                name=as_text(client["name"]),
                 client_type=client["type"],
-                device_id=_as_text(client["device_id"]),
+                device_id=as_text(client["device_id"]),
                 ip=client["ip"],
                 connected_at=None
                 if client["connected_at"] is None

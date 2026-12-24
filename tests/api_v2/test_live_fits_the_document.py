@@ -23,6 +23,7 @@ from ledfx.api.v2.core.live import (
 )
 from ledfx.api.v2.core.registry import build_standalone_asyncapi
 from ledfx.api.v2.models.live import ClientMessage, Ok
+from ledfx.api.websocket import WebsocketConnection
 from ledfx.configuration.fields import VirtualId
 from ledfx.configuration.jsonshape import as_dict, as_list
 from ledfx.configuration.models import IntegrationEntry
@@ -31,7 +32,12 @@ from ledfx.devices.wled_reports import WledReports
 from ledfx.effect_builder.description import read_description
 from ledfx.effect_builder.follow import Signals
 from ledfx.effect_builder.screen import Shape
-from ledfx.events import LedFxShutdownEvent, Resource, ResourceChangedEvent
+from ledfx.events import (
+    ClientBroadcastEvent,
+    LedFxShutdownEvent,
+    Resource,
+    ResourceChangedEvent,
+)
 from ledfx.frame_times import FrameTimer
 from ledfx.integrations import IntegrationManager
 from ledfx.integrations.dmx_input import DMXInput
@@ -70,6 +76,8 @@ class Case:
 
     fields: Json
     happens: Callable[[MagicMock], None] = nothing
+    # A message that LedFx takes before this one, if it needs one.
+    first: Json | None = None
 
 
 def a_virtual_changes(core: MagicMock) -> None:
@@ -105,11 +113,37 @@ def something_is_logged(core: MagicMock) -> None:
     )
 
 
+def another_client_writes(core: MagicMock) -> None:
+    [(client_id, _)] = WebsocketConnection.client_metadata.items()
+    core.events.fire_event(
+        ClientBroadcastEvent(
+            broadcast_type="custom",
+            broadcast_id="b-1",
+            sender_uuid="another",
+            sender_name="Wall",
+            sender_type="display",
+            target_uuids=[client_id],
+            payload={"scene": "Sunset"},
+        )
+    )
+
+
+TABLET: Json = {"name": "Tablet", "client_type": "display"}
+
+
 # One for each message type of a client. A new one needs a case here, which
 # makes LedFx send everything that its handler names in ``sends``.
 CASES = {
     "close": Case({}),
-    "join_clients": Case({"name": "Tablet", "client_type": "display"}),
+    "join_clients": Case(TABLET, another_client_writes),
+    "send_client_message": Case(
+        {
+            "topic": "custom",
+            "to": {"mode": "names", "names": ["Tablet"]},
+            "payload": {"scene": "Sunset"},
+        },
+        first={"type": "join_clients", "id": 1, **TABLET},
+    ),
     "subscribe_audio_level": Case({}),  # LedFx answers at once
     "subscribe_changes": Case({"resources": ["virtual"]}, a_virtual_changes),
     "subscribe_device_preview": Case(
@@ -262,6 +296,9 @@ async def test_a_message_and_all_it_brings_fit(
     message = {"type": handler.message_type, "id": 7, **case.fields}
     [key] = named(operation)
 
+    if case.first is not None:
+        await live.socket.send_json(case.first)
+        assert await receive(live, {"Ok"}) == ("Ok", 1)
     assert problems(key, message) == []
     await live.socket.send_json(message)
     answer = await receive(live, named(operation["reply"]))

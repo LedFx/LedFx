@@ -201,6 +201,8 @@ class Connection:
                         ),
                     ),
                 )
+            # Messages can come without a pause: the rest of LedFx gets its turn.
+            await asyncio.sleep(0)
             await self._read_on.wait()
 
     def _take(self, text: str) -> None:

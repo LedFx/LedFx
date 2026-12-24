@@ -336,8 +336,7 @@ COVERAGE: Mapping[str, ReplacedBy | NotCarriedOver] = {
     # Live events
     "GET /api/websocket": by(
         "GET /websocket",
-        lacks="Messages between clients, "
-        "and sound and visualiser frames from the browser",
+        lacks="Sound and visualiser frames from the browser",
     ),
     "GET /api/log": by("GET /websocket"),
 }

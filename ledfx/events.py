@@ -15,6 +15,7 @@ from typing_extensions import override
 from ledfx.loop_thread import call_on_loop
 
 if TYPE_CHECKING:
+    from ledfx.api.client_messages import BroadcastType, ClientType
     from ledfx.configuration.fields import DeviceId, VirtualId
 
 _LOGGER = logging.getLogger(__name__)
@@ -241,11 +242,11 @@ class ClientBroadcastEvent(Event):
 
     def __init__(
         self,
-        broadcast_type: str,
+        broadcast_type: BroadcastType,
         broadcast_id: str,
         sender_uuid: str,
         sender_name: str | None,
-        sender_type: str,
+        sender_type: ClientType,
         target_uuids: list[str],
         payload: dict,
     ):

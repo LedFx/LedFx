@@ -1,10 +1,10 @@
 """LedFx's log, as it is written."""
 
 import logging
-from collections import deque
 from datetime import UTC, datetime
 from typing import Literal
 
+from ledfx.api.v2.core.backlog import Backlog
 from ledfx.api.v2.core.binding import LedFxDep
 from ledfx.api.v2.core.live import LiveRouter
 from ledfx.api.v2.core.live_connection import Connection
@@ -27,23 +27,16 @@ class SubscribeLog(ClientMessage):
 
 @live.on(sends=[Log])
 def subscribe_log(message: SubscribeLog, connection: Connection, ledfx: LedFxDep) -> Ok:
-    waiting: deque[logging.LogRecord] = deque(maxlen=MAX_LINES)
-    missed = 0
+    waiting = Backlog[logging.LogRecord](MAX_LINES)
 
     def add(record: logging.LogRecord) -> None:
-        nonlocal missed
-        if len(waiting) == MAX_LINES:
-            missed += 1
-        waiting.append(record)
+        waiting.add(record)
         connection.send_newest(message.id, take_lines)
 
     def take_lines() -> str:
-        nonlocal missed
-        lines = [_line(record) for record in waiting]
-        log = Log(id=message.id, lines=lines, missed=missed)
-        waiting.clear()
-        missed = 0
-        return log.as_json()
+        records, missed = waiting.take()
+        lines = [_line(record) for record in records]
+        return Log(id=message.id, lines=lines, missed=missed).as_json()
 
     connection.on_close(ledfx.log_queue.follow(add))
     return Ok(id=message.id)
