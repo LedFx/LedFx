@@ -4,7 +4,7 @@
 	import type { Effect, Virtual, VirtualId } from '$lib/api/types';
 	import { m } from '$lib/paraglide/messages.js';
 	import { tellSwitchedOff } from '$lib/switched-off';
-	import { listed, whyNot } from '$lib/text';
+	import { inWords, whyNot } from '$lib/text';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
 	import Checklist from './checklist.svelte';
 	import ConfirmDialog from './confirm-dialog.svelte';
@@ -19,7 +19,7 @@
 
 	const others = $derived(ledfx.virtuals.filter(({ id }) => id !== light.id));
 	let picked = $state<Record<VirtualId, boolean>>({});
-	const names = (lights: Virtual[]) => listed(lights.map(({ name }) => name));
+	const names = (lights: Virtual[]) => inWords(lights.map(({ name }) => m.shared_quoted({ name })));
 	const targets = $derived(others.filter(({ id }) => picked[id]));
 
 	async function copy() {

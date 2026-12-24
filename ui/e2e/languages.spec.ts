@@ -20,7 +20,8 @@ const test = base.extend<object, { ledfx: Awaited<ReturnType<typeof startLedfx>>
 const texts = (page: Page) =>
 	page.evaluate(() => {
 		const found: string[] = [];
-		const stays = 'script, style, [translate=no]';
+		// The browser writes the times, as people do where it is.
+		const stays = 'script, style, time, [translate=no]';
 		const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
 		while (walker.nextNode()) {
 			const { parentElement, data } = walker.currentNode as Text;

@@ -12,6 +12,10 @@ const written = () => (getLocale() === 'en' ? 'en-GB' : getLocale());
 export const region = () =>
 	navigator.languages.find((each) => each.split('-')[0] === getLocale()) ?? written();
 
+/** A time of day, always as long, so that one below another lines up. */
+export const timeOfDay = (date: Date) =>
+	date.toLocaleTimeString(region(), { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
 /** A sentence of LedFx's with a mark at its end, so that another can follow it. */
 export const withStop = (sentence: string) =>
 	/[.!?…。！？]$/.test(sentence) ? sentence : `${sentence}.`;

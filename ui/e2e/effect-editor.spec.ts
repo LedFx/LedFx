@@ -9,8 +9,8 @@ const run = (request: APIRequestContext, id: string, type: string) =>
 /** From an address, so the light doesn't show it until somebody asks for that. */
 async function open(page: Page, light = 'Shelf strip', id = SHELF) {
 	await page.goto(`/#/effect-editor/${id}/${mine}`);
-	await page.getByRole('button', { name: `Show it on ${light}` }).click();
-	await expect(page.getByText(`${light} is trying this out`)).toBeVisible();
+	await page.getByRole('button', { name: `Show it on “${light}”` }).click();
+	await expect(page.getByText(`“${light}” is trying this out`)).toBeVisible();
 }
 /** Saves it from somewhere else, with this for the width of the waves. */
 async function saveElsewhere(request: APIRequestContext, width: number) {
@@ -67,7 +67,7 @@ test('change the layers of an effect while its light shows it, and save that', a
 	await page.goto(`/#/lights/${SHELF}`);
 	await page.getByRole('link', { name: 'Change its layers' }).click();
 	await expect(page.getByRole('heading', { name: 'Mine', level: 1 })).toBeFocused();
-	await expect(page.getByText('Shelf strip is trying this out')).toBeVisible();
+	await expect(page.getByText('“Shelf strip” is trying this out')).toBeVisible();
 	await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
 
 	// Somebody else sees it on the light, whose own effect stays what it is.
@@ -79,7 +79,7 @@ test('change the layers of an effect while its light shows it, and save that', a
 	await page.getByRole('button', { name: 'Show the layers' }).click();
 	await page.getByRole('button', { name: 'Add a layer' }).click();
 	await page.getByRole('menuitem', { name: /^Sparks/ }).click();
-	const settings = page.getByRole('region', { name: 'Settings of Sparks' });
+	const settings = page.getByRole('region', { name: 'Settings of “Sparks”' });
 	const steady = settings.getByRole('spinbutton', { name: 'Steady sparks' });
 	await steady.fill('0.5');
 	await steady.press('Tab');
@@ -87,9 +87,9 @@ test('change the layers of an effect while its light shows it, and save that', a
 	await expect.poll(drawn).toContain('"rate":0.5');
 
 	// Undo takes back one thing at a time, and says which.
-	await expect(undo(page)).toHaveAccessibleName('Undo: Steady sparks of Sparks');
+	await expect(undo(page)).toHaveAccessibleName('Undo: Steady sparks of “Sparks”');
 	await undo(page).click();
-	await expect(undo(page)).toHaveAccessibleName('Undo: add Sparks');
+	await expect(undo(page)).toHaveAccessibleName('Undo: add “Sparks”');
 	await page.getByRole('button', { name: /^Redo/ }).click();
 	await expect(steady).toHaveValue('0.5');
 
@@ -99,7 +99,7 @@ test('change the layers of an effect while its light shows it, and save that', a
 	await page.getByRole('dialog').getByRole('button', { name: 'Stay' }).click();
 	await page.getByRole('button', { name: 'Save', exact: true }).click();
 	await expect(page).toHaveURL(new RegExp(`lights/${SHELF}`));
-	await expect(page.getByText('Shelf strip runs it now.')).toBeVisible();
+	await expect(page.getByText('“Shelf strip” runs it now.')).toBeVisible();
 	expect((await saved(request)).sparks).toMatchObject({ rate: 0.5 });
 	await expect(elsewhere.getByText('Somebody is trying something out')).toBeHidden();
 	expect(await drafts(request)).toEqual([]);
@@ -121,13 +121,13 @@ test('an effect is made from nothing, and nothing is saved before it has a name'
 	await page.getByRole('option', { name: 'Shelf strip' }).click();
 	await dialog.getByRole('button', { name: 'Start' }).click();
 	await expect(page.getByRole('heading', { name: 'New effect', level: 1 })).toBeVisible();
-	await expect(page.getByText('Shelf strip is dark: no layer shows.')).toBeVisible();
+	await expect(page.getByText('“Shelf strip” is dark: no layer shows.')).toBeVisible();
 	const save = page.getByRole('button', { name: 'Save', exact: true });
 	await expect(save).toBeDisabled();
 
 	await page.getByRole('button', { name: 'Add a layer' }).click();
 	await page.getByRole('menuitem', { name: /^Waves/ }).click();
-	const preview = page.getByLabel('Live preview of Shelf strip');
+	const preview = page.getByLabel('Live preview of “Shelf strip”');
 	await expect.poll(() => colorsIn(preview)).toBeGreaterThan(5);
 	expect(await own()).toHaveLength(1); // the one of every test
 	expect((await light(request, SHELF)).effect?.type).toBe(mine);
@@ -136,9 +136,9 @@ test('an effect is made from nothing, and nothing is saved before it has a name'
 	page.on('dialog', (native) => void native.accept());
 	await page.reload();
 	await expect(page.getByText('Your unsaved changes to “New effect” are back.')).toBeVisible();
-	await expect(page.getByText('Not tried out on Shelf strip yet.')).toBeVisible();
-	await page.getByRole('button', { name: 'Show it on Shelf strip' }).click();
-	await expect(page.getByText('Shelf strip is trying this out')).toBeVisible();
+	await expect(page.getByText('Not tried out on “Shelf strip” yet.')).toBeVisible();
+	await page.getByRole('button', { name: 'Show it on “Shelf strip”' }).click();
+	await expect(page.getByText('“Shelf strip” is trying this out')).toBeVisible();
 
 	await save.click();
 	const name = page.getByRole('dialog').getByRole('textbox', { name: 'Name' });
@@ -186,8 +186,8 @@ test('chooses which settings every light offers', async ({ page, request }) => {
 	await dialog.getByRole('button', { name: 'Done' }).click();
 	await expect(page.getByText('Colours of Sparks')).toBeHidden();
 	await expect(undo(page)).toHaveAccessibleName('Undo: the settings on the light');
-	await page.getByRole('button', { name: 'Show it on Shelf strip' }).click();
-	await expect(page.getByText('Shelf strip is trying this out')).toBeVisible();
+	await page.getByRole('button', { name: 'Show it on “Shelf strip”' }).click();
+	await expect(page.getByText('“Shelf strip” is trying this out')).toBeVisible();
 
 	await page.getByRole('button', { name: 'Save', exact: true }).click();
 	await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
@@ -238,7 +238,9 @@ test('a setting follows the sound, or a formula that LedFx checks', async ({ pag
 	const formula = page.getByRole('textbox', { name: 'Width, formula' });
 	await formula.fill('0.2 + bas');
 	await expect(page.getByRole('alert')).toContainText('At character 7');
-	await expect(page.getByText('Shelf strip shows it as it was before this change.')).toBeVisible();
+	await expect(
+		page.getByText('“Shelf strip” shows it as it was before this change.')
+	).toBeVisible();
 	await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
 	await formula.fill('0.2 + bass');
 	await expect(page.getByRole('alert')).toBeHidden();
@@ -283,14 +285,14 @@ test('the light is somebody else’s too: it is taken, given back, and left', as
 	page,
 	request
 }) => {
-	const isTrying = page.getByText('Shelf strip is trying this out');
+	const isTrying = page.getByText('“Shelf strip” is trying this out');
 	await open(page);
 	await run(request, SHELF, 'rainbow');
-	await expect(page.getByText('Shelf strip does something else now.')).toBeVisible();
-	await page.getByRole('button', { name: 'Put it on Shelf strip again' }).click();
+	await expect(page.getByText('“Shelf strip” does something else now.')).toBeVisible();
+	await page.getByRole('button', { name: 'Put it on “Shelf strip” again' }).click();
 	await expect(isTrying).toBeVisible();
-	await page.getByRole('button', { name: 'Put back Rainbow' }).click();
-	await expect(page.getByText('Shelf strip does its own effect again.')).toBeVisible();
+	await page.getByRole('button', { name: 'Put back “Rainbow”' }).click();
+	await expect(page.getByText('“Shelf strip” does its own effect again.')).toBeVisible();
 	// The page goes on showing what is made, now by itself.
 	await expect(page.getByText('You see it on this screen only.')).toBeVisible();
 	const own = page.getByLabel('Live preview of what you make');
@@ -300,20 +302,20 @@ test('the light is somebody else’s too: it is taken, given back, and left', as
 	await expect.poll(() => drafts(request)).toMatchObject([{ sound: 'test', virtual_id: null }]);
 
 	// A light that is off is switched on for it.
-	await page.getByRole('button', { name: 'Put it on Shelf strip again' }).click();
+	await page.getByRole('button', { name: 'Put it on “Shelf strip” again' }).click();
 	await expect(isTrying).toBeVisible();
 	await request.patch(`/api/v2/virtuals/${SHELF}`, { data: { active: false } });
-	await page.getByRole('button', { name: 'Switch Shelf strip on' }).click();
+	await page.getByRole('button', { name: 'Switch “Shelf strip” on' }).click();
 	await expect(isTrying).toBeVisible();
 
 	// LedFx ends one that nobody renews.
 	const [draft] = await drafts(request);
 	await request.delete(`/api/v2/effect-drafts/${draft.id}`);
 	await expect(page.getByText('LedFx stopped trying this out')).toBeVisible();
-	const again = page.getByRole('button', { name: 'Put it on Shelf strip again' });
+	const again = page.getByRole('button', { name: 'Put it on “Shelf strip” again' });
 	await again.focus();
 	await page.keyboard.press('Enter');
-	await expect(page.getByRole('button', { name: 'Put back Rainbow' })).toBeFocused();
+	await expect(page.getByRole('button', { name: 'Put back “Rainbow”' })).toBeFocused();
 	await expect(isTrying).toBeVisible();
 
 	await page.getByRole('button', { name: 'Other light' }).click();
@@ -321,8 +323,8 @@ test('the light is somebody else’s too: it is taken, given back, and left', as
 	await dialog.getByRole('combobox', { name: 'Light' }).click();
 	await page.getByRole('option', { name: 'Desk' }).click();
 	await dialog.getByRole('button', { name: 'Try it there' }).click();
-	await expect(page.getByText('Desk is trying this out')).toBeVisible();
-	await expect(page.getByLabel('Live preview of Desk')).toBeVisible();
+	await expect(page.getByText('“Desk” is trying this out')).toBeVisible();
+	await expect(page.getByLabel('Live preview of “Desk”')).toBeVisible();
 	await page.getByRole('link', { name: 'Desk' }).click();
 	await expect(page.getByRole('heading', { name: 'Desk', level: 1 })).toBeVisible();
 	await expect.poll(() => drafts(request)).toEqual([]);
@@ -361,11 +363,11 @@ test('nobody loses work because the effect is removed meanwhile', async ({ page,
 	await open(page);
 	await page.getByRole('button', { name: 'Show the layers' }).click();
 	await expect(page.getByRole('button', { name: /^Waves/ })).toBeFocused();
-	await page.getByRole('button', { name: 'Hide Waves' }).click();
-	await expect(page.getByText('Shelf strip is dark: no layer shows.')).toBeVisible();
+	await page.getByRole('button', { name: 'Hide “Waves”' }).click();
+	await expect(page.getByText('“Shelf strip” is dark: no layer shows.')).toBeVisible();
 	await run(request, SHELF, 'rainbow');
 	expect(await request.delete(`/api/v2/effects/${mine}`)).toBeOK();
-	await expect(page.getByText('Shelf strip does something else now.')).toBeVisible();
+	await expect(page.getByText('“Shelf strip” does something else now.')).toBeVisible();
 	await expect(page.getByText('“Mine” was removed elsewhere.')).toBeVisible();
 	await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
 	// Also when LedFx has let go of it, as after it started again.
@@ -382,24 +384,24 @@ test('nobody loses work because the effect is removed meanwhile', async ({ page,
 test('from an address, it opens without touching the light', async ({ page, request }) => {
 	await page.goto(`/#/lights/${SHELF}`);
 	await page.getByRole('link', { name: 'Change its layers' }).click();
-	await expect(page.getByText('Shelf strip is trying this out')).toBeVisible();
+	await expect(page.getByText('“Shelf strip” is trying this out')).toBeVisible();
 	await page.reload();
-	await expect(page.getByText('Not tried out on Shelf strip yet.')).toBeVisible();
+	await expect(page.getByText('Not tried out on “Shelf strip” yet.')).toBeVisible();
 	await expect.poll(() => drafts(request)).toEqual([]);
 
 	// What is changed is checked by LedFx, and still on no light.
 	await page.getByRole('button', { name: 'Show the layers' }).click();
-	await page.getByRole('button', { name: 'Hide Waves' }).click();
+	await page.getByRole('button', { name: 'Hide “Waves”' }).click();
 	await expect.poll(async () => (await drafts(request))[0]?.virtual_id).toBe(null);
-	await expect(page.getByText('Not tried out on Shelf strip yet.')).toBeVisible();
+	await expect(page.getByText('Not tried out on “Shelf strip” yet.')).toBeVisible();
 	await expect(page.getByText('It is dark: no layer shows.')).toBeVisible();
-	await page.getByRole('button', { name: 'Show Waves' }).click();
+	await page.getByRole('button', { name: 'Show “Waves”' }).click();
 	await expect
 		.poll(() => colorsIn(page.getByLabel('Live preview of what you make')))
 		.toBeGreaterThan(5);
-	await page.getByRole('button', { name: 'Hide Waves' }).click();
-	await page.getByRole('button', { name: 'Show it on Shelf strip' }).click();
-	await expect(page.getByText('Shelf strip is dark: no layer shows.')).toBeVisible();
+	await page.getByRole('button', { name: 'Hide “Waves”' }).click();
+	await page.getByRole('button', { name: 'Show it on “Shelf strip”' }).click();
+	await expect(page.getByText('“Shelf strip” is dark: no layer shows.')).toBeVisible();
 });
 
 test('work that was not saved is there again after the browser threw the page away', async ({
@@ -427,7 +429,7 @@ test('work that was not saved is there again after the browser threw the page aw
 	const width = await widthOn(second);
 	await expect(width).toHaveValue('0.2');
 	// The light waits until somebody asks, and the other version isn't lost without a word.
-	await expect(second.getByText('Not tried out on Shelf strip yet.')).toBeVisible();
+	await expect(second.getByText('Not tried out on “Shelf strip” yet.')).toBeVisible();
 	await expect(second.getByText('“Mine” was changed elsewhere meanwhile.')).toBeVisible();
 	await undo(second).click();
 	await expect(width).toHaveValue('0.6');
@@ -489,7 +491,7 @@ test('a version that is saved elsewhere while the page asks is not lost either',
 	await run(request, DESK, mine);
 	await open(page);
 	await page.getByRole('button', { name: 'Show the layers' }).click();
-	await page.getByRole('button', { name: 'Hide Waves' }).click();
+	await page.getByRole('button', { name: 'Hide “Waves”' }).click();
 	await page.getByRole('button', { name: 'Save', exact: true }).click();
 	const dialog = page.getByRole('dialog', { name: 'Save “Mine”?' });
 	await expect(dialog).toContainText('It changes here too:');
@@ -504,7 +506,7 @@ test('opened in a new tab, neither tab touches the light', async ({ page, contex
 	const opened = context.waitForEvent('page');
 	const link = page.getByRole('link', { name: 'Change its layers' });
 	await link.click({ modifiers: ['ControlOrMeta'] });
-	const waits = 'Not tried out on Shelf strip yet.';
+	const waits = 'Not tried out on “Shelf strip” yet.';
 	await expect((await opened).getByText(waits)).toBeVisible();
 	await page.goto(`/#/effect-editor/${SHELF}/${mine}`);
 	await expect(page.getByText(waits)).toBeVisible();
@@ -537,7 +539,7 @@ test('the editor begins with a setting that was changed just before', async ({ p
 	await speed.fill('2');
 	await speed.press('Tab');
 	await page.getByRole('link', { name: 'Change its layers' }).click();
-	await expect(page.getByText('With the settings of Shelf strip')).toBeVisible();
+	await expect(page.getByText('With the settings of “Shelf strip”')).toBeVisible();
 	await expect(page.getByRole('spinbutton', { name: 'Speed' })).toHaveValue('2');
 });
 
@@ -546,7 +548,7 @@ test('nothing changes while it is saved, and when that fails the work is there',
 }) => {
 	await open(page);
 	await page.getByRole('button', { name: 'Show the layers' }).click();
-	await page.getByRole('button', { name: 'Hide Waves' }).click();
+	await page.getByRole('button', { name: 'Hide “Waves”' }).click();
 	let answer = () => {};
 	const held = new Promise<void>((done) => (answer = done));
 	await page.route('**/effect-drafts/*/save', async (route) => {
@@ -562,5 +564,5 @@ test('nothing changes while it is saved, and when that fails the work is there',
 	answer();
 	await expect(page.getByText('It wasn’t saved')).toBeVisible();
 	await expect(save).toBeFocused();
-	await expect(page.getByRole('button', { name: 'Show Waves' })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Show “Waves”' })).toBeVisible();
 });

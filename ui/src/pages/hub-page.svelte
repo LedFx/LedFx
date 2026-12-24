@@ -6,7 +6,8 @@
 	import PageHeader from '$lib/components/page-header.svelte';
 	import PairDialog from '$lib/components/pair-dialog.svelte';
 	import RemovalList from '$lib/components/removal-list.svelte';
-	import RemoveButton from '$lib/components/remove-button.svelte';
+	import MoreMenu from '$lib/components/more-menu.svelte';
+	import RemoveDialog from '$lib/components/remove-dialog.svelte';
 	import SettingsForm from '$lib/components/settings-form.svelte';
 	import TroubleBox from '$lib/components/trouble-box.svelte';
 	import TroubleText from '$lib/components/trouble-text.svelte';
@@ -26,6 +27,7 @@
 	let pairing = $state<PairDialog>();
 	const pairAgain = () => attempt(m.hub_pair_failed(), () => pairing!.pair(id));
 	const save = (changes: Settings) => ledfx.api.updateHub(id, changes);
+	let removing = $state(false);
 </script>
 
 {#if hub}
@@ -35,19 +37,21 @@
 		summary={type?.name}
 	>
 		<HubStatus {hub} />
-		<RemoveButton
-			name={hub.name}
-			description={m.hub_remove_about()}
-			remove={() => ledfx.api.removeHub(id)}
-			next={{ name: 'devices' }}
-		>
-			<RemovalList
-				sentences={ledfx.api
-					.hubRemoval(id)
-					.then((removal) => removalSentences(removal, ledfx.nameOf))}
-			/>
-		</RemoveButton>
+		<MoreMenu name={hub.name} remove={() => (removing = true)} />
 	</PageHeader>
+	<RemoveDialog
+		bind:open={removing}
+		name={hub.name}
+		description={m.hub_remove_about()}
+		remove={() => ledfx.api.removeHub(id)}
+		next={{ name: 'devices' }}
+	>
+		<RemovalList
+			sentences={ledfx.api
+				.hubRemoval(id)
+				.then((removal) => removalSentences(removal, ledfx.nameOf))}
+		/>
+	</RemoveDialog>
 	<div class="grid max-w-xl grid-cols-1 gap-6">
 		{#if !hub.address}
 			<TroubleBox>{m.hub_no_address()}</TroubleBox>

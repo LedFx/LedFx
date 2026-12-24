@@ -84,6 +84,7 @@
 		turn={(link, on) => change(() => ledfx.api.setQlcLinkActive(integration.id, link.id, on))}
 		{edit}
 		remove={(link) => change(() => ledfx.api.removeQlcLink(integration.id, link.id))}
+		removeAbout={m.qlc_links_remove_about()}
 	/>
 </div>
 <QlcLinkDialog

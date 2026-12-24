@@ -24,7 +24,7 @@ test('over HTTPS the page connects with wss, and shows the lights live', async (
 	try {
 		await page.goto(`${ledfx.secureUrl}/#/lights/${PANEL}`);
 
-		await expect(page.getByLabel('Live preview of Panel')).toHaveJSProperty('height', 16);
+		await expect(page.getByLabel('Live preview of “Panel”')).toHaveJSProperty('height', 16);
 		await expect.poll(() => frames).toBeGreaterThan(5);
 		const secure = ledfx.secureUrl.replace('https:', 'wss:');
 		expect(new Set(sockets)).toEqual(new Set([`${secure}/api/v2/websocket`]));

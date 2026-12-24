@@ -8,6 +8,9 @@
 	let { venue }: { venue: Venue } = $props();
 	const ledfx = useLedFx();
 
+	const quoted = (name: string | undefined) =>
+		name === undefined ? m.shared_removed_light() : m.shared_quoted({ name });
+
 	const WHY_NOT = {
 		switched_off: m.venue_pads_switched_off,
 		pixels_in_use: m.venue_pads_in_use,
@@ -22,7 +25,7 @@
 			([reason, lights]) => ({
 				reason: reason as keyof typeof WHY_NOT,
 				count: lights.length,
-				names: inWords(lights.map(({ light }) => ledfx.nameOf(light) ?? m.shared_removed_light()))
+				names: inWords(lights.map(({ light }) => quoted(ledfx.nameOf(light))))
 			})
 		)
 	);

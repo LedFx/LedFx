@@ -31,7 +31,7 @@ test('choose a picture for an effect, add your own, and remove it', async ({ pag
 	await page.getByLabel('Picture file').setInputFiles(file);
 	await expect.poll(source).toBe('my_dot.gif');
 	await expect(mine.getByRole('button', { name: 'my_dot.gif' })).toBeFocused();
-	const ask = page.getByRole('dialog', { name: 'Replace my_dot.gif?' });
+	const ask = page.getByRole('dialog', { name: 'Replace “my_dot.gif”?' });
 	await page.getByLabel('Picture file').setInputFiles(file);
 	await ask.getByRole('button', { name: 'Cancel' }).click();
 	await expect(ask).toBeHidden();
@@ -46,7 +46,7 @@ test('choose a picture for an effect, add your own, and remove it', async ({ pag
 	await expect(mine.getByRole('button')).toHaveText(['my_dot (2).gif', 'my_dot.gif']);
 
 	await dialog.getByRole('button', { name: 'Remove “my_dot (2).gif”' }).click();
-	const confirm = page.getByRole('dialog', { name: 'Remove my_dot (2).gif?' });
+	const confirm = page.getByRole('dialog', { name: 'Remove “my_dot (2).gif”?' });
 	await confirm.getByRole('button', { name: 'Remove' }).click();
 	await expect(mine.getByRole('button')).toHaveText(['my_dot.gif']);
 	await expect.poll(source).toBe('');
@@ -133,7 +133,7 @@ test('removing a picture says what uses it, and a light that did says that it is
 	await page.goto(`/#/lights/${PANEL}`);
 	await page.getByRole('button', { name: /^Picture/ }).click();
 	await page.getByRole('button', { name: `Remove “${name}”` }).click();
-	const question = page.getByRole('dialog', { name: `Remove ${name}?` });
+	const question = page.getByRole('dialog', { name: `Remove “${name}”?` });
 	const uses = question.getByRole('list', { name: 'What uses it' }).getByRole('listitem');
 	await expect(uses).toHaveCount(2);
 	await expect(uses.getByRole('link', { name: 'Shelf strip' })).toBeVisible();
@@ -195,7 +195,7 @@ test('with many pictures, a search doesn’t hide what was added, nor stay unsee
 	await expect(dialog.getByRole('button', { name: 'sun.gif', exact: true })).toBeFocused();
 
 	await dialog.getByRole('button', { name: 'Remove “sun.gif”' }).click();
-	const about = (name: string) => page.getByRole('dialog', { name: `Remove ${name}?` });
+	const about = (name: string) => page.getByRole('dialog', { name: `Remove “${name}”?` });
 	await about('sun.gif').getByRole('button', { name: 'Cancel' }).click();
 	await expect(about('sun.gif')).toBeHidden();
 	await dialog.getByRole('button', { name: 'moon.gif', exact: true }).click();

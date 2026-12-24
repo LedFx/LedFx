@@ -2,7 +2,7 @@ import { BUTTON, FLASH, SLIDER, startBroker, startQlc } from '../scripts/service
 import { pasted } from './fixtures/clipboard';
 import { play } from './fixtures/now-playing';
 import { answerSearches } from './fixtures/searches';
-import { expect, read, SHELF, test, removeAndConfirm } from './fixtures/ledfx';
+import { expect, read, SHELF, test, removeAndConfirm, choose } from './fixtures/ledfx';
 import { addScene, removeScene, startScene } from './fixtures/scenes';
 
 test('connect to Home Assistant, with a password that stays with LedFx', async ({
@@ -57,6 +57,7 @@ test('connect to Home Assistant, with a password that stays with LedFx', async (
 		timeout: 15_000
 	});
 	await expect(help).toContainText('LedFx goes on trying.');
+	await expect(page.getByText('Not connected', { exact: true })).toBeVisible();
 
 	// The stored one is never shown, and a change to something else keeps it.
 	await expect(field).toHaveValue('');
@@ -110,7 +111,7 @@ test('MQTT: the name of a scene, to copy, starts it', async ({ page, request }) 
 
 	const messages = page.getByRole('region', { name: 'Start a scene' });
 	await expect(messages).toContainText('ledfx/SCENE');
-	await messages.getByRole('button', { name: 'Copy the name Evening' }).click();
+	await messages.getByRole('button', { name: 'Copy the name “Evening”' }).click();
 	await expect(page.getByText('Copied')).toBeVisible();
 	expect(await pasted(page)).toBe('Evening');
 	await removeAndConfirm(page);
@@ -164,7 +165,7 @@ test('a scene sets buttons and sliders in QLC+', async ({ page, request }) => {
 	await start();
 	await expect.poll(() => qlc.received).toEqual(['3|255', '7|128']);
 
-	await page.getByRole('button', { name: 'Change “Scene Evening starts”' }).click();
+	await choose(page, 'Scene Evening starts', 'Change…');
 	await dialog.getByRole('combobox', { name: /^Strobe/ }).click();
 	await page.getByRole('option', { name: 'Let go' }).click();
 	await save.click();
@@ -185,7 +186,10 @@ test('a scene sets buttons and sliders in QLC+', async ({ page, request }) => {
 	await start();
 	await expect.poll(() => qlc.received.slice(2)).toEqual(['3|0', '7|128']);
 
-	await page.getByRole('button', { name: 'Remove “Scene Evening starts”' }).click();
+	await choose(page, 'Scene Evening starts', 'Remove…');
+	await expect(dialog).toContainText('QLC+ no longer does this when it happens in LedFx.');
+	await dialog.getByRole('button', { name: 'Remove' }).click();
+	await expect(page.getByText('“Scene Evening starts” is removed')).toBeVisible();
 	await expect(page.getByText('Nothing yet.')).toBeVisible();
 
 	// An effect that starts.
@@ -203,7 +207,8 @@ test('a scene sets buttons and sliders in QLC+', async ({ page, request }) => {
 	await request.put(effect, { data: { type: 'energy' } });
 	await expect.poll(() => qlc.received.slice(sent)).toEqual(['3|255']);
 	await request.put(effect, { data: { type: before.type, config: before.config } });
-	await page.getByRole('button', { name: 'Remove “Effect Energy starts”' }).click();
+	await choose(page, 'Effect Energy starts', 'Remove…');
+	await dialog.getByRole('button', { name: 'Remove' }).click();
 	await expect(page.getByText('Nothing yet.')).toBeVisible();
 	await removeScene(request, night);
 	await removeAndConfirm(page);
@@ -357,17 +362,20 @@ test('Spotify: scenes start at moments of songs', async ({ page, request }) => {
 	expect(added.position_ms).toBeGreaterThanOrEqual(67_000);
 	expect(added.position_ms).toBeLessThan(69_000); // as the button was pressed
 
-	await moments.getByRole('button', { name: /^Change “1:0[78] in Steady Beat/ }).click();
+	await moments.getByRole('button', { name: /^More for “1:0[78] in Steady Beat/ }).click();
+	await page.getByRole('menuitem', { name: 'Change…' }).click();
 	await dialog.getByRole('combobox', { name: 'Scene' }).click();
 	await page.getByRole('option', { name: 'Party' }).click();
 	await dialog.getByRole('button', { name: 'Save' }).click();
 	await expect(moments).toContainText('Starts “Party”');
-	await moments.getByRole('button', { name: 'Remove “1:02:05 in Another - Band”' }).click();
+	await choose(page, '1:02:05 in Another - Band', 'Remove…', moments);
+	await expect(dialog).toContainText('No scene starts at this moment of the song any more.');
+	await dialog.getByRole('button', { name: 'Remove' }).click();
 	await expect(moments).not.toContainText('Another');
 	await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
 	expect(await stored()).toMatchObject([{ scene_id: party }]);
 
-	await page.getByRole('button', { name: 'Remove', exact: true }).click();
+	await choose(page, 'Spotify', 'Remove…');
 	await expect(dialog).toContainText('every moment that you chose in your songs');
 	await dialog.getByRole('button', { name: 'Cancel' }).click();
 	await expect(dialog).toBeHidden();

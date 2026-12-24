@@ -1,4 +1,4 @@
-import { expect, SHELF, test, read } from './fixtures/ledfx';
+import { expect, SHELF, test, read, choose } from './fixtures/ledfx';
 
 test('use a preset, change it, save it, rename it, remove it', async ({ page, request }) => {
 	await page.goto(`/#/lights/${SHELF}`);
@@ -24,7 +24,7 @@ test('use a preset, change it, save it, rename it, remove it', async ({ page, re
 	await expect(preset('Quick')).toHaveAttribute('aria-pressed', 'true');
 
 	// The same name again replaces it, and says so first. Also after a rename.
-	await presets.getByRole('button', { name: 'Rename Quick' }).click();
+	await choose(page, 'Quick', 'Rename…', presets);
 	await page.getByRole('textbox', { name: 'Name' }).fill('Fast');
 	await page.getByRole('button', { name: 'Save', exact: true }).click();
 	await expect(preset('Fast')).toBeVisible();
@@ -39,7 +39,7 @@ test('use a preset, change it, save it, rename it, remove it', async ({ page, re
 	await preset('Fast').click();
 	await expect(speed).toHaveValue('8');
 	await expect(presets.getByRole('button', { name: /^fast$/i })).toHaveCount(1);
-	await presets.getByRole('button', { name: 'Rename Fast' }).click();
+	await choose(page, 'Fast', 'Rename…', presets);
 	await page.getByRole('textbox', { name: 'Name' }).fill('Quicker');
 	await page.getByRole('button', { name: 'Save', exact: true }).click();
 
@@ -47,13 +47,13 @@ test('use a preset, change it, save it, rename it, remove it', async ({ page, re
 	await presets.getByRole('button', { name: 'Save as preset' }).click();
 	await page.getByRole('textbox', { name: 'Name' }).fill('Slower');
 	await page.getByRole('button', { name: 'Save', exact: true }).click();
-	await presets.getByRole('button', { name: 'Rename Slower' }).click();
+	await choose(page, 'Slower', 'Rename…', presets);
 	await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeEnabled();
 	await page.getByRole('textbox', { name: 'Name' }).fill('quicker');
 	await expect(page.getByText('This name is taken.')).toBeVisible();
 	await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
 	await page.getByRole('button', { name: 'Cancel' }).click();
-	await presets.getByRole('button', { name: 'Remove Slower' }).click();
+	await choose(page, 'Slower', 'Remove…', presets);
 	await page.getByRole('dialog').getByRole('button', { name: 'Remove' }).click();
 	await preset('Quicker').click();
 
@@ -64,7 +64,7 @@ test('use a preset, change it, save it, rename it, remove it', async ({ page, re
 	).json();
 	const { id } = all.find(({ name }) => name === 'Quicker')!;
 	await request.patch(`/api/v2/effects/${type}/presets/${id}`, { data: { name: 'Quickest' } });
-	await presets.getByRole('button', { name: 'Remove Quickest' }).click();
+	await choose(page, 'Quickest', 'Remove…', presets);
 	await page.getByRole('dialog').getByRole('button', { name: 'Remove' }).click();
 	await expect(preset('Quickest')).toBeHidden();
 
@@ -91,7 +91,7 @@ test('of two presets that are alike, the one that was chosen can be removed', as
 	await expect(preset('Party')).toHaveAttribute('aria-pressed', 'false');
 	for (const name of ['Party again', 'Party']) {
 		await preset(name).click();
-		await presets.getByRole('button', { name: `Remove ${name}` }).click();
+		await choose(page, name, 'Remove…', presets);
 		await page.getByRole('dialog').getByRole('button', { name: 'Remove' }).click();
 		await expect(preset(name)).toBeHidden();
 	}

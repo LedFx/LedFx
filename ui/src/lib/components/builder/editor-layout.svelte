@@ -5,9 +5,7 @@
 <script lang="ts">
 	import ChevronLeftIcon from '@lucide/svelte/icons/chevron-left';
 	import LayersIcon from '@lucide/svelte/icons/layers';
-	import RedoIcon from '@lucide/svelte/icons/redo-2';
 	import TriangleIcon from '@lucide/svelte/icons/triangle-alert';
-	import UndoIcon from '@lucide/svelte/icons/undo-2';
 	import { tick, type Snippet } from 'svelte';
 	import { MediaQuery } from 'svelte/reactivity';
 	import { toast } from 'svelte-sonner';
@@ -17,6 +15,7 @@
 	import type { Reason } from '$lib/builder/wire';
 	import NameDialog from '$lib/components/name-dialog.svelte';
 	import PageHeader from '$lib/components/page-header.svelte';
+	import UndoRedo from '$lib/components/undo-redo.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import { m } from '$lib/paraglide/messages.js';
 	import type { Field } from '$lib/schema/fields';
@@ -250,17 +249,6 @@
 		history.redo();
 		if (what) said = m.editor_layout_done_again({ what });
 	}
-	function keys(event: KeyboardEvent) {
-		if (busy || !(event.ctrlKey || event.metaKey) || event.altKey) return;
-		const key = event.key.toLowerCase();
-		if (key !== 'z' && key !== 'y') return;
-		// A field that is typed in has an undo of its own.
-		const target = event.target as HTMLElement;
-		if (target.matches('textarea, [contenteditable], input:not([type="radio"])')) return;
-		event.preventDefault();
-		if (key === 'y' || event.shiftKey) redo();
-		else undo();
-	}
 
 	const undoes = $derived(history.undoes && m.editor_layout_undo_what({ what: history.undoes }));
 	const redoes = $derived(history.redoes && m.editor_layout_redo_what({ what: history.redoes }));
@@ -285,30 +273,19 @@
 	</div>
 {/snippet}
 
-<svelte:window onkeydown={keys} onpointerup={() => history.settle()} />
+<svelte:window onpointerup={() => history.settle()} />
 
 <div bind:this={root} inert={busy} onfocusout={() => history.settle()}>
 	<PageHeader {back} title={look.name} summary={status}>
-		<Button
-			variant="ghost"
-			class="size-10 md:h-9 md:w-auto"
-			aria-label={undoes ?? m.action_undo()}
-			title={undoes ?? m.editor_layout_nothing_to_undo()}
-			disabled={!history.canUndo}
-			onclick={undo}
-		>
-			<UndoIcon /><span class="hidden md:inline">{m.action_undo()}</span>
-		</Button>
-		<Button
-			variant="ghost"
-			class="size-10 md:h-9 md:w-auto"
-			aria-label={redoes ?? m.editor_layout_redo()}
-			title={redoes ?? m.editor_layout_nothing_to_redo()}
-			disabled={!history.canRedo}
-			onclick={redo}
-		>
-			<RedoIcon /><span class="hidden md:inline">{m.editor_layout_redo()}</span>
-		</Button>
+		<UndoRedo
+			canUndo={history.canUndo}
+			canRedo={history.canRedo}
+			{undoes}
+			{redoes}
+			{undo}
+			{redo}
+			{busy}
+		/>
 		{#if onsaveas}
 			<Button variant="outline" class="h-10 md:h-9" disabled={!canSave} onclick={onsaveas}>
 				{m.editor_layout_save_as()}
@@ -487,12 +464,11 @@
 {#if renaming}
 	<NameDialog
 		bind:open={naming}
-		title={m.editor_layout_rename_title({ name: renaming.name })}
+		title={m.action_rename_name({ name: renaming.name })}
 		description={m.editor_layout_rename_about({ type: typeName(renaming.key) })}
 		initial={look.layers.find((layer) => layer.key === renaming?.key)?.name ?? ''}
 		optional
 		maxlength={64}
-		action={m.action_rename()}
 		save={async (next) =>
 			commit(
 				looks.renameLayer(look, renaming!.key, next),

@@ -23,7 +23,12 @@ export function tellSwitchedOff(ledfx: LedFx, off: readonly SwitchedOff[]): void
 	const nameOf = (id: VirtualId) => ledfx.nameOf(id) ?? m.shared_removed_light();
 	const { by_virtual_id: by, reason } = first;
 	const isOne = off.every((each) => each.by_virtual_id === by && each.reason === reason);
-	const names = inWords(off.map(({ virtual_id: id }) => nameOf(id)));
+	const names = inWords(
+		off.map(({ virtual_id: id }) => {
+			const name = ledfx.nameOf(id);
+			return name === undefined ? m.shared_removed_light() : m.shared_quoted({ name });
+		})
+	);
 	toast.info(m.switched_off_title({ count: off.length, names }), {
 		description: isOne ? whyOff(reason, nameOf(by)) : m.switched_off_by_others(),
 		duration: 10_000,

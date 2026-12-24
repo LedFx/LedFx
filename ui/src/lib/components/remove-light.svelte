@@ -5,25 +5,23 @@
 	import { removalSentences } from '$lib/removal';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
 	import RemovalList from './removal-list.svelte';
-	import RemoveButton from './remove-button.svelte';
+	import RemoveDialog from './remove-dialog.svelte';
 
-	let { light, inMenu }: { light: Virtual; inMenu?: boolean } = $props();
+	let { open = $bindable(), light }: { open: boolean; light: Virtual } = $props();
 	const ledfx = useLedFx();
 	const id = $derived(light.id);
 </script>
 
-{#if !light.device_id && !light.auto_generated}
-	<RemoveButton
-		name={light.name}
-		description={m.light_settings_remove_about()}
-		remove={() => ledfx.api.removeVirtual(id)}
-		next={{ name: 'lights' }}
-		{inMenu}
-	>
-		<RemovalList
-			sentences={ledfx.api
-				.lightRemoval(id)
-				.then((removal) => removalSentences(removal, ledfx.nameOf))}
-		/>
-	</RemoveButton>
-{/if}
+<RemoveDialog
+	bind:open
+	name={light.name}
+	description={m.light_settings_remove_about()}
+	remove={() => ledfx.api.removeVirtual(id)}
+	next={{ name: 'lights' }}
+>
+	<RemovalList
+		sentences={ledfx.api
+			.lightRemoval(id)
+			.then((removal) => removalSentences(removal, ledfx.nameOf))}
+	/>
+</RemoveDialog>

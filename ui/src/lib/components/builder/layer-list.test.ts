@@ -29,28 +29,28 @@ function show() {
 
 test('the arrow keys on a handle move its layer', async () => {
 	const { onmove, user } = show();
-	screen.getByRole('button', { name: 'Move Waves' }).focus();
+	screen.getByRole('button', { name: 'Move “Waves”' }).focus();
 	await user.keyboard('{ArrowDown}');
 	expect(onmove).toHaveBeenLastCalledWith('a', 1);
 	onmove.mockClear();
 	await user.keyboard('{ArrowUp}');
 	expect(onmove).not.toHaveBeenCalled(); // it is on top already
-	screen.getByRole('button', { name: 'Move Colour' }).focus();
+	screen.getByRole('button', { name: 'Move “Colour”' }).focus();
 	await user.keyboard('{Home}');
 	expect(onmove).toHaveBeenLastCalledWith('b', -1);
 });
 
 test('the eye says what it does', async () => {
 	const { onhide, user } = show();
-	await user.click(screen.getByRole('button', { name: 'Hide Waves' }));
+	await user.click(screen.getByRole('button', { name: 'Hide “Waves”' }));
 	expect(onhide).toHaveBeenLastCalledWith('a', true);
-	await user.click(screen.getByRole('button', { name: 'Show Colour' }));
+	await user.click(screen.getByRole('button', { name: 'Show “Colour”' }));
 	expect(onhide).toHaveBeenLastCalledWith('b', false);
 });
 
 test('the menu removes a layer and says which', async () => {
 	const { onremove, user } = show();
-	screen.getByRole('button', { name: 'More for Waves' }).focus();
+	screen.getByRole('button', { name: 'More for “Waves”' }).focus();
 	await user.keyboard('{Enter}');
 	// jsdom lays nothing out, so to the testing library the menu has no names.
 	const item = async (text: string) =>

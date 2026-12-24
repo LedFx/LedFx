@@ -56,7 +56,7 @@ Wide screens have a side bar; phones have a bar at the bottom with the same item
   rows, virtual and calibration don't appear.
 - **Integrations:** Settings → *Add an integration* → what it is good for, a type to choose, with its icon and sentence → a page that says what you get and what has to be there first, with the maker's own steps, beside a short form. For MQTT and Home Assistant a search above the form finds brokers and fills in the address and port → its
   page, which says how the connection goes, what to look at when there is none, and what to do next. The texts are in `src/lib/integration-guides.ts`.
-- **A second light like one:** *Light settings* → *Duplicate* → a name → the copy opens, with the same parts, settings and effect, and off. Starting it turns off the lights on the same LEDs, and the dialog says so.
+- **A second light like one:** *Light settings* → ⋯ → *Duplicate…* → a name → the copy opens, with the same parts, settings and effect, and off. Starting it turns off the lights on the same LEDs, and the dialog says so.
   LedFx makes the copy in one request.
 - **One strip, several effects:** *Light settings* → *Split into several lights* → how many, on a picture of the light in its order, with borders to move and names → one new light for each, with the same settings and its slice of the segments, off and without an effect. A matrix is cut between rows. The original stays. LedFx has no request for this, so the UI makes them one by one and removes them again when one is refused. A light with a device that LedFx doesn't have can't be split, as LedFx takes no new light with one.
 - **QLC+:** what can start something is what LedFx offers (`GET …/event-types`), with its scenes and effects. `src/lib/happenings.ts` only has clearer words for the events it knows; a new one shows with LedFx's.
@@ -73,8 +73,8 @@ Wide screens have a side bar; phones have a bar at the bottom with the same item
   - It starts with the settings that its light has. Saving changes the effect wherever it is used, and says where first. The light's settings can also be kept in the effect without opening the editor.
   - *Not in it yet:* how loud each source is at the moment, a test beat, a draft without a light, which settings are dials, and beginning with nothing.
 - **Presets:** tiles above the settings of an effect: the defaults, then your own, then LedFx's. Each shows its colours, unless the effect has none to
-  choose. The one that equals the settings now is checked; your own can be renamed and removed while it is. *Save as preset* under a name you have replaces it.
-- **Gradients:** the picker shows your own and LedFx's first. *Edit* opens a bar with draggable stops over one colour area.
+  choose. The one that equals the settings now is checked; your own can be renamed and removed, in the menu of the presets, while it is. *Save as preset* under a name you have replaces it.
+- **Gradients:** the picker shows your own and LedFx's first. *Change* opens a bar with draggable stops over one colour area.
 - **Your colours:** *Colours* on Lights, or *All your colours* in a picker → yours first, then LedFx's, which stay as they are. Press one of yours to change its look: it goes to LedFx at once, and the lights
   that have it show below. A new name is saved on a button. *Remove* there and in a picker asks in one dialog. LedFx removes none that a light, a scene, a preset or a saved effect uses, and the dialog shows them by name; the setting that a picker removes it from keeps the look.
 - **Scenes:** *Save as scene* (on Lights and Scenes) → name it and pick its lights; one that is off goes dark in the scene → a card with a stripe per light → press
@@ -105,6 +105,7 @@ The same action is the same control, at the same place, with the same word, icon
 | Change, rename, duplicate or remove a thing | In its menu (⋯), in this order, on its card, in its row and on its page. What a page or a row is for stays a button | `more-menu.svelte` |
 | Remove what LedFx has stored | It asks “Remove “X”?”, and says what else goes. Then a message says that it is removed. What isn't saved yet, or can be undone, goes without a question | `remove-dialog.svelte` |
 | Name and rename | A dialog with one field and *Save* | `name-dialog.svelte` |
+| Undo and redo | Two buttons, *Ctrl+Z* and *Ctrl+Shift+Z*, where changes aren’t saved yet | `undo-redo.svelte` |
 | Save | *Save*, which says *Saving…* until LedFx has it. Enter saves too | `save-form.svelte`, `confirm-dialog.svelte` |
 | Add | *New* for what a person makes, *Add* for what is there already. Filled in the header of the page that lists it, else with an outline | |
 | Search the network | *Search*, then *Search again*, with an outline where the page’s main action is another one. What it finds are rows with *Add*, or with what else comes next | `find-panel.svelte`, `found-row.svelte` |
@@ -115,6 +116,8 @@ The same action is the same control, at the same place, with the same word, icon
 | Head a part of a page | A heading in medium weight above its box | |
 | A list that LedFx hasn’t told yet | A placeholder, and no “nothing yet” until LedFx has said so | `link-list.svelte` |
 | Name a page in a text | A link to it | |
+| Link to another site | A link with a small arrow out of a box, which opens in a tab of its own | `outside-link.svelte` |
+| Say when | The time as people write it where the browser is, and the date when it wasn't today | `timeOfDay`, `trouble-text.svelte` |
 | Choose from a list | In the order of the alphabet, unless it has an order of its own | `byName` |
 
 The focus stays on a button that changes what it does. When a button goes with what it did, the page's title gets the focus (`keepFocus`).

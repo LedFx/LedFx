@@ -1,7 +1,6 @@
 <!-- A scene: what its lights will look like. Press it to start. -->
 <script lang="ts">
 	import type { Scene, VirtualId } from '$lib/api/types';
-	import * as DropdownMenu from '$lib/components/ui/dropdown-menu';
 	import { m } from '$lib/paraglide/messages.js';
 	import { sceneRemovalSentences } from '$lib/removal';
 	import { listed } from '$lib/text';
@@ -9,7 +8,7 @@
 	import { startScene } from '$lib/state/start-scene';
 	import NameDialog from './name-dialog.svelte';
 	import RemovalList from './removal-list.svelte';
-	import ConfirmDialog from './confirm-dialog.svelte';
+	import RemoveDialog from './remove-dialog.svelte';
 	import SaveScene from './save-scene.svelte';
 	import ScenePicture from './scene-picture.svelte';
 	import StartCard from './start-card.svelte';
@@ -39,38 +38,33 @@
 	{summary}
 	current={scene.active}
 	start={() => startScene(ledfx, scene)}
+	menu={{
+		change: () => (changing = true),
+		changeLabel: m.scene_card_change_more(),
+		rename: () => (renaming = true),
+		remove: () => (removing = true)
+	}}
 >
 	<ScenePicture {scene} />
-	{#snippet menu()}
-		<DropdownMenu.Item onSelect={() => (changing = true)}>
-			{m.scene_card_change_more()}
-		</DropdownMenu.Item>
-		<DropdownMenu.Item onSelect={() => (renaming = true)}>
-			{m.action_rename_more()}
-		</DropdownMenu.Item>
-		<DropdownMenu.Item variant="destructive" onSelect={() => (removing = true)}>
-			{m.action_remove_more()}
-		</DropdownMenu.Item>
-	{/snippet}
 </StartCard>
 
 <SaveScene bind:open={changing} {scene} />
 <NameDialog
 	bind:open={renaming}
-	title={m.scene_card_rename()}
+	title={m.action_rename_name({ name: scene.name })}
 	initial={scene.name}
 	taken={others}
 	save={(name) => ledfx.api.renameScene(scene.id, name)}
 />
-<ConfirmDialog
+<RemoveDialog
 	bind:open={removing}
-	title={m.remove_title({ name: scene.name })}
+	name={scene.name}
 	description={m.scene_card_remove_about()}
-	confirm={() => ledfx.api.removeScene(scene.id)}
+	remove={() => ledfx.api.removeScene(scene.id)}
 >
 	<RemovalList
 		sentences={ledfx.api
 			.sceneRemoval(id)
 			.then((removal) => sceneRemovalSentences(removal, ledfx.nameOf))}
 	/>
-</ConfirmDialog>
+</RemoveDialog>

@@ -36,7 +36,18 @@ test('place a panel and a strip, find the wiring on the LEDs, and cut a corner o
 	await form.getByRole('spinbutton', { name: 'Down' }).press('Tab');
 	await expect(form.getByRole('spinbutton', { name: 'Down' })).toHaveValue('48');
 	await expect(save).toBeInViewport({ ratio: 1 }); // though the picture is long
-	await page.getByRole('button', { name: 'Undo' }).click();
+	// Undo and redo, by the buttons and the keys, as in the effect editor.
+	const undo = page.getByRole('button', { name: 'Undo' });
+	const redo = page.getByRole('button', { name: 'Redo' });
+	await expect(redo).toBeDisabled();
+	await undo.click();
+	await redo.click();
+	await expect(redo).toBeDisabled();
+	await page.keyboard.press('Control+z');
+	await expect(redo).toBeEnabled();
+	await page.keyboard.press('Control+Shift+Z');
+	await expect(redo).toBeDisabled();
+	await undo.click();
 	await strip.click();
 	await form.getByRole('spinbutton', { name: 'Across' }).fill('16');
 	await form.getByRole('spinbutton', { name: 'Across' }).press('Tab');
@@ -106,8 +117,22 @@ test('place a panel and a strip, find the wiring on the LEDs, and cut a corner o
 test('a strip around a window has a hole in the middle', async ({ page, request }) => {
 	await makePicture(page, 'Window frame', ['Shelf strip']);
 	const form = page.getByRole('form', { name: 'Where the LEDs are' });
-	await form.getByRole('button', { name: 'Around a screen or window…' }).click();
+	const around = form.getByRole('button', { name: 'Around a screen or window…' });
 	const dialog = page.getByRole('dialog', { name: 'Around a screen or window' });
+
+	// The keys of undo do nothing to what is behind a dialog.
+	const undo = page.getByRole('button', { name: 'Undo' });
+	await form.getByRole('button', { name: /^Turn/ }).click();
+	await expect(undo).toBeEnabled();
+	await around.click();
+	await dialog.getByRole('button', { name: 'Cancel' }).press('Control+z');
+	await page.keyboard.press('Escape');
+	await expect(dialog).toBeHidden();
+	await expect(undo).toBeEnabled();
+	await undo.click();
+	await expect(undo).toBeDisabled();
+
+	await around.click();
 	for (const [side, count] of [
 		['Along the top', '30'],
 		['On the right', '15'],
@@ -191,7 +216,7 @@ test('the arrow keys only look, and leaving the wiring gives the LEDs back', asy
 	const desk = form.getByRole('button', { name: /^Desk: 48 across/ });
 	await form.getByRole('button', { name: 'Leave an LED dark' }).click();
 	await shelf.press('ArrowRight');
-	await expect(form.getByRole('status').first()).toContainText('LED 2 of Shelf strip');
+	await expect(form.getByRole('status').first()).toContainText('LED 2 of “Shelf strip”');
 	await desk.press('ArrowRight');
 	await expect(save).toBeDisabled();
 	await desk.press('Enter');

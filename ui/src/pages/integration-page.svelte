@@ -5,7 +5,8 @@
 	import IntegrationSwitch from '$lib/components/integration-switch.svelte';
 	import NotUsable from '$lib/components/not-usable.svelte';
 	import PageHeader from '$lib/components/page-header.svelte';
-	import RemoveButton from '$lib/components/remove-button.svelte';
+	import MoreMenu from '$lib/components/more-menu.svelte';
+	import RemoveDialog from '$lib/components/remove-dialog.svelte';
 	import SettingsForm from '$lib/components/settings-form.svelte';
 	import { formFields, GUIDES } from '$lib/integration-guides';
 	import { m } from '$lib/paraglide/messages.js';
@@ -20,6 +21,7 @@
 	const guide = $derived(integration && GUIDES[integration.type]);
 
 	const save = (changes: Settings) => ledfx.api.updateIntegration(id, changes);
+	let removing = $state(false);
 </script>
 
 {#if integration}
@@ -30,13 +32,15 @@
 	>
 		<IntegrationStatus {integration} />
 		{#if integration.isLoaded}<IntegrationSwitch {integration} />{/if}
-		<RemoveButton
-			name={integration.name}
-			description={(guide?.removes ?? m.integration_page_remove_about)()}
-			remove={() => ledfx.api.removeIntegration(id)}
-			next={{ name: 'settings' }}
-		/>
+		<MoreMenu name={integration.name} remove={() => (removing = true)} />
 	</PageHeader>
+	<RemoveDialog
+		bind:open={removing}
+		name={integration.name}
+		description={(guide?.removes ?? m.integration_page_remove_about)()}
+		remove={() => ledfx.api.removeIntegration(id)}
+		next={{ name: 'settings' }}
+	/>
 
 	{#if integration.isLoaded}
 		<IntegrationConnection {integration} checks={guide?.checks.map((check) => check())} />

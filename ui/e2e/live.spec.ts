@@ -31,9 +31,9 @@ test('play live: scenes, a playlist, brightness and lights off, also on a second
 
 	await page.getByRole('button', { name: 'Friday' }).tap();
 	const player = page.getByRole('region', { name: 'Playlist', exact: true });
-	await expect(player).toContainText('1 of 2 in Friday');
+	await expect(player).toContainText('1 of 2 in “Friday”');
 	await player.getByRole('button', { name: 'Next scene' }).tap();
-	await expect(player).toContainText('2 of 2 in Friday');
+	await expect(player).toContainText('2 of 2 in “Friday”');
 	await player.getByRole('button', { name: 'Stop the playlist' }).tap();
 	await expect(player).toBeHidden();
 

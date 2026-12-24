@@ -2,7 +2,7 @@
 import type { Page } from '@playwright/test';
 import { BUTTON, FLASH, SLIDER, startQlc } from '../scripts/services.ts';
 import { chooseInput, playBeat } from '../scripts/sound.ts';
-import { DESK, expect, PANEL, ROOM, SHELF, test } from './fixtures/ledfx';
+import { DESK, expect, PANEL, ROOM, SHELF, test, choose } from './fixtures/ledfx';
 
 test.skip(!process.env.SCREENSHOTS, 'only with SCREENSHOTS=1');
 
@@ -93,7 +93,7 @@ test('screenshots', async ({ page, request, ledfx }) => {
 	await shoot(page, 'add-device-form-dark', '/#/add-device/e131');
 	await page.goto('/#/devices');
 	await page.getByRole('link', { name: 'Desk', exact: true }).first().click();
-	await page.getByRole('button', { name: 'Remove' }).click();
+	await choose(page, 'Desk', 'Remove…');
 	await snap(page, 'remove-device-dark');
 	await page.emulateMedia({ colorScheme: 'light' });
 	await shoot(page, 'lights-light', '/#/');

@@ -4,6 +4,7 @@
 	import LayoutPicture from '$lib/components/layout/layout-picture.svelte';
 	import LightParts from '$lib/components/light-parts.svelte';
 	import LightPreview from '$lib/components/light-preview.svelte';
+	import MoreMenu from '$lib/components/more-menu.svelte';
 	import PageHeader from '$lib/components/page-header.svelte';
 	import RemoveLight from '$lib/components/remove-light.svelte';
 	import SettingsForm from '$lib/components/settings-form.svelte';
@@ -27,6 +28,10 @@
 		ledfx.fieldsOf(ledfx.settings.light).filter(({ key }) => !HIDDEN.includes(key))
 	);
 	const isCopied = $derived(light?.config.mapping === 'copy');
+	/** A device's own light, and those for its parts, go with the device. */
+	const canRemove = $derived(!!light && !light.device_id && !light.auto_generated);
+	let duplicating = $state(false);
+	let removing = $state(false);
 
 	const save = async (config: Settings) => void (await ledfx.api.updateVirtual(id, { config }));
 </script>
@@ -36,10 +41,15 @@
 		back={{ to: href({ name: 'light', id }), label: light.name }}
 		title={m.shared_light_settings()}
 	>
-		<DuplicateLight {light} />
 		<SplitLight {light} />
-		<RemoveLight {light} />
+		<MoreMenu
+			name={light.name}
+			duplicate={() => (duplicating = true)}
+			remove={canRemove ? () => (removing = true) : undefined}
+		/>
 	</PageHeader>
+	<DuplicateLight bind:open={duplicating} {light} />
+	{#if canRemove}<RemoveLight bind:open={removing} {light} />{/if}
 
 	<div class="mb-6"><LightPreview {light} large /></div>
 	<div class="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">

@@ -6,7 +6,8 @@
 	import LightCard from '$lib/components/light-card.svelte';
 	import DeskSwitch from '$lib/components/desk-switch.svelte';
 	import PageHeader from '$lib/components/page-header.svelte';
-	import RemoveButton from '$lib/components/remove-button.svelte';
+	import MoreMenu from '$lib/components/more-menu.svelte';
+	import RemoveDialog from '$lib/components/remove-dialog.svelte';
 	import SettingsForm from '$lib/components/settings-form.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import VenuePads from '$lib/components/venue-pads.svelte';
@@ -43,6 +44,7 @@
 			ledfx.virtuals.filter(isIn).map((light) => light.id)
 		);
 	}
+	let removing = $state(false);
 </script>
 
 {#if venue}
@@ -58,13 +60,15 @@
 				pause={(paused) => ledfx.api.setVenueDeskPaused(id, paused)}
 			/>
 		{/if}
-		<RemoveButton
-			name={venue.name}
-			description={m.shared_venue_remove_about()}
-			remove={() => ledfx.api.removeVenue(id)}
-			next={{ name: 'venues' }}
-		/>
+		<MoreMenu name={venue.name} remove={() => (removing = true)} />
 	</PageHeader>
+	<RemoveDialog
+		bind:open={removing}
+		name={venue.name}
+		description={m.shared_venue_remove_about()}
+		remove={() => ledfx.api.removeVenue(id)}
+		next={{ name: 'venues' }}
+	/>
 
 	<div class="grid items-start gap-6 lg:grid-cols-[3fr_2fr]">
 		<section aria-labelledby="pads">
@@ -94,8 +98,7 @@
 		bind:open={choosing}
 		title={m.venue_page_dialog({ name: venue.name })}
 		description={m.venue_page_dialog_about()}
-		action={m.action_save()}
-		variant="default"
+		saves
 		confirm={choose}
 		onclosed={() => (picked = {})}
 	>

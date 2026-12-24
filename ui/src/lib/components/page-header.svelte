@@ -27,9 +27,9 @@
 {/if}
 
 <div class="mb-5 flex flex-wrap items-center gap-x-4 gap-y-2">
-	<!-- On a phone the actions go below a long name, instead of cutting it off. -->
-	<div class="min-w-40 flex-1">
-		<h1 tabindex="-1" class="truncate text-2xl font-semibold tracking-tight">{title}</h1>
+	<!-- On a phone the actions go below, and a long name takes a second line. It is never cut. -->
+	<div class="min-w-56 flex-1">
+		<h1 tabindex="-1" class="text-2xl font-semibold tracking-tight wrap-anywhere">{title}</h1>
 		{#if summary}<p class="mt-0.5 text-sm wrap-anywhere text-muted-foreground">{summary}</p>{/if}
 	</div>
 	{#if children}

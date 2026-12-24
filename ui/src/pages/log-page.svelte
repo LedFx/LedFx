@@ -10,7 +10,7 @@
 	import { m } from '$lib/paraglide/messages.js';
 	import { href } from '$lib/router.svelte';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
-	import { isFound } from '$lib/text';
+	import { isFound, timeOfDay } from '$lib/text';
 
 	const MOST_LINES = 1000;
 	const LEVELS = [
@@ -53,7 +53,7 @@
 	);
 
 	const isError = ({ level }: LogLine) => level === 'error' || level === 'critical';
-	const timeOf = (line: LogLine) => new Date(line.time).toLocaleTimeString('sv'); // 17:05:09
+	/** In a file, where the days follow each other: 2026-12-21 17:05:09. */
 	const asText = (line: LogLine) =>
 		`${new Date(line.time).toLocaleString('sv')} ${line.level.toUpperCase()} ${line.source}: ${line.text}`;
 </script>
@@ -96,7 +96,7 @@
 	{#each shown as line (line)}
 		<li class="flex gap-3">
 			<time class="shrink-0 text-muted-foreground" datetime={line.time}>
-				{timeOf(line)}
+				{timeOfDay(new Date(line.time))}
 			</time>
 			<span
 				class={[

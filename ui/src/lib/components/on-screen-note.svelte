@@ -1,5 +1,6 @@
 <!-- For a light that is only on the screen: whether LedFx hears any sound, and the way to real LEDs. -->
 <script lang="ts">
+	import Trash2Icon from '@lucide/svelte/icons/trash-2';
 	import { ParaglideMessage } from '@inlang/paraglide-js-svelte';
 	import type { Device } from '$lib/api/types';
 	import { Button } from '$lib/components/ui/button';
@@ -10,6 +11,7 @@
 	import RemoveDevice from './remove-device.svelte';
 
 	let { device }: { device: Device } = $props();
+	let removing = $state(false);
 	const ledfx = useLedFx();
 
 	// LedFx listens only while an effect needs it.
@@ -40,6 +42,9 @@
 	</div>
 	<div class="flex flex-wrap gap-2">
 		<Button size="lg" href={href({ name: 'add-device' })}>{m.on_screen_real()}</Button>
-		<RemoveDevice {device} next={{ name: 'lights' }} />
+		<Button variant="destructive" size="lg" onclick={() => (removing = true)}>
+			<Trash2Icon />{m.action_remove()}
+		</Button>
 	</div>
 </div>
+<RemoveDevice bind:open={removing} {device} next={{ name: 'lights' }} />

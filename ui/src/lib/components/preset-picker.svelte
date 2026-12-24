@@ -1,9 +1,7 @@
 <!-- The presets of a light's running effect. Make a new one ({#key}) for another effect. -->
 <script lang="ts">
 	import { m } from '$lib/paraglide/messages.js';
-	import PencilIcon from '@lucide/svelte/icons/pencil';
 	import PlusIcon from '@lucide/svelte/icons/plus';
-	import Trash2Icon from '@lucide/svelte/icons/trash-2';
 	import type { Preset, PresetId, VirtualId } from '$lib/api/types';
 	import { Button } from '$lib/components/ui/button';
 	import { colorsOf } from '$lib/schema/look';
@@ -11,11 +9,11 @@
 	import { useLedFx } from '$lib/state/ledfx.svelte';
 	import { tellSwitchedOff } from '$lib/switched-off';
 	import { isSameName } from '$lib/text';
-	import IconButton from './icon-button.svelte';
 	import LookPicture from './look-picture.svelte';
 	import NameDialog from './name-dialog.svelte';
 	import PictureTile from './picture-tile.svelte';
-	import ConfirmDialog from './confirm-dialog.svelte';
+	import RemoveDialog from './remove-dialog.svelte';
+	import MoreMenu from './more-menu.svelte';
 
 	interface Props {
 		light: VirtualId;
@@ -43,6 +41,8 @@
 	let saving = $state(false);
 	let renaming = $state(false);
 	let removing = $state(false);
+	/** The one that is being removed. Once it is gone, none of the person's own is chosen. */
+	let asked = $state.raw<Preset>();
 
 	const fields = $derived(ledfx.effectFields(type));
 	const matching = $derived(ledfx.virtual(light)?.matching_preset_id ?? undefined);
@@ -85,7 +85,7 @@
 		await reader.read();
 	}
 	async function remove() {
-		if (own) await ledfx.api.removePreset(type, own.id);
+		await ledfx.api.removePreset(type, asked!.id);
 		await reader.read();
 	}
 </script>
@@ -94,17 +94,13 @@
 	<div class="mb-2 flex h-8 items-center gap-1">
 		<h3 class="mr-auto text-sm text-muted-foreground">{m.shared_presets()}</h3>
 		{#if own}
-			<IconButton
-				label={m.action_rename_name({ name: own.name })}
-				title={m.action_rename()}
-				icon={PencilIcon}
-				onclick={() => (renaming = true)}
-			/>
-			<IconButton
-				label={m.action_remove_name({ name: own.name })}
-				title={m.action_remove()}
-				icon={Trash2Icon}
-				onclick={() => (removing = true)}
+			<MoreMenu
+				name={own.name}
+				rename={() => (renaming = true)}
+				remove={() => {
+					asked = own;
+					removing = true;
+				}}
 			/>
 		{/if}
 		<Button variant="ghost" onclick={() => (saving = true)}>
@@ -147,14 +143,14 @@
 />
 <NameDialog
 	bind:open={renaming}
-	title={m.preset_picker_rename_title()}
+	title={m.action_rename_name({ name: own?.name ?? '' })}
 	initial={own?.name}
 	taken={presets.filter((each) => !each.builtin && each !== own).map(({ name }) => name)}
 	save={rename}
 />
-<ConfirmDialog
+<RemoveDialog
 	bind:open={removing}
-	title={own ? m.remove_title({ name: own.name }) : m.preset_picker_remove_unnamed()}
+	name={asked?.name ?? ''}
 	description={m.preset_picker_remove_about()}
-	confirm={remove}
+	{remove}
 />

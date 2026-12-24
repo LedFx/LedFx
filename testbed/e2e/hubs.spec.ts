@@ -41,7 +41,8 @@ test('a Hue bridge is found, paired by its button, and shows colours; it is pair
 		await wall.becomes('hue', 3, '#0000ff');
 
 		await ledfx.addScene('Evening', light, '#0000ff');
-		await page.getByRole('button', { name: 'Remove', exact: true }).click();
+		await page.getByRole('button', { name: 'More for “Testbed”' }).click();
+		await page.getByRole('menuitem', { name: 'Remove…' }).click();
 		await expect(dialog(page)).toContainText('Testbed');
 		await expect(dialog(page)).toContainText('Evening');
 		await dialog(page).getByRole('button', { name: 'Remove' }).click();

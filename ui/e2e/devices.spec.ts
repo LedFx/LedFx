@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { faults } from './fixtures/faults';
-import { DESK, expect, removeAndConfirm, ROOM, test, read } from './fixtures/ledfx';
+import { DESK, expect, removeAndConfirm, ROOM, test, read, choose } from './fixtures/ledfx';
 import { wider } from './fixtures/pages';
 import { answerFound, answerSearches, foundEntry } from './fixtures/searches';
 
@@ -37,8 +37,8 @@ test('add a device, see its light, rename it, remove it', async ({ page, request
 		(await devices()).find(({ config }) => config.name === 'Big window')?.config.pixel_count
 	).toBe(30);
 
-	await page.getByRole('button', { name: 'Remove' }).click();
-	const dialog = page.getByRole('dialog', { name: 'Remove Big window?' });
+	await choose(page, 'Big window', 'Remove…');
+	const dialog = page.getByRole('dialog', { name: 'Remove “Big window”?' });
 	await expect(dialog.getByRole('listitem')).toHaveText(/is removed with it/);
 	await dialog.getByRole('button', { name: 'Remove' }).click();
 	await expect(page.getByRole('heading', { level: 2 })).toHaveText([
@@ -52,7 +52,7 @@ test('add a device, see its light, rename it, remove it', async ({ page, request
 test('says which light keeps going without the device', async ({ page }) => {
 	await page.goto('/#/devices');
 	await page.getByRole('link', { name: 'Desk', exact: true }).first().click();
-	await page.getByRole('button', { name: 'Remove' }).click();
+	await choose(page, 'Desk', 'Remove…');
 	const lights = page.getByRole('dialog').getByRole('listitem');
 	await expect(lights).toHaveText([
 		'Its own light is removed with it.',

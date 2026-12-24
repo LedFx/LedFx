@@ -11,7 +11,7 @@ test('works in a folder of another server', async ({ page, request, ledfx }) => 
 	await page.getByRole('link', { name: 'Panel' }).click();
 	await expect(page).toHaveURL(`${proxy.url}#/lights/${PANEL}`);
 	// Over the websocket, with a picture of the effects beside it.
-	await expect(page.getByLabel('Live preview of Panel')).toHaveJSProperty('height', 16);
+	await expect(page.getByLabel('Live preview of “Panel”')).toHaveJSProperty('height', 16);
 	await expect(page.getByRole('button', { name: 'Rainbow', exact: true })).toBeVisible();
 	// An older LedFx doesn't have all that the UI asks for, in a folder or not.
 	for (const url of new Set(missing)) {

@@ -1,7 +1,7 @@
 import type { APIRequestContext } from '@playwright/test';
 import { startWled, SYNC } from '../scripts/services.ts';
 import type { components } from '../src/lib/api/generated/v2';
-import { expect, read, test } from './fixtures/ledfx';
+import { expect, read, test, choose } from './fixtures/ledfx';
 import { answerFound, foundEntry } from './fixtures/searches';
 
 type Shown = components['schemas']['Integration_wled_audio_sync'];
@@ -74,7 +74,7 @@ test('from a WLED’s page to sound for it, with no address to type', async ({ p
 	await expect(back).toBeVisible();
 	// The integration says how it is, as a bridge does beside its device.
 	await expect(section.getByText('Connected', { exact: true })).toBeVisible();
-	await page.getByRole('button', { name: 'Remove', exact: true }).click();
+	await choose(page, await page.getByRole('heading', { level: 1 }).innerText(), 'Remove…');
 	const dialog = page.getByRole('dialog');
 	await expect(dialog).toContainText('“Sound for WLED” no longer sends to what is removed.');
 	await dialog.getByRole('button', { name: 'Cancel' }).click();
@@ -170,7 +170,7 @@ test('chooses one of WLED’s own effects, for one of its segments', async ({ pa
 	stairs.addMatrix();
 	await page.goto(`/#/integrations/${await send(request, [await add(request, STAIRS)])}`);
 	await page.getByRole('button', { name: 'Choose its effect Stairs' }).click();
-	const dialog = page.getByRole('dialog', { name: 'Effect of Stairs' });
+	const dialog = page.getByRole('dialog', { name: 'Effect of “Stairs”' });
 	await expect(dialog.getByText('Now: Solid')).toBeVisible();
 	await expect(dialog.getByText('A playlist runs')).toBeVisible();
 	const effects = dialog.getByRole('list', { name: 'Effects of WLED' }).getByRole('button');

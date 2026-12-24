@@ -17,7 +17,7 @@ test('make a gradient of your own, keep it, and remove it', async ({ page, reque
 	await page.getByRole('button', { name: 'Ocean' }).click();
 	await expect(trigger).toHaveText('Ocean');
 	await trigger.click();
-	await page.getByRole('button', { name: 'Edit “Ocean”' }).click();
+	await page.getByRole('button', { name: 'Change “Ocean”' }).click();
 	const editor = page.getByRole('group', { name: 'Gradient' });
 	await editor.getByRole('button', { name: 'Add a colour', exact: true }).click();
 	await expect(editor.getByRole('slider')).toHaveCount(3);
@@ -30,7 +30,7 @@ test('make a gradient of your own, keep it, and remove it', async ({ page, reque
 		.toBe('linear-gradient(90deg, rgb(0, 255, 255) 0%, rgb(255, 128, 0) 51%, rgb(0, 0, 255) 100%)');
 
 	const name = page.getByRole('textbox', { name: 'Name for this gradient' });
-	const keep = page.getByRole('button', { name: 'Keep' });
+	const keep = page.getByRole('button', { name: 'Save', exact: true });
 	await name.fill('rainbow');
 	await expect(page.getByText('This name is taken.')).toBeVisible();
 	await expect(keep).toBeDisabled();
@@ -41,7 +41,7 @@ test('make a gradient of your own, keep it, and remove it', async ({ page, reque
 	await expect.poll(stored).toMatch(/^grd_/);
 
 	await page.getByRole('button', { name: 'Remove “Harbour”' }).click();
-	const asks = page.getByRole('dialog', { name: 'Remove Harbour?' });
+	const asks = page.getByRole('dialog', { name: 'Remove “Harbour”?' });
 	await expect(asks).toContainText('This setting keeps its look.');
 	await asks.getByRole('button', { name: 'Remove', exact: true }).click();
 	await expect(asks).toBeHidden();
@@ -80,7 +80,7 @@ test('a light follows a saved colour when another light changes it', async ({ pa
 	expect(await colorOf(DESK)).toBe(dusk.id);
 
 	// The desk still uses it, so it can't be removed, and both lights keep it.
-	const asks = page.getByRole('dialog', { name: 'Remove Dusk?' });
+	const asks = page.getByRole('dialog', { name: 'Remove “Dusk”?' });
 	const uses = asks.getByRole('list', { name: 'What uses it' }).getByRole('listitem');
 	await page.getByRole('button', { name: 'Remove “Dusk”' }).click();
 	await expect(uses).toHaveText(['Shelf strip', 'Desk']);
@@ -115,7 +115,7 @@ test('a setting keeps its saved colour when another of the light has it too', as
 	await page.goto(`/#/lights/${SHELF}`);
 	await page.getByRole('button', { name: 'Color lows', exact: true }).click();
 	await page.getByRole('button', { name: 'Remove “Dusk”' }).click();
-	const asks = page.getByRole('dialog', { name: 'Remove Dusk?' });
+	const asks = page.getByRole('dialog', { name: 'Remove “Dusk”?' });
 	await asks.getByRole('button', { name: 'Remove', exact: true }).click();
 	// LedFx names the light only, so just its refusal tells.
 	await expect(asks.getByRole('alert')).toBeVisible();
@@ -154,7 +154,7 @@ test('your own colours have a page, where a light that has one follows it', asyn
 	const id = (await own()).find(({ name }) => name === 'Lagoon')!.id;
 	const reef = async () => (await own()).find((each) => each.id === id);
 
-	await page.getByRole('button', { name: 'More for Lagoon' }).click();
+	await page.getByRole('button', { name: 'More for “Lagoon”' }).click();
 	await page.getByRole('menuitem', { name: 'Rename…' }).click();
 	await dialog.getByLabel('Name').fill('Reef');
 	await dialog.getByRole('button', { name: 'Save' }).click();
@@ -174,7 +174,7 @@ test('your own colours have a page, where a light that has one follows it', asyn
 
 	await page.getByRole('button', { name: 'Reef', exact: true }).click();
 	await expect(dialog.getByText('changes at once')).toBeVisible();
-	const preview = dialog.getByLabel('Live preview of Shelf strip');
+	const preview = dialog.getByLabel('Live preview of “Shelf strip”');
 	await expect.poll(() => isGreen(preview)).toBe(true);
 	await dialog.getByLabel('Colour', { exact: true }).fill('#0000ff');
 	await expect.poll(async () => (await reef())?.value).toBe('#0000ff');
@@ -205,10 +205,10 @@ test('your own colours have a page, where a light that has one follows it', asyn
 	).id;
 	await page.getByRole('button', { name: 'Reef', exact: true }).click();
 	const uses = dialog.getByRole('list', { name: 'What uses it' }).getByRole('listitem');
-	await expect(uses).toHaveText([/^Sea\s+a scene$/, /^Deep\s+a preset of Single Color$/i]);
+	await expect(uses).toHaveText([/^Sea\s+a scene$/, /^Deep\s+a preset of “Single Color”$/i]);
 	await dialog.getByRole('button', { name: 'Done' }).click();
 
-	await page.getByRole('button', { name: 'More for Reef' }).click();
+	await page.getByRole('button', { name: 'More for “Reef”' }).click();
 	await page.getByRole('menuitem', { name: 'Remove…' }).click();
 	await expect(uses).toHaveText(['Shelf strip', /^Sea/, /^Deep/]);
 	await expect(dialog.getByRole('button', { name: 'Remove' })).toBeDisabled();
@@ -218,7 +218,7 @@ test('your own colours have a page, where a light that has one follows it', asyn
 	expect((await request.delete(`${presets}/${presetId}`)).ok()).toBe(true);
 	await request.put(effect, { data: { type: 'rainbow' } });
 	// The effect it had is in the light's history, which keeps the look and not the id.
-	await page.getByRole('button', { name: 'More for Reef' }).click();
+	await page.getByRole('button', { name: 'More for “Reef”' }).click();
 	await page.getByRole('menuitem', { name: 'Remove…' }).click();
 	await dialog.getByRole('button', { name: 'Remove' }).click();
 	await expect(dialog).toBeHidden();
@@ -246,7 +246,7 @@ test('make a gradient on the page, change it and remove it', async ({ page, requ
 	await expect.poll(async () => (await harbour())?.value).toContain('50%');
 	await dialog.getByRole('button', { name: 'Done' }).click();
 
-	await page.getByRole('button', { name: 'More for Harbour' }).click();
+	await page.getByRole('button', { name: 'More for “Harbour”' }).click();
 	await page.getByRole('menuitem', { name: 'Remove…' }).click();
 	await dialog.getByRole('button', { name: 'Remove' }).click();
 	await expect(page.getByRole('button', { name: 'Harbour', exact: true })).toBeHidden();
@@ -283,7 +283,7 @@ test('a saved effect that draws with a gradient keeps it, and is named', async (
 	await expect(uses).toHaveText([/^Northern sky\s+a saved effect$/]);
 	await dialog.getByRole('button', { name: 'Done' }).click();
 
-	await page.getByRole('button', { name: 'More for Fjord' }).click();
+	await page.getByRole('button', { name: 'More for “Fjord”' }).click();
 	await page.getByRole('menuitem', { name: 'Remove…' }).click();
 	await expect(uses).toHaveText([/^Northern sky/]);
 	await expect(dialog.getByRole('button', { name: 'Remove' })).toBeDisabled();

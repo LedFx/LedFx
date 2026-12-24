@@ -1,4 +1,4 @@
-<!-- Keeps a colour or gradient under a name, changes one of your own, or removes it. -->
+<!-- Saves a colour or gradient under a name, changes one of your own, or removes it. -->
 <script lang="ts">
 	import { m } from '$lib/paraglide/messages.js';
 	import Trash2Icon from '@lucide/svelte/icons/trash-2';
@@ -31,16 +31,16 @@
 	const chosen = $derived(swatchOf(value, saved));
 	const namesake = $derived(saved.find((swatch) => isSameName(swatch.name, name)));
 
-	const keep = () =>
+	const save = () =>
 		submission.run(async () => {
-			const kept = await (namesake
+			const made = await (namesake
 				? ledfx.api.updateSwatch(kind, namesake.id, { css })
 				: ledfx.api.addSwatch(kind, name.trim(), css));
-			await onchange(kept.id);
+			await onchange(made.id);
 			typed = undefined;
 		});
 
-	/** Kept while the dialog is up: once removed, no saved one is chosen. */
+	/** Held while the dialog is up: once removed, no saved one is chosen. */
 	let asked = $state.raw<Swatch>();
 	let removing = $state(false);
 	function askToRemove(swatch: Swatch) {
@@ -63,9 +63,9 @@
 		<Button
 			variant="outline"
 			disabled={submission.busy || namesake?.builtin || name.trim() === ''}
-			onclick={keep}
+			onclick={save}
 		>
-			{namesake && !namesake.builtin ? m.action_replace() : m.own_swatch_keep()}
+			{namesake && !namesake.builtin ? m.action_replace() : m.action_save()}
 		</Button>
 	</div>
 	{#if namesake && !namesake.builtin}
@@ -80,7 +80,7 @@
 		class="justify-start text-muted-foreground"
 		onclick={() => askToRemove(chosen)}
 	>
-		<Trash2Icon />{m.own_swatch_remove({ name: chosen.name })}
+		<Trash2Icon />{m.action_remove_name({ name: chosen.name })}
 	</Button>
 {/if}
 
