@@ -10,11 +10,14 @@ from typing import TYPE_CHECKING, Literal, Protocol
 from pydantic import BaseModel, Field
 
 from ledfx.nowplaying.models import PlayerAction, TrackMetadata
+from ledfx.nowplaying.sources import Source, add_source
 
 if TYPE_CHECKING:
     from ledfx.nowplaying.service import NowPlayingService
 
 SOURCE_ID = "spotify"
+# Its own covers are for looking at only, not for colours.
+add_source(Source(SOURCE_ID, rank=5, covers_are_switched=True))
 _TRACK_URI = "spotify:track:"
 # It buffers for up to half a second at each skip and seek: no pause.
 _PLAYING = ("playing", "buffering")

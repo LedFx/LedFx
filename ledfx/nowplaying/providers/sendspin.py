@@ -21,6 +21,7 @@ from PIL import Image
 from ledfx.loop_thread import call_on_loop
 from ledfx.nowplaying.cover_downloads import CoverDownloads
 from ledfx.nowplaying.models import TrackMetadata
+from ledfx.nowplaying.sources import Source, add_source
 from ledfx.utilities.security_utils import (
     MAX_IMAGE_SIZE_BYTES,
     refuse_too_many_scans,
@@ -32,6 +33,7 @@ if TYPE_CHECKING:
 _LOGGER = logging.getLogger(__name__)
 
 SOURCE_ID = "sendspin"
+add_source(Source(SOURCE_ID, rank=10, brings_covers=True))
 # How long the server may take to stream a cover before LedFx gets it from the
 # URL in the metadata.
 STREAMED_COVER_HEAD_START_SECONDS = 0.5
