@@ -16,7 +16,7 @@ The **Lights** page starts with four steps, and ticks each one when it is done:
    connect yet? **Try it on the screen** makes a light that is only there: see
    [Try LedFx without lights](../howto/dummy_matrix.md).
 2. **Choose the sound.** That is a microphone, what the computer plays, or a sound
-   server in your home. See [Sound and silence](../settings/directing_audio.md).
+   server in your home. [Where is your music?](where_is_your_music.md) helps you choose.
 3. **Choose an effect.** Press a light, then the picture of an effect. It starts at
    once. See [Effects and colours](effects.md).
 4. **Keep it as a scene.** One press brings your lights back to how they are now. See

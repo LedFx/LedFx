@@ -5,6 +5,9 @@ when the sound stops.
 
 ## Choose the input
 
+Not sure which is yours? [Where is your music?](../guide/where_is_your_music.md) asks a few
+questions and tells you.
+
 Under **Input**, choose one of these:
 
 - **What the computer plays.** On Windows, LedFx lists each output of the computer as an
