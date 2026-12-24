@@ -63,7 +63,7 @@ class GradientEffect(Effect):
                 labels={
                     "auto": "As set for now playing",
                     "manual": "Keep this gradient",
-                    "album": "Take the colours of the cover",
+                    "album": "Take the colors of the cover",
                 },
                 advanced=True,
             ),

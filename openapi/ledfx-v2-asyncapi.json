@@ -420,7 +420,7 @@
         "summary": "Follow the DMX that a DMX input hears."
       },
       "SubscribeDraftPreview": {
-        "description": "The colours are the draft's own: before the light's brightness, and as it hangs\non the wall, whichever way the light is turned. The frames go on when the draft\nmoves to a light and back, and may change their size then. On no light, the draft\nis drawn while somebody watches, in its shape (GET /effect-drafts/{draft_id}). When\nit ends, the frames stop.",
+        "description": "The colors are the draft's own: before the light's brightness, and as it hangs\non the wall, whichever way the light is turned. The frames go on when the draft\nmoves to a light and back, and may change their size then. On no light, the draft\nis drawn while somebody watches, in its shape (GET /effect-drafts/{draft_id}). When\nit ends, the frames stop.",
         "name": "subscribe_draft_preview",
         "payload": {
           "$ref": "#/components/schemas/SubscribeDraftPreview"
@@ -468,7 +468,7 @@
         "summary": "Hear about once a second how fast a virtual is drawn."
       },
       "SubscribeVirtualPreview": {
-        "description": "The colours are those its lights get, or would get if the lights weren't off\n(lights_off of GET /system). The first frame comes at once: what the virtual\nshows now, unless it has shown nothing since LedFx started. A light that is\nnot being drawn, as while sending_paused is on, sends no more.\nOnly the newest frame waits for a slow client. When the virtual is deleted\nthe frames stop; they go on if one with its id is made.",
+        "description": "The colors are those its lights get, or would get if the lights weren't off\n(lights_off of GET /system). The first frame comes at once: what the virtual\nshows now, unless it has shown nothing since LedFx started. A light that is\nnot being drawn, as while sending_paused is on, sends no more.\nOnly the newest frame waits for a slow client. When the virtual is deleted\nthe frames stop; they go on if one with its id is made.",
         "name": "subscribe_virtual_preview",
         "payload": {
           "$ref": "#/components/schemas/SubscribeVirtualPreview"
@@ -1843,7 +1843,7 @@
       },
       "SubscribeDraftPreview": {
         "additionalProperties": false,
-        "description": "Watch an effect that is being made, on a light or on none.\n\nThe colours are the draft's own: before the light's brightness, and as it hangs\non the wall, whichever way the light is turned. The frames go on when the draft\nmoves to a light and back, and may change their size then. On no light, the draft\nis drawn while somebody watches, in its shape (GET /effect-drafts/{draft_id}). When\nit ends, the frames stop.",
+        "description": "Watch an effect that is being made, on a light or on none.\n\nThe colors are the draft's own: before the light's brightness, and as it hangs\non the wall, whichever way the light is turned. The frames go on when the draft\nmoves to a light and back, and may change their size then. On no light, the draft\nis drawn while somebody watches, in its shape (GET /effect-drafts/{draft_id}). When\nit ends, the frames stop.",
         "properties": {
           "draft_id": {
             "pattern": "^drf_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
@@ -2084,7 +2084,7 @@
       },
       "SubscribeVirtualPreview": {
         "additionalProperties": false,
-        "description": "Watch what a virtual shows.\n\nThe colours are those its lights get, or would get if the lights weren't off\n(lights_off of GET /system). The first frame comes at once: what the virtual\nshows now, unless it has shown nothing since LedFx started. A light that is\nnot being drawn, as while sending_paused is on, sends no more.\nOnly the newest frame waits for a slow client. When the virtual is deleted\nthe frames stop; they go on if one with its id is made.",
+        "description": "Watch what a virtual shows.\n\nThe colors are those its lights get, or would get if the lights weren't off\n(lights_off of GET /system). The first frame comes at once: what the virtual\nshows now, unless it has shown nothing since LedFx started. A light that is\nnot being drawn, as while sending_paused is on, sends no more.\nOnly the newest frame waits for a slow client. When the virtual is deleted\nthe frames stop; they go on if one with its id is made.",
         "properties": {
           "fps": {
             "default": 30,

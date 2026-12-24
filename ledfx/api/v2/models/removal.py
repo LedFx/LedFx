@@ -58,7 +58,7 @@ class Removal(BaseModel):
         "effect with a setting that names one"
     )
     pad_set_ids: list[str] = Field(
-        description="The sets of colour pads that lose a virtual"
+        description="The sets of color pads that lose a virtual"
     )
     now_playing: list[NowPlayingPart] = Field(
         description="The parts of now playing that lose a virtual to show on. A "

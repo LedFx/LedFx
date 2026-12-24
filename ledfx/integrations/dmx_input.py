@@ -617,7 +617,7 @@ class DMXInput(Integration):
         hold_last_look: Annotated[
             bool,
             InForms(
-                title="Keep the last colour when the desk stops",
+                title="Keep the last color when the desk stops",
                 help="Otherwise the lights go back to their effects.",
             ),
         ] = Field(

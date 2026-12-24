@@ -5,7 +5,7 @@ validates against a variant built from each one on first use:
 - the same field names, types, defaults and constraints;
 - ``extra="forbid"`` and ``strict=True``;
 - the type coercions (``coerce(int)``, ``coerce(float)``, ...) dropped, and
-  the other before-validators (colours, gradients, fps) kept as
+  the other before-validators (colors, gradients, fps) kept as
   after-validators, so they still check the strictly typed value;
 - strings with no other bound capped at ``MAX_TEXT`` characters.
 
@@ -621,7 +621,7 @@ def checked_config(
     at: tuple[str | int, ...] = ("body", "config"),
 ) -> dict[str, object]:
     """Validate config strictly as variant; return the sent settings, as
-    validated (colours normalised). A failing sent setting is the client's
+    validated (colors normalised). A failing sent setting is the client's
     error (422 at its place in the config, which the request has at at), and so is
     one that a sent setting makes necessary. A stored setting of the wrong type is
     a 409; one outside its bounds is kept as it is (the response shows it)."""

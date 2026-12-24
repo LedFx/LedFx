@@ -124,7 +124,7 @@ def refuse_unsupported(info: LightInfo) -> None:
             told=Message(
                 "twinkly_color_order_unknown",
                 "LedFx can't drive this Twinkly of 2018 with red, warm white and "
-                "blue LEDs: the order of its colours is not known.",
+                "blue LEDs: the order of its colors is not known.",
             ),
         )
     if info.led_profile not in ("RGB", "RGBW"):
@@ -523,7 +523,7 @@ class TwinklyDevice(NetworkedDevice[ConnectionlessOutput[TwinklyOutput]]):
                 "the Twinkly left real-time mode",
                 told=Message(
                     "twinkly_stopped_streaming",
-                    "The Twinkly stopped showing LedFx's colours.",
+                    "The Twinkly stopped showing LedFx's colors.",
                 ),
             ),
             unanswered_when_away=2,

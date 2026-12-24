@@ -1,4 +1,4 @@
-"""v2 flashes: a colour over what the lights show, for as long as somebody holds it."""
+"""v2 flashes: a color over what the lights show, for as long as somebody holds it."""
 
 from ledfx.api.v2.core.binding import LedFxDep
 from ledfx.api.v2.core.router import Router
@@ -11,7 +11,7 @@ router = Router(tag="flashes")
 
 @router.post("/flashes", status=201, errors=[NotFound, Conflict])
 async def create_flash(body: FlashCreate, ledfx: LedFxDep) -> Flash:
-    """Flash these lights with a colour (default: all).
+    """Flash these lights with a color (default: all).
 
     It ends by itself. For one that lasts while a finger holds it, ask for 2 seconds
     and renew it each second with a PATCH: then no light stays on when the client is

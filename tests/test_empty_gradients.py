@@ -119,9 +119,9 @@ def test_a_built_effect_with_one_can_be_used(ledfx: MagicMock) -> None:
 
 
 def test_none_is_saved_under_a_name(ledfx: MagicMock) -> None:
-    with pytest.raises(Invalid, match="no colours"):
+    with pytest.raises(Invalid, match="no colors"):
         ledfx.palette.gradients.create("Nothing", EMPTY)
-    with pytest.raises(Invalid, match="no colours"):
+    with pytest.raises(Invalid, match="no colors"):
         ledfx.palette.gradients.save_by_name("Nothing", EMPTY)
 
 

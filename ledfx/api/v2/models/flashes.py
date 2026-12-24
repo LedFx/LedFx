@@ -45,7 +45,7 @@ class FlashUpdate(BaseModel):
 
 
 class Flash(BaseModel):
-    """A colour over what the lights show."""
+    """A color over what the lights show."""
 
     model_config = _CLOSED
 

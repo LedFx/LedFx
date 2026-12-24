@@ -95,7 +95,7 @@
       },
       "ApplyConfig": {
         "additionalProperties": false,
-        "description": "POST /virtuals/apply-config: write these settings into every running\neffect that has them (default: on all virtuals). gradient is a gradient,\nor the id or name of a saved or built-in one; background_color a colour or\nthe id of one. flip and mirror are explicit booleans: v2 has no\n\"toggle\".",
+        "description": "POST /virtuals/apply-config: write these settings into every running\neffect that has them (default: on all virtuals). gradient is a gradient,\nor the id or name of a saved or built-in one; background_color a color or\nthe id of one. flip and mirror are explicit booleans: v2 has no\n\"toggle\".",
         "properties": {
           "background_brightness": {
             "anyOf": [
@@ -1256,7 +1256,7 @@
             "type": "string"
           },
           "led_count": {
-            "description": "The LEDs that LedFx can give a colour of their own: a gradient light in an entertainment area has several",
+            "description": "The LEDs that LedFx can give a color of their own: a gradient light in an entertainment area has several",
             "title": "LED count",
             "type": "integer"
           },
@@ -1713,7 +1713,7 @@
         "type": "object"
       },
       "Color": {
-        "description": "A colour, as hex.",
+        "description": "A color, as hex.",
         "properties": {
           "builtin": {
             "description": "Whether it comes with LedFx: it can't change.",
@@ -1889,7 +1889,7 @@
       },
       "ColorMappingBody": {
         "additionalProperties": false,
-        "description": "Three channels (red, green, blue) that colour a virtual, or every\nvirtual of a set of pads.",
+        "description": "Three channels (red, green, blue) that color a virtual, or every\nvirtual of a set of pads.",
         "properties": {
           "active": {
             "title": "Active",
@@ -8131,7 +8131,7 @@
         "type": "object"
       },
       "DevicePatternPart": {
-        "description": "The device's pixels start..end (inclusive) in one colour.",
+        "description": "The device's pixels start..end (inclusive) in one color.",
         "properties": {
           "color": {
             "maxLength": 256,
@@ -9147,7 +9147,7 @@
             "title": "When a track with a cover plays",
             "type": "string",
             "x-ledfx-labels": {
-              "album": "Take the colours of the cover",
+              "album": "Take the colors of the cover",
               "auto": "As set for now playing",
               "manual": "Keep this gradient"
             }
@@ -9259,7 +9259,7 @@
             "title": "When a track with a cover plays",
             "type": "string",
             "x-ledfx-labels": {
-              "album": "Take the colours of the cover",
+              "album": "Take the colors of the cover",
               "auto": "As set for now playing",
               "manual": "Keep this gradient"
             }
@@ -9400,7 +9400,7 @@
             "title": "When a track with a cover plays",
             "type": "string",
             "x-ledfx-labels": {
-              "album": "Take the colours of the cover",
+              "album": "Take the colors of the cover",
               "auto": "As set for now playing",
               "manual": "Keep this gradient"
             }
@@ -9555,7 +9555,7 @@
             "title": "When a track with a cover plays",
             "type": "string",
             "x-ledfx-labels": {
-              "album": "Take the colours of the cover",
+              "album": "Take the colors of the cover",
               "auto": "As set for now playing",
               "manual": "Keep this gradient"
             }
@@ -9728,7 +9728,7 @@
             "title": "When a track with a cover plays",
             "type": "string",
             "x-ledfx-labels": {
-              "album": "Take the colours of the cover",
+              "album": "Take the colors of the cover",
               "auto": "As set for now playing",
               "manual": "Keep this gradient"
             }
@@ -9998,7 +9998,7 @@
             "title": "When a track with a cover plays",
             "type": "string",
             "x-ledfx-labels": {
-              "album": "Take the colours of the cover",
+              "album": "Take the colors of the cover",
               "auto": "As set for now playing",
               "manual": "Keep this gradient"
             }
@@ -10114,7 +10114,7 @@
             "title": "When a track with a cover plays",
             "type": "string",
             "x-ledfx-labels": {
-              "album": "Take the colours of the cover",
+              "album": "Take the colors of the cover",
               "auto": "As set for now playing",
               "manual": "Keep this gradient"
             }
@@ -10494,7 +10494,7 @@
             "title": "When a track with a cover plays",
             "type": "string",
             "x-ledfx-labels": {
-              "album": "Take the colours of the cover",
+              "album": "Take the colors of the cover",
               "auto": "As set for now playing",
               "manual": "Keep this gradient"
             }
@@ -10639,7 +10639,7 @@
             "title": "When a track with a cover plays",
             "type": "string",
             "x-ledfx-labels": {
-              "album": "Take the colours of the cover",
+              "album": "Take the colors of the cover",
               "auto": "As set for now playing",
               "manual": "Keep this gradient"
             }
@@ -10808,7 +10808,7 @@
             "title": "When a track with a cover plays",
             "type": "string",
             "x-ledfx-labels": {
-              "album": "Take the colours of the cover",
+              "album": "Take the colors of the cover",
               "auto": "As set for now playing",
               "manual": "Keep this gradient"
             }
@@ -11146,7 +11146,7 @@
             "title": "When a track with a cover plays",
             "type": "string",
             "x-ledfx-labels": {
-              "album": "Take the colours of the cover",
+              "album": "Take the colors of the cover",
               "auto": "As set for now playing",
               "manual": "Keep this gradient"
             }
@@ -11279,7 +11279,7 @@
             "title": "When a track with a cover plays",
             "type": "string",
             "x-ledfx-labels": {
-              "album": "Take the colours of the cover",
+              "album": "Take the colors of the cover",
               "auto": "As set for now playing",
               "manual": "Keep this gradient"
             }
@@ -11442,7 +11442,7 @@
             "title": "When a track with a cover plays",
             "type": "string",
             "x-ledfx-labels": {
-              "album": "Take the colours of the cover",
+              "album": "Take the colors of the cover",
               "auto": "As set for now playing",
               "manual": "Keep this gradient"
             }
@@ -11620,7 +11620,7 @@
             "title": "When a track with a cover plays",
             "type": "string",
             "x-ledfx-labels": {
-              "album": "Take the colours of the cover",
+              "album": "Take the colors of the cover",
               "auto": "As set for now playing",
               "manual": "Keep this gradient"
             }
@@ -11754,7 +11754,7 @@
             "title": "When a track with a cover plays",
             "type": "string",
             "x-ledfx-labels": {
-              "album": "Take the colours of the cover",
+              "album": "Take the colors of the cover",
               "auto": "As set for now playing",
               "manual": "Keep this gradient"
             }
@@ -11880,7 +11880,7 @@
             "title": "When a track with a cover plays",
             "type": "string",
             "x-ledfx-labels": {
-              "album": "Take the colours of the cover",
+              "album": "Take the colors of the cover",
               "auto": "As set for now playing",
               "manual": "Keep this gradient"
             }
@@ -12554,7 +12554,7 @@
             "title": "When a track with a cover plays",
             "type": "string",
             "x-ledfx-labels": {
-              "album": "Take the colours of the cover",
+              "album": "Take the colors of the cover",
               "auto": "As set for now playing",
               "manual": "Keep this gradient"
             }
@@ -12670,7 +12670,7 @@
             "title": "When a track with a cover plays",
             "type": "string",
             "x-ledfx-labels": {
-              "album": "Take the colours of the cover",
+              "album": "Take the colors of the cover",
               "auto": "As set for now playing",
               "manual": "Keep this gradient"
             }
@@ -13294,7 +13294,7 @@
             "title": "When a track with a cover plays",
             "type": "string",
             "x-ledfx-labels": {
-              "album": "Take the colours of the cover",
+              "album": "Take the colors of the cover",
               "auto": "As set for now playing",
               "manual": "Keep this gradient"
             }
@@ -13422,7 +13422,7 @@
             "title": "When a track with a cover plays",
             "type": "string",
             "x-ledfx-labels": {
-              "album": "Take the colours of the cover",
+              "album": "Take the colors of the cover",
               "auto": "As set for now playing",
               "manual": "Keep this gradient"
             }
@@ -13522,7 +13522,7 @@
             "title": "When a track with a cover plays",
             "type": "string",
             "x-ledfx-labels": {
-              "album": "Take the colours of the cover",
+              "album": "Take the colors of the cover",
               "auto": "As set for now playing",
               "manual": "Keep this gradient"
             }
@@ -13636,7 +13636,7 @@
             "title": "When a track with a cover plays",
             "type": "string",
             "x-ledfx-labels": {
-              "album": "Take the colours of the cover",
+              "album": "Take the colors of the cover",
               "auto": "As set for now playing",
               "manual": "Keep this gradient"
             }
@@ -13757,7 +13757,7 @@
             "title": "When a track with a cover plays",
             "type": "string",
             "x-ledfx-labels": {
-              "album": "Take the colours of the cover",
+              "album": "Take the colors of the cover",
               "auto": "As set for now playing",
               "manual": "Keep this gradient"
             }
@@ -14031,7 +14031,7 @@
             "title": "When a track with a cover plays",
             "type": "string",
             "x-ledfx-labels": {
-              "album": "Take the colours of the cover",
+              "album": "Take the colors of the cover",
               "auto": "As set for now playing",
               "manual": "Keep this gradient"
             }
@@ -14171,7 +14171,7 @@
             "title": "When a track with a cover plays",
             "type": "string",
             "x-ledfx-labels": {
-              "album": "Take the colours of the cover",
+              "album": "Take the colors of the cover",
               "auto": "As set for now playing",
               "manual": "Keep this gradient"
             }
@@ -14384,7 +14384,7 @@
             "title": "When a track with a cover plays",
             "type": "string",
             "x-ledfx-labels": {
-              "album": "Take the colours of the cover",
+              "album": "Take the colors of the cover",
               "auto": "As set for now playing",
               "manual": "Keep this gradient"
             }
@@ -14644,7 +14644,7 @@
             "title": "When a track with a cover plays",
             "type": "string",
             "x-ledfx-labels": {
-              "album": "Take the colours of the cover",
+              "album": "Take the colors of the cover",
               "auto": "As set for now playing",
               "manual": "Keep this gradient"
             }
@@ -14908,7 +14908,7 @@
             "title": "When a track with a cover plays",
             "type": "string",
             "x-ledfx-labels": {
-              "album": "Take the colours of the cover",
+              "album": "Take the colors of the cover",
               "auto": "As set for now playing",
               "manual": "Keep this gradient"
             }
@@ -15087,7 +15087,7 @@
             "title": "When a track with a cover plays",
             "type": "string",
             "x-ledfx-labels": {
-              "album": "Take the colours of the cover",
+              "album": "Take the colors of the cover",
               "auto": "As set for now playing",
               "manual": "Keep this gradient"
             }
@@ -15236,7 +15236,7 @@
             "title": "When a track with a cover plays",
             "type": "string",
             "x-ledfx-labels": {
-              "album": "Take the colours of the cover",
+              "album": "Take the colors of the cover",
               "auto": "As set for now playing",
               "manual": "Keep this gradient"
             }
@@ -15878,7 +15878,7 @@
             "title": "When a track with a cover plays",
             "type": "string",
             "x-ledfx-labels": {
-              "album": "Take the colours of the cover",
+              "album": "Take the colors of the cover",
               "auto": "As set for now playing",
               "manual": "Keep this gradient"
             }
@@ -16070,7 +16070,7 @@
             "title": "When a track with a cover plays",
             "type": "string",
             "x-ledfx-labels": {
-              "album": "Take the colours of the cover",
+              "album": "Take the colors of the cover",
               "auto": "As set for now playing",
               "manual": "Keep this gradient"
             }
@@ -16251,7 +16251,7 @@
             "title": "When a track with a cover plays",
             "type": "string",
             "x-ledfx-labels": {
-              "album": "Take the colours of the cover",
+              "album": "Take the colors of the cover",
               "auto": "As set for now playing",
               "manual": "Keep this gradient"
             }
@@ -16447,7 +16447,7 @@
             "title": "When a track with a cover plays",
             "type": "string",
             "x-ledfx-labels": {
-              "album": "Take the colours of the cover",
+              "album": "Take the colors of the cover",
               "auto": "As set for now playing",
               "manual": "Keep this gradient"
             }
@@ -16909,7 +16909,7 @@
             "title": "When a track with a cover plays",
             "type": "string",
             "x-ledfx-labels": {
-              "album": "Take the colours of the cover",
+              "album": "Take the colors of the cover",
               "auto": "As set for now playing",
               "manual": "Keep this gradient"
             }
@@ -17109,7 +17109,7 @@
             "title": "When a track with a cover plays",
             "type": "string",
             "x-ledfx-labels": {
-              "album": "Take the colours of the cover",
+              "album": "Take the colors of the cover",
               "auto": "As set for now playing",
               "manual": "Keep this gradient"
             }
@@ -17316,7 +17316,7 @@
             "title": "When a track with a cover plays",
             "type": "string",
             "x-ledfx-labels": {
-              "album": "Take the colours of the cover",
+              "album": "Take the colors of the cover",
               "auto": "As set for now playing",
               "manual": "Keep this gradient"
             }
@@ -17451,7 +17451,7 @@
             "title": "When a track with a cover plays",
             "type": "string",
             "x-ledfx-labels": {
-              "album": "Take the colours of the cover",
+              "album": "Take the colors of the cover",
               "auto": "As set for now playing",
               "manual": "Keep this gradient"
             }
@@ -17650,7 +17650,7 @@
             "title": "When a track with a cover plays",
             "type": "string",
             "x-ledfx-labels": {
-              "album": "Take the colours of the cover",
+              "album": "Take the colors of the cover",
               "auto": "As set for now playing",
               "manual": "Keep this gradient"
             }
@@ -17912,7 +17912,7 @@
             "title": "When a track with a cover plays",
             "type": "string",
             "x-ledfx-labels": {
-              "album": "Take the colours of the cover",
+              "album": "Take the colors of the cover",
               "auto": "As set for now playing",
               "manual": "Keep this gradient"
             }
@@ -18145,7 +18145,7 @@
             "title": "When a track with a cover plays",
             "type": "string",
             "x-ledfx-labels": {
-              "album": "Take the colours of the cover",
+              "album": "Take the colors of the cover",
               "auto": "As set for now playing",
               "manual": "Keep this gradient"
             }
@@ -18333,7 +18333,7 @@
             "title": "When a track with a cover plays",
             "type": "string",
             "x-ledfx-labels": {
-              "album": "Take the colours of the cover",
+              "album": "Take the colors of the cover",
               "auto": "As set for now playing",
               "manual": "Keep this gradient"
             }
@@ -18445,7 +18445,7 @@
             "title": "When a track with a cover plays",
             "type": "string",
             "x-ledfx-labels": {
-              "album": "Take the colours of the cover",
+              "album": "Take the colors of the cover",
               "auto": "As set for now playing",
               "manual": "Keep this gradient"
             }
@@ -19282,7 +19282,7 @@
             "format": "gradient",
             "maxLength": 4096,
             "minLength": 1,
-            "title": "Colours",
+            "title": "Colors",
             "type": "string"
           },
           "softness": {
@@ -19408,7 +19408,7 @@
             "format": "gradient",
             "maxLength": 4096,
             "minLength": 1,
-            "title": "Colours",
+            "title": "Colors",
             "type": "string"
           },
           "softness": {
@@ -19499,7 +19499,7 @@
             "format": "gradient",
             "maxLength": 4096,
             "minLength": 1,
-            "title": "Colours",
+            "title": "Colors",
             "type": "string"
           },
           "mirrored": {
@@ -19523,7 +19523,7 @@
                 "unevaluatedProperties": false
               }
             ],
-            "description": "Moves the colours along the gradient",
+            "description": "Moves the colors along the gradient",
             "title": "Offset",
             "x-ledfx-varies": "pixel"
           },
@@ -19614,7 +19614,7 @@
             "format": "gradient",
             "maxLength": 4096,
             "minLength": 1,
-            "title": "Colours",
+            "title": "Colors",
             "type": "string"
           },
           "mirrored": {
@@ -19636,7 +19636,7 @@
                 "$ref": "#/components/schemas/ByFormula"
               }
             ],
-            "description": "Moves the colours along the gradient",
+            "description": "Moves the colors along the gradient",
             "title": "Offset",
             "x-ledfx-varies": "pixel"
           },
@@ -19851,7 +19851,7 @@
             "format": "gradient",
             "maxLength": 4096,
             "minLength": 1,
-            "title": "Colours",
+            "title": "Colors",
             "type": "string"
           },
           "scale": {
@@ -19941,7 +19941,7 @@
             "format": "gradient",
             "maxLength": 4096,
             "minLength": 1,
-            "title": "Colours",
+            "title": "Colors",
             "type": "string"
           },
           "scale": {
@@ -20291,7 +20291,7 @@
             "format": "gradient",
             "maxLength": 4096,
             "minLength": 1,
-            "title": "Colours",
+            "title": "Colors",
             "type": "string"
           },
           "shape": {
@@ -20467,7 +20467,7 @@
             "format": "gradient",
             "maxLength": 4096,
             "minLength": 1,
-            "title": "Colours",
+            "title": "Colors",
             "type": "string"
           },
           "shape": {
@@ -20614,11 +20614,11 @@
             "x-ledfx-varies": "pixel"
           },
           "color": {
-            "description": "The colour",
+            "description": "The color",
             "format": "color",
             "maxLength": 256,
             "minLength": 1,
-            "title": "Colour",
+            "title": "Color",
             "type": "string"
           }
         },
@@ -20646,11 +20646,11 @@
             "x-ledfx-varies": "pixel"
           },
           "color": {
-            "description": "The colour",
+            "description": "The color",
             "format": "color",
             "maxLength": 256,
             "minLength": 1,
-            "title": "Colour",
+            "title": "Color",
             "type": "string"
           }
         },
@@ -20725,7 +20725,7 @@
             "format": "gradient",
             "maxLength": 4096,
             "minLength": 1,
-            "title": "Colours",
+            "title": "Colors",
             "type": "string"
           },
           "on": {
@@ -20847,7 +20847,7 @@
             "format": "gradient",
             "maxLength": 4096,
             "minLength": 1,
-            "title": "Colours",
+            "title": "Colors",
             "type": "string"
           },
           "on": {
@@ -20938,16 +20938,16 @@
             "x-ledfx-varies": "pixel"
           },
           "color_by": {
-            "description": "What chooses the colour",
+            "description": "What chooses the color",
             "enum": [
               "place",
               "level"
             ],
-            "title": "Colours by",
+            "title": "Colors by",
             "type": "string",
             "x-ledfx-choice-help": {
-              "level": "Quiet tones have the first colours, loud the last",
-              "place": "Low tones have the first colours, high tones the last"
+              "level": "Quiet tones have the first colors, loud the last",
+              "place": "Low tones have the first colors, high tones the last"
             },
             "x-ledfx-labels": {
               "level": "Loudness",
@@ -20967,7 +20967,7 @@
             "format": "gradient",
             "maxLength": 4096,
             "minLength": 1,
-            "title": "Colours",
+            "title": "Colors",
             "type": "string"
           },
           "mirrored": {
@@ -21016,16 +21016,16 @@
             "x-ledfx-varies": "pixel"
           },
           "color_by": {
-            "description": "What chooses the colour",
+            "description": "What chooses the color",
             "enum": [
               "place",
               "level"
             ],
-            "title": "Colours by",
+            "title": "Colors by",
             "type": "string",
             "x-ledfx-choice-help": {
-              "level": "Quiet tones have the first colours, loud the last",
-              "place": "Low tones have the first colours, high tones the last"
+              "level": "Quiet tones have the first colors, loud the last",
+              "place": "Low tones have the first colors, high tones the last"
             },
             "x-ledfx-labels": {
               "level": "Loudness",
@@ -21045,7 +21045,7 @@
             "format": "gradient",
             "maxLength": 4096,
             "minLength": 1,
-            "title": "Colours",
+            "title": "Colors",
             "type": "string"
           },
           "mirrored": {
@@ -21069,7 +21069,7 @@
         "additionalProperties": false,
         "properties": {
           "beats": {
-            "description": "How long each colour stays. Quick changes of a whole light can harm people with photosensitive epilepsy",
+            "description": "How long each color stays. Quick changes of a whole light can harm people with photosensitive epilepsy",
             "enum": [
               "1/16",
               "1/8",
@@ -21119,7 +21119,7 @@
             "description": "It takes so many from the gradient, evenly spread",
             "maximum": 24,
             "minimum": 2,
-            "title": "How many colours",
+            "title": "How many colors",
             "type": "integer",
             "x-ledfx-varies": "never"
           },
@@ -21139,7 +21139,7 @@
                 "unevaluatedProperties": false
               }
             ],
-            "description": "How long a colour takes to go over into the next, in ms",
+            "description": "How long a color takes to go over into the next, in ms",
             "title": "Fade",
             "x-ledfx-varies": "time"
           },
@@ -21148,7 +21148,7 @@
             "format": "gradient",
             "maxLength": 4096,
             "minLength": 1,
-            "title": "Colours",
+            "title": "Colors",
             "type": "string"
           }
         },
@@ -21158,7 +21158,7 @@
       "EffectNodeParams_steps-Output": {
         "properties": {
           "beats": {
-            "description": "How long each colour stays. Quick changes of a whole light can harm people with photosensitive epilepsy",
+            "description": "How long each color stays. Quick changes of a whole light can harm people with photosensitive epilepsy",
             "enum": [
               "1/16",
               "1/8",
@@ -21206,7 +21206,7 @@
             "description": "It takes so many from the gradient, evenly spread",
             "maximum": 24,
             "minimum": 2,
-            "title": "How many colours",
+            "title": "How many colors",
             "type": "integer",
             "x-ledfx-varies": "never"
           },
@@ -21224,7 +21224,7 @@
                 "$ref": "#/components/schemas/ByFormula"
               }
             ],
-            "description": "How long a colour takes to go over into the next, in ms",
+            "description": "How long a color takes to go over into the next, in ms",
             "title": "Fade",
             "x-ledfx-varies": "time"
           },
@@ -21233,7 +21233,7 @@
             "format": "gradient",
             "maxLength": 4096,
             "minLength": 1,
-            "title": "Colours",
+            "title": "Colors",
             "type": "string"
           }
         },
@@ -21323,7 +21323,7 @@
             "format": "gradient",
             "maxLength": 4096,
             "minLength": 1,
-            "title": "Colours",
+            "title": "Colors",
             "type": "string"
           },
           "size": {
@@ -21484,7 +21484,7 @@
             "format": "gradient",
             "maxLength": 4096,
             "minLength": 1,
-            "title": "Colours",
+            "title": "Colors",
             "type": "string"
           },
           "size": {
@@ -21629,7 +21629,7 @@
             "format": "gradient",
             "maxLength": 4096,
             "minLength": 1,
-            "title": "Colours",
+            "title": "Colors",
             "type": "string"
           },
           "speed": {
@@ -21737,7 +21737,7 @@
             "format": "gradient",
             "maxLength": 4096,
             "minLength": 1,
-            "title": "Colours",
+            "title": "Colors",
             "type": "string"
           },
           "speed": {
@@ -21933,7 +21933,7 @@
       },
       "EffectNode_gradient-Input": {
         "additionalProperties": false,
-        "description": "Colours that move along the light",
+        "description": "Colors that move along the light",
         "properties": {
           "id": {
             "pattern": "^[A-Za-z0-9_-]{1,32}$",
@@ -21974,7 +21974,7 @@
         "type": "object"
       },
       "EffectNode_gradient-Output": {
-        "description": "Colours that move along the light",
+        "description": "Colors that move along the light",
         "properties": {
           "id": {
             "pattern": "^[A-Za-z0-9_-]{1,32}$",
@@ -22345,7 +22345,7 @@
       },
       "EffectNode_solid-Input": {
         "additionalProperties": false,
-        "description": "One colour",
+        "description": "One color",
         "properties": {
           "id": {
             "pattern": "^[A-Za-z0-9_-]{1,32}$",
@@ -22386,7 +22386,7 @@
         "type": "object"
       },
       "EffectNode_solid-Output": {
-        "description": "One colour",
+        "description": "One color",
         "properties": {
           "id": {
             "pattern": "^[A-Za-z0-9_-]{1,32}$",
@@ -22591,7 +22591,7 @@
       },
       "EffectNode_steps-Input": {
         "additionalProperties": false,
-        "description": "One colour on the whole light, and the next on the beat",
+        "description": "One color on the whole light, and the next on the beat",
         "properties": {
           "id": {
             "pattern": "^[A-Za-z0-9_-]{1,32}$",
@@ -22632,7 +22632,7 @@
         "type": "object"
       },
       "EffectNode_steps-Output": {
-        "description": "One colour on the whole light, and the next on the beat",
+        "description": "One color on the whole light, and the next on the beat",
         "properties": {
           "id": {
             "pattern": "^[A-Za-z0-9_-]{1,32}$",
@@ -27235,7 +27235,7 @@
         "type": "object"
       },
       "Flash": {
-        "description": "A colour over what the lights show.",
+        "description": "A color over what the lights show.",
         "properties": {
           "brightness": {
             "title": "Brightness",
@@ -28482,7 +28482,7 @@
           "hold_last_look": {
             "default": false,
             "description": "Otherwise the lights go back to their effects.",
-            "title": "Keep the last colour when the desk stops",
+            "title": "Keep the last color when the desk stops",
             "type": "boolean"
           },
           "name": {
@@ -28759,7 +28759,7 @@
           },
           "hold_last_look": {
             "description": "Otherwise the lights go back to their effects.",
-            "title": "Keep the last colour when the desk stops",
+            "title": "Keep the last color when the desk stops",
             "type": "boolean"
           },
           "name": {
@@ -31500,7 +31500,7 @@
         "type": "object"
       },
       "NowPlayingGradientSettings": {
-        "description": "Colour the running effects with a gradient made from the cover.",
+        "description": "Color the running effects with a gradient made from the cover.",
         "properties": {
           "enabled": {
             "title": "Enabled",
@@ -31532,7 +31532,7 @@
                 "type": "null"
               }
             ],
-            "description": "The virtuals to colour; null for every virtual",
+            "description": "The virtuals to color; null for every virtual",
             "title": "Lights"
           }
         },
@@ -31548,19 +31548,19 @@
         "additionalProperties": false,
         "properties": {
           "enabled": {
-            "description": "Effects with a gradient take one made of the cover's colours.",
-            "title": "Colour the lights like the cover",
+            "description": "Effects with a gradient take one made of the cover's colors.",
+            "title": "Color the lights like the cover",
             "type": "boolean",
             "x-ledfx-leads": true
           },
           "variant": {
-            "description": "How much the cover's colours are changed to suit LEDs.",
+            "description": "How much the cover's colors are changed to suit LEDs.",
             "enum": [
               "led_safe",
               "led_punchy",
               "led_max"
             ],
-            "title": "Colours",
+            "title": "Colors",
             "type": "string",
             "x-ledfx-choice-help": {
               "led_max": "Also the brightest."
@@ -31588,7 +31588,7 @@
                 "type": "null"
               }
             ],
-            "description": "Choose none to colour every light.",
+            "description": "Choose none to color every light.",
             "title": "Lights"
           }
         },
@@ -31604,19 +31604,19 @@
         "additionalProperties": false,
         "properties": {
           "enabled": {
-            "description": "Effects with a gradient take one made of the cover's colours.",
-            "title": "Colour the lights like the cover",
+            "description": "Effects with a gradient take one made of the cover's colors.",
+            "title": "Color the lights like the cover",
             "type": "boolean",
             "x-ledfx-leads": true
           },
           "variant": {
-            "description": "How much the cover's colours are changed to suit LEDs.",
+            "description": "How much the cover's colors are changed to suit LEDs.",
             "enum": [
               "led_safe",
               "led_punchy",
               "led_max"
             ],
-            "title": "Colours",
+            "title": "Colors",
             "type": "string",
             "x-ledfx-choice-help": {
               "led_max": "Also the brightest."
@@ -31644,7 +31644,7 @@
                 "type": "null"
               }
             ],
-            "description": "Choose none to colour every light.",
+            "description": "Choose none to color every light.",
             "title": "Lights"
           }
         },
@@ -32022,7 +32022,7 @@
         "type": "object"
       },
       "Pad": {
-        "description": "What a pad gives the lights: a colour or a gradient.",
+        "description": "What a pad gives the lights: a color or a gradient.",
         "properties": {
           "color": {
             "anyOf": [
@@ -32212,7 +32212,7 @@
         "properties": {
           "reason": {
             "$ref": "#/components/schemas/PadNotShown",
-            "description": "switched_off: it has an effect that doesn't run. pixels_in_use: another light runs on its pixels, or on a device that can't show both. no_pixels: it has none, or their devices are gone. silence: the silence scene keeps the lights dark until the sound is back. draft: it shows a draft of an effect. dmx_color: a DMX mapping sets its colour. dmx_paused: DMX pressed the pad, and is held off this light."
+            "description": "switched_off: it has an effect that doesn't run. pixels_in_use: another light runs on its pixels, or on a device that can't show both. no_pixels: it has none, or their devices are gone. silence: the silence scene keeps the lights dark until the sound is back. draft: it shows a draft of an effect. dmx_color: a DMX mapping sets its color. dmx_paused: DMX pressed the pad, and is held off this light."
           },
           "virtual_id": {
             "title": "Light",
@@ -32228,7 +32228,7 @@
       },
       "PadPut": {
         "additionalProperties": false,
-        "description": "A pad: a colour or a gradient, not both.",
+        "description": "A pad: a color or a gradient, not both.",
         "properties": {
           "color": {
             "anyOf": [
@@ -32261,7 +32261,7 @@
         "type": "object"
       },
       "PadSet": {
-        "description": "A named set of colour pads, and the virtuals that they all recolour. A\nvirtual is in one set at most.",
+        "description": "A named set of color pads, and the virtuals that they all recolor. A\nvirtual is in one set at most.",
         "properties": {
           "active_pad_index": {
             "anyOf": [
@@ -32512,7 +32512,7 @@
         "type": "object"
       },
       "PictureColors": {
-        "description": "Gradients made of a picture's colours, as CSS linear-gradients, which is\nwhat gradient settings take.",
+        "description": "Gradients made of a picture's colors, as CSS linear-gradients, which is\nwhat gradient settings take.",
         "properties": {
           "background_color": {
             "anyOf": [
@@ -32523,21 +32523,21 @@
                 "type": "null"
               }
             ],
-            "description": "The colour that most of the picture has, as `#rrggbb`.",
+            "description": "The color that most of the picture has, as `#rrggbb`.",
             "title": "Background color"
           },
           "led_max": {
-            "description": "The strongest and brightest colours.",
+            "description": "The strongest and brightest colors.",
             "title": "LED max",
             "type": "string"
           },
           "led_punchy": {
-            "description": "Stronger colours.",
+            "description": "Stronger colors.",
             "title": "LED punchy",
             "type": "string"
           },
           "led_safe": {
-            "description": "The colours as they are in the picture.",
+            "description": "The colors as they are in the picture.",
             "title": "LED safe",
             "type": "string"
           }
@@ -36329,7 +36329,7 @@
             "type": "array"
           },
           "pad_set_ids": {
-            "description": "The sets of colour pads that lose a virtual",
+            "description": "The sets of color pads that lose a virtual",
             "items": {
               "type": "string"
             },
@@ -39379,7 +39379,7 @@
       },
       "TriggerMappingBody": {
         "additionalProperties": false,
-        "description": "A channel that presses a colour pad when it reaches on_threshold,\nand releases it at off_threshold or below.",
+        "description": "A channel that presses a color pad when it reaches on_threshold,\nand releases it at off_threshold or below.",
         "properties": {
           "active": {
             "title": "Active",
@@ -39703,7 +39703,7 @@
         "description": "What uses something: what changes with it, and what keeps it from being\ndeleted.",
         "properties": {
           "effect_ids": {
-            "description": "The saved effects that draw with a colour, a gradient or a picture, whatever their settings",
+            "description": "The saved effects that draw with a color, a gradient or a picture, whatever their settings",
             "items": {
               "type": "string"
             },
@@ -39773,7 +39773,7 @@
                 "type": "null"
               }
             ],
-            "description": "The colour or gradient that recolours this virtual, from a colour pad or a DMX mapping, or null. A virtual without an effect shows a pad's as it is, though it is not active; one that is switched off shows nothing (pad_not_shown_on of its pad set)",
+            "description": "The color or gradient that recolors this virtual, from a color pad or a DMX mapping, or null. A virtual without an effect shows a pad's as it is, though it is not active; one that is switched off shows nothing (pad_not_shown_on of its pad set)",
             "title": "Color override"
           },
           "config": {
@@ -41161,7 +41161,7 @@
                 "type": "null"
               }
             ],
-            "description": "The colour or gradient that recolours this virtual, from a colour pad or a DMX mapping, or null. A virtual without an effect shows a pad's as it is, though it is not active; one that is switched off shows nothing (pad_not_shown_on of its pad set)",
+            "description": "The color or gradient that recolors this virtual, from a color pad or a DMX mapping, or null. A virtual without an effect shows a pad's as it is, though it is not active; one that is switched off shows nothing (pad_not_shown_on of its pad set)",
             "title": "Color override"
           },
           "config": {
@@ -41736,7 +41736,7 @@
         "type": "object"
       },
       "WledEffect": {
-        "description": "An effect that a WLED draws itself. follows says what of the sound it follows:\nvolume is \u266a in WLED, frequencies is \u266b. Empty for one that follows none.\nneeds_matrix: on a segment that is no matrix (is_matrix) it is mostly a plain\ncolour.",
+        "description": "An effect that a WLED draws itself. follows says what of the sound it follows:\nvolume is \u266a in WLED, frequencies is \u266b. Empty for one that follows none.\nneeds_matrix: on a segment that is no matrix (is_matrix) it is mostly a plain\ncolor.",
         "properties": {
           "follows": {
             "items": {
@@ -42007,7 +42007,7 @@
         ]
       },
       "get": {
-        "description": "With source only those. A picture's colours are not in the list: read them\nwith /images/gradients. Nor is the cover of the track that plays, which GET\n/now-playing has.",
+        "description": "With source only those. A picture's colors are not in the list: read them\nwith /images/gradients. Nor is the cover of the track that plays, which GET\n/now-playing has.",
         "operationId": "list_assets",
         "parameters": [
           {
@@ -47137,7 +47137,7 @@
             "description": "Internal Server Error"
           }
         },
-        "summary": "Flash these lights with a colour (default: all).",
+        "summary": "Flash these lights with a color (default: all).",
         "tags": [
           "flashes"
         ]
@@ -49240,7 +49240,7 @@
             "description": "Service Unavailable"
           }
         },
-        "summary": "Get gradients made of a picture's colours.",
+        "summary": "Get gradients made of a picture's colors.",
         "tags": [
           "images"
         ]
@@ -49932,7 +49932,7 @@
     },
     "/api/v2/integrations/{integration_id}/devices/{device_id}/set-up": {
       "post": {
-        "description": "Only when a person asks for it, after they have seen the device's changes in GET\n/integrations/{integration_id}. LedFx writes those to the WLED and restarts it, and\nkeeps all its other settings. The WLED then shows what it shows after being switched\non: an effect or a colour that nobody saved in it is gone. Say so before the press.\n\nAnswers at once with a job; read it with GET /jobs/{job_id}. It often takes about 20\nseconds, but some WLEDs need minutes to get back into their Wi-Fi. The job waits up\nto 10 minutes for that, and the device's state is restarting meanwhile. Its result\nhas what changed, and in also_changed each other setting that is not as it was. A\njob that failed says why in problem. Either LedFx changed nothing: the WLED does not\nanswer, or can't be set up without changing something else (see the device's states\nunknown_settings, cannot_set_up and locked). Or it sent the settings and can't tell\nthat they are in use, for one because the WLED did not come back. The device's state\nis right by itself once the WLED answers.\n\nWhile the job runs, another request for the same WLED gets the same job. One from\nanother integration, or after a change of this one's settings, is a 409. A device\nthat is not chosen is a 404. While the integration is off, or has not looked at the\nWLED yet, it is a 409.",
+        "description": "Only when a person asks for it, after they have seen the device's changes in GET\n/integrations/{integration_id}. LedFx writes those to the WLED and restarts it, and\nkeeps all its other settings. The WLED then shows what it shows after being switched\non: an effect or a color that nobody saved in it is gone. Say so before the press.\n\nAnswers at once with a job; read it with GET /jobs/{job_id}. It often takes about 20\nseconds, but some WLEDs need minutes to get back into their Wi-Fi. The job waits up\nto 10 minutes for that, and the device's state is restarting meanwhile. Its result\nhas what changed, and in also_changed each other setting that is not as it was. A\njob that failed says why in problem. Either LedFx changed nothing: the WLED does not\nanswer, or can't be set up without changing something else (see the device's states\nunknown_settings, cannot_set_up and locked). Or it sent the settings and can't tell\nthat they are in use, for one because the WLED did not come back. The device's state\nis right by itself once the WLED answers.\n\nWhile the job runs, another request for the same WLED gets the same job. One from\nanother integration, or after a change of this one's settings, is a 409. A device\nthat is not chosen is a 404. While the integration is off, or has not looked at the\nWLED yet, it is a 409.",
         "operationId": "set_up_wled",
         "parameters": [
           {
@@ -50136,7 +50136,7 @@
         ]
       },
       "patch": {
-        "description": "Only when a person asks for it. As in WLED, the effect comes with its own speed,\nintensity and other settings, and with its own palette if it has one: the segment\nloses those that it had. If it shows this effect already, it keeps them. Its colours\nstay, and so do the other segments, the brightness, and what is switched on or off.\n\nA playlist that runs in the WLED ends (runs_playlist), and the WLED no longer counts\nas showing its preset, as when the effect is chosen in the WLED. The WLED doesn't save\nthe effect: after a restart it shows what it is set to show then. It doesn't pass this\nchange on to other WLEDs, but its next change of its own, of the brightness for\nexample, brings the effect to those that follow its effects.\n\nAnswers as the GET, with what the WLED shows afterwards. A segment or an effect\nthat it doesn't have is a 422. It refuses as the GET does. If the WLED shows another\neffect afterwards, as when somebody else chose one at the same time, that is a 409.\nAfter a 503 the effect can have changed all the same, when only the WLED's answer got\nlost: read it again.",
+        "description": "Only when a person asks for it. As in WLED, the effect comes with its own speed,\nintensity and other settings, and with its own palette if it has one: the segment\nloses those that it had. If it shows this effect already, it keeps them. Its colors\nstay, and so do the other segments, the brightness, and what is switched on or off.\n\nA playlist that runs in the WLED ends (runs_playlist), and the WLED no longer counts\nas showing its preset, as when the effect is chosen in the WLED. The WLED doesn't save\nthe effect: after a restart it shows what it is set to show then. It doesn't pass this\nchange on to other WLEDs, but its next change of its own, of the brightness for\nexample, brings the effect to those that follow its effects.\n\nAnswers as the GET, with what the WLED shows afterwards. A segment or an effect\nthat it doesn't have is a 422. It refuses as the GET does. If the WLED shows another\neffect afterwards, as when somebody else chose one at the same time, that is a 409.\nAfter a 503 the effect can have changed all the same, when only the WLED's answer got\nlost: read it again.",
         "operationId": "update_wled_effect",
         "parameters": [
           {
@@ -50945,7 +50945,7 @@
         ]
       },
       "post": {
-        "description": "A trigger presses a colour pad, a color mapping colours lights, and a\nfixture makes them a wash light. A pad_set_id or virtual_id names the lights,\nand must be there.",
+        "description": "A trigger presses a color pad, a color mapping colors lights, and a\nfixture makes them a wash light. A pad_set_id or virtual_id names the lights,\nand must be there.",
         "operationId": "create_mapping",
         "parameters": [
           {
@@ -52540,7 +52540,7 @@
         ]
       },
       "patch": {
-        "description": "Only the settings sent change, and a list replaces the stored one. All or\nnothing: a 4xx means nothing changed. A virtual or a preset that does not\nexist is a 422; a virtual_ids list may keep the ids it has of virtuals\nthat are gone.\n\nThe gradient colours every virtual when its virtual_ids is null. An empty\nlist is a 422 there: enabled = false stops the gradient. The track text and\nthe cover show on the virtuals that are listed, so on none by default.\n\nTurning local_players off also clears the track of such a player, and\ndeletes its cover. Sending false again tries again, should that have failed.",
+        "description": "Only the settings sent change, and a list replaces the stored one. All or\nnothing: a 4xx means nothing changed. A virtual or a preset that does not\nexist is a 422; a virtual_ids list may keep the ids it has of virtuals\nthat are gone.\n\nThe gradient colors every virtual when its virtual_ids is null. An empty\nlist is a 422 there: enabled = false stops the gradient. The track text and\nthe cover show on the virtuals that are listed, so on none by default.\n\nTurning local_players off also clears the track of such a player, and\ndeletes its cover. Sending false again tries again, should that have failed.",
         "operationId": "update_now_playing",
         "requestBody": {
           "content": {
@@ -52939,7 +52939,7 @@
             "description": "Internal Server Error"
           }
         },
-        "summary": "List the sets of colour pads.",
+        "summary": "List the sets of color pads.",
         "tags": [
           "pad-sets"
         ]
@@ -53049,7 +53049,7 @@
             "description": "Internal Server Error"
           }
         },
-        "summary": "Create a set of colour pads.",
+        "summary": "Create a set of color pads.",
         "tags": [
           "pad-sets"
         ]
@@ -53057,7 +53057,7 @@
     },
     "/api/v2/pad-sets/{pad_set_id}": {
       "delete": {
-        "description": "Its virtuals stay, and lose the colour of its pad.",
+        "description": "Its virtuals stay, and lose the color of its pad.",
         "operationId": "delete_pad_set",
         "parameters": [
           {
@@ -53135,7 +53135,7 @@
             "description": "Internal Server Error"
           }
         },
-        "summary": "Delete a set of colour pads.",
+        "summary": "Delete a set of color pads.",
         "tags": [
           "pad-sets"
         ]
@@ -53205,13 +53205,13 @@
             "description": "Internal Server Error"
           }
         },
-        "summary": "Get a set of colour pads.",
+        "summary": "Get a set of color pads.",
         "tags": [
           "pad-sets"
         ]
       },
       "patch": {
-        "description": "Only the fields sent change; virtual_ids and grid.pads replace their list. All\nor nothing: a 4xx means nothing changed. A name another set has, ignoring\ncase and surrounding spaces, is a 409. A virtual in another set is a\n409 that names that set; with move, it leaves that set in the same\nstep. While a pad is on, a virtual that joins gets its colour at once, and\none that leaves loses it. Changed pads count from the next press.\n\nTo change some pads, send them in changed_pads: two clients that change\ndifferent pads then don't undo each other, as they do with all pads in grid. A\npad_index the grid does not have is a 422, and so is changed_pads beside grid.\n\nWith rows or columns and no pads, the pads that still fit stay at their row\nand column, and new cells get a colour of the rainbow. A pads list that does\nnot have one pad for each cell is a 422. In a grid that only gets another\nsize, the pad that is on stays on at its row and column, or goes off with them.\n\ndmx_paused keeps the DMX input off the set's virtuals. Pausing also clears\nthe pad that is on.",
+        "description": "Only the fields sent change; virtual_ids and grid.pads replace their list. All\nor nothing: a 4xx means nothing changed. A name another set has, ignoring\ncase and surrounding spaces, is a 409. A virtual in another set is a\n409 that names that set; with move, it leaves that set in the same\nstep. While a pad is on, a virtual that joins gets its color at once, and\none that leaves loses it. Changed pads count from the next press.\n\nTo change some pads, send them in changed_pads: two clients that change\ndifferent pads then don't undo each other, as they do with all pads in grid. A\npad_index the grid does not have is a 422, and so is changed_pads beside grid.\n\nWith rows or columns and no pads, the pads that still fit stay at their row\nand column, and new cells get a color of the rainbow. A pads list that does\nnot have one pad for each cell is a 422. In a grid that only gets another\nsize, the pad that is on stays on at its row and column, or goes off with them.\n\ndmx_paused keeps the DMX input off the set's virtuals. Pausing also clears\nthe pad that is on.",
         "operationId": "update_pad_set",
         "parameters": [
           {
@@ -53412,13 +53412,13 @@
             "description": "Internal Server Error"
           }
         },
-        "summary": "Release the pad that is on: the set's virtuals show their own colours again.",
+        "summary": "Release the pad that is on: the set's virtuals show their own colors again.",
         "tags": [
           "pad-sets"
         ]
       },
       "put": {
-        "description": "Their effects keep running, in that colour. A virtual without an effect shows\nthe plain colour, and is dark again after the pad, but takes no pixels from\nanother that runs. One that is switched off stays off: pad_not_shown_on in the\nanswer names each that doesn't show the pad. It stays until another pad is\npressed or this one is released, and is not saved, so it works in safe\nmode too. A virtual that joins the set meanwhile gets it as well; a pad\nthat is changed meanwhile shows its new colour when it is pressed again. A\npad_index the grid does not have is a 422.",
+        "description": "Their effects keep running, in that color. A virtual without an effect shows\nthe plain color, and is dark again after the pad, but takes no pixels from\nanother that runs. One that is switched off stays off: pad_not_shown_on in the\nanswer names each that doesn't show the pad. It stays until another pad is\npressed or this one is released, and is not saved, so it works in safe\nmode too. A virtual that joins the set meanwhile gets it as well; a pad\nthat is changed meanwhile shows its new color when it is pressed again. A\npad_index the grid does not have is a 422.",
         "operationId": "press_pad",
         "parameters": [
           {
@@ -53533,7 +53533,7 @@
             "description": "Internal Server Error"
           }
         },
-        "summary": "Press a pad: show its colour or gradient on all the set's virtuals.",
+        "summary": "Press a pad: show its color or gradient on all the set's virtuals.",
         "tags": [
           "pad-sets"
         ]
@@ -57540,7 +57540,7 @@
     },
     "/api/v2/virtuals/apply-config": {
       "post": {
-        "description": "A gradient also sets the colours sampled from it, except those given. Each\nrunning effect is counted as updated, skipped (it has none of the settings)\nor failed (it refused them). 404 if an id in virtual_ids does not exist\n(nothing is written).",
+        "description": "A gradient also sets the colors sampled from it, except those given. Each\nrunning effect is counted as updated, skipped (it has none of the settings)\nor failed (it refused them). 404 if an id in virtual_ids does not exist\n(nothing is written).",
         "operationId": "apply_effect_config",
         "requestBody": {
           "content": {
@@ -57843,7 +57843,7 @@
             "description": "Internal Server Error"
           }
         },
-        "summary": "Fill every device's own virtual with a colour.",
+        "summary": "Fill every device's own virtual with a color.",
         "tags": [
           "virtuals"
         ]
@@ -59264,7 +59264,7 @@
         ]
       },
       "patch": {
-        "description": "With type, it is a 409 and nothing changes when another effect runs, or\nnone: a client that edits the effect it last read can't change one that\nstarted meanwhile. While a temporary effect runs, that is the one changed.\nThe settings are checked against the running effect's type. A setting\nthe change leaves alone is kept even if it lies outside the bounds v2\naccepts in a request. A colour\nchange on an effect that blends colours restarts it, so it fades in.\nA restart keeps the virtual's pause state.",
+        "description": "With type, it is a 409 and nothing changes when another effect runs, or\nnone: a client that edits the effect it last read can't change one that\nstarted meanwhile. While a temporary effect runs, that is the one changed.\nThe settings are checked against the running effect's type. A setting\nthe change leaves alone is kept even if it lies outside the bounds v2\naccepts in a request. A color\nchange on an effect that blends colors restarts it, so it fades in.\nA restart keeps the virtual's pause state.",
         "operationId": "update_virtual_effect",
         "parameters": [
           {
@@ -61098,7 +61098,7 @@
             "description": "Internal Server Error"
           }
         },
-        "summary": "Fill the virtual with a colour until its effect draws again.",
+        "summary": "Fill the virtual with a color until its effect draws again.",
         "tags": [
           "virtuals"
         ]

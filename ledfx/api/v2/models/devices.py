@@ -223,7 +223,7 @@ class Ping(BaseModel):
 
 
 class DevicePatternPart(BaseModel):
-    """The device's pixels start..end (inclusive) in one colour."""
+    """The device's pixels start..end (inclusive) in one color."""
 
     model_config = _CLOSED
 

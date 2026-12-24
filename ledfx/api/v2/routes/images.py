@@ -37,7 +37,7 @@ async def list_assets(
 ) -> list[Asset]:
     """List the pictures LedFx has: the user's, then the built-in ones.
 
-    With source only those. A picture's colours are not in the list: read them
+    With source only those. A picture's colors are not in the list: read them
     with /images/gradients. Nor is the cover of the track that plays, which GET
     /now-playing has.
     """
@@ -159,7 +159,7 @@ async def list_image_frames(
 
 @router.get("/images/gradients", errors=[NotFound, NotReady])
 async def get_image_gradients(src: PictureSrc, ledfx: LedFxDep) -> PictureColors:
-    """Get gradients made of a picture's colours."""
+    """Get gradients made of a picture's colors."""
     return PictureColors.of(await images.gradients(ledfx, src))
 
 

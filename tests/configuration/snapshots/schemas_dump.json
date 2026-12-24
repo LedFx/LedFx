@@ -1302,7 +1302,7 @@
     },
     "SavedColor": {
      "additionalProperties": false,
-     "description": "A colour the user saved, by its id in LedFxConfig.user_colors.",
+     "description": "A color the user saved, by its id in LedFxConfig.user_colors.",
      "properties": {
       "name": {
        "title": "Name",

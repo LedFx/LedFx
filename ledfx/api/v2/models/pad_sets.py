@@ -41,7 +41,7 @@ def _validate_gradient(value: str) -> str:
     drawable_gradient(value)
     if _is_color(value):
         raise BadValue(
-            Message("gradient_is_a_color", "This is a colour: send it as color")
+            Message("gradient_is_a_color", "This is a color: send it as color")
         )
     return value
 
@@ -64,7 +64,7 @@ GradientStr = Annotated[
 
 
 class Pad(BaseModel):
-    """What a pad gives the lights: a colour or a gradient."""
+    """What a pad gives the lights: a color or a gradient."""
 
     model_config = _CLOSED
 
@@ -80,7 +80,7 @@ class Pad(BaseModel):
 
 
 class PadPut(BaseModel):
-    """A pad: a colour or a gradient, not both."""
+    """A pad: a color or a gradient, not both."""
 
     model_config = _CLOSED
 
@@ -216,13 +216,13 @@ class PadNotShownOn(BaseModel):
         "another light runs on its pixels, or on a device that can't show both. "
         "no_pixels: it has none, or their devices are gone. silence: the silence "
         "scene keeps the lights dark until the sound is back. draft: it shows a "
-        "draft of an effect. dmx_color: a DMX mapping sets its colour. "
+        "draft of an effect. dmx_color: a DMX mapping sets its color. "
         "dmx_paused: DMX pressed the pad, and is held off this light."
     )
 
 
 class PadSet(BaseModel):
-    """A named set of colour pads, and the virtuals that they all recolour. A
+    """A named set of color pads, and the virtuals that they all recolor. A
     virtual is in one set at most."""
 
     model_config = _CLOSED

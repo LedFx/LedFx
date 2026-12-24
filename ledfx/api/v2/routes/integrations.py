@@ -176,7 +176,7 @@ async def set_up_wled(
     Only when a person asks for it, after they have seen the device's changes in GET
     /integrations/{integration_id}. LedFx writes those to the WLED and restarts it, and
     keeps all its other settings. The WLED then shows what it shows after being switched
-    on: an effect or a colour that nobody saved in it is gone. Say so before the press.
+    on: an effect or a color that nobody saved in it is gone. Say so before the press.
 
     Answers at once with a job; read it with GET /jobs/{job_id}. It often takes about 20
     seconds, but some WLEDs need minutes to get back into their Wi-Fi. The job waits up
@@ -254,7 +254,7 @@ async def update_wled_effect(
 
     Only when a person asks for it. As in WLED, the effect comes with its own speed,
     intensity and other settings, and with its own palette if it has one: the segment
-    loses those that it had. If it shows this effect already, it keeps them. Its colours
+    loses those that it had. If it shows this effect already, it keeps them. Its colors
     stay, and so do the other segments, the brightness, and what is switched on or off.
 
     A playlist that runs in the WLED ends (runs_playlist), and the WLED no longer counts

@@ -379,7 +379,7 @@ class Virtual(BaseModel):
         "effect, or null"
     )
     color_override: str | None = Field(
-        description="The colour or gradient that recolours this virtual, from a colour "
+        description="The color or gradient that recolors this virtual, from a color "
         "pad or a DMX mapping, or null. A virtual without an effect shows a pad's as "
         "it is, though it is not active; one that is switched off shows nothing "
         "(pad_not_shown_on of its pad set)"
@@ -518,7 +518,7 @@ _GLOBAL_SETTINGS = (
 class ApplyConfig(BaseModel):
     """POST /virtuals/apply-config: write these settings into every running
     effect that has them (default: on all virtuals). gradient is a gradient,
-    or the id or name of a saved or built-in one; background_color a colour or
+    or the id or name of a saved or built-in one; background_color a color or
     the id of one. flip and mirror are explicit booleans: v2 has no
     "toggle"."""
 

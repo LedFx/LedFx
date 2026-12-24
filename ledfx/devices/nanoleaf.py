@@ -602,7 +602,7 @@ class NanoleafDevice(NetworkedDevice[NanoleafOutput]):
                 "the Nanoleaf left external control",
                 told=Message(
                     "nanoleaf_stopped_streaming",
-                    "The Nanoleaf stopped showing LedFx's colours.",
+                    "The Nanoleaf stopped showing LedFx's colors.",
                 ),
             ),
             unanswered_when_away=2,

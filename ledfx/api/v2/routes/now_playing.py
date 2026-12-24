@@ -37,7 +37,7 @@ async def update_now_playing(
     exist is a 422; a virtual_ids list may keep the ids it has of virtuals
     that are gone.
 
-    The gradient colours every virtual when its virtual_ids is null. An empty
+    The gradient colors every virtual when its virtual_ids is null. An empty
     list is a 422 there: enabled = false stops the gradient. The track text and
     the cover show on the virtuals that are listed, so on none by default.
 

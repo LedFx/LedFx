@@ -165,16 +165,16 @@ class PictureFrames(BaseModel):
 
 
 class PictureColors(BaseModel):
-    """Gradients made of a picture's colours, as CSS linear-gradients, which is
+    """Gradients made of a picture's colors, as CSS linear-gradients, which is
     what gradient settings take."""
 
     model_config = _CLOSED
 
-    led_safe: str = Field(description="The colours as they are in the picture.")
-    led_punchy: str = Field(description="Stronger colours.")
-    led_max: str = Field(description="The strongest and brightest colours.")
+    led_safe: str = Field(description="The colors as they are in the picture.")
+    led_punchy: str = Field(description="Stronger colors.")
+    led_max: str = Field(description="The strongest and brightest colors.")
     background_color: str | None = Field(
-        description="The colour that most of the picture has, as `#rrggbb`."
+        description="The color that most of the picture has, as `#rrggbb`."
     )
 
     @classmethod

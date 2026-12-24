@@ -120,7 +120,7 @@ class AvailableDevice(BaseModel):
         "OpenRGB server"
     )
     led_count: int = Field(
-        description="The LEDs that LedFx can give a colour of their own: a "
+        description="The LEDs that LedFx can give a color of their own: a "
         "gradient light in an entertainment area has several"
     )
     device_id: str | None = Field(

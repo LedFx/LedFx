@@ -1,4 +1,4 @@
-"""v2 pad sets: sets of colour pads, each with the virtuals that it recolours.
+"""v2 pad sets: sets of color pads, each with the virtuals that it recolors.
 
 v1, the config and the VenueManager call a set of pads a venue."""
 
@@ -57,14 +57,14 @@ def _by_index(changes: list[PadChange]) -> dict[int, VenuePad]:
 
 @router.get("/pad-sets")
 async def list_pad_sets(ledfx: LedFxDep) -> list[PadSet]:
-    """List the sets of colour pads."""
+    """List the sets of color pads."""
     ledfx.derived_changes.look_at(Resource.PAD_SET)  # they show pad_not_shown_on
     return [_shown(ledfx, pad_set_id) for pad_set_id in ledfx.venues.list_venues()]
 
 
 @router.post("/pad-sets", status=201, errors=[NotFound])
 async def create_pad_set(body: PadSetCreate, ledfx: LedFxDep) -> PadSet:
-    """Create a set of colour pads.
+    """Create a set of color pads.
 
     It has the virtuals sent, or none, and the hues of a rainbow on its pads.
     A name another set has, ignoring case and surrounding spaces, is a 409.
@@ -86,7 +86,7 @@ async def create_pad_set(body: PadSetCreate, ledfx: LedFxDep) -> PadSet:
 
 @router.get("/pad-sets/{pad_set_id}")
 async def get_pad_set(pad_set_id: PadSetIdParam, ledfx: LedFxDep) -> PadSet:
-    """Get a set of colour pads."""
+    """Get a set of color pads."""
     ledfx.derived_changes.look_at(Resource.PAD_SET)  # it shows pad_not_shown_on
     return _shown(ledfx, pad_set_id)
 
@@ -101,7 +101,7 @@ async def update_pad_set(
     or nothing: a 4xx means nothing changed. A name another set has, ignoring
     case and surrounding spaces, is a 409. A virtual in another set is a
     409 that names that set; with move, it leaves that set in the same
-    step. While a pad is on, a virtual that joins gets its colour at once, and
+    step. While a pad is on, a virtual that joins gets its color at once, and
     one that leaves loses it. Changed pads count from the next press.
 
     To change some pads, send them in changed_pads: two clients that change
@@ -109,7 +109,7 @@ async def update_pad_set(
     pad_index the grid does not have is a 422, and so is changed_pads beside grid.
 
     With rows or columns and no pads, the pads that still fit stay at their row
-    and column, and new cells get a colour of the rainbow. A pads list that does
+    and column, and new cells get a color of the rainbow. A pads list that does
     not have one pad for each cell is a 422. In a grid that only gets another
     size, the pad that is on stays on at its row and column, or goes off with them.
 
@@ -149,9 +149,9 @@ async def update_pad_set(
 
 @router.delete("/pad-sets/{pad_set_id}", status=204)
 async def delete_pad_set(pad_set_id: PadSetIdParam, ledfx: LedFxDep) -> None:
-    """Delete a set of colour pads.
+    """Delete a set of color pads.
 
-    Its virtuals stay, and lose the colour of its pad.
+    Its virtuals stay, and lose the color of its pad.
     """
     ledfx.venues.delete(pad_set_id)
 
@@ -160,15 +160,15 @@ async def delete_pad_set(pad_set_id: PadSetIdParam, ledfx: LedFxDep) -> None:
 async def press_pad(
     pad_set_id: PadSetIdParam, body: ActivePadPut, ledfx: LedFxDep
 ) -> PadSet:
-    """Press a pad: show its colour or gradient on all the set's virtuals.
+    """Press a pad: show its color or gradient on all the set's virtuals.
 
-    Their effects keep running, in that colour. A virtual without an effect shows
-    the plain colour, and is dark again after the pad, but takes no pixels from
+    Their effects keep running, in that color. A virtual without an effect shows
+    the plain color, and is dark again after the pad, but takes no pixels from
     another that runs. One that is switched off stays off: pad_not_shown_on in the
     answer names each that doesn't show the pad. It stays until another pad is
     pressed or this one is released, and is not saved, so it works in safe
     mode too. A virtual that joins the set meanwhile gets it as well; a pad
-    that is changed meanwhile shows its new colour when it is pressed again. A
+    that is changed meanwhile shows its new color when it is pressed again. A
     pad_index the grid does not have is a 422.
     """
     ledfx.venues.activate_override(pad_set_id, body.pad_index)
@@ -177,7 +177,7 @@ async def press_pad(
 
 @router.delete("/pad-sets/{pad_set_id}/active-pad", status=204)
 async def release_pad(pad_set_id: PadSetIdParam, ledfx: LedFxDep) -> None:
-    """Release the pad that is on: the set's virtuals show their own colours again.
+    """Release the pad that is on: the set's virtuals show their own colors again.
 
     204 whether or not a pad is on.
     """

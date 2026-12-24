@@ -73,7 +73,7 @@ class WledEffect:
     """An effect that a WLED draws itself. follows says what of the sound it follows:
     volume is ♪ in WLED, frequencies is ♫. Empty for one that follows none.
     needs_matrix: on a segment that is no matrix (is_matrix) it is mostly a plain
-    colour."""
+    color."""
 
     id: int
     name: str
