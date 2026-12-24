@@ -30,7 +30,7 @@ Play some music. **What LedFx hears** shows how loud it is, and moves with it.
 | Beat effects light too late | Raise **Show beats early**, under **Advanced** |
 | They miss the beat | Try the other **How to find the beat**, or choose a **Tempo range**, both under **Advanced** |
 
-[How LedFx finds notes and beats](/configuring.md) has more about the settings under
+[How LedFx finds notes and beats](../configuring.md) has more about the settings under
 **Advanced**.
 
 ## When the sound stops
@@ -46,7 +46,7 @@ Switch on **Change the lights when the sound stops**, and choose **What to do**:
 **Seconds of silence** is how long LedFx waits before that. When the sound is back, the
 lights go on with what they did before.
 
-To make it dark yourself, see [Lights off](/guide/lights_off.md).
+To make it dark yourself, see [Lights off](../guide/lights_off.md).
 
 ## What the computer plays
 
@@ -68,7 +68,7 @@ Tested on Ubuntu 20.10 64-bit
     plug-in\" and set \"Capture from\" to the audio stream you want to
     capture (e.g. \"Monitor of Built-in Audio Analog Stereo\")
 
-![image](/_static/audio/direct_audio_linux_2.png)
+![image](../_static/audio/direct_audio_linux_2.png)
 
 ### Linux CLI
 
@@ -85,11 +85,11 @@ Tested on Ubuntu 20.10 64-bit, Raspberry Pi OS (32 and 64-Bit)
 
 -   In **Pulsemixer** under **"F1 Output",** choose your audio application and move it to output stream you want to listen on (e.g."Built-in Audio Digital Stereo")
 
-![image](/_static/audio/direct_audio_linux_cli_out.png)
+![image](../_static/audio/direct_audio_linux_cli_out.png)
 
 -   In **Pulsemixer** under **"F2 Input"**, choose "python" and move it to the audio stream you want to capture (e.g. "Monitor of Built-in Audio Digital Stereo")
 
-![image](/_static/audio/direct_audio_linux_cli_in.png)
+![image](../_static/audio/direct_audio_linux_cli_in.png)
 
 ### macOS
 
@@ -117,12 +117,12 @@ Tested on macOS Catalina 10.15.7
 -   In Audio MIDI Setup, create a [Multi Output
     Device](https://github.com/ExistentialAudio/BlackHole/wiki/Multi-Output-Device)
 
-![image](/_static/audio/directing_audio_macos_1.png)
+![image](../_static/audio/directing_audio_macos_1.png)
 
 -   In Audio MIDI Setup, choose \"BlackHole 2ch\" and set it as
     \"Input\"
 
-![image](/_static/audio/directing_audio_macos_2.png)
+![image](../_static/audio/directing_audio_macos_2.png)
 
 -   On the **Audio** page of LedFx, choose \"BlackHole 2ch\" as
     **Input**
@@ -146,7 +146,7 @@ You rarely need this: LedFx lists each output of the computer among the inputs, 
     Mix\" Device is available: <https://thegeekpage.com/stereo-mix/>
 -   The result should be something like:
 
-![image](/_static/audio/directing_audio_win10_1.png)
+![image](../_static/audio/directing_audio_win10_1.png)
 
 -   Once the device is set as \"Default Device\" (right-click, Set as
     Default Device), all generated analog sound from the PC should be
@@ -164,14 +164,14 @@ You rarely need this: LedFx lists each output of the computer among the inputs, 
 -   Once the tool is installed, set the tool\'s playback device as
     default:
 
-![image](/_static/audio/directing_audio_win10_2.png)
+![image](../_static/audio/directing_audio_win10_2.png)
 
 -   Set the matching \"Recording\" device as default:
 
-![image](/_static/audio/directing_audio_win10_3.png)
+![image](../_static/audio/directing_audio_win10_3.png)
 
 -   And if you want to still listen to the audio on the digital output,
     you can use the set the \"Listen\" device on the \"Recording\" input
     (right-click -\> properties):
 
-![image](/_static/audio/directing_audio_win10_4.png)
+![image](../_static/audio/directing_audio_win10_4.png)

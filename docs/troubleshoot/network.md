@@ -36,11 +36,11 @@ The pattern progresses further dividing by 2, the black and white division.
 
 The default 4 step behavior on a 1d strip is
 
-![look mummy, zebras](/_static/howto/trouble/metro_strip.gif)
+![look mummy, zebras](../_static/howto/trouble/metro_strip.gif)
 
 The behavior with steps, the number of such divisions to make before looping, set to 6 on a 2d matrix is
 
-![ah, my eyes!](/_static/howto/trouble/metro_array.gif)
+![ah, my eyes!](../_static/howto/trouble/metro_array.gif)
 
 By watching the browser visualisation, hosted on the same machine as LedFx, to avoid any network implications, and comparing that to the behavior on the physical device LEDs, it should be easy to identify if there is distinct Lag or pattern mismatch. Do they both switch at exactly the same time, or are they different, are they consistently different, or does it vary. Which is seemingly early compared to the other.
 
@@ -56,7 +56,7 @@ Pixel runs by default, a single pixel from index 0 to the end of the strip or ma
 
 For a simple 16 pixel strip at default it looks like the following
 
-![watching the pot](/_static/howto/trouble/pixel_strip1.gif)
+![watching the pot](../_static/howto/trouble/pixel_strip1.gif)
 
 This diagnostic effect can be used for various needs
 
@@ -72,15 +72,15 @@ If the visualisation on the browser is smooth, but the device is lagging / jitte
 
 If the visualisation on the browser is NOT smooth then the host is glitching / underpowered or are you sure you are on a local browser!?!
 
-![wheeee](/_static/howto/trouble/pixel_strip2.gif)
+![wheeee](../_static/howto/trouble/pixel_strip2.gif)
 
 Using the BUILD UP switch will cumulatively fill the strip
 
-![ahhhh](/_static/howto/trouble/pixel_strip3.gif)
+![ahhhh](../_static/howto/trouble/pixel_strip3.gif)
 
 For extreme cases such as large pixel matrix, turn up the *pixels count* to step in blocks.
 
-![no one got time for that](/_static/howto/trouble/pixel_matrix1.gif)
+![no one got time for that](../_static/howto/trouble/pixel_matrix1.gif)
 
 ### The frame rate of an effect
 

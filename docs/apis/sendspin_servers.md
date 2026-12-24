@@ -12,7 +12,7 @@ LedFx provides REST API endpoints for managing Sendspin server connections. [Sen
 
 Version and interoperability guidance is maintained in one place:
 
-- [Sendspin settings compatibility notes](/settings/sendspin.md)
+- [Sendspin settings compatibility notes](../settings/sendspin.md)
 
 If the server and client are on incompatible protocol lines, API configuration may still look valid while runtime connection attempts fail.
 

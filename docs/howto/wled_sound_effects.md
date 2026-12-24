@@ -92,7 +92,7 @@ It does the same when you pause LedFx, or switch the integration off.
 
 - Look at **Info** in WLED. **Audio Source** says *UDP sound sync - receiving* while packets
   arrive, and *idle* when none do.
-- Does LedFx hear the sound? See [Directing Audio](/settings/directing_audio.md).
+- Does LedFx hear the sound? See [Directing Audio](../settings/directing_audio.md).
 - Is the port the same in LedFx and in the WLED, and was the WLED restarted since?
 - Some routers and Wi-Fi access points hold back what goes to all devices (multicast). Choose
   the WLEDs in LedFx then.

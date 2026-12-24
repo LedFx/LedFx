@@ -2,7 +2,7 @@
 
 ## Overview
 
-LedFx provides REST API endpoints for managing Snapcast server connections. [Snapcast](https://github.com/badaix/snapcast) is a synchronous multi-room audio player; LedFx connects to a snapserver as a regular client to receive audio for visualization. See [Snapcast Audio Streaming](/settings/snapcast.md) for the user-facing guide.
+LedFx provides REST API endpoints for managing Snapcast server connections. [Snapcast](https://github.com/badaix/snapcast) is a synchronous multi-room audio player; LedFx connects to a snapserver as a regular client to receive audio for visualization. See [Snapcast Audio Streaming](../settings/snapcast.md) for the user-facing guide.
 
 **Base URL:** `http://<host>:<port>/api/snapcast/servers`
 

@@ -21,7 +21,7 @@ their colors: enter that as below.
 
 ## Device Configuration
 
-![Artnet Device Config](/_static/devices/artnet1.png)
+![Artnet Device Config](../_static/devices/artnet1.png)
 
 ### Generic Parameters
 

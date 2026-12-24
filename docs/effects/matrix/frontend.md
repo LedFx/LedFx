@@ -1,7 +1,7 @@
 # Frontend
 
 ```{note}
-The BG Visualiser is only in the [classic page](/guide/classic_page.md), at `/classic/`
+The BG Visualiser is only in the [classic page](../../guide/classic_page.md), at `/classic/`
 until the release candidate of LedFx 3.0.0. The steps and pictures here are of that page.
 ```
 
@@ -11,7 +11,7 @@ Frontend is a **matrix passthrough effect** that displays pixel data captured di
 
 Rather than generating its own visuals, the effect receives real-time pixel frames sent by the browser over the WebSocket connection and renders them onto the virtual. This allows any visualisation running in the LedFx BG Visualiser to be mirrored to physical LED hardware.
 
-![Frontend effect UI](/_static/effects/matrix/frontend/frontend1.png)
+![Frontend effect UI](../../_static/effects/matrix/frontend/frontend1.png)
 
 Incoming frames are automatically resized to match the target matrix dimensions using bilinear interpolation, so the capture resolution does not need to match the physical device.
 
@@ -29,7 +29,7 @@ Incoming frames are automatically resized to match the target matrix dimensions 
 
 The BG Visualiser and its capture feature are configured in the frontend under **Settings → Features**:
 
-![BG Visualiser to Frontend Effect configuration](/_static/effects/matrix/frontend/frontend2.png)
+![BG Visualiser to Frontend Effect configuration](../../_static/effects/matrix/frontend/frontend2.png)
 
 - **BG Visualiser to Frontend Effect** — Master toggle. When enabled, the browser begins capturing and sending frames.
 - **Capture Resolution** — Width and height (in pixels) of the captured frame. Higher resolutions produce more detail but use more bandwidth.

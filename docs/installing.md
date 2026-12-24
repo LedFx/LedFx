@@ -173,7 +173,7 @@ $ curl -sSL https://install.ledfx.app/ | bash
 ```
 
 To drive an LED strip wired to the Pi itself, see
-[Raspberry Pi SPI Device](/devices/spi_ws281x.md).
+[Raspberry Pi SPI Device](devices/spi_ws281x.md).
 
 ## Docker
 
@@ -346,7 +346,7 @@ In LedFx pulseaudio client mode, LedFx container latches on to host's pulseaudio
 ## Device Firmware
 
 LedFx sends to a controller with a firmware such as one of these. Then
-[add it as a light](/guide/add_a_light.md).
+[add it as a light](guide/add_a_light.md).
 
 - [WLED](https://github.com/wled/WLED), for ESP32 and ESP8266: the one most people use
 - [ESPixelStick](https://github.com/forkineye/ESPixelStick), for ESP8266 and ESP32

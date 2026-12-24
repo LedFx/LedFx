@@ -3,7 +3,7 @@
 **Play live** is a page for a party or a gig, with a phone in your hand. It has big buttons
 for what you need in the moment, is always dark, and leaves out the menu.
 
-![Play live on a phone](/_static/guide/live.jpg)
+![Play live on a phone](../_static/guide/live.jpg)
 
 ## Open it
 
@@ -32,5 +32,5 @@ all of them show the same.
 The cross at the top leads back to **Scenes**. What you started goes on.
 
 Make your scenes, playlists and pads before the party: this page only plays them. See
-[Scenes](/settings/scenes.md), [Playlists](/settings/playlists.md) and
+[Scenes](../settings/scenes.md), [Playlists](../settings/playlists.md) and
 [Colour pads](colour_pads.md).

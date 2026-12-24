@@ -5,7 +5,7 @@
 On the **Lights** page, press the name of a light. Then press a picture: the effect
 starts at once.
 
-![A light with its effects and their settings](/_static/guide/light.jpg)
+![A light with its effects and their settings](../_static/guide/light.jpg)
 
 - **Search effects** also takes words for what you want to see, such as "tempo".
 - The effects under **Matrix** are for lights with rows and columns.
@@ -50,7 +50,7 @@ An effect of your own is a stack of layers. On a light that runs it, press **Cha
 layers**. The light tries out what you do. Its own effect comes back when you leave without
 saving.
 
-![The layers of an effect, and the settings of one](/_static/guide/layers.jpg)
+![The layers of an effect, and the settings of one](../_static/guide/layers.jpg)
 
 - **Add a layer** puts another one on the stack. Drag the layers into another order, or
   hide one to see what it does.
@@ -86,11 +86,11 @@ until it is back in the Wi-Fi, and you can leave the page meanwhile. After that 
 it shows whenever you switch it on: an effect or a colour that isn't saved in it is gone.
 **Choose its effect** doesn't save one either. You can do that in WLED, as a preset.
 
-[Let WLED's own sound effects follow LedFx](/howto/wled_sound_effects.md) says which WLEDs can
+[Let WLED's own sound effects follow LedFx](../howto/wled_sound_effects.md) says which WLEDs can
 do it, and what helps if they don't follow.
 
 ## Pictures
 
 Effects such as **Image**, **GIF Player** and **Keybeat2d** show a picture. Press the
 one they show to choose another, or **Add your own…**. See
-[Pictures](/settings/asset_workflow.md).
+[Pictures](../settings/asset_workflow.md).

@@ -25,7 +25,7 @@ Here's an example with a 64x64 matrix & an 256x256 matrix:
 
 The Concentric effect includes a few controls:
 
-![Concentric settings](/_static/effects/matrix/concentric/settings.png)
+![Concentric settings](../../_static/effects/matrix/concentric/settings.png)
 
 - **Rotate** — Rotates the effect by 90° for every unit.
 - **Brightness** — Self-explanatory.

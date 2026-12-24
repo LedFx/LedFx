@@ -13,5 +13,5 @@ Only the classic page has:
 
 - Spotify, MIDI controllers and gamepads
 - the sound of another device's browser (web audio)
-- the BG Visualiser, whose picture the [Frontend](/effects/matrix/frontend.md) effect shows
-- the frame picker of the [Keybeat](/howto/keybeat.md) effect
+- the BG Visualiser, whose picture the [Frontend](../effects/matrix/frontend.md) effect shows
+- the frame picker of the [Keybeat](../howto/keybeat.md) effect

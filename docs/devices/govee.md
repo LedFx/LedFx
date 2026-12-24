@@ -75,7 +75,7 @@ Power supply 5V 5A Raintight
 
 Pin out from controller, button face up, noting there is no specific marking on the individual wires
 
-![Device page](/_static/devices/govee/H6811.png)
+![Device page](../_static/devices/govee/H6811.png)
 
 | Wire   | Description      |
 |--------|------------------|
@@ -93,7 +93,7 @@ control.
 Find the specific device instance in the Govee app and hit the setting
 Icon in the top right corner.
 
-![Device page](/_static/devices/govee/settings.jpg)
+![Device page](../_static/devices/govee/settings.jpg)
 
 Ensure that the wifi settings are correctly configured for you wifi
 network name and password. The device must be ON and connected to the
@@ -101,19 +101,19 @@ app by bluetooth to achieve this the first time.
 
 Then throw the LAN Control swith to on.
 
-![Wifi Settings and LAN switch](/_static/devices/govee/LAN_switch.jpg)
+![Wifi Settings and LAN switch](../_static/devices/govee/LAN_switch.jpg)
 
 While in this page, if you haven't already, take note of the device MAC
 address and ensure it is reserved in your router DHCP settings to a
 fixed IP address.
 
-![Note the MAC from here](/_static/devices/govee/MAC.jpg)
+![Note the MAC from here](../_static/devices/govee/MAC.jpg)
 
 You also need the device segment count from the Light Panel Layout page,
 which is under Layout and Calibration. In this example the segment count
 which you will use in the pixel count field in ledfx is 10.
 
-![Adding a device](/_static/devices/govee/segments.jpg)
+![Adding a device](../_static/devices/govee/segments.jpg)
 
 ## Ledfx Device Configuration
 
@@ -149,7 +149,7 @@ If the device is powered on, or otherwise made available after startup,
 pressing the refresh button on the device will attempt to reconnect to
 the Govee device.
 
-![Refesh connection](/_static/devices/govee/refresh.png)
+![Refesh connection](../_static/devices/govee/refresh.png)
 
 If you have firewall issues blocking Port 4002 the status check can be
 disabled by setting Ignore Status to On. Ledfx will assume that the

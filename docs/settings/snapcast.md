@@ -29,7 +29,7 @@ snapserver's default sample format, `48000:16:2`, works with both. LedFx reports
 1. Open **Audio** and press **Add a sound server**, then **Snapcast**.
 2. Type a name and the address of the server, and press **Add and listen**.
 
-A program can do the same with the [Snapcast Servers API](/apis/snapcast_servers.md).
+A program can do the same with the [Snapcast Servers API](../apis/snapcast_servers.md).
 
 The same settings can also be written directly into `config.json` while LedFx is stopped:
 

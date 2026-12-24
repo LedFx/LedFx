@@ -13,7 +13,7 @@ to that Art-Net stream and maps DMX channels to LedFx actions.
 
 ## What you can do with it
 
-- **Press a pad**: a button on the desk presses a [colour pad](/guide/colour_pads.md), and
+- **Press a pad**: a button on the desk presses a [colour pad](../guide/colour_pads.md), and
   the lights of its set get that colour until the button is let go.
 - **Give a colour**: faders for red, green and blue give your effects their colour, while
   they go on.
@@ -63,7 +63,7 @@ for a lamp the dimmer. The numbers fill in by themselves.
 
 | What it does | On the desk | In LedFx |
 |---|---|---|
-| **Press a pad** | A button | A set of [colour pads](/guide/colour_pads.md) and one of its pads. The pad is on as long as the button is |
+| **Press a pad** | A button | A set of [colour pads](../guide/colour_pads.md) and one of its pads. The pad is on as long as the button is |
 | **Give a colour** | The faders for red, green and blue | A light or a set of pads. The effects go on, in the colour that the desk sends |
 | **Be a lamp** | A dimmer, and red, green and blue | A light. It shows the desk's colour instead of its effect, as long as the desk sends |
 
