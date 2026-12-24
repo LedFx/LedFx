@@ -13,7 +13,7 @@ flowchart TD
     q0 -- Yes --> q1("Does the sound come out of that computer?")
     q1 -- Yes --> a1["<b>What the computer plays</b><br>Nothing to buy"]
     q1 -- No --> q2("Is it wired to your speakers, so that it could?")
-    q2 -- Yes --> a2["<b>Make it the speaker</b><br>Spotify: Soloist<br>Apple: shairport-sync"]
+    q2 -- Yes --> a2["<b>Make it the speaker</b><br>Spotify: its app, or Soloist<br>Apple: shairport-sync"]
     q2 -- No --> q3("Do you use Music Assistant or Snapcast, or would you set one up?")
     q3 -- Yes --> a3["<b>Add it as a sound server</b><br>Best for several rooms"]
     q3 -- No --> q4("Does a speaker, TV, amplifier or mixer have a socket that sends sound out?")
@@ -45,11 +45,12 @@ This is for a small computer that is wired to your amplifier or speakers, such a
 Raspberry Pi, while you choose the music on your phone. The computer then shows up as a
 speaker in your app, and LedFx hears what it plays.
 
-- **Spotify:** [Soloist](https://developer.spotify.com/personal/documentation/soloist), Spotify's
+- **Spotify:** its own app, if the computer has a screen. Without one,
+  [Soloist](https://developer.spotify.com/personal/documentation/soloist), Spotify's
   own speaker program. See [below](#spotify-do-i-need-soloist).
 - **iPhone, iPad or Mac:** [shairport-sync](https://github.com/mikebrady/shairport-sync), on
-  Linux. It can play together with AirPlay speakers, so those can go on playing in other
-  rooms. For Docker, see [Installing](../installing.md#pulseaudio).
+  Linux. Built for AirPlay 2, it plays in step with other AirPlay 2 speakers, so those can
+  play in other rooms at the same time. For Docker, see [Installing](../installing.md#pulseaudio).
 
 Then choose the input as for Linux above.
 
@@ -68,7 +69,8 @@ worth setting up if you want music and lights in several rooms.
 
 | Your speakers | In step with LedFx, through Music Assistant? |
 |---|---|
-| Sendspin, AirPlay, Squeezebox | Yes |
+| Sendspin, AirPlay | Yes |
+| Squeezebox | Most, but not the very first ones |
 | Sonos | Yes, those that have AirPlay |
 | Google Cast | [Experimental](https://www.music-assistant.io/player-support/google-cast/): it doesn't work with every speaker |
 | Amazon Echo | Don't count on it. Use a cable or a microphone |
