@@ -9,6 +9,7 @@ import pytest
 from ledfx.effects.audio import STREAM_IDLE_SECONDS, AudioInputSource
 from ledfx.effects.melbank import MIC_RATE
 from ledfx.events import Event, ResourceChangedEvent
+from ledfx.song_parts import SongPart, SongParts
 from tests.test_utilities.audio_core import (
     MICROPHONE,
     a_core,
@@ -133,3 +134,16 @@ def test_a_new_min_volume_decides_what_is_silent(core: MagicMock) -> None:
     core.audio_service.apply_audio_config(usual)
     hear(core, MUSIC, seconds=1)
     assert page.reads == ["silent", "running", "silent", "running"]
+
+
+def test_a_page_hears_the_part_of_the_song_until_the_music_ends(
+    core: MagicMock,
+) -> None:
+    core.song_parts = SongParts(core)
+    told: list[SongPart | None] = []
+    open_input(core)
+    core.song_parts.watch(told.append)
+    hear(core, MUSIC, seconds=1)
+    assert told == [None, "normal"]
+    hear(core, NOTHING, seconds=2)
+    assert told == [None, "normal", None]

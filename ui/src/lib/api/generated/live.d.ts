@@ -576,6 +576,25 @@ export interface components {
             type: "send_client_message";
         };
         /**
+         * SongPartHeard
+         * @description Which part of a song LedFx hears now.
+         */
+        SongPartHeard: {
+            /** ID */
+            id: number;
+            /**
+             * Part
+             * @description build leads up to a drop, breakdown is a calm part, and normal is all else. LedFx learned them from electronic music, goes by the beat and is sometimes wrong; it hears a drop about a second late. null while LedFx hears nothing: no input is open, or it has been silent for a second
+             */
+            part: ("normal" | "build" | "drop" | "breakdown") | null;
+            /**
+             * Type
+             * @default song_part
+             * @constant
+             */
+            type: "song_part";
+        };
+        /**
          * SoundSignals
          * @description What a setting can follow in the sound now.
          *
@@ -824,6 +843,25 @@ export interface components {
              * @constant
              */
             type: "subscribe_signals";
+        };
+        /**
+         * SubscribeSongPart
+         * @description Hear which part of a song plays, now and whenever it changes.
+         *
+         *     LedFx works it out only while a client or an effect wants it. It doesn't open
+         *     the input: LedFx listens to sound while an effect needs it.
+         */
+        SubscribeSongPart: {
+            /**
+             * ID
+             * @description Chosen by the client. It names what this message opens until a close or the end of the connection; used again, it replaces that.
+             */
+            id: number;
+            /**
+             * Type
+             * @constant
+             */
+            type: "subscribe_song_part";
         };
         /**
          * SubscribeSpectrum
