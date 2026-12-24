@@ -352,6 +352,17 @@ async def test_brightness_and_a_pause_take_nothing_back(ledfx: MagicMock) -> Non
     controller.stop_monitoring()
 
 
+def add_a_second_light(ledfx: MagicMock) -> None:
+    ledfx.devices.create(
+        id="other",
+        type="dummy",
+        config={"name": "other", "pixel_count": 4},
+        context=context_of_core(ledfx),
+    )
+    rainbow: Mapping[str, object] = {"type": "rainbow", "config": {}}
+    add_virtual(ledfx, OTHER, "Other", [["other", 0, 3, False]], effect=rainbow)
+
+
 async def clear_an_effect(ledfx: MagicMock) -> None:
     ledfx.virtuals.clear_effect(OTHER)
 
@@ -368,14 +379,7 @@ async def delete_a_device(ledfx: MagicMock) -> None:
 async def test_what_shows_nothing_new_leaves_the_other_lights_let_go(
     ledfx: MagicMock, act: Callable[[MagicMock], Awaitable[None]]
 ) -> None:
-    ledfx.devices.create(
-        id="other",
-        type="dummy",
-        config={"name": "other", "pixel_count": 4},
-        context=context_of_core(ledfx),
-    )
-    rainbow: Mapping[str, object] = {"type": "rainbow", "config": {}}
-    add_virtual(ledfx, OTHER, "Other", [["other", 0, 3, False]], effect=rainbow)
+    add_a_second_light(ledfx)
     await settle()
     controller = await the_music_stops(ledfx)
 
@@ -396,14 +400,7 @@ async def test_deleting_a_light_that_another_one_shows_takes_nothing_back(
 ) -> None:
     """The effect on the light that stays forgets the deleted one by itself: nobody
     asked for light, so the playlist still waits for the sound."""
-    ledfx.devices.create(
-        id="other",
-        type="dummy",
-        config={"name": "other", "pixel_count": 4},
-        context=context_of_core(ledfx),
-    )
-    rainbow: Mapping[str, object] = {"type": "rainbow", "config": {}}
-    add_virtual(ledfx, OTHER, "Other", [["other", 0, 3, False]], effect=rainbow)
+    add_a_second_light(ledfx)
     ledfx.config.scenes["party"] = Scene.model_validate(
         {
             "name": "party",
@@ -425,6 +422,67 @@ async def test_deleting_a_light_that_another_one_shows_takes_nothing_back(
     await sound(controller)
     assert is_sent_to(ledfx)
     assert (await ledfx.playlists.get_state())["paused"] is False
+    controller.stop_monitoring()
+
+
+async def delete_a_device_with_a_part_of_the_strip(ledfx: MagicMock) -> None:
+    strip = ledfx.virtuals.get_or_raise(STRIP)
+    strip.update_segments([["lamp", 0, 3, False], ["other", 0, 3, False]])
+    await delete_a_device(ledfx)
+    assert strip.pixel_count == 4
+
+
+@pytest.mark.parametrize("scene_id", ["quiet", None])
+@pytest.mark.parametrize(
+    "delete",
+    [delete_a_virtual, delete_a_device, delete_a_device_with_a_part_of_the_strip],
+)
+async def test_deleting_a_light_does_not_end_the_silence_scene(
+    ledfx: MagicMock,
+    delete: Callable[[MagicMock], Awaitable[None]],
+    scene_id: str | None,
+) -> None:
+    """Without a scene the lights are dark."""
+    ledfx.config.silence_scene = SilenceSceneConfig.model_validate(
+        {"enabled": True, "timeout_seconds": 60, "scene_id": scene_id}
+    )
+    add_a_second_light(ledfx)
+    await start_playlist(ledfx)
+    controller = await the_music_stops(ledfx)
+    if controller._operation is not None:
+        await controller._operation
+    assert controller.state == "silence_active"
+
+    await delete(ledfx)
+    await settle()
+
+    assert controller.state == "silence_active"
+    assert (await ledfx.playlists.get_state())["paused"] is True
+    await sound(controller)
+    if controller._operation is not None:
+        await controller._operation
+    assert controller.state == "normal"
+    assert not controller.shown.recovery_pending
+    assert ledfx.virtuals.get_or_raise(STRIP).active
+    assert ledfx.playlists._active_index == 0
+    assert (await ledfx.playlists.get_state())["paused"] is False
+    controller.stop_monitoring()
+
+
+async def test_a_light_that_is_deleted_during_the_timeout_does_not_end_it(
+    ledfx: MagicMock,
+) -> None:
+    add_a_second_light(ledfx)
+    controller = SilenceSceneController(ledfx)
+    controller.start_monitoring()
+    controller.report_volume(0.0)
+    await settle()
+    assert controller.state == "silence_pending"
+
+    ledfx.virtuals.remove(OTHER)
+    await settle()
+
+    assert controller.state == "silence_pending"
     controller.stop_monitoring()
 
 
