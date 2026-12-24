@@ -29,6 +29,7 @@
    /contributing
    /installing
    /launch
+   /howto/https
    /privacy
    /security
    /code-signing-policy
