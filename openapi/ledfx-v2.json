@@ -39142,7 +39142,7 @@
         "type": "object"
       },
       "Trigger": {
-        "description": "A moment of a song that activates a scene. LedFx only keeps it: the\nclient that follows Spotify's player activates the scene.",
+        "description": "A moment of a song that activates a scene, once GET /now-playing shows that\nthe song gets there.",
         "properties": {
           "id": {
             "description": "Made from the song and the moment",
@@ -39238,7 +39238,7 @@
             "type": "string"
           },
           "song_name": {
-            "description": "The song's name, for people to read",
+            "description": "\"Title - Artist\", with the first artist only. LedFx knows the song by it when the player has no Spotify id.",
             "maxLength": 1024,
             "title": "Song name",
             "type": "string"

@@ -22215,8 +22215,8 @@ export interface components {
         };
         /**
          * Trigger
-         * @description A moment of a song that activates a scene. LedFx only keeps it: the
-         *     client that follows Spotify's player activates the scene.
+         * @description A moment of a song that activates a scene, once GET /now-playing shows that
+         *     the song gets there.
          */
         Trigger: {
             /**
@@ -22274,7 +22274,7 @@ export interface components {
             song_id: string;
             /**
              * Song name
-             * @description The song's name, for people to read
+             * @description "Title - Artist", with the first artist only. LedFx knows the song by it when the player has no Spotify id.
              */
             song_name: string;
         };
