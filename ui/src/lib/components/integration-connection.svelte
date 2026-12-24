@@ -32,7 +32,11 @@
 		class="mb-6 grid max-w-3xl gap-2 rounded-xl border border-destructive/40 bg-card p-4 text-sm md:px-5"
 	>
 		<h2 id="no-connection" class="font-medium">
-			{address ? m.integration_connection_none({ address }) : m.integration_connection_cant_start()}
+			{#if address}
+				{m.integration_connection_none({ address })}
+			{:else}
+				{isWaiting ? m.integration_connection_not_yet() : m.integration_connection_cant_start()}
+			{/if}
 		</h2>
 		{#if trouble}
 			<p><TroubleText {trouble} /></p>

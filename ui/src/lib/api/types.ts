@@ -57,6 +57,7 @@ export type { Behind, Hub } from './v2/hubs';
 export type { FoundBroker } from './v2/integrations';
 export type { Removal, SceneRemoval } from './v2/removal';
 export type { CoverStyle, NowPlaying, NowPlayingUses } from './v2/now-playing';
+export type { NewSongMoment, SongMoment } from './v2/song-moments';
 export type { Audio, AudioInput } from './v2/audio';
 export type { FoundServer, SoundServer } from './sound-servers';
 export type { Integration, Trouble } from './v2/integrations';

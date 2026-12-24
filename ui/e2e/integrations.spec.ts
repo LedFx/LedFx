@@ -1,5 +1,6 @@
 import { BUTTON, FLASH, SLIDER, startBroker, startQlc } from '../scripts/services.ts';
 import { pasted } from './fixtures/clipboard';
+import { play } from './fixtures/now-playing';
 import { answerSearches } from './fixtures/searches';
 import { expect, read, SHELF, test, removeAndConfirm } from './fixtures/ledfx';
 import { addScene, removeScene, startScene } from './fixtures/scenes';
@@ -267,4 +268,71 @@ test('one that LedFx can’t load can only be removed', async ({ page }) => {
 	await expect(page.getByText('doesn’t have the integration type “gone”')).toBeVisible();
 	await removeAndConfirm(page);
 	await expect(page.getByText('None yet.')).toBeVisible();
+});
+
+test('Spotify: scenes start at moments of songs', async ({ page, request }) => {
+	const [calm, party] = [
+		await addScene(request, 'Calm', SHELF, 'rainbow'),
+		await addScene(request, 'Party', SHELF, 'gradient')
+	];
+	const made = await request.post('/api/v2/integrations', {
+		data: { type: 'spotify', config: { name: 'Spotify' }, active: false }
+	});
+	const { id } = await made.json();
+	const list = `/api/v2/integrations/${id}/triggers`;
+	const stored = async () =>
+		(await read(request, list)) as { scene_id: string; song_id: string; position_ms: number }[];
+	// As today's page left it.
+	const old = { scene_id: calm, song_id: 'x', song_name: 'Another - Band', position_ms: 3_725_000 };
+	await request.post(list, { data: old });
+
+	await page.goto(`/#/integrations/${id}`);
+	const moments = page.getByRole('region', { name: 'Scenes in songs' });
+	const here = moments.getByRole('button', { name: 'Start a scene here' });
+	await expect(moments).toContainText('1:02:05 in Another - Band');
+	await expect(moments).toContainText('Starts “Calm”');
+	await expect(here).toBeDisabled();
+	await expect(moments).toContainText('This needs a Spotify song that plays now.');
+
+	const track = {
+		song_id: '2JRo0gjbX4GrCqBYdRohoo',
+		position_ms: 65_000,
+		duration_ms: 225_000,
+		is_playing: true
+	};
+	await play(page, () => ({ track }));
+	await page.reload();
+	await expect(moments).toContainText('1:07 / 3:45');
+	await here.click();
+	const dialog = page.getByRole('dialog');
+	await expect(dialog).toContainText(/1:0[78] in Steady Beat - Test Bed/);
+	await expect(dialog.getByRole('button', { name: 'Save' })).toBeDisabled();
+	await expect(moments).toContainText('1:10 / 3:45', { timeout: 10_000 }); // choosing takes a while
+	await dialog.getByRole('combobox', { name: 'Scene' }).click();
+	await page.getByRole('option', { name: 'Calm' }).click();
+	await dialog.getByRole('button', { name: 'Save' }).click();
+	await expect(dialog).toBeHidden();
+	await expect(moments.getByRole('heading', { name: /in Steady Beat/ })).toBeVisible();
+	expect(await stored()).toHaveLength(2);
+	const added = (await stored()).find(({ song_id }) => song_id === track.song_id)!;
+	expect(added).toMatchObject({ scene_id: calm, song_name: 'Steady Beat - Test Bed' });
+	expect(added.position_ms).toBeGreaterThanOrEqual(67_000);
+	expect(added.position_ms).toBeLessThan(69_000); // as the button was pressed
+
+	await moments.getByRole('button', { name: /^Change “1:0[78] in Steady Beat/ }).click();
+	await dialog.getByRole('combobox', { name: 'Scene' }).click();
+	await page.getByRole('option', { name: 'Party' }).click();
+	await dialog.getByRole('button', { name: 'Save' }).click();
+	await expect(moments).toContainText('Starts “Party”');
+	await moments.getByRole('button', { name: 'Remove “1:02:05 in Another - Band”' }).click();
+	await expect(moments).not.toContainText('Another');
+	await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+	expect(await stored()).toMatchObject([{ scene_id: party }]);
+
+	await page.getByRole('button', { name: 'Remove', exact: true }).click();
+	await expect(dialog).toContainText('every moment that you chose in your songs');
+	await dialog.getByRole('button', { name: 'Cancel' }).click();
+
+	await request.delete(`/api/v2/integrations/${id}`);
+	for (const scene of [calm, party]) await removeScene(request, scene);
 });

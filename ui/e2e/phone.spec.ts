@@ -1,6 +1,8 @@
 // A page wider than the screen has its navigation out of sight.
-import { expect, lights, read, test } from './fixtures/ledfx';
+import { expect, lights, read, SHELF, test } from './fixtures/ledfx';
+import { play } from './fixtures/now-playing';
 import { everyPage, wider } from './fixtures/pages';
+import { addScene, removeScene } from './fixtures/scenes';
 
 test.use({ viewport: { width: 320, height: 640 }, hasTouch: true, isMobile: true });
 
@@ -55,4 +57,25 @@ test('no page is wider than a phone, whatever things are called', async ({ page,
 	await request.delete(`/api/v2/scenes/${(await full.json()).id}`);
 	await pages.clear();
 	for (const { path, name } of all) expect(await rename(path, name)).toBeOK();
+});
+
+test('no page is wider than a phone, whatever song plays', async ({ page, request }) => {
+	const title = 'Bohemian Rhapsody - Remastered 2011 (Live at the Rainbow Theatre)';
+	const song_id = '2JRo0gjbX4GrCqBYdRohoo';
+	const made = await request.post('/api/v2/integrations', {
+		data: { type: 'spotify', config: { name: 'Spotify' }, active: false }
+	});
+	const { id } = await made.json();
+	const scene_id = await addScene(request, 'Calm', SHELF, 'rainbow');
+	await request.post(`/api/v2/integrations/${id}/triggers`, {
+		data: { scene_id, song_id, song_name: title, position_ms: 65_000 }
+	});
+	await play(page, () => ({ track: { title, artist: title, song_id, position_ms: 1000 } }));
+	for (const address of [`integrations/${id}`, 'audio', 'now-playing']) {
+		await page.goto(`/#/${address}`);
+		await expect(page.getByText(title).first()).toBeVisible();
+		expect(await wider(page), address).toBeLessThanOrEqual(0);
+	}
+	await request.delete(`/api/v2/integrations/${id}`);
+	await removeScene(request, scene_id);
 });

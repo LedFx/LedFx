@@ -18,6 +18,7 @@
    /settings/now_playing
    /guide/lights_off
    /guide/home_assistant
+   /guide/spotify
    /howto/soundswitch_dmx
    /howto/wled_sound_effects
    /settings/general
