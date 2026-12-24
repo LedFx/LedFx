@@ -17,7 +17,9 @@ Open **Audio** and press **Show it on your lights**.
   MusicBrainz to find the cover: see [Privacy](../privacy.md). Switching it off again
   deletes the cover that LedFx kept.
 
-While a Sendspin server has a track, also a paused one, only that server counts.
+If several play at the same time, a Sendspin server comes first, then Spotify, then the
+players on LedFx's computer. One that is paused for more than a few seconds makes room for
+one that plays.
 
 ## What your lights can do
 

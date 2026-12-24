@@ -5,6 +5,7 @@ Receives normalized metadata from providers and exposes a single
 source of truth for the rest of LedFx.
 """
 
+import asyncio
 import contextlib
 import hashlib
 import io
@@ -78,6 +79,10 @@ _EXTENSION_MAP = {
     "image/tiff": ".tiff",
 }
 
+# A track that loads or buffers is paused for a moment. A pause that lasts makes room
+# for what plays elsewhere.
+PAUSE_COUNTS_AFTER_S = 3.0
+
 # A cover is worth this long: the next one waits for it.
 ARTWORK_DOWNLOAD_SECONDS = 10.0
 
@@ -97,6 +102,11 @@ def _names(track: TrackMetadata | None) -> tuple[str | None, ...] | None:
 
 def _names_a_track(track: TrackMetadata) -> bool:
     return bool(track.title or track.artist or track.album)
+
+
+def _plays(track: TrackMetadata) -> bool:
+    """A source that doesn't tell whether its track is paused counts as playing."""
+    return track.playing is not False
 
 
 def _delete_covers(withdrawn: list[StagedAsset], paths: list[str]) -> None:
@@ -176,6 +186,12 @@ class NowPlayingService:
         # What sources play that are not the active one: one of them shows when
         # that has nothing.
         self._elsewhere: dict[str, TrackMetadata] = {}
+        # Whether the active one has been paused for long enough to make room for
+        # those, and what waits for that.
+        self._makes_room = False
+        self._pause: asyncio.TimerHandle | None = None
+        # Since when each source is paused, also while another one shows.
+        self._paused_since: dict[str, float] = {}
         # The track that the cover in the state was published for.
         self._cover_of: tuple[str | None, ...] | None = None
 
@@ -215,12 +231,17 @@ class NowPlayingService:
         now = time.time()
         metadata.updated_at = now
 
+        if _plays(metadata):
+            self._paused_since.pop(source_id, None)
+        else:
+            self._paused_since.setdefault(source_id, time.monotonic())
+
         # Determine if this is a new track
         track_changed = self._detect_track_change(metadata)
 
         if self._state.active_source_id is None or (
             _names_a_track(metadata)
-            and (self._shows_nothing() or self._may_take_over(source_id))
+            and (self._shows_nothing() or self._may_take_over(source_id, metadata))
         ):
             self._activate(source_id)
 
@@ -236,6 +257,13 @@ class NowPlayingService:
 
         self._state.metadata = metadata
         self._state.updated_at = now
+        if _plays(metadata):
+            self._forget_pause()
+        elif self._pause is None:
+            paused_for = time.monotonic() - self._paused_since[source_id]
+            self._pause = self._ledfx.loop.call_later(
+                PAUSE_COUNTS_AFTER_S - paused_for, self._make_room
+            )
 
         if track_changed or self._told is None:
             self._told = metadata  # the events of a new track tell of it
@@ -299,6 +327,7 @@ class NowPlayingService:
             # Its cover is looked up again when it comes back.
             self._art_resolver.forget_track()
         self._elsewhere.pop(source_id, None)
+        self._forget_pause()
         self._state.active_source_id = source_id
 
     def _keep_for_later(self, source_id: str, metadata: TrackMetadata) -> None:
@@ -315,16 +344,34 @@ class NowPlayingService:
             artwork is not None and artwork.source_id == self._state.active_source_id
         )
 
+    def _make_room(self) -> None:
+        self._makes_room = True
+        self._show_what_plays_elsewhere()
+
+    def _forget_pause(self) -> None:
+        self._makes_room = False
+        if self._pause is not None:
+            self._pause.cancel()
+            self._pause = None
+
     def _show_what_plays_elsewhere(self) -> None:
-        if self._elsewhere and self._shows_nothing():
-            source_id = max(self._elsewhere, key=lambda each: source_of(each).rank)
-            track = self._elsewhere[source_id]
+        playing = {s: track for s, track in self._elsewhere.items() if _plays(track)}
+        if self._shows_nothing():
+            choice = playing or self._elsewhere
+        else:
+            choice = playing if self._makes_room else {}
+        if choice:
+            source_id = max(choice, key=lambda each: source_of(each).rank)
+            track = choice[source_id]
             self.set_metadata(source_id, replace(track, position=track.position_now()))
 
-    def _may_take_over(self, source_id: str) -> bool:
-        """Whether a source comes before the active one, or before none."""
+    def _may_take_over(self, source_id: str, track: TrackMetadata | None) -> bool:
+        """Whether a source comes before the active one, or before none. One that is
+        paused comes before none that has a track."""
+        if track is not None and not _plays(track):
+            return False
         active = self._state.active_source_id
-        return source_of(source_id).rank > source_of(active).rank
+        return self._makes_room or source_of(source_id).rank > source_of(active).rank
 
     def _timing_diverged(self, metadata: TrackMetadata) -> bool:
         """Whether clients need a fresh timing anchor for the current track.
@@ -465,7 +512,8 @@ class NowPlayingService:
         try:
             active = self._state.active_source_id
             if source_id != active and not (
-                activate and self._may_take_over(source_id)
+                activate
+                and self._may_take_over(source_id, self._elsewhere.get(source_id))
             ):
                 return False
             if prepared.staged:
@@ -567,10 +615,12 @@ class NowPlayingService:
             source_id: Provider identifier to clear.
         """
         assert_loop_thread(self._ledfx.loop)
+        self._paused_since.pop(source_id, None)
         if self._state.active_source_id == source_id:
             _LOGGER.info("Clearing Now Playing state for active source: %s", source_id)
             prev_variant = self._state.selected_gradient_variant
             self._state = NowPlayingState(selected_gradient_variant=prev_variant)
+            self._forget_pause()
             self._art_resolver.forget_track()
             self._fire_event(NowPlayingClearedEvent(source_id))
             self._show_what_plays_elsewhere()
