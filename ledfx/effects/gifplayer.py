@@ -62,7 +62,13 @@ class GifPlayer(Twod, GifBase):
         image_location: Annotated[
             PictureSrc, InForms(title="Picture", help="What the light shows.")
         ] = Field("", description="Load GIF from URL/local file")
-        bounce: bool = Field(False, description="Bounce the GIF instead of looping")
+        bounce: Annotated[
+            bool,
+            InForms(
+                help="At the end it plays backwards to the start. Off: it starts "
+                "again at the beginning."
+            ),
+        ] = Field(False, description="Bounce the GIF instead of looping")
         gif_fps: Annotated[
             CoercedInt,
             InForms(help="How many pictures of the GIF play per second."),

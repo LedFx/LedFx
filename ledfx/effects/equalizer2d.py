@@ -16,6 +16,7 @@ from ledfx.configuration.fields import (
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.effects.audio import AudioReactiveEffect
 from ledfx.effects.gradient import GradientEffect
+from ledfx.effects.settings import BarCount, ShowsLoudest
 from ledfx.effects.twod import Twod
 
 _LOGGER = logging.getLogger(__name__)
@@ -48,43 +49,89 @@ class Equalizer2d(Twod, GradientEffect):
     ]
 
     class Config(Twod.Config, GradientEffect.Config):
-        peak_percent: CoercedInt = Field(
+        peak_percent: Annotated[
+            CoercedInt,
+            InForms(help="How much of the height each mark covers. 0: no marks."),
+        ] = Field(
             1,
             description="Size of the tracer bar that follows a filtered value",
             ge=0,
             le=5,
         )
-        peak_decay: CoercedFloat = Field(
+        peak_decay: Annotated[
+            CoercedFloat,
+            InForms(
+                title="Fall speed of the peak marks",
+                help="How fast the marks come down to the bars again.",
+            ),
+        ] = Field(
             0.03, description="Decay filter applied to the peak value", ge=0.01, le=0.1
         )
-        peak_marks: bool = Field(
+        peak_marks: Annotated[
+            bool,
+            InForms(help="A line above each bar shows how high it was a moment ago."),
+        ] = Field(
             False,
             description="Turn on white peak markers that follow a freq value filtered with decay",
         )
-        peak_color: Color = Field("#FFFFFF", description="Peak mark color")
-        center: bool = Field(False, description="Center the equalizer bar")
-        max_vs_mean: bool = Field(
+        peak_color: Annotated[
+            Color,
+            InForms(title="Color of the peak marks", help="Only with Peak marks."),
+        ] = Field("#FFFFFF", description="Peak mark color")
+        center: Annotated[
+            bool,
+            InForms(
+                title="Grow from the middle",
+                help="The bars grow from the middle to both sides. Off: from the "
+                "bottom, or in a ring from its edge.",
+            ),
+        ] = Field(False, description="Center the equalizer bar")
+        max_vs_mean: ShowsLoudest = Field(
             False, description="Use max or mean value for bar size"
         )
-        ring: bool = Field(False, description="Why be so square?")
-        spin: bool = Field(False, description="Weeeeeeeeeee")
-        bands: CoercedInt = Field(16, description="Number of freq bands", ge=1, le=64)
-        frequency_range: Annotated[
-            str, OneOf(list(AudioReactiveEffect.POWER_FUNCS_MAPPING.keys()))
-        ] = Field("Lows (beat+bass)", description="Frequency range for spin impulse")
-        spin_multiplier: CoercedFloat = Field(
-            1.0, description="Spin impulse multiplier", ge=0, le=5
+        ring: Annotated[bool, InForms(help="The bars stand in a ring.")] = Field(
+            False, description="Why be so square?"
         )
-        spin_decay: CoercedFloat = Field(
+        spin: Annotated[
+            bool, InForms(help="The ring turns with the sound. Only with Ring.")
+        ] = Field(False, description="Weeeeeeeeeee")
+        bands: BarCount = Field(16, description="Number of freq bands", ge=1, le=64)
+        frequency_range: Annotated[
+            str,
+            OneOf(list(AudioReactiveEffect.POWER_FUNCS_MAPPING.keys())),
+            InForms(help="The part of the sound that turns the ring."),
+        ] = Field("Lows (beat+bass)", description="Frequency range for spin impulse")
+        spin_multiplier: Annotated[
+            CoercedFloat,
+            InForms(
+                title="Spin reactivity",
+                help="How far the sound turns the ring. At 0 it stands still.",
+            ),
+        ] = Field(1.0, description="Spin impulse multiplier", ge=0, le=5)
+        spin_decay: Annotated[
+            CoercedFloat,
+            InForms(
+                title="Fade speed of the spin",
+                help="How fast the ring comes to rest after a loud sound. Higher is "
+                "faster.",
+            ),
+        ] = Field(
             0.1, description="Decay filter applied to the spin impulse", ge=0.01, le=0.3
         )
         power_gradient: Annotated[
             Literal["Off", "Solid", "Progressive", "Stretch"],
-            InForms(help="How each bar gets its color from the gradient."),
+            InForms(
+                title="Gradient on the bars",
+                help="How each bar gets its color from the gradient.",
+            ),
         ] = Field("Off", description="Color bars by power level: various algorithms")
-        filtered: bool = Field(
-            True, description="Enable default melbank pipeline filtering"
-        )
+        filtered: Annotated[
+            bool,
+            InForms(
+                title="Smoothing",
+                help="The bars move more calmly. Off: they jump with every sound.",
+            ),
+        ] = Field(True, description="Enable default melbank pipeline filtering")
 
     config = TypedConfig(Config)
 

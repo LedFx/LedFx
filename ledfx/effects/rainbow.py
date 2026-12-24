@@ -24,9 +24,13 @@ class RainbowEffect(TemporalEffect):
                 "comes back after 10 seconds."
             ),
         ] = Field(1.0, description="Speed of the effect", ge=0.1, le=20)
-        frequency: CoercedFloat = Field(
-            1.0, description="Frequency of the effect curve", ge=0.1, le=64
-        )
+        frequency: Annotated[
+            CoercedFloat,
+            InForms(
+                title="Rainbows",
+                help="How many rainbows fit on the light. At 0.5 you see half of one.",
+            ),
+        ] = Field(1.0, description="Frequency of the effect curve", ge=0.1, le=64)
 
     config = TypedConfig(Config)
 

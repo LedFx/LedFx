@@ -1,5 +1,6 @@
 import logging
 from collections import namedtuple
+from typing import Annotated
 
 import numpy as np
 from PIL import Image
@@ -10,8 +11,9 @@ from ledfx.color import (
     parse_color,
     rgb_to_hsv_vect,
 )
-from ledfx.configuration.fields import CoercedFloat, CoercedInt, Color
+from ledfx.configuration.fields import CoercedFloat, CoercedInt, InForms
 from ledfx.configuration.plugin import TypedConfig
+from ledfx.effects.settings import BassColor, HighsColor, MidsColor
 from ledfx.effects.twod import Twod
 
 _LOGGER = logging.getLogger(__name__)
@@ -87,21 +89,40 @@ class Flame2d(Twod):
     ADVANCED_KEYS = Twod.ADVANCED_KEYS + []
 
     class Config(Twod.Config):
-        spawn_rate: CoercedFloat = Field(
-            0.5, description="Particles spawn rate", ge=0.0, le=1.0
-        )
-        velocity: CoercedFloat = Field(
-            0.3, description="Trips to top per second", ge=0.1, le=1.0
-        )
-        intensity: CoercedFloat = Field(
+        spawn_rate: Annotated[
+            CoercedFloat,
+            InForms(
+                title="Flames", help="How many flames there are. At 0 there are none."
+            ),
+        ] = Field(0.5, description="Particles spawn rate", ge=0.0, le=1.0)
+        velocity: Annotated[
+            CoercedFloat,
+            InForms(
+                title="Speed",
+                help="How fast the flames rise: at 1 to the top in about a second, at "
+                "0.5 in about two.",
+            ),
+        ] = Field(0.3, description="Trips to top per second", ge=0.1, le=1.0)
+        intensity: Annotated[
+            CoercedFloat,
+            InForms(
+                title="Reactivity",
+                help="How much the sound makes the flames sway and grow. At 0 they "
+                "burn evenly.",
+            ),
+        ] = Field(
             0.5, description="Application of the audio power input", ge=0.0, le=1.0
         )
-        blur_amount: CoercedInt = Field(
-            2, description="Blur radius in pixels", ge=0, le=5
-        )
-        low_band: Color = Field("#FF0000", description="low band flame")
-        mid_band: Color = Field("#00FF00", description="mid band flame")
-        high_band: Color = Field("#0000FF", description="high band flame")
+        blur_amount: Annotated[
+            CoercedInt,
+            InForms(
+                title="Blur (LEDs)",
+                help="How far each flame runs into the LEDs around it. 0: sharp.",
+            ),
+        ] = Field(2, description="Blur radius in pixels", ge=0, le=5)
+        low_band: BassColor = Field("#FF0000", description="low band flame")
+        mid_band: MidsColor = Field("#00FF00", description="mid band flame")
+        high_band: HighsColor = Field("#0000FF", description="high band flame")
 
     config = TypedConfig(Config)
 

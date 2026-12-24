@@ -1,15 +1,16 @@
 import importlib
 import timeit
-from typing import ClassVar
+from typing import Annotated, ClassVar
 
 import numpy as np
 from pydantic import Field
 
 from ledfx.color import parse_color
-from ledfx.configuration.fields import CoercedFloat, CoercedInt, Color
+from ledfx.configuration.fields import CoercedFloat, CoercedInt, Color, InForms
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.effects import FLASHING_NOTE
 from ledfx.effects.audio import AudioReactiveEffect
+from ledfx.effects.settings import BackgroundColor
 from ledfx.utils import Graph
 
 try:
@@ -50,21 +51,53 @@ class MetroEffect(AudioReactiveEffect):
     start_time = timeit.default_timer()
 
     class Config(AudioReactiveEffect.Config):
-        pulse_period: CoercedInt = Field(
-            1, description="Time between flash in seconds", ge=1, le=10
+        pulse_period: Annotated[
+            CoercedInt,
+            InForms(
+                title="Time between flashes (seconds)",
+                help="From the start of one flash to the start of the next.",
+            ),
+        ] = Field(1, description="Time between flash in seconds", ge=1, le=10)
+        pulse_ratio: Annotated[
+            CoercedFloat,
+            InForms(
+                title="Length of a flash",
+                help="Which share of that time the light is on: at 0.3, a third of it.",
+            ),
+        ] = Field(0.3, description="Flash to blank ratio", ge=0.1, le=0.9)
+        steps: Annotated[
+            CoercedInt,
+            InForms(
+                title="Steps",
+                help="How many different flashes there are. The first is the whole "
+                "light, and each next one has more and smaller parts.",
+            ),
+        ] = Field(4, description="Steps of pattern division to loop", ge=1, le=6)
+        background_color: BackgroundColor = Field(
+            "#000000", description="Background color"
         )
-        pulse_ratio: CoercedFloat = Field(
-            0.3, description="Flash to blank ratio", ge=0.1, le=0.9
-        )
-        steps: CoercedInt = Field(
-            4, description="Steps of pattern division to loop", ge=1, le=6
-        )
-        background_color: Color = Field("#000000", description="Background color")
-        flash_color: Color = Field("#FFFFFF", description="Flash color")
-        capture: bool = Field(
-            False, description="graph capture, on to start, off to dump"
-        )
-        cpu_secs: CoercedFloat = Field(
+        flash_color: Annotated[
+            Color,
+            InForms(
+                title="Color of the flash",
+                help="What the LEDs show while they are on.",
+            ),
+        ] = Field("#FFFFFF", description="Flash color")
+        capture: Annotated[
+            bool,
+            InForms(
+                title="Measure LedFx",
+                help="While it is on, LedFx notes how evenly it draws. Turned off, it "
+                "shows that as a graph on the computer it runs on.",
+            ),
+        ] = Field(False, description="graph capture, on to start, off to dump")
+        cpu_secs: Annotated[
+            CoercedFloat,
+            InForms(
+                help="How often LedFx notes how busy the processor is, while Measure "
+                "LedFx is on."
+            ),
+        ] = Field(
             1.0, description="Window over which to measure CPU usage", ge=0.1, le=1.0
         )
 

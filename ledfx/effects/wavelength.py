@@ -1,10 +1,10 @@
 import numpy as np
 from pydantic import Field
 
-from ledfx.configuration.fields import CoercedFloat
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.effects.audio import AudioReactiveEffect
 from ledfx.effects.gradient import GradientEffect
+from ledfx.effects.settings import Blur
 
 
 class WavelengthAudioEffect(AudioReactiveEffect, GradientEffect):
@@ -17,9 +17,7 @@ class WavelengthAudioEffect(AudioReactiveEffect, GradientEffect):
     # There is no additional configuration here, but override the blur
     # default to be 3.0 so blurring is enabled.
     class Config(GradientEffect.Config):
-        blur: CoercedFloat = Field(
-            3.0, description="Amount to blur the effect", ge=0.0, le=10
-        )
+        blur: Blur = Field(3.0, description="Amount to blur the effect", ge=0.0, le=10)
 
     config = TypedConfig(Config)
 

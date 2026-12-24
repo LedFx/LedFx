@@ -2,17 +2,18 @@
 
 import random
 import timeit
-from typing import ClassVar
+from typing import Annotated, ClassVar
 
 import numpy as np
 from pydantic import Field
 
 from ledfx.color import parse_color
-from ledfx.configuration.fields import CoercedFloat, CoercedInt, Color
+from ledfx.configuration.fields import CoercedFloat, CoercedInt, Color, InForms
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.effects import FLASHING_NOTE
 from ledfx.effects.audio import AudioReactiveEffect
 from ledfx.effects.gradient import GradientEffect
+from ledfx.effects.settings import UseGradient
 
 SPOTLIGHT_MAX_ACTIVE_SPOTS = 28
 SPOTLIGHT_CENTER_COLOR = "#FFFFFF"
@@ -57,44 +58,88 @@ class SpotlightAudioEffect(AudioReactiveEffect, GradientEffect):
     INTERNAL_HIGHS_WEIGHT = 0.2
 
     class Config(GradientEffect.Config):
-        spot_width: CoercedFloat = Field(
+        spot_width: Annotated[
+            CoercedFloat,
+            InForms(
+                title="Size of a spot (%)",
+                help="How much of the light one spot covers.",
+            ),
+        ] = Field(
             8.0,
             description="Spotlight width relative to strip length (%)",
             ge=0.5,
             le=100.0,
         )
-        fade_time: CoercedFloat = Field(
+        fade_time: Annotated[
+            CoercedFloat,
+            InForms(
+                title="Fade time (seconds)", help="How long a spot takes to fade out."
+            ),
+        ] = Field(
             0.8,
             description="How long a spotlight fades out in seconds",
             ge=0.05,
             le=8.0,
         )
-        max_active_spots: CoercedInt = Field(
+        max_active_spots: Annotated[
+            CoercedInt,
+            InForms(
+                title="Most spots",
+                help="How many spots there can be at the same time. The louder the "
+                "music, the nearer it gets to that.",
+            ),
+        ] = Field(
             SPOTLIGHT_MAX_ACTIVE_SPOTS,
             description="Maximum simultaneous fading spotlights",
             ge=1,
             le=128,
         )
-        use_gradient: bool = Field(
+        use_gradient: UseGradient = Field(
             True, description="Use LedFx gradient instead of fixed spotlight colors"
         )
-        gradient_speed: CoercedFloat = Field(
+        gradient_speed: Annotated[
+            CoercedFloat,
+            InForms(
+                title="Color speed",
+                help="How many times a second new spots go through the whole "
+                "gradient. At 0 they stay near its start.",
+            ),
+        ] = Field(
             0.12,
             description="How fast the gradient color advances (cycles per second)",
             ge=0.0,
             le=3.0,
         )
-        spot_color_span: CoercedFloat = Field(
+        spot_color_span: Annotated[
+            CoercedFloat,
+            InForms(
+                title="Colors in a spot",
+                help="How far the color at the edge of a spot is from the one in its "
+                "middle, along the gradient. 0: one color.",
+            ),
+        ] = Field(
             0.08,
             description="Color spread from center to edge when using gradient",
             ge=0.0,
             le=1.0,
         )
-        center_color: Color = Field(
+        center_color: Annotated[
+            Color,
+            InForms(
+                title="Color in the middle",
+                help="Of each spot, while Use the gradient is off.",
+            ),
+        ] = Field(
             SPOTLIGHT_CENTER_COLOR,
             description="Color at spotlight center when gradient is disabled",
         )
-        edge_color: Color = Field(
+        edge_color: Annotated[
+            Color,
+            InForms(
+                title="Color at the edge",
+                help="Of each spot, while Use the gradient is off.",
+            ),
+        ] = Field(
             SPOTLIGHT_EDGE_COLOR,
             description="Color at spotlight edge when gradient is disabled",
         )

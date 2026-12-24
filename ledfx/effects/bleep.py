@@ -9,7 +9,7 @@ from pydantic import Field
 
 from ledfx.configuration.fields import CoercedFloat, CoercedInt, InForms, OneOf
 from ledfx.configuration.plugin import TypedConfig
-from ledfx.effects.audio import AudioReactiveEffect
+from ledfx.effects.audio import FrequencyRange
 from ledfx.effects.gradient import GradientEffect
 from ledfx.effects.twod import Twod
 
@@ -216,28 +216,49 @@ class Bleep(Twod, GradientEffect):
     ADVANCED_KEYS = Twod.ADVANCED_KEYS + []
 
     class Config(Twod.Config, GradientEffect.Config):
-        mirror_effect: bool = Field(False, description="mirror effect")
-        grad_power: bool = Field(
-            False, description="Use gradient in power dimension instead of time"
-        )
+        mirror_effect: Annotated[
+            bool,
+            InForms(
+                title="Grow from the middle",
+                help="The graph goes up and down from the middle. Off: up from the "
+                "bottom.",
+            ),
+        ] = Field(False, description="mirror effect")
+        grad_power: Annotated[
+            bool,
+            InForms(
+                title="Colors by loudness",
+                help="The gradient goes from quiet to loud. Off: along the time.",
+            ),
+        ] = Field(False, description="Use gradient in power dimension instead of time")
         scroll_time: Annotated[
             CoercedFloat,
             InForms(
-                help="How many seconds a sound takes to move across the whole picture."
+                title="Time across the picture (seconds)",
+                help="How long a sound takes to move from one side to the other.",
             ),
         ] = Field(1.0, description="Time to scroll the bleep", ge=0.1, le=5.0)
-        frequency_range: Annotated[
-            str, OneOf(list(AudioReactiveEffect.POWER_FUNCS_MAPPING.keys()))
-        ] = Field(
+        frequency_range: FrequencyRange = Field(
             "Lows (beat+bass)", description="Frequency range for the beat detection"
         )
-        draw: Annotated[str, OneOf(list(RENDER_MAPPINGS.keys()))] = Field(
-            "Lines", description="How to plot the data"
-        )
-        points: CoercedInt = Field(
-            64, description="How many historical points to capture", ge=2, le=64
-        )
-        size: CoercedInt = Field(1, description="Line width only", ge=1, le=8)
+        draw: Annotated[
+            str,
+            OneOf(list(RENDER_MAPPINGS.keys())),
+            InForms(title="Graph", help="How the graph is drawn."),
+        ] = Field("Lines", description="How to plot the data")
+        points: Annotated[
+            CoercedInt,
+            InForms(
+                help="How many moments of the sound the graph shows. More is finer."
+            ),
+        ] = Field(64, description="How many historical points to capture", ge=2, le=64)
+        size: Annotated[
+            CoercedInt,
+            InForms(
+                title="Line width (LEDs)",
+                help="Only when the graph is drawn with lines.",
+            ),
+        ] = Field(1, description="Line width only", ge=1, le=8)
 
     config = TypedConfig(Config)
 

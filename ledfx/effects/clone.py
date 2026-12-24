@@ -1,10 +1,11 @@
 import logging
+from typing import Annotated
 
 import mss
 from PIL import Image
 from pydantic import Field
 
-from ledfx.configuration.fields import CoercedInt
+from ledfx.configuration.fields import CoercedInt, InForms
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.effects.twod import Twod
 
@@ -35,15 +36,35 @@ class Clone(Twod):
     ]
 
     class Config(Twod.Config):
-        screen: CoercedInt = Field(0, description="Source screen for grab", ge=0, le=4)
-        down: CoercedInt = Field(
-            0, description="pixels down offset of grab", ge=0, le=1080
-        )
-        across: CoercedInt = Field(
-            0, description="pixels across offset of grab", ge=0, le=1920
-        )
-        width: CoercedInt = Field(128, description="width of grab", ge=1, le=1920)
-        height: CoercedInt = Field(128, description="height of grab", ge=1, le=1080)
+        screen: Annotated[
+            CoercedInt,
+            InForms(
+                help="Which screen it copies: 1 is the first, and 0 is all of them "
+                "side by side."
+            ),
+        ] = Field(0, description="Source screen for grab", ge=0, le=4)
+        down: Annotated[
+            CoercedInt,
+            InForms(help="How far below the top of the screen the copied part starts."),
+        ] = Field(0, description="pixels down offset of grab", ge=0, le=1080)
+        across: Annotated[
+            CoercedInt,
+            InForms(help="How far from the left of the screen the copied part starts."),
+        ] = Field(0, description="pixels across offset of grab", ge=0, le=1920)
+        width: Annotated[
+            CoercedInt,
+            InForms(
+                title="Width (pixels)",
+                help="How much of the screen it copies, from left to right.",
+            ),
+        ] = Field(128, description="width of grab", ge=1, le=1920)
+        height: Annotated[
+            CoercedInt,
+            InForms(
+                title="Height (pixels)",
+                help="How much of the screen it copies, from top to bottom.",
+            ),
+        ] = Field(128, description="height of grab", ge=1, le=1080)
 
     config = TypedConfig(Config)
 

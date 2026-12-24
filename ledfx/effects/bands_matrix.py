@@ -3,11 +3,12 @@ from typing import Annotated
 import numpy as np
 from pydantic import Field
 
-from ledfx.configuration.fields import CoercedInt, InForms
+from ledfx.configuration.fields import InForms
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.effects import Mirror
 from ledfx.effects.audio import AudioReactiveEffect
 from ledfx.effects.gradient import GradientEffect
+from ledfx.effects.settings import BarCount
 from ledfx.effects.utils.few_leds import bars_on, covered, has_few_leds
 
 
@@ -22,17 +23,18 @@ class BandsMatrixAudioEffect(AudioReactiveEffect, GradientEffect):
     USES_MELBANK_RANGE = True
 
     class Config(GradientEffect.Config):
-        band_count: Annotated[
-            CoercedInt,
-            InForms(
-                title="Bars",
-                help="How many bars there are, each for its own range of the sound, "
-                "from bass to treble.",
-            ),
-        ] = Field(6, description="Number of bands", ge=1, le=16)
+        band_count: BarCount = Field(6, description="Number of bands", ge=1, le=16)
         mirror: Mirror = Field(False, description="Mirror the effect")
-        flip_gradient: bool = Field(False, description="Flip Gradient")
-        flip_horizontal: bool = Field(False, description="Flip horizontally")
+        flip_gradient: Annotated[
+            bool,
+            InForms(
+                title="Turn the gradient around",
+                help="The bars have its last colors first.",
+            ),
+        ] = Field(False, description="Flip Gradient")
+        flip_horizontal: Annotated[bool, InForms(help="Swaps left and right.")] = Field(
+            False, description="Flip horizontally"
+        )
 
     config = TypedConfig(Config)
 

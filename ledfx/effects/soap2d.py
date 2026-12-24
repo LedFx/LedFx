@@ -7,10 +7,10 @@ from PIL import Image
 from pydantic import Field
 from pyfastnoiselite import pyfastnoiselite as fnl
 
-from ledfx.configuration.fields import CoercedFloat, InForms, OneOf
+from ledfx.configuration.fields import CoercedFloat, InForms
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.effects import USUAL_FRAME_RATE
-from ledfx.effects.audio import AudioReactiveEffect
+from ledfx.effects.audio import FrequencyRange
 from ledfx.effects.gradient import GradientEffect
 from ledfx.effects.twod import Twod
 
@@ -37,27 +37,33 @@ class Soap2D(Twod, GradientEffect):
     ]
 
     class Config(Twod.Config, GradientEffect.Config):
-        density: CoercedFloat = Field(
-            0.5, description="Smear amplitude [0..1]", ge=0.0, le=1.0
-        )
+        density: Annotated[
+            CoercedFloat,
+            InForms(title="Smear", help="How far the colors are pulled along."),
+        ] = Field(0.5, description="Smear amplitude [0..1]", ge=0.0, le=1.0)
         speed: Annotated[
             CoercedFloat,
             InForms(
                 help="How fast the colors flow: twice the number is four times as "
-                "fast. Without sound they stand still, unless Intensity is 0."
+                "fast. Without sound they stand still, unless Reactivity is 0."
             ),
         ] = Field(
             0.5, description="Motion speed (time-invariant) [0..1]", ge=0.0, le=1.0
         )
-        intensity: CoercedFloat = Field(
+        intensity: Annotated[
+            CoercedFloat,
+            InForms(
+                title="Reactivity",
+                help="How much the sound drives the colors. At 0 they flow by "
+                "themselves.",
+            ),
+        ] = Field(
             1.0,
             description="Audio injection to speed [0..2] 0 = free run",
             ge=0.0,
             le=2.0,
         )
-        frequency_range: Annotated[
-            str, OneOf(list(AudioReactiveEffect.POWER_FUNCS_MAPPING.keys()))
-        ] = Field(
+        frequency_range: FrequencyRange = Field(
             "Lows (beat+bass)", description="Frequency range for the audio impulse"
         )
 

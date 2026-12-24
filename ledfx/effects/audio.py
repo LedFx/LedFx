@@ -13,6 +13,7 @@ from dataclasses import dataclass, replace
 from functools import cache, cached_property, lru_cache, partial
 from typing import (
     TYPE_CHECKING,
+    Annotated,
     Any,
     ClassVar,
     Literal,
@@ -65,6 +66,8 @@ from ledfx.audio_inputs import (
 from ledfx.configuration.fields import (
     RUNTIME_CONTEXT,
     EnumSource,
+    InForms,
+    OneOf,
     register_enum_source,
 )
 from ledfx.configuration.models import AudioConfig, MelbanksConfig, replace_model
@@ -3498,6 +3501,13 @@ class AudioReactiveEffect(Effect):
         # Ensure each third has at least one element to prevent NaN from max/mean
         # on empty arrays (can happen with very narrow frequency ranges)
         return tuple(arr if len(arr) > 0 else np.array([0.0]) for arr in thirds)
+
+
+FrequencyRange = Annotated[
+    str,
+    OneOf(list(AudioReactiveEffect.POWER_FUNCS_MAPPING)),
+    InForms(help="The part of the sound that the effect follows."),
+]
 
 
 register_enum_source(

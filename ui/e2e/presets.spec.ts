@@ -11,7 +11,7 @@ test('use a preset, change it, save it, rename it, remove it', async ({ page, re
 	await expect(preset('Default')).toHaveAttribute('aria-pressed', 'false');
 
 	// Settings between two steps of a slider stay as they are.
-	await expect(page.getByRole('spinbutton', { name: 'Frequency' })).toHaveValue('0.32');
+	await expect(page.getByRole('spinbutton', { name: 'Rainbows' })).toHaveValue('0.32');
 
 	// A change makes it something else, which can be saved.
 	const speed = page.getByRole('spinbutton', { name: 'Speed' });

@@ -38,36 +38,71 @@ class MeltSparkle(AudioReactiveEffect, HSVEffect):
                 "colors and makes them swell."
             ),
         ] = Field(0.5, description="Audio Reactive modifier", ge=0.0001, le=1)
-        bg_bright: CoercedFloat = Field(
-            0.4, description="Brightness of the melt effect", ge=0, le=1
-        )
-        lava_width: CoercedFloat = Field(
-            0.5, description="Size of the melting lava sections", ge=0, le=1
-        )
-        strobe_threshold: CoercedFloat = Field(
+        bg_bright: Annotated[
+            CoercedFloat,
+            InForms(
+                title="Brightness of the bands",
+                help="Lower lets the white flashes stand out more.",
+            ),
+        ] = Field(0.4, description="Brightness of the melt effect", ge=0, le=1)
+        lava_width: Annotated[
+            CoercedFloat,
+            InForms(
+                title="Width of the bands",
+                help="Higher leaves less darkness between them.",
+            ),
+        ] = Field(0.5, description="Size of the melting lava sections", ge=0, le=1)
+        strobe_threshold: Annotated[
+            CoercedFloat,
+            InForms(
+                title="Threshold for flashes",
+                help="How loud the high sounds have to be for a flash. Lower gives "
+                "more of them.",
+            ),
+        ] = Field(
             0.75,
             description="Cutoff for quiet sounds. Higher -> only loud sounds are detected",
             ge=0,
             le=1,
         )
-        strobe_rate: CoercedFloat = Field(
-            0.75, description="Higher numbers -> more strobes", ge=0, le=1
-        )
-        strobe_width: CoercedFloat = Field(
+        strobe_rate: Annotated[
+            CoercedFloat,
+            InForms(
+                title="Flashes in a row",
+                help="How soon one flash can follow the last. At 0 there is one a "
+                "second at most.",
+            ),
+        ] = Field(0.75, description="Higher numbers -> more strobes", ge=0, le=1)
+        strobe_width: Annotated[
+            CoercedFloat,
+            InForms(
+                title="Length of a flash",
+                help="At 0 it is one LED, and at 1 nearly the whole light.",
+            ),
+        ] = Field(
             0.3,
             description="Percussive strobe width, from one pixel to the full length",
             ge=0.0,
             le=1.0,
         )
-        strobe_decay_rate: CoercedFloat = Field(
+        strobe_decay_rate: Annotated[
+            CoercedFloat,
+            InForms(
+                title="Fade speed of a flash",
+                help="How fast each flash goes out. Higher is shorter and sharper.",
+            ),
+        ] = Field(
             0.25,
             description="Percussive strobe decay rate. Higher -> decays faster.",
             ge=0,
             le=1,
         )
-        strobe_blur: CoercedFloat = Field(
-            3.5, description="How much to blur the strobes", ge=0, le=10
-        )
+        strobe_blur: Annotated[
+            CoercedFloat,
+            InForms(
+                title="Blur of the flashes", help="How soft their edges are. 0: sharp."
+            ),
+        ] = Field(3.5, description="How much to blur the strobes", ge=0, le=10)
 
     config = TypedConfig(Config)
 

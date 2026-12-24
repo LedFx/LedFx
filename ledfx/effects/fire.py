@@ -27,22 +27,25 @@ class Fire(AudioReactiveEffect, HSVEffect):
         color_shift: Annotated[
             CoercedFloat,
             InForms(
-                help="Where in the gradient the flames take their colors from: 0 is its "
-                "start, 0.5 its middle, and 1 its start again."
+                title="Color shift",
+                help="Where in the gradient the flames take their colors from: 0 is "
+                "its start, 0.5 its middle, and 1 its start again.",
             ),
         ] = Field(0.15, ge=0, le=1)
         intensity: Annotated[
             CoercedInt,
             InForms(
+                title="Sparks",
                 help="How many sparks burn at the same time. More of them make a "
-                "brighter fire."
+                "brighter fire.",
             ),
         ] = Field(8, ge=1, le=30)
         fade_chance: Annotated[
             CoercedFloat,
             InForms(
+                title="Fade speed of the sparks",
                 help="How soon a spark goes out for a new one. Higher is brighter near "
-                "the start of the light; with lower, sparks run further."
+                "the start of the light; with lower, sparks run further.",
             ),
         ] = Field(0.5, ge=0.05, le=1.0)
 

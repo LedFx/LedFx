@@ -44,17 +44,42 @@ class Radial2d(Twod):
         source_virtual: Annotated[
             str,
             FromSource("virtuals", legacy=True, former_unset="unknown"),
-            InForms(title="Source light", help="The light whose pixels it takes."),
+            InForms(
+                title="Source light",
+                help="The light whose picture it bends into the shape.",
+            ),
         ] = Field("", description="The virtual from which to source the 1d pixels")
-        edges: CoercedInt = Field(0, description="Edges count of mapping", ge=0, le=8)
-        x_offset: CoercedFloat = Field(
-            0.5, description="X offset for center point", ge=0.0, le=1.0
-        )
-        y_offset: CoercedFloat = Field(
-            0.5, description="Y offset for center point", ge=0.0, le=1.0
-        )
-        twist: CoercedFloat = Field(0, description="twist that thing", ge=-4, le=4)
-        polygon: bool = Field(True, description="Use polygonal or radial lobes")
+        edges: Annotated[
+            CoercedInt,
+            InForms(
+                help="0: a circle. 1: straight lines. 2: an oval. From 3 on: a shape "
+                "with so many corners."
+            ),
+        ] = Field(0, description="Edges count of mapping", ge=0, le=8)
+        x_offset: Annotated[
+            CoercedFloat,
+            InForms(
+                title="Middle, from left to right",
+                help="0 is the left edge and 1 the right one.",
+            ),
+        ] = Field(0.5, description="X offset for center point", ge=0.0, le=1.0)
+        y_offset: Annotated[
+            CoercedFloat,
+            InForms(
+                title="Middle, from top to bottom",
+                help="0 is the top and 1 the bottom.",
+            ),
+        ] = Field(0.5, description="Y offset for center point", ge=0.0, le=1.0)
+        twist: Annotated[
+            CoercedFloat,
+            InForms(
+                help="Winds the picture into a spiral. Below 0: the other way round."
+            ),
+        ] = Field(0, description="twist that thing", ge=-4, le=4)
+        polygon: Annotated[
+            bool,
+            InForms(title="Straight edges", help="From 3 edges on. Off: round leaves."),
+        ] = Field(True, description="Use polygonal or radial lobes")
         rotation: Annotated[
             CoercedFloat,
             InForms(
@@ -62,20 +87,32 @@ class Radial2d(Twod):
                 "of a turn. You see no change while Edges and Twist are 0."
             ),
         ] = Field(0, description="static rotation", ge=-0.5, le=0.5)
-        spin: CoercedFloat = Field(
+        spin: Annotated[
+            CoercedFloat,
+            InForms(
+                help="How fast the sound turns the picture. Below 0: the other way "
+                "round."
+            ),
+        ] = Field(
             0.0,
             description="Spin the radial effect to the audio impulse",
             ge=-1.0,
             le=1.0,
         )
         frequency_range: Annotated[
-            str, OneOf(list(AudioReactiveEffect.POWER_FUNCS_MAPPING.keys()))
+            str,
+            OneOf(list(AudioReactiveEffect.POWER_FUNCS_MAPPING.keys())),
+            InForms(help="The part of the sound that turns the picture."),
         ] = Field(
             "Lows (beat+bass)", description="Frequency range for the spin impulse"
         )
-        star: CoercedFloat = Field(
-            0.0, description="pull polygon points to star shape", ge=-1.0, le=1.0
-        )
+        star: Annotated[
+            CoercedFloat,
+            InForms(
+                help="Below 0 the corners get sharper, as those of a star. Above 0 the "
+                "edges get wavy. Only with Straight edges, and from 3 edges on."
+            ),
+        ] = Field(0.0, description="pull polygon points to star shape", ge=-1.0, le=1.0)
 
     config = TypedConfig(Config)
 

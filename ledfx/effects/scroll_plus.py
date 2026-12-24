@@ -1,11 +1,14 @@
+from typing import Annotated
+
 import numpy as np
 from pydantic import Field
 
 from ledfx.color import parse_color
-from ledfx.configuration.fields import CoercedFloat, Color
+from ledfx.configuration.fields import CoercedFloat, InForms
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.effects import Mirror
 from ledfx.effects.audio import AudioReactiveEffect
+from ledfx.effects.settings import BassColor, Blur, HighsColor, MidsColor
 
 
 class ScrollAudioEffect(AudioReactiveEffect):
@@ -19,28 +22,45 @@ class ScrollAudioEffect(AudioReactiveEffect):
     USES_MELBANK_RANGE = True
 
     class Config(AudioReactiveEffect.Config):
-        blur: CoercedFloat = Field(
-            3.0, description="Amount to blur the effect", ge=0.0, le=10
-        )
+        blur: Blur = Field(3.0, description="Amount to blur the effect", ge=0.0, le=10)
         mirror: Mirror = Field(True, description="Mirror the effect")
-        scroll_per_sec: CoercedFloat = Field(
-            0.7, description="Device width to scroll per second", ge=0.01, le=2
-        )
-        decay_per_sec: CoercedFloat = Field(
+        scroll_per_sec: Annotated[
+            CoercedFloat,
+            InForms(
+                title="Speed",
+                help="How fast the streaks run: at 1 they cross the light in a "
+                "second, at 0.5 in two.",
+            ),
+        ] = Field(0.7, description="Device width to scroll per second", ge=0.01, le=2)
+        decay_per_sec: Annotated[
+            CoercedFloat,
+            InForms(
+                title="Fade speed",
+                help="How fast the streaks fade while they run. At 0 they stay bright "
+                "to the end.",
+            ),
+        ] = Field(
             0.5,
             description="Decay rate of the scroll per second, kind of",
             ge=0.0,
             le=2.0,
         )
-        threshold: CoercedFloat = Field(
+        threshold: Annotated[
+            CoercedFloat,
+            InForms(
+                help="Sounds quieter than this show nothing. At 0 every sound shows."
+            ),
+        ] = Field(
             0.0,
             description="Cutoff for quiet sounds. Higher -> only loud sounds are detected",
             ge=0,
             le=1,
         )
-        color_lows: Color = Field("#FF0000", description="Color of low, bassy sounds")
-        color_mids: Color = Field("#00FF00", description="Color of midrange sounds")
-        color_high: Color = Field("#0000FF", description="Color of high sounds")
+        color_lows: BassColor = Field(
+            "#FF0000", description="Color of low, bassy sounds"
+        )
+        color_mids: MidsColor = Field("#00FF00", description="Color of midrange sounds")
+        color_high: HighsColor = Field("#0000FF", description="Color of high sounds")
 
     config = TypedConfig(Config)
 

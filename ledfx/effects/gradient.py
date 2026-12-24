@@ -71,7 +71,9 @@ class GradientEffect(Effect):
             "auto",
             description="Follow global Now Playing settings, use the saved gradient, or follow album art",
         )
-        gradient: Gradient = Field(
+        gradient: Annotated[
+            Gradient, InForms(help="The colors that the effect uses.")
+        ] = Field(
             "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(255, 120, 0) 14%, rgb(255, 200, 0) 28%, rgb(0, 255, 0) 42%, rgb(0, 199, 140) 56%, rgb(0, 0, 255) 70%, rgb(128, 0, 128) 84%, rgb(255, 0, 178) 98%)",
             description="Color gradient to display",
         )
@@ -87,8 +89,8 @@ class GradientEffect(Effect):
             CoercedFloat,
             InForms(
                 title="Extra color speed with the bass",
-                help="How much faster the colors move while the bass is loud: at 1 up "
-                "to twice as fast. Only while Color speed is above 0.",
+                help="How much faster the colors move while the bass is loud: at 1 "
+                "up to twice as fast. Only while Color speed is above 0.",
                 advanced=True,
             ),
         ] = Field(
@@ -307,7 +309,7 @@ class TemporalGradientEffect(TemporalEffect, GradientEffect, ModulateEffect):
             CoercedFloat,
             InForms(
                 help="How fast the colors and the brightness move. You see no change "
-                "while Color speed is 0 and Modulate is off."
+                "while Color speed is 0 and Moving brightness is off."
             ),
         ] = Field(1.0, description="Speed of the effect", ge=0.1, le=10)
 

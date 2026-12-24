@@ -1,9 +1,9 @@
-from typing import ClassVar
+from typing import Annotated, ClassVar
 
 import numpy as np
 from pydantic import Field
 
-from ledfx.configuration.fields import CoercedInt
+from ledfx.configuration.fields import CoercedInt, InForms
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.effects.audio import AudioReactiveEffect
 
@@ -19,7 +19,13 @@ class SpectrumAudioEffect(AudioReactiveEffect):
     USES_MELBANK_RANGE = True
 
     class Config(AudioReactiveEffect.Config):
-        rgb_mix: CoercedInt = Field(
+        rgb_mix: Annotated[
+            CoercedInt,
+            InForms(
+                title="Mix of the colors",
+                help="Swaps what red, green and blue stand for, in six ways.",
+            ),
+        ] = Field(
             0,
             description="How the melbank filters are applied to the RGB values",
             ge=0,

@@ -9149,7 +9149,7 @@ export interface components {
             advanced?: boolean | null;
             /**
              * Align
-             * @description Alignment of bands
+             * @description Where in its part of the light each bar starts.
              * @enum {string}
              */
             align?: "left" | "right" | "invert" | "center";
@@ -9161,7 +9161,7 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Apply a background color
+             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
              */
             background_color?: string;
             /**
@@ -9171,12 +9171,12 @@ export interface components {
             band_count?: number;
             /**
              * Blur
-             * @description Amount to blur the effect
+             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description Brightness of strip
+             * @description At 0.5, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
@@ -9192,7 +9192,7 @@ export interface components {
             /**
              * Gradient
              * Format: gradient
-             * @description Color gradient to display
+             * @description The colors that the effect uses.
              */
             gradient?: string;
             /**
@@ -9232,7 +9232,7 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Apply a background color
+             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
              */
             background_color?: string;
             /**
@@ -9242,12 +9242,12 @@ export interface components {
             band_count?: number;
             /**
              * Blur
-             * @description Amount to blur the effect
+             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description Brightness of strip
+             * @description At 0.5, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
@@ -9261,19 +9261,19 @@ export interface components {
              */
             flip?: boolean;
             /**
-             * Flip gradient
-             * @description Flip Gradient
+             * Turn the gradient around
+             * @description The bars have its last colors first.
              */
             flip_gradient?: boolean;
             /**
              * Flip horizontal
-             * @description Flip horizontally
+             * @description Swaps left and right.
              */
             flip_horizontal?: boolean;
             /**
              * Gradient
              * Format: gradient
-             * @description Color gradient to display
+             * @description The colors that the effect uses.
              */
             gradient?: string;
             /**
@@ -9313,33 +9313,33 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Apply a background color
+             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
              */
             background_color?: string;
             /**
-             * Beat offset
-             * @description Offset the beat
+             * Shift against the beat
+             * @description Shows everything earlier: at 0.5, by half a beat.
              */
             beat_offset?: number;
             /**
-             * Beat skip
-             * @description Skips odd or even beats
+             * Skip beats
+             * @description The light is dark on these beats.
              * @enum {string}
              */
             beat_skip?: "none" | "odds" | "even";
             /**
              * Blur
-             * @description Amount to blur the effect
+             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description Brightness of strip
+             * @description At 0.5, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
              * Color step
-             * @description Amount of color change per beat
+             * @description How far each new color is from the last one in the gradient: at 0.25, a quarter of it.
              */
             color_step?: number;
             /**
@@ -9348,8 +9348,8 @@ export interface components {
              */
             diag?: boolean;
             /**
-             * Ease method
-             * @description Acceleration profile of bar
+             * Pace within a beat
+             * @description How the bar gets faster and slower on its way.
              * @enum {string}
              */
             ease_method?: "ease_in_out" | "ease_in" | "ease_out" | "linear";
@@ -9361,7 +9361,7 @@ export interface components {
             /**
              * Gradient
              * Format: gradient
-             * @description Color gradient to display
+             * @description The colors that the effect uses.
              */
             gradient?: string;
             /**
@@ -9381,8 +9381,8 @@ export interface components {
              */
             gradient_source?: "auto" | "manual" | "album";
             /**
-             * Invert
-             * @description Swap the two beats of the animation, to run opposite to a Bar that starts at the same time
+             * Swap the two halves
+             * @description Runs the two beats of the movement in the other order, so that this light and another one move against each other.
              */
             invert?: boolean;
             /**
@@ -9392,13 +9392,13 @@ export interface components {
             mirror?: boolean;
             /**
              * Mode
-             * @description Choose from different animations
+             * @description How the bar runs along the light.
              * @enum {string}
              */
             mode?: "bounce" | "wipe" | "in-out";
             /**
-             * Skip every
-             * @description If skipping beats, skip every
+             * Beats to skip in a row
+             * @description With 2, the light is dark for two beats, then lit for two.
              * @enum {integer}
              */
             skip_every?: 1 | 2;
@@ -9418,22 +9418,22 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Color of Background
+             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
              */
             background_color?: string;
             /**
              * Blur
-             * @description Amount to blur the effect
+             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description Brightness of strip
+             * @description At 0.5, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
-             * Decay
-             * @description Rate of color decay
+             * Afterglow
+             * @description How long the bar glows after a beat. Higher is longer.
              */
             decay?: number;
             /**
@@ -9453,14 +9453,14 @@ export interface components {
             flip?: boolean;
             /**
              * Frequency range
-             * @description Frequency range for the beat detection
+             * @description The part of the sound that the effect follows.
              * @enum {string}
              */
             frequency_range?: "Beat" | "Bass" | "Lows (beat+bass)" | "Mids" | "High";
             /**
              * Gradient
              * Format: gradient
-             * @description Color gradient to display
+             * @description The colors that the effect uses.
              */
             gradient?: string;
             /**
@@ -9485,8 +9485,8 @@ export interface components {
              */
             mirror?: boolean;
             /**
-             * Multiplier
-             * @description Make the reactive bar bigger/smaller
+             * Reactivity
+             * @description How far the bar jumps with the sound. At 0 there is none.
              */
             multiplier?: number;
         };
@@ -9505,7 +9505,7 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Apply a background color
+             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
              */
             background_color?: string;
             /**
@@ -9516,12 +9516,12 @@ export interface components {
             background_mode?: "additive" | "overwrite";
             /**
              * Blur
-             * @description Amount to blur the effect
+             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description Brightness of strip
+             * @description At 0.5, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
@@ -9530,14 +9530,14 @@ export interface components {
              */
             diag?: boolean;
             /**
-             * Draw
-             * @description How to plot the data
+             * Graph
+             * @description How the graph is drawn.
              * @enum {string}
              */
             draw?: "Points" | "Lines" | "Fill";
             /**
              * Show a frame on LedFx's computer
-             * @description dump image
+             * @description Opens the next frame as a picture on the computer that LedFx runs on.
              */
             dump?: boolean;
             /**
@@ -9547,29 +9547,29 @@ export interface components {
             flip?: boolean;
             /**
              * Flip horizontal
-             * @description flip the image horizontally
+             * @description Swaps left and right.
              */
             flip_horizontal?: boolean;
             /**
              * Flip vertical
-             * @description flip the image vertically
+             * @description Swaps top and bottom.
              */
             flip_vertical?: boolean;
             /**
              * Frequency range
-             * @description Frequency range for the beat detection
+             * @description The part of the sound that the effect follows.
              * @enum {string}
              */
             frequency_range?: "Beat" | "Bass" | "Lows (beat+bass)" | "Mids" | "High";
             /**
-             * Gradient power
-             * @description Use gradient in power dimension instead of time
+             * Colors by loudness
+             * @description The gradient goes from quiet to loud. Off: along the time.
              */
             grad_power?: boolean;
             /**
              * Gradient
              * Format: gradient
-             * @description Color gradient to display
+             * @description The colors that the effect uses.
              */
             gradient?: string;
             /**
@@ -9594,33 +9594,33 @@ export interface components {
              */
             mirror?: boolean;
             /**
-             * Mirror effect
-             * @description mirror effect
+             * Grow from the middle
+             * @description The graph goes up and down from the middle. Off: up from the bottom.
              */
             mirror_effect?: boolean;
             /**
              * Points
-             * @description How many historical points to capture
+             * @description How many moments of the sound the graph shows. More is finer.
              */
             points?: number;
             /**
              * Rotate
-             * @description 90 Degree rotations
+             * @description By how many quarter turns the picture is turned.
              */
             rotate?: number;
             /**
-             * Scroll time
-             * @description How many seconds a sound takes to move across the whole picture.
+             * Time across the picture (seconds)
+             * @description How long a sound takes to move from one side to the other.
              */
             scroll_time?: number;
             /**
-             * Size
-             * @description Line width only
+             * Line width (LEDs)
+             * @description Only when the graph is drawn with lines.
              */
             size?: number;
             /**
              * Show a test pattern
-             * @description ignore audio input
+             * @description To check how the matrix is set up.
              */
             test?: boolean;
         };
@@ -9633,7 +9633,7 @@ export interface components {
             advanced?: boolean | null;
             /**
              * Background
-             * @description The light whose picture is the background.
+             * @description The light that you see where the mask is dark.
              */
             background?: string;
             /**
@@ -9644,23 +9644,23 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Apply a background color
+             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
              */
             background_color?: string;
             /**
-             * Background stretch
-             * @description How to stretch the background source pixles to the effect pixels
+             * Fit of the background
+             * @description How it fits this light, if its own has another shape.
              * @enum {string}
              */
             background_stretch?: "2d full" | "2d tile";
             /**
              * Blur
-             * @description Amount to blur the effect
+             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description Brightness of strip
+             * @description At 0.5, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
@@ -9675,33 +9675,33 @@ export interface components {
             flip?: boolean;
             /**
              * Foreground
-             * @description The light whose picture is the foreground.
+             * @description The light that you see where the mask is bright.
              */
             foreground?: string;
             /**
-             * Foreground stretch
-             * @description How to stretch the foreground source pixles to the effect pixels
+             * Fit of the foreground
+             * @description How it fits this light, if its own has another shape.
              * @enum {string}
              */
             foreground_stretch?: "2d full" | "2d tile";
             /**
-             * Invert mask
-             * @description Switch Foreground and Background
+             * Invert the mask
+             * @description You see the foreground where the mask is dark, and the background where it is bright.
              */
             invert_mask?: boolean;
             /**
              * Mask
-             * @description The light whose picture is the mask.
+             * @description The light that decides what you see: the foreground where it is bright, the background where it is dark.
              */
             mask?: string;
             /**
-             * Mask cutoff
-             * @description 1 default = luminance as alpha, anything below 1 is mask cutoff
+             * Cut-off of the mask
+             * @description At 1 the two lights mix by how bright the mask is. Below 1 each place shows one of them, and the lower it is, the brighter the mask has to be for the foreground.
              */
             mask_cutoff?: number;
             /**
-             * Mask stretch
-             * @description How to stretch the mask source pixles to the effect pixels
+             * Fit of the mask
+             * @description How it fits this light, if its own has another shape.
              * @enum {string}
              */
             mask_stretch?: "2d full" | "2d tile";
@@ -9726,17 +9726,17 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Apply a background color
+             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
              */
             background_color?: string;
             /**
              * Blur
-             * @description Amount to blur the effect
+             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description Brightness of strip
+             * @description At 0.5, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
@@ -9757,7 +9757,7 @@ export interface components {
             /**
              * Gradient
              * Format: gradient
-             * @description Color gradient to display
+             * @description The colors that the effect uses.
              */
             gradient?: string;
             /**
@@ -9807,7 +9807,7 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Apply a background color
+             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
              */
             background_color?: string;
             /**
@@ -9817,12 +9817,12 @@ export interface components {
             block_count?: number;
             /**
              * Blur
-             * @description Amount to blur the effect
+             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description Brightness of strip
+             * @description At 0.5, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
@@ -9838,7 +9838,7 @@ export interface components {
             /**
              * Gradient
              * Format: gradient
-             * @description Color gradient to display
+             * @description The colors that the effect uses.
              */
             gradient?: string;
             /**
@@ -9867,7 +9867,7 @@ export interface components {
         EffectConfig_clone: {
             /**
              * Horizontal offset (pixels)
-             * @description pixels across offset of grab
+             * @description How far from the left of the screen the copied part starts.
              */
             across?: number;
             /**
@@ -9883,7 +9883,7 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Apply a background color
+             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
              */
             background_color?: string;
             /**
@@ -9894,12 +9894,12 @@ export interface components {
             background_mode?: "additive" | "overwrite";
             /**
              * Blur
-             * @description Amount to blur the effect
+             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description Brightness of strip
+             * @description At 0.5, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
@@ -9909,12 +9909,12 @@ export interface components {
             diag?: boolean;
             /**
              * Vertical offset (pixels)
-             * @description pixels down offset of grab
+             * @description How far below the top of the screen the copied part starts.
              */
             down?: number;
             /**
              * Show a frame on LedFx's computer
-             * @description dump image
+             * @description Opens the next frame as a picture on the computer that LedFx runs on.
              */
             dump?: boolean;
             /**
@@ -9924,17 +9924,17 @@ export interface components {
             flip?: boolean;
             /**
              * Flip horizontal
-             * @description flip the image horizontally
+             * @description Swaps left and right.
              */
             flip_horizontal?: boolean;
             /**
              * Flip vertical
-             * @description flip the image vertically
+             * @description Swaps top and bottom.
              */
             flip_vertical?: boolean;
             /**
-             * Height
-             * @description height of grab
+             * Height (pixels)
+             * @description How much of the screen it copies, from top to bottom.
              */
             height?: number;
             /**
@@ -9944,22 +9944,22 @@ export interface components {
             mirror?: boolean;
             /**
              * Rotate
-             * @description 90 Degree rotations
+             * @description By how many quarter turns the picture is turned.
              */
             rotate?: number;
             /**
              * Screen
-             * @description Source screen for grab
+             * @description Which screen it copies: 1 is the first, and 0 is all of them side by side.
              */
             screen?: number;
             /**
              * Show a test pattern
-             * @description ignore audio input
+             * @description To check how the matrix is set up.
              */
             test?: boolean;
             /**
-             * Width
-             * @description width of grab
+             * Width (pixels)
+             * @description How much of the screen it copies, from left to right.
              */
             width?: number;
         };
@@ -9978,17 +9978,17 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Apply a background color
+             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
              */
             background_color?: string;
             /**
              * Blur
-             * @description Amount to blur the effect
+             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description Brightness of strip
+             * @description At 0.5, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
@@ -10002,18 +10002,18 @@ export interface components {
              */
             flip?: boolean;
             /**
-             * Floor
-             * @description Note strength shown as dark: below it a note lights nothing
+             * Threshold
+             * @description Notes weaker than this show nothing.
              */
             floor?: number;
             /**
              * Gap
-             * @description A dark LED between segments
+             * @description A dark LED between the notes.
              */
             gap?: boolean;
             /**
-             * Level decay (seconds)
-             * @description Seconds for the levels the notes are measured against to fall by half
+             * Time to follow quieter music (seconds)
+             * @description How long it takes, when the music gets quieter, until its notes are half as bright again.
              */
             level_decay_s?: number;
             /**
@@ -10023,7 +10023,7 @@ export interface components {
             mirror?: boolean;
             /**
              * Smoothing
-             * @description How much of the last frame stays
+             * @description Higher is softer and calmer: more of the last picture stays in the next.
              */
             smoothing?: number;
         };
@@ -10042,7 +10042,7 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Apply a background color
+             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
              */
             background_color?: string;
             /**
@@ -10052,17 +10052,17 @@ export interface components {
             background_mode?: "additive" | "overwrite";
             /**
              * Blur
-             * @description Amount to blur the effect
+             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description Brightness of strip
+             * @description At 0.5, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
-             * Center smoothing
-             * @description Soften the center point
+             * Soft middle
+             * @description How much the smallest rings run into each other. 0: not at all.
              */
             center_smoothing?: number;
             /**
@@ -10072,7 +10072,7 @@ export interface components {
             diag?: boolean;
             /**
              * Show a frame on LedFx's computer
-             * @description dump image
+             * @description Opens the next frame as a picture on the computer that LedFx runs on.
              */
             dump?: boolean;
             /**
@@ -10082,24 +10082,24 @@ export interface components {
             flip?: boolean;
             /**
              * Flip horizontal
-             * @description flip the image horizontally
+             * @description Swaps left and right.
              */
             flip_horizontal?: boolean;
             /**
              * Flip vertical
-             * @description flip the image vertically
+             * @description Swaps top and bottom.
              */
             flip_vertical?: boolean;
             /**
              * Frequency range
-             * @description Frequency range for beat detection
+             * @description The part of the sound that the effect follows.
              * @enum {string}
              */
             frequency_range?: "Beat" | "Bass" | "Lows (beat+bass)" | "Mids" | "High";
             /**
              * Gradient
              * Format: gradient
-             * @description Color gradient to display
+             * @description The colors that the effect uses.
              */
             gradient?: string;
             /**
@@ -10113,8 +10113,8 @@ export interface components {
              */
             gradient_roll_bass?: number;
             /**
-             * Gradient scale
-             * @description Scales the gradient
+             * Width of the rings
+             * @description Higher gives fewer and wider rings.
              */
             gradient_scale?: number;
             /**
@@ -10124,13 +10124,13 @@ export interface components {
              */
             gradient_source?: "auto" | "manual" | "album";
             /**
-             * Idle speed
-             * @description Idle motion speed
+             * Speed
+             * @description How fast the rings run by themselves, also in silence.
              */
             idle_speed?: number;
             /**
-             * Invert
-             * @description Invert propagation direction
+             * Run inwards
+             * @description The rings run to the middle. Off: away from it.
              */
             invert?: boolean;
             /**
@@ -10139,23 +10139,23 @@ export interface components {
              */
             mirror?: boolean;
             /**
-             * Power multiplier
-             * @description Frequency range's power multiplier
+             * Reactivity
+             * @description How much faster the rings run the louder the sound is. At 0 the sound changes nothing.
              */
             power_multiplier?: number;
             /**
              * Rotate
-             * @description 90 Degree rotations
+             * @description By how many quarter turns the picture is turned.
              */
             rotate?: number;
             /**
-             * Stretch height
-             * @description Stretches the gradient vertically
+             * Height of the rings
+             * @description At 1 they are round, and above it taller than wide.
              */
             stretch_height?: number;
             /**
              * Show a test pattern
-             * @description ignore audio input
+             * @description To check how the matrix is set up.
              */
             test?: boolean;
         };
@@ -10174,22 +10174,22 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Apply a background color
+             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
              */
             background_color?: string;
             /**
              * Blur
-             * @description Amount to blur the effect
+             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description Brightness of strip
+             * @description At 0.5, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
              * Chop speed
-             * @description Chop modifier
+             * @description How fast the dark gaps between the stripes move.
              */
             chop?: number;
             /**
@@ -10210,7 +10210,7 @@ export interface components {
             /**
              * Gradient
              * Format: gradient
-             * @description Color gradient to display
+             * @description The colors that the effect uses.
              */
             gradient?: string;
             /**
@@ -10245,21 +10245,21 @@ export interface components {
              */
             speed?: number;
             /**
-             * Stretch
-             * @description Stretch modifier
+             * Detail
+             * @description Higher gives more and finer stripes.
              */
             stretch?: number;
             /**
              * Sway
-             * @description Sway modifier
+             * @description How fast the stripes go to and fro.
              */
             sway?: number;
         };
         /** EffectConfig_digitalrain2d */
         EffectConfig_digitalrain2d: {
             /**
-             * Add speed
-             * @description Number of code lines to add per second
+             * New lines per second
+             * @description Higher fills the matrix sooner.
              */
             add_speed?: number;
             /**
@@ -10275,7 +10275,7 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Apply a background color
+             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
              */
             background_color?: string;
             /**
@@ -10286,17 +10286,17 @@ export interface components {
             background_mode?: "additive" | "overwrite";
             /**
              * Blur
-             * @description Amount to blur the effect
+             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description Brightness of strip
+             * @description At 0.5, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
-             * Count
-             * @description Number of code lines in the matrix as a multiplier of matrix pixel width
+             * Lines
+             * @description How many lines there can be at the same time, for each LED across the matrix: at 1.9, nearly two.
              */
             count?: number;
             /**
@@ -10306,7 +10306,7 @@ export interface components {
             diag?: boolean;
             /**
              * Show a frame on LedFx's computer
-             * @description dump image
+             * @description Opens the next frame as a picture on the computer that LedFx runs on.
              */
             dump?: boolean;
             /**
@@ -10316,18 +10316,18 @@ export interface components {
             flip?: boolean;
             /**
              * Flip horizontal
-             * @description flip the image horizontally
+             * @description Swaps left and right.
              */
             flip_horizontal?: boolean;
             /**
              * Flip vertical
-             * @description flip the image vertically
+             * @description Swaps top and bottom.
              */
             flip_vertical?: boolean;
             /**
              * Gradient
              * Format: gradient
-             * @description Color gradient to display
+             * @description The colors of the lines. Each line has one of them.
              */
             gradient?: string;
             /**
@@ -10347,8 +10347,8 @@ export interface components {
              */
             gradient_source?: "auto" | "manual" | "album";
             /**
-             * Impulse decay
-             * @description Decay filter applied to the impulse for development
+             * Fade speed of a beat
+             * @description How fast what a beat does wears off. Higher is short and sharp, lower is long and soft.
              */
             impulse_decay?: number;
             /**
@@ -10357,38 +10357,38 @@ export interface components {
              */
             mirror?: boolean;
             /**
-             * Multiplier
-             * @description audio injection multiplier, 0 is none
+             * Reactivity
+             * @description How much faster the lines fall the louder the sound is. At 0 the sound changes nothing.
              */
             multiplier?: number;
             /**
              * Rotate
-             * @description 90 Degree rotations
+             * @description By how many quarter turns the picture is turned.
              */
             rotate?: number;
             /**
              * Shortest time to fall (seconds)
-             * @description Minimum number of seconds for a code line to run from top to bottom
+             * @description How long the fastest lines take from top to bottom when there is no sound.
              */
             run_seconds?: number;
             /**
-             * Tail
-             * @description Code line tail length as a % of the matrix
+             * Length of the tail (%)
+             * @description How much of the matrix the tail of a line covers from top to bottom.
              */
             tail?: number;
             /**
-             * Tail segments
-             * @description Number of tail segments
+             * Steps in the tail
+             * @description In how many steps the tail gets darker. More is smoother.
              */
             tail_segments?: number;
             /**
              * Show a test pattern
-             * @description ignore audio input
+             * @description To check how the matrix is set up.
              */
             test?: boolean;
             /**
-             * Width
-             * @description Width of code lines as % of matrix
+             * Width of a line (%)
+             * @description How much of the matrix one line takes from left to right. It is one LED at least.
              */
             width?: number;
         };
@@ -10407,17 +10407,17 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Apply a background color
+             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
              */
             background_color?: string;
             /**
              * Blur
-             * @description Amount to blur the effect
+             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description Brightness of strip
+             * @description At 0.5, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
@@ -10466,40 +10466,40 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Apply a background color
+             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
              */
             background_color?: string;
             /**
              * Blur
-             * @description Amount to blur the effect
+             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description Brightness of strip
+             * @description At 0.5, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
-             * Color cycler
-             * @description Change colors in time with the beat
+             * New colors on the beat
+             * @description Each beat gives the bass, the mids or the highs in turn another color.
              */
             color_cycler?: boolean;
             /**
-             * Color high
+             * Color of the highs
              * Format: color
-             * @description Color of high sounds
+             * @description For high sounds, such as cymbals.
              */
             color_high?: string;
             /**
-             * Color lows
+             * Color of the bass
              * Format: color
-             * @description Color of low, bassy sounds
+             * @description For low sounds, such as a kick drum.
              */
             color_lows?: string;
             /**
-             * Color mids
+             * Color of the mids
              * Format: color
-             * @description Color of midrange sounds
+             * @description For sounds in the middle, such as voices.
              */
             color_mids?: string;
             /**
@@ -10518,14 +10518,14 @@ export interface components {
              */
             mirror?: boolean;
             /**
-             * Mixing mode
-             * @description Mode of combining each frequencies' colors
+             * Where the colors meet
+             * @description What you see where two of them reach the same LEDs.
              * @enum {string}
              */
             mixing_mode?: "additive" | "overlap";
             /**
-             * Sensitivity
-             * @description Responsiveness to changes in sound
+             * Response speed
+             * @description How fast the colors follow the sound. Higher is livelier, lower is calmer.
              */
             sensitivity?: number;
         };
@@ -10544,17 +10544,17 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Apply a background color
+             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
              */
             background_color?: string;
             /**
              * Blur
-             * @description Amount to blur the effect
+             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description Brightness of strip
+             * @description At 0.5, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
@@ -10575,7 +10575,7 @@ export interface components {
             /**
              * Gradient
              * Format: gradient
-             * @description Color gradient to display
+             * @description The colors that the effect uses.
              */
             gradient?: string;
             /**
@@ -10619,7 +10619,7 @@ export interface components {
             advanced?: boolean | null;
             /**
              * Align
-             * @description Alignment of bands
+             * @description Where in its part of the light each bar starts.
              * @enum {string}
              */
             align?: "left" | "right" | "invert" | "center";
@@ -10631,17 +10631,17 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Apply a background color
+             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
              */
             background_color?: string;
             /**
              * Blur
-             * @description Amount to blur the effect
+             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description Brightness of strip
+             * @description At 0.5, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
@@ -10657,12 +10657,12 @@ export interface components {
             /**
              * Gradient
              * Format: gradient
-             * @description Color gradient to display
+             * @description The colors that the effect uses.
              */
             gradient?: string;
             /**
-             * Gradient repeat
-             * @description Repeat the gradient into segments
+             * Bars
+             * @description How many bars there are, each for its own range of the sound, from bass to treble.
              */
             gradient_repeat?: number;
             /**
@@ -10702,7 +10702,7 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Apply a background color
+             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
              */
             background_color?: string;
             /**
@@ -10712,23 +10712,23 @@ export interface components {
              */
             background_mode?: "additive" | "overwrite";
             /**
-             * Bands
-             * @description Number of freq bands
+             * Bars
+             * @description How many bars there are, each for its own range of the sound, from bass to treble.
              */
             bands?: number;
             /**
              * Blur
-             * @description Amount to blur the effect
+             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description Brightness of strip
+             * @description At 0.5, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
-             * Center
-             * @description Center the equalizer bar
+             * Grow from the middle
+             * @description The bars grow from the middle to both sides. Off: from the bottom, or in a ring from its edge.
              */
             center?: boolean;
             /**
@@ -10738,12 +10738,12 @@ export interface components {
             diag?: boolean;
             /**
              * Show a frame on LedFx's computer
-             * @description dump image
+             * @description Opens the next frame as a picture on the computer that LedFx runs on.
              */
             dump?: boolean;
             /**
-             * Filtered
-             * @description Enable default melbank pipeline filtering
+             * Smoothing
+             * @description The bars move more calmly. Off: they jump with every sound.
              */
             filtered?: boolean;
             /**
@@ -10753,24 +10753,24 @@ export interface components {
             flip?: boolean;
             /**
              * Flip horizontal
-             * @description flip the image horizontally
+             * @description Swaps left and right.
              */
             flip_horizontal?: boolean;
             /**
              * Flip vertical
-             * @description flip the image vertically
+             * @description Swaps top and bottom.
              */
             flip_vertical?: boolean;
             /**
              * Frequency range
-             * @description Frequency range for spin impulse
+             * @description The part of the sound that turns the ring.
              * @enum {string}
              */
             frequency_range?: "Beat" | "Bass" | "Lows (beat+bass)" | "Mids" | "High";
             /**
              * Gradient
              * Format: gradient
-             * @description Color gradient to display
+             * @description The colors that the effect uses.
              */
             gradient?: string;
             /**
@@ -10791,7 +10791,7 @@ export interface components {
             gradient_source?: "auto" | "manual" | "album";
             /**
              * Loudest value, not the average
-             * @description Use max or mean value for bar size
+             * @description Each bar shows the loudest sound in its range. Off: the average of them.
              */
             max_vs_mean?: boolean;
             /**
@@ -10800,60 +10800,60 @@ export interface components {
              */
             mirror?: boolean;
             /**
-             * Peak color
+             * Color of the peak marks
              * Format: color
-             * @description Peak mark color
+             * @description Only with Peak marks.
              */
             peak_color?: string;
             /**
-             * Peak decay
-             * @description Decay filter applied to the peak value
+             * Fall speed of the peak marks
+             * @description How fast the marks come down to the bars again.
              */
             peak_decay?: number;
             /**
              * Peak marks
-             * @description Turn on white peak markers that follow a freq value filtered with decay
+             * @description A line above each bar shows how high it was a moment ago.
              */
             peak_marks?: boolean;
             /**
              * Size of the peak marks (%)
-             * @description Size of the tracer bar that follows a filtered value
+             * @description How much of the height each mark covers. 0: no marks.
              */
             peak_percent?: number;
             /**
-             * Power gradient
+             * Gradient on the bars
              * @description How each bar gets its color from the gradient.
              * @enum {string}
              */
             power_gradient?: "Off" | "Solid" | "Progressive" | "Stretch";
             /**
              * Ring
-             * @description Why be so square?
+             * @description The bars stand in a ring.
              */
             ring?: boolean;
             /**
              * Rotate
-             * @description 90 Degree rotations
+             * @description By how many quarter turns the picture is turned.
              */
             rotate?: number;
             /**
              * Spin
-             * @description Weeeeeeeeeee
+             * @description The ring turns with the sound. Only with Ring.
              */
             spin?: boolean;
             /**
-             * Spin decay
-             * @description Decay filter applied to the spin impulse
+             * Fade speed of the spin
+             * @description How fast the ring comes to rest after a loud sound. Higher is faster.
              */
             spin_decay?: number;
             /**
-             * Spin multiplier
-             * @description Spin impulse multiplier
+             * Spin reactivity
+             * @description How far the sound turns the ring. At 0 it stands still.
              */
             spin_multiplier?: number;
             /**
              * Show a test pattern
-             * @description ignore audio input
+             * @description To check how the matrix is set up.
              */
             test?: boolean;
         };
@@ -10872,17 +10872,17 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Apply a background color
+             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
              */
             background_color?: string;
             /**
              * Blur
-             * @description Amount to blur the effect
+             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description Brightness of strip
+             * @description At 0.5, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
@@ -10898,7 +10898,7 @@ export interface components {
             /**
              * Gradient
              * Format: gradient
-             * @description Color gradient to display
+             * @description The colors that the effect uses.
              */
             gradient?: string;
             /**
@@ -10943,28 +10943,28 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Apply a background color
+             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
              */
             background_color?: string;
             /**
              * Blur
-             * @description Amount to blur the effect
+             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
-             * Boost
-             * @description Boost the brightness of the effect on a parabolic curve
+             * Brightness boost
+             * @description Makes sounds of medium loudness brighter too. 0: as bright as they are loud.
              */
             boost?: number;
             /**
              * Brightness
-             * @description Brightness of strip
+             * @description At 0.5, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
              * Color
              * Format: color
-             * @description Simple color selector
+             * @description The color of the whole light. You see no change while Use the gradient is on.
              */
             color?: string;
             /**
@@ -10979,14 +10979,14 @@ export interface components {
             flip?: boolean;
             /**
              * Frequency range
-             * @description Frequency range for derived brightness
+             * @description The part of the sound that the effect follows.
              * @enum {string}
              */
             frequency_range?: "Beat" | "Bass" | "Lows (beat+bass)" | "Mids" | "High";
             /**
              * Gradient
              * Format: gradient
-             * @description Color gradient to display
+             * @description The colors that the effect uses.
              */
             gradient?: string;
             /**
@@ -11011,13 +11011,13 @@ export interface components {
              */
             mirror?: boolean;
             /**
-             * Roll speed
-             * @description 0= no gradient roll, range 60 secs to 1 sec
+             * Color speed
+             * @description How fast the light goes through the gradient: at 1 in a second, near 0 in a minute. At 0 it keeps the first color. Only with Use the gradient.
              */
             roll_speed?: number;
             /**
-             * Use gradient
-             * @description Use gradient instead of color
+             * Use the gradient
+             * @description Takes the colors from the gradient. Off: from the colors that are set one by one.
              */
             use_gradient?: boolean;
         };
@@ -11036,17 +11036,17 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Apply a background color
+             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
              */
             background_color?: string;
             /**
              * Blur
-             * @description Amount to blur the effect
+             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description Brightness of strip
+             * @description At 0.5, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
@@ -11060,7 +11060,7 @@ export interface components {
              */
             diag?: boolean;
             /**
-             * Fade chance
+             * Fade speed of the sparks
              * @description How soon a spark goes out for a new one. Higher is brighter near the start of the light; with lower, sparks run further.
              */
             fade_chance?: number;
@@ -11077,7 +11077,7 @@ export interface components {
             /**
              * Gradient
              * Format: gradient
-             * @description Color gradient to display
+             * @description The colors that the effect uses.
              */
             gradient?: string;
             /**
@@ -11097,7 +11097,7 @@ export interface components {
              */
             gradient_source?: "auto" | "manual" | "album";
             /**
-             * Intensity
+             * Sparks
              * @description How many sparks burn at the same time. More of them make a brighter fire.
              */
             intensity?: number;
@@ -11127,7 +11127,7 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Apply a background color
+             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
              */
             background_color?: string;
             /**
@@ -11138,17 +11138,17 @@ export interface components {
             background_mode?: "additive" | "overwrite";
             /**
              * Blur
-             * @description Amount to blur the effect
+             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
-             * Blur amount
-             * @description Blur radius in pixels
+             * Blur (LEDs)
+             * @description How far each flame runs into the LEDs around it. 0: sharp.
              */
             blur_amount?: number;
             /**
              * Brightness
-             * @description Brightness of strip
+             * @description At 0.5, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
@@ -11158,7 +11158,7 @@ export interface components {
             diag?: boolean;
             /**
              * Show a frame on LedFx's computer
-             * @description dump image
+             * @description Opens the next frame as a picture on the computer that LedFx runs on.
              */
             dump?: boolean;
             /**
@@ -11168,35 +11168,35 @@ export interface components {
             flip?: boolean;
             /**
              * Flip horizontal
-             * @description flip the image horizontally
+             * @description Swaps left and right.
              */
             flip_horizontal?: boolean;
             /**
              * Flip vertical
-             * @description flip the image vertically
+             * @description Swaps top and bottom.
              */
             flip_vertical?: boolean;
             /**
-             * High band
+             * Color of the highs
              * Format: color
-             * @description high band flame
+             * @description For high sounds, such as cymbals.
              */
             high_band?: string;
             /**
-             * Intensity
-             * @description Application of the audio power input
+             * Reactivity
+             * @description How much the sound makes the flames sway and grow. At 0 they burn evenly.
              */
             intensity?: number;
             /**
-             * Low band
+             * Color of the bass
              * Format: color
-             * @description low band flame
+             * @description For low sounds, such as a kick drum.
              */
             low_band?: string;
             /**
-             * Mid band
+             * Color of the mids
              * Format: color
-             * @description mid band flame
+             * @description For sounds in the middle, such as voices.
              */
             mid_band?: string;
             /**
@@ -11206,22 +11206,22 @@ export interface components {
             mirror?: boolean;
             /**
              * Rotate
-             * @description 90 Degree rotations
+             * @description By how many quarter turns the picture is turned.
              */
             rotate?: number;
             /**
-             * Spawn rate
-             * @description Particles spawn rate
+             * Flames
+             * @description How many flames there are. At 0 there are none.
              */
             spawn_rate?: number;
             /**
              * Show a test pattern
-             * @description ignore audio input
+             * @description To check how the matrix is set up.
              */
             test?: boolean;
             /**
-             * Velocity
-             * @description Trips to top per second
+             * Speed
+             * @description How fast the flames rise: at 1 to the top in about a second, at 0.5 in about two.
              */
             velocity?: number;
         };
@@ -11240,7 +11240,7 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Apply a background color
+             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
              */
             background_color?: string;
             /**
@@ -11251,12 +11251,12 @@ export interface components {
             background_mode?: "additive" | "overwrite";
             /**
              * Blur
-             * @description Amount to blur the effect
+             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description Brightness of strip
+             * @description At 0.5, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
@@ -11266,7 +11266,7 @@ export interface components {
             diag?: boolean;
             /**
              * Show a frame on LedFx's computer
-             * @description dump image
+             * @description Opens the next frame as a picture on the computer that LedFx runs on.
              */
             dump?: boolean;
             /**
@@ -11276,12 +11276,12 @@ export interface components {
             flip?: boolean;
             /**
              * Flip horizontal
-             * @description flip the image horizontally
+             * @description Swaps left and right.
              */
             flip_horizontal?: boolean;
             /**
              * Flip vertical
-             * @description flip the image vertically
+             * @description Swaps top and bottom.
              */
             flip_vertical?: boolean;
             /**
@@ -11291,12 +11291,12 @@ export interface components {
             mirror?: boolean;
             /**
              * Rotate
-             * @description 90 Degree rotations
+             * @description By how many quarter turns the picture is turned.
              */
             rotate?: number;
             /**
              * Show a test pattern
-             * @description ignore audio input
+             * @description To check how the matrix is set up.
              */
             test?: boolean;
         };
@@ -11315,7 +11315,7 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Apply a background color
+             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
              */
             background_color?: string;
             /**
@@ -11325,23 +11325,23 @@ export interface components {
              */
             background_mode?: "additive" | "overwrite";
             /**
-             * Base game speed
-             * @description Base number of steps per second to run
+             * Speed
+             * @description How many steps the game makes in a second when the sound is loudest.
              */
             base_game_speed?: number;
             /**
-             * Beat inject
-             * @description Generate entities on beat
+             * New cells on the beat
+             * @description Each beat puts a few more cells on the matrix.
              */
             beat_inject?: boolean;
             /**
              * Blur
-             * @description Amount to blur the effect
+             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description Brightness of strip
+             * @description At 0.5, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
@@ -11351,7 +11351,7 @@ export interface components {
             diag?: boolean;
             /**
              * Show a frame on LedFx's computer
-             * @description dump image
+             * @description Opens the next frame as a picture on the computer that LedFx runs on.
              */
             dump?: boolean;
             /**
@@ -11361,34 +11361,34 @@ export interface components {
             flip?: boolean;
             /**
              * Flip horizontal
-             * @description flip the image horizontally
+             * @description Swaps left and right.
              */
             flip_horizontal?: boolean;
             /**
              * Flip vertical
-             * @description flip the image vertically
+             * @description Swaps top and bottom.
              */
             flip_vertical?: boolean;
             /**
              * Frequency range
-             * @description Frequency range for life generation impulse
+             * @description The part of the sound that speeds the game up.
              * @enum {string}
              */
             frequency_range?: "Beat" | "Bass" | "Lows (beat+bass)" | "Mids" | "High";
             /**
-             * Health check interval
-             * @description Number of seconds between health checks
+             * Time between checks (seconds)
+             * @description How often LedFx looks whether the cells came to a stop.
              */
             health_check_interval?: number;
             /**
-             * Health checks
-             * @description Check for and correct common unhealthy states
+             * Start again
+             * @description When LedFx fills the matrix with new cells, because the old ones came to a stop.
              * @enum {string}
              */
             health_checks?: "All" | "Dead" | "Oscillating" | "None";
             /**
-             * Impulse decay
-             * @description Decay filter applied to the life generation impulse
+             * Fade speed of a beat
+             * @description How fast the game slows down again after a beat. At 0.01 it always runs at full speed.
              */
             impulse_decay?: number;
             /**
@@ -11398,12 +11398,12 @@ export interface components {
             mirror?: boolean;
             /**
              * Rotate
-             * @description 90 Degree rotations
+             * @description By how many quarter turns the picture is turned.
              */
             rotate?: number;
             /**
              * Show a test pattern
-             * @description ignore audio input
+             * @description To check how the matrix is set up.
              */
             test?: boolean;
         };
@@ -11422,7 +11422,7 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Apply a background color
+             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
              */
             background_color?: string;
             /**
@@ -11433,17 +11433,17 @@ export interface components {
             background_mode?: "additive" | "overwrite";
             /**
              * Blur
-             * @description Amount to blur the effect
+             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Bounce
-             * @description Bounce the GIF instead of looping
+             * @description At the end it plays backwards to the start. Off: it starts again at the beginning.
              */
             bounce?: boolean;
             /**
              * Brightness
-             * @description Brightness of strip
+             * @description At 0.5, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
@@ -11453,7 +11453,7 @@ export interface components {
             diag?: boolean;
             /**
              * Show a frame on LedFx's computer
-             * @description dump image
+             * @description Opens the next frame as a picture on the computer that LedFx runs on.
              */
             dump?: boolean;
             /**
@@ -11463,12 +11463,12 @@ export interface components {
             flip?: boolean;
             /**
              * Flip horizontal
-             * @description flip the image horizontally
+             * @description Swaps left and right.
              */
             flip_horizontal?: boolean;
             /**
              * Flip vertical
-             * @description flip the image vertically
+             * @description Swaps top and bottom.
              */
             flip_vertical?: boolean;
             /**
@@ -11494,12 +11494,12 @@ export interface components {
             resize_method?: "Fastest" | "Fast" | "Slow" | "Slowest";
             /**
              * Rotate
-             * @description 90 Degree rotations
+             * @description By how many quarter turns the picture is turned.
              */
             rotate?: number;
             /**
              * Show a test pattern
-             * @description ignore audio input
+             * @description To check how the matrix is set up.
              */
             test?: boolean;
         };
@@ -11518,17 +11518,17 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Apply a background color
+             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
              */
             background_color?: string;
             /**
              * Blur
-             * @description Amount to blur the effect
+             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description Brightness of strip
+             * @description At 0.5, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
@@ -11549,7 +11549,7 @@ export interface components {
             /**
              * Gradient
              * Format: gradient
-             * @description Color gradient to display
+             * @description The colors that the effect uses.
              */
             gradient?: string;
             /**
@@ -11579,8 +11579,8 @@ export interface components {
              */
             reactivity?: number;
             /**
-             * Saturation threshold
-             * @description Ensure the saturation is above this value
+             * Strength of the colors
+             * @description At 1 all colors are full. Lower lets some of them turn pale.
              */
             saturation_threshold?: number;
             /**
@@ -11604,17 +11604,17 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Apply a background color
+             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
              */
             background_color?: string;
             /**
              * Blur
-             * @description Amount to blur the effect
+             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description Brightness of strip
+             * @description At 0.5, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
@@ -11630,7 +11630,7 @@ export interface components {
             /**
              * Gradient
              * Format: gradient
-             * @description Color gradient to display
+             * @description The colors that the effect uses.
              */
             gradient?: string;
             /**
@@ -11655,24 +11655,24 @@ export interface components {
              */
             mirror?: boolean;
             /**
-             * Modulate
-             * @description Brightness modulation
+             * Moving brightness
+             * @description The brightness goes up and down along the light by itself, whatever the music does.
              */
             modulate?: boolean;
             /**
-             * Modulation effect
-             * @description Choose an animation
+             * Pattern of the brightness
+             * @description How it moves, while Moving brightness is on.
              * @enum {string}
              */
             modulation_effect?: "sine" | "breath";
             /**
-             * Modulation speed
-             * @description Animation speed
+             * Speed of the brightness
+             * @description How fast it moves, while Moving brightness is on.
              */
             modulation_speed?: number;
             /**
              * Speed
-             * @description How fast the colors and the brightness move. You see no change while Color speed is 0 and Modulate is off.
+             * @description How fast the colors and the brightness move. You see no change while Color speed is 0 and Moving brightness is off.
              */
             speed?: number;
         };
@@ -11691,40 +11691,40 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Apply a background color
+             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
              */
             background_color?: string;
             /**
              * Blur
-             * @description Amount to blur the effect
+             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description Brightness of strip
+             * @description At 0.5, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
              * Brightness boost
-             * @description Boost the brightness of the effect on a parabolic curve
+             * @description Makes sounds of medium loudness brighter too. 0: as bright as they are loud.
              */
             brightness_boost?: number;
             /**
-             * Color high
+             * Color of the highs
              * Format: color
-             * @description Color of high sounds
+             * @description For high sounds, such as cymbals.
              */
             color_high?: string;
             /**
-             * Color lows
+             * Color of the bass
              * Format: color
-             * @description Color of low, bassy sounds
+             * @description For low sounds, such as a kick drum.
              */
             color_lows?: string;
             /**
-             * Color mids
+             * Color of the mids
              * Format: color
-             * @description Color of midrange sounds
+             * @description For sounds in the middle, such as voices.
              */
             color_mids?: string;
             /**
@@ -11743,18 +11743,18 @@ export interface components {
              */
             mirror?: boolean;
             /**
-             * Switch time
-             * @description How many seconds the lows or the mids have to stay below their threshold before the next higher sounds take over.
+             * Time before the switch (seconds)
+             * @description How long the bass or the mids have to stay below their threshold before the next higher sounds take over.
              */
             switch_time?: number;
             /**
-             * Threshold lows
-             * @description If Lows are below this value, Mids are used.
+             * Threshold for the bass
+             * @description While the bass is quieter than this, the light follows the mids.
              */
             threshold_lows?: number;
             /**
-             * Threshold mids
-             * @description If Mids are below this value, Highs are used
+             * Threshold for the mids
+             * @description While the mids are quieter than this too, the light follows the highs.
              */
             threshold_mids?: number;
         };
@@ -11778,7 +11778,7 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Apply a background color
+             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
              */
             background_color?: string;
             /**
@@ -11788,23 +11788,23 @@ export interface components {
              */
             background_mode?: "additive" | "overwrite";
             /**
-             * Bilinear
-             * @description default NEAREST, use BILINEAR for smoother scaling, expensive on runtime takes a few ms
+             * Smooth picture
+             * @description Looks better when the picture grows or turns, and takes LedFx a little longer.
              */
             bilinear?: boolean;
             /**
              * Blur
-             * @description Amount to blur the effect
+             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description Brightness of strip
+             * @description At 0.5, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
-             * Clip
-             * @description When spinning the image, force fit to frame, or allow clipping
+             * Keep the corners
+             * @description Makes the picture smaller while it turns, so that all of it stays in sight. Off: its corners are cut off.
              */
             clip?: boolean;
             /**
@@ -11814,7 +11814,7 @@ export interface components {
             diag?: boolean;
             /**
              * Show a frame on LedFx's computer
-             * @description dump image
+             * @description Opens the next frame as a picture on the computer that LedFx runs on.
              */
             dump?: boolean;
             /**
@@ -11824,17 +11824,17 @@ export interface components {
             flip?: boolean;
             /**
              * Flip horizontal
-             * @description flip the image horizontally
+             * @description Swaps left and right.
              */
             flip_horizontal?: boolean;
             /**
              * Flip vertical
-             * @description flip the image vertically
+             * @description Swaps top and bottom.
              */
             flip_vertical?: boolean;
             /**
              * Frequency range
-             * @description Frequency range for the beat detection
+             * @description The part of the sound that the effect follows.
              * @enum {string}
              */
             frequency_range?: "Beat" | "Bass" | "Lows (beat+bass)" | "Mids" | "High";
@@ -11844,8 +11844,8 @@ export interface components {
              */
             image_source?: string;
             /**
-             * Min size
-             * @description The minimum size multiplier for the image
+             * Smallest size
+             * @description How large the picture is in silence: at 0.3, a third of the light.
              */
             min_size?: number;
             /**
@@ -11854,28 +11854,28 @@ export interface components {
              */
             mirror?: boolean;
             /**
-             * Multiplier
-             * @description Applied to the audio input to amplify effect
+             * Reactivity
+             * @description How much the picture grows with the sound, and turns while Spin is on. At 0 the sound changes nothing.
              */
             multiplier?: number;
             /**
-             * Pattern
-             * @description use a test pattern
+             * Show a test card
+             * @description A picture for checking colors, in place of yours.
              */
             pattern?: boolean;
             /**
              * Rotate
-             * @description 90 Degree rotations
+             * @description By how many quarter turns the picture is turned.
              */
             rotate?: number;
             /**
              * Spin
-             * @description spin image according to filter impulse
+             * @description The picture turns with the sound.
              */
             spin?: boolean;
             /**
              * Show a test pattern
-             * @description ignore audio input
+             * @description To check how the matrix is set up.
              */
             test?: boolean;
         };
@@ -11894,7 +11894,7 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Apply a background color
+             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
              */
             background_color?: string;
             /**
@@ -11904,33 +11904,33 @@ export interface components {
              */
             background_mode?: "additive" | "overwrite";
             /**
-             * Beat frames
-             * @description Frame index to interpolate beats between
+             * Frames on the beat
+             * @description The numbers of the frames that show on a beat, such as 0 8 16. The first frame is 0. Left empty, each beat shows the next frame.
              */
             beat_frames?: string;
             /**
              * Blur
-             * @description Amount to blur the effect
+             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description Brightness of strip
+             * @description At 0.5, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
              * Horizontal shift (%)
-             * @description Center offset in horizontal direction percent of matrix width
+             * @description How far to the right the picture is moved, as a part of the matrix. Below 0: to the left.
              */
             center_horizontal?: number;
             /**
              * Vertical shift (%)
-             * @description Center offset in vertical direction percent of matrix height
+             * @description How far down the picture is moved, as a part of the matrix. Below 0: up.
              */
             center_vertical?: number;
             /**
              * Draw diagnostics on the light
-             * @description Diagnostic overlayed on matrix
+             * @description The beats and the frames as a graph on top of the picture, to look for what goes wrong.
              */
             deep_diag?: boolean;
             /**
@@ -11940,12 +11940,12 @@ export interface components {
             diag?: boolean;
             /**
              * Show a frame on LedFx's computer
-             * @description dump image
+             * @description Opens the next frame as a picture on the computer that LedFx runs on.
              */
             dump?: boolean;
             /**
-             * Fake beat
-             * @description Trigger test code with 0.05 beat per frame
+             * Test beat
+             * @description A steady beat of its own, without any music.
              */
             fake_beat?: boolean;
             /**
@@ -11955,27 +11955,27 @@ export interface components {
             flip?: boolean;
             /**
              * Flip horizontal
-             * @description flip the image horizontally
+             * @description Swaps left and right.
              */
             flip_horizontal?: boolean;
             /**
              * Flip vertical
-             * @description flip the image vertically
+             * @description Swaps top and bottom.
              */
             flip_vertical?: boolean;
             /**
-             * Force fit
-             * @description Force fit to matrix
+             * Fill the matrix
+             * @description Makes the picture as large as the matrix.
              */
             force_fit?: boolean;
             /**
-             * Half beat
-             * @description half the beat input impulse, slow things down
+             * Half speed
+             * @description Takes two beats for what else takes one.
              */
             half_beat?: boolean;
             /**
-             * Image brightness
-             * @description Image brightness
+             * Brightness of the picture
+             * @description At 1 it is as bright as in its file.
              */
             image_brightness?: number;
             /**
@@ -11984,8 +11984,8 @@ export interface components {
              */
             image_location?: string;
             /**
-             * Keep aspect ratio
-             * @description Preserve aspect ratio if force fit
+             * Keep the proportions
+             * @description The picture isn't squeezed. Only with Fill the matrix.
              */
             keep_aspect_ratio?: boolean;
             /**
@@ -11994,13 +11994,13 @@ export interface components {
              */
             mirror?: boolean;
             /**
-             * Ping pong
-             * @description Play gif forward and reverse, not just loop
+             * Bounce
+             * @description At the end it plays backwards to the start. Off: it starts again at the beginning.
              */
             ping_pong?: boolean;
             /**
-             * Ping pong skip
-             * @description When ping pong, skip the first beat key frame on both ends, use when key beat frames are very close to start and ends only
+             * Fewer beats at the turn
+             * @description Leaves out a beat at each end, for frames on the beat that are close to the ends. Only with Bounce.
              */
             ping_pong_skip?: boolean;
             /**
@@ -12011,27 +12011,27 @@ export interface components {
             resize_method?: "Fastest" | "Fast" | "Slow" | "Slowest";
             /**
              * Rotate
-             * @description 90 Degree rotations
+             * @description By how many quarter turns the picture is turned.
              */
             rotate?: number;
             /**
-             * Skip frames
-             * @description Frames to remove from gif animation
+             * Frames to leave out
+             * @description Their numbers, such as 3 4 5. The first frame is 0.
              */
             skip_frames?: string;
             /**
-             * Stretch horizontal
-             * @description Percentage of original to matrix width
+             * Width of the picture (%)
+             * @description Compared to its own width. You see no change while Fill the matrix is on.
              */
             stretch_horizontal?: number;
             /**
-             * Stretch vertical
-             * @description Percentage of original to matrix height
+             * Height of the picture (%)
+             * @description Compared to its own height. You see no change while Fill the matrix is on.
              */
             stretch_vertical?: number;
             /**
              * Show a test pattern
-             * @description ignore audio input
+             * @description To check how the matrix is set up.
              */
             test?: boolean;
         };
@@ -12050,22 +12050,22 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Apply a background color
+             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
              */
             background_color?: string;
             /**
              * Blur
-             * @description Amount to blur the effect
+             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description Brightness of strip
+             * @description At 0.5, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
              * Contrast
-             * @description Difference between lighter and darker spots
+             * @description How much darker it is between the blobs.
              */
             contrast?: number;
             /**
@@ -12086,7 +12086,7 @@ export interface components {
             /**
              * Gradient
              * Format: gradient
-             * @description Color gradient to display
+             * @description The colors that the effect uses.
              */
             gradient?: string;
             /**
@@ -12111,7 +12111,7 @@ export interface components {
              */
             mirror?: boolean;
             /**
-             * Reactivity
+             * Response speed
              * @description How quickly the blobs light up with the bass. With lower, a short beat shows less.
              */
             reactivity?: number;
@@ -12136,17 +12136,17 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Apply a background color
+             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
              */
             background_color?: string;
             /**
              * Blur
-             * @description Amount to blur the effect
+             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description Brightness of strip
+             * @description At 0.5, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
@@ -12161,14 +12161,14 @@ export interface components {
             flip?: boolean;
             /**
              * Frequency range
-             * @description Frequency range for the beat detection
+             * @description The part of the sound that the effect follows.
              * @enum {string}
              */
             frequency_range?: "Beat" | "Bass" | "Lows (beat+bass)" | "Mids" | "High";
             /**
              * Gradient
              * Format: gradient
-             * @description Color gradient to display
+             * @description The colors that the effect uses.
              */
             gradient?: string;
             /**
@@ -12208,17 +12208,17 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Apply a background color
+             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
              */
             background_color?: string;
             /**
              * Blur
-             * @description Amount to blur the effect
+             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description Brightness of strip
+             * @description At 0.5, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
@@ -12239,7 +12239,7 @@ export interface components {
             /**
              * Gradient
              * Format: gradient
-             * @description Color gradient to display
+             * @description The colors that the effect uses.
              */
             gradient?: string;
             /**
@@ -12289,17 +12289,17 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Apply a background color
+             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
              */
             background_color?: string;
             /**
              * Blur
-             * @description Amount to blur the effect
+             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description Brightness of strip
+             * @description At 0.5, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
@@ -12320,7 +12320,7 @@ export interface components {
             /**
              * Gradient
              * Format: gradient
-             * @description Color gradient to display
+             * @description The colors that the effect uses.
              */
             gradient?: string;
             /**
@@ -12370,22 +12370,22 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Apply a background color
+             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
              */
             background_color?: string;
             /**
-             * Background bright
-             * @description Brightness of the melt effect
+             * Brightness of the bands
+             * @description Lower lets the white flashes stand out more.
              */
             bg_bright?: number;
             /**
              * Blur
-             * @description Amount to blur the effect
+             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description Brightness of strip
+             * @description At 0.5, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
@@ -12406,7 +12406,7 @@ export interface components {
             /**
              * Gradient
              * Format: gradient
-             * @description Color gradient to display
+             * @description The colors that the effect uses.
              */
             gradient?: string;
             /**
@@ -12426,8 +12426,8 @@ export interface components {
              */
             gradient_source?: "auto" | "manual" | "album";
             /**
-             * Lava width
-             * @description Size of the melting lava sections
+             * Width of the bands
+             * @description Higher leaves less darkness between them.
              */
             lava_width?: number;
             /**
@@ -12446,28 +12446,28 @@ export interface components {
              */
             speed?: number;
             /**
-             * Strobe blur
-             * @description How much to blur the strobes
+             * Blur of the flashes
+             * @description How soft their edges are. 0: sharp.
              */
             strobe_blur?: number;
             /**
-             * Strobe decay rate
-             * @description Percussive strobe decay rate. Higher -> decays faster.
+             * Fade speed of a flash
+             * @description How fast each flash goes out. Higher is shorter and sharper.
              */
             strobe_decay_rate?: number;
             /**
-             * Strobe rate
-             * @description Higher numbers -> more strobes
+             * Flashes in a row
+             * @description How soon one flash can follow the last. At 0 there is one a second at most.
              */
             strobe_rate?: number;
             /**
-             * Strobe threshold
-             * @description Cutoff for quiet sounds. Higher -> only loud sounds are detected
+             * Threshold for flashes
+             * @description How loud the high sounds have to be for a flash. Lower gives more of them.
              */
             strobe_threshold?: number;
             /**
-             * Strobe width
-             * @description Percussive strobe width, from one pixel to the full length
+             * Length of a flash
+             * @description At 0 it is one LED, and at 1 nearly the whole light.
              */
             strobe_width?: number;
         };
@@ -12486,27 +12486,27 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Background color
+             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
              */
             background_color?: string;
             /**
              * Blur
-             * @description Amount to blur the effect
+             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description Brightness of strip
+             * @description At 0.5, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
-             * Capture
-             * @description graph capture, on to start, off to dump
+             * Measure LedFx
+             * @description While it is on, LedFx notes how evenly it draws. Turned off, it shows that as a graph on the computer it runs on.
              */
             capture?: boolean;
             /**
              * Measure the CPU over (seconds)
-             * @description Window over which to measure CPU usage
+             * @description How often LedFx notes how busy the processor is, while Measure LedFx is on.
              */
             cpu_secs?: number;
             /**
@@ -12515,9 +12515,9 @@ export interface components {
              */
             diag?: boolean;
             /**
-             * Flash color
+             * Color of the flash
              * Format: color
-             * @description Flash color
+             * @description What the LEDs show while they are on.
              */
             flash_color?: string;
             /**
@@ -12531,18 +12531,18 @@ export interface components {
              */
             mirror?: boolean;
             /**
-             * Pulse period
-             * @description Time between flash in seconds
+             * Time between flashes (seconds)
+             * @description From the start of one flash to the start of the next.
              */
             pulse_period?: number;
             /**
-             * Pulse ratio
-             * @description Flash to blank ratio
+             * Length of a flash
+             * @description Which share of that time the light is on: at 0.3, a third of it.
              */
             pulse_ratio?: number;
             /**
              * Steps
-             * @description Steps of pattern division to loop
+             * @description How many different flashes there are. The first is the whole light, and each next one has more and smaller parts.
              */
             steps?: number;
         };
@@ -12561,22 +12561,22 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Apply a background color
+             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
              */
             background_color?: string;
             /**
              * Blur
-             * @description Amount to blur the effect
+             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description Brightness of strip
+             * @description At 0.5, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
              * Color step
-             * @description Amount of color change per beat
+             * @description How far each new color is from the last one in the gradient: at 0.25, a quarter of it.
              */
             color_step?: number;
             /**
@@ -12585,8 +12585,8 @@ export interface components {
              */
             diag?: boolean;
             /**
-             * Ease method
-             * @description Acceleration profile of bar
+             * Pace within a beat
+             * @description How the bar gets faster and slower on its way.
              * @enum {string}
              */
             ease_method?: "ease_in_out" | "ease_in" | "ease_out" | "linear";
@@ -12598,7 +12598,7 @@ export interface components {
             /**
              * Gradient
              * Format: gradient
-             * @description Color gradient to display
+             * @description The colors that the effect uses.
              */
             gradient?: string;
             /**
@@ -12644,7 +12644,7 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Apply a background color
+             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
              */
             background_color?: string;
             /**
@@ -12655,12 +12655,12 @@ export interface components {
             background_mode?: "additive" | "overwrite";
             /**
              * Blur
-             * @description Amount to blur the effect
+             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description Brightness of strip
+             * @description At 0.5, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
@@ -12670,7 +12670,7 @@ export interface components {
             diag?: boolean;
             /**
              * Show a frame on LedFx's computer
-             * @description dump image
+             * @description Opens the next frame as a picture on the computer that LedFx runs on.
              */
             dump?: boolean;
             /**
@@ -12680,18 +12680,18 @@ export interface components {
             flip?: boolean;
             /**
              * Flip horizontal
-             * @description flip the image horizontally
+             * @description Swaps left and right.
              */
             flip_horizontal?: boolean;
             /**
              * Flip vertical
-             * @description flip the image vertically
+             * @description Swaps top and bottom.
              */
             flip_vertical?: boolean;
             /**
              * Gradient
              * Format: gradient
-             * @description Color gradient to display
+             * @description The colors that the effect uses.
              */
             gradient?: string;
             /**
@@ -12711,13 +12711,13 @@ export interface components {
              */
             gradient_source?: "auto" | "manual" | "album";
             /**
-             * Impulse decay
-             * @description Decay filter applied to the impulse for development
+             * Fade speed of a beat
+             * @description How fast what a beat does wears off. Higher is short and sharp, lower is long and soft.
              */
             impulse_decay?: number;
             /**
-             * Intensity
-             * @description How much of the last picture stays in the next: higher is softer and slower
+             * Smoothing
+             * @description Higher is softer and calmer: more of the last picture stays in the next.
              */
             intensity?: number;
             /**
@@ -12726,13 +12726,13 @@ export interface components {
              */
             mirror?: boolean;
             /**
-             * Multiplier
-             * @description audio injection multiplier, 0 is none
+             * Reactivity
+             * @description How far the picture zooms out with the bass. At 0 the sound changes nothing.
              */
             multiplier?: number;
             /**
              * Rotate
-             * @description 90 Degree rotations
+             * @description By how many quarter turns the picture is turned.
              */
             rotate?: number;
             /**
@@ -12741,18 +12741,18 @@ export interface components {
              */
             speed?: number;
             /**
-             * Stretch
-             * @description Stretch of the effect
+             * Contrast
+             * @description Higher uses more of the gradient, up to its first and last colors.
              */
             stretch?: number;
             /**
              * Show a test pattern
-             * @description ignore audio input
+             * @description To check how the matrix is set up.
              */
             test?: boolean;
             /**
-             * Zoom
-             * @description zoom density
+             * Detail
+             * @description Higher gives more and smaller clouds.
              */
             zoom?: number;
         };
@@ -12764,8 +12764,8 @@ export interface components {
              */
             advanced?: boolean | null;
             /**
-             * Alpha
-             * @description apply alpha effect to text
+             * Dim with the sound
+             * @description Gets darker when the sound gets quieter.
              */
             alpha?: boolean;
             /**
@@ -12776,7 +12776,7 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Apply a background color
+             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
              */
             background_color?: string;
             /**
@@ -12787,22 +12787,22 @@ export interface components {
             background_mode?: "additive" | "overwrite";
             /**
              * Blur
-             * @description Amount to blur the effect
+             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description Brightness of strip
+             * @description At 0.5, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
-             * Decimal digits
-             * @description Number of digits to display after decimal point (for stable text size)
+             * Digits after the point
+             * @description 0: whole numbers only.
              */
             decimal_digits?: number;
             /**
              * Draw diagnostics on the light
-             * @description Diagnostic overlayed on matrix
+             * @description The sound as a graph on top of the text, to look for what goes wrong.
              */
             deep_diag?: boolean;
             /**
@@ -12812,7 +12812,7 @@ export interface components {
             diag?: boolean;
             /**
              * Show a frame on LedFx's computer
-             * @description dump image
+             * @description Opens the next frame as a picture on the computer that LedFx runs on.
              */
             dump?: boolean;
             /**
@@ -12822,24 +12822,24 @@ export interface components {
             flip?: boolean;
             /**
              * Flip horizontal
-             * @description flip the image horizontally
+             * @description Swaps left and right.
              */
             flip_horizontal?: boolean;
             /**
              * Flip vertical
-             * @description flip the image vertically
+             * @description Swaps top and bottom.
              */
             flip_vertical?: boolean;
             /**
              * Font
-             * @description Font to render text with
+             * @description What the letters look like.
              * @enum {string}
              */
             font?: "Roboto Regular" | "Roboto Bold" | "Roboto Black" | "Stop" | "Technique" | "8bitOperatorPlus8" | "Press Start 2P" | "Blade-5x8";
             /**
              * Gradient
              * Format: gradient
-             * @description Color gradient to display
+             * @description The colors that the effect uses.
              */
             gradient?: string;
             /**
@@ -12859,13 +12859,13 @@ export interface components {
              */
             gradient_source?: "auto" | "manual" | "album";
             /**
-             * Height (%)
-             * @description Font size as a percentage of the display height, fonts are unpredictable!
+             * Size of the text (%)
+             * @description Compared to the height of the light. Some fonts come out larger or smaller.
              */
             height_percent?: number;
             /**
-             * Impulse decay
-             * @description Decay filter applied to the impulse for development
+             * Fade speed of a beat
+             * @description How fast what a beat does wears off. Higher is short and sharp, lower is long and soft.
              */
             impulse_decay?: number;
             /**
@@ -12874,13 +12874,13 @@ export interface components {
              */
             mirror?: boolean;
             /**
-             * Multiplier
-             * @description multiplier of audio effect injection
+             * Reactivity
+             * @description How much the sound moves the words. At 0 it changes nothing.
              */
             multiplier?: number;
             /**
-             * Negative
-             * @description Support negative values (include negative sign in sizing)
+             * Minus sign
+             * @description Shows one in front of numbers below 0.
              */
             negative?: boolean;
             /**
@@ -12901,7 +12901,7 @@ export interface components {
             resize_method?: "Fastest" | "Fast" | "Slow";
             /**
              * Rotate
-             * @description 90 Degree rotations
+             * @description By how many quarter turns the picture is turned.
              */
             rotate?: number;
             /**
@@ -12912,23 +12912,23 @@ export interface components {
             scroll_direction?: "Right to Left" | "Left to Right";
             /**
              * Scroll speed
-             * @description general speed slider for text effects
+             * @description How fast Side scroll moves the text. At 0 it stands still in the middle.
              */
             speed_option_1?: number;
             /**
              * Show a test pattern
-             * @description ignore audio input
+             * @description To check how the matrix is set up.
              */
             test?: boolean;
             /**
              * Text
-             * @description Your text to display
+             * @description What the light shows.
              */
             text?: string;
             /**
-             * Text color
+             * Color of the text
              * Format: color
-             * @description Color of text
+             * @description You see no change while Use the gradient is on.
              */
             text_color?: string;
             /**
@@ -12938,8 +12938,8 @@ export interface components {
              */
             text_effect?: "Side Scroll" | "Spokes" | "Carousel" | "Wave" | "Pulse" | "Fade";
             /**
-             * Use gradient
-             * @description Use gradient for word colors
+             * Use the gradient
+             * @description The words have its colors. Off: all have the color of the text.
              */
             use_gradient?: boolean;
             /**
@@ -12948,14 +12948,14 @@ export interface components {
              */
             value_option_1?: number;
             /**
-             * Value source
-             * @description Source of the value to display
+             * What to show
+             * @description The number that the light shows.
              * @enum {string}
              */
             value_source?: "BPM" | "BPM Confidence" | "Time (HH:MM)" | "Time (HH:MM:SS)";
             /**
-             * Whole digits
-             * @description Number of digits to reserve before decimal point (for stable text size)
+             * Digits before the point
+             * @description The text has room for so many, and so keeps its size when the number changes.
              */
             whole_digits?: number;
         };
@@ -12974,17 +12974,17 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Apply a background color
+             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
              */
             background_color?: string;
             /**
              * Blur
-             * @description Amount to blur the effect
+             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description Brightness of strip
+             * @description At 0.5, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
@@ -12993,8 +12993,8 @@ export interface components {
              */
             diag?: boolean;
             /**
-             * Fade rate
-             * @description Rate at which notes fade
+             * Fade speed
+             * @description How fast the notes go out. Higher is faster.
              */
             fade_rate?: number;
             /**
@@ -13005,7 +13005,7 @@ export interface components {
             /**
              * Gradient
              * Format: gradient
-             * @description Color gradient to display
+             * @description The colors that the effect uses.
              */
             gradient?: string;
             /**
@@ -13030,8 +13030,8 @@ export interface components {
              */
             mirror?: boolean;
             /**
-             * Responsiveness
-             * @description Responsiveness to note changes
+             * Response speed
+             * @description How fast the color follows the note that plays. Higher is livelier, lower is calmer.
              */
             responsiveness?: number;
         };
@@ -13050,27 +13050,27 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Background color
+             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
              */
             background_color?: string;
             /**
              * Blur
-             * @description Amount to blur the effect
+             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description Brightness of strip
+             * @description At 0.5, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
-             * Build up
-             * @description Single or building pixels
+             * Keep them lit
+             * @description The LEDs of earlier steps stay on until the end is reached. Off: only those of this step are on.
              */
             build_up?: boolean;
             /**
-             * Color blend
-             * @description Restart effect on color change, for transitions
+             * Blend to a new color
+             * @description When you change a color, the light goes over to it with its transition.
              */
             color_blend?: boolean;
             /**
@@ -13089,14 +13089,14 @@ export interface components {
              */
             mirror?: boolean;
             /**
-             * Pixel color
+             * Color of the LEDs
              * Format: color
-             * @description Pixel color to light up
+             * @description Of those that are lit.
              */
             pixel_color?: string;
             /**
-             * Pixels
-             * @description Number of pixels each step
+             * LEDs per step
+             * @description How many LEDs light up in each step.
              */
             pixels?: number;
             /**
@@ -13105,8 +13105,8 @@ export interface components {
              */
             speed?: number;
             /**
-             * Step period
-             * @description How many seconds pass before the next pixels light up.
+             * Time per step (seconds)
+             * @description How long it takes until the next LEDs light up.
              */
             step_period?: number;
         };
@@ -13125,7 +13125,7 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Apply a background color
+             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
              */
             background_color?: string;
             /**
@@ -13136,22 +13136,22 @@ export interface components {
             background_mode?: "additive" | "overwrite";
             /**
              * Blur
-             * @description Amount to blur the effect
+             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description Brightness of strip
+             * @description At 0.5, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
-             * Density
-             * @description kinda how small the plasma is, but who realy knows
+             * Reactivity
+             * @description How much smaller and more the waves get the louder the sound is.
              */
             density?: number;
             /**
-             * Density vertical
-             * @description Lets pretend its vertical density
+             * Waves across
+             * @description Higher gives more waves from left to right.
              */
             density_vertical?: number;
             /**
@@ -13161,7 +13161,7 @@ export interface components {
             diag?: boolean;
             /**
              * Show a frame on LedFx's computer
-             * @description dump image
+             * @description Opens the next frame as a picture on the computer that LedFx runs on.
              */
             dump?: boolean;
             /**
@@ -13171,24 +13171,24 @@ export interface components {
             flip?: boolean;
             /**
              * Flip horizontal
-             * @description flip the image horizontally
+             * @description Swaps left and right.
              */
             flip_horizontal?: boolean;
             /**
              * Flip vertical
-             * @description flip the image vertically
+             * @description Swaps top and bottom.
              */
             flip_vertical?: boolean;
             /**
              * Frequency range
-             * @description Frequency range for the beat detection
+             * @description The part of the sound that the effect follows.
              * @enum {string}
              */
             frequency_range?: "Beat" | "Bass" | "Lows (beat+bass)" | "Mids" | "High";
             /**
              * Gradient
              * Format: gradient
-             * @description Color gradient to display
+             * @description The colors that the effect uses.
              */
             gradient?: string;
             /**
@@ -13208,8 +13208,8 @@ export interface components {
              */
             gradient_source?: "auto" | "manual" | "album";
             /**
-             * Lower
-             * @description lower band of density
+             * Detail
+             * @description Higher gives more and smaller waves, also in silence.
              */
             lower?: number;
             /**
@@ -13218,23 +13218,23 @@ export interface components {
              */
             mirror?: boolean;
             /**
-             * Radius
-             * @description If you squint its the distance from the center
+             * Rings
+             * @description Higher gives more rings, which start in a corner.
              */
             radius?: number;
             /**
              * Rotate
-             * @description 90 Degree rotations
+             * @description By how many quarter turns the picture is turned.
              */
             rotate?: number;
             /**
              * Show a test pattern
-             * @description ignore audio input
+             * @description To check how the matrix is set up.
              */
             test?: boolean;
             /**
-             * Twist
-             * @description Like a slice of lemon
+             * Waves down
+             * @description Higher gives more waves from top to bottom.
              */
             twist?: number;
         };
@@ -13253,7 +13253,7 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Apply a background color
+             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
              */
             background_color?: string;
             /**
@@ -13264,12 +13264,12 @@ export interface components {
             background_mode?: "additive" | "overwrite";
             /**
              * Blur
-             * @description Amount to blur the effect
+             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description Brightness of strip
+             * @description At 0.5, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
@@ -13279,7 +13279,7 @@ export interface components {
             diag?: boolean;
             /**
              * Show a frame on LedFx's computer
-             * @description dump image
+             * @description Opens the next frame as a picture on the computer that LedFx runs on.
              */
             dump?: boolean;
             /**
@@ -13289,24 +13289,24 @@ export interface components {
             flip?: boolean;
             /**
              * Flip horizontal
-             * @description flip the image horizontally
+             * @description Swaps left and right.
              */
             flip_horizontal?: boolean;
             /**
              * Flip vertical
-             * @description flip the image vertically
+             * @description Swaps top and bottom.
              */
             flip_vertical?: boolean;
             /**
              * Frequency range
-             * @description Frequency range for the beat detection
+             * @description The part of the sound that the effect follows.
              * @enum {string}
              */
             frequency_range?: "Beat" | "Bass" | "Lows (beat+bass)" | "Mids" | "High";
             /**
              * Gradient
              * Format: gradient
-             * @description Color gradient to display
+             * @description The colors that the effect uses.
              */
             gradient?: string;
             /**
@@ -13332,37 +13332,37 @@ export interface components {
             mirror?: boolean;
             /**
              * Rotate
-             * @description 90 Degree rotations
+             * @description By how many quarter turns the picture is turned.
              */
             rotate?: number;
             /**
-             * Size multiplication
-             * @description Sound to size multiplier
+             * Size reactivity
+             * @description How much the waves grow with the sound. At 0 they keep their size.
              */
             size_multiplication?: number;
             /**
              * Speed
-             * @description Higher is slower: at 255 the plasma moves half as fast as at 127. Without sound it stands still, unless Speed multiplication is 0.
+             * @description Higher is slower: at 255 the plasma moves half as fast as at 127. Without sound it stands still, unless Speed reactivity is 0.
              */
             speed?: number;
             /**
-             * Speed multiplication
-             * @description Sound to speed multiplier
+             * Speed reactivity
+             * @description How much the sound drives the waves. At 0 they move by themselves.
              */
             speed_multiplication?: number;
             /**
-             * Stretch horizontal
-             * @description Smaller is less block in horizontal dimension
+             * Waves down
+             * @description Higher gives more waves from top to bottom.
              */
             stretch_horizontal?: number;
             /**
-             * Stretch vertical
-             * @description Smaller is less block in vertical dimension
+             * Waves across
+             * @description Higher gives more waves from left to right.
              */
             stretch_vertical?: number;
             /**
              * Show a test pattern
-             * @description ignore audio input
+             * @description To check how the matrix is set up.
              */
             test?: boolean;
         };
@@ -13381,22 +13381,22 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Apply a background color
+             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
              */
             background_color?: string;
             /**
-             * Bass decay rate
-             * @description Bass decay rate. Higher -> decays faster.
+             * Fade speed of the bass
+             * @description How fast the bar fades after the bass. Higher is faster.
              */
             bass_decay_rate?: number;
             /**
              * Blur
-             * @description Amount to blur the effect
+             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description Brightness of strip
+             * @description At 0.5, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
@@ -13412,7 +13412,7 @@ export interface components {
             /**
              * Gradient
              * Format: gradient
-             * @description Color gradient to display
+             * @description The colors that the effect uses.
              */
             gradient?: string;
             /**
@@ -13437,14 +13437,14 @@ export interface components {
              */
             mirror?: boolean;
             /**
-             * Sparks color
+             * Color of the sparks
              * Format: color
-             * @description Flash on percussive hits
+             * @description They light up on each hit, such as a drum.
              */
             sparks_color?: string;
             /**
-             * Sparks decay rate
-             * @description Sparks decay rate. Higher -> decays faster.
+             * Fade speed of the sparks
+             * @description How fast they go out. Higher is faster.
              */
             sparks_decay_rate?: number;
         };
@@ -13463,7 +13463,7 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Apply a background color
+             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
              */
             background_color?: string;
             /**
@@ -13474,12 +13474,12 @@ export interface components {
             background_mode?: "additive" | "overwrite";
             /**
              * Blur
-             * @description Amount to blur the effect
+             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description Brightness of strip
+             * @description At 0.5, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
@@ -13489,12 +13489,12 @@ export interface components {
             diag?: boolean;
             /**
              * Show a frame on LedFx's computer
-             * @description dump image
+             * @description Opens the next frame as a picture on the computer that LedFx runs on.
              */
             dump?: boolean;
             /**
              * Edges
-             * @description Edges count of mapping
+             * @description 0: a circle. 1: straight lines. 2: an oval. From 3 on: a shape with so many corners.
              */
             edges?: number;
             /**
@@ -13504,17 +13504,17 @@ export interface components {
             flip?: boolean;
             /**
              * Flip horizontal
-             * @description flip the image horizontally
+             * @description Swaps left and right.
              */
             flip_horizontal?: boolean;
             /**
              * Flip vertical
-             * @description flip the image vertically
+             * @description Swaps top and bottom.
              */
             flip_vertical?: boolean;
             /**
              * Frequency range
-             * @description Frequency range for the spin impulse
+             * @description The part of the sound that turns the picture.
              * @enum {string}
              */
             frequency_range?: "Beat" | "Bass" | "Lows (beat+bass)" | "Mids" | "High";
@@ -13524,13 +13524,13 @@ export interface components {
              */
             mirror?: boolean;
             /**
-             * Polygon
-             * @description Use polygonal or radial lobes
+             * Straight edges
+             * @description From 3 edges on. Off: round leaves.
              */
             polygon?: boolean;
             /**
              * Rotate
-             * @description 90 Degree rotations
+             * @description By how many quarter turns the picture is turned.
              */
             rotate?: number;
             /**
@@ -13540,37 +13540,37 @@ export interface components {
             rotation?: number;
             /**
              * Source light
-             * @description The light whose pixels it takes.
+             * @description The light whose picture it bends into the shape.
              */
             source_virtual?: string;
             /**
              * Spin
-             * @description Spin the radial effect to the audio impulse
+             * @description How fast the sound turns the picture. Below 0: the other way round.
              */
             spin?: number;
             /**
              * Star
-             * @description pull polygon points to star shape
+             * @description Below 0 the corners get sharper, as those of a star. Above 0 the edges get wavy. Only with Straight edges, and from 3 edges on.
              */
             star?: number;
             /**
              * Show a test pattern
-             * @description ignore audio input
+             * @description To check how the matrix is set up.
              */
             test?: boolean;
             /**
              * Twist
-             * @description twist that thing
+             * @description Winds the picture into a spiral. Below 0: the other way round.
              */
             twist?: number;
             /**
-             * X offset
-             * @description X offset for center point
+             * Middle, from left to right
+             * @description 0 is the left edge and 1 the right one.
              */
             x_offset?: number;
             /**
-             * Y offset
-             * @description Y offset for center point
+             * Middle, from top to bottom
+             * @description 0 is the top and 1 the bottom.
              */
             y_offset?: number;
         };
@@ -13589,17 +13589,17 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Apply a background color
+             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
              */
             background_color?: string;
             /**
              * Blur
-             * @description Amount to blur the effect
+             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description Brightness of strip
+             * @description At 0.5, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
@@ -13613,36 +13613,36 @@ export interface components {
              */
             flip?: boolean;
             /**
-             * High color
+             * Color of the highs
              * Format: color
-             * @description color for high sounds, ie hi hat
+             * @description For high sounds, such as cymbals.
              */
             high_color?: string;
             /**
-             * High sensitivity
-             * @description Sensitivity to high sounds
+             * Threshold for the highs
+             * @description How much louder the highs have to get for a drop. Lower gives more drops.
              */
             high_sensitivity?: number;
             /**
-             * Lows color
+             * Color of the bass
              * Format: color
-             * @description color for low sounds, ie beats
+             * @description For low sounds, such as a kick drum.
              */
             lows_color?: string;
             /**
-             * Lows sensitivity
-             * @description Sensitivity to low sounds
+             * Threshold for the bass
+             * @description How much louder the bass has to get for a drop. Lower gives more drops.
              */
             lows_sensitivity?: number;
             /**
-             * Mids color
+             * Color of the mids
              * Format: color
-             * @description color for mid sounds, ie vocals
+             * @description For sounds in the middle, such as voices.
              */
             mids_color?: string;
             /**
-             * Mids sensitivity
-             * @description Sensitivity to mid sounds
+             * Threshold for the mids
+             * @description How much louder the mids have to get for a drop. Lower gives more drops.
              */
             mids_sensitivity?: number;
             /**
@@ -13651,14 +13651,14 @@ export interface components {
              */
             mirror?: boolean;
             /**
-             * Pulse strip
-             * @description Pulse the entire strip to the beat
+             * Flash the whole light
+             * @description For this part of the sound the whole light flashes, in place of a drop.
              * @enum {string}
              */
             pulse_strip?: "Off" | "Lows" | "Mids" | "Highs";
             /**
-             * Raindrop animation
-             * @description Droplet animation style
+             * Drops
+             * @description How a drop looks.
              * @enum {string}
              */
             raindrop_animation?: "Blob" | "Laser" | "Ripple";
@@ -13678,17 +13678,17 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Apply a background color
+             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
              */
             background_color?: string;
             /**
              * Blur
-             * @description Amount to blur the effect
+             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description Brightness of strip
+             * @description At 0.5, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
@@ -13702,8 +13702,8 @@ export interface components {
              */
             flip?: boolean;
             /**
-             * Frequency
-             * @description Frequency of the effect curve
+             * Rainbows
+             * @description How many rainbows fit on the light. At 0.5 you see half of one.
              */
             frequency?: number;
             /**
@@ -13732,17 +13732,17 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Apply a background color
+             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
              */
             background_color?: string;
             /**
              * Blur
-             * @description Amount to blur the effect
+             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description Brightness of strip
+             * @description At 0.5, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
@@ -13756,24 +13756,24 @@ export interface components {
              */
             flip?: boolean;
             /**
-             * Hit color
+             * Color of the flash
              * Format: color
-             * @description Hit color
+             * @description What the LEDs of a flash show.
              */
             hit_color?: string;
             /**
-             * Hit duration
-             * @description How many seconds a flash takes to fade out.
+             * Fade time (seconds)
+             * @description How long a flash takes to fade out.
              */
             hit_duration?: number;
             /**
-             * Hit probability per second
-             * @description Probability of hit per second
+             * Chance of a flash per second
+             * @description At 0.1 there is one every 10 seconds or so.
              */
             hit_probability_per_sec?: number;
             /**
-             * Hit relative size
-             * @description How much of the light one flash covers, in percent.
+             * Size of a flash (%)
+             * @description How much of the light one flash covers.
              */
             hit_relative_size?: number;
             /**
@@ -13802,38 +13802,38 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Apply a background color
+             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
              */
             background_color?: string;
             /**
-             * Bass strobe decay rate
-             * @description Bass strobe decay rate. Higher -> decays faster.
+             * Fade speed of the large flash
+             * @description How fast it goes out. At 1 there is none.
              */
             bass_strobe_decay_rate?: number;
             /**
-             * Bass strobe trigger
+             * Trigger of the large flash
              * @description What sets off the flash of the whole light.
              * @enum {string}
              */
             bass_strobe_trigger?: "volume beat" | "tempo beat" | "onset" | "kick" | "kick (filtered)" | "snare" | "hi-hat";
             /**
              * Blur
-             * @description Amount to blur the effect
+             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description Brightness of strip
+             * @description At 0.5, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
-             * Color shift delay
-             * @description How many seconds the bass strobe keeps a color before it takes the next one of the gradient.
+             * Time per color (seconds)
+             * @description How long the large flash keeps a color before it takes the next one.
              */
             color_shift_delay?: number;
             /**
              * Color step
-             * @description Amount of color change per bass strobe
+             * @description How far each new color of the large flash is from the last one in the gradient: at 0.25, a quarter of it. At 0 it keeps one color.
              */
             color_step?: number;
             /**
@@ -13849,7 +13849,7 @@ export interface components {
             /**
              * Gradient
              * Format: gradient
-             * @description Color scheme for bass strobe to cycle through
+             * @description The colors of the large flash, one after the other.
              */
             gradient?: string;
             /**
@@ -13874,25 +13874,25 @@ export interface components {
              */
             mirror?: boolean;
             /**
-             * Strobe color
+             * Color of the small flashes
              * Format: color
-             * @description color for percussive strobes
+             * @description They are on top of the large one.
              */
             strobe_color?: string;
             /**
-             * Strobe decay rate
-             * @description Percussive strobe decay rate. Higher -> decays faster.
+             * Fade speed of the small flashes
+             * @description How fast they go out. Higher is faster.
              */
             strobe_decay_rate?: number;
             /**
-             * Strobe trigger
-             * @description What sets off the small flashes.
+             * Trigger of the small flashes
+             * @description What sets off the flashes on a part of the light.
              * @enum {string}
              */
             strobe_trigger?: "volume beat" | "tempo beat" | "onset" | "kick" | "kick (filtered)" | "snare" | "hi-hat";
             /**
-             * Strobe width
-             * @description Percussive strobe width, in pixels
+             * Length of the small flashes (LEDs)
+             * @description How many LEDs each of them covers.
              */
             strobe_width?: number;
         };
@@ -13911,38 +13911,38 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Apply a background color
+             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
              */
             background_color?: string;
             /**
              * Blur
-             * @description Amount to blur the effect
+             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Bounce
-             * @description bounce the scan
+             * @description At the end it turns and comes back. Off: it starts again at the beginning.
              */
             bounce?: boolean;
             /**
              * Brightness
-             * @description Brightness of strip
+             * @description At 0.5, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
-             * Color intensity
-             * @description Adjust color intensity based on audio power
+             * Dim with the sound
+             * @description Gets darker when the sound gets quieter.
              */
             color_intensity?: boolean;
             /**
-             * Color scan
+             * Color of the bar
              * Format: color
-             * @description Color of scan
+             * @description You see no change while Use the gradient is on.
              */
             color_scan?: string;
             /**
-             * Count
-             * @description Number of scan to render
+             * Bars
+             * @description How many bars run at the same time, each as far from the next.
              */
             count?: number;
             /**
@@ -13957,19 +13957,19 @@ export interface components {
             flip?: boolean;
             /**
              * Frequency range
-             * @description Frequency range for the beat detection
+             * @description The part of the sound that the effect follows.
              * @enum {string}
              */
             frequency_range?: "Beat" | "Bass" | "Lows (beat+bass)" | "Mids" | "High";
             /**
-             * Full gradient
-             * @description spread the gradient colors across the scan
+             * Whole gradient along the light
+             * @description The bar shows the part of the gradient that it runs over. Off: it has one color at a time.
              */
             full_grad?: boolean;
             /**
              * Gradient
              * Format: gradient
-             * @description Color gradient to display
+             * @description The colors that the effect uses.
              */
             gradient?: string;
             /**
@@ -13994,29 +13994,29 @@ export interface components {
              */
             mirror?: boolean;
             /**
-             * Modulate
-             * @description Brightness modulation
+             * Moving brightness
+             * @description The brightness goes up and down along the light by itself, whatever the music does.
              */
             modulate?: boolean;
             /**
-             * Modulation effect
-             * @description Choose an animation
+             * Pattern of the brightness
+             * @description How it moves, while Moving brightness is on.
              * @enum {string}
              */
             modulation_effect?: "sine" | "breath";
             /**
-             * Modulation speed
-             * @description Animation speed
+             * Speed of the brightness
+             * @description How fast it moves, while Moving brightness is on.
              */
             modulation_speed?: number;
             /**
-             * Multiplier
-             * @description Speed impact multiplier
+             * Reactivity
+             * @description How much faster the bar runs the louder the sound is. At 0 it stands still.
              */
             multiplier?: number;
             /**
-             * Scan width
-             * @description Width of scan eye in %
+             * Length of the bar (%)
+             * @description How much of the light it covers.
              */
             scan_width?: number;
             /**
@@ -14025,8 +14025,8 @@ export interface components {
              */
             speed?: number;
             /**
-             * Use gradient
-             * @description Use colors from gradient selector
+             * Use the gradient
+             * @description Takes the colors from the gradient. Off: from the colors that are set one by one.
              */
             use_grad?: boolean;
         };
@@ -14045,33 +14045,33 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Apply a background color
+             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
              */
             background_color?: string;
             /**
              * Blur
-             * @description Amount to blur the effect
+             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Bounce
-             * @description bounce the scan
+             * @description At the end it turns and comes back. Off: it starts again at the beginning.
              */
             bounce?: boolean;
             /**
              * Brightness
-             * @description Brightness of strip
+             * @description At 0.5, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
-             * Color intensity
-             * @description Adjust color intensity based on audio power
+             * Dim with the sound
+             * @description Gets darker when the sound gets quieter.
              */
             color_intensity?: boolean;
             /**
-             * Color scan
+             * Color of the bar
              * Format: color
-             * @description Color of scan
+             * @description You see no change while Use the gradient is on.
              */
             color_scan?: string;
             /**
@@ -14086,14 +14086,14 @@ export interface components {
             flip?: boolean;
             /**
              * Frequency range
-             * @description Frequency range for the beat detection
+             * @description The part of the sound that the effect follows.
              * @enum {string}
              */
             frequency_range?: "Beat" | "Bass" | "Lows (beat+bass)" | "Mids" | "High";
             /**
              * Gradient
              * Format: gradient
-             * @description Color gradient to display
+             * @description The colors that the effect uses.
              */
             gradient?: string;
             /**
@@ -14118,33 +14118,33 @@ export interface components {
              */
             mirror?: boolean;
             /**
-             * Multiplier
-             * @description Speed impact multiplier
+             * Reactivity
+             * @description How much faster the bar runs the louder the sound is. At 0 it stands still.
              */
             multiplier?: number;
             /**
-             * Scan width
-             * @description Width of scan eye in %
+             * Length of the bar (%)
+             * @description How much of the light it covers.
              */
             scan_width?: number;
             /**
-             * Sparkles max
-             * @description max number of sparkles
+             * Most sparks
+             * @description How many sparks there can be at the same time.
              */
             sparkles_max?: number;
             /**
-             * Sparkles size
-             * @description of scan size
+             * Size of the sparks
+             * @description Compared to the bar: at 0.1, a tenth of its length.
              */
             sparkles_size?: number;
             /**
-             * Sparkles threshold
-             * @description level to trigger
+             * Threshold for sparks
+             * @description How loud the sound has to be for sparks. Lower gives more of them.
              */
             sparkles_threshold?: number;
             /**
-             * Sparkles time
-             * @description secs to die off
+             * Life of a spark (seconds)
+             * @description How long a spark takes to go out.
              */
             sparkles_time?: number;
             /**
@@ -14153,8 +14153,8 @@ export interface components {
              */
             speed?: number;
             /**
-             * Use gradient
-             * @description Use colors from gradient selector
+             * Use the gradient
+             * @description Takes the colors from the gradient. Off: from the colors that are set one by one.
              */
             use_grad?: boolean;
         };
@@ -14166,8 +14166,8 @@ export interface components {
              */
             advanced?: boolean | null;
             /**
-             * Attack
-             * @description Filter damping on attack, lower number is more
+             * Rise speed
+             * @description How fast the bars follow a sound that gets louder. Only with Smoothing.
              */
             attack?: number;
             /**
@@ -14178,50 +14178,50 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Apply a background color
+             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
              */
             background_color?: string;
             /**
              * Blur
-             * @description Amount to blur the effect
+             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Bounce
-             * @description bounce the scan
+             * @description At the end it turns and comes back. Off: it starts again at the beginning.
              */
             bounce?: boolean;
             /**
              * Brightness
-             * @description Brightness of strip
+             * @description At 0.5, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
-             * Color high
+             * Color of the highs
              * Format: color
-             * @description Color of high power scan
+             * @description For high sounds, such as cymbals.
              */
             color_high?: string;
             /**
-             * Color intensity
-             * @description Adjust color intensity based on audio power
+             * Dim with the sound
+             * @description Gets darker when the sound gets quieter.
              */
             color_intensity?: boolean;
             /**
-             * Color low
+             * Color of the bass
              * Format: color
-             * @description Color of low power scan
+             * @description For low sounds, such as a kick drum.
              */
             color_low?: string;
             /**
-             * Color mid
+             * Color of the mids
              * Format: color
-             * @description Color of mid power scan
+             * @description For sounds in the middle, such as voices.
              */
             color_mid?: string;
             /**
-             * Decay
-             * @description Filter damping on decay, lower number is more
+             * Fall speed
+             * @description How fast the bars follow a sound that gets quieter. Only with Smoothing.
              */
             decay?: number;
             /**
@@ -14230,8 +14230,8 @@ export interface components {
              */
             diag?: boolean;
             /**
-             * Filter
-             * @description Enable damping filters on attack and decay
+             * Smoothing
+             * @description The bars follow the sound more calmly.
              */
             filter?: boolean;
             /**
@@ -14242,7 +14242,7 @@ export interface components {
             /**
              * Gradient
              * Format: gradient
-             * @description Color gradient to display
+             * @description The colors that the effect uses.
              */
             gradient?: string;
             /**
@@ -14262,8 +14262,8 @@ export interface components {
              */
             gradient_source?: "auto" | "manual" | "album";
             /**
-             * Input source
-             * @description Audio processing source for low, mid, high
+             * Loudness measured by
+             * @description How LedFx finds out how loud the bass, the mids and the highs are.
              * @enum {string}
              */
             input_source?: "Power" | "Melbank";
@@ -14273,13 +14273,13 @@ export interface components {
              */
             mirror?: boolean;
             /**
-             * Multiplier
-             * @description Speed impact multiplier
+             * Reactivity
+             * @description How much faster the bar runs the louder the sound is. At 0 it stands still.
              */
             multiplier?: number;
             /**
-             * Scan width
-             * @description Width of scan eye in %
+             * Length of the bar (%)
+             * @description How much of the light it covers.
              */
             scan_width?: number;
             /**
@@ -14288,8 +14288,8 @@ export interface components {
              */
             speed?: number;
             /**
-             * Use gradient
-             * @description Use colors from gradient selector
+             * Use the gradient
+             * @description Takes the colors from the gradient. Off: from the colors that are set one by one.
              */
             use_grad?: boolean;
         };
@@ -14308,40 +14308,40 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Apply a background color
+             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
              */
             background_color?: string;
             /**
              * Blur
-             * @description Amount to blur the effect
+             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description Brightness of strip
+             * @description At 0.5, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
-             * Color high
+             * Color of the highs
              * Format: color
-             * @description Color of high sounds
+             * @description For high sounds, such as cymbals.
              */
             color_high?: string;
             /**
-             * Color lows
+             * Color of the bass
              * Format: color
-             * @description Color of low, bassy sounds
+             * @description For low sounds, such as a kick drum.
              */
             color_lows?: string;
             /**
-             * Color mids
+             * Color of the mids
              * Format: color
-             * @description Color of midrange sounds
+             * @description For sounds in the middle, such as voices.
              */
             color_mids?: string;
             /**
-             * Decay
-             * @description Decay rate of the scroll
+             * Afterglow
+             * @description How long the streaks glow while they run. At 1 they are as bright at the end as at the start.
              */
             decay?: number;
             /**
@@ -14366,7 +14366,7 @@ export interface components {
             speed?: number;
             /**
              * Threshold
-             * @description Cutoff for quiet sounds. Higher -> only loud sounds are detected
+             * @description Sounds quieter than this show nothing. At 0 every sound shows.
              */
             threshold?: number;
         };
@@ -14385,40 +14385,40 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Apply a background color
+             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
              */
             background_color?: string;
             /**
              * Blur
-             * @description Amount to blur the effect
+             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description Brightness of strip
+             * @description At 0.5, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
-             * Color high
+             * Color of the highs
              * Format: color
-             * @description Color of high sounds
+             * @description For high sounds, such as cymbals.
              */
             color_high?: string;
             /**
-             * Color lows
+             * Color of the bass
              * Format: color
-             * @description Color of low, bassy sounds
+             * @description For low sounds, such as a kick drum.
              */
             color_lows?: string;
             /**
-             * Color mids
+             * Color of the mids
              * Format: color
-             * @description Color of midrange sounds
+             * @description For sounds in the middle, such as voices.
              */
             color_mids?: string;
             /**
-             * Decay per second
-             * @description Decay rate of the scroll per second, kind of
+             * Fade speed
+             * @description How fast the streaks fade while they run. At 0 they stay bright to the end.
              */
             decay_per_sec?: number;
             /**
@@ -14437,13 +14437,13 @@ export interface components {
              */
             mirror?: boolean;
             /**
-             * Scroll per second
-             * @description Device width to scroll per second
+             * Speed
+             * @description How fast the streaks run: at 1 they cross the light in a second, at 0.5 in two.
              */
             scroll_per_sec?: number;
             /**
              * Threshold
-             * @description Cutoff for quiet sounds. Higher -> only loud sounds are detected
+             * @description Sounds quieter than this show nothing. At 0 every sound shows.
              */
             threshold?: number;
         };
@@ -14462,23 +14462,23 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Apply a background color
+             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
              */
             background_color?: string;
             /**
              * Blur
-             * @description Amount to blur the effect
+             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description Brightness of strip
+             * @description At 0.5, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
              * Color
              * Format: color
-             * @description Color of strip
+             * @description The color of the whole light.
              */
             color?: string;
             /**
@@ -14497,24 +14497,24 @@ export interface components {
              */
             mirror?: boolean;
             /**
-             * Modulate
-             * @description Brightness modulation
+             * Moving brightness
+             * @description The brightness goes up and down along the light by itself, whatever the music does.
              */
             modulate?: boolean;
             /**
-             * Modulation effect
-             * @description Choose an animation
+             * Pattern of the brightness
+             * @description How it moves, while Moving brightness is on.
              * @enum {string}
              */
             modulation_effect?: "sine" | "breath";
             /**
-             * Modulation speed
-             * @description Animation speed
+             * Speed of the brightness
+             * @description How fast it moves, while Moving brightness is on.
              */
             modulation_speed?: number;
             /**
              * Speed
-             * @description How fast the brightness moves. You see no change while Modulate is off.
+             * @description How fast the brightness moves. You see no change while Moving brightness is off.
              */
             speed?: number;
         };
@@ -14533,7 +14533,7 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Apply a background color
+             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
              */
             background_color?: string;
             /**
@@ -14544,12 +14544,12 @@ export interface components {
             background_mode?: "additive" | "overwrite";
             /**
              * Blur
-             * @description Amount to blur the effect
+             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description Brightness of strip
+             * @description At 0.5, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
@@ -14559,7 +14559,7 @@ export interface components {
             diag?: boolean;
             /**
              * Show a frame on LedFx's computer
-             * @description dump image
+             * @description Opens the next frame as a picture on the computer that LedFx runs on.
              */
             dump?: boolean;
             /**
@@ -14569,18 +14569,18 @@ export interface components {
             flip?: boolean;
             /**
              * Flip horizontal
-             * @description flip the image horizontally
+             * @description Swaps left and right.
              */
             flip_horizontal?: boolean;
             /**
              * Flip vertical
-             * @description flip the image vertically
+             * @description Swaps top and bottom.
              */
             flip_vertical?: boolean;
             /**
              * Gradient
              * Format: gradient
-             * @description Color gradient to display
+             * @description The colors that the effect uses.
              */
             gradient?: string;
             /**
@@ -14600,8 +14600,8 @@ export interface components {
              */
             gradient_source?: "auto" | "manual" | "album";
             /**
-             * Impulse decay
-             * @description Decay filter applied to the impulse for development
+             * Fade speed of a beat
+             * @description How fast what a beat does wears off. Higher is short and sharp, lower is long and soft.
              */
             impulse_decay?: number;
             /**
@@ -14610,13 +14610,13 @@ export interface components {
              */
             mirror?: boolean;
             /**
-             * Multiplier
-             * @description Audio injection multiplier, 0 is none
+             * Reactivity
+             * @description How far the picture zooms out with the bass. At 0 the sound changes nothing.
              */
             multiplier?: number;
             /**
              * Rotate
-             * @description 90 Degree rotations
+             * @description By how many quarter turns the picture is turned.
              */
             rotate?: number;
             /**
@@ -14625,18 +14625,18 @@ export interface components {
              */
             speed?: number;
             /**
-             * Stretch
-             * @description Stretch of the noise before mapping to gradient (contrast-like)
+             * Contrast
+             * @description Higher uses more of the gradient, up to its first and last colors.
              */
             stretch?: number;
             /**
              * Show a test pattern
-             * @description ignore audio input
+             * @description To check how the matrix is set up.
              */
             test?: boolean;
             /**
-             * Zoom
-             * @description Zoom density (higher = denser detail)
+             * Detail
+             * @description Higher gives more and finer smoke.
              */
             zoom?: number;
         };
@@ -14655,7 +14655,7 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Apply a background color
+             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
              */
             background_color?: string;
             /**
@@ -14666,17 +14666,17 @@ export interface components {
             background_mode?: "additive" | "overwrite";
             /**
              * Blur
-             * @description Amount to blur the effect
+             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description Brightness of strip
+             * @description At 0.5, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
-             * Density
-             * @description Smear amplitude [0..1]
+             * Smear
+             * @description How far the colors are pulled along.
              */
             density?: number;
             /**
@@ -14686,7 +14686,7 @@ export interface components {
             diag?: boolean;
             /**
              * Show a frame on LedFx's computer
-             * @description dump image
+             * @description Opens the next frame as a picture on the computer that LedFx runs on.
              */
             dump?: boolean;
             /**
@@ -14696,24 +14696,24 @@ export interface components {
             flip?: boolean;
             /**
              * Flip horizontal
-             * @description flip the image horizontally
+             * @description Swaps left and right.
              */
             flip_horizontal?: boolean;
             /**
              * Flip vertical
-             * @description flip the image vertically
+             * @description Swaps top and bottom.
              */
             flip_vertical?: boolean;
             /**
              * Frequency range
-             * @description Frequency range for the audio impulse
+             * @description The part of the sound that the effect follows.
              * @enum {string}
              */
             frequency_range?: "Beat" | "Bass" | "Lows (beat+bass)" | "Mids" | "High";
             /**
              * Gradient
              * Format: gradient
-             * @description Color gradient to display
+             * @description The colors that the effect uses.
              */
             gradient?: string;
             /**
@@ -14733,8 +14733,8 @@ export interface components {
              */
             gradient_source?: "auto" | "manual" | "album";
             /**
-             * Intensity
-             * @description Audio injection to speed [0..2] 0 = free run
+             * Reactivity
+             * @description How much the sound drives the colors. At 0 they flow by themselves.
              */
             intensity?: number;
             /**
@@ -14744,17 +14744,17 @@ export interface components {
             mirror?: boolean;
             /**
              * Rotate
-             * @description 90 Degree rotations
+             * @description By how many quarter turns the picture is turned.
              */
             rotate?: number;
             /**
              * Speed
-             * @description How fast the colors flow: twice the number is four times as fast. Without sound they stand still, unless Intensity is 0.
+             * @description How fast the colors flow: twice the number is four times as fast. Without sound they stand still, unless Reactivity is 0.
              */
             speed?: number;
             /**
              * Show a test pattern
-             * @description ignore audio input
+             * @description To check how the matrix is set up.
              */
             test?: boolean;
         };
@@ -14773,17 +14773,17 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Apply a background color
+             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
              */
             background_color?: string;
             /**
              * Blur
-             * @description Amount to blur the effect
+             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description Brightness of strip
+             * @description At 0.5, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
@@ -14802,8 +14802,8 @@ export interface components {
              */
             mirror?: boolean;
             /**
-             * RGB mix
-             * @description How the melbank filters are applied to the RGB values
+             * Mix of the colors
+             * @description Swaps what red, green and blue stand for, in six ways.
              */
             rgb_mix?: number;
         };
@@ -14822,23 +14822,23 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Apply a background color
+             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
              */
             background_color?: string;
             /**
              * Blur
-             * @description Amount to blur the effect
+             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description Brightness of strip
+             * @description At 0.5, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
-             * Center color
+             * Color in the middle
              * Format: color
-             * @description Color at spotlight center when gradient is disabled
+             * @description Of each spot, while Use the gradient is off.
              */
             center_color?: string;
             /**
@@ -14847,14 +14847,14 @@ export interface components {
              */
             diag?: boolean;
             /**
-             * Edge color
+             * Color at the edge
              * Format: color
-             * @description Color at spotlight edge when gradient is disabled
+             * @description Of each spot, while Use the gradient is off.
              */
             edge_color?: string;
             /**
-             * Fade time
-             * @description How long a spotlight fades out in seconds
+             * Fade time (seconds)
+             * @description How long a spot takes to fade out.
              */
             fade_time?: number;
             /**
@@ -14865,7 +14865,7 @@ export interface components {
             /**
              * Gradient
              * Format: gradient
-             * @description Color gradient to display
+             * @description The colors that the effect uses.
              */
             gradient?: string;
             /**
@@ -14885,13 +14885,13 @@ export interface components {
              */
             gradient_source?: "auto" | "manual" | "album";
             /**
-             * Gradient speed
-             * @description How fast the gradient color advances (cycles per second)
+             * Color speed
+             * @description How many times a second new spots go through the whole gradient. At 0 they stay near its start.
              */
             gradient_speed?: number;
             /**
-             * Max active spots
-             * @description Maximum simultaneous fading spotlights
+             * Most spots
+             * @description How many spots there can be at the same time. The louder the music, the nearer it gets to that.
              */
             max_active_spots?: number;
             /**
@@ -14900,18 +14900,18 @@ export interface components {
              */
             mirror?: boolean;
             /**
-             * Spot color span
-             * @description Color spread from center to edge when using gradient
+             * Colors in a spot
+             * @description How far the color at the edge of a spot is from the one in its middle, along the gradient. 0: one color.
              */
             spot_color_span?: number;
             /**
-             * Spot width
-             * @description Spotlight width relative to strip length (%)
+             * Size of a spot (%)
+             * @description How much of the light one spot covers.
              */
             spot_width?: number;
             /**
-             * Use gradient
-             * @description Use LedFx gradient instead of fixed spotlight colors
+             * Use the gradient
+             * @description Takes the colors from the gradient. Off: from the colors that are set one by one.
              */
             use_gradient?: boolean;
         };
@@ -14930,22 +14930,22 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Apply a background color
+             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
              */
             background_color?: string;
             /**
-             * Beat decay
-             * @description How much the strobes fade across the beat. Higher -> less bright strobes towards end of beat
+             * Fade speed within a beat
+             * @description How much darker each flash of a beat is than the one before. At 0 all are as bright.
              */
             beat_decay?: number;
             /**
              * Blur
-             * @description Amount to blur the effect
+             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description Brightness of strip
+             * @description At 0.5, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
@@ -14961,7 +14961,7 @@ export interface components {
             /**
              * Gradient
              * Format: gradient
-             * @description Color gradient to display
+             * @description The colors that the effect uses.
              */
             gradient?: string;
             /**
@@ -14986,18 +14986,18 @@ export interface components {
              */
             mirror?: boolean;
             /**
-             * Strobe decay
-             * @description How rapidly a single strobe hit fades. Higher -> faster fade
+             * Fade speed of a flash
+             * @description How fast each flash goes out. Higher is shorter and sharper.
              */
             strobe_decay?: number;
             /**
-             * Strobe frequency
-             * @description How many strobes per beat
+             * Flashes per beat
+             * @description How often the light flashes in each beat.
              * @enum {string}
              */
             strobe_frequency?: "1/1 (.,. )" | "1/2 (.-. )" | "1/4 (.o. )" | "1/8 (◉◡◉ )" | "1/16 (◉﹏◉ )" | "1/32 (⊙▃⊙ )";
             /**
-             * Strobe pattern
+             * Beats with a flash
              * @description On which beats of four it flashes. LedFx can't hear which beat is the first of a bar, so try another if it is off.
              * @enum {string}
              */
@@ -15011,8 +15011,8 @@ export interface components {
              */
             advanced?: boolean | null;
             /**
-             * Alpha
-             * @description apply alpha effect to text
+             * Dim with the sound
+             * @description Gets darker when the sound gets quieter.
              */
             alpha?: boolean;
             /**
@@ -15023,7 +15023,7 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Apply a background color
+             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
              */
             background_color?: string;
             /**
@@ -15034,17 +15034,17 @@ export interface components {
             background_mode?: "additive" | "overwrite";
             /**
              * Blur
-             * @description Amount to blur the effect
+             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description Brightness of strip
+             * @description At 0.5, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
              * Draw diagnostics on the light
-             * @description Diagnostic overlayed on matrix
+             * @description The sound as a graph on top of the text, to look for what goes wrong.
              */
             deep_diag?: boolean;
             /**
@@ -15054,7 +15054,7 @@ export interface components {
             diag?: boolean;
             /**
              * Show a frame on LedFx's computer
-             * @description dump image
+             * @description Opens the next frame as a picture on the computer that LedFx runs on.
              */
             dump?: boolean;
             /**
@@ -15064,24 +15064,24 @@ export interface components {
             flip?: boolean;
             /**
              * Flip horizontal
-             * @description flip the image horizontally
+             * @description Swaps left and right.
              */
             flip_horizontal?: boolean;
             /**
              * Flip vertical
-             * @description flip the image vertically
+             * @description Swaps top and bottom.
              */
             flip_vertical?: boolean;
             /**
              * Font
-             * @description Font to render text with
+             * @description What the letters look like.
              * @enum {string}
              */
             font?: "Roboto Regular" | "Roboto Bold" | "Roboto Black" | "Stop" | "Technique" | "8bitOperatorPlus8" | "Press Start 2P" | "Blade-5x8";
             /**
              * Gradient
              * Format: gradient
-             * @description Color gradient to display
+             * @description The colors that the effect uses.
              */
             gradient?: string;
             /**
@@ -15101,13 +15101,13 @@ export interface components {
              */
             gradient_source?: "auto" | "manual" | "album";
             /**
-             * Height (%)
-             * @description Font size as a percentage of the display height, fonts are unpredictable!
+             * Size of the text (%)
+             * @description Compared to the height of the light. Some fonts come out larger or smaller.
              */
             height_percent?: number;
             /**
-             * Impulse decay
-             * @description Decay filter applied to the impulse for development
+             * Fade speed of a beat
+             * @description How fast what a beat does wears off. Higher is short and sharp, lower is long and soft.
              */
             impulse_decay?: number;
             /**
@@ -15116,8 +15116,8 @@ export interface components {
              */
             mirror?: boolean;
             /**
-             * Multiplier
-             * @description multiplier of audio effect injection
+             * Reactivity
+             * @description How much the sound moves the words. At 0 it changes nothing.
              */
             multiplier?: number;
             /**
@@ -15138,7 +15138,7 @@ export interface components {
             resize_method?: "Fastest" | "Fast" | "Slow";
             /**
              * Rotate
-             * @description 90 Degree rotations
+             * @description By how many quarter turns the picture is turned.
              */
             rotate?: number;
             /**
@@ -15149,23 +15149,23 @@ export interface components {
             scroll_direction?: "Right to Left" | "Left to Right";
             /**
              * Scroll speed
-             * @description general speed slider for text effects
+             * @description How fast Side scroll moves the text. At 0 it stands still in the middle.
              */
             speed_option_1?: number;
             /**
              * Show a test pattern
-             * @description ignore audio input
+             * @description To check how the matrix is set up.
              */
             test?: boolean;
             /**
              * Text
-             * @description Your text to display
+             * @description What the light shows.
              */
             text?: string;
             /**
-             * Text color
+             * Color of the text
              * Format: color
-             * @description Color of text
+             * @description You see no change while Use the gradient is on.
              */
             text_color?: string;
             /**
@@ -15175,8 +15175,8 @@ export interface components {
              */
             text_effect?: "Side Scroll" | "Spokes" | "Carousel" | "Wave" | "Pulse" | "Fade";
             /**
-             * Use gradient
-             * @description Use gradient for word colors
+             * Use the gradient
+             * @description The words have its colors. Off: all have the color of the text.
              */
             use_gradient?: boolean;
             /**
@@ -15200,27 +15200,27 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Apply a background color
+             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
              */
             background_color?: string;
             /**
              * Blur
-             * @description Amount to blur the effect
+             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description Brightness of strip
+             * @description At 0.5, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
              * Density
-             * @description Share of the pixels that is lit when there is no sound
+             * @description Which share of the LEDs is lit in silence: at 0.3, a third of them.
              */
             density?: number;
             /**
              * Density reactivity
-             * @description How much sound adds to the number of lit pixels
+             * @description How many more LEDs light up the louder the sound is. At 0 it is always the same share.
              */
             density_reactivity?: number;
             /**
@@ -15240,14 +15240,14 @@ export interface components {
             flip?: boolean;
             /**
              * Frequency range
-             * @description Frequency range the twinkles react to
+             * @description The part of the sound that the effect follows.
              * @enum {string}
              */
             frequency_range?: "Beat" | "Bass" | "Lows (beat+bass)" | "Mids" | "High";
             /**
              * Gradient
              * Format: gradient
-             * @description Color gradient to display
+             * @description The colors that the effect uses.
              */
             gradient?: string;
             /**
@@ -15272,18 +15272,18 @@ export interface components {
              */
             mirror?: boolean;
             /**
-             * Phase peak
-             * @description When in a twinkle the pixel is brightest: 0 flashes on and fades out, 1 fades in and goes out at once
+             * Brightest moment
+             * @description When in a twinkle the LED is brightest: 0 flashes on and fades out, 1 fades in and goes out at once.
              */
             phase_peak?: number;
             /**
              * Speed
-             * @description How fast each pixel lights up and fades
+             * @description How fast each LED lights up and fades.
              */
             speed?: number;
             /**
              * Speed reactivity
-             * @description How much sound speeds the twinkles up
+             * @description How much faster the LEDs twinkle the louder the sound is. At 0 they keep their speed.
              */
             speed_reactivity?: number;
         };
@@ -15302,41 +15302,41 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Apply a background color
+             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
              */
             background_color?: string;
             /**
              * Blur
-             * @description Amount to blur the effect
+             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description Brightness of strip
+             * @description At 0.5, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
-             * Color max
+             * Color of too loud
              * Format: color
-             * @description Color of max volume warning
+             * @description For the part of the bar above Too loud from.
              */
             color_max?: string;
             /**
-             * Color mid
+             * Color of the volume
              * Format: color
-             * @description Color of heathy volume range
+             * @description For the part of the bar between silence and too loud.
              */
             color_mid?: string;
             /**
-             * Color min
+             * Color of silence
              * Format: color
-             * @description Color of min volume cutoff
+             * @description For the part of the bar that LedFx counts as silence.
              */
             color_min?: string;
             /**
-             * Color peak
+             * Color of the peak marks
              * Format: color
-             * @description Color of peak inidicator
+             * @description They show how loud and how quiet it was a moment ago.
              */
             color_peak?: string;
             /**
@@ -15350,8 +15350,8 @@ export interface components {
              */
             flip?: boolean;
             /**
-             * Max volume
-             * @description Cut off limit for max volume warning
+             * Too loud from
+             * @description The volume from which the bar has the color of too loud. 1 is as loud as it gets.
              */
             max_volume?: number;
             /**
@@ -15360,13 +15360,13 @@ export interface components {
              */
             mirror?: boolean;
             /**
-             * Peak decay
-             * @description Decay filter applied to raw volume to track peak, 0 is None
+             * Fall speed of the peak marks
+             * @description How fast the marks go back to the volume of now.
              */
             peak_decay?: number;
             /**
              * Size of the peak marks (%)
-             * @description % size of peak indicator that follows the filtered volume
+             * @description How much of the light each mark covers. 0: no marks.
              */
             peak_percent?: number;
         };
@@ -15385,22 +15385,22 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Apply a background color
+             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
              */
             background_color?: string;
             /**
-             * Bass size
-             * @description Size of bass ripples
+             * Height of the bass ripples
+             * @description Higher is brighter. At 0 the bass makes none.
              */
             bass_size?: number;
             /**
              * Blur
-             * @description Amount to blur the effect
+             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description Brightness of strip
+             * @description At 0.5, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
@@ -15421,7 +15421,7 @@ export interface components {
             /**
              * Gradient
              * Format: gradient
-             * @description Color gradient to display
+             * @description The colors that the effect uses.
              */
             gradient?: string;
             /**
@@ -15441,13 +15441,13 @@ export interface components {
              */
             gradient_source?: "auto" | "manual" | "album";
             /**
-             * High size
-             * @description Size of high ripples
+             * Height of the highs ripples
+             * @description Higher is brighter. At 0 the highs make none.
              */
             high_size?: number;
             /**
-             * Mids size
-             * @description Size of mids ripples
+             * Height of the mids ripples
+             * @description Higher is brighter. At 0 the mids make none.
              */
             mids_size?: number;
             /**
@@ -15461,13 +15461,13 @@ export interface components {
              */
             speed?: number;
             /**
-             * Vertical shift
-             * @description Vertical Shift
+             * Glow between the ripples
+             * @description Higher keeps the light brighter where there is no ripple. Below 0 it is darker, and only high ripples show.
              */
             vertical_shift?: number;
             /**
-             * Viscosity
-             * @description Viscosity of ripples
+             * Reach of the ripples
+             * @description Higher lets them run further before they are gone.
              */
             viscosity?: number;
         };
@@ -15486,7 +15486,7 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Apply a background color
+             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
              */
             background_color?: string;
             /**
@@ -15496,23 +15496,23 @@ export interface components {
              */
             background_mode?: "additive" | "overwrite";
             /**
-             * Bands
-             * @description Number of frequency bands
+             * Bars
+             * @description How many bars there are, each for its own range of the sound, from bass to treble.
              */
             bands?: number;
             /**
              * Blur
-             * @description Amount to blur the effect
+             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description Brightness of strip
+             * @description At 0.5, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
-             * Center
-             * @description Center the waterfall
+             * Fall from the middle
+             * @description New sounds come in at the middle and move to both sides. Off: they come in at the top.
              */
             center?: boolean;
             /**
@@ -15522,17 +15522,17 @@ export interface components {
             diag?: boolean;
             /**
              * Time to fall (seconds)
-             * @description Seconds for the waterfall to drop from the top to bottom of the matrix
+             * @description How long a sound takes from where it comes in to the edge.
              */
             drop_secs?: number;
             /**
              * Show a frame on LedFx's computer
-             * @description dump image
+             * @description Opens the next frame as a picture on the computer that LedFx runs on.
              */
             dump?: boolean;
             /**
              * Fade out
-             * @description Fade out the waterfall effect
+             * @description How much darker a sound gets on its way. At 0 it stays as bright.
              */
             fade_out?: number;
             /**
@@ -15542,18 +15542,18 @@ export interface components {
             flip?: boolean;
             /**
              * Flip horizontal
-             * @description flip the image horizontally
+             * @description Swaps left and right.
              */
             flip_horizontal?: boolean;
             /**
              * Flip vertical
-             * @description flip the image vertically
+             * @description Swaps top and bottom.
              */
             flip_vertical?: boolean;
             /**
              * Gradient
              * Format: gradient
-             * @description Color gradient to display
+             * @description The colors that the effect uses.
              */
             gradient?: string;
             /**
@@ -15574,7 +15574,7 @@ export interface components {
             gradient_source?: "auto" | "manual" | "album";
             /**
              * Loudest value, not the average
-             * @description Use max or mean value for bar size
+             * @description Each bar shows the loudest sound in its range. Off: the average of them.
              */
             max_vs_mean?: boolean;
             /**
@@ -15584,12 +15584,12 @@ export interface components {
             mirror?: boolean;
             /**
              * Rotate
-             * @description 90 Degree rotations
+             * @description By how many quarter turns the picture is turned.
              */
             rotate?: number;
             /**
              * Show a test pattern
-             * @description ignore audio input
+             * @description To check how the matrix is set up.
              */
             test?: boolean;
         };
@@ -15608,17 +15608,17 @@ export interface components {
             /**
              * Background color
              * Format: color
-             * @description Apply a background color
+             * @description Shows where the effect draws nothing. Black: the LEDs are off there.
              */
             background_color?: string;
             /**
              * Blur
-             * @description Amount to blur the effect
+             * @description Lets LEDs beside each other run into one another, for soft edges. 0: sharp.
              */
             blur?: number;
             /**
              * Brightness
-             * @description Brightness of strip
+             * @description At 0.5, all that the effect shows is half as bright.
              */
             brightness?: number;
             /**
@@ -15634,7 +15634,7 @@ export interface components {
             /**
              * Gradient
              * Format: gradient
-             * @description Color gradient to display
+             * @description The colors that the effect uses.
              */
             gradient?: string;
             /**

@@ -1,12 +1,13 @@
 import logging
 import time
 from collections.abc import Sequence
+from typing import Annotated
 
 import numpy as np
 from pydantic import Field
 from typing_extensions import override
 
-from ledfx.configuration.fields import CoercedFloat
+from ledfx.configuration.fields import CoercedFloat, InForms
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.drawing import Drawn
 from ledfx.effects import LONGEST_STEP_SECONDS, Effect
@@ -31,8 +32,8 @@ class TemporalEffect(Effect):
     deactivate."""
 
     class Config(Effect.Config):
-        speed: CoercedFloat = Field(
-            1.0, description="Speed of the effect", ge=0.1, le=10
+        speed: Annotated[CoercedFloat, InForms(help="How fast the effect moves.")] = (
+            Field(1.0, description="Speed of the effect", ge=0.1, le=10)
         )
 
     config = TypedConfig(Config)

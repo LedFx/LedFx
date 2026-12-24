@@ -1,13 +1,14 @@
-from typing import Literal
+from typing import Annotated, Literal
 
 import numpy as np
 from pydantic import Field
 
 from ledfx.color import parse_color
-from ledfx.configuration.fields import CoercedFloat, Color
+from ledfx.configuration.fields import CoercedFloat, InForms
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.effects import Mirror
 from ledfx.effects.audio import AudioReactiveEffect
+from ledfx.effects.settings import BassColor, Blur, HighsColor, MidsColor
 
 
 class EnergyAudioEffect(AudioReactiveEffect):
@@ -21,22 +22,38 @@ class EnergyAudioEffect(AudioReactiveEffect):
     USES_MELBANK_RANGE = True
 
     class Config(AudioReactiveEffect.Config):
-        blur: CoercedFloat = Field(
-            4.0, description="Amount to blur the effect", ge=0.0, le=10
-        )
+        blur: Blur = Field(4.0, description="Amount to blur the effect", ge=0.0, le=10)
         mirror: Mirror = Field(True, description="Mirror the effect")
-        color_cycler: bool = Field(
-            False, description="Change colors in time with the beat"
+        color_cycler: Annotated[
+            bool,
+            InForms(
+                title="New colors on the beat",
+                help="Each beat gives the bass, the mids or the highs in turn another "
+                "color.",
+            ),
+        ] = Field(False, description="Change colors in time with the beat")
+        color_lows: BassColor = Field(
+            "#FF0000", description="Color of low, bassy sounds"
         )
-        color_lows: Color = Field("#FF0000", description="Color of low, bassy sounds")
-        color_mids: Color = Field("#00FF00", description="Color of midrange sounds")
-        color_high: Color = Field("#0000FF", description="Color of high sounds")
-        sensitivity: CoercedFloat = Field(
+        color_mids: MidsColor = Field("#00FF00", description="Color of midrange sounds")
+        color_high: HighsColor = Field("#0000FF", description="Color of high sounds")
+        sensitivity: Annotated[
+            CoercedFloat,
+            InForms(
+                title="Response speed",
+                help="How fast the colors follow the sound. Higher is livelier, "
+                "lower is calmer.",
+            ),
+        ] = Field(
             0.6, description="Responsiveness to changes in sound", ge=0.3, le=0.99
         )
-        mixing_mode: Literal["additive", "overlap"] = Field(
-            "additive", description="Mode of combining each frequencies' colors"
-        )
+        mixing_mode: Annotated[
+            Literal["additive", "overlap"],
+            InForms(
+                title="Where the colors meet",
+                help="What you see where two of them reach the same LEDs.",
+            ),
+        ] = Field("additive", description="Mode of combining each frequencies' colors")
 
     config = TypedConfig(Config)
 

@@ -86,19 +86,45 @@ class Keybeat2d(Twod, GifBase):
     ]
 
     class Config(Twod.Config, GifBase.Config):
-        stretch_horizontal: CoercedInt = Field(
+        stretch_horizontal: Annotated[
+            CoercedInt,
+            InForms(
+                title="Width of the picture (%)",
+                help="Compared to its own width. You see no change while Fill the "
+                "matrix is on.",
+            ),
+        ] = Field(
             100, description="Percentage of original to matrix width", ge=1, le=200
         )
-        stretch_vertical: CoercedInt = Field(
+        stretch_vertical: Annotated[
+            CoercedInt,
+            InForms(
+                title="Height of the picture (%)",
+                help="Compared to its own height. You see no change while Fill the "
+                "matrix is on.",
+            ),
+        ] = Field(
             100, description="Percentage of original to matrix height", ge=1, le=200
         )
-        center_horizontal: CoercedInt = Field(
+        center_horizontal: Annotated[
+            CoercedInt,
+            InForms(
+                help="How far to the right the picture is moved, as a part of the "
+                "matrix. Below 0: to the left."
+            ),
+        ] = Field(
             0,
             description="Center offset in horizontal direction percent of matrix width",
             ge=-95,
             le=95,
         )
-        center_vertical: CoercedInt = Field(
+        center_vertical: Annotated[
+            CoercedInt,
+            InForms(
+                help="How far down the picture is moved, as a part of the matrix. "
+                "Below 0: up."
+            ),
+        ] = Field(
             0,
             description="Center offset in vertical direction percent of matrix height",
             ge=-95,
@@ -107,31 +133,81 @@ class Keybeat2d(Twod, GifBase):
         image_location: Annotated[
             PictureSrc, InForms(title="Picture", help="What the light shows.")
         ] = Field("", description="Load gif from url or path")
-        beat_frames: str = Field(
-            "", description="Frame index to interpolate beats between"
-        )
-        skip_frames: str = Field("", description="Frames to remove from gif animation")
-        deep_diag: bool = Field(False, description="Diagnostic overlayed on matrix")
-        fake_beat: bool = Field(
-            False, description="Trigger test code with 0.05 beat per frame"
-        )
-        keep_aspect_ratio: bool = Field(
-            False, description="Preserve aspect ratio if force fit"
-        )
-        force_fit: bool = Field(False, description="Force fit to matrix")
-        ping_pong_skip: bool = Field(
+        beat_frames: Annotated[
+            str,
+            InForms(
+                title="Frames on the beat",
+                help="The numbers of the frames that show on a beat, such as 0 8 16. "
+                "The first frame is 0. Left empty, each beat shows the next "
+                "frame.",
+            ),
+        ] = Field("", description="Frame index to interpolate beats between")
+        skip_frames: Annotated[
+            str,
+            InForms(
+                title="Frames to leave out",
+                help="Their numbers, such as 3 4 5. The first frame is 0.",
+            ),
+        ] = Field("", description="Frames to remove from gif animation")
+        deep_diag: Annotated[
+            bool,
+            InForms(
+                help="The beats and the frames as a graph on top of the picture, to "
+                "look for what goes wrong."
+            ),
+        ] = Field(False, description="Diagnostic overlayed on matrix")
+        fake_beat: Annotated[
+            bool,
+            InForms(
+                title="Test beat", help="A steady beat of its own, without any music."
+            ),
+        ] = Field(False, description="Trigger test code with 0.05 beat per frame")
+        keep_aspect_ratio: Annotated[
+            bool,
+            InForms(
+                title="Keep the proportions",
+                help="The picture isn't squeezed. Only with Fill the matrix.",
+            ),
+        ] = Field(False, description="Preserve aspect ratio if force fit")
+        force_fit: Annotated[
+            bool,
+            InForms(
+                title="Fill the matrix",
+                help="Makes the picture as large as the matrix.",
+            ),
+        ] = Field(False, description="Force fit to matrix")
+        ping_pong_skip: Annotated[
+            bool,
+            InForms(
+                title="Fewer beats at the turn",
+                help="Leaves out a beat at each end, for frames on the beat that are "
+                "close to the ends. Only with Bounce.",
+            ),
+        ] = Field(
             False,
             description="When ping pong, skip the first beat key frame on both ends, use when key beat frames are very close to start and ends only",
         )
-        ping_pong: bool = Field(
-            False, description="Play gif forward and reverse, not just loop"
-        )
-        half_beat: bool = Field(
-            False, description="half the beat input impulse, slow things down"
-        )
-        image_brightness: CoercedFloat = Field(
-            1.0, description="Image brightness", ge=0.1, le=3.0
-        )
+        ping_pong: Annotated[
+            bool,
+            InForms(
+                title="Bounce",
+                help="At the end it plays backwards to the start. Off: it starts "
+                "again at the beginning.",
+            ),
+        ] = Field(False, description="Play gif forward and reverse, not just loop")
+        half_beat: Annotated[
+            bool,
+            InForms(
+                title="Half speed", help="Takes two beats for what else takes one."
+            ),
+        ] = Field(False, description="half the beat input impulse, slow things down")
+        image_brightness: Annotated[
+            CoercedFloat,
+            InForms(
+                title="Brightness of the picture",
+                help="At 1 it is as bright as in its file.",
+            ),
+        ] = Field(1.0, description="Image brightness", ge=0.1, le=3.0)
 
     config = TypedConfig(Config)
 

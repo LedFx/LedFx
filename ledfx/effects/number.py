@@ -6,7 +6,7 @@ import numpy as np
 from PIL import ImageFont
 from pydantic import Field
 
-from ledfx.configuration.fields import CoercedInt, OneOf
+from ledfx.configuration.fields import CoercedInt, InForms, OneOf
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.effects.texter2d import TEXT_EFFECT_MAPPING, Texter2d
 from ledfx.effects.utils.words import FONT_MAPPINGS, Sentence
@@ -70,23 +70,40 @@ class Number(Texter2d):
     ]
 
     class Config(Texter2d.Config):
-        value_source: Annotated[str, OneOf(list(NUMBER_VALUE_SOURCES.keys()))] = Field(
+        value_source: Annotated[
+            str,
+            OneOf(list(NUMBER_VALUE_SOURCES.keys())),
+            InForms(title="What to show", help="The number that the light shows."),
+        ] = Field(
             next(iter(NUMBER_VALUE_SOURCES)),
             description="Source of the value to display",
         )
-        whole_digits: CoercedInt = Field(
+        whole_digits: Annotated[
+            CoercedInt,
+            InForms(
+                title="Digits before the point",
+                help="The text has room for so many, and so keeps its size when the "
+                "number changes.",
+            ),
+        ] = Field(
             3,
             description="Number of digits to reserve before decimal point (for stable text size)",
             ge=1,
             le=10,
         )
-        decimal_digits: CoercedInt = Field(
+        decimal_digits: Annotated[
+            CoercedInt,
+            InForms(title="Digits after the point", help="0: whole numbers only."),
+        ] = Field(
             2,
             description="Number of digits to display after decimal point (for stable text size)",
             ge=0,
             le=6,
         )
-        negative: bool = Field(
+        negative: Annotated[
+            bool,
+            InForms(title="Minus sign", help="Shows one in front of numbers below 0."),
+        ] = Field(
             False,
             description="Support negative values (include negative sign in sizing)",
         )

@@ -5,11 +5,12 @@ import numpy as np
 from pydantic import Field
 
 from ledfx.color import parse_color
-from ledfx.configuration.fields import CoercedFloat, Color, OneOf
+from ledfx.configuration.fields import CoercedFloat, Color, InForms
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.effects import FLASHING_NOTE
-from ledfx.effects.audio import AudioReactiveEffect
+from ledfx.effects.audio import AudioReactiveEffect, FrequencyRange
 from ledfx.effects.gradient import GradientEffect
+from ledfx.effects.settings import UseGradient
 from ledfx.utils import aggressive_top_end_bias
 
 _LOGGER = logging.getLogger(__name__)
@@ -35,20 +36,41 @@ class Filter(AudioReactiveEffect, GradientEffect):
     ]
 
     class Config(GradientEffect.Config):
-        color: Color = Field("#FF0000", description="Simple color selector")
-        frequency_range: Annotated[
-            str, OneOf(list(AudioReactiveEffect.POWER_FUNCS_MAPPING.keys()))
-        ] = Field(
+        color: Annotated[
+            Color,
+            InForms(
+                help="The color of the whole light. You see no change while Use the "
+                "gradient is on."
+            ),
+        ] = Field("#FF0000", description="Simple color selector")
+        frequency_range: FrequencyRange = Field(
             "Lows (beat+bass)", description="Frequency range for derived brightness"
         )
-        use_gradient: bool = Field(False, description="Use gradient instead of color")
-        roll_speed: CoercedFloat = Field(
+        use_gradient: UseGradient = Field(
+            False, description="Use gradient instead of color"
+        )
+        roll_speed: Annotated[
+            CoercedFloat,
+            InForms(
+                title="Color speed",
+                help="How fast the light goes through the gradient: at 1 in a second, "
+                "near 0 in a minute. At 0 it keeps the first color. Only with "
+                "Use the gradient.",
+            ),
+        ] = Field(
             0.0,
             description="0= no gradient roll, range 60 secs to 1 sec",
             ge=0.0,
             le=1.0,
         )
-        boost: CoercedFloat = Field(
+        boost: Annotated[
+            CoercedFloat,
+            InForms(
+                title="Brightness boost",
+                help="Makes sounds of medium loudness brighter too. 0: as bright as "
+                "they are loud.",
+            ),
+        ] = Field(
             0.0,
             description="Boost the brightness of the effect on a parabolic curve",
             ge=0.0,

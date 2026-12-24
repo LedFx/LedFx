@@ -5,12 +5,21 @@ import numpy as np
 from pydantic import Field
 
 from ledfx.color import parse_color
-from ledfx.configuration.fields import CoercedFloat, CoercedInt, Color, InForms, OneOf
+from ledfx.configuration.fields import CoercedFloat, CoercedInt, InForms
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.effects import USUAL_FRAME_RATE, Mirror
-from ledfx.effects.audio import AudioReactiveEffect
+from ledfx.effects.audio import AudioReactiveEffect, FrequencyRange
 from ledfx.effects.gradient import GradientEffect
 from ledfx.effects.scan_eye import move_eye
+from ledfx.effects.settings import (
+    Blur,
+    Bounce,
+    DimsWithSound,
+    RunnerColor,
+    RunnerLength,
+    RunnerReactivity,
+    UseGradient,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -57,12 +66,10 @@ class ScanAndFlareAudioEffect(AudioReactiveEffect, GradientEffect):
     HIDDEN_KEYS: ClassVar[list[str]] = ["gradient_roll", "gradient_roll_bass"]
 
     class Config(GradientEffect.Config):
-        blur: CoercedFloat = Field(
-            3.0, description="Amount to blur the effect", ge=0.0, le=10
-        )
+        blur: Blur = Field(3.0, description="Amount to blur the effect", ge=0.0, le=10)
         mirror: Mirror = Field(False, description="Mirror the effect")
-        bounce: bool = Field(True, description="bounce the scan")
-        scan_width: CoercedInt = Field(
+        bounce: Bounce = Field(True, description="bounce the scan")
+        scan_width: RunnerLength = Field(
             30, description="Width of scan eye in %", ge=1, le=100
         )
         speed: Annotated[
@@ -72,31 +79,48 @@ class ScanAndFlareAudioEffect(AudioReactiveEffect, GradientEffect):
                 "faster; silence stops it."
             ),
         ] = Field(50, description="Scan base % per second", ge=0, le=100)
-        sparkles_max: CoercedInt = Field(
-            10, description="max number of sparkles", ge=1, le=20
-        )
-        sparkles_size: CoercedFloat = Field(
-            0.1, description="of scan size ", ge=0.01, le=0.3
-        )
-        sparkles_time: CoercedFloat = Field(
-            1.0, description="secs to die off", ge=0.01, le=2
-        )
-        sparkles_threshold: CoercedFloat = Field(
-            0.6, description="level to trigger", ge=0.1, le=0.9
-        )
-        color_scan: Color = Field("#FF0000", description="Color of scan")
-        frequency_range: Annotated[
-            str, OneOf(list(AudioReactiveEffect.POWER_FUNCS_MAPPING.keys()))
-        ] = Field(
+        sparkles_max: Annotated[
+            CoercedInt,
+            InForms(
+                title="Most sparks",
+                help="How many sparks there can be at the same time.",
+            ),
+        ] = Field(10, description="max number of sparkles", ge=1, le=20)
+        sparkles_size: Annotated[
+            CoercedFloat,
+            InForms(
+                title="Size of the sparks",
+                help="Compared to the bar: at 0.1, a tenth of its length.",
+            ),
+        ] = Field(0.1, description="of scan size ", ge=0.01, le=0.3)
+        sparkles_time: Annotated[
+            CoercedFloat,
+            InForms(
+                title="Life of a spark (seconds)",
+                help="How long a spark takes to go out.",
+            ),
+        ] = Field(1.0, description="secs to die off", ge=0.01, le=2)
+        sparkles_threshold: Annotated[
+            CoercedFloat,
+            InForms(
+                title="Threshold for sparks",
+                help="How loud the sound has to be for sparks. Lower gives more of "
+                "them.",
+            ),
+        ] = Field(0.6, description="level to trigger", ge=0.1, le=0.9)
+        color_scan: RunnerColor = Field("#FF0000", description="Color of scan")
+        frequency_range: FrequencyRange = Field(
             "Lows (beat+bass)", description="Frequency range for the beat detection"
         )
-        multiplier: CoercedFloat = Field(
+        multiplier: RunnerReactivity = Field(
             3.0, description="Speed impact multiplier", ge=0.0, le=5.0
         )
-        color_intensity: bool = Field(
+        color_intensity: DimsWithSound = Field(
             True, description="Adjust color intensity based on audio power"
         )
-        use_grad: bool = Field(False, description="Use colors from gradient selector")
+        use_grad: UseGradient = Field(
+            False, description="Use colors from gradient selector"
+        )
 
     config = TypedConfig(Config)
 

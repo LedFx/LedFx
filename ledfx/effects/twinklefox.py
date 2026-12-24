@@ -6,9 +6,9 @@ from numpy.typing import NDArray
 from pydantic import Field
 from typing_extensions import override
 
-from ledfx.configuration.fields import CoercedFloat, OneOf
+from ledfx.configuration.fields import CoercedFloat, InForms
 from ledfx.configuration.plugin import PluginConfig, TypedConfig
-from ledfx.effects.audio import AudioAnalysisSource, AudioReactiveEffect
+from ledfx.effects.audio import AudioAnalysisSource, AudioReactiveEffect, FrequencyRange
 from ledfx.effects.hsv_effect import HSVEffect
 
 # After this long without a block of audio, the last one says nothing about now.
@@ -34,30 +34,55 @@ class Twinklefox(AudioReactiveEffect, HSVEffect):
     SEARCH_WORDS = ("stars", "christmas", "fairy lights", "glitter", "sparkle")
 
     class Config(HSVEffect.Config):
-        speed: CoercedFloat = Field(
+        speed: Annotated[
+            CoercedFloat, InForms(help="How fast each LED lights up and fades.")
+        ] = Field(
             0.25, description="How fast each pixel lights up and fades", ge=0.0, le=1.0
         )
-        phase_peak: CoercedFloat = Field(
+        phase_peak: Annotated[
+            CoercedFloat,
+            InForms(
+                title="Brightest moment",
+                help="When in a twinkle the LED is brightest: 0 flashes on and fades "
+                "out, 1 fades in and goes out at once.",
+            ),
+        ] = Field(
             0.33,
             description="When in a twinkle the pixel is brightest: 0 flashes on and fades out, 1 fades in and goes out at once",
             ge=0.0,
             le=1.0,
         )
-        density: CoercedFloat = Field(
+        density: Annotated[
+            CoercedFloat,
+            InForms(
+                help="Which share of the LEDs is lit in silence: at 0.3, a third of "
+                "them."
+            ),
+        ] = Field(
             0.3,
             description="Share of the pixels that is lit when there is no sound",
             ge=0.00001,
             le=1.0,
         )
-        frequency_range: Annotated[
-            str, OneOf(list(AudioReactiveEffect.POWER_FUNCS_MAPPING))
-        ] = Field(
+        frequency_range: FrequencyRange = Field(
             "Lows (beat+bass)", description="Frequency range the twinkles react to"
         )
-        speed_reactivity: CoercedFloat = Field(
+        speed_reactivity: Annotated[
+            CoercedFloat,
+            InForms(
+                help="How much faster the LEDs twinkle the louder the sound is. At 0 "
+                "they keep their speed."
+            ),
+        ] = Field(
             0.25, description="How much sound speeds the twinkles up", ge=0.0, le=1.0
         )
-        density_reactivity: CoercedFloat = Field(
+        density_reactivity: Annotated[
+            CoercedFloat,
+            InForms(
+                help="How many more LEDs light up the louder the sound is. At 0 it is "
+                "always the same share."
+            ),
+        ] = Field(
             0.8,
             description="How much sound adds to the number of lit pixels",
             ge=0.0,

@@ -28,11 +28,17 @@ class Crawler(AudioReactiveEffect, HSVEffect):
             CoercedFloat,
             InForms(help="How much faster the stripes move while the bass is loud."),
         ] = Field(0.25, description="Audio Reactive modifier", ge=0.00001, le=1.0)
-        sway: CoercedFloat = Field(20, description="Sway modifier", ge=0.00001, le=50)
-        chop: CoercedFloat = Field(30, description="Chop modifier", ge=0.00001, le=100)
-        stretch: CoercedFloat = Field(
-            2.5, description="Stretch modifier", ge=0.00001, le=10
-        )
+        sway: Annotated[
+            CoercedFloat, InForms(help="How fast the stripes go to and fro.")
+        ] = Field(20, description="Sway modifier", ge=0.00001, le=50)
+        chop: Annotated[
+            CoercedFloat,
+            InForms(help="How fast the dark gaps between the stripes move."),
+        ] = Field(30, description="Chop modifier", ge=0.00001, le=100)
+        stretch: Annotated[
+            CoercedFloat,
+            InForms(title="Detail", help="Higher gives more and finer stripes."),
+        ] = Field(2.5, description="Stretch modifier", ge=0.00001, le=10)
 
     config = TypedConfig(Config)
 

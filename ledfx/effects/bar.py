@@ -1,12 +1,13 @@
-from typing import ClassVar, Literal
+from typing import Annotated, ClassVar, Literal
 
 import numpy as np
 from pydantic import Field
 
-from ledfx.configuration.fields import CoercedFloat
+from ledfx.configuration.fields import CoercedFloat, InForms
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.effects.audio import AudioReactiveEffect
 from ledfx.effects.gradient import GradientEffect
+from ledfx.effects.settings import ColorStep, EaseMethod
 
 
 class BarAudioEffect(AudioReactiveEffect, GradientEffect):
@@ -19,26 +20,43 @@ class BarAudioEffect(AudioReactiveEffect, GradientEffect):
     HIDDEN_KEYS: ClassVar[list[str]] = ["gradient_roll", "gradient_roll_bass"]
 
     class Config(GradientEffect.Config):
-        mode: Literal["bounce", "wipe", "in-out"] = Field(
-            "wipe", description="Choose from different animations"
-        )
-        ease_method: Literal["ease_in_out", "ease_in", "ease_out", "linear"] = Field(
+        mode: Annotated[
+            Literal["bounce", "wipe", "in-out"],
+            InForms(help="How the bar runs along the light."),
+        ] = Field("wipe", description="Choose from different animations")
+        ease_method: EaseMethod = Field(
             "ease_out", description="Acceleration profile of bar"
         )
-        color_step: CoercedFloat = Field(
+        color_step: ColorStep = Field(
             0.125, description="Amount of color change per beat", ge=0.0625, le=0.5
         )
-        beat_skip: Literal["none", "odds", "even"] = Field(
-            "none", description="Skips odd or even beats"
-        )
-        beat_offset: CoercedFloat = Field(
-            0, description="Offset the beat", ge=0.0, le=1.0
-        )
+        beat_skip: Annotated[
+            Literal["none", "odds", "even"],
+            InForms(title="Skip beats", help="The light is dark on these beats."),
+        ] = Field("none", description="Skips odd or even beats")
+        beat_offset: Annotated[
+            CoercedFloat,
+            InForms(
+                title="Shift against the beat",
+                help="Shows everything earlier: at 0.5, by half a beat.",
+            ),
+        ] = Field(0, description="Offset the beat", ge=0.0, le=1.0)
         # if add 4, to skip every bar, a bit of extra work is required in audio.py
-        skip_every: Literal[1, 2] = Field(
-            1, description="If skipping beats, skip every"
-        )
-        invert: bool = Field(
+        skip_every: Annotated[
+            Literal[1, 2],
+            InForms(
+                title="Beats to skip in a row",
+                help="With 2, the light is dark for two beats, then lit for two.",
+            ),
+        ] = Field(1, description="If skipping beats, skip every")
+        invert: Annotated[
+            bool,
+            InForms(
+                title="Swap the two halves",
+                help="Runs the two beats of the movement in the other order, so that "
+                "this light and another one move against each other.",
+            ),
+        ] = Field(
             False,
             description="Swap the two beats of the animation, to run opposite to a Bar that starts at the same time",
         )

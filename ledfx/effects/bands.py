@@ -1,12 +1,10 @@
-from typing import Annotated
-
 import numpy as np
 from pydantic import Field
 
-from ledfx.configuration.fields import CoercedInt, InForms
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.effects.audio import AudioReactiveEffect
 from ledfx.effects.gradient import GradientEffect
+from ledfx.effects.settings import BarCount
 from ledfx.effects.utils.few_leds import Align, bars_on, covered, has_few_leds
 
 
@@ -21,14 +19,7 @@ class BandsAudioEffect(AudioReactiveEffect, GradientEffect):
     USES_MELBANK_RANGE = True
 
     class Config(GradientEffect.Config):
-        band_count: Annotated[
-            CoercedInt,
-            InForms(
-                title="Bars",
-                help="How many bars there are, each for its own range of the sound, "
-                "from bass to treble.",
-            ),
-        ] = Field(6, description="Number of bands", ge=1, le=16)
+        band_count: BarCount = Field(6, description="Number of bands", ge=1, le=16)
         align: Align = Field("left", description="Alignment of bands")
 
     config = TypedConfig(Config)
