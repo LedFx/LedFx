@@ -446,6 +446,30 @@ test('work that was not saved is there again after the browser threw the page aw
 	await expect(back(second)).toBeHidden();
 });
 
+test('a link while it is saved waits for LedFx, and nothing is lost', async ({ page, request }) => {
+	await run(request, SHELF, 'rainbow'); // else it asks first, as a light runs it
+	await open(page);
+	await page.getByRole('button', { name: 'Show the layers' }).click();
+	const width = page.getByRole('spinbutton', { name: 'Width' });
+	await width.fill('0.2');
+	await width.press('Tab');
+	let answer = () => {};
+	let isAsked = false;
+	await page.route('**/api/v2/effect-drafts/*/save', async (route) => {
+		isAsked = true;
+		await new Promise<void>((resolve) => (answer = resolve));
+		await route.continue();
+	});
+	await page.getByRole('button', { name: 'Save', exact: true }).click();
+	await expect.poll(() => isAsked).toBe(true);
+	await page.getByRole('link', { name: 'Scenes' }).first().click();
+	await expect(page).toHaveURL(/#\/effect-editor\//);
+	await expect(page.getByRole('dialog')).toBeHidden();
+	answer();
+	await expect(page.getByRole('heading', { name: 'Scenes', level: 1 })).toBeVisible();
+	expect((await saved(request)).waves!.width).toBe(0.2);
+});
+
 test('what somebody else saved meanwhile is not lost without a word', async ({ page, request }) => {
 	await open(page);
 	await page.getByRole('button', { name: 'Show the layers' }).click();
