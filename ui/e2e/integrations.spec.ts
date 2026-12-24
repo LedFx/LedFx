@@ -352,6 +352,20 @@ test('Music Assistant: found, let in with a token, and a speaker chosen', async 
 	speakers = [];
 	await expect(choice).toContainText('has no speakers yet', { timeout: 10_000 });
 
+	// Without a connection nobody knows how they are.
+	speakers = [{ id: 'p1', name: 'Bedroom', online: true, is_playing: true }];
+	await expect(rows.nth(1)).toHaveText(/Bedroom\s*Playing/, { timeout: 10_000 });
+	status = 'connecting';
+	await request.patch(`/api/v2/integrations/${id}`, { data: { config: { name: 'Home' } } });
+	await expect(rows.nth(1)).toHaveText(/^\s*Bedroom\s*$/);
+
+	// Another server has other speakers.
+	await request.patch(`/api/v2/integrations/${id}`, {
+		data: { config: { ip_address: '192.0.2.41', token: 'made-up' } }
+	});
+	await expect(choice).toContainText('Once LedFx is connected');
+	await expect(choice.getByRole('radio')).toHaveCount(0);
+
 	await request.delete(`/api/v2/integrations/${id}`);
 });
 
