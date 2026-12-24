@@ -33,7 +33,7 @@ The **Number** effect is a diagnostic matrix effect that displays a numeric valu
 
 | Key                      | Type   | Default   | Description |
 |--------------------------|--------|-----------|-------------|
-| `text_color`             | color  | #ffffff   | Text color. |
+| `text_color`             | color  | #ffffff   | Color of the text. |
 | `font`                   | string | Press Start 2 P | Font name or path. |
 | `resize_method`          | string | LANCZOS   | Image resize method for text rendering. |
 | `background_brightness`  | float  | 1.0       | Background brightness level. |

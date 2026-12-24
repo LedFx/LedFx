@@ -42,6 +42,7 @@
    /developer/architecture
    /developer/api_design
    /developer/messages
+   /developer/setting_texts
    /developer/translations
    /developer/guides
    /README

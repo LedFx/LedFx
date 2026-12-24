@@ -16,7 +16,7 @@ Each column is a pixel and time runs down. The beat starts halfway. From left to
 
 How fast each pixel lights up and fades. A twinkle takes up to 33 seconds at 0, up to 4 seconds at 0.5 and up to half a second at 1. Each one gets a random speed, from that down to a third of the time.
 
-### Phase Peak
+### Brightest moment
 
 When in a twinkle the pixel is brightest. At 0.33 it lights up quickly and fades slowly, like TwinkleFox. At 0 it flashes on and then fades out, like TwinkleCat. At 1 it fades in and goes out at once.
 
@@ -24,26 +24,26 @@ When in a twinkle the pixel is brightest. At 0.33 it lights up quickly and fades
 
 The share of the pixels that is lit when there is no sound.
 
-### Frequency Range
+### Frequency range
 
 The part of the sound that the twinkles react to.
 
-### Speed Reactivity
+### Speed reactivity
 
 How much sound speeds the twinkles up. At 0 it doesn't.
 
-### Density Reactivity
+### Density reactivity
 
 How much sound adds to the number of lit pixels. At 0 it adds none. At 1 the loudest sound lights every pixel.
 
 ### Gradient
 
-Each twinkle takes a random color from the gradient. Fix Hues favors the colors at both ends of the gradient: switch it off to use all of them equally.
+Each twinkle takes a random color from the gradient. **Less of the middle colors** favors the colors at both ends of the gradient: switch it off to use all of them equally.
 
 ## Presets
 
-| Preset           | Phase Peak | Reacts to sound | Colors                              |
-|------------------|------------|-----------------|-------------------------------------|
+| Preset           | Brightest moment | Reacts to sound | Colors                              |
+|------------------|------------------|-----------------|-------------------------------------|
 | Twinklecat       | 0          | Yes             | Standard                            |
 | Calm Twinklefox  | 0.33       | No              | Standard                            |
 | Calm Twinklecat  | 0          | No              | Standard                            |

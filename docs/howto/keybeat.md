@@ -4,7 +4,7 @@
 The pictures here are of the [classic page](../guide/classic_page.md), at `/classic/` until
 the release candidate of LedFx 3.0.0. It also has the frame picker. On the new page, choose the effect
 **Keybeat2d**, press its **Picture** to choose or add one, and type the numbers of the
-frames into **Beat frames**, with spaces between them.
+frames into **Frames on the beat**, with spaces between them.
 ```
 
 This short guide should outline the basics of using keybeat to

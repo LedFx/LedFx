@@ -11,7 +11,7 @@ The effect creates vertical "code lines" that fall from top to bottom, each with
 ![White Rabbit](../../_static/effects/matrix/digitalrain/digitalrain.png)
 
 ```{note}
-Digital Rain renders many individual code lines with multi-segment tails, which can be CPU-intensive on large matrices. If performance is a concern, reduce the **Count** or **Tail segments** settings and monitor frame time in **Advanced → Diag switch**.
+Digital Rain renders many individual code lines with multi-segment tails, which can be CPU-intensive on large matrices. If performance is a concern, reduce **Lines** or **Steps in the tail**, and look at the frame rate with **Advanced → Show the frame rate**.
 ```
 
 ---
@@ -33,20 +33,20 @@ Digital Rain includes several themed presets that showcase different visual styl
 
 The Digital Rain effect includes several unique controls:
 
-- **GRADIENT** — Color gradient used to assign colors to each code line. Each line picks a random color from the gradient. Classic green gradient for Matrix-style code, but can be customized to any color scheme.
-- **COUNT** — Number of code lines in the matrix as a multiplier of matrix pixel width. Higher values create more lines and a busier effect.
-- **ADD SPEED** — Number of code lines to add per second. Higher values create a denser, more continuous cascade. Lower values create sparser, more distinct lines.
-- **WIDTH** — Width of code lines as a percentage of matrix width. Thicker lines are more visible on large matrices, while thin lines create a more authentic code appearance.
-- **RUN SECONDS** — Minimum number of seconds for a code line to run from top to bottom. Base speed for falling code. Audio reactivity adds to this speed. Lower values create faster-falling code.
-- **TAIL** — Code line tail length as a percentage of the matrix height. Longer tails create more dramatic streaks across the matrix.
-- **MULTIPLIER** — Audio injection multiplier that controls how strongly audio affects line speed. At zero, the effect is non-audio-reactive and code falls at a constant speed. Higher values make the code speed highly responsive to music.
+- **Gradient** — Color gradient used to assign colors to each code line. Each line picks a random color from the gradient. Classic green gradient for Matrix-style code, but can be customized to any color scheme.
+- **Lines** — Number of code lines in the matrix as a multiplier of matrix pixel width. Higher values create more lines and a busier effect.
+- **New lines per second** — Number of code lines to add per second. Higher values create a denser, more continuous cascade. Lower values create sparser, more distinct lines.
+- **Width of a line (%)** — Width of code lines as a percentage of matrix width. Thicker lines are more visible on large matrices, while thin lines create a more authentic code appearance.
+- **Shortest time to fall (seconds)** — Minimum number of seconds for a code line to run from top to bottom. Base speed for falling code. Audio reactivity adds to this speed. Lower values create faster-falling code.
+- **Length of the tail (%)** — Code line tail length as a percentage of the matrix height. Longer tails create more dramatic streaks across the matrix.
+- **Reactivity** — Audio injection multiplier that controls how strongly audio affects line speed. At zero, the effect is non-audio-reactive and code falls at a constant speed. Higher values make the code speed highly responsive to music.
 
 ---
 
 ## Advanced Settings
 
-- **TAIL SEGMENTS** — Number of segments used to render each code line's tail. More segments create smoother fading tails but increase CPU usage. Fewer segments are more performant but may look chunkier.
-- **IMPULSE DECAY** — Decay filter applied to the audio impulse. Lower values create smoother, more sustained speed changes. Higher values create sharper, more immediate responses to audio.
+- **Steps in the tail** — Number of segments used to render each code line's tail. More segments create smoother fading tails but increase CPU usage. Fewer segments are more performant but may look chunkier.
+- **Fade speed of a beat** — Decay filter applied to the audio impulse. Lower values create smoother, more sustained speed changes. Higher values create sharper, more immediate responses to audio.
 
 ---
 

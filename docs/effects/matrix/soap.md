@@ -19,7 +19,7 @@ In this example, three devices with 1,024, 4,096, and 16,384 pixels
 
 ```{note}
 The code has been thoroughly rewritten to be NumPy and FastNoiseLite based to improve performance in the Python runtime. Nonetheless, it is a very expensive effect.
-If performance is a concern, monitor frame time in **Advanced → Diag switch**.
+If performance is a concern, look at the frame rate with **Advanced → Show the frame rate**.
 ```
 
 All further examples in this guide use a **64×64** matrix for illustration.
@@ -32,7 +32,7 @@ The Soap effect includes a few unique controls:
 
 ![Soap settings](../../_static/effects/matrix/soap/soap_settings.png)
 
-- **DENSITY** — Controls density and size of the applied smear, below are examples using density of 0, 0.5 and 1
+- **Smear** — Controls density and size of the applied smear, below are examples using 0, 0.5 and 1
 
 ```{image} /_static/effects/matrix/soap/density_0.png
 :width: 200px
@@ -44,7 +44,7 @@ The Soap effect includes a few unique controls:
 :width: 200px
 ```
 
-- **SPEED** — Controls how fast the smear is applied through time. Increasing this value makes the smear more energetic.
-- **INTENSITY** — Is used as a multiplier on the audio input. Larger values will make the audio impulse more dynamic. Setting this value to 0 will allow the effect to free run irrespective of the audio source.
-- **FREQUENCY RANGE** — Controls the frequency of the band pass filter used to generate the audio impulse.
+- **Speed** — Controls how fast the smear is applied through time. Increasing this value makes the smear more energetic.
+- **Reactivity** — Is used as a multiplier on the audio input. Larger values will make the audio impulse more dynamic. Setting this value to 0 will allow the effect to free run irrespective of the audio source.
+- **Frequency range** — Controls the frequency of the band pass filter used to generate the audio impulse.
 
