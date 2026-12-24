@@ -18,6 +18,9 @@ _LOGGER = logging.getLogger(__name__)
 # (e.g. 44100/60 = 735 for local mic, 48000/60 = 800 for Sendspin).
 SUB_CHUNK_SAMPLES = 800  # ~16.7 ms at 48 kHz → 60 Hz update rate
 
+# Allow 5 ms of jitter between chunks, as Snapcast does.
+MAX_JOIN_ERROR_US = 5_000
+
 # Late sub-chunks are dropped silently unless they are this far behind,
 # in which case a throttled warning is logged (timing is likely broken).
 _LATE_WARN_THRESHOLD_US = 1_000_000
@@ -37,8 +40,7 @@ class PlaybackBuffer:
         self._queued: list[tuple[int, int, NDArray[np.float32]]] = []
         self._number = 0
         # What is too short for a sub-chunk yet, and when it plays.
-        self._leftover = np.array([], dtype=np.float32)
-        self._leftover_us = 0
+        self.drop_leftover()
         # Since the last warning about late audio, and when that was.
         self._late_dropped = 0
         self._late_warn_time: float | None = None
@@ -50,22 +52,46 @@ class PlaybackBuffer:
         sample_rate: int,
         now_us: int,
     ) -> None:
-        """Queue audio whose first sample plays at play_time_us. After a leftover it
-        plays right behind that, whatever its own time. Late sub-chunks are dropped."""
+        """Queue audio at play_time_us. Join it to what the last chunk left over
+        only if the times and sample rates agree. Drop late sub-chunks."""
+        if len(samples) == 0:
+            return
         if len(self._leftover):
-            samples = np.concatenate([self._leftover, samples])
-            play_time_us = self._leftover_us
+            # Compare before dividing so fractional microseconds count at the boundary.
+            total_before = self._origin_samples + len(self._leftover)
+            if (
+                sample_rate == self._leftover_rate
+                and abs(
+                    (play_time_us - self._origin_us) * sample_rate
+                    - total_before * 1_000_000
+                )
+                <= MAX_JOIN_ERROR_US * sample_rate
+            ):
+                samples = np.concatenate([self._leftover, samples])
+            else:
+                self.drop_leftover()
+        if not len(self._leftover):
+            self._origin_us = play_time_us
+            self._origin_samples = 0
+            self._leftover_rate = sample_rate
+
         whole = len(samples) - len(samples) % SUB_CHUNK_SAMPLES
         for start in range(0, whole, SUB_CHUNK_SAMPLES):
-            if play_time_us < now_us:
-                self._warn_late_drop(now_us - play_time_us)
+            chunk_play_us = self._origin_us + (
+                (self._origin_samples + start) * 1_000_000 // sample_rate
+            )
+            if chunk_play_us < now_us:
+                self._warn_late_drop(now_us - chunk_play_us)
             else:
                 self._number += 1
                 sub_chunk = samples[start : start + SUB_CHUNK_SAMPLES].copy()
-                heapq.heappush(self._queued, (play_time_us, self._number, sub_chunk))
-            play_time_us += int(SUB_CHUNK_SAMPLES / sample_rate * 1_000_000)
-        self._leftover = samples[whole:].copy()
-        self._leftover_us = play_time_us
+                heapq.heappush(self._queued, (chunk_play_us, self._number, sub_chunk))
+
+        if whole < len(samples):
+            self._origin_samples += whole
+            self._leftover = samples[whole:].copy()
+        else:
+            self.drop_leftover()
 
     def take_due(self, now_us: int) -> NDArray[np.float32] | None:
         """The first sub-chunk whose play time has come, if there is one."""
@@ -76,7 +102,10 @@ class PlaybackBuffer:
 
     def drop_leftover(self) -> None:
         """For when the next audio doesn't follow the last."""
-        self._leftover = np.array([], dtype=np.float32)
+        self._origin_us: int = 0
+        self._origin_samples: int = 0
+        self._leftover: NDArray[np.float32] = np.array([], dtype=np.float32)
+        self._leftover_rate: int = 0
 
     def clear(self, from_us: int | None = None) -> int:
         """Discard all audio, or what plays from this time on. Returns how many
