@@ -25,9 +25,9 @@ where they are.
 
 | Setting | What it does |
 |---|---|
-| IP address | The address of the light |
+| Address | The IP address of the light |
 | Layout | **Automatic**: a matrix if the light's LEDs form a grid, as those of a curtain do, otherwise a strip. **Strip**: always a strip, in the order of the cable |
-| White mode | How the white LEDs of an RGB+W light are used. **Accurate** takes what red, green and blue have in common and shows it with white. **Brighter** adds white to it. **Zero** leaves white off. Other lights have no white LEDs |
+| White LEDs | How the white LEDs of an RGB+W light are used. **Accurate** takes what red, green and blue have in common and shows it with white. **Brighter** adds white to it. **Zero** leaves white off. Other lights have no white LEDs |
 
 LedFx goes by where the LEDs are, not by what the light is called. Most trees and
 strings form no grid, and are a strip for now, also if you mapped them with your phone.

@@ -41,7 +41,7 @@ While **Use the gradient** is on, defines the speed of the color selection from 
 
 Select the active band pass filter from which the audio power is extracted
 
-Ensure that the advanced virtual frequency settings are at their default 20 Hz - 15 KHz range to avoid issues!
+Leave **Lowest frequency (Hz)** and **Highest frequency (Hz)** of the light, under **Advanced**, at their default 20 Hz - 15 KHz range to avoid issues!
 
 ### Brightness boost
 

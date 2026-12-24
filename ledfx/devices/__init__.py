@@ -211,6 +211,22 @@ LED_COUNT = InForms(
     title="Number of LEDs",
     help="How many LEDs the device has. With too low a number, the last ones stay dark.",
 )
+ICON = InForms(title="Icon", help="The picture beside its name.")
+COLOR_ORDER = InForms(
+    title="Color order",
+    help="The order in which the LEDs take red, green and blue. Try another one if "
+    "colors are swapped.",
+)
+WHITE_LEDS = InForms(
+    title="White LEDs", help="What the white LEDs of an RGBW strip do."
+)
+FIRST_UNIVERSE = InForms(help="The first universe that the device listens to.")
+UNIVERSE_CHANNELS = InForms(
+    title="Channels in a universe",
+    help="How many channels of each universe the device uses. 510 is enough for 170 "
+    "LEDs.",
+    advanced=True,
+)
 FRAMES_PER_SECOND = InForms(
     title="Frames per second",
     help="How often LedFx sends new colors. More looks smoother; take fewer if the "
@@ -288,7 +304,7 @@ class Device(BaseRegistry, Generic[OutputT]):
             description="Friendly name for the device",
             json_schema_extra={X_REQUIRED: True},
         )
-        icon_name: str = Field(
+        icon_name: Annotated[str, ICON] = Field(
             "mdi:led-strip",
             description="https://material-ui.com/components/material-icons/",
         )
@@ -1754,7 +1770,11 @@ class NetworkedDevice(AddressLookupDevice[OutputT]):
     """A device reached at the address in its config (ip_address)."""
 
     class Config(Device.Config):
-        ip_address: Annotated[Host, OutputSetting()] = Field(
+        ip_address: Annotated[
+            Host,
+            OutputSetting(),
+            InForms(title="Address", help="The host name or IP address of the device."),
+        ] = Field(
             description="Hostname or IP address of the device",
             json_schema_extra={X_REQUIRED: True},
         )
@@ -1909,7 +1929,13 @@ class SerialDevice(Device[OutputT]):
 
     class Config(Device.Config):
         com_port: Annotated[
-            str, FromSource("com_ports", legacy=True), OutputSetting()
+            str,
+            FromSource("com_ports", legacy=True),
+            OutputSetting(),
+            InForms(
+                title="Serial port",
+                help="Where the device is plugged into the computer.",
+            ),
         ] = Field(
             "",
             description="COM port for Adalight compatible device",
@@ -1919,8 +1945,9 @@ class SerialDevice(Device[OutputT]):
             int,
             OutputSetting(),
             InForms(
+                title="Baud rate",
                 help="How many bits per second LedFx sends. The device has to be set to "
-                "the same number."
+                "the same number.",
             ),
         ] = Field(
             500000,
@@ -2484,10 +2511,9 @@ class DeviceManager(RegistryLoader[Device]):
         if device_type == "wled":
             if resolved_dest is None:
                 raise RefusedConfig(
-                    Message(
-                        "wled_address_missing", "WLED devices require an ip_address"
-                    ),
+                    Message("wled_address_missing", "Enter the address of the WLED."),
                     setting="ip_address",
+                    with_ids="WLED devices require an ip_address",
                 )
             # Here: that module needs this one.
             from ledfx.devices.wled import reported_matrix
@@ -3089,7 +3115,7 @@ class DeviceManager(RegistryLoader[Device]):
                 raise AddressInUse(
                     Message(
                         "osc_destination_taken",
-                        '"{name}" has this address, port, path and first address already.',
+                        '"{name}" has this address, port, path and first number already.',
                         name=pre_device.name,
                     ),
                     "device",
@@ -3114,7 +3140,7 @@ class DeviceManager(RegistryLoader[Device]):
                 raise AddressInUse(
                     Message(
                         "ddp_destination_taken",
-                        '"{name}" has this address, port and DDP destination already.',
+                        '"{name}" has this address, port and output already.',
                         name=pre_device.name,
                     ),
                     "device",

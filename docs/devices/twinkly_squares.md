@@ -64,12 +64,12 @@ A friendly name for your device in LedFx.
 
 - **Example**: "Living Room Squares", "Desk Panels"
 
-### IP Address
-The IPv4 address of your Twinkly Squares controller on your local network.
+### Address
+The IP address of your Twinkly Squares controller on your local network.
 
 - **Example**: `192.168.1.100`
 
-### Panel Count
+### Number of panels
 The number of 8×8 Twinkly Squares panels in your configuration.
 
 - **Default**: 1

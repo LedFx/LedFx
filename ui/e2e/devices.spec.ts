@@ -70,7 +70,7 @@ test('a new device that LedFx refuses says why, at the setting or at the button'
 	await page.getByRole('button', { name: 'Add', exact: true }).click();
 	await expect(page.locator('[data-field=ip_address]').getByRole('alert')).toBeVisible();
 
-	await page.getByRole('textbox', { name: 'IP address' }).fill('no-such-host.invalid');
+	await page.getByRole('textbox', { name: 'Address' }).fill('no-such-host.invalid');
 	await page.getByRole('button', { name: 'Add', exact: true }).click();
 	await expect(page.getByRole('form').getByRole('alert')).toContainText('no-such-host.invalid');
 	// What was typed is still there.
@@ -79,9 +79,9 @@ test('a new device that LedFx refuses says why, at the setting or at the button'
 
 test('an address is marked as needed only while the way of sending needs one', async ({ page }) => {
 	await page.goto('/#/add-device/e131');
-	const address = page.getByRole('textbox', { name: 'IP address' });
+	const address = page.getByRole('textbox', { name: 'Address' });
 	await expect(address).toHaveAttribute('aria-required', 'true');
-	await page.getByRole('combobox', { name: 'Transmission' }).click();
+	await page.getByRole('combobox', { name: 'Send to' }).click();
 	await page.getByRole('option', { name: 'multicast' }).click();
 	await expect(address).not.toHaveAttribute('aria-required');
 });
@@ -90,9 +90,9 @@ test('a refusal goes when its setting is no longer needed', async ({ page }) => 
 	await page.goto('/#/add-device/e131');
 	await page.getByRole('textbox', { name: 'Name' }).fill('Stage');
 	await page.getByRole('button', { name: 'Add', exact: true }).click();
-	const reason = page.getByText('unicast needs an ip_address');
+	const reason = page.getByText('Enter the address of the device.');
 	await expect(reason).toBeVisible();
-	await page.getByRole('combobox', { name: 'Transmission' }).click();
+	await page.getByRole('combobox', { name: 'Send to' }).click();
 	await page.getByRole('option', { name: 'multicast' }).click();
 	await expect(reason).toBeHidden();
 });

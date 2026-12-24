@@ -24,7 +24,7 @@ Go to **Settings**, add the integration **Sound for WLED**, and switch it on. It
 - **Send to**: all WLEDs in the network, or the ones that you choose. Each chosen WLED gets
   its own packets, which arrive better over Wi-Fi. You can only choose WLEDs that LedFx has as
   devices: add one that it has found first. LedFx follows a WLED that gets another address.
-- **Port**: the same as in the WLEDs.
+- **Port**, under **Advanced**: the same as in the WLEDs.
 
 While it is on, LedFx listens to the sound input, as it does for an effect. You need no light
 and no effect in LedFx for it.

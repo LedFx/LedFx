@@ -33,7 +33,7 @@ async function makeScenes(ledfx: LedFx, ...names: string[]) {
 
 async function connect(page: Page) {
 	await page.goto('/#/add-integration/qlc');
-	await page.getByRole('textbox', { name: 'Address of QLC+' }).fill('qlcplus');
+	await page.getByRole('textbox', { name: 'Address' }).fill('qlcplus');
 	await page.getByRole('button', { name: 'Add', exact: true }).click();
 	await expect(page.getByText('Connected', { exact: true })).toBeVisible({ timeout: 15_000 });
 }

@@ -12,7 +12,7 @@ from typing_extensions import override
 
 from ledfx.configuration.fields import X_REQUIRED, InForms, OneOf, OutputSetting
 from ledfx.configuration.plugin import TypedConfig
-from ledfx.devices import LED_COUNT, Device
+from ledfx.devices import COLOR_ORDER, LED_COUNT, WHITE_LEDS, Device
 from ledfx.devices.context import DeviceContext
 from ledfx.devices.output_supervisor import (
     FrameDropped,
@@ -210,12 +210,25 @@ class RPI_WS281X(Device[Ws281xOutput]):
             ge=1,
             json_schema_extra={X_REQUIRED: True},
         )
-        gpio_pin: Annotated[Literal[10, 12, 13, 18, 21], OutputSetting()] = Field(
+        gpio_pin: Annotated[
+            Literal[10, 12, 13, 18, 21],
+            OutputSetting(),
+            InForms(
+                title="GPIO pin",
+                help="The pin of the Raspberry Pi that the data wire of the LEDs "
+                "is on.",
+            ),
+        ] = Field(
             10,
             description="Raspberry Pi GPIO pin your LEDs are connected to",
             json_schema_extra={X_REQUIRED: True},
         )
-        color_order: Annotated[str, OneOf(RGB_MAPPING), OutputSetting()] = Field(
+        color_order: Annotated[
+            str,
+            OneOf(RGB_MAPPING),
+            OutputSetting(),
+            COLOR_ORDER,
+        ] = Field(
             "RGB",
             description="RGB data order mode, supported for physical hardware that just doesn't play by the rules",
         )
@@ -223,7 +236,7 @@ class RPI_WS281X(Device[Ws281xOutput]):
             str,
             OneOf(WHITE_FUNCS_MAPPING.keys()),
             OutputSetting(),
-            InForms(help="What the white LEDs of an RGBW strip do."),
+            WHITE_LEDS,
         ] = Field(
             "None",
             description="White channel handling mode, if RGB leave as None. Commonly written as RGBW or RGBA",

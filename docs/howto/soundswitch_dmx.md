@@ -50,7 +50,7 @@ USB-DMX interface, and mirror the universe(s) you want LedFx to see:
    - **Port** (`6454`) is the one that Art-Net uses. Only one program on a computer can
      listen there. If another one does, the log says that the port is in use.
    - **Changes per second** (60) is how often LedFx takes what the desk sends.
-   - **Seconds until a desk counts as gone** (5): after that, the lights go back to their
+   - **A desk is gone after (seconds)** (5): after that, the lights go back to their
      effects. Some programs repeat DMX that does not change only every 4 seconds: with a
      lower value the lights then go back and forth.
    - **Keep the last color when the desk stops** leaves the lights as they are instead.

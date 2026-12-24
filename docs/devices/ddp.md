@@ -25,16 +25,16 @@ DDP is more efficient than DMX-based protocols (E1.31, Art-Net) for controlling 
 Many of the configuration parameters for DDP are common to network-connected devices:
 
 - **Number of LEDs** — Number of addressable pixels in device
-- **IP address** — IPv4 address of device
+- **Address** — Host name or IP address of device
 - **Shift along the device** — Simple offset of effect mapping into the device pixel layout
 - **Frames per second** — Rate at which the effect will be updated and pushed to the device
-- **Port** — UDP port for transmitted packets. Default: **4048** (DDP standard port)
+- **Port** — UDP port for transmitted packets, under **Advanced**. Default: **4048** (DDP standard port)
 
 ### DDP Specific Parameters
 
-#### Destination ID
+#### Output of the device
 
-The **Destination ID** parameter allows you to target specific outputs or regions on a DDP device. This is useful when a single DDP device manages multiple physical displays or display regions.
+**Output of the device** (`destination_id`), under **Advanced**, allows you to target specific outputs or regions on a DDP device. This is useful when a single DDP device manages multiple physical displays or display regions.
 
 > **Note:** For most common devices (WLED, Falcon Player), leave `destination_id` at the default value of **1**.
 

@@ -13,7 +13,7 @@ import aiohttp
 from pydantic import Field, JsonValue
 from typing_extensions import override
 
-from ledfx.configuration.fields import ADVANCED, HIDDEN, X_REQUIRED, CoercedInt, InForms
+from ledfx.configuration.fields import HIDDEN, X_REQUIRED, CoercedInt, InForms
 from ledfx.configuration.plugin import PluginConfig, TypedConfig
 from ledfx.connecting import stay_connected
 from ledfx.devices.addresses import ADDRESS_NOT_FOUND, address_text, look_up
@@ -254,15 +254,23 @@ class QLC(Integration):
         ip_address: Annotated[
             str,
             InForms(
-                title="Address of QLC+",
-                help="Of the computer it runs on. 127.0.0.1 is the computer LedFx runs on.",
+                title="Address",
+                help="The host name or IP address of the computer that QLC+ runs "
+                "on. 127.0.0.1 is the one LedFx runs on.",
             ),
         ] = Field(
             "127.0.0.1",
             description="QLC+ ip address",
             json_schema_extra={X_REQUIRED: True},
         )
-        port: Annotated[CoercedInt, ADVANCED] = Field(
+        port: Annotated[
+            CoercedInt,
+            InForms(
+                help="Where QLC+ listens for its web page. It is 9999 unless you changed "
+                "it there.",
+                advanced=True,
+            ),
+        ] = Field(
             9999,
             description="QLC+ port",
             ge=1,

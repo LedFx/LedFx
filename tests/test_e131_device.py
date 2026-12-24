@@ -706,7 +706,8 @@ async def test_unicast_to_a_fixed_group_loads_but_does_not_open(
         await settle(d)
     assert senders.built == []
     assert reason_offline(d) == (
-        "The address of this device is a multicast group, not one device. Set the transmission setting to multicast."
+        "The address of this device is a multicast group, not one device. "
+        'Under "Send to", choose "To the whole network (multicast)".'
     )
     assert f"{address} is not a unicast address" in caplog.text
     await d.async_shutdown()

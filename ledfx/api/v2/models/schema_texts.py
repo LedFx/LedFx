@@ -9,7 +9,11 @@ from pydantic import BaseModel
 
 from ledfx.api.v2.models.effect_node_types import EffectNodeTypes
 from ledfx.api.v2.models.effects import EffectRecipe
-from ledfx.api.v2.models.schemas import DialWords, SettingsSchema
+from ledfx.api.v2.models.schemas import (
+    DialWords,
+    SettingsSchema,
+    category_in_english,
+)
 from ledfx.configuration.fields import X_CHOICE_HELP, X_LABELS
 from ledfx.translations import ENGLISH, OF_A_SCHEMA, Translations
 
@@ -38,7 +42,7 @@ def with_texts(schema: SettingsSchema, say: Say) -> SettingsSchema:
 def category_name(category: str, say: Say) -> str:
     """Also for an extension's effect in one of LedFx's groups, so that each group has
     one name. A group that only an extension has stays as it is."""
-    return say((_key("category", category),), category)
+    return say((_key("category", category),), category_in_english(category))
 
 
 def _form_with_texts(

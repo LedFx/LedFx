@@ -6,7 +6,7 @@ from ledfx_senders import DDPSender
 from pydantic import Field
 from typing_extensions import override
 
-from ledfx.configuration.fields import X_REQUIRED, OutputSetting
+from ledfx.configuration.fields import X_REQUIRED, InForms, OutputSetting
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.devices import LED_COUNT, NetworkedDevice
 from ledfx.devices.context import DeviceContext
@@ -29,14 +29,31 @@ class DDPDevice(NativePacketDevice[DDPSender]):
             ge=1,
             json_schema_extra={X_REQUIRED: True},
         )
-        port: Annotated[int, OutputSetting()] = Field(
+        port: Annotated[
+            int,
+            OutputSetting(),
+            InForms(
+                help="Where the device listens. It is 4048 unless you changed it "
+                "there.",
+                advanced=True,
+            ),
+        ] = Field(
             4048,
             description="Port for the UDP device",
             ge=1,
             le=65535,
             json_schema_extra={X_REQUIRED: True},
         )
-        destination_id: Annotated[int, OutputSetting()] = Field(
+        destination_id: Annotated[
+            int,
+            OutputSetting(),
+            InForms(
+                title="Output of the device",
+                help="For a device with several outputs: the number of the one to "
+                "light. 1 is right for WLED and Falcon Player.",
+                advanced=True,
+            ),
+        ] = Field(
             1,
             description="DDP destination ID (1=default, 2-249=custom, 250=config, 251=status, 254=DMX, 255=all)",
             ge=1,

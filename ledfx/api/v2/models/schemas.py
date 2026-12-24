@@ -392,6 +392,12 @@ def _hidden(model: type[BaseModel]) -> list[str]:
     return [name for name, shown in _in_v2_forms(model).items() if shown.hidden]
 
 
+def category_in_english(category: str) -> str:
+    """What people call a group of effects. The group itself keeps the name that v1
+    has too, as clients group by it."""
+    return "Your effects" if category == SavedEffect.CATEGORY else category
+
+
 class EffectSchema(_SettingsSchema):
     kind: Literal["effect"]
     type: str
@@ -456,7 +462,7 @@ class EffectSchema(_SettingsSchema):
             summary=effect.SUMMARY,
             search_words=list(effect.SEARCH_WORDS),
             category=effect.CATEGORY,
-            category_name=effect.CATEGORY,
+            category_name=category_in_english(effect.CATEGORY),
             uses_melbank_range=effect.USES_MELBANK_RANGE,
             uses_rows=effect.USES_ROWS,
             advanced=[*effect.ADVANCED_KEYS, *_advanced(effect.config_model())],

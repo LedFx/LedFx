@@ -26,7 +26,11 @@ class OSCServerDevice(NativePacketDevice[PacedOutput[OSCSender]]):
     SUMMARY = "Programs and stage gear that take colors as OSC messages."
 
     class Config(NetworkedDevice.Config):
-        port: Annotated[int, OutputSetting()] = Field(
+        port: Annotated[
+            int,
+            OutputSetting(),
+            InForms(help="Where the program or device listens for OSC."),
+        ] = Field(
             9000,
             description="Port of the OSC server",
             ge=1,
@@ -52,9 +56,9 @@ class OSCServerDevice(NativePacketDevice[PacedOutput[OSCSender]]):
             InForms(
                 help="How LedFx packs the colors into OSC messages.",
                 labels={
-                    "One_Argument": "A message for each LED, one argument",
-                    "Three_Arguments": "A message for each LED, three arguments",
-                    "Three_Addresses": "A message for each color of an LED",
+                    "One_Argument": "A message per LED, as a list",
+                    "Three_Arguments": "A message per LED, three numbers",
+                    "Three_Addresses": "A message per color of an LED",
                     "All_To_One": "One message for all LEDs",
                 },
                 choice_help={
@@ -69,13 +73,27 @@ class OSCServerDevice(NativePacketDevice[PacedOutput[OSCSender]]):
             description="One_Argument -> <addr> [R, G, B]; Three_Arguments -> <addr> R G B; Three_Addresses -> <addr> R, <addr+1> G, <addr+2> B; All_To_One -> <addr> [[R, G, B], [R, G, B], [R, G, B]]",
             json_schema_extra={X_REQUIRED: True},
         )
-        starting_addr: Annotated[int, OutputSetting()] = Field(
+        starting_addr: Annotated[
+            int,
+            OutputSetting(),
+            InForms(
+                title="First number",
+                help="The number that {address} in the path starts with. It goes "
+                "up by one with each message.",
+            ),
+        ] = Field(
             0,
             description="Starting address/id of the OSC device",
             ge=0,
             json_schema_extra={X_REQUIRED: True},
         )
-        path: Annotated[str, OutputSetting()] = Field(
+        path: Annotated[
+            str,
+            OutputSetting(),
+            InForms(
+                help="The OSC address to send to. {address} stands for the number."
+            ),
+        ] = Field(
             "/0/dmx/{address}",
             description="The OSC Path to send to - Placeholders: {address} -> this will start at the starting_addr and count up",
             json_schema_extra={X_REQUIRED: True},

@@ -9,11 +9,11 @@ the controller or the program is the server that takes them.
 Open **Devices** in LedFx, press **Add a device** and choose **Open Pixel Control**. LedFx can't find such servers by
 itself, so fill in:
 
-- **IP address**: where the server runs.
+- **Address**: where the server runs.
 - **Number of LEDs**: how many LEDs LedFx sends colors for.
 - **How LedFx sends**: TCP or UDP. Nearly every server takes TCP. Choose UDP only if yours asks for it.
-- **Port**: 7890, unless your server uses another one.
-- **Channel**: 0 goes to every output of the server, another number to one of them. LedFx takes one device for each
+- **Port**, under **Advanced**: 7890, unless your server uses another one.
+- **Channel**, under **Advanced**: 0 goes to every output of the server, another number to one of them. LedFx takes one device for each
   address and port, so it can't send to several channels of a server.
 
 A device that you added before there was a choice stays on UDP. If its lights never worked, choose TCP.

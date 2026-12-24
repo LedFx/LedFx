@@ -246,7 +246,15 @@ class OpenRGB(NetworkedDevice[OpenRGBOutput]):
             ge=1,
             json_schema_extra={X_REQUIRED: True},
         )
-        port: Annotated[int, OutputSetting()] = Field(
+        port: Annotated[
+            int,
+            OutputSetting(),
+            InForms(
+                help="Where the SDK server of OpenRGB listens. It is 6742 unless "
+                "you changed it there.",
+                advanced=True,
+            ),
+        ] = Field(
             6742,
             description="Port for the UDP device",
             ge=1,

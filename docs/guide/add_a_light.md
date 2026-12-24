@@ -22,7 +22,7 @@ can be in the way.
 ## By hand
 
 1. Under **Choose a type**, press what you have.
-2. Type its **IP address**. The app of the light or your router shows it. Let your
+2. Type its IP address under **Address**. The app of the light or your router shows it. Let your
    router always give the light the same one.
 3. Press **Add**. The new light opens, and you can choose an effect.
 

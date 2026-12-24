@@ -27,7 +27,7 @@ HubAddress = Annotated[
         min_length=1,
         max_length=253,
         title="Address",
-        description="Its IPv4 address or host name, without a port",
+        description="Its IPv4 address or host name, without a port.",
         examples=["192.0.2.20"],
     ),
     AfterValidator(normalise_host),
@@ -180,13 +180,13 @@ class OpenRGBServerSettings(BaseModel):
     # None only when it is left out: PATCH can't take a name away.
     name: HubName | SkipJsonSchema[None] = Field(
         None,
-        description="Left out, LedFx picks one",
+        description="Left out, LedFx picks one.",
         title="Name",
         json_schema_extra=_without_default,
     )
     address: HubAddress = Field(
         description="The computer that OpenRGB runs on: its host name or IPv4 address. "
-        "127.0.0.1 is the one LedFx runs on"
+        "127.0.0.1 is the one LedFx runs on."
     )
     port: HubPort = Field(
         OPENRGB_PORT,

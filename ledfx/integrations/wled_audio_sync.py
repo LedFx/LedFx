@@ -399,7 +399,10 @@ class WledAudioSync(Integration):
         port: Annotated[
             CoercedInt,
             InForms(
-                help="The same as in the WLEDs. Only one device may send on a port: with two, the lights jump between them.",
+                help="Where the WLEDs listen. It is 11988 unless you changed it "
+                "there. Only one device may send on a port: with two, the lights "
+                "jump between them.",
+                advanced=True,
             ),
         ] = Field(
             WLED_SOUND_PORT,

@@ -140,6 +140,22 @@ def made_up(tmp_path: Path) -> MakeLanguage:
     return make
 
 
+def test_a_message_names_a_setting_as_the_forms_do() -> None:
+    english = {key: str(text) for key, text in TRANSLATIONS.texts(ENGLISH).items()}
+    in_forms = {text for key, text in english.items() if key.startswith(OF_A_SCHEMA)}
+    keys_of_the_api = {"follow", "formula"}
+
+    wrong = {
+        key: name
+        for key, text in english.items()
+        if not key.startswith(OF_A_SCHEMA)
+        for name in re.findall(r'"([^"]*)"', text)
+        if not VALUE.search(name) and name not in in_forms | keys_of_the_api
+    }
+
+    assert not wrong
+
+
 @pytest.mark.parametrize("language", TRANSLATIONS.languages)
 def test_a_language_fits_the_english(language: str) -> None:
     texts = TRANSLATIONS.texts(language)
@@ -561,8 +577,10 @@ def test_each_group_of_effects_has_one_name(
     for effect in (*effects, of_extension):
         said = with_texts(effect, say)
         assert isinstance(said, EffectSchema)
-        assert said.category == effect.category == effect.category_name
-        assert said.category_name == f"[{effect.category}]"
+        assert said.category == effect.category
+        assert said.category_name == f"[{effect.category_name}]"
+    # The group's own name is a value of the API, so only its text changed.
+    assert (saved.category, saved.category_name) == ("My effects", "Your effects")
     party = of_extension.model_copy(
         update={"category": "Party", "category_name": "Party"}
     )

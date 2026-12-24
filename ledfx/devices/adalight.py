@@ -11,7 +11,7 @@ from typing_extensions import override
 
 from ledfx.configuration.fields import X_REQUIRED, OneOf
 from ledfx.configuration.plugin import TypedConfig
-from ledfx.devices import LED_COUNT, SerialDevice
+from ledfx.devices import COLOR_ORDER, LED_COUNT, SerialDevice
 from ledfx.devices.context import DeviceContext
 from ledfx.devices.output_supervisor import OutputLost
 
@@ -69,7 +69,11 @@ class AdalightDevice(SerialDevice[AdalightOutput]):
             json_schema_extra={X_REQUIRED: True},
         )
         # Not an output setting: AdalightOutput reads it for each frame.
-        color_order: Annotated[str, OneOf(list(COLOR_ORDERS))] = Field(
+        color_order: Annotated[
+            str,
+            OneOf(list(COLOR_ORDERS)),
+            COLOR_ORDER,
+        ] = Field(
             "RGB", description="Color order", json_schema_extra={X_REQUIRED: True}
         )
 

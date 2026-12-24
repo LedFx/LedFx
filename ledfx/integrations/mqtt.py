@@ -687,8 +687,9 @@ class MQTT(Integration):
         ip_address: Annotated[
             str,
             InForms(
-                title="Address of the broker",
-                help="127.0.0.1 is the computer LedFx runs on.",
+                title="Address",
+                help="The host name or IP address of the MQTT broker. 127.0.0.1 is "
+                "the computer LedFx runs on.",
             ),
         ] = Field(
             "127.0.0.1",
@@ -697,7 +698,10 @@ class MQTT(Integration):
         )
         port: Annotated[
             CoercedInt,
-            InForms(help="Usually 1883, or 8883 over TLS.", advanced=True),
+            InForms(
+                help="Where the broker listens. It is usually 1883, or 8883 over TLS.",
+                advanced=True,
+            ),
         ] = Field(
             1883,
             description="MQTT port",
@@ -711,7 +715,11 @@ class MQTT(Integration):
                 title="Username", help="Leave it empty if the broker asks for none."
             ),
         ] = Field("", description="MQTT username")
-        password: Annotated[str, Secret()] = Field("", description="MQTT password")
+        password: Annotated[
+            str,
+            Secret(),
+            InForms(title="Password", help="The one that goes with the username."),
+        ] = Field("", description="MQTT password")
         tls: Annotated[
             bool,
             InForms(

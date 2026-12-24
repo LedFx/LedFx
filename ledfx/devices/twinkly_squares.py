@@ -4,6 +4,7 @@ import socket
 import time
 from dataclasses import dataclass
 from ipaddress import IPv4Address
+from typing import Annotated
 
 import aiohttp
 import numpy as np
@@ -17,7 +18,7 @@ from requests.adapters import HTTPAdapter
 from typing_extensions import TypedDict, override
 from xled.auth import AUTH_HEADER_NAME
 
-from ledfx.configuration.fields import X_REQUIRED
+from ledfx.configuration.fields import X_REQUIRED, InForms
 from ledfx.configuration.plugin import TypedConfig
 from ledfx.devices import MatrixShape, NetworkedDevice, Preparation
 from ledfx.devices.context import DeviceContext
@@ -277,7 +278,13 @@ class TwinklySquaresDevice(NetworkedDevice[ConnectionlessOutput[TwinklyOutput]])
     SENDS_CAN_WAIT = False
 
     class Config(NetworkedDevice.Config):
-        panel_count: int = Field(
+        panel_count: Annotated[
+            int,
+            InForms(
+                title="Number of panels",
+                help="How many Twinkly Squares hang together, each with 8 by 8 LEDs.",
+            ),
+        ] = Field(
             1,
             description="Number of 8x8 Twinkly Squares panels",
             ge=1,

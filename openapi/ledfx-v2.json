@@ -756,7 +756,7 @@
           },
           "onset_method": {
             "default": "hfc",
-            "description": "Method used to detect onsets. superflux reports onsets sooner than hfc but misses more of them in full mixes; for faster onsets on most music, use hfc (with onset_low_latency on or auto).",
+            "description": "For effects that react to each drum or note. hfc is right for most music. superflux is a little faster, but misses more when much plays at once.",
             "enum": [
               "energy",
               "hfc",
@@ -769,7 +769,7 @@
               "specflux",
               "superflux"
             ],
-            "title": "Onset method",
+            "title": "How to find a new sound",
             "type": "string",
             "x-ledfx-labels": {
               "complex": "Complex domain",
@@ -798,10 +798,10 @@
           },
           "pitch_tolerance": {
             "default": 0.8,
-            "description": "Pitch detection tolerance. Has no effect with pyinfft.",
+            "description": "Higher takes a sound for a note sooner, also one that is less clear. Changes nothing with pyinfft.",
             "maximum": 2,
             "minimum": 0.0,
-            "title": "Pitch tolerance",
+            "title": "Tolerance of the note",
             "type": "number"
           },
           "sample_rate": {
@@ -813,7 +813,7 @@
           },
           "tempo_bpm": {
             "default": 120,
-            "description": "Centre of the tempo range, in bpm, when tempo_range is custom.",
+            "description": "The speed to look for the beat at. Only when Tempo range is My own.",
             "maximum": 220,
             "minimum": 50,
             "title": "Beats per minute",
@@ -941,7 +941,7 @@
           },
           "onset_method": {
             "default": "hfc",
-            "description": "Method used to detect onsets. superflux reports onsets sooner than hfc but misses more of them in full mixes; for faster onsets on most music, use hfc (with onset_low_latency on or auto).",
+            "description": "For effects that react to each drum or note. hfc is right for most music. superflux is a little faster, but misses more when much plays at once.",
             "enum": [
               "energy",
               "hfc",
@@ -954,7 +954,7 @@
               "specflux",
               "superflux"
             ],
-            "title": "Onset method",
+            "title": "How to find a new sound",
             "type": "string",
             "x-ledfx-labels": {
               "complex": "Complex domain",
@@ -983,15 +983,15 @@
           },
           "pitch_tolerance": {
             "default": 0.8,
-            "description": "Pitch detection tolerance. Has no effect with pyinfft.",
+            "description": "Higher takes a sound for a note sooner, also one that is less clear. Changes nothing with pyinfft.",
             "maximum": 2,
             "minimum": 0.0,
-            "title": "Pitch tolerance",
+            "title": "Tolerance of the note",
             "type": "number"
           },
           "tempo_bpm": {
             "default": 120,
-            "description": "Centre of the tempo range, in bpm, when tempo_range is custom.",
+            "description": "The speed to look for the beat at. Only when Tempo range is My own.",
             "maximum": 220,
             "minimum": 50,
             "title": "Beats per minute",
@@ -1118,7 +1118,7 @@
             }
           },
           "onset_method": {
-            "description": "Method used to detect onsets. superflux reports onsets sooner than hfc but misses more of them in full mixes; for faster onsets on most music, use hfc (with onset_low_latency on or auto).",
+            "description": "For effects that react to each drum or note. hfc is right for most music. superflux is a little faster, but misses more when much plays at once.",
             "enum": [
               "energy",
               "hfc",
@@ -1131,7 +1131,7 @@
               "specflux",
               "superflux"
             ],
-            "title": "Onset method",
+            "title": "How to find a new sound",
             "type": "string",
             "x-ledfx-labels": {
               "complex": "Complex domain",
@@ -1158,14 +1158,14 @@
             "type": "string"
           },
           "pitch_tolerance": {
-            "description": "Pitch detection tolerance. Has no effect with pyinfft.",
+            "description": "Higher takes a sound for a note sooner, also one that is less clear. Changes nothing with pyinfft.",
             "maximum": 2,
             "minimum": 0.0,
-            "title": "Pitch tolerance",
+            "title": "Tolerance of the note",
             "type": "number"
           },
           "tempo_bpm": {
-            "description": "Centre of the tempo range, in bpm, when tempo_range is custom.",
+            "description": "The speed to look for the beat at. Only when Tempo range is My own.",
             "maximum": 220,
             "minimum": 50,
             "title": "Beats per minute",
@@ -2001,31 +2001,31 @@
       "Config": {
         "properties": {
           "allow_null_origin": {
-            "description": "Accept browser requests whose Origin is \"null\"",
-            "title": "Allow null origin",
+            "description": "Lets a page use LedFx that you opened from a file. Leave it off if you don't need it: every website can make such a page.",
+            "title": "Web pages without an address",
             "type": "boolean"
           },
           "allowed_hosts": {
-            "description": "Extra host names (e.g. \"ledfx.example.com\") that browsers may use to reach LedFx. \"*\" allows every name",
+            "description": "Such as ledfx.example.com, if you gave LedFx a name of your own. Local names and IP addresses always work. With * every name does.",
             "items": {
               "type": "string"
             },
-            "title": "Allowed hosts",
+            "title": "Names that LedFx is reached by",
             "type": "array"
           },
           "allowed_origins": {
-            "description": "Extra web origins (e.g. \"https://ledfx.example.com\") allowed to use the API from a browser. \"*\" allows every origin",
+            "description": "Their addresses, such as https://ledfx.example.com. LedFx's own page always may, and so may those in your network. With * every website can change your LedFx.",
             "items": {
               "type": "string"
             },
-            "title": "Allowed origins",
+            "title": "Web pages that may use LedFx",
             "type": "array"
           },
           "audio": {
             "$ref": "#/components/schemas/AudioSettings"
           },
           "check_for_updates": {
-            "description": "Ask GitHub for the newest release of LedFx when it starts and when a client looks for updates",
+            "description": "LedFx asks GitHub for its newest release when it starts, and when a page looks for updates.",
             "title": "Check for updates",
             "type": "boolean"
           },
@@ -2038,12 +2038,12 @@
                 "type": "null"
               }
             ],
-            "description": "Send a report to LedFx's developers, at sentry.io, when something goes wrong in LedFx. A report holds the version of LedFx and Python, the kind of system, the kind of error, where in the code it happened, and which steps in the code came before it. Messages are left out, as they can hold names of devices, addresses, files and settings. Until you choose, LedFx sends nothing",
+            "description": "Send a report to LedFx's developers, at sentry.io, when something goes wrong in LedFx. A report holds the version of LedFx and Python, the kind of system, the kind of error, where in the code it happened, and which steps in the code came before it. Messages are left out, as they can hold names of devices, addresses, files and settings. Until you choose, LedFx sends nothing.",
             "title": "Crash reports"
           },
           "create_segments": {
-            "description": "Adds a light for each segment of a WLED, when the WLED is added.",
-            "title": "Create WLED segments",
+            "description": "LedFx also makes one for each segment when you add a WLED, whatever its own setting says.",
+            "title": "A light for each WLED segment",
             "type": "boolean"
           },
           "dev_mode": {
@@ -2102,8 +2102,8 @@
             "$ref": "#/components/schemas/MelbanksSettings"
           },
           "openrgb_create_segments": {
-            "description": "Adds a light for each zone of an OpenRGB device, when the device is added.",
-            "title": "Create OpenRGB segments",
+            "description": "LedFx also makes one for each zone when you add a device from OpenRGB, whatever its own setting says.",
+            "title": "A light for each OpenRGB zone",
             "type": "boolean"
           },
           "port": {
@@ -2142,13 +2142,13 @@
             "type": "boolean"
           },
           "startup_playlist_id": {
-            "description": "The playlist that LedFx starts with.",
+            "description": "It starts right after the scene at the start, and can change the same lights.",
             "title": "Playlist at the start",
             "type": "string",
             "x-ledfx-enum-source": "playlists"
           },
           "startup_scene_id": {
-            "description": "The scene that LedFx starts with.",
+            "description": "Without one, the lights go on with what they showed when LedFx stopped.",
             "title": "Scene at the start",
             "type": "string",
             "x-ledfx-enum-source": "scenes"
@@ -2271,8 +2271,8 @@
         "properties": {
           "allow_null_origin": {
             "default": false,
-            "description": "Accept browser requests whose Origin is \"null\"",
-            "title": "Allow null origin",
+            "description": "Lets a page use LedFx that you opened from a file. Leave it off if you don't need it: every website can make such a page.",
+            "title": "Web pages without an address",
             "type": "boolean"
           },
           "allowed_hosts": {
@@ -2302,7 +2302,7 @@
           },
           "check_for_updates": {
             "default": true,
-            "description": "Ask GitHub for the newest release of LedFx when it starts and when a client looks for updates",
+            "description": "LedFx asks GitHub for its newest release when it starts, and when a page looks for updates.",
             "title": "Check for updates",
             "type": "boolean"
           },
@@ -2316,13 +2316,13 @@
               }
             ],
             "default": null,
-            "description": "Send a report to LedFx's developers, at sentry.io, when something goes wrong in LedFx. A report holds the version of LedFx and Python, the kind of system, the kind of error, where in the code it happened, and which steps in the code came before it. Messages are left out, as they can hold names of devices, addresses, files and settings. Until you choose, LedFx sends nothing",
+            "description": "Send a report to LedFx's developers, at sentry.io, when something goes wrong in LedFx. A report holds the version of LedFx and Python, the kind of system, the kind of error, where in the code it happened, and which steps in the code came before it. Messages are left out, as they can hold names of devices, addresses, files and settings. Until you choose, LedFx sends nothing.",
             "title": "Crash reports"
           },
           "create_segments": {
             "default": false,
-            "description": "Adds a light for each segment of a WLED, when the WLED is added.",
-            "title": "Create WLED segments",
+            "description": "LedFx also makes one for each segment when you add a WLED, whatever its own setting says.",
+            "title": "A light for each WLED segment",
             "type": "boolean"
           },
           "dev_mode": {
@@ -2393,8 +2393,8 @@
           },
           "openrgb_create_segments": {
             "default": false,
-            "description": "Adds a light for each zone of an OpenRGB device, when the device is added.",
-            "title": "Create OpenRGB segments",
+            "description": "LedFx also makes one for each zone when you add a device from OpenRGB, whatever its own setting says.",
+            "title": "A light for each OpenRGB zone",
             "type": "boolean"
           },
           "port": {
@@ -2444,7 +2444,7 @@
           },
           "startup_playlist_id": {
             "default": "",
-            "description": "The playlist that LedFx starts with.",
+            "description": "It starts right after the scene at the start, and can change the same lights.",
             "maxLength": 8192,
             "title": "Playlist at the start",
             "type": "string",
@@ -2452,7 +2452,7 @@
           },
           "startup_scene_id": {
             "default": "",
-            "description": "The scene that LedFx starts with.",
+            "description": "Without one, the lights go on with what they showed when LedFx stopped.",
             "maxLength": 8192,
             "title": "Scene at the start",
             "type": "string",
@@ -2475,8 +2475,8 @@
         "description": "PATCH /config (as Partial[ConfigUpdate]): any of these settings.",
         "properties": {
           "allow_null_origin": {
-            "description": "Accept browser requests whose Origin is \"null\"",
-            "title": "Allow null origin",
+            "description": "Lets a page use LedFx that you opened from a file. Leave it off if you don't need it: every website can make such a page.",
+            "title": "Web pages without an address",
             "type": "boolean"
           },
           "allowed_hosts": {
@@ -2505,7 +2505,7 @@
             "$ref": "#/components/schemas/AudioSettingsUpdatePartial"
           },
           "check_for_updates": {
-            "description": "Ask GitHub for the newest release of LedFx when it starts and when a client looks for updates",
+            "description": "LedFx asks GitHub for its newest release when it starts, and when a page looks for updates.",
             "title": "Check for updates",
             "type": "boolean"
           },
@@ -2518,12 +2518,12 @@
                 "type": "null"
               }
             ],
-            "description": "Send a report to LedFx's developers, at sentry.io, when something goes wrong in LedFx. A report holds the version of LedFx and Python, the kind of system, the kind of error, where in the code it happened, and which steps in the code came before it. Messages are left out, as they can hold names of devices, addresses, files and settings. Until you choose, LedFx sends nothing",
+            "description": "Send a report to LedFx's developers, at sentry.io, when something goes wrong in LedFx. A report holds the version of LedFx and Python, the kind of system, the kind of error, where in the code it happened, and which steps in the code came before it. Messages are left out, as they can hold names of devices, addresses, files and settings. Until you choose, LedFx sends nothing.",
             "title": "Crash reports"
           },
           "create_segments": {
-            "description": "Adds a light for each segment of a WLED, when the WLED is added.",
-            "title": "Create WLED segments",
+            "description": "LedFx also makes one for each segment when you add a WLED, whatever its own setting says.",
+            "title": "A light for each WLED segment",
             "type": "boolean"
           },
           "dev_mode": {
@@ -2585,8 +2585,8 @@
             "$ref": "#/components/schemas/MelbanksSettingsUpdatePartial"
           },
           "openrgb_create_segments": {
-            "description": "Adds a light for each zone of an OpenRGB device, when the device is added.",
-            "title": "Create OpenRGB segments",
+            "description": "LedFx also makes one for each zone when you add a device from OpenRGB, whatever its own setting says.",
+            "title": "A light for each OpenRGB zone",
             "type": "boolean"
           },
           "port": {
@@ -2629,14 +2629,14 @@
             "type": "boolean"
           },
           "startup_playlist_id": {
-            "description": "The playlist that LedFx starts with.",
+            "description": "It starts right after the scene at the start, and can change the same lights.",
             "maxLength": 8192,
             "title": "Playlist at the start",
             "type": "string",
             "x-ledfx-enum-source": "playlists"
           },
           "startup_scene_id": {
-            "description": "The scene that LedFx starts with.",
+            "description": "Without one, the lights go on with what they showed when LedFx stopped.",
             "maxLength": 8192,
             "title": "Scene at the start",
             "type": "string",
@@ -3046,7 +3046,7 @@
           },
           "color_order": {
             "default": "RGB",
-            "description": "Color order",
+            "description": "The order in which the LEDs take red, green and blue. Try another one if colors are swapped.",
             "enum": [
               "RGB",
               "RBG",
@@ -3060,15 +3060,15 @@
           },
           "com_port": {
             "default": "",
-            "description": "COM port for Adalight compatible device",
-            "title": "COM port",
+            "description": "Where the device is plugged into the computer.",
+            "title": "Serial port",
             "type": "string",
             "x-ledfx-enum-source": "com_ports"
           },
           "icon_name": {
             "default": "mdi:led-strip",
-            "description": "https://material-ui.com/components/material-icons/",
-            "title": "Icon name",
+            "description": "The picture beside its name.",
+            "title": "Icon",
             "type": "string"
           },
           "name": {
@@ -3154,28 +3154,28 @@
           },
           "dmx_start_address": {
             "default": 1,
-            "description": "The start address within the universe",
+            "description": "The channel of the first universe that the device starts at.",
             "maximum": 512,
             "minimum": 1,
-            "title": "DMX start address",
+            "title": "First channel",
             "type": "integer"
           },
           "even_packet_size": {
             "default": true,
-            "description": "Whether to use even packet size",
-            "title": "Even packet size",
+            "description": "Some devices want one, so LedFx adds a channel where it is odd.",
+            "title": "Even number of channels",
             "type": "boolean"
           },
           "icon_name": {
             "default": "mdi:led-strip",
-            "description": "https://material-ui.com/components/material-icons/",
-            "title": "Icon name",
+            "description": "The picture beside its name.",
+            "title": "Icon",
             "type": "string"
           },
           "ip_address": {
-            "description": "Hostname or IP address of the device",
+            "description": "The host name or IP address of the device.",
             "minLength": 1,
-            "title": "IP address",
+            "title": "Address",
             "type": "string"
           },
           "name": {
@@ -3185,10 +3185,10 @@
           },
           "packet_size": {
             "default": 510,
-            "description": "How many channels of each DMX universe the device uses.",
+            "description": "How many channels of each universe the device uses. 510 is enough for 170 LEDs.",
             "maximum": 512,
             "minimum": 1,
-            "title": "Packet size",
+            "title": "Channels in a universe",
             "type": "integer"
           },
           "pixel_count": {
@@ -3200,27 +3200,27 @@
           },
           "pixels_per_device": {
             "default": 0,
-            "description": "If several Art-Net devices share these pixels: how many each one takes. The pre and post amble are sent for each. 0: one device takes them all.",
+            "description": "If several devices share these LEDs: how many each one has. The channels before and after the LEDs are sent for each. 0: one device has them all.",
             "minimum": 0,
-            "title": "Pixels per device",
+            "title": "LEDs for each device",
             "type": "integer"
           },
           "port": {
             "default": 6454,
-            "description": "port",
+            "description": "Where the device listens. It is 6454 unless you changed it there.",
             "title": "Port",
             "type": "integer"
           },
           "post_amble": {
             "default": "",
-            "description": "Channel bytes to insert after the RGB data",
-            "title": "Bytes after the LEDs",
+            "description": "The same for a device that wants something after the colors.",
+            "title": "Channels after the LEDs",
             "type": "string"
           },
           "pre_amble": {
             "default": "",
-            "description": "Channel bytes to insert before the RGB data",
-            "title": "Bytes before the LEDs",
+            "description": "Values from 0 to 255 for a device that wants something before the colors, such as 255 for a dimmer. Put a comma between them.",
+            "title": "Channels before the LEDs",
             "type": "string"
           },
           "refresh_rate": {
@@ -3279,7 +3279,7 @@
           },
           "rgb_order": {
             "default": "RGB",
-            "description": "RGB data order mode, supported for physical hardware that just doesn't play by the rules",
+            "description": "The order in which the LEDs take red, green and blue. Try another one if colors are swapped.",
             "enum": [
               "RGB",
               "RBG",
@@ -3288,12 +3288,12 @@
               "BRG",
               "BGR"
             ],
-            "title": "RGB order",
+            "title": "Color order",
             "type": "string"
           },
           "universe": {
             "default": 0,
-            "description": "DMX universe for the device",
+            "description": "The first universe that the device listens to.",
             "minimum": 0,
             "title": "Universe",
             "type": "integer"
@@ -3307,7 +3307,7 @@
               "Brighter",
               "Accurate"
             ],
-            "title": "White mode",
+            "title": "White LEDs",
             "type": "string",
             "x-ledfx-labels": {
               "Accurate": "White in place of mixed white",
@@ -3334,22 +3334,22 @@
           },
           "destination_id": {
             "default": 1,
-            "description": "DDP destination ID (1=default, 2-249=custom, 250=config, 251=status, 254=DMX, 255=all)",
+            "description": "For a device with several outputs: the number of the one to light. 1 is right for WLED and Falcon Player.",
             "maximum": 255,
             "minimum": 1,
-            "title": "DDP destination ID",
+            "title": "Output of the device",
             "type": "integer"
           },
           "icon_name": {
             "default": "mdi:led-strip",
-            "description": "https://material-ui.com/components/material-icons/",
-            "title": "Icon name",
+            "description": "The picture beside its name.",
+            "title": "Icon",
             "type": "string"
           },
           "ip_address": {
-            "description": "Hostname or IP address of the device",
+            "description": "The host name or IP address of the device.",
             "minLength": 1,
-            "title": "IP address",
+            "title": "Address",
             "type": "string"
           },
           "name": {
@@ -3366,7 +3366,7 @@
           },
           "port": {
             "default": 4048,
-            "description": "Port for the UDP device",
+            "description": "Where the device listens. It is 4048 unless you changed it there.",
             "maximum": 65535,
             "minimum": 1,
             "title": "Port",
@@ -3444,8 +3444,8 @@
           },
           "icon_name": {
             "default": "mdi:led-strip",
-            "description": "https://material-ui.com/components/material-icons/",
-            "title": "Icon name",
+            "description": "The picture beside its name.",
+            "title": "Icon",
             "type": "string"
           },
           "name": {
@@ -3531,15 +3531,15 @@
           },
           "channel_offset": {
             "default": 0,
-            "description": "Channel offset within the DMX universe",
+            "description": "How many channels of the first universe come before the LEDs.",
             "minimum": 0,
-            "title": "Channel offset",
+            "title": "Channels to skip",
             "type": "integer"
           },
           "icon_name": {
             "default": "mdi:led-strip",
-            "description": "https://material-ui.com/components/material-icons/",
-            "title": "Icon name",
+            "description": "The picture beside its name.",
+            "title": "Icon",
             "type": "string"
           },
           "ip_address": {
@@ -3552,8 +3552,8 @@
               }
             ],
             "default": null,
-            "description": "Hostname or IP address of the device (unicast only)",
-            "title": "IP address"
+            "description": "The host name or IP address of the device. Only for sending to one address.",
+            "title": "Address"
           },
           "name": {
             "description": "What you want to call it.",
@@ -3562,10 +3562,10 @@
           },
           "packet_priority": {
             "default": 100,
-            "description": "Priority given to the sACN packets for this device",
+            "description": "If several programs send to the device, it follows the one with the highest number.",
             "maximum": 200,
             "minimum": 0,
-            "title": "Packet priority",
+            "title": "Priority",
             "type": "integer"
           },
           "pixel_count": {
@@ -3631,12 +3631,12 @@
           },
           "transmission": {
             "default": "unicast",
-            "description": "Unicast sends to ip_address; multicast sends each universe to its sACN multicast group",
+            "description": "Most controllers take both. To one address is lighter on the network.",
             "enum": [
               "unicast",
               "multicast"
             ],
-            "title": "Transmission",
+            "title": "Send to",
             "type": "string",
             "x-ledfx-labels": {
               "multicast": "To the whole network (multicast)",
@@ -3645,16 +3645,16 @@
           },
           "universe": {
             "default": 1,
-            "description": "DMX universe for the device",
+            "description": "The first universe that the device listens to.",
             "minimum": 1,
             "title": "Universe",
             "type": "integer"
           },
           "universe_size": {
             "default": 510,
-            "description": "How many channels of each DMX universe the device uses.",
+            "description": "How many channels of each universe the device uses. 510 is enough for 170 LEDs.",
             "minimum": 1,
-            "title": "Universe size",
+            "title": "Channels in a universe",
             "type": "integer"
           }
         },
@@ -3674,20 +3674,20 @@
           },
           "icon_name": {
             "default": "mdi:led-strip",
-            "description": "https://material-ui.com/components/material-icons/",
-            "title": "Icon name",
+            "description": "The picture beside its name.",
+            "title": "Icon",
             "type": "string"
           },
           "ignore_status": {
             "default": false,
-            "description": "Bypass check for device status check response on port 4003",
-            "title": "Ignore status",
+            "description": "LedFx sends colors also while the light doesn't answer. It can't tell then whether the light is there.",
+            "title": "Send without an answer",
             "type": "boolean"
           },
           "ip_address": {
-            "description": "Hostname or IP address of the device",
+            "description": "The host name or IP address of the device.",
             "minLength": 1,
-            "title": "IP address",
+            "title": "Address",
             "type": "string"
           },
           "name": {
@@ -3759,8 +3759,8 @@
           },
           "stretch_to_fit": {
             "default": false,
-            "description": "Some archane setting to make the pixel pattern stretch to fit the device",
-            "title": "Stretch to fit",
+            "description": "Try it if the colors cover only a part of the light.",
+            "title": "Stretch over the light",
             "type": "boolean"
           }
         },
@@ -3780,14 +3780,14 @@
             "type": "integer"
           },
           "group_name": {
-            "description": "Entertainment zone group name",
-            "title": "Group name",
+            "description": "Its name in the Hue app.",
+            "title": "Entertainment area",
             "type": "string"
           },
           "icon_name": {
             "default": "mdi:led-strip",
-            "description": "https://material-ui.com/components/material-icons/",
-            "title": "Icon name",
+            "description": "The picture beside its name.",
+            "title": "Icon",
             "type": "string"
           },
           "name": {
@@ -3797,12 +3797,12 @@
           },
           "pixel_order": {
             "default": "position",
-            "description": "Order of the zone's lights as pixels. 'position' sorts them left to right by the positions set in the Hue app (ties are broken by depth, then height). 'channel' follows the order the lights were added to the Entertainment area",
+            "description": "Which lamp is the first LED of the light, and which the last.",
             "enum": [
               "channel",
               "position"
             ],
-            "title": "Pixel order",
+            "title": "Order of the lamps",
             "type": "string",
             "x-ledfx-labels": {
               "channel": "As they were added in the Hue app",
@@ -3865,8 +3865,8 @@
           },
           "udp_port": {
             "default": 2100,
-            "description": "port",
-            "title": "UDP port",
+            "description": "Where the bridge takes the colors. It is always 2100 on a Hue bridge.",
+            "title": "Port",
             "type": "integer"
           }
         },
@@ -3881,8 +3881,8 @@
         "properties": {
           "alpha_options": {
             "default": false,
-            "description": "Dark and dangerous features of the damned",
-            "title": "Alpha options",
+            "description": "For a Launchpad S or an older Mini: LedFx sends less for each picture. Turn it off if pads show wrong colors.",
+            "title": "Shorter messages",
             "type": "boolean"
           },
           "center_offset": {
@@ -3899,14 +3899,14 @@
           },
           "diag": {
             "default": false,
-            "description": "enable timing diagnostics in logger",
-            "title": "Log how long drawing takes",
+            "description": "How long LedFx takes to send each picture.",
+            "title": "Write times to the log",
             "type": "boolean"
           },
           "icon_name": {
             "default": "launchpad",
-            "description": "Icon for the device*",
-            "title": "Icon name",
+            "description": "The picture beside its name.",
+            "title": "Icon",
             "type": "string"
           },
           "name": {
@@ -3977,7 +3977,7 @@
           },
           "rows": {
             "default": 9,
-            "description": "Number of individual rows",
+            "description": "How many rows of pads it has.",
             "minimum": 1,
             "title": "Rows",
             "type": "integer"
@@ -3999,14 +3999,14 @@
           },
           "icon_name": {
             "default": "mdi:led-strip",
-            "description": "https://material-ui.com/components/material-icons/",
-            "title": "Icon name",
+            "description": "The picture beside its name.",
+            "title": "Icon",
             "type": "string"
           },
           "ip_address": {
-            "description": "Hostname or IP address of the device",
+            "description": "The host name or IP address of the device.",
             "minLength": 1,
-            "title": "IP address",
+            "title": "Address",
             "type": "string"
           },
           "lifx_class": {
@@ -4018,7 +4018,7 @@
                 "type": "null"
               }
             ],
-            "description": "lifx-async device class (detected)",
+            "description": "What LedFx's library for LIFX takes the light for.",
             "readOnly": true,
             "title": "LIFX class"
           },
@@ -4031,9 +4031,9 @@
                 "type": "null"
               }
             ],
-            "description": "Light, strip, matrix or mirror (detected)",
+            "description": "A light, a strip, a matrix or a mirror.",
             "readOnly": true,
-            "title": "LIFX type"
+            "title": "Kind of light"
           },
           "matrix_height": {
             "anyOf": [
@@ -4044,9 +4044,9 @@
                 "type": "null"
               }
             ],
-            "description": "Matrix height (detected)",
+            "description": "Of a matrix.",
             "readOnly": true,
-            "title": "Matrix height"
+            "title": "Height (LEDs)"
           },
           "matrix_width": {
             "anyOf": [
@@ -4057,9 +4057,9 @@
                 "type": "null"
               }
             ],
-            "description": "Matrix width (detected)",
+            "description": "Of a matrix.",
             "readOnly": true,
-            "title": "Matrix width"
+            "title": "Width (LEDs)"
           },
           "name": {
             "description": "What you want to call it.",
@@ -4136,9 +4136,9 @@
                 "type": "null"
               }
             ],
-            "description": "Device serial (detected)",
+            "description": "LedFx read it from the light.",
             "readOnly": true,
-            "title": "Serial"
+            "title": "Serial number"
           }
         },
         "required": [
@@ -4158,14 +4158,14 @@
           },
           "icon_name": {
             "default": "mdi:led-strip",
-            "description": "https://material-ui.com/components/material-icons/",
-            "title": "Icon name",
+            "description": "The picture beside its name.",
+            "title": "Icon",
             "type": "string"
           },
           "ip_address": {
-            "description": "Hostname or IP address of the device",
+            "description": "The host name or IP address of the device.",
             "minLength": 1,
-            "title": "IP address",
+            "title": "Address",
             "type": "string"
           },
           "name": {
@@ -4175,7 +4175,7 @@
           },
           "port": {
             "default": 16021,
-            "description": "port",
+            "description": "Where the panels listen. For a Nanoleaf it is 16021.",
             "title": "Port",
             "type": "integer"
           },
@@ -4249,8 +4249,8 @@
           },
           "udp_port": {
             "default": 60222,
-            "description": "port",
-            "title": "UDP port",
+            "description": "Where the panels take colors over UDP. It is 60222 on nearly all of them.",
+            "title": "Port for colors",
             "type": "integer"
           }
         },
@@ -4271,7 +4271,7 @@
           },
           "channel": {
             "default": 0,
-            "description": "Channel to send pixel data",
+            "description": "Which of the server's outputs shows the colors. 0 is all of them.",
             "maximum": 255,
             "minimum": 0,
             "title": "Channel",
@@ -4279,14 +4279,14 @@
           },
           "icon_name": {
             "default": "mdi:led-strip",
-            "description": "https://material-ui.com/components/material-icons/",
-            "title": "Icon name",
+            "description": "The picture beside its name.",
+            "title": "Icon",
             "type": "string"
           },
           "ip_address": {
-            "description": "Hostname or IP address of the device",
+            "description": "The host name or IP address of the device.",
             "minLength": 1,
-            "title": "IP address",
+            "title": "Address",
             "type": "string"
           },
           "name": {
@@ -4303,7 +4303,7 @@
           },
           "port": {
             "default": 7890,
-            "description": "Port of the Open Pixel Control server",
+            "description": "Where the server listens. It is 7890 unless you changed it there.",
             "maximum": 65535,
             "minimum": 1,
             "title": "Port",
@@ -4401,8 +4401,8 @@
           },
           "icon_name": {
             "default": "mdi:led-strip",
-            "description": "https://material-ui.com/components/material-icons/",
-            "title": "Icon name",
+            "description": "The picture beside its name.",
+            "title": "Icon",
             "type": "string"
           },
           "name": {
@@ -4495,14 +4495,14 @@
           },
           "icon_name": {
             "default": "mdi:led-strip",
-            "description": "https://material-ui.com/components/material-icons/",
-            "title": "Icon name",
+            "description": "The picture beside its name.",
+            "title": "Icon",
             "type": "string"
           },
           "ip_address": {
-            "description": "Hostname or IP address of the device",
+            "description": "The host name or IP address of the device.",
             "minLength": 1,
-            "title": "IP address",
+            "title": "Address",
             "type": "string"
           },
           "name": {
@@ -4512,7 +4512,7 @@
           },
           "path": {
             "default": "/0/dmx/{address}",
-            "description": "The OSC Path to send to - Placeholders: {address} -> this will start at the starting_addr and count up",
+            "description": "The OSC address to send to. {address} stands for the number.",
             "title": "Path",
             "type": "string"
           },
@@ -4525,7 +4525,7 @@
           },
           "port": {
             "default": 9000,
-            "description": "Port of the OSC server",
+            "description": "Where the program or device listens for OSC.",
             "maximum": 65535,
             "minimum": 1,
             "title": "Port",
@@ -4604,16 +4604,16 @@
             },
             "x-ledfx-labels": {
               "All_To_One": "One message for all LEDs",
-              "One_Argument": "A message for each LED, one argument",
-              "Three_Addresses": "A message for each color of an LED",
-              "Three_Arguments": "A message for each LED, three arguments"
+              "One_Argument": "A message per LED, as a list",
+              "Three_Addresses": "A message per color of an LED",
+              "Three_Arguments": "A message per LED, three numbers"
             }
           },
           "starting_addr": {
             "default": 0,
-            "description": "Starting address/id of the OSC device",
+            "description": "The number that {address} in the path starts with. It goes up by one with each message.",
             "minimum": 0,
-            "title": "Starting address",
+            "title": "First number",
             "type": "integer"
           }
         },
@@ -4634,7 +4634,7 @@
           },
           "color_order": {
             "default": "RGB",
-            "description": "RGB data order mode, supported for physical hardware that just doesn't play by the rules",
+            "description": "The order in which the LEDs take red, green and blue. Try another one if colors are swapped.",
             "enum": [
               "RGB",
               "RBG",
@@ -4648,7 +4648,7 @@
           },
           "gpio_pin": {
             "default": 10,
-            "description": "Raspberry Pi GPIO pin your LEDs are connected to",
+            "description": "The pin of the Raspberry Pi that the data wire of the LEDs is on.",
             "enum": [
               10,
               12,
@@ -4661,8 +4661,8 @@
           },
           "icon_name": {
             "default": "mdi:led-strip",
-            "description": "https://material-ui.com/components/material-icons/",
-            "title": "Icon name",
+            "description": "The picture beside its name.",
+            "title": "Icon",
             "type": "string"
           },
           "name": {
@@ -4740,7 +4740,7 @@
               "Brighter",
               "Accurate"
             ],
-            "title": "White mode",
+            "title": "White LEDs",
             "type": "string",
             "x-ledfx-labels": {
               "Accurate": "White in place of mixed white",
@@ -4766,7 +4766,7 @@
           },
           "color_order": {
             "default": "GRB",
-            "description": "Order the strip takes its colors in, GRB for most strips. White always comes last",
+            "description": "The order in which the LEDs take red, green and blue. GRB is right for most strips; try another one if colors are swapped.",
             "enum": [
               "RGB",
               "RBG",
@@ -4780,8 +4780,8 @@
           },
           "icon_name": {
             "default": "mdi:led-strip",
-            "description": "https://material-ui.com/components/material-icons/",
-            "title": "Icon name",
+            "description": "The picture beside its name.",
+            "title": "Icon",
             "type": "string"
           },
           "name": {
@@ -4852,7 +4852,7 @@
           },
           "spi_bus": {
             "default": 0,
-            "description": "SPI bus the LEDs are connected to: bus 0 is GPIO 10 (pin 19), bus 1 is GPIO 20 (pin 38) and needs extra setup",
+            "description": "Where the data wire of the LEDs is. Bus 0 is GPIO 10 (pin 19). Bus 1 is GPIO 20 (pin 38), and needs extra setup.",
             "enum": [
               0,
               1
@@ -4869,7 +4869,7 @@
               "Brighter",
               "Accurate"
             ],
-            "title": "White mode",
+            "title": "White LEDs",
             "type": "string",
             "x-ledfx-labels": {
               "Accurate": "White in place of mixed white",
@@ -4895,14 +4895,14 @@
           },
           "icon_name": {
             "default": "mdi:led-strip",
-            "description": "https://material-ui.com/components/material-icons/",
-            "title": "Icon name",
+            "description": "The picture beside its name.",
+            "title": "Icon",
             "type": "string"
           },
           "ip_address": {
-            "description": "Hostname or IP address of the device",
+            "description": "The host name or IP address of the device.",
             "minLength": 1,
-            "title": "IP address",
+            "title": "Address",
             "type": "string"
           },
           "layout": {
@@ -4990,7 +4990,7 @@
               "Brighter",
               "Accurate"
             ],
-            "title": "White mode",
+            "title": "White LEDs",
             "type": "string",
             "x-ledfx-labels": {
               "Accurate": "White in place of mixed white",
@@ -5016,14 +5016,14 @@
           },
           "icon_name": {
             "default": "mdi:led-strip",
-            "description": "https://material-ui.com/components/material-icons/",
-            "title": "Icon name",
+            "description": "The picture beside its name.",
+            "title": "Icon",
             "type": "string"
           },
           "ip_address": {
-            "description": "Hostname or IP address of the device",
+            "description": "The host name or IP address of the device.",
             "minLength": 1,
-            "title": "IP address",
+            "title": "Address",
             "type": "string"
           },
           "name": {
@@ -5033,9 +5033,9 @@
           },
           "panel_count": {
             "default": 1,
-            "description": "Number of 8x8 Twinkly Squares panels",
+            "description": "How many Twinkly Squares hang together, each with 8 by 8 LEDs.",
             "minimum": 1,
-            "title": "Panel count",
+            "title": "Number of panels",
             "type": "integer"
           },
           "refresh_rate": {
@@ -5110,20 +5110,20 @@
           },
           "icon_name": {
             "default": "mdi:led-strip",
-            "description": "https://material-ui.com/components/material-icons/",
-            "title": "Icon name",
+            "description": "The picture beside its name.",
+            "title": "Icon",
             "type": "string"
           },
           "ip_address": {
-            "description": "Hostname or IP address of the device",
+            "description": "The host name or IP address of the device.",
             "minLength": 1,
-            "title": "IP address",
+            "title": "Address",
             "type": "string"
           },
           "minimise_traffic": {
             "default": true,
-            "description": "Won't send updates if nothing has changed on the LED device",
-            "title": "Minimise traffic",
+            "description": "While all LEDs stay as they are, LedFx only repeats the picture now and then.",
+            "title": "Send only changes",
             "type": "boolean"
           },
           "name": {
@@ -5140,7 +5140,7 @@
           },
           "port": {
             "default": 21324,
-            "description": "Port for the UDP device",
+            "description": "Where the device listens. It is 21324 unless you changed it there.",
             "maximum": 65535,
             "minimum": 1,
             "title": "Port",
@@ -5202,15 +5202,15 @@
           },
           "timeout": {
             "default": 1,
-            "description": "How long it waits after LedFx stops before it shows its own effect. 255: for ever.",
+            "description": "How long the device waits after LedFx stops before it shows its own effect. 255: for ever.",
             "maximum": 255,
             "minimum": 1,
-            "title": "Seconds until the device goes its own way again",
+            "title": "Time until its own effect (seconds)",
             "type": "integer"
           },
           "udp_packet_type": {
             "default": "DRGB",
-            "description": "RGB packet encoding",
+            "description": "How LedFx packs the colors. The device has to know it.",
             "enum": [
               "DRGB",
               "WARLS",
@@ -5219,7 +5219,7 @@
               "adaptive_smallest",
               "RGB (HyperHDR)"
             ],
-            "title": "UDP packet type",
+            "title": "Format",
             "type": "string",
             "x-ledfx-labels": {
               "DNRGB": "DNRGB",
@@ -5254,14 +5254,14 @@
           },
           "icon_name": {
             "default": "wled",
-            "description": "Icon for the device*",
-            "title": "Icon name",
+            "description": "The picture beside its name.",
+            "title": "Icon",
             "type": "string"
           },
           "ip_address": {
-            "description": "Hostname or IP address of the device",
+            "description": "The host name or IP address of the device.",
             "minLength": 1,
-            "title": "IP address",
+            "title": "Address",
             "type": "string"
           },
           "name": {
@@ -5365,14 +5365,14 @@
           },
           "icon_name": {
             "default": "mdi:led-strip",
-            "description": "https://material-ui.com/components/material-icons/",
-            "title": "Icon name",
+            "description": "The picture beside its name.",
+            "title": "Icon",
             "type": "string"
           },
           "ip_address": {
-            "description": "Hostname or IP address of the device",
+            "description": "The host name or IP address of the device.",
             "minLength": 1,
-            "title": "IP address",
+            "title": "Address",
             "type": "string"
           },
           "name": {
@@ -5467,7 +5467,7 @@
             "type": "integer"
           },
           "color_order": {
-            "description": "Color order",
+            "description": "The order in which the LEDs take red, green and blue. Try another one if colors are swapped.",
             "enum": [
               "RGB",
               "RBG",
@@ -5480,16 +5480,16 @@
             "type": "string"
           },
           "com_port": {
-            "description": "COM port for Adalight compatible device",
+            "description": "Where the device is plugged into the computer.",
             "maxLength": 8192,
-            "title": "COM port",
+            "title": "Serial port",
             "type": "string",
             "x-ledfx-enum-source": "com_ports"
           },
           "icon_name": {
-            "description": "https://material-ui.com/components/material-icons/",
+            "description": "The picture beside its name.",
             "maxLength": 8192,
-            "title": "Icon name",
+            "title": "Icon",
             "type": "string"
           },
           "name": {
@@ -5576,28 +5576,28 @@
             "type": "integer"
           },
           "dmx_start_address": {
-            "description": "The start address within the universe",
+            "description": "The channel of the first universe that the device starts at.",
             "maximum": 512,
             "minimum": 1,
-            "title": "DMX start address",
+            "title": "First channel",
             "type": "integer"
           },
           "even_packet_size": {
-            "description": "Whether to use even packet size",
-            "title": "Even packet size",
+            "description": "Some devices want one, so LedFx adds a channel where it is odd.",
+            "title": "Even number of channels",
             "type": "boolean"
           },
           "icon_name": {
-            "description": "https://material-ui.com/components/material-icons/",
+            "description": "The picture beside its name.",
             "maxLength": 8192,
-            "title": "Icon name",
+            "title": "Icon",
             "type": "string"
           },
           "ip_address": {
-            "description": "Hostname or IP address of the device",
+            "description": "The host name or IP address of the device.",
             "maxLength": 253,
             "minLength": 1,
-            "title": "IP address",
+            "title": "Address",
             "type": "string"
           },
           "name": {
@@ -5608,10 +5608,10 @@
             "type": "string"
           },
           "packet_size": {
-            "description": "How many channels of each DMX universe the device uses.",
+            "description": "How many channels of each universe the device uses. 510 is enough for 170 LEDs.",
             "maximum": 512,
             "minimum": 1,
-            "title": "Packet size",
+            "title": "Channels in a universe",
             "type": "integer"
           },
           "pixel_count": {
@@ -5622,29 +5622,29 @@
             "type": "integer"
           },
           "pixels_per_device": {
-            "description": "If several Art-Net devices share these pixels: how many each one takes. The pre and post amble are sent for each. 0: one device takes them all.",
+            "description": "If several devices share these LEDs: how many each one has. The channels before and after the LEDs are sent for each. 0: one device has them all.",
             "maximum": 1000000,
             "minimum": 0,
-            "title": "Pixels per device",
+            "title": "LEDs for each device",
             "type": "integer"
           },
           "port": {
-            "description": "port",
+            "description": "Where the device listens. It is 6454 unless you changed it there.",
             "maximum": 65535,
             "minimum": 1,
             "title": "Port",
             "type": "integer"
           },
           "post_amble": {
-            "description": "Channel bytes to insert after the RGB data",
+            "description": "The same for a device that wants something after the colors.",
             "maxLength": 8192,
-            "title": "Bytes after the LEDs",
+            "title": "Channels after the LEDs",
             "type": "string"
           },
           "pre_amble": {
-            "description": "Channel bytes to insert before the RGB data",
+            "description": "Values from 0 to 255 for a device that wants something before the colors, such as 255 for a dimmer. Put a comma between them.",
             "maxLength": 8192,
-            "title": "Bytes before the LEDs",
+            "title": "Channels before the LEDs",
             "type": "string"
           },
           "refresh_rate": {
@@ -5703,7 +5703,7 @@
             "type": "integer"
           },
           "rgb_order": {
-            "description": "RGB data order mode, supported for physical hardware that just doesn't play by the rules",
+            "description": "The order in which the LEDs take red, green and blue. Try another one if colors are swapped.",
             "enum": [
               "RGB",
               "RBG",
@@ -5712,11 +5712,11 @@
               "BRG",
               "BGR"
             ],
-            "title": "RGB order",
+            "title": "Color order",
             "type": "string"
           },
           "universe": {
-            "description": "DMX universe for the device",
+            "description": "The first universe that the device listens to.",
             "maximum": 63999,
             "minimum": 0,
             "title": "Universe",
@@ -5730,7 +5730,7 @@
               "Brighter",
               "Accurate"
             ],
-            "title": "White mode",
+            "title": "White LEDs",
             "type": "string",
             "x-ledfx-labels": {
               "Accurate": "White in place of mixed white",
@@ -5754,23 +5754,23 @@
             "type": "integer"
           },
           "destination_id": {
-            "description": "DDP destination ID (1=default, 2-249=custom, 250=config, 251=status, 254=DMX, 255=all)",
+            "description": "For a device with several outputs: the number of the one to light. 1 is right for WLED and Falcon Player.",
             "maximum": 255,
             "minimum": 1,
-            "title": "DDP destination ID",
+            "title": "Output of the device",
             "type": "integer"
           },
           "icon_name": {
-            "description": "https://material-ui.com/components/material-icons/",
+            "description": "The picture beside its name.",
             "maxLength": 8192,
-            "title": "Icon name",
+            "title": "Icon",
             "type": "string"
           },
           "ip_address": {
-            "description": "Hostname or IP address of the device",
+            "description": "The host name or IP address of the device.",
             "maxLength": 253,
             "minLength": 1,
-            "title": "IP address",
+            "title": "Address",
             "type": "string"
           },
           "name": {
@@ -5788,7 +5788,7 @@
             "type": "integer"
           },
           "port": {
-            "description": "Port for the UDP device",
+            "description": "Where the device listens. It is 4048 unless you changed it there.",
             "maximum": 65535,
             "minimum": 1,
             "title": "Port",
@@ -5864,9 +5864,9 @@
             "type": "integer"
           },
           "icon_name": {
-            "description": "https://material-ui.com/components/material-icons/",
+            "description": "The picture beside its name.",
             "maxLength": 8192,
-            "title": "Icon name",
+            "title": "Icon",
             "type": "string"
           },
           "name": {
@@ -5953,16 +5953,16 @@
             "type": "integer"
           },
           "channel_offset": {
-            "description": "Channel offset within the DMX universe",
+            "description": "How many channels of the first universe come before the LEDs.",
             "maximum": 3000000,
             "minimum": 0,
-            "title": "Channel offset",
+            "title": "Channels to skip",
             "type": "integer"
           },
           "icon_name": {
-            "description": "https://material-ui.com/components/material-icons/",
+            "description": "The picture beside its name.",
             "maxLength": 8192,
-            "title": "Icon name",
+            "title": "Icon",
             "type": "string"
           },
           "ip_address": {
@@ -5975,8 +5975,8 @@
                 "type": "null"
               }
             ],
-            "description": "Hostname or IP address of the device (unicast only)",
-            "title": "IP address"
+            "description": "The host name or IP address of the device. Only for sending to one address.",
+            "title": "Address"
           },
           "name": {
             "description": "What you want to call it.",
@@ -5986,10 +5986,10 @@
             "type": "string"
           },
           "packet_priority": {
-            "description": "Priority given to the sACN packets for this device",
+            "description": "If several programs send to the device, it follows the one with the highest number.",
             "maximum": 200,
             "minimum": 0,
-            "title": "Packet priority",
+            "title": "Priority",
             "type": "integer"
           },
           "pixel_count": {
@@ -6055,12 +6055,12 @@
             "type": "integer"
           },
           "transmission": {
-            "description": "Unicast sends to ip_address; multicast sends each universe to its sACN multicast group",
+            "description": "Most controllers take both. To one address is lighter on the network.",
             "enum": [
               "unicast",
               "multicast"
             ],
-            "title": "Transmission",
+            "title": "Send to",
             "type": "string",
             "x-ledfx-labels": {
               "multicast": "To the whole network (multicast)",
@@ -6068,17 +6068,17 @@
             }
           },
           "universe": {
-            "description": "DMX universe for the device",
+            "description": "The first universe that the device listens to.",
             "maximum": 63999,
             "minimum": 1,
             "title": "Universe",
             "type": "integer"
           },
           "universe_size": {
-            "description": "How many channels of each DMX universe the device uses.",
+            "description": "How many channels of each universe the device uses. 510 is enough for 170 LEDs.",
             "maximum": 512,
             "minimum": 1,
-            "title": "Universe size",
+            "title": "Channels in a universe",
             "type": "integer"
           }
         },
@@ -6096,21 +6096,21 @@
             "type": "integer"
           },
           "icon_name": {
-            "description": "https://material-ui.com/components/material-icons/",
+            "description": "The picture beside its name.",
             "maxLength": 8192,
-            "title": "Icon name",
+            "title": "Icon",
             "type": "string"
           },
           "ignore_status": {
-            "description": "Bypass check for device status check response on port 4003",
-            "title": "Ignore status",
+            "description": "LedFx sends colors also while the light doesn't answer. It can't tell then whether the light is there.",
+            "title": "Send without an answer",
             "type": "boolean"
           },
           "ip_address": {
-            "description": "Hostname or IP address of the device",
+            "description": "The host name or IP address of the device.",
             "maxLength": 253,
             "minLength": 1,
-            "title": "IP address",
+            "title": "Address",
             "type": "string"
           },
           "name": {
@@ -6183,8 +6183,8 @@
             "type": "integer"
           },
           "stretch_to_fit": {
-            "description": "Some archane setting to make the pixel pattern stretch to fit the device",
-            "title": "Stretch to fit",
+            "description": "Try it if the colors cover only a part of the light.",
+            "title": "Stretch over the light",
             "type": "boolean"
           }
         },
@@ -6202,15 +6202,15 @@
             "type": "integer"
           },
           "group_name": {
-            "description": "Entertainment zone group name",
+            "description": "Its name in the Hue app.",
             "maxLength": 8192,
-            "title": "Group name",
+            "title": "Entertainment area",
             "type": "string"
           },
           "icon_name": {
-            "description": "https://material-ui.com/components/material-icons/",
+            "description": "The picture beside its name.",
             "maxLength": 8192,
-            "title": "Icon name",
+            "title": "Icon",
             "type": "string"
           },
           "name": {
@@ -6221,12 +6221,12 @@
             "type": "string"
           },
           "pixel_order": {
-            "description": "Order of the zone's lights as pixels. 'position' sorts them left to right by the positions set in the Hue app (ties are broken by depth, then height). 'channel' follows the order the lights were added to the Entertainment area",
+            "description": "Which lamp is the first LED of the light, and which the last.",
             "enum": [
               "channel",
               "position"
             ],
-            "title": "Pixel order",
+            "title": "Order of the lamps",
             "type": "string",
             "x-ledfx-labels": {
               "channel": "As they were added in the Hue app",
@@ -6289,10 +6289,10 @@
             "type": "integer"
           },
           "udp_port": {
-            "description": "port",
+            "description": "Where the bridge takes the colors. It is always 2100 on a Hue bridge.",
             "maximum": 65535,
             "minimum": 1,
-            "title": "UDP port",
+            "title": "Port",
             "type": "integer"
           }
         },
@@ -6303,8 +6303,8 @@
         "additionalProperties": false,
         "properties": {
           "alpha_options": {
-            "description": "Dark and dangerous features of the damned",
-            "title": "Alpha options",
+            "description": "For a Launchpad S or an older Mini: LedFx sends less for each picture. Turn it off if pads show wrong colors.",
+            "title": "Shorter messages",
             "type": "boolean"
           },
           "center_offset": {
@@ -6320,14 +6320,14 @@
             "type": "boolean"
           },
           "diag": {
-            "description": "enable timing diagnostics in logger",
-            "title": "Log how long drawing takes",
+            "description": "How long LedFx takes to send each picture.",
+            "title": "Write times to the log",
             "type": "boolean"
           },
           "icon_name": {
-            "description": "Icon for the device*",
+            "description": "The picture beside its name.",
             "maxLength": 8192,
-            "title": "Icon name",
+            "title": "Icon",
             "type": "string"
           },
           "name": {
@@ -6400,7 +6400,7 @@
             "type": "integer"
           },
           "rows": {
-            "description": "Number of individual rows",
+            "description": "How many rows of pads it has.",
             "maximum": 4096,
             "minimum": 1,
             "title": "Rows",
@@ -6421,16 +6421,16 @@
             "type": "integer"
           },
           "icon_name": {
-            "description": "https://material-ui.com/components/material-icons/",
+            "description": "The picture beside its name.",
             "maxLength": 8192,
-            "title": "Icon name",
+            "title": "Icon",
             "type": "string"
           },
           "ip_address": {
-            "description": "Hostname or IP address of the device",
+            "description": "The host name or IP address of the device.",
             "maxLength": 253,
             "minLength": 1,
-            "title": "IP address",
+            "title": "Address",
             "type": "string"
           },
           "lifx_class": {
@@ -6443,7 +6443,7 @@
                 "type": "null"
               }
             ],
-            "description": "lifx-async device class (detected)",
+            "description": "What LedFx's library for LIFX takes the light for.",
             "readOnly": true,
             "title": "LIFX class"
           },
@@ -6457,9 +6457,9 @@
                 "type": "null"
               }
             ],
-            "description": "Light, strip, matrix or mirror (detected)",
+            "description": "A light, a strip, a matrix or a mirror.",
             "readOnly": true,
-            "title": "LIFX type"
+            "title": "Kind of light"
           },
           "matrix_height": {
             "anyOf": [
@@ -6472,9 +6472,9 @@
                 "type": "null"
               }
             ],
-            "description": "Matrix height (detected)",
+            "description": "Of a matrix.",
             "readOnly": true,
-            "title": "Matrix height"
+            "title": "Height (LEDs)"
           },
           "matrix_width": {
             "anyOf": [
@@ -6487,9 +6487,9 @@
                 "type": "null"
               }
             ],
-            "description": "Matrix width (detected)",
+            "description": "Of a matrix.",
             "readOnly": true,
-            "title": "Matrix width"
+            "title": "Width (LEDs)"
           },
           "name": {
             "description": "What you want to call it.",
@@ -6570,9 +6570,9 @@
                 "type": "null"
               }
             ],
-            "description": "Device serial (detected)",
+            "description": "LedFx read it from the light.",
             "readOnly": true,
-            "title": "Serial"
+            "title": "Serial number"
           }
         },
         "title": "DeviceConfig_lifx_Partial",
@@ -6591,8 +6591,8 @@
                 "type": "null"
               }
             ],
-            "description": "Auth token",
-            "title": "Auth token",
+            "description": "Leave it empty: LedFx gets one when you hold the power button of the panels.",
+            "title": "Access token",
             "writeOnly": true
           },
           "center_offset": {
@@ -6603,16 +6603,16 @@
             "type": "integer"
           },
           "icon_name": {
-            "description": "https://material-ui.com/components/material-icons/",
+            "description": "The picture beside its name.",
             "maxLength": 8192,
-            "title": "Icon name",
+            "title": "Icon",
             "type": "string"
           },
           "ip_address": {
-            "description": "Hostname or IP address of the device",
+            "description": "The host name or IP address of the device.",
             "maxLength": 253,
             "minLength": 1,
-            "title": "IP address",
+            "title": "Address",
             "type": "string"
           },
           "name": {
@@ -6623,7 +6623,7 @@
             "type": "string"
           },
           "port": {
-            "description": "port",
+            "description": "Where the panels listen. For a Nanoleaf it is 16021.",
             "maximum": 65535,
             "minimum": 1,
             "title": "Port",
@@ -6698,10 +6698,10 @@
             }
           },
           "udp_port": {
-            "description": "port",
+            "description": "Where the panels take colors over UDP. It is 60222 on nearly all of them.",
             "maximum": 65535,
             "minimum": 1,
-            "title": "UDP port",
+            "title": "Port for colors",
             "type": "integer"
           }
         },
@@ -6719,23 +6719,23 @@
             "type": "integer"
           },
           "channel": {
-            "description": "Channel to send pixel data",
+            "description": "Which of the server's outputs shows the colors. 0 is all of them.",
             "maximum": 255,
             "minimum": 0,
             "title": "Channel",
             "type": "integer"
           },
           "icon_name": {
-            "description": "https://material-ui.com/components/material-icons/",
+            "description": "The picture beside its name.",
             "maxLength": 8192,
-            "title": "Icon name",
+            "title": "Icon",
             "type": "string"
           },
           "ip_address": {
-            "description": "Hostname or IP address of the device",
+            "description": "The host name or IP address of the device.",
             "maxLength": 253,
             "minLength": 1,
-            "title": "IP address",
+            "title": "Address",
             "type": "string"
           },
           "name": {
@@ -6753,7 +6753,7 @@
             "type": "integer"
           },
           "port": {
-            "description": "Port of the Open Pixel Control server",
+            "description": "Where the server listens. It is 7890 unless you changed it there.",
             "maximum": 65535,
             "minimum": 1,
             "title": "Port",
@@ -6847,9 +6847,9 @@
             "type": "boolean"
           },
           "icon_name": {
-            "description": "https://material-ui.com/components/material-icons/",
+            "description": "The picture beside its name.",
             "maxLength": 8192,
-            "title": "Icon name",
+            "title": "Icon",
             "type": "string"
           },
           "name": {
@@ -6943,16 +6943,16 @@
             "type": "integer"
           },
           "icon_name": {
-            "description": "https://material-ui.com/components/material-icons/",
+            "description": "The picture beside its name.",
             "maxLength": 8192,
-            "title": "Icon name",
+            "title": "Icon",
             "type": "string"
           },
           "ip_address": {
-            "description": "Hostname or IP address of the device",
+            "description": "The host name or IP address of the device.",
             "maxLength": 253,
             "minLength": 1,
-            "title": "IP address",
+            "title": "Address",
             "type": "string"
           },
           "name": {
@@ -6963,7 +6963,7 @@
             "type": "string"
           },
           "path": {
-            "description": "The OSC Path to send to - Placeholders: {address} -> this will start at the starting_addr and count up",
+            "description": "The OSC address to send to. {address} stands for the number.",
             "maxLength": 8192,
             "title": "Path",
             "type": "string"
@@ -6976,7 +6976,7 @@
             "type": "integer"
           },
           "port": {
-            "description": "Port of the OSC server",
+            "description": "Where the program or device listens for OSC.",
             "maximum": 65535,
             "minimum": 1,
             "title": "Port",
@@ -7055,16 +7055,16 @@
             },
             "x-ledfx-labels": {
               "All_To_One": "One message for all LEDs",
-              "One_Argument": "A message for each LED, one argument",
-              "Three_Addresses": "A message for each color of an LED",
-              "Three_Arguments": "A message for each LED, three arguments"
+              "One_Argument": "A message per LED, as a list",
+              "Three_Addresses": "A message per color of an LED",
+              "Three_Arguments": "A message per LED, three numbers"
             }
           },
           "starting_addr": {
-            "description": "Starting address/id of the OSC device",
+            "description": "The number that {address} in the path starts with. It goes up by one with each message.",
             "maximum": 1000000,
             "minimum": 0,
-            "title": "Starting address",
+            "title": "First number",
             "type": "integer"
           }
         },
@@ -7082,7 +7082,7 @@
             "type": "integer"
           },
           "color_order": {
-            "description": "RGB data order mode, supported for physical hardware that just doesn't play by the rules",
+            "description": "The order in which the LEDs take red, green and blue. Try another one if colors are swapped.",
             "enum": [
               "RGB",
               "RBG",
@@ -7095,7 +7095,7 @@
             "type": "string"
           },
           "gpio_pin": {
-            "description": "Raspberry Pi GPIO pin your LEDs are connected to",
+            "description": "The pin of the Raspberry Pi that the data wire of the LEDs is on.",
             "enum": [
               10,
               12,
@@ -7107,9 +7107,9 @@
             "type": "integer"
           },
           "icon_name": {
-            "description": "https://material-ui.com/components/material-icons/",
+            "description": "The picture beside its name.",
             "maxLength": 8192,
-            "title": "Icon name",
+            "title": "Icon",
             "type": "string"
           },
           "name": {
@@ -7189,7 +7189,7 @@
               "Brighter",
               "Accurate"
             ],
-            "title": "White mode",
+            "title": "White LEDs",
             "type": "string",
             "x-ledfx-labels": {
               "Accurate": "White in place of mixed white",
@@ -7213,7 +7213,7 @@
             "type": "integer"
           },
           "color_order": {
-            "description": "Order the strip takes its colors in, GRB for most strips. White always comes last",
+            "description": "The order in which the LEDs take red, green and blue. GRB is right for most strips; try another one if colors are swapped.",
             "enum": [
               "RGB",
               "RBG",
@@ -7226,9 +7226,9 @@
             "type": "string"
           },
           "icon_name": {
-            "description": "https://material-ui.com/components/material-icons/",
+            "description": "The picture beside its name.",
             "maxLength": 8192,
-            "title": "Icon name",
+            "title": "Icon",
             "type": "string"
           },
           "name": {
@@ -7301,7 +7301,7 @@
             "type": "integer"
           },
           "spi_bus": {
-            "description": "SPI bus the LEDs are connected to: bus 0 is GPIO 10 (pin 19), bus 1 is GPIO 20 (pin 38) and needs extra setup",
+            "description": "Where the data wire of the LEDs is. Bus 0 is GPIO 10 (pin 19). Bus 1 is GPIO 20 (pin 38), and needs extra setup.",
             "enum": [
               0,
               1
@@ -7317,7 +7317,7 @@
               "Brighter",
               "Accurate"
             ],
-            "title": "White mode",
+            "title": "White LEDs",
             "type": "string",
             "x-ledfx-labels": {
               "Accurate": "White in place of mixed white",
@@ -7341,16 +7341,16 @@
             "type": "integer"
           },
           "icon_name": {
-            "description": "https://material-ui.com/components/material-icons/",
+            "description": "The picture beside its name.",
             "maxLength": 8192,
-            "title": "Icon name",
+            "title": "Icon",
             "type": "string"
           },
           "ip_address": {
-            "description": "Hostname or IP address of the device",
+            "description": "The host name or IP address of the device.",
             "maxLength": 253,
             "minLength": 1,
-            "title": "IP address",
+            "title": "Address",
             "type": "string"
           },
           "layout": {
@@ -7439,7 +7439,7 @@
               "Brighter",
               "Accurate"
             ],
-            "title": "White mode",
+            "title": "White LEDs",
             "type": "string",
             "x-ledfx-labels": {
               "Accurate": "White in place of mixed white",
@@ -7462,16 +7462,16 @@
             "type": "integer"
           },
           "icon_name": {
-            "description": "https://material-ui.com/components/material-icons/",
+            "description": "The picture beside its name.",
             "maxLength": 8192,
-            "title": "Icon name",
+            "title": "Icon",
             "type": "string"
           },
           "ip_address": {
-            "description": "Hostname or IP address of the device",
+            "description": "The host name or IP address of the device.",
             "maxLength": 253,
             "minLength": 1,
-            "title": "IP address",
+            "title": "Address",
             "type": "string"
           },
           "name": {
@@ -7482,10 +7482,10 @@
             "type": "string"
           },
           "panel_count": {
-            "description": "Number of 8x8 Twinkly Squares panels",
+            "description": "How many Twinkly Squares hang together, each with 8 by 8 LEDs.",
             "maximum": 4096,
             "minimum": 1,
-            "title": "Panel count",
+            "title": "Number of panels",
             "type": "integer"
           },
           "refresh_rate": {
@@ -7558,21 +7558,21 @@
             "type": "integer"
           },
           "icon_name": {
-            "description": "https://material-ui.com/components/material-icons/",
+            "description": "The picture beside its name.",
             "maxLength": 8192,
-            "title": "Icon name",
+            "title": "Icon",
             "type": "string"
           },
           "ip_address": {
-            "description": "Hostname or IP address of the device",
+            "description": "The host name or IP address of the device.",
             "maxLength": 253,
             "minLength": 1,
-            "title": "IP address",
+            "title": "Address",
             "type": "string"
           },
           "minimise_traffic": {
-            "description": "Won't send updates if nothing has changed on the LED device",
-            "title": "Minimise traffic",
+            "description": "While all LEDs stay as they are, LedFx only repeats the picture now and then.",
+            "title": "Send only changes",
             "type": "boolean"
           },
           "name": {
@@ -7590,7 +7590,7 @@
             "type": "integer"
           },
           "port": {
-            "description": "Port for the UDP device",
+            "description": "Where the device listens. It is 21324 unless you changed it there.",
             "maximum": 65535,
             "minimum": 1,
             "title": "Port",
@@ -7652,14 +7652,14 @@
             "type": "integer"
           },
           "timeout": {
-            "description": "How long it waits after LedFx stops before it shows its own effect. 255: for ever.",
+            "description": "How long the device waits after LedFx stops before it shows its own effect. 255: for ever.",
             "maximum": 255,
             "minimum": 1,
-            "title": "Seconds until the device goes its own way again",
+            "title": "Time until its own effect (seconds)",
             "type": "integer"
           },
           "udp_packet_type": {
-            "description": "RGB packet encoding",
+            "description": "How LedFx packs the colors. The device has to know it.",
             "enum": [
               "DRGB",
               "WARLS",
@@ -7668,7 +7668,7 @@
               "adaptive_smallest",
               "RGB (HyperHDR)"
             ],
-            "title": "UDP packet type",
+            "title": "Format",
             "type": "string",
             "x-ledfx-labels": {
               "DNRGB": "DNRGB",
@@ -7699,16 +7699,16 @@
             "type": "boolean"
           },
           "icon_name": {
-            "description": "Icon for the device*",
+            "description": "The picture beside its name.",
             "maxLength": 8192,
-            "title": "Icon name",
+            "title": "Icon",
             "type": "string"
           },
           "ip_address": {
-            "description": "Hostname or IP address of the device",
+            "description": "The host name or IP address of the device.",
             "maxLength": 253,
             "minLength": 1,
-            "title": "IP address",
+            "title": "Address",
             "type": "string"
           },
           "name": {
@@ -7810,16 +7810,16 @@
             "type": "integer"
           },
           "icon_name": {
-            "description": "https://material-ui.com/components/material-icons/",
+            "description": "The picture beside its name.",
             "maxLength": 8192,
-            "title": "Icon name",
+            "title": "Icon",
             "type": "string"
           },
           "ip_address": {
-            "description": "Hostname or IP address of the device",
+            "description": "The host name or IP address of the device.",
             "maxLength": 253,
             "minLength": 1,
-            "title": "IP address",
+            "title": "Address",
             "type": "string"
           },
           "name": {
@@ -28134,7 +28134,7 @@
         "description": "POST /hubs. LedFx makes the id.",
         "properties": {
           "address": {
-            "description": "The computer that OpenRGB runs on: its host name or IPv4 address. 127.0.0.1 is the one LedFx runs on",
+            "description": "The computer that OpenRGB runs on: its host name or IPv4 address. 127.0.0.1 is the one LedFx runs on.",
             "examples": [
               "192.0.2.20"
             ],
@@ -28144,7 +28144,7 @@
             "type": "string"
           },
           "name": {
-            "description": "Left out, LedFx picks one",
+            "description": "Left out, LedFx picks one.",
             "maxLength": 128,
             "minLength": 1,
             "title": "Name",
@@ -28252,7 +28252,7 @@
         "description": "PATCH /hubs/{hub_id}: any of these.",
         "properties": {
           "address": {
-            "description": "Its IPv4 address or host name, without a port",
+            "description": "Its IPv4 address or host name, without a port.",
             "examples": [
               "192.0.2.20"
             ],
@@ -28288,7 +28288,7 @@
         "description": "PATCH /hubs/{hub_id}: any of these.",
         "properties": {
           "address": {
-            "description": "Its IPv4 address or host name, without a port",
+            "description": "Its IPv4 address or host name, without a port.",
             "examples": [
               "192.0.2.20"
             ],
@@ -28319,7 +28319,7 @@
         "description": "A Philips Hue bridge.",
         "properties": {
           "address": {
-            "description": "Its IPv4 address or host name, without a port",
+            "description": "Its IPv4 address or host name, without a port.",
             "examples": [
               "192.0.2.20"
             ],
@@ -28549,7 +28549,7 @@
             "description": "0: never. Some desks only repeat themselves every 4 seconds.",
             "maximum": 60.0,
             "minimum": 0.0,
-            "title": "Seconds until a desk counts as gone",
+            "title": "A desk is gone after (seconds)",
             "type": "number"
           },
           "update_fps": {
@@ -28574,8 +28574,8 @@
           },
           "ip_address": {
             "default": "127.0.0.1",
-            "description": "127.0.0.1 is the computer LedFx runs on.",
-            "title": "Address of the broker",
+            "description": "The host name or IP address of the MQTT broker. 127.0.0.1 is the computer LedFx runs on.",
+            "title": "Address",
             "type": "string"
           },
           "name": {
@@ -28586,7 +28586,7 @@
           },
           "port": {
             "default": 1883,
-            "description": "Usually 1883, or 8883 over TLS.",
+            "description": "Where the broker listens. It is usually 1883, or 8883 over TLS.",
             "maximum": 65535,
             "minimum": 1,
             "title": "Port",
@@ -28633,8 +28633,8 @@
           },
           "ip_address": {
             "default": "127.0.0.1",
-            "description": "With Home Assistant's own broker, the address of Home Assistant. 127.0.0.1 is the computer LedFx runs on.",
-            "title": "Address of the broker",
+            "description": "The host name or IP address of the MQTT broker. With Home Assistant's own broker, that of Home Assistant. 127.0.0.1 is the computer LedFx runs on.",
+            "title": "Address",
             "type": "string"
           },
           "name": {
@@ -28645,7 +28645,7 @@
           },
           "port": {
             "default": 1883,
-            "description": "Usually 1883, or 8883 over TLS.",
+            "description": "Where the broker listens. It is usually 1883, or 8883 over TLS.",
             "maximum": 65535,
             "minimum": 1,
             "title": "Port",
@@ -28684,6 +28684,7 @@
           "ip_address": {
             "default": "127.0.0.1",
             "description": "The host name or IP address of Music Assistant. 127.0.0.1 is the computer LedFx runs on.",
+            "minLength": 1,
             "title": "Address",
             "type": "string"
           },
@@ -28727,8 +28728,8 @@
           },
           "ip_address": {
             "default": "127.0.0.1",
-            "description": "Of the computer it runs on. 127.0.0.1 is the computer LedFx runs on.",
-            "title": "Address of QLC+",
+            "description": "The host name or IP address of the computer that QLC+ runs on. 127.0.0.1 is the one LedFx runs on.",
+            "title": "Address",
             "type": "string"
           },
           "name": {
@@ -28739,7 +28740,7 @@
           },
           "port": {
             "default": 9999,
-            "description": "QLC+ port",
+            "description": "Where QLC+ listens for its web page. It is 9999 unless you changed it there.",
             "maximum": 65535,
             "minimum": 1,
             "title": "Port",
@@ -28765,7 +28766,7 @@
           },
           "port": {
             "default": 9090,
-            "description": "Of Soloist on LedFx's computer: the number after --ws.",
+            "description": "Where Soloist listens on LedFx's computer: the number after --ws. It is 9090 unless you changed it there.",
             "maximum": 65535,
             "minimum": 1,
             "title": "Port",
@@ -28807,7 +28808,7 @@
           },
           "port": {
             "default": 11988,
-            "description": "The same as in the WLEDs. Only one device may send on a port: with two, the lights jump between them.",
+            "description": "Where the WLEDs listen. It is 11988 unless you changed it there. Only one device may send on a port: with two, the lights jump between them.",
             "maximum": 65535,
             "minimum": 1,
             "title": "Port",
@@ -28869,7 +28870,7 @@
             "description": "0: never. Some desks only repeat themselves every 4 seconds.",
             "maximum": 60.0,
             "minimum": 0.0,
-            "title": "Seconds until a desk counts as gone",
+            "title": "A desk is gone after (seconds)",
             "type": "number"
           },
           "update_fps": {
@@ -28893,9 +28894,9 @@
             "type": "string"
           },
           "ip_address": {
-            "description": "127.0.0.1 is the computer LedFx runs on.",
+            "description": "The host name or IP address of the MQTT broker. 127.0.0.1 is the computer LedFx runs on.",
             "maxLength": 253,
-            "title": "Address of the broker",
+            "title": "Address",
             "type": "string"
           },
           "name": {
@@ -28915,12 +28916,12 @@
                 "type": "null"
               }
             ],
-            "description": "MQTT password",
+            "description": "The one that goes with the username.",
             "title": "Password",
             "writeOnly": true
           },
           "port": {
-            "description": "Usually 1883, or 8883 over TLS.",
+            "description": "Where the broker listens. It is usually 1883, or 8883 over TLS.",
             "maximum": 65535,
             "minimum": 1,
             "title": "Port",
@@ -28964,9 +28965,9 @@
             "type": "string"
           },
           "ip_address": {
-            "description": "127.0.0.1 is the computer LedFx runs on.",
+            "description": "The host name or IP address of the MQTT broker. 127.0.0.1 is the computer LedFx runs on.",
             "maxLength": 253,
-            "title": "Address of the broker",
+            "title": "Address",
             "type": "string"
           },
           "name": {
@@ -28986,12 +28987,12 @@
                 "type": "null"
               }
             ],
-            "description": "MQTT password",
+            "description": "The one that goes with the username.",
             "title": "Password",
             "writeOnly": true
           },
           "port": {
-            "description": "Usually 1883, or 8883 over TLS.",
+            "description": "Where the broker listens. It is usually 1883, or 8883 over TLS.",
             "maximum": 65535,
             "minimum": 1,
             "title": "Port",
@@ -29038,9 +29039,9 @@
             "type": "string"
           },
           "ip_address": {
-            "description": "With Home Assistant's own broker, the address of Home Assistant. 127.0.0.1 is the computer LedFx runs on.",
+            "description": "The host name or IP address of the MQTT broker. With Home Assistant's own broker, that of Home Assistant. 127.0.0.1 is the computer LedFx runs on.",
             "maxLength": 253,
-            "title": "Address of the broker",
+            "title": "Address",
             "type": "string"
           },
           "name": {
@@ -29060,12 +29061,12 @@
                 "type": "null"
               }
             ],
-            "description": "MQTT password",
+            "description": "The one that goes with the username.",
             "title": "Password",
             "writeOnly": true
           },
           "port": {
-            "description": "Usually 1883, or 8883 over TLS.",
+            "description": "Where the broker listens. It is usually 1883, or 8883 over TLS.",
             "maximum": 65535,
             "minimum": 1,
             "title": "Port",
@@ -29105,6 +29106,7 @@
           "ip_address": {
             "description": "The host name or IP address of Music Assistant. 127.0.0.1 is the computer LedFx runs on.",
             "maxLength": 253,
+            "minLength": 1,
             "title": "Address",
             "type": "string"
           },
@@ -29161,9 +29163,9 @@
             "type": "string"
           },
           "ip_address": {
-            "description": "Of the computer it runs on. 127.0.0.1 is the computer LedFx runs on.",
+            "description": "The host name or IP address of the computer that QLC+ runs on. 127.0.0.1 is the one LedFx runs on.",
             "maxLength": 253,
-            "title": "Address of QLC+",
+            "title": "Address",
             "type": "string"
           },
           "name": {
@@ -29174,7 +29176,7 @@
             "type": "string"
           },
           "port": {
-            "description": "QLC+ port",
+            "description": "Where QLC+ listens for its web page. It is 9999 unless you changed it there.",
             "maximum": 65535,
             "minimum": 1,
             "title": "Port",
@@ -29201,7 +29203,7 @@
             "type": "string"
           },
           "port": {
-            "description": "Of Soloist on LedFx's computer: the number after --ws.",
+            "description": "Where Soloist listens on LedFx's computer: the number after --ws. It is 9090 unless you changed it there.",
             "maximum": 65535,
             "minimum": 1,
             "title": "Port",
@@ -29243,7 +29245,7 @@
             "type": "string"
           },
           "port": {
-            "description": "The same as in the WLEDs. Only one device may send on a port: with two, the lights jump between them.",
+            "description": "Where the WLEDs listen. It is 11988 unless you changed it there. Only one device may send on a port: with two, the lights jump between them.",
             "maximum": 65535,
             "minimum": 1,
             "title": "Port",
@@ -30934,18 +30936,18 @@
         "properties": {
           "max_frequency": {
             "default": 15000,
-            "description": "The highest sound in this range, in Hz. It has to be above the lowest.",
+            "description": "The highest sound in this range. It has to be above the lowest.",
             "maximum": 15000,
             "minimum": 20,
-            "title": "Max frequency",
+            "title": "Highest frequency (Hz)",
             "type": "integer"
           },
           "min_frequency": {
             "default": 20,
-            "description": "The lowest sound in this range, in Hz.",
+            "description": "The lowest sound in this range.",
             "maximum": 14999,
             "minimum": 20,
-            "title": "Min frequency",
+            "title": "Lowest frequency (Hz)",
             "type": "integer"
           },
           "name": {
@@ -30968,17 +30970,17 @@
         "additionalProperties": false,
         "properties": {
           "max_frequency": {
-            "description": "The highest sound in this range, in Hz. It has to be above the lowest.",
+            "description": "The highest sound in this range. It has to be above the lowest.",
             "maximum": 15000,
             "minimum": 20,
-            "title": "Max frequency",
+            "title": "Highest frequency (Hz)",
             "type": "integer"
           },
           "min_frequency": {
-            "description": "The lowest sound in this range, in Hz.",
+            "description": "The lowest sound in this range.",
             "maximum": 14999,
             "minimum": 20,
-            "title": "Min frequency",
+            "title": "Lowest frequency (Hz)",
             "type": "integer"
           },
           "name": {
@@ -31408,7 +31410,7 @@
         "description": "A Nanoleaf, which becomes a device.",
         "properties": {
           "address": {
-            "description": "Its IPv4 address or host name, without a port",
+            "description": "Its IPv4 address or host name, without a port.",
             "examples": [
               "192.0.2.20"
             ],
@@ -31429,7 +31431,7 @@
                 "type": "null"
               }
             ],
-            "description": "Left out, LedFx picks one",
+            "description": "Left out, LedFx picks one.",
             "title": "Name"
           },
           "port": {
@@ -31640,7 +31642,7 @@
             "description": "How long the cover stays. 0: until another effect starts.",
             "maximum": 60,
             "minimum": 0,
-            "title": "Seconds",
+            "title": "Time (seconds)",
             "type": "integer"
           },
           "enabled": {
@@ -31677,7 +31679,7 @@
             "description": "How long the cover stays. 0: until another effect starts.",
             "maximum": 60,
             "minimum": 0,
-            "title": "Seconds",
+            "title": "Time (seconds)",
             "type": "integer"
           },
           "enabled": {
@@ -32026,7 +32028,7 @@
             "description": "How long the text stays. 0: until another effect starts.",
             "maximum": 60,
             "minimum": 0,
-            "title": "Seconds",
+            "title": "Time (seconds)",
             "type": "integer"
           },
           "enabled": {
@@ -32079,7 +32081,7 @@
             "description": "How long the text stays. 0: until another effect starts.",
             "maximum": 60,
             "minimum": 0,
-            "title": "Seconds",
+            "title": "Time (seconds)",
             "type": "integer"
           },
           "enabled": {
@@ -37941,21 +37943,21 @@
         "description": "A Sendspin server to add. Its id is made from its name.",
         "properties": {
           "client_name": {
-            "description": "What the server calls this LedFx",
+            "description": "What the server calls this LedFx.",
             "maxLength": 128,
             "minLength": 1,
             "title": "LedFx's name there",
             "type": "string"
           },
           "name": {
-            "description": "What you call the server",
+            "description": "What you want to call it.",
             "maxLength": 128,
             "minLength": 1,
             "title": "Name",
             "type": "string"
           },
           "server_url": {
-            "description": "Where the server listens, as ws:// or wss://",
+            "description": "Its ws:// or wss:// address, where it listens for players.",
             "examples": [
               "ws://music.local:8927/sendspin"
             ],
@@ -37978,21 +37980,21 @@
         "description": "PATCH /sendspin-servers/{server_id}: any of these.",
         "properties": {
           "client_name": {
-            "description": "What the server calls this LedFx",
+            "description": "What the server calls this LedFx.",
             "maxLength": 128,
             "minLength": 1,
             "title": "LedFx's name there",
             "type": "string"
           },
           "name": {
-            "description": "What you call the server",
+            "description": "What you want to call it.",
             "maxLength": 128,
             "minLength": 1,
             "title": "Name",
             "type": "string"
           },
           "server_url": {
-            "description": "Where the server listens, as ws:// or wss://",
+            "description": "Its ws:// or wss:// address, where it listens for players.",
             "examples": [
               "ws://music.local:8927/sendspin"
             ],
@@ -38015,21 +38017,21 @@
         "description": "PATCH /sendspin-servers/{server_id}: any of these.",
         "properties": {
           "client_name": {
-            "description": "What the server calls this LedFx",
+            "description": "What the server calls this LedFx.",
             "maxLength": 128,
             "minLength": 1,
             "title": "LedFx's name there",
             "type": "string"
           },
           "name": {
-            "description": "What you call the server",
+            "description": "What you want to call it.",
             "maxLength": 128,
             "minLength": 1,
             "title": "Name",
             "type": "string"
           },
           "server_url": {
-            "description": "Where the server listens, as ws:// or wss://",
+            "description": "Its ws:// or wss:// address, where it listens for players.",
             "examples": [
               "ws://music.local:8927/sendspin"
             ],
@@ -38555,7 +38557,7 @@
       "SilenceSceneSettings": {
         "properties": {
           "action": {
-            "description": "What LedFx does in silence",
+            "description": "LedFx does it once the silence has lasted for the time you set.",
             "discriminator": {
               "mapping": {
                 "dark": "#/components/schemas/GoDark",
@@ -38596,7 +38598,7 @@
             "default": 5.0,
             "description": "How long LedFx waits before it changes the lights.",
             "minimum": 0.0,
-            "title": "Seconds of silence",
+            "title": "Time of silence (seconds)",
             "type": "number"
           }
         },
@@ -38610,7 +38612,7 @@
         "additionalProperties": false,
         "properties": {
           "action": {
-            "description": "What LedFx does in silence",
+            "description": "LedFx does it once the silence has lasted for the time you set.",
             "discriminator": {
               "mapping": {
                 "dark": "#/components/schemas/GoDark",
@@ -38654,7 +38656,7 @@
             "description": "How long LedFx waits before it changes the lights.",
             "maximum": 86400,
             "minimum": 0.0,
-            "title": "Seconds of silence",
+            "title": "Time of silence (seconds)",
             "type": "number"
           }
         },
@@ -38668,7 +38670,7 @@
         "additionalProperties": false,
         "properties": {
           "action": {
-            "description": "What LedFx does in silence",
+            "description": "LedFx does it once the silence has lasted for the time you set.",
             "discriminator": {
               "mapping": {
                 "dark": "#/components/schemas/GoDark",
@@ -38710,7 +38712,7 @@
             "description": "How long LedFx waits before it changes the lights.",
             "maximum": 86400,
             "minimum": 0.0,
-            "title": "Seconds of silence",
+            "title": "Time of silence (seconds)",
             "type": "number"
           }
         },
@@ -38823,14 +38825,14 @@
         "description": "A Snapcast server to add. Its id is made from its name.",
         "properties": {
           "client_name": {
-            "description": "What the server calls this LedFx",
+            "description": "What the server calls this LedFx.",
             "maxLength": 128,
             "minLength": 1,
             "title": "LedFx's name there",
             "type": "string"
           },
           "host": {
-            "description": "The host name or IP address of the snapserver, without a port",
+            "description": "The host name or IP address of the snapserver, without a port.",
             "examples": [
               "music.local"
             ],
@@ -38840,14 +38842,14 @@
             "type": "string"
           },
           "name": {
-            "description": "What you call the server",
+            "description": "What you want to call it.",
             "maxLength": 128,
             "minLength": 1,
             "title": "Name",
             "type": "string"
           },
           "port": {
-            "description": "Where the snapserver listens for its clients",
+            "description": "Where the snapserver listens for its clients. It is 1704 unless you changed it there.",
             "maximum": 65535,
             "minimum": 1,
             "title": "Port",
@@ -38866,14 +38868,14 @@
         "description": "PATCH /snapcast-servers/{server_id}: any of these.",
         "properties": {
           "client_name": {
-            "description": "What the server calls this LedFx",
+            "description": "What the server calls this LedFx.",
             "maxLength": 128,
             "minLength": 1,
             "title": "LedFx's name there",
             "type": "string"
           },
           "host": {
-            "description": "The host name or IP address of the snapserver, without a port",
+            "description": "The host name or IP address of the snapserver, without a port.",
             "examples": [
               "music.local"
             ],
@@ -38883,14 +38885,14 @@
             "type": "string"
           },
           "name": {
-            "description": "What you call the server",
+            "description": "What you want to call it.",
             "maxLength": 128,
             "minLength": 1,
             "title": "Name",
             "type": "string"
           },
           "port": {
-            "description": "Where the snapserver listens for its clients",
+            "description": "Where the snapserver listens for its clients. It is 1704 unless you changed it there.",
             "maximum": 65535,
             "minimum": 1,
             "title": "Port",
@@ -38911,14 +38913,14 @@
         "description": "PATCH /snapcast-servers/{server_id}: any of these.",
         "properties": {
           "client_name": {
-            "description": "What the server calls this LedFx",
+            "description": "What the server calls this LedFx.",
             "maxLength": 128,
             "minLength": 1,
             "title": "LedFx's name there",
             "type": "string"
           },
           "host": {
-            "description": "The host name or IP address of the snapserver, without a port",
+            "description": "The host name or IP address of the snapserver, without a port.",
             "examples": [
               "music.local"
             ],
@@ -38928,14 +38930,14 @@
             "type": "string"
           },
           "name": {
-            "description": "What you call the server",
+            "description": "What you want to call it.",
             "maxLength": 128,
             "minLength": 1,
             "title": "Name",
             "type": "string"
           },
           "port": {
-            "description": "Where the snapserver listens for its clients",
+            "description": "Where the snapserver listens for its clients. It is 1704 unless you changed it there.",
             "maximum": 65535,
             "minimum": 1,
             "title": "Port",
@@ -40484,17 +40486,17 @@
             "type": "integer"
           },
           "frequency_max": {
-            "description": "The highest sound that the light reacts to, in Hz.",
+            "description": "The highest sound that the light reacts to.",
             "maximum": 15000,
             "minimum": 20,
-            "title": "Frequency max",
+            "title": "Highest frequency (Hz)",
             "type": "integer"
           },
           "frequency_min": {
-            "description": "The lowest sound that the light reacts to, in Hz.",
+            "description": "The lowest sound that the light reacts to.",
             "maximum": 15000,
             "minimum": 20,
-            "title": "Frequency min",
+            "title": "Lowest frequency (Hz)",
             "type": "integer"
           },
           "grouping": {
@@ -40505,13 +40507,13 @@
             "type": "integer"
           },
           "icon_name": {
-            "description": "The icon of the light.",
+            "description": "The picture beside its name.",
             "maxLength": 8192,
-            "title": "Icon name",
+            "title": "Icon",
             "type": "string"
           },
           "mapping": {
-            "description": "Span: Effect spans all segments. Copy: Effect copied on each segment",
+            "description": "Only for a light of several parts: one effect goes across all of them, or each shows the same.",
             "enum": [
               "span",
               "copy"
@@ -40538,12 +40540,12 @@
             "type": "string"
           },
           "preview_only": {
-            "description": "Preview the pixels without updating the devices",
+            "description": "The light shows on the page alone: LedFx sends nothing to its devices.",
             "title": "Preview only",
             "type": "boolean"
           },
           "rotate": {
-            "description": "90 Degree rotations",
+            "description": "By how many quarter turns the picture is turned.",
             "maximum": 3,
             "minimum": 0,
             "title": "Rotate",
@@ -40557,7 +40559,7 @@
             "type": "integer"
           },
           "transition_mode": {
-            "description": "Type of transition between effects",
+            "description": "How one effect goes over into the next.",
             "enum": [
               "Add",
               "Dissolve",
@@ -40568,7 +40570,7 @@
               "Through Black",
               "None"
             ],
-            "title": "Transition mode",
+            "title": "Transition",
             "type": "string",
             "x-ledfx-choice-help": {
               "Dissolve": "LED by LED, in random order.",
@@ -40589,10 +40591,10 @@
             }
           },
           "transition_time": {
-            "description": "How many seconds the change from one effect to the next takes.",
+            "description": "How long the change from one effect to the next takes.",
             "maximum": 5,
             "minimum": 0,
-            "title": "Transition time",
+            "title": "Transition time (seconds)",
             "type": "number"
           }
         },
@@ -40614,17 +40616,17 @@
             "type": "integer"
           },
           "frequency_max": {
-            "description": "The highest sound that the light reacts to, in Hz.",
+            "description": "The highest sound that the light reacts to.",
             "maximum": 15000,
             "minimum": 20,
-            "title": "Frequency max",
+            "title": "Highest frequency (Hz)",
             "type": "integer"
           },
           "frequency_min": {
-            "description": "The lowest sound that the light reacts to, in Hz.",
+            "description": "The lowest sound that the light reacts to.",
             "maximum": 15000,
             "minimum": 20,
-            "title": "Frequency min",
+            "title": "Lowest frequency (Hz)",
             "type": "integer"
           },
           "grouping": {
@@ -40635,13 +40637,13 @@
             "type": "integer"
           },
           "icon_name": {
-            "description": "The icon of the light.",
+            "description": "The picture beside its name.",
             "maxLength": 8192,
-            "title": "Icon name",
+            "title": "Icon",
             "type": "string"
           },
           "mapping": {
-            "description": "Span: Effect spans all segments. Copy: Effect copied on each segment",
+            "description": "Only for a light of several parts: one effect goes across all of them, or each shows the same.",
             "enum": [
               "span",
               "copy"
@@ -40668,12 +40670,12 @@
             "type": "string"
           },
           "preview_only": {
-            "description": "Preview the pixels without updating the devices",
+            "description": "The light shows on the page alone: LedFx sends nothing to its devices.",
             "title": "Preview only",
             "type": "boolean"
           },
           "rotate": {
-            "description": "90 Degree rotations",
+            "description": "By how many quarter turns the picture is turned.",
             "maximum": 3,
             "minimum": 0,
             "title": "Rotate",
@@ -40687,7 +40689,7 @@
             "type": "integer"
           },
           "transition_mode": {
-            "description": "Type of transition between effects",
+            "description": "How one effect goes over into the next.",
             "enum": [
               "Add",
               "Dissolve",
@@ -40698,7 +40700,7 @@
               "Through Black",
               "None"
             ],
-            "title": "Transition mode",
+            "title": "Transition",
             "type": "string",
             "x-ledfx-choice-help": {
               "Dissolve": "LED by LED, in random order.",
@@ -40719,10 +40721,10 @@
             }
           },
           "transition_time": {
-            "description": "How many seconds the change from one effect to the next takes.",
+            "description": "How long the change from one effect to the next takes.",
             "maximum": 5,
             "minimum": 0,
-            "title": "Transition time",
+            "title": "Transition time (seconds)",
             "type": "number"
           }
         },
@@ -40739,18 +40741,18 @@
           },
           "frequency_max": {
             "default": 15000,
-            "description": "The highest sound that the light reacts to, in Hz.",
+            "description": "The highest sound that the light reacts to.",
             "maximum": 15000,
             "minimum": 20,
-            "title": "Frequency max",
+            "title": "Highest frequency (Hz)",
             "type": "integer"
           },
           "frequency_min": {
             "default": 20,
-            "description": "The lowest sound that the light reacts to, in Hz.",
+            "description": "The lowest sound that the light reacts to.",
             "maximum": 15000,
             "minimum": 20,
-            "title": "Frequency min",
+            "title": "Lowest frequency (Hz)",
             "type": "integer"
           },
           "grouping": {
@@ -40762,14 +40764,14 @@
           },
           "icon_name": {
             "default": "mdi:led-strip-variant",
-            "description": "The icon of the light.",
+            "description": "The picture beside its name.",
             "maxLength": 8192,
-            "title": "Icon name",
+            "title": "Icon",
             "type": "string"
           },
           "mapping": {
             "default": "span",
-            "description": "Span: Effect spans all segments. Copy: Effect copied on each segment",
+            "description": "Only for a light of several parts: one effect goes across all of them, or each shows the same.",
             "enum": [
               "span",
               "copy"
@@ -40797,13 +40799,13 @@
           },
           "preview_only": {
             "default": false,
-            "description": "Preview the pixels without updating the devices",
+            "description": "The light shows on the page alone: LedFx sends nothing to its devices.",
             "title": "Preview only",
             "type": "boolean"
           },
           "rotate": {
             "default": 0,
-            "description": "90 Degree rotations",
+            "description": "By how many quarter turns the picture is turned.",
             "maximum": 3,
             "minimum": 0,
             "title": "Rotate",
@@ -40818,7 +40820,7 @@
           },
           "transition_mode": {
             "default": "Add",
-            "description": "Type of transition between effects",
+            "description": "How one effect goes over into the next.",
             "enum": [
               "Add",
               "Dissolve",
@@ -40829,7 +40831,7 @@
               "Through Black",
               "None"
             ],
-            "title": "Transition mode",
+            "title": "Transition",
             "type": "string",
             "x-ledfx-choice-help": {
               "Dissolve": "LED by LED, in random order.",
@@ -40851,10 +40853,10 @@
           },
           "transition_time": {
             "default": 0.4,
-            "description": "How many seconds the change from one effect to the next takes.",
+            "description": "How long the change from one effect to the next takes.",
             "maximum": 5,
             "minimum": 0,
-            "title": "Transition time",
+            "title": "Transition time (seconds)",
             "type": "number"
           }
         },

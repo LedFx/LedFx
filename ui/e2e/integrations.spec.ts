@@ -44,7 +44,7 @@ test('connect to Home Assistant, with a password that stays with LedFx', async (
 		await input.fill(value);
 		await input.press('Tab');
 	};
-	await fill(/^Address of the broker/, '127.0.0.1');
+	await fill(/^Address/, '127.0.0.1');
 	await form.getByRole('button', { name: 'Advanced' }).click();
 	await fill(/^Port/, String(broker.port));
 	await fill(/^Username/, 'ledfx');
@@ -236,7 +236,7 @@ test('a broker that the search finds is filled in, and not saved', async ({ page
 		'often one at this address, port 1883'
 	);
 
-	const address = form.getByRole('textbox', { name: /^Address of the broker/ });
+	const address = form.getByRole('textbox', { name: /^Address/ });
 	const port = form.getByRole('spinbutton', { name: /^Port/ });
 	await page.getByRole('button', { name: 'Use Mosquitto' }).click();
 	await expect(address).toHaveValue('192.0.2.20');

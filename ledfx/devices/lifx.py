@@ -500,23 +500,41 @@ class LifxDevice(NetworkedDevice[LifxOutput]):
             description="Target rate that pixels are sent to the device",
         )
         # Detected before the first connect (_prepare_at). Shown, not edited.
-        serial: str | None = Field(
+        serial: Annotated[
+            str | None,
+            InForms(title="Serial number", help="LedFx read it from the light."),
+        ] = Field(
             None, description="Device serial (detected)", json_schema_extra=_DETECTED
         )
-        lifx_class: str | None = Field(
+        lifx_class: Annotated[
+            str | None,
+            InForms(
+                title="LIFX class",
+                help="What LedFx's library for LIFX takes the light for.",
+            ),
+        ] = Field(
             None,
             description="lifx-async device class (detected)",
             json_schema_extra=_DETECTED,
         )
-        lifx_type: str | None = Field(
+        lifx_type: Annotated[
+            str | None,
+            InForms(
+                title="Kind of light", help="A light, a strip, a matrix or a mirror."
+            ),
+        ] = Field(
             None,
             description="Light, strip, matrix or mirror (detected)",
             json_schema_extra=_DETECTED,
         )
-        matrix_width: int | None = Field(
+        matrix_width: Annotated[
+            int | None, InForms(title="Width (LEDs)", help="Of a matrix.")
+        ] = Field(
             None, description="Matrix width (detected)", json_schema_extra=_DETECTED
         )
-        matrix_height: int | None = Field(
+        matrix_height: Annotated[
+            int | None, InForms(title="Height (LEDs)", help="Of a matrix.")
+        ] = Field(
             None, description="Matrix height (detected)", json_schema_extra=_DETECTED
         )
 

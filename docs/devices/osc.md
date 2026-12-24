@@ -26,7 +26,7 @@ will be send. It allows the placeholder `{address}`
 which represents the address counting from the
 starting address.
 
-Now you will have to set the starting address.
+Now you will have to set the starting address, under **First number**.
 This is the first address where LedFx will send
 to. The last address is `address + pixel_count - 1`
 
@@ -78,7 +78,7 @@ in the order like `R,G,B,R,G,B,R,G,B`, then you
 should set this setting to **3** since you are
 having 3 'pixels' on which your server is listening
 
-Then you can set the Port and IP Address to which
+Then you can set the **Port** and **Address** at which
 your OSC Server is listening.
 Then press **Add**.
 

@@ -23,7 +23,7 @@ Govee Desktop from within Task Manager, and relaunch Govee Desktop.
 
 ### Standard Lights
 
-Known working with **Stretch to fit** set to off
+Known working with **Stretch over the light** set to off
 
 -   H6061 Glide Hexa Light Panels
 -   H6167 Govee TV Backlight For 40-50 inch TVs
@@ -131,7 +131,7 @@ Type a **Name**.
 Type the **Number of segments** as seen in the Govee app, at most 255. A light saved with more by an older LedFx loads with
 255.
 
-Input the IP address of the device in the IP Address field.
+Input the IP address of the device under **Address**.
 
 Currently the default refresh rate is set to 40 on govee devices. This
 is from very limited testing, users are encouraged to test and provide
@@ -141,7 +141,7 @@ Press **Add**. Its light opens next.
 
 ## Connection refresh
 
-If Ignore Status is set to the default Off, If Govee device does not
+If **Send without an answer** is off, as it is by default, and the Govee device does not
 respond to a device status enquirey at ledfx startup, it will be marked
 offline.
 
@@ -152,5 +152,5 @@ the Govee device.
 ![Refesh connection](../_static/devices/govee/refresh.png)
 
 If you have firewall issues blocking Port 4002 the status check can be
-disabled by setting Ignore Status to On. Ledfx will assume that the
+disabled by switching on **Send without an answer**, under **Advanced**. Ledfx will assume that the
 devices is available.

@@ -79,11 +79,11 @@ LedFx will automatically:
 | Parameter        | Description                            | Default  |
 | ---------------- | -------------------------------------- | -------- |
 | **Name**         | Friendly name for the device           | Required |
-| **IP address**   | IPv4 address of the LIFX device        | Required |
-| **Pixel Count**  | Number of zones/pixels (auto-detected) | 1        |
-| **Refresh Rate** | Target FPS for effect updates          | 30       |
+| **Address**      | Host name or IP address of the light   | Required |
+| **Number of LEDs** | Number of zones/pixels (auto-detected) | 1        |
+| **Frames per second** | Target FPS for effect updates          | 30       |
 
-### Refresh Rate Recommendations
+### Frames per second
 
 LedFx uses an optimized animation module for multizone strips and matrix devices, enabling higher frame rates:
 

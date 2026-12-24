@@ -20,7 +20,7 @@ export async function connectToBroker(
 ) {
 	await page.goto(`/#/add-integration/${integration}`);
 	const form = page.getByRole('form', { name: 'Integration settings' });
-	const all = { 'Address of the broker': 'mosquitto', Username: ACCOUNT.username, ...settings };
+	const all = { Address: 'mosquitto', Username: ACCOUNT.username, ...settings };
 	for (const [name, value] of Object.entries(all)) {
 		await form.getByLabel(new RegExp(`^${name}`)).fill(value);
 	}

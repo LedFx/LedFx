@@ -150,9 +150,10 @@ class LetGo(BaseModel):
     type: Literal["let_go"]
 
 
-_ACTION = Field(discriminator="type", description="What LedFx does in silence")
+_ACTION = Field(discriminator="type", description="What LedFx does in silence.")
 _ACTION_IN_FORMS = InForms(
     title="What to do",
+    help="LedFx does it once the silence has lasted for the time you set.",
     labels={
         "scene": "Start a scene",
         "dark": "Make the lights dark",

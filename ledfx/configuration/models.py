@@ -280,7 +280,13 @@ class AudioAnalysisConfig(LedFxModel):
             "specflux",
             "superflux",
         ],
-        ADVANCED,
+        InForms(
+            title="How to find a new sound",
+            help="For effects that react to each drum or note. hfc is right "
+            "for most music. superflux is a little faster, "
+            "but misses more when much plays at once.",
+            advanced=True,
+        ),
     ] = Field(
         "hfc",
         description=(
@@ -308,7 +314,15 @@ class AudioAnalysisConfig(LedFxModel):
             "and wphase, which gain nothing from it."
         ),
     )
-    pitch_tolerance: Annotated[CoercedFloat, ADVANCED] = Field(
+    pitch_tolerance: Annotated[
+        CoercedFloat,
+        InForms(
+            title="Tolerance of the note",
+            help="Higher takes a sound for a note sooner, also one that is less clear. "
+            "Changes nothing with pyinfft.",
+            advanced=True,
+        ),
+    ] = Field(
         0.8,
         ge=0.0,
         le=2,
@@ -349,7 +363,12 @@ class AudioAnalysisConfig(LedFxModel):
         ),
     )
     tempo_bpm: Annotated[
-        CoercedInt, InForms(title="Beats per minute", advanced=True)
+        CoercedInt,
+        InForms(
+            title="Beats per minute",
+            help="The speed to look for the beat at. Only when Tempo range is My own.",
+            advanced=True,
+        ),
     ] = Field(
         120,
         ge=50,
@@ -435,7 +454,7 @@ class SilenceSceneConfig(LedFxModel):
     timeout_seconds: Annotated[
         CoercedFloat,
         InForms(
-            title="Seconds of silence",
+            title="Time of silence (seconds)",
             help="How long LedFx waits before it changes the lights.",
         ),
     ] = Field(
@@ -474,12 +493,14 @@ class MelbankConfig(LedFxModel):
     # Below the highest maximum, so that a bad max_frequency can always go back
     # to its default.
     min_frequency: Annotated[
-        CoercedInt, InForms(help="The lowest sound in this range, in Hz.")
+        CoercedInt,
+        InForms(title="Lowest frequency (Hz)", help="The lowest sound in this range."),
     ] = Field(20, ge=20, le=14999)
     max_frequency: Annotated[
         CoercedInt,
         InForms(
-            help="The highest sound in this range, in Hz. It has to be above the lowest."
+            title="Highest frequency (Hz)",
+            help="The highest sound in this range. It has to be above the lowest.",
         ),
     ] = Field(15000, ge=20, le=15000)
 
@@ -652,6 +673,8 @@ class VirtualConfig(LedFxModel):
         Literal["span", "copy"],
         InForms(
             title="Several devices or parts",
+            help="Only for a light of several parts: one effect goes across "
+            "all of them, or each shows the same.",
             labels={
                 "span": "One effect across all of them",
                 "copy": "The same on each",
@@ -676,9 +699,9 @@ class VirtualConfig(LedFxModel):
         description="Number of physical pixels to combine into larger virtual pixel groups",
         json_schema_extra={X_REQUIRED: True},
     )
-    icon_name: Annotated[str, InForms(help="The icon of the light.")] = Field(
-        "mdi:led-strip-variant", description="Icon for the device*"
-    )
+    icon_name: Annotated[
+        str, InForms(title="Icon", help="The picture beside its name.")
+    ] = Field("mdi:led-strip-variant", description="Icon for the device*")
     max_brightness: Annotated[
         CoercedFloat,
         InForms(
@@ -695,13 +718,19 @@ class VirtualConfig(LedFxModel):
             advanced=True,
         ),
     ] = Field(0, description="Number of pixels from the perceived center of the device")
-    preview_only: Annotated[bool, ADVANCED] = Field(
-        False, description="Preview the pixels without updating the devices"
-    )
+    preview_only: Annotated[
+        bool,
+        InForms(
+            help="The light shows on the page alone: LedFx sends nothing to "
+            "its devices.",
+            advanced=True,
+        ),
+    ] = Field(False, description="Preview the pixels without updating the devices")
     transition_time: Annotated[
         CoercedFloat,
         InForms(
-            help="How many seconds the change from one effect to the next takes.",
+            title="Transition time (seconds)",
+            help="How long the change from one effect to the next takes.",
             advanced=True,
         ),
     ] = Field(0.4, ge=0, le=5, description="Length of transition between effects")
@@ -709,6 +738,8 @@ class VirtualConfig(LedFxModel):
         str,
         OneOf(_transition_modes),
         InForms(
+            title="Transition",
+            help="How one effect goes over into the next.",
             choice_help={
                 "Dissolve": "LED by LED, in random order.",
                 "Push": "The old one moves out as the new one moves in.",
@@ -722,7 +753,9 @@ class VirtualConfig(LedFxModel):
     frequency_min: Annotated[
         CoercedInt,
         InForms(
-            help="The lowest sound that the light reacts to, in Hz.", advanced=True
+            title="Lowest frequency (Hz)",
+            help="The lowest sound that the light reacts to.",
+            advanced=True,
         ),
     ] = Field(
         20,
@@ -733,7 +766,9 @@ class VirtualConfig(LedFxModel):
     frequency_max: Annotated[
         CoercedInt,
         InForms(
-            help="The highest sound that the light reacts to, in Hz.", advanced=True
+            title="Highest frequency (Hz)",
+            help="The highest sound that the light reacts to.",
+            advanced=True,
         ),
     ] = Field(
         15000,
@@ -744,7 +779,13 @@ class VirtualConfig(LedFxModel):
     rows: Annotated[
         int, InForms(help="How many rows of LEDs the light has: 1 for a strip.")
     ] = Field(1, ge=1, description="Amount of rows. > 1 if this virtual is a matrix")
-    rotate: CoercedInt = Field(0, ge=0, le=3, description="90 Degree rotations")
+    rotate: Annotated[
+        CoercedInt,
+        InForms(
+            title="Rotate",
+            help="By how many quarter turns the picture is turned.",
+        ),
+    ] = Field(0, ge=0, le=3, description="90 Degree rotations")
 
 
 # Optional-without-default: absent from config.json when None (never "null").
@@ -1390,16 +1431,18 @@ class LedFxConfig(HoldsSecrets):
     create_segments: Annotated[
         bool,
         InForms(
-            title="Create WLED segments",
-            help="Adds a light for each segment of a WLED, when the WLED is added.",
+            title="A light for each WLED segment",
+            help="LedFx also makes one for each segment when you add a WLED, whatever "
+            "its own setting says.",
             advanced=True,
         ),
     ] = False
     openrgb_create_segments: Annotated[
         bool,
         InForms(
-            title="Create OpenRGB segments",
-            help="Adds a light for each zone of an OpenRGB device, when the device is added.",
+            title="A light for each OpenRGB zone",
+            help="LedFx also makes one for each zone when you add a device from "
+            "OpenRGB, whatever its own setting says.",
             advanced=True,
         ),
     ] = False
@@ -1425,12 +1468,18 @@ class LedFxConfig(HoldsSecrets):
     ui_brightness_boost: CoercedFloat = Field(0.0, ge=0, le=1.0)
     startup_scene_id: Annotated[
         SceneIdSetting,
-        InForms(title="Scene at the start", help="The scene that LedFx starts with."),
+        InForms(
+            title="Scene at the start",
+            help="Without one, the lights go on with what they showed when LedFx "
+            "stopped.",
+        ),
     ] = SceneId("")
     startup_playlist_id: Annotated[
         PlaylistIdSetting,
         InForms(
-            title="Playlist at the start", help="The playlist that LedFx starts with."
+            title="Playlist at the start",
+            help="It starts right after the scene at the start, and can change the "
+            "same lights.",
         ),
     ] = PlaylistId("")
     lifx_broadcast_address: Annotated[
@@ -1489,7 +1538,19 @@ class LedFxConfig(HoldsSecrets):
     )
     # None is no: only a user who chose it sends anything (LedFxCore.
     # reconcile_crash_reports). An import keeps LedFx's own answer.
-    crash_reports: bool | None = Field(
+    crash_reports: Annotated[
+        bool | None,
+        InForms(
+            title="Crash reports",
+            help="Send a report to LedFx's developers, at sentry.io, when "
+            "something goes wrong in LedFx. A report holds the version of "
+            "LedFx and Python, the kind of system, the kind of error, "
+            "where in the code it happened, and which steps in the code "
+            "came before it. Messages are left out, as they can hold "
+            "names of devices, addresses, files and settings. Until you "
+            "choose, LedFx sends nothing.",
+        ),
+    ] = Field(
         None,
         description="Send a report to LedFx's developers, at sentry.io, when"
         " something goes wrong in LedFx. A report holds the version of LedFx and"
@@ -1499,7 +1560,14 @@ class LedFxConfig(HoldsSecrets):
         " Until you choose, LedFx sends nothing",
         json_schema_extra={X_LEGACY: {"omit": True}},
     )
-    check_for_updates: bool = Field(
+    check_for_updates: Annotated[
+        bool,
+        InForms(
+            title="Check for updates",
+            help="LedFx asks GitHub for its newest release when it starts, and "
+            "when a page looks for updates.",
+        ),
+    ] = Field(
         True,
         description="Ask GitHub for the newest release of LedFx when it starts and"
         " when a client looks for updates",
@@ -1508,17 +1576,42 @@ class LedFxConfig(HoldsSecrets):
     venues: dict[str, Venue] = Field(
         dict[str, Venue](), json_schema_extra=_legacy_type("dict", {})
     )
-    allowed_origins: Annotated[list[str], ADVANCED] = Field(
+    allowed_origins: Annotated[
+        list[str],
+        InForms(
+            title="Web pages that may use LedFx",
+            help="Their addresses, such as https://ledfx.example.com. LedFx's "
+            "own page always may, and so may those in your network. With "
+            "* every website can change your LedFx.",
+            advanced=True,
+        ),
+    ] = Field(
         list[str](),
         description='Extra web origins (e.g. "https://ledfx.example.com") allowed to use the API from a browser. "*" allows every origin',
     )
-    allowed_hosts: Annotated[list[str], ADVANCED] = Field(
+    allowed_hosts: Annotated[
+        list[str],
+        InForms(
+            title="Names that LedFx is reached by",
+            help="Such as ledfx.example.com, if you gave LedFx a name of your "
+            "own. Local names and IP addresses always work. With * every "
+            "name does.",
+            advanced=True,
+        ),
+    ] = Field(
         list[str](),
         description='Extra host names (e.g. "ledfx.example.com") that browsers may use to reach LedFx. "*" allows every name',
     )
-    allow_null_origin: Annotated[bool, ADVANCED] = Field(
-        False, description='Accept browser requests whose Origin is "null"'
-    )
+    allow_null_origin: Annotated[
+        bool,
+        InForms(
+            title="Web pages without an address",
+            help="Lets a page use LedFx that you opened from a file. Leave it "
+            "off if you don't need it: every website can make such a "
+            "page.",
+            advanced=True,
+        ),
+    ] = Field(False, description='Accept browser requests whose Origin is "null"')
     # Keys older builds only tolerated via ALLOW_EXTRA; not in the legacy schema.
     debug_asyncio: bool = Field(
         False, json_schema_extra={**_RO, X_LEGACY: {"omit": True}}

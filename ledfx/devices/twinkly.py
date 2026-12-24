@@ -286,7 +286,8 @@ class TwinklyDevice(NetworkedDevice[ConnectionlessOutput[TwinklyOutput]]):
             Literal["Zero", "Brighter", "Accurate"],
             OutputSetting(),
             InForms(
-                help="What the white LEDs of an RGB+W light do. Other lights have none."
+                title="White LEDs",
+                help="What the white LEDs of an RGB+W light do. Other lights have none.",
             ),
         ] = Field(
             "Accurate",
