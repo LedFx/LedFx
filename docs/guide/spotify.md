@@ -11,8 +11,8 @@ hears your music will do: see [Where is your music?](where_is_your_music.md)
 
 - A Spotify account with Premium, to make the key for Soloist
 - Soloist on the computer that runs LedFx. There is none for Macs with an Intel processor.
-- The music comes out of that computer. LedFx doesn't follow what you play on your phone or on
-  another speaker.
+- The music comes out of that computer. Through Soloist, LedFx follows only what plays there,
+  not what you play on your phone or on another speaker. So choose your moments there.
 
 ## Connect it
 
@@ -38,6 +38,10 @@ remove it. Moments from the classic page are there too.
 
 - **You pressed too late?** Remove it, go back in the song and press again.
 - **You jump over a moment?** Its scene doesn't start. When you go back, it starts again.
+- **You play the song somewhere else?** Its scene starts too, if LedFx knows
+  [what plays](../settings/now_playing.md) there: the same title and artist, and the place in the
+  song. That can be a speaker of Music Assistant, for example. Spotify has to stay switched on in
+  LedFx, as the moments belong to it. Soloist needn't run.
 
 LedFx keeps the moments on your computer: the song's name and its id at Spotify, the time, and the
 scene. Removing Spotify from LedFx deletes them.
