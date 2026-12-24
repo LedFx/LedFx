@@ -3,6 +3,7 @@
 	far and how quickly.
 -->
 <script lang="ts">
+	import ErrorText from '../error-text.svelte';
 	import { tick } from 'svelte';
 	import { atSpeed, SPEEDS, speedOf, timesOf, type Speed } from '$lib/builder/follow';
 	import { isFollow, type Follow } from '$lib/builder/look';
@@ -312,7 +313,5 @@
 			{m.follow_control_button()}
 		</Button>
 	{/if}
-	{#if error}
-		<p role="alert" class="text-xs font-medium text-destructive">{error}</p>
-	{/if}
+	<ErrorText message={error} />
 </div>

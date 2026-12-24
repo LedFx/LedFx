@@ -68,8 +68,8 @@
 						min={0}
 						step={1}
 						value={counts[side]}
-						onchange={(value) =>
-							(typed = { ...typed, [side]: Math.max(0, Math.round(value ?? 0)) })}
+						onchange={(value) => (typed = { ...typed, [side]: value! })}
+						keeps
 					/>
 				</div>
 			{/each}

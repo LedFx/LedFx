@@ -227,12 +227,6 @@
 )}
 	<Label class="grid gap-1.5 font-normal">
 		{label}
-		<NumberInput
-			{value}
-			{min}
-			{max}
-			step={1}
-			onchange={(next) => onchange(Math.min(max, Math.max(min, Math.round(next ?? min))))}
-		/>
+		<NumberInput {value} {min} {max} step={1} keeps onchange={(next) => onchange(next!)} />
 	</Label>
 {/snippet}

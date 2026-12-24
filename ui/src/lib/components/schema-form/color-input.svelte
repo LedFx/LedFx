@@ -4,16 +4,25 @@
 	let {
 		label,
 		value,
+		bare = false,
 		onchange
-	}: { label: string; value: string; onchange: (css: string) => void } = $props();
+	}: {
+		label: string;
+		value: string;
+		/** The name is only for a screen reader, and the picker fills the row. */
+		bare?: boolean;
+		onchange: (css: string) => void;
+	} = $props();
 </script>
 
-<label class="flex items-center justify-between gap-3 text-sm font-medium">
-	{label}
+<label
+	class={['flex items-center justify-between gap-3 text-sm font-medium', bare && 'min-w-0 flex-1']}
+>
+	<span class={[bare && 'sr-only']}>{label}</span>
 	<input
 		type="color"
 		{value}
-		class="h-9 w-24 cursor-pointer rounded-md"
+		class={['cursor-pointer rounded-md', bare ? 'h-8 w-full' : 'h-9 w-24']}
 		oninput={(event) => onchange(event.currentTarget.value)}
 	/>
 </label>

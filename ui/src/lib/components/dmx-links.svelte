@@ -1,10 +1,9 @@
 <!-- What a lighting desk does with the lights, and whether anything comes from it. -->
 <script lang="ts">
-	import { messageOf } from '$lib/api/errors';
+	import { Reading } from '$lib/state/reading.svelte';
 	import type { DmxEntry, DmxLink, Integration } from '$lib/api/types';
 	import type { DmxValues } from '$lib/dmx';
 	import { m } from '$lib/paraglide/messages.js';
-	import { latest } from '$lib/state/latest';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
 	import { listed, withStop } from '$lib/text';
 	import DmxLinkDialog from './dmx-link-dialog.svelte';
@@ -18,19 +17,13 @@
 
 	let links = $state.raw<DmxEntry[]>();
 	let values = $state.raw<DmxValues>({});
-	let problem = $state<string>();
-	const read = latest(async () => {
-		try {
-			links = await ledfx.api.dmxLinks(integration.id);
-			problem = undefined;
-		} catch (error) {
-			problem = messageOf(error);
-		}
+	const reading = new Reading(async () => {
+		links = await ledfx.api.dmxLinks(integration.id);
 	});
 	// A change of the links is told as a change of the integration, which is then another object.
 	$effect(() => {
 		void integration;
-		void read();
+		void reading.read();
 	});
 	const id = $derived(integration.id);
 	$effect(() => ledfx.onDmx(id, (next) => (values = next)));
@@ -45,10 +38,6 @@
 	function edit(link?: DmxEntry) {
 		edited = link as DmxLink | undefined;
 		editing = true;
-	}
-	async function change(action: Promise<void>) {
-		await action;
-		await read();
 	}
 
 	/** What a link does, by whether its lights are there, gone or not chosen. */
@@ -129,15 +118,16 @@
 			/>
 		</div>
 	</div>
-	<ErrorText message={problem} class="p-4" />
+	<ErrorText message={reading.problem} class="p-4" />
 	<LinkList
 		{links}
-		failed={problem !== undefined}
+		failed={reading.problem !== undefined}
 		about={aboutOf}
 		empty={m.dmx_links_empty()}
-		turn={(link, active) => change(ledfx.api.setDmxLinkActive(integration.id, link.id, active))}
+		turn={(link, active) =>
+			reading.change(ledfx.api.setDmxLinkActive(integration.id, link.id, active))}
 		{edit}
-		remove={(link) => change(ledfx.api.removeDmxLink(integration.id, link.id))}
+		remove={(link) => reading.change(ledfx.api.removeDmxLink(integration.id, link.id))}
 		removeAbout={m.dmx_links_remove_about()}
 	/>
 </div>
@@ -145,5 +135,6 @@
 	bind:open={editing}
 	integration={integration.id}
 	link={edited}
-	save={(link) => change(ledfx.api.saveDmxLink(integration.id, { ...link, id: edited?.id }))}
+	save={(link) =>
+		reading.change(ledfx.api.saveDmxLink(integration.id, { ...link, id: edited?.id }))}
 />

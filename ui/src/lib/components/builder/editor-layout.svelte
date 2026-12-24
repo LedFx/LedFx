@@ -3,6 +3,7 @@
 	the chosen layer's settings. On a phone the settings take the place of the stack.
 -->
 <script lang="ts">
+	import ErrorText from '../error-text.svelte';
 	import ChevronLeftIcon from '@lucide/svelte/icons/chevron-left';
 	import LayersIcon from '@lucide/svelte/icons/layers';
 	import TriangleIcon from '@lucide/svelte/icons/triangle-alert';
@@ -322,7 +323,7 @@
 		{/if}
 	</div>
 	{#each placed.filter(({ place }) => !place) as problem, i (i)}
-		<p role="alert" class="pt-3 text-sm font-medium text-destructive">{problem.message}</p>
+		<ErrorText message={problem.message} class="pt-3" />
 	{/each}
 
 	{#if !showsLayers}

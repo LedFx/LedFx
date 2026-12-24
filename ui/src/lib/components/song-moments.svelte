@@ -1,14 +1,13 @@
 <!-- The moments in songs at which LedFx starts a scene. The song that plays gives new ones. -->
 <script lang="ts">
+	import { Reading } from '$lib/state/reading.svelte';
 	import { ParaglideMessage } from '@inlang/paraglide-js-svelte';
-	import { messageOf } from '$lib/api/errors';
 	import type { Integration, NewSongMoment, SceneId, SongMoment } from '$lib/api/types';
 	import { Label } from '$lib/components/ui/label';
 	import { m } from '$lib/paraglide/messages.js';
 	import { asTime, positionAt } from '$lib/progress';
 	import { keepFocusIn } from '$lib/focus';
 	import { href } from '$lib/router.svelte';
-	import { latest } from '$lib/state/latest';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
 	import { byName } from '$lib/text';
 	import ConfirmDialog from './confirm-dialog.svelte';
@@ -22,24 +21,14 @@
 	const uid = $props.id();
 
 	let moments = $state.raw<SongMoment[]>();
-	let problem = $state<string>();
-	const read = latest(async () => {
-		try {
-			moments = await ledfx.api.songMoments(integration.id);
-			problem = undefined;
-		} catch (error) {
-			problem = messageOf(error);
-		}
+	const reading = new Reading(async () => {
+		moments = await ledfx.api.songMoments(integration.id);
 	});
 	$effect(() => {
 		// A scene that is removed takes its moments with it.
 		void [integration, ledfx.scenes];
-		void read();
+		void reading.read();
 	});
-	async function change(action: Promise<void>) {
-		await action;
-		await read();
-	}
 
 	const track = $derived(ledfx.nowPlaying?.track);
 	let playing = $state<HTMLElement>();
@@ -68,7 +57,7 @@
 		return { songId, song, position: positionAt(track.progress, performance.now()) };
 	}
 	const save = () =>
-		change(
+		reading.change(
 			'id' in chosen!
 				? ledfx.api.setSceneOfMoment(integration.id, chosen.id, scene!)
 				: ledfx.api.addSongMoment(integration.id, { ...chosen!, scene: scene! })
@@ -105,16 +94,16 @@
 			{/if}
 		</div>
 	{/if}
-	<ErrorText message={problem} class="p-4" />
+	<ErrorText message={reading.problem} class="p-4" />
 	<LinkList
 		links={moments}
-		failed={problem !== undefined}
+		failed={reading.problem !== undefined}
 		about={(moment) => ({ label: labelOf(moment), summary: summaryOf(moment) })}
 		empty={m.song_moments_empty()}
 		add={m.song_moments_add()}
 		{cantAdd}
 		{edit}
-		remove={(moment) => change(ledfx.api.removeSongMoment(integration.id, moment.id))}
+		remove={(moment) => reading.change(ledfx.api.removeSongMoment(integration.id, moment.id))}
 		removeAbout={m.song_moments_remove_about()}
 	/>
 </div>

@@ -6,6 +6,7 @@
 	import { Input } from '$lib/components/ui/input';
 	import { Switch } from '$lib/components/ui/switch';
 	import type { Field } from '$lib/schema/fields';
+	import ErrorText from '../error-text.svelte';
 	import ColorControl from './color-control.svelte';
 	import HelpTip from './help-tip.svelte';
 	import GradientControl from './gradient-control.svelte';
@@ -225,7 +226,5 @@
 			{field.help}
 		</p>
 	{/if}
-	{#if error}
-		<p id="{uid}-error" role="alert" class="text-xs font-medium text-destructive">{error}</p>
-	{/if}
+	<ErrorText id="{uid}-error" message={error} />
 </div>

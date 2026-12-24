@@ -96,8 +96,8 @@
 						min={0}
 						max={60}
 						step={1}
-						onchange={(value) =>
-							set('duration_s', Math.min(60, Math.max(0, Math.round(value ?? 0))))}
+						keeps
+						onchange={(value) => set('duration_s', value)}
 					/>
 				</div>
 			{/if}

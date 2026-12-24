@@ -12,6 +12,7 @@
 		type Stop
 	} from '$lib/schema/gradient';
 	import IconButton from '../icon-button.svelte';
+	import ColorInput from './color-input.svelte';
 	import NumberInput from './number-input.svelte';
 	import PictureColours from './picture-colours.svelte';
 
@@ -83,12 +84,11 @@
 		{/each}
 	</div>
 	<div class="flex items-center gap-2">
-		<input
-			type="color"
+		<ColorInput
+			label={m.gradient_editor_colour({ number: place })}
+			bare
 			value={current.color}
-			aria-label={m.gradient_editor_colour({ number: place })}
-			class="h-8 min-w-0 flex-1 cursor-pointer rounded-md"
-			oninput={(event) => change(current, { color: event.currentTarget.value })}
+			onchange={(color) => change(current, { color })}
 		/>
 		<NumberInput
 			aria-label={m.gradient_editor_percent({ number: place })}
@@ -97,7 +97,8 @@
 			max={100}
 			step={1}
 			class="w-16"
-			onchange={(at) => change(current, { at: Math.min(100, Math.max(0, at ?? 0)) })}
+			keeps
+			onchange={(at) => change(current, { at: at! })}
 		/>
 		<IconButton
 			label={m.gradient_editor_remove({ number: place })}

@@ -3,6 +3,7 @@
 	signals are buttons, since brackets and names are hard on a phone.
 -->
 <script lang="ts">
+	import ErrorText from '../error-text.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import { Input } from '$lib/components/ui/input';
 	import { m } from '$lib/paraglide/messages.js';
@@ -98,11 +99,11 @@
 					</mark>{text.slice(at + 1)}
 				</p>
 			{/if}
-			<p role="alert" class="font-medium text-destructive">
-				{at === undefined
+			<ErrorText
+				message={at === undefined
 					? problem.message
 					: m.formula_field_at({ position: at + 1, reason: problem.message })}
-			</p>
+			/>
 		</div>
 	{/if}
 </div>
