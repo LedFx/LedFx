@@ -2019,6 +2019,7 @@
 	"search_port_in_use": "Another program uses the port that the answers come to.",
 	"secret_needed_address_changed": "Enter the {secret} again: the address or port has changed",
 	"secret_needed_tls_off": "Enter the {secret} again: TLS is off now",
+	"sendspin_certificate_refused": "LedFx doesn't accept the certificate of this Sendspin server: {why}. The server needs one that LedFx's computer trusts.",
 	"sendspin_not_available": "This LedFx can't use Sendspin.",
 	"sendspin_server_name_missing": "A Sendspin server needs a name",
 	"sendspin_server_not_found": "Sendspin server '{id}' not found",

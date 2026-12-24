@@ -15,6 +15,7 @@ import logging
 import sys
 import uuid
 from collections.abc import AsyncIterator, Callable
+from pathlib import Path
 from types import SimpleNamespace
 from typing import TYPE_CHECKING
 from unittest.mock import MagicMock
@@ -25,6 +26,7 @@ from numpy.typing import NDArray
 
 from ledfx.events import AudioSourceErrorEvent
 from ledfx.messages import Message, Told
+from tests.test_utilities import mqtt_certificates as certificates
 from tests.test_utilities.ports import port_of_its_own
 
 if TYPE_CHECKING:
@@ -306,6 +308,29 @@ async def test_a_server_that_answers_too_late_is_not_too_old(
     await happens(lambda: "Sendspin connection lost (attempt=2)" in caplog.text)
 
     assert listener.problems == []
+
+
+async def test_a_refused_certificate_is_the_inputs_problem_until_ledfx_connects(
+    listener: Listener, host: Host, tmp_path: Path
+) -> None:
+    context = certificates.server_context(
+        tmp_path, certificates.SELF_SIGNED, certificates.SELF_SIGNED_KEY
+    )
+    behind_tls = await asyncio.start_server(
+        lambda *_: None, "127.0.0.1", host.port, ssl=context
+    )
+    listener.stream.config = {"server_url": f"wss://127.0.0.1:{host.port}/sendspin"}
+    async with behind_tls:
+        listener.stream.start()
+        await happens(lambda: bool(listener.problems))
+    problem = listener.problems[0]
+    assert isinstance(problem, Message)
+    assert problem.key == "sendspin_certificate_refused"
+    assert "self-signed certificate" in str(problem)
+
+    await host.start()
+    listener.stream.config = {"server_url": f"ws://127.0.0.1:{host.port}/sendspin"}
+    await happens(lambda: listener.problems[-1] is None)
 
 
 async def test_a_server_that_restarts_is_not_too_old(

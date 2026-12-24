@@ -12,6 +12,7 @@ from collections.abc import Callable, Mapping
 from typing import Protocol
 
 import numpy as np
+from aiohttp import ClientConnectorCertificateError
 from aiosendspin.client import SendspinClient
 from aiosendspin.client.models import AudioFormat
 from aiosendspin.models import AudioCodec, PlayerCommand
@@ -72,6 +73,15 @@ _WATCHDOG_INTERVAL_S = 10.0
 _WATCHDOG_TIMEOUT_S = 15.0
 
 DEFAULT_SAMPLE_RATE = 48000
+
+
+def _certificate_refused(error: Exception) -> Message:
+    return Message(
+        "sendspin_certificate_refused",
+        "LedFx doesn't accept the certificate of this Sendspin server: {why}. The "
+        "server needs one that LedFx's computer trusts.",
+        why=getattr(error, "verify_message", str(error)),
+    )
 
 
 class _LedFxConfig(LedFxNowPlaying, Protocol):
@@ -143,6 +153,7 @@ class SendspinAudioStream:
         self._buffer = PlaybackBuffer()
         self._state = PlaybackState(silence_observer)
         self._version = ServerVersionCheck()
+        self._problem_told = False
         self._unusable_told = False
 
         # When the scheduler last handed LedFx audio (time.monotonic()), or
@@ -339,8 +350,8 @@ class SendspinAudioStream:
 
     def _group_update_handler(self, _group: GroupUpdatePayload) -> None:
         """Only a server that speaks LedFx's Sendspin version gets this far."""
-        if self._version.too_old and self._on_problem is not None:
-            self._on_problem(None)
+        if self._problem_told:
+            self._tell_problem(None)
         self._version.server_fits()
 
     def _configured_sample_rate(self) -> int:
@@ -604,10 +615,14 @@ class SendspinAudioStream:
                 if not still_too_old:
                     backoff = min(backoff * 2, _MAX_RETRY_SECONDS)
 
+    def _tell_problem(self, problem: Message | None) -> None:
+        self._problem_told = problem is not None
+        if self._on_problem is not None:
+            self._on_problem(problem)
+
     def _tell_too_old(self) -> None:
         _LOGGER.warning("Sendspin: %s", _SERVER_TOO_OLD)
-        if self._on_problem is not None:
-            self._on_problem(_SERVER_TOO_OLD)
+        self._tell_problem(_SERVER_TOO_OLD)
         if self._ledfx is not None:
             self._ledfx.events.fire_event(
                 AudioSourceErrorEvent(
@@ -677,6 +692,8 @@ class SendspinAudioStream:
             self._version.attempt_failed(e)
             if self._version.too_old and not known_too_old:
                 self._tell_too_old()
+            if isinstance(e, ClientConnectorCertificateError):
+                self._tell_problem(_certificate_refused(e.certificate_error))
             if not isinstance(e, ServerTooOldError):
                 _LOGGER.warning(
                     "Sendspin connection attempt failed (id=%s, exc_type=%s): %s",
