@@ -78,7 +78,8 @@ If it isn't found, choose **Sendspin** below that, and type:
 
 - **Name**: what you call the server. It can't be changed later.
 - **Address**: where it listens, such as `ws://music.local:8927/sendspin`. It begins with
-  `ws://` or `wss://`.
+  `ws://` or `wss://`. With `wss://`, LedFx's computer has to trust the server's
+  certificate. If it doesn't, the Audio page says why.
 - **LedFx's name there**, under **Advanced**: what the server calls this LedFx.
 
 Then press **Add and listen**. The server is in the list of **Input** on the **Audio** page
