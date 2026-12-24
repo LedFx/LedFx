@@ -284,10 +284,11 @@ async def test_a_client_that_is_listed_twice_gets_a_message_once(
         sent.append, Event.CLIENT_BROADCAST
     )
     wall_id = server.connections[1].client_id
-    for to in (
+    twice: list[Json] = [
         {"mode": "ids", "client_ids": [wall_id, wall_id]},
         {"mode": "names", "names": ["Wall", "Wall"]},
-    ):
+    ]
+    for to in twice:
         assert (await tell(tablet, to, {"n": 1}))["type"] == "ok"
         assert await payloads(wall) == [{"n": 1}]
     assert [event.target_uuids for event in sent] == [[wall_id], [wall_id]]
