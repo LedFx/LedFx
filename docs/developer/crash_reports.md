@@ -23,6 +23,12 @@ No text is in it, neither an error's nor a log line's, as any of them can hold t
 
 This has a consequence for errors that are logged without an exception: a report shows only the place. Where that doesn't say enough, log them with `exc_info`, or with `stack_info=True` for the way there.
 
+## Nothing but reports
+
+Sentry's SDK can send much more than reports: each line of the log, times, counts, files. LedFx turns that off (`_reporter` in `ledfx/crash_reports.py`), and `_ReportSender` passes on nothing but reports, whatever the SDK hands to it.
+
+Before LedFx takes a new major version of the SDK, read its migration guide and look for settings that mean something else now. In version 3, the `level` that LedFx used for the log lines in a report became the level from which each line of the log is sent by itself. The tests in `tests/test_crash_reports.py` send reports to a server on your computer, and fail when a report has a new entry or something else goes out.
+
 ## Where the answer comes from
 
 - a client, through `PATCH /api/v2/config`. API v1 refuses the setting
