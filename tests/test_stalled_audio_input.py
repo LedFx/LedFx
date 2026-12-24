@@ -204,7 +204,9 @@ def test_a_browser_that_sends_nothing_is_left_alone(
     assert isinstance(opened, websocket.WebAudioStream)
     opens = Opens(core, monkeypatch)
 
-    core.loop.advance(HOUR)
+    # Not an hour: LedFx hears 60 blocks of silence a second meanwhile. A microphone
+    # is tried again after 5 seconds.
+    core.loop.advance(60.0)
 
     assert opens.times == []
     assert AudioInputSource._stream is opened
