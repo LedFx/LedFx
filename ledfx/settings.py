@@ -46,6 +46,9 @@ if TYPE_CHECKING:
 
 _LOGGER = logging.getLogger(__name__)
 
+# The version whose step gives devices hubs (give_devices_hubs).
+SCHEMA_VERSION_WITH_HUBS = 13
+
 # Every name at the top of a config.json, of any version. The last ones are from before
 # 2.0.58, when it had no version in it.
 _CONFIG_NAMES = frozenset(
@@ -351,8 +354,8 @@ class Settings:
         # It names a report of the LedFx that the file comes from.
         raw.pop("migration_report", None)
         migrated = _migrated(raw, from_version, report)
-        if from_version == CURRENT_SCHEMA_VERSION:
-            # No step ran, but v1 exports devices without hubs.
+        if from_version >= SCHEMA_VERSION_WITH_HUBS:
+            # The step for them didn't run, but v1 exports devices without hubs.
             migrated = give_devices_hubs(migrated, report)
         strip_envelope(migrated)
         backup = await asyncio.to_thread(self._back_up, "IMPORT")

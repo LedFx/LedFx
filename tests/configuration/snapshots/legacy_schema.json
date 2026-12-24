@@ -1181,6 +1181,24 @@
       "description": "Number of individual pixels",
       "default": 1
      },
+     "sync_mode": {
+      "type": "string",
+      "enum": [
+       "TCP",
+       "UDP"
+      ],
+      "title": "Sync Mode",
+      "description": "Whether to send over TCP or UDP",
+      "default": "TCP"
+     },
+     "port": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 65535,
+      "title": "Port",
+      "description": "Port of the Open Pixel Control server",
+      "default": 7890
+     },
      "channel": {
       "type": "integer",
       "minimum": 0,

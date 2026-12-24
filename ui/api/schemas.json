@@ -14242,6 +14242,28 @@
           "default": 1,
           "minimum": 1
         },
+        "sync_mode": {
+          "title": "How LedFx sends",
+          "description": "Nearly every server takes TCP, and few take UDP.",
+          "type": "string",
+          "default": "TCP",
+          "enum": [
+            "TCP",
+            "UDP"
+          ],
+          "x-ledfx-labels": {
+            "TCP": "TCP",
+            "UDP": "UDP"
+          }
+        },
+        "port": {
+          "title": "Port",
+          "description": "Port of the Open Pixel Control server",
+          "type": "integer",
+          "default": 7890,
+          "minimum": 1,
+          "maximum": 65535
+        },
         "channel": {
           "title": "Channel",
           "description": "Channel to send pixel data",
@@ -14260,7 +14282,7 @@
     "kind": "device",
     "type": "open_pixel_control",
     "name": "Open Pixel Control",
-    "summary": "LED controllers that take Open Pixel Control over UDP.",
+    "summary": "LED controllers and programs that take Open Pixel Control.",
     "advanced": [
       "center_offset",
       "refresh_rate"

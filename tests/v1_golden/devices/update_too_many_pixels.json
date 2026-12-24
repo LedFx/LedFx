@@ -55,7 +55,7 @@
       }
     ],
     "status": 200,
-    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Created device open_pixel_control\"}, \"device\": {\"type\": \"open_pixel_control\", \"config\": {\"name\": \"open_pixel_control\", \"icon_name\": \"mdi:led-strip\", \"center_offset\": 0, \"refresh_rate\": 62, \"ip_address\": \"192.0.2.78\", \"pixel_count\": 10, \"channel\": 0}, \"id\": \"dev_0000000003\", \"virtuals\": [], \"own_virtual_id\": \"vrt_0000000004\"}}"
+    "body": "{\"status\": \"success\", \"payload\": {\"type\": \"success\", \"reason\": \"Created device open_pixel_control\"}, \"device\": {\"type\": \"open_pixel_control\", \"config\": {\"name\": \"open_pixel_control\", \"icon_name\": \"mdi:led-strip\", \"center_offset\": 0, \"refresh_rate\": 62, \"ip_address\": \"192.0.2.78\", \"pixel_count\": 10, \"sync_mode\": \"TCP\", \"port\": 7890, \"channel\": 0}, \"id\": \"dev_0000000003\", \"virtuals\": [], \"own_virtual_id\": \"vrt_0000000004\"}}"
   },
   {
     "request": [
@@ -63,7 +63,21 @@
       "/api/devices/dev_0000000003",
       {
         "config": {
-          "pixel_count": 21835
+          "pixel_count": 21846
+        }
+      }
+    ],
+    "status": 200,
+    "body": "{\"status\": \"failed\", \"payload\": {\"type\": \"error\", \"reason\": \"Error updating device dev_0000000003: OPC frame exceeds its length field\"}}"
+  },
+  {
+    "request": [
+      "PUT",
+      "/api/devices/dev_0000000003",
+      {
+        "config": {
+          "pixel_count": 21835,
+          "sync_mode": "UDP"
         }
       }
     ],
@@ -149,6 +163,8 @@
           "refresh_rate": 62,
           "ip_address": "192.0.2.78",
           "pixel_count": 10,
+          "sync_mode": "TCP",
+          "port": 7890,
           "channel": 0
         }
       }

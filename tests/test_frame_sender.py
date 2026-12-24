@@ -145,6 +145,7 @@ def test_every_device_class_says_whether_its_sends_can_wait() -> None:
         "adalight",
         "hue",
         "launchpad",
+        "open_pixel_control",
         "openrgb",
         "rpi_ws281x",
         "spi_ws281x",

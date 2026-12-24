@@ -23,6 +23,7 @@ from ledfx_senders.e131 import ChannelLayout, E131Destinations
 from numpy.typing import NDArray
 from typing_extensions import override
 
+from ledfx.devices import Device
 from ledfx.devices.artnet import ArtNetDevice
 from ledfx.devices.context import DeviceContext
 from ledfx.devices.ddp import DDPDevice
@@ -39,7 +40,7 @@ from ledfx.devices.udp import UDPRealtimeDevice
 from ledfx.devices.wled import WLEDDevice, WLEDSender
 from ledfx.utils import BaseRegistry, extract_uint8_seq
 from tests.test_utilities.device_context import device_context
-from tests.test_utilities.device_output import settle
+from tests.test_utilities.device_output import settle, wait_for_sends
 
 
 @BaseRegistry.no_registration
@@ -73,6 +74,8 @@ class CaptureArtNet(ArtNetDevice):
 
 @BaseRegistry.no_registration
 class CaptureOPC(OpenPixelControl):
+    """Its sync_mode has to be UDP: TCP has no sender."""
+
     def __init__(self, context: DeviceContext, config: OpenPixelControl.Config) -> None:
         super().__init__(context, config)
         # Every sender built, oldest first.
@@ -261,6 +264,8 @@ def sender_that_receives(
             watched_send = patch.object(sender, "send", wraps=sender.send)
             send_calls.append(watching.enter_context(watched_send))
         device.flush(np.full((device.pixel_count, 3), next(_probe_values)))
+        if isinstance(device, Device):
+            wait_for_sends(device)
     for sender, send in zip(senders, send_calls, strict=True):
         if send.called:
             return sender

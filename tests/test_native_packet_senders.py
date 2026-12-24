@@ -55,11 +55,16 @@ RETRY_WAIT_S = 3
 def device(cls: type[TDevice], context: DeviceContext | None = None) -> TDevice:
     """A device of cls on the test's running loop, given context or a new
     one. Call from an async test."""
+    settings: dict[str, str | int] = {
+        "name": "test",
+        "ip_address": "127.0.0.1",
+        "pixel_count": 1,
+    }
+    if issubclass(cls, OpenPixelControl):
+        settings["sync_mode"] = "UDP"
     d = cls(
         context if context is not None else device_context(),
-        cls.config_model().model_validate(
-            {"name": "test", "ip_address": "127.0.0.1", "pixel_count": 1}
-        ),
+        cls.config_model().model_validate(settings),
     )
     d._virtuals_objs = []
     return d
@@ -198,7 +203,12 @@ async def test_a_stored_config_that_cannot_build_a_sender_waits_for_a_change(
     d = OpenPixelControl(
         device_context(),
         OpenPixelControl.Config.model_validate(
-            {"name": "test", "ip_address": "127.0.0.1", "pixel_count": 21835}
+            {
+                "name": "test",
+                "ip_address": "127.0.0.1",
+                "pixel_count": 21835,
+                "sync_mode": "UDP",
+            }
         ),
     )
     d._virtuals_objs = []

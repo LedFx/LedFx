@@ -16,6 +16,7 @@ from ledfx.configuration.migrations.govee_segments import fit_govee_segments
 from ledfx.configuration.migrations.hubs import give_devices_hubs
 from ledfx.configuration.migrations.legacy import legacy_to_v1
 from ledfx.configuration.migrations.new_ids import give_new_ids
+from ledfx.configuration.migrations.opc_sync_mode import keep_opc_on_udp
 from ledfx.configuration.migrations.palette import give_the_palette_ids
 from ledfx.configuration.migrations.qlc_effect_types import name_effects_by_type
 from ledfx.configuration.migrations.real_strobe import keep_real_strobe_trigger
@@ -65,6 +66,7 @@ MIGRATIONS: list[Step | ReportingStep] = [
     ReportingStep(11, give_new_ids),
     ReportingStep(12, rename_effect_types),
     ReportingStep(13, give_devices_hubs),
+    Step(14, keep_opc_on_udp),
 ]
 CURRENT_SCHEMA_VERSION = MIGRATIONS[-1].to
 

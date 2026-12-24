@@ -314,6 +314,12 @@ on the loop. The device never opens or closes it itself.
   through to a device that is off. A
   connected output that fails reports itself lost
   (`supervisor.report_lost`), and the supervisor closes and reopens it.
+- **A server that hangs.** Its system still takes connections, and some data
+  on each, so a frame that went out proves little. `OpcTcpOutput`
+  (`ledfx/devices/open_pixel_control.py`) gives a send `SEND_TIMEOUT_S` (1 s),
+  with a small send buffer so that it fills soon. After such a timeout, frames
+  don't count as gone through (`FrameDropped`) until the server has taken them
+  for `READS_AGAIN_AFTER_S` (10 s), or a connection failed in between.
 
 ### Name lookups
 

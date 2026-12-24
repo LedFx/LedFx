@@ -207,7 +207,12 @@ SCENARIOS: dict[str, list[Step]] = {
         ("POST", D, ten_pixels("udp", "192.0.2.77")),
         ("PUT", f"{D}/dev_0000000001", {"config": {"pixel_count": 65537}}),
         ("POST", D, ten_pixels("open_pixel_control", "192.0.2.78")),
-        ("PUT", f"{D}/dev_0000000003", {"config": {"pixel_count": 21835}}),
+        ("PUT", f"{D}/dev_0000000003", {"config": {"pixel_count": 21846}}),
+        (
+            "PUT",
+            f"{D}/dev_0000000003",
+            {"config": {"pixel_count": 21835, "sync_mode": "UDP"}},
+        ),
     ],
     # What a device's new settings do to the segments of its own light.
     "update_own_light": [
