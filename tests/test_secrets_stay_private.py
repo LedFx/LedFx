@@ -20,7 +20,7 @@ import sentry_sdk
 from aiohttp import web
 from aiohttp.test_utils import TestClient, TestServer
 from sentry_sdk.envelope import Envelope
-from sentry_sdk.transport import Transport
+from sentry_sdk.transport import HttpTransport
 from typing_extensions import override
 
 from ledfx.__main__ import setup_logging
@@ -116,13 +116,12 @@ def reports(monkeypatch: pytest.MonkeyPatch) -> Iterator[list[str]]:
     """What a release would send for a user who agreed to crash reports, as JSON."""
     sent: list[str] = []
 
-    class Recorder(Transport):
-        def capture_envelope(self, envelope: Envelope) -> None:
-            if (event := envelope.get_event()) is not None:
-                sent.append(json.dumps(event))
+    def keep(_sender: HttpTransport, envelope: Envelope) -> None:
+        for item in envelope.items:
+            sent.append(json.dumps(json.loads(item.get_bytes())))
 
     monkeypatch.setenv("IS_RELEASE", "true")
-    monkeypatch.setattr("ledfx.crash_reports._ReportSender", Recorder)
+    monkeypatch.setattr(HttpTransport, "capture_envelope", keep)
     with sentry_sdk.isolation_scope():
         start_crash_reports()
         yield sent
