@@ -135,9 +135,9 @@ def test_all_blocks_of_a_chunk_follow_each_other(
 ) -> None:
     """aiosendspin puts one in a chunk, but another server may put in more."""
     _, blocks = flac
-    for number in range(0, BLOCKS, 2):
-        player.send(b"".join(blocks[number : number + 2]), number)
-        wait_until(lambda expected=number + 2: player.blocks_decoded() == expected)
+    for number in range(0, 60, 3):
+        player.send(b"".join(blocks[number : number + 3]), number)
+        wait_until(lambda expected=number + 3: player.blocks_decoded() == expected)
 
     late = player.late_ms()
     assert late == pytest.approx([0] * len(late), abs=0.1)

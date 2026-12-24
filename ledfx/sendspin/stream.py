@@ -12,6 +12,7 @@ import time
 from collections import deque
 from collections.abc import Callable, Mapping
 from dataclasses import replace
+from functools import partial
 from pathlib import Path
 from typing import Protocol
 
@@ -84,6 +85,11 @@ _SERVER_TOO_OLD = Message(
 _ATTEMPTS_BEFORE_TOO_OLD = 2
 _TOO_OLD_RETRY_SECONDS = 60.0
 
+# Longer than a decoder needs for all the audio that can wait in it.
+_FLAC_END_SECONDS = 2.0
+# How soon a decoder that gave up gets a successor, if it was new itself.
+_FLAC_RESTART_SECONDS = 1.0
+
 
 class _ServerTooOldError(ConnectionError):
     """The server seems to speak a Sendspin version from before aiosendspin 11."""
@@ -115,6 +121,9 @@ class SourceSilenceObserver(Protocol):
 
 class _FlacDecoder(Protocol):
     """Operations used from pyflac's decoder, which has no typed API."""
+
+    @property
+    def state(self) -> object: ...
 
     def process(self, data: bytes) -> None: ...
 
@@ -198,8 +207,10 @@ class SendspinAudioStream:
         self._flac_decoder: _FlacDecoder | None = None
         self._flac_bit_depth: int = 16  # bit depth negotiated with server
         self._flac_fmt_logged: bool = False
+        self._flac_started_at: float = 0.0
         # pyFLAC decodes in a thread of its own, some time after a chunk was
         # given to it. So the play times of the chunks wait here for their audio.
+        # Each decoder has a queue of its own.
         self._flac_play_times_us: deque[int] = deque()
         # Where the audio decoded last ends. Only pyFLAC's thread uses it.
         self._flac_decoded_until_us: int = 0
@@ -263,6 +274,8 @@ class SendspinAudioStream:
         """
         if not self._active or self._client is None:
             return
+        if not chunk_data:
+            return  # pyFLAC would wait for its audio for ever
 
         # Heartbeat/watchdog: record the time of this chunk so the watchdog
         # knows audio is still flowing.  Also ensure _expecting_audio stays
@@ -282,6 +295,12 @@ class SendspinAudioStream:
                 # pyFLAC path: decoded PCM is delivered to
                 # _flac_write_callback which calls _schedule_mono_samples
                 # directly.
+                if self._flac_has_given_up():
+                    if now_mono - self._flac_started_at < _FLAC_RESTART_SECONDS:
+                        return
+                    self._finish_flac_decoder("damaged audio")
+                    # What comes now doesn't follow the audio before.
+                    self._leftover = np.array([], dtype=np.float32)
                 if self._flac_decoder is None:
                     _LOGGER.info(
                         "Initialising FLAC decoder on first chunk "
@@ -496,9 +515,10 @@ class SendspinAudioStream:
             getattr(pyflac, "__version__", "unknown"),
         )
         decoder = pyflac.StreamDecoder(
-            write_callback=self._flac_write_callback,
+            write_callback=partial(self._flac_write_callback, self._flac_play_times_us),
         )
         self._flac_decoder = decoder
+        self._flac_started_at = time.monotonic()
 
         # Prime the decoder with the FLAC stream header (fLaC marker +
         # STREAMINFO block) that Sendspin sends ahead of audio frames.
@@ -542,8 +562,18 @@ class SendspinAudioStream:
             "present" if audio_format.codec_header else "absent",
         )
 
+    def _flac_has_given_up(self) -> bool:
+        """pyFLAC's decoder ends at a damaged chunk, and takes no more."""
+        decoder = self._flac_decoder
+        return (
+            decoder is not None
+            and pyflac is not None
+            and decoder.state is pyflac.DecoderState.ABORTED
+        )
+
     def _flac_write_callback(
         self,
+        play_times_us: deque[int],
         audio: NDArray[np.int16] | NDArray[np.int32],
         sample_rate: int,
         num_channels: int,
@@ -551,6 +581,7 @@ class SendspinAudioStream:
     ) -> None:
         """
         pyFLAC write callback - called in pyFLAC's own thread, for one block.
+        ``play_times_us`` is the queue of the decoder that calls.
 
         ``audio`` is a NumPy array of shape ``(num_samples, num_channels)``
         with dtype ``int16`` (or matching the source bit depth).  Sample
@@ -560,10 +591,14 @@ class SendspinAudioStream:
         Timing: each block takes the play time of the next chunk, as
         aiosendspin puts one block in a chunk.  When no chunk waits, the block
         is a further one of the last chunk and follows the audio before it.
+        libFLAC puts in silent blocks for missing ones, so there can be more
+        blocks than chunks.
         """
+        if play_times_us is not self._flac_play_times_us:
+            return  # LedFx has given this decoder up
         try:
-            if self._flac_play_times_us:
-                play_time_us = self._flac_play_times_us.popleft()
+            if play_times_us:
+                play_time_us = play_times_us.popleft()
             else:
                 play_time_us = self._flac_decoded_until_us
             self._flac_decoded_until_us = play_time_us + int(
@@ -604,25 +639,42 @@ class SendspinAudioStream:
 
         Calls ``finish()`` to release libFLAC resources, logs any error
         without propagating, and resets all FLAC-related bookkeeping so the
-        next FLAC chunk triggers a fresh ``_init_flac_decoder()``.
+        next FLAC chunk triggers a fresh ``_init_flac_decoder()``.  finish()
+        has no limit of its own, so a decoder that doesn't end is left behind.
 
         Safe to call when no decoder exists (returns immediately).
         """
-        if self._flac_decoder is None:
+        decoder = self._flac_decoder
+        if decoder is None:
             return
         _LOGGER.info(
             "Finishing FLAC decoder (reason=%s)",
             reason,
         )
-        try:
-            self._flac_decoder.finish()
-            _LOGGER.debug("FLAC decoder finish() succeeded")
-        except Exception as e:  # noqa: BLE001
-            _LOGGER.warning("FLAC decoder finish(%s) failed: %s", reason, e)
+
+        def finish() -> None:
+            try:
+                decoder.finish()
+                _LOGGER.debug("FLAC decoder finish() succeeded")
+            except Exception as e:  # noqa: BLE001
+                _LOGGER.warning("FLAC decoder finish(%s) failed: %s", reason, e)
+
+        finishing = threading.Thread(
+            target=finish, name="SendspinFlacFinish", daemon=True
+        )
+        finishing.start()
+        finishing.join(_FLAC_END_SECONDS)
+        if finishing.is_alive():
+            _LOGGER.warning(
+                "The FLAC decoder did not end within %.0f s (%s). LedFx goes on "
+                "without it.",
+                _FLAC_END_SECONDS,
+                reason,
+            )
         self._flac_decoder = None
         self._flac_fmt_logged = False
-        # finish() has ended pyFLAC's thread.
-        self._flac_play_times_us.clear()
+        # A decoder that is left behind keeps its queue, so LedFx knows its audio.
+        self._flac_play_times_us = deque()
 
     @staticmethod
     def _unpack_int24(data: bytes) -> NDArray[np.int32]:
