@@ -6,7 +6,7 @@ import { everyPage } from './fixtures/pages';
 
 for (const colorScheme of ['dark', 'light'] as const) {
 	test(`every page can be read and used, ${colorScheme}`, async ({ page, request }) => {
-		test.setTimeout(120_000);
+		test.setTimeout(4 * test.info().timeout);
 		await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
 		const before = await (await request.get(`/api/v2/virtuals/${PANEL}/effect`)).json();
 		await request.put(`/api/v2/virtuals/${PANEL}/effect`, { data: { type: 'imagespin' } });

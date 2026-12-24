@@ -10,7 +10,7 @@ export default defineConfig({
 	fullyParallel: false,
 	workers: 2, // each has a LedFx of its own
 	reporter: [['list'], ['html', { open: 'never' }]],
-	timeout: process.env.E2E_BROWSER ? 90_000 : 30_000, // the others are slower
+	timeout: process.env.E2E_BROWSER ? 90_000 : 30_000, // the others are slower. A long test takes a multiple.
 	use: {
 		...devices[process.env.E2E_BROWSER || 'Desktop Chrome'],
 		// The others don't know these, and copy without them.
