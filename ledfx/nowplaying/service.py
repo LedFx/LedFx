@@ -61,42 +61,11 @@ from ledfx.nowplaying.normalise import (
     normalise_artist,
     normalise_title,
 )
+from ledfx.nowplaying.sources import Source, source_of
 from ledfx.utilities.gradient_extraction import extract_gradient_metadata
 from ledfx.utils import download_picture
 
 _LOGGER = logging.getLogger(__name__)
-
-
-@dataclass(frozen=True)
-class _Source:
-    """What LedFx knows of a source of tracks."""
-
-    # One with a higher number takes over from the active one.
-    priority: int = 0
-    # A new track of it starts no lookup. SMTC asks for one with
-    # request_album_art_lookup when a player has no cover.
-    brings_covers: bool = False
-    # A player on this computer, which now_playing_enabled switches. A Sendspin
-    # server that the user added is not one.
-    is_switched: bool = False
-    # Its covers are there only while now_playing_enabled is on, and come after
-    # their track.
-    covers_are_switched: bool = False
-
-
-_SOURCES = {
-    "sendspin": _Source(priority=10, brings_covers=True),
-    # Its own covers are for looking at only, not for colours.
-    "spotify": _Source(priority=5, covers_are_switched=True),
-    "mpris": _Source(priority=2, is_switched=True, covers_are_switched=True),
-    "smtc": _Source(
-        priority=1, brings_covers=True, is_switched=True, covers_are_switched=True
-    ),
-}
-
-
-def _source(source_id: str | None) -> _Source:
-    return _SOURCES.get(source_id or "", _Source())
 
 
 # Content-type to file extension mapping
@@ -236,7 +205,7 @@ class NowPlayingService:
         """Update current track metadata from a provider.
 
         Args:
-            source_id: Provider identifier (e.g. "sendspin").
+            source_id: Provider identifier (its SOURCE_ID).
             metadata: Normalized track metadata.
 
         Returns:
@@ -295,7 +264,7 @@ class NowPlayingService:
             )
             self._apply_track_text_to_virtuals()
             self._emit_song_detected()
-            source = _source(source_id)
+            source = source_of(source_id)
             if not source.brings_covers:
                 self._look_for_a_cover(source, metadata)
         elif self._timing_diverged(metadata):
@@ -348,14 +317,14 @@ class NowPlayingService:
 
     def _show_what_plays_elsewhere(self) -> None:
         if self._elsewhere and self._shows_nothing():
-            source_id = max(self._elsewhere, key=lambda each: _source(each).priority)
+            source_id = max(self._elsewhere, key=lambda each: source_of(each).rank)
             track = self._elsewhere[source_id]
             self.set_metadata(source_id, replace(track, position=track.position_now()))
 
     def _may_take_over(self, source_id: str) -> bool:
         """Whether a source comes before the active one, or before none."""
         active = self._state.active_source_id
-        return _source(source_id).priority > _source(active).priority
+        return source_of(source_id).rank > source_of(active).rank
 
     def _timing_diverged(self, metadata: TrackMetadata) -> bool:
         """Whether clients need a fresh timing anchor for the current track.
@@ -569,11 +538,14 @@ class NowPlayingService:
     def look_for_the_cover(self) -> None:
         """People have switched the search on while a song plays."""
         assert_loop_thread(self._ledfx.loop)
-        source, metadata = _source(self._state.active_source_id), self._state.metadata
+        source, metadata = (
+            source_of(self._state.active_source_id),
+            self._state.metadata,
+        )
         if metadata is not None and not source.brings_covers:
             self._look_for_a_cover(source, metadata)
 
-    def _look_for_a_cover(self, source: _Source, metadata: TrackMetadata) -> None:
+    def _look_for_a_cover(self, source: Source, metadata: TrackMetadata) -> None:
         """A search sends artist and title to MusicBrainz, which people switch on."""
         is_allowed = (
             source.is_switched  # it only plays with the switch on
@@ -618,10 +590,10 @@ class NowPlayingService:
         assert_loop_thread(self._ledfx.loop)
         # Else a search that still runs would bring its cover after all.
         self._art_resolver.forget_track()
-        for source_id in [s for s in self._elsewhere if _source(s).is_switched]:
+        for source_id in [s for s in self._elsewhere if source_of(s).is_switched]:
             del self._elsewhere[source_id]
         active = self._state.active_source_id
-        if active is not None and _source(active).is_switched:
+        if active is not None and source_of(active).is_switched:
             self.clear(active)
         elif active is not None and self._shows_a_players_cover():
             # The track stays, without the cover that LedFx looked up for it, or
@@ -659,13 +631,13 @@ class NowPlayingService:
         source_id = self._state.active_source_id
         if artwork is None or artwork.source_id != source_id:
             return False
-        if not _source(source_id).covers_are_switched:
+        if not source_of(source_id).covers_are_switched:
             return True
         return self._cover_of == _names(self._state.metadata)
 
     def _shows_a_players_cover(self) -> bool:
         artwork = self._state.artwork
-        return artwork is not None and _source(artwork.source_id).covers_are_switched
+        return artwork is not None and source_of(artwork.source_id).covers_are_switched
 
     def get_current(self) -> NowPlayingState:
         """Return the current Now Playing state.

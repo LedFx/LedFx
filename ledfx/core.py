@@ -62,8 +62,7 @@ from ledfx.mdns import Mdns
 from ledfx.mqtt_discovery import BROKER_SERVICE, HOME_ASSISTANT_SERVICE
 from ledfx.name_lookup import LedFxLoop, lookups_given_up
 from ledfx.nowplaying import NowPlayingService
-from ledfx.nowplaying.providers.mpris import MPRISNowPlayingProvider
-from ledfx.nowplaying.providers.smtc import SMTCNowPlayingProvider
+from ledfx.nowplaying.providers import LocalPlayers, local_players
 from ledfx.palette import Palette
 from ledfx.playlists import PlaylistManager
 from ledfx.preset_manager import PresetManager
@@ -203,8 +202,7 @@ class LedFxCore:
 
         # Audio device monitor will be started after loop is running
         self.audio_device_monitor = None
-        self._mpris_now_playing = None
-        self._smtc_now_playing = None
+        self._local_players: list[LocalPlayers] = []
 
         if self.config.debug_asyncio:
             self.loop.set_debug(True)
@@ -278,21 +276,17 @@ class LedFxCore:
         re-check, never *what* to do.
         """
         enabled = self.config.now_playing_enabled
-        providers = (self._smtc_now_playing, self._mpris_now_playing)
-
-        for provider in providers:
-            if provider is None:
-                continue
+        for players in self._local_players:
             try:
                 if enabled:
-                    provider.start()
+                    players.start()
                 else:
-                    provider.stop()
+                    players.stop()
             except Exception as exc:  # noqa: BLE001
                 _LOGGER.warning(
                     "now_playing reconcile (%s) failed for %s: %s",
                     trigger,
-                    type(provider).__name__,
+                    type(players).__name__,
                     exc,
                 )
 
@@ -686,8 +680,7 @@ class LedFxCore:
         self.now_playing = NowPlayingService(self)
         self.song_moments = SongMoments(self)
         if not SENDSPIN_ONLY:
-            self._smtc_now_playing = SMTCNowPlayingProvider(self)
-            self._mpris_now_playing = MPRISNowPlayingProvider(self)
+            self._local_players = local_players(self)
         self.reconcile_now_playing_runtime("startup")
 
         # TODO: Deferr
@@ -931,17 +924,12 @@ class LedFxCore:
                     except Exception as e:  # noqa: BLE001
                         _LOGGER.warning("Error stopping audio device monitor: %s", e)
 
-                if self._smtc_now_playing is not None:
+                for players in self._local_players:
                     try:
-                        self._smtc_now_playing.stop()
+                        players.stop()
                     except Exception as e:  # noqa: BLE001
-                        _LOGGER.warning("Error stopping SMTC provider: %s", e)
-
-                if self._mpris_now_playing is not None:
-                    try:
-                        self._mpris_now_playing.stop()
-                    except Exception as e:  # noqa: BLE001
-                        _LOGGER.warning("Error stopping MPRIS provider: %s", e)
+                        name = type(players).__name__
+                        _LOGGER.warning("Error stopping %s: %s", name, e)
 
                 _LOGGER.info("Stopping HTTP Server...")
                 await self.http.stop()

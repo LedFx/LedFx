@@ -59,6 +59,7 @@ def core(tmp_path: Path, finds_no_album_art: None) -> MagicMock:
     core.settings = Settings(core)
     core.assets = Assets(core)
     core.now_playing = NowPlayingService(core)
+    core._local_players = [MagicMock(), MagicMock()]
     core.reconcile_now_playing_runtime = partial(
         LedFxCore.reconcile_now_playing_runtime, core
     )
@@ -91,10 +92,7 @@ def test_a_started_core_reads_the_players_only_with_the_switch_on(
     for name in ("HttpServer", "init_image_cache", "register_enum_source"):
         monkeypatch.setattr(f"ledfx.core.{name}", MagicMock())
     players = [MagicMock(), MagicMock()]
-    for name, player in zip(
-        ("SMTCNowPlayingProvider", "MPRISNowPlayingProvider"), players, strict=True
-    ):
-        monkeypatch.setattr(f"ledfx.core.{name}", MagicMock(return_value=player))
+    monkeypatch.setattr("ledfx.core.local_players", MagicMock(return_value=players))
     monkeypatch.setattr(
         "ledfx.core.SendspinServers.load",
         MagicMock(side_effect=NowPlayingIsUp),
@@ -117,23 +115,24 @@ def test_a_started_core_reads_the_players_only_with_the_switch_on(
 
 
 def test_a_player_that_fails_does_not_hold_up_the_other(core: MagicMock) -> None:
-    core._smtc_now_playing.start.side_effect = OSError
-    core._smtc_now_playing.stop.side_effect = OSError
+    fails, works = core._local_players
+    fails.start.side_effect = OSError
+    fails.stop.side_effect = OSError
     core.settings.update({"now_playing_enabled": True})
-    core._mpris_now_playing.start.assert_called_once_with()
+    works.start.assert_called_once_with()
 
     core.settings.update({"now_playing_enabled": False})
-    core._mpris_now_playing.stop.assert_called_once_with()
+    works.stop.assert_called_once_with()
 
 
 def test_the_switch_starts_and_stops_the_players_at_once(core: MagicMock) -> None:
     core.settings.update({"now_playing_enabled": True})
-    core._smtc_now_playing.start.assert_called_once_with()
-    core._mpris_now_playing.start.assert_called_once_with()
+    for players in core._local_players:
+        players.start.assert_called_once_with()
 
     core.settings.update({"now_playing_enabled": False})
-    core._smtc_now_playing.stop.assert_called_once_with()
-    core._mpris_now_playing.stop.assert_called_once_with()
+    for players in core._local_players:
+        players.stop.assert_called_once_with()
 
 
 def test_the_switch_changes_what_now_playing_says(core: MagicMock) -> None:

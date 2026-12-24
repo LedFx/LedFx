@@ -19,7 +19,7 @@ feeds metadata/artwork into the provider-neutral `NowPlayingService`.
 ## Runtime Placement
 
 Source ID: `"mpris"`
-Source priority: `2` in `NowPlayingService` (`sendspin=10`, `mpris=2`, `smtc=1`)
+Source rank: `2` (`sendspin=10`, `spotify=5`, `mpris=2`, `smtc=1`), with `add_source()` in the provider's module
 Platform guard: provider starts only when `sys.platform == "linux"`
 
 Lifecycle contract:
@@ -31,8 +31,8 @@ clear()   -> reset provider-local state and call now_playing.clear("mpris")
 ```
 
 Core wiring:
-- `ledfx/core.py` creates and starts/stops `MPRISNowPlayingProvider`.
-- `ledfx/nowplaying/service.py` source arbitration pre-empts lower-priority sources.
+- `MPRISNowPlayingProvider` is one of the `local_players()` that `ledfx/core.py` creates and starts/stops.
+- `ledfx/nowplaying/service.py` source arbitration pre-empts sources of a lower rank.
 
 ---
 

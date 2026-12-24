@@ -25,6 +25,7 @@ from ledfx.loop_thread import (
 )
 from ledfx.nowplaying.album_art.resolver import prepare_off_the_loop
 from ledfx.nowplaying.models import ArtworkReference, TrackMetadata
+from ledfx.nowplaying.sources import Source, add_source
 
 if TYPE_CHECKING:
     # Windows-only projection; unresolvable elsewhere, which Pyrefly tolerates.
@@ -39,6 +40,15 @@ if TYPE_CHECKING:
 _LOGGER = logging.getLogger(__name__)
 
 SOURCE_ID = "smtc"
+add_source(
+    Source(
+        SOURCE_ID,
+        rank=1,
+        brings_covers=True,  # and asks for a lookup when a player has none
+        is_switched=True,
+        covers_are_switched=True,
+    )
+)
 
 _T = TypeVar("_T")
 

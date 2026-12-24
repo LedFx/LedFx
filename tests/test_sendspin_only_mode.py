@@ -39,8 +39,7 @@ def test_a_core_in_only_mode_leaves_desktop_media_and_devices_alone(
     desktop = {
         name: MagicMock()
         for name in (
-            "SMTCNowPlayingProvider",
-            "MPRISNowPlayingProvider",
+            "local_players",
             "create_monitor",
         )
     }

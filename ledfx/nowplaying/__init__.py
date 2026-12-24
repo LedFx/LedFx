@@ -10,4 +10,7 @@ subsystems via internal APIs and events.
 
 from ledfx.nowplaying.service import NowPlayingService
 
-__all__ = ["NowPlayingService"]
+# The service knows a source once its module is there.
+from ledfx.nowplaying import providers  # isort: skip
+
+__all__ = ["NowPlayingService", "providers"]

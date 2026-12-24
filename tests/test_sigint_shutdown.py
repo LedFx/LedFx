@@ -154,8 +154,7 @@ def stoppable_core() -> LedFxCore:
     core.events = MagicMock()
     core.preview_sampler = MagicMock()
     core.audio_device_monitor = None
-    core._smtc_now_playing = None
-    core._mpris_now_playing = None
+    core._local_players = []
     core.audio_service = MagicMock(spec=AudioService)
     core.http = MagicMock(stop=AsyncMock())
     core.devices = MagicMock(async_shutdown_devices=AsyncMock())
