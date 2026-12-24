@@ -11,17 +11,21 @@ import sys
 FIRST_PORT = 10_001
 LAST_PORT = 16_383 if sys.platform == "win32" else 32_000
 
+_given: set[int] = set()
+
 
 def port_of_its_own() -> int:
     """A port that is free for TCP and UDP, and stays so until the test opens it,
-    and while it has it closed. One from the system (bind to 0, aiohttp's unused_port)
-    can go to another test process as soon as it is closed."""
+    and while it has it closed. Each call gives another one. One from the system
+    (bind to 0, aiohttp's unused_port) can go to another test process as soon as it
+    is closed."""
     ports = _ports_of_this_worker()
     for _ in range(100):
         # Not from random: test processes that seed it alike would all take the
         # same port.
         port = secrets.choice(ports)
-        if _is_free(port):
+        if port not in _given and _is_free(port):
+            _given.add(port)
             return port
     raise AssertionError(f"no free port from {FIRST_PORT} to {LAST_PORT}")
 
