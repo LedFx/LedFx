@@ -43,7 +43,7 @@
 		"@tsconfig/svelte": "^5.0.9",
 		"@types/node": "^26.6.11",
 		"@types/ws": "^8.18.2",
-		"aedes": "^1.2.0",
+		"aedes": "^2.2.0",
 		"bits-ui": "^2.24.0",
 		"clsx": "^2.1.1",
 		"eslint": "^10.16.0",

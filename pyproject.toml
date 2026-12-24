@@ -139,7 +139,7 @@ exclude-newer = "14 days"
 # Our own packages: released and reviewed by us, so no wait. renovate.json has
 # the same list. A date lets in one younger release, such as a security fix, and no
 # newer one. security-fixes.yml adds these and takes them out after 14 days.
-exclude-newer-package = { ledfx-senders = false, aubio-ledfx = false, audio-hotplug = false, pyfastnoiselite-ledfx = false, samplerate-ledfx = false, aiosendspin = "2026-12-14T17:05:00Z", urllib3 = "2026-12-15T06:59:00Z" }
+exclude-newer-package = { ledfx-senders = false, aubio-ledfx = false, audio-hotplug = false, pyfastnoiselite-ledfx = false, samplerate-ledfx = false, aiosendspin = "2026-12-14T17:05:00Z", urllib3 = "2026-12-15T06:59:00Z", linkify-it-py = "2026-12-19T07:02:00Z", soupsieve = "2026-12-19T16:48:00Z", starlette = "2026-12-19T14:20:00Z" }
 # We want to use copy here, since symlink mode means we can't use our own portaudio dll
 # A bit slower, but it works for our use case
 link-mode = "copy"
