@@ -8,8 +8,9 @@ when the sound stops.
 Under **Input**, choose one of these:
 
 - **What the computer plays.** On Windows, LedFx lists each output of the computer as an
-  input too, and takes the usual one by itself. On Linux and macOS you direct the sound to
-  LedFx first: see [below](#what-the-computer-plays).
+  input too, and takes the usual one by itself. The Mac app does the same with **System
+  Audio**, and macOS asks you to allow it. On Linux you direct the sound to LedFx first:
+  see [below](#what-the-computer-plays).
 - **A microphone or the line in** of the computer that LedFx runs on.
 - **A sound server** in your home, such as Music Assistant ([Sendspin](sendspin.md)) or a
   Snapserver ([Snapcast](snapcast.md)). Press **Add a sound server**. No cable is needed,
@@ -91,6 +92,19 @@ Tested on Ubuntu 20.10 64-bit, Raspberry Pi OS (32 and 64-Bit)
 ![image](/_static/audio/direct_audio_linux_cli_in.png)
 
 ### macOS
+
+From macOS 14.2, LedFx lists **System Audio \[Loopback\]** among the inputs. It hears
+everything the Mac plays, and you need nothing else. The LedFx app takes it by itself. macOS
+asks whether LedFx may use the microphone and record the system's audio: allow both.
+
+If the lights don't move while music plays, open **System Settings > Privacy & Security >
+Screen & System Audio Recording**, and turn on LedFx under **System Audio Recording Only**.
+Then start LedFx again.
+
+If you start LedFx in a terminal, macOS may not ask. Add your terminal app in the same place,
+start it again, and choose **System Audio \[Loopback\]** as **Input**.
+
+#### Before macOS 14.2
 
 Tested on macOS Catalina 10.15.7
 

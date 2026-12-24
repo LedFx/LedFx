@@ -14,6 +14,7 @@ import pytest
 import requests
 from numpy.typing import NDArray
 
+from ledfx.effects import audio
 from ledfx.effects.audio import AudioInputSource
 from tests.test_definitions.audio_configs import get_ledfx_audio_configs
 from tests.test_utilities import fake_sounddevice
@@ -21,6 +22,7 @@ from tests.test_utilities.audio_input_guard import (
     NO_PIPEWIRE,
     WITHOUT_THE_FAKE,
     StartsPortAudio,
+    add_no_loopback,
 )
 from tests.test_utilities.consts import SERVER_PATH
 from tests.test_utilities.refusals import Refusals
@@ -45,6 +47,10 @@ def test_the_real_sounddevice_is_refused(
     (refusal,) = refusals.take()
     assert refusal.startswith("starting PortAudio")
     assert Path(__file__).name in refusal  # it says who asked
+
+
+def test_ledfx_adds_no_input_to_a_mac() -> None:
+    assert audio.add_loopback is add_no_loopback
 
 
 def test_ledfx_lists_the_fake_inputs_and_no_other() -> None:

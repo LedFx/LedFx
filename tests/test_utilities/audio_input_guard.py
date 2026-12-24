@@ -6,13 +6,17 @@ sounddevice (fake_sounddevice.py), and may not start PortAudio, through which
 the real one reaches every device. LedFx survives without PortAudio, so an
 attempt to start it is also recorded, and tests/conftest.py fails the test that
 was running. The same goes for a connection to this machine's PipeWire, which
-LedFx watches for restarts.
+LedFx watches for restarts. And on a Mac, LedFx adds no input that hears what the
+Mac plays.
 """
 
+import logging
 import os
 import sys
 from collections.abc import Sequence
 from types import ModuleType
+
+import audio_hotplug
 
 from tests.test_utilities import fake_sounddevice, refusals
 
@@ -51,11 +55,17 @@ def _refuse_pipewire(event: str, args: tuple[object, ...]) -> None:
         raise ConnectsToPipeWire("tests may not use this machine's PipeWire")
 
 
+def add_no_loopback(name: str, *, logger: logging.Logger | None = None) -> bool:
+    """Stands in for audio_hotplug.add_loopback, and answers as on a system without."""
+    return False
+
+
 def install() -> None:
     """Guard this process from now on. It cannot be undone."""
     if "sounddevice" in sys.modules:
         raise RuntimeError("PortAudio had started before the guard was installed")
     sys.meta_path.insert(0, _RefusePortAudio)
+    audio_hotplug.add_loopback = add_no_loopback
     os.environ["PIPEWIRE_RUNTIME_DIR"] = NO_PIPEWIRE
     os.environ.pop("PIPEWIRE_REMOTE", None)
     sys.addaudithook(_refuse_pipewire)

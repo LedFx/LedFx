@@ -25,14 +25,20 @@ from typing import (
 import aubio
 import numpy as np
 import samplerate
+from audio_hotplug import add_loopback
 from typing_extensions import Buffer
 
 SENDSPIN_ONLY = os.getenv("LEDFX_SENDSPIN_ONLY") == "1"
+# The input that hears what a Mac plays, from macOS 14.2. People's settings have the
+# name, so it stays.
+SYSTEM_AUDIO = "System Audio [Loopback]"
 _sounddevice_error: Exception | None = None
 try:
     if SENDSPIN_ONLY:
         sd = None
     else:
+        # Before sounddevice starts PortAudio, which looks for devices only then.
+        add_loopback(SYSTEM_AUDIO)
         import sounddevice as sd
 except Exception as err:  # noqa: BLE001
     # sounddevice starts PortAudio when it is imported. Without a PortAudio
@@ -88,6 +94,7 @@ from ledfx.sendspin.config import is_always_on as is_sendspin_device
 from ledfx.snapcast.config import HOSTAPI_NAME as SNAPCAST_HOSTAPI
 from ledfx.snapcast.stream import SnapcastAudioStream
 from ledfx.stall_watch import SeenInput, StallWatch
+from ledfx.utils import currently_frozen
 
 if TYPE_CHECKING:
     from sounddevice import CallbackFlags
@@ -683,70 +690,27 @@ class AudioInputSource:
         return tuple(AudioInputSource.input_devices().keys())
 
     @staticmethod
-    def default_device_index():
-        """
-        Finds the WASAPI loopback device index of the default output device if it exists
-        If it does not exist, return the default input device index
-        Returns:
-            integer: the sounddevice device index to use for audio input
-        """
+    def default_device_index() -> int | None:
+        """The input to take when none is chosen: what the computer plays, or else
+        the system's default input, or else the first one, if there is one."""
         portaudio = AudioInputSource._portaudio_devices
-        # PortAudio's devices come first. Without any there is no loopback or
-        # system default to prefer, so the first valid (web audio or Sendspin)
-        # device below is the default.
-        device_list = AudioInputSource.query_devices(portaudio)
-        default_output_device_idx = portaudio.default_output
-        default_input_device_idx = portaudio.default_input
-        if len(device_list) == 0 or default_output_device_idx == -1:
-            _LOGGER.warning("No audio output devices found.")
-        else:
-            default_output_device_name = device_list[default_output_device_idx]["name"]
-
-            # We need to run over the device list looking for the target devices name
-            _LOGGER.debug(
-                "Looking for audio loopback device for default output device at index %s: %s",
-                default_output_device_idx,
-                default_output_device_name,
-            )
-            for device_index, device in enumerate(device_list):
-                # sometimes the audio device name string is truncated, so we need to match what we have and Loopback but otherwise be sloppy
-                if (
-                    default_output_device_name in device["name"]
-                    and "[Loopback]" in device["name"]
-                ):
-                    # Return the loopback device index
-                    _LOGGER.debug(
-                        "Found audio loopback device for default output device at index %s: %s",
-                        device_index,
-                        device["name"],
-                    )
-                    return device_index
-
-        # The default input device index is not always valid (i.e no default input devices)
-        # From the same list: the default indexes are into it.
-        valid_device_indexes = tuple(AudioInputSource.input_devices(portaudio))
-        if len(valid_device_indexes) == 0:
-            _LOGGER.warning(
-                "No valid audio input devices found. Unable to use audio reactive effects."
-            )
-            return None
-        else:
-            if default_input_device_idx in valid_device_indexes:
-                _LOGGER.debug(
-                    "No audio loopback device found for default output device. Using default input device at index %s: %s",
-                    default_input_device_idx,
-                    device_list[default_input_device_idx]["name"],
-                )
-                return default_input_device_idx
-            else:
-                # Return the first valid input device index if we can't find a valid default input device
-                first_valid_idx = valid_device_indexes[0]
-                _LOGGER.debug(
-                    "No valid default audio input device found. Using first valid input device at index %s: %s",
-                    first_valid_idx,
-                    device_list[first_valid_idx]["name"],
-                )
-                return first_valid_idx
+        output = None
+        if portaudio.default_output != -1:
+            output = portaudio.devices[portaudio.default_output]["name"]
+        # PortAudio's devices come first in the list of all.
+        for index, device in enumerate(portaudio.devices):
+            name = device["name"]
+            # A host API can cut the output's name short.
+            if output is not None and output in name and "[Loopback]" in name:
+                return index
+            # macOS asks for the permission for an app, but not for most terminals,
+            # where this input is silent.
+            if name == SYSTEM_AUDIO and currently_frozen():
+                return index
+        inputs = AudioInputSource.input_devices(portaudio)
+        if portaudio.default_input in inputs:
+            return portaudio.default_input
+        return next(iter(inputs), None)
 
     @staticmethod
     def query_hostapis(portaudio: PortAudioDevices | None = None):
