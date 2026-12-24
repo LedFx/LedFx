@@ -120,6 +120,17 @@ async def test_the_classic_page_has_files_of_its_own(client: Client, name: str) 
     assert await read(client, f"/classic/{name}") != NEW_FILES[name]
 
 
+async def test_a_browser_that_kept_the_page_of_ledfx_2_reloads(client: Client) -> None:
+    """It asks for a script that LedFx has no more, and would stay blank without one."""
+    async with client.get("/static/js/main.95c8873b.js") as response:
+        assert response.status == 200
+        assert response.content_type == "text/javascript"
+        assert response.headers["Cache-Control"] == "no-cache"
+        assert "location.reload()" in await response.text()
+    for address in re.findall(r'src="(/[^"]+)"', await read(client, "/classic/")):
+        assert "location.reload()" not in (await read(client, address))[:200]
+
+
 async def test_classic_without_a_slash_leads_to_it(client: Client) -> None:
     async with client.get("/classic", allow_redirects=False) as response:
         assert response.status == 301

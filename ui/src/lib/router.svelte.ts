@@ -158,7 +158,8 @@ class Router {
 	#back?: { done: Promise<void>; isDone: () => void };
 
 	constructor() {
-		history.replaceState({ place: this.#place }, '');
+		// Without the "?" that the service worker puts there to leave the page of LedFx 2.
+		history.replaceState({ place: this.#place }, '', location.pathname + location.hash);
 		window.addEventListener('popstate', () => this.#arrive());
 		window.addEventListener('click', (event) => {
 			// Following a link to this very page would take the entry's place away, in Firefox without telling.

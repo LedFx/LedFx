@@ -30,6 +30,14 @@ FILES = (
     "serviceWorker.js",
     "service-worker.js",
 )
+# LedFx 2 didn't say how long a browser may keep its page, so some show it for days after an
+# update, from what they kept. When it then asks for a script that is gone, it gets this
+# instead of staying blank. A reload asks LedFx for the page. Should the old one come even then,
+# as from a server in between that keeps it, this doesn't reload for ever.
+LEAVE_OLD_PAGE = (
+    "const [visit] = performance.getEntriesByType('navigation');"
+    "if (visit?.type !== 'reload') location.reload();"
+)
 # A browser may keep a page or a worker, but asks each time whether there is a newer one.
 ASK_AGAIN = {"Cache-Control": "no-cache"}
 
@@ -70,6 +78,8 @@ def new_page_folder() -> str:
 
 
 def _add_classic_page(router: web.UrlDispatcher) -> None:
+    # Before /static/js, which has these addresses too.
+    router.add_get("/static/js/{name}.js", _script(f"{CLASSIC_PAGE}/static/js"))
     for folder in CLASSIC_FOLDERS:
         router.add_static(f"/{folder}", os.path.join(CLASSIC_PAGE, folder))
     router.add_get("/fonts.css", _file(CLASSIC_PAGE, "fonts.css"))
@@ -79,6 +89,20 @@ def _add_classic_page(router: web.UrlDispatcher) -> None:
     router.add_get("/callback/", _classic_page(ADDED_TO_CLASSIC + AFTER_LOGIN))
     for name in FILES:
         router.add_get(f"/classic/{name}", _file(CLASSIC_PAGE, name))
+
+
+def _script(folder: str) -> Handler:
+    """Answers with the classic page's scripts, and for others with LEAVE_OLD_PAGE."""
+    scripts = {entry.name: entry.path for entry in os.scandir(folder)}
+
+    async def answer(request: web.Request) -> web.StreamResponse:
+        if script := scripts.get(f"{request.match_info['name']}.js"):
+            return web.FileResponse(script)
+        return web.Response(
+            text=LEAVE_OLD_PAGE, content_type="text/javascript", headers=ASK_AGAIN
+        )
+
+    return answer
 
 
 def _file(folder: str, name: str) -> Handler:
