@@ -22190,6 +22190,11 @@ export interface components {
              * @description Where the track is at the time of this answer. While is_playing is true, count on from here: a change notice comes after a pause, a resume or a seek, but not as it plays on. null when the source doesn't tell it
              */
             position_ms: number | null;
+            /**
+             * Song
+             * @description Spotify's id of the song, as a song trigger of the Spotify integration has it; null when the source doesn't tell it
+             */
+            song_id: string | null;
             /** Title */
             title: string | null;
             /** Track */
@@ -22215,8 +22220,8 @@ export interface components {
         };
         /**
          * Trigger
-         * @description A moment of a song that activates a scene. LedFx only keeps it: the
-         *     client that follows Spotify's player activates the scene.
+         * @description A moment of a song that activates a scene, once GET /now-playing shows that
+         *     the song gets there.
          */
         Trigger: {
             /**
@@ -22274,7 +22279,7 @@ export interface components {
             song_id: string;
             /**
              * Song name
-             * @description The song's name, for people to read
+             * @description "Title - Artist", with the first artist only. LedFx knows the song by it when the player has no Spotify id.
              */
             song_name: string;
         };

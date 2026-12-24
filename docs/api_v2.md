@@ -414,6 +414,7 @@ Now playing:
   pause, a resume, a seek or another length, the `now_playing` notice comes: read again.
   None comes as the track plays on, so there is no need to ask from time to time. A
   source that doesn't tell one of the three has `null` there.
+- `track.song_id` is Spotify's id of the song: send it when you create a song trigger.
 - `artwork.src` is LedFx's own copy of the picture: its path in the user's
   assets (`now_playing/now_playing.png`), which an effect's `image_source` takes.
   It can stay the same for the next cover; `artwork.hash` changes. The address
@@ -815,9 +816,16 @@ Behaviour worth knowing:
   again after it `failed`, switch it off and on, or change its settings.
 - A Spotify integration follows [Soloist](https://developer.spotify.com/personal/documentation/soloist),
   Spotify's own speaker program, on LedFx's computer (`soloist --ws 127.0.0.1:9090`):
-  the song is in `GET /now-playing`. Its song triggers LedFx only keeps: a client
-  activates the scene. In v1, `status` says connected while the integration is on, with
-  Soloist or without, as LedFx's old page follows Spotify by itself.
+  the song is in `GET /now-playing`. In v1, `status` says connected while the
+  integration is on, with Soloist or without, as LedFx's old page follows Spotify by
+  itself.
+- LedFx starts the scene of a song trigger when the song that plays now
+  (`GET /now-playing`) gets to its `position_ms`, so the player must tell its
+  position. It knows the song by Spotify's id. Where the player has none, it goes by
+  `song_name`: send `Title - Artist`, with the first artist only.
+- A pause holds the scene back. A jump past its moment doesn't start it. After a jump
+  back it starts again. A step of less than 2 seconds is no jump: players correct their
+  position by that much.
 - A moment of a song has one trigger; a second one is a 409. Its id is made from
   the song and the moment, so neither can be changed: delete it, and create
   another.

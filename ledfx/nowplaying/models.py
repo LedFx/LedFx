@@ -1,5 +1,6 @@
 """Data models for the Now Playing Service."""
 
+import re
 from dataclasses import dataclass, field
 from time import monotonic
 
@@ -44,6 +45,13 @@ class TrackMetadata:
         if self.playing:
             position += monotonic() - self._position_as_of
         return position if self.duration is None else min(position, self.duration)
+
+    @property
+    def song_id(self) -> str | None:
+        """Spotify's id of the song, from a track_id such as spotify:track:… or
+        /com/spotify/track/…. None for a track that isn't Spotify's."""
+        found = re.search(r"spotify[:/]track[:/](\w+)$", self.track_id or "")
+        return found[1] if found else None
 
     def track_identity(self) -> tuple:
         """Return a tuple representing the track identity for change detection.

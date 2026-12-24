@@ -295,6 +295,10 @@ class Track(BaseModel):
     artist: str | None
     album: str | None
     track_id: str | None
+    song_id: str | None = Field(
+        description="Spotify's id of the song, as a song trigger of the Spotify "
+        "integration has it; null when the source doesn't tell it"
+    )
     position_ms: int | None = Field(
         description="Where the track is at the time of this answer. While is_playing "
         "is true, count on from here: a change notice comes after a pause, a resume "
@@ -316,6 +320,7 @@ class Track(BaseModel):
             artist=metadata.artist,
             album=metadata.album,
             track_id=metadata.track_id,
+            song_id=metadata.song_id,
             position_ms=_in_ms(metadata.position_now()),
             duration_ms=_in_ms(metadata.duration),
             is_playing=metadata.playing,

@@ -8,6 +8,7 @@ const TRACK = {
 	artist: 'Test Bed',
 	album: 'Generated',
 	track_id: null,
+	song_id: null,
 	position_ms: null,
 	duration_ms: null,
 	is_playing: null

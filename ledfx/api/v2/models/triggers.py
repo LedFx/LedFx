@@ -21,7 +21,10 @@ class TriggerCreate(BaseModel):
     song_id: str = Field(
         min_length=1, max_length=256, description="Spotify's id of the song"
     )
-    song_name: SongName = Field(description="The song's name, for people to read")
+    song_name: SongName = Field(
+        description='"Title - Artist", with the first artist only. LedFx knows the '
+        "song by it when the player has no Spotify id."
+    )
     position_ms: int = Field(
         ge=0, le=86_400_000, description="How far into the song, in milliseconds"
     )
@@ -47,8 +50,8 @@ class TriggerUpdateView(BaseModel):
 
 
 class Trigger(BaseModel):
-    """A moment of a song that activates a scene. LedFx only keeps it: the
-    client that follows Spotify's player activates the scene."""
+    """A moment of a song that activates a scene, once GET /now-playing shows that
+    the song gets there."""
 
     model_config = _CLOSED
 

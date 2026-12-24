@@ -39075,6 +39075,18 @@
             "description": "Where the track is at the time of this answer. While is_playing is true, count on from here: a change notice comes after a pause, a resume or a seek, but not as it plays on. null when the source doesn't tell it",
             "title": "Position (ms)"
           },
+          "song_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Spotify's id of the song, as a song trigger of the Spotify integration has it; null when the source doesn't tell it",
+            "title": "Song"
+          },
           "title": {
             "anyOf": [
               {
@@ -39103,6 +39115,7 @@
           "artist",
           "album",
           "track_id",
+          "song_id",
           "position_ms",
           "duration_ms",
           "is_playing"
@@ -39142,7 +39155,7 @@
         "type": "object"
       },
       "Trigger": {
-        "description": "A moment of a song that activates a scene. LedFx only keeps it: the\nclient that follows Spotify's player activates the scene.",
+        "description": "A moment of a song that activates a scene, once GET /now-playing shows that\nthe song gets there.",
         "properties": {
           "id": {
             "description": "Made from the song and the moment",
@@ -39238,7 +39251,7 @@
             "type": "string"
           },
           "song_name": {
-            "description": "The song's name, for people to read",
+            "description": "\"Title - Artist\", with the first artist only. LedFx knows the song by it when the player has no Spotify id.",
             "maxLength": 1024,
             "title": "Song name",
             "type": "string"

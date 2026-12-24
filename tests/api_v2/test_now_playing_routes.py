@@ -111,6 +111,7 @@ async def test_read_a_track_and_its_cover(v2_client: Client) -> None:
             "artist": "Artist",
             "album": None,
             "track_id": None,
+            "song_id": None,
             "position_ms": None,
             "duration_ms": None,
             "is_playing": None,
@@ -158,6 +159,23 @@ async def test_the_position_is_as_of_the_answer(
     report(30.25, playing=False)
     now += 2
     assert await timing() == (30250, 210457, False)
+
+
+@pytest.mark.parametrize(
+    ("track_id", "song_id"),
+    [
+        ("spotify:track:2JRo0gjbX4GrCqBYdRohoo", "2JRo0gjbX4GrCqBYdRohoo"),
+        ("/com/spotify/track/2JRo0gjbX4GrCqBYdRohoo", "2JRo0gjbX4GrCqBYdRohoo"),
+        ("/org/mpris/track/1", None),
+    ],
+)
+async def test_the_song_id_is_the_one_that_a_song_trigger_has(
+    v2_client: Client, track_id: str, song_id: str | None
+) -> None:
+    song = TrackMetadata(source_id="mpris", title="Song", track_id=track_id)
+    core_of(v2_client).now_playing.set_metadata("mpris", song)
+    track = (await (await v2_client.get(NOW_PLAYING)).json())["track"]
+    assert (track["track_id"], track["song_id"]) == (track_id, song_id)
 
 
 async def test_a_cover_is_one_of_the_users_assets(

@@ -78,6 +78,7 @@ from ledfx.signals import SignalWatchers
 from ledfx.silence_scene import SilenceSceneController, StartupRecoveryOutcome
 from ledfx.smoke_test import check_modules, check_windows_media
 from ledfx.snapcast_servers import SnapcastServers
+from ledfx.song_moments import SongMoments
 from ledfx.spectrum import Spectrum
 from ledfx.updates import check_for_update
 from ledfx.utils import (
@@ -677,6 +678,7 @@ class LedFxCore:
         # The *providers* are what read the OS media session, and they only run
         # when the user has opted in.
         self.now_playing = NowPlayingService(self)
+        self.song_moments = SongMoments(self)
         if not SENDSPIN_ONLY:
             self._smtc_now_playing = SMTCNowPlayingProvider(self)
             self._mpris_now_playing = MPRISNowPlayingProvider(self)
