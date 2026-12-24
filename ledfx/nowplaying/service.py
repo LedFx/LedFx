@@ -126,6 +126,10 @@ def _names(track: TrackMetadata | None) -> tuple[str | None, ...] | None:
     return None if track is None else (track.title, track.artist, track.album)
 
 
+def _names_a_track(track: TrackMetadata) -> bool:
+    return bool(track.title or track.artist or track.album)
+
+
 def _delete_covers(withdrawn: list[StagedAsset], paths: list[str]) -> None:
     """Delete covers that were taken away, and the thumbnails of these paths."""
     for cover in withdrawn:
@@ -200,6 +204,9 @@ class NowPlayingService:
         self._emitted_playing: bool | None = None
         # What clients of v2 count the position on from.
         self._told: TrackMetadata | None = None
+        # What sources play that are not the active one: one of them shows when
+        # that has nothing.
+        self._elsewhere: dict[str, TrackMetadata] = {}
         # The track that the cover in the state was published for.
         self._cover_of: tuple[str | None, ...] | None = None
 
@@ -242,23 +249,15 @@ class NowPlayingService:
         # Determine if this is a new track
         track_changed = self._detect_track_change(metadata)
 
-        # Activate source on first metadata, or if a higher-priority source
-        # pre-empts the current active source.
-        if self._state.active_source_id is None:
-            self._state.active_source_id = source_id
-            _LOGGER.info("Now Playing active source set to: %s", source_id)
-        elif self._may_take_over(source_id):
-            _LOGGER.info(
-                "Now Playing source pre-empted: %s -> %s",
-                self._state.active_source_id,
-                source_id,
-            )
-            self._state.active_source_id = source_id
-            # Cancel any in-flight resolver work started for the old source.
-            self._art_resolver.cancel_pending()
+        if self._state.active_source_id is None or (
+            _names_a_track(metadata)
+            and (self._shows_nothing() or self._may_take_over(source_id))
+        ):
+            self._activate(source_id)
 
         # Only update state if this provider is the active source
         if source_id != self._state.active_source_id:
+            self._keep_for_later(source_id, metadata)
             _LOGGER.debug(
                 "Ignoring metadata from inactive source: %s (active: %s)",
                 source_id,
@@ -304,6 +303,7 @@ class NowPlayingService:
             # now be wrong - a seek, a pause, or a resume. Send a correction.
             self._emit_song_detected()
 
+        self._show_what_plays_elsewhere()
         return track_changed
 
     async def control(self, action: PlayerAction) -> None:
@@ -319,6 +319,38 @@ class NowPlayingService:
                 Message("player_cannot_now", "The player can't do that at the moment.")
             )
         await do()
+
+    def _activate(self, source_id: str) -> None:
+        previous = self._state.active_source_id
+        if previous == source_id:
+            return
+        _LOGGER.info("Now Playing source: %s -> %s", previous, source_id)
+        if previous is not None and self._state.metadata is not None:
+            self._keep_for_later(previous, self._state.metadata)
+            # Its cover is looked up again when it comes back.
+            self._art_resolver.forget_track()
+        self._elsewhere.pop(source_id, None)
+        self._state.active_source_id = source_id
+
+    def _keep_for_later(self, source_id: str, metadata: TrackMetadata) -> None:
+        if _names_a_track(metadata):
+            self._elsewhere[source_id] = metadata
+        else:
+            self._elsewhere.pop(source_id, None)
+
+    def _shows_nothing(self) -> bool:
+        """A Sendspin server that is connected and silent names no track. One that
+        sent a cover is about to name its track."""
+        metadata, artwork = self._state.metadata, self._state.artwork
+        return not (metadata is not None and _names_a_track(metadata)) and not (
+            artwork is not None and artwork.source_id == self._state.active_source_id
+        )
+
+    def _show_what_plays_elsewhere(self) -> None:
+        if self._elsewhere and self._shows_nothing():
+            source_id = max(self._elsewhere, key=lambda each: _source(each).priority)
+            track = self._elsewhere[source_id]
+            self.set_metadata(source_id, replace(track, position=track.position_now()))
 
     def _may_take_over(self, source_id: str) -> bool:
         """Whether a source comes before the active one, or before none."""
@@ -483,11 +515,12 @@ class NowPlayingService:
             if not did_fit:
                 self._emit_song_detected()  # the last track's cover is this one's
             return False
+        self._state.artwork = artwork
         if source_id != active:
             # An early channel frame may pre-empt a platform provider only
             # once its bytes are live. Failed writes leave its resolver alone.
+            self._activate(source_id)
             self.set_metadata(source_id, TrackMetadata(source_id=source_id))
-        self._state.artwork = artwork
         self._state.updated_at = time.time()
         self._update_current_gradient()
         self._apply_album_art_to_virtuals()
@@ -523,6 +556,7 @@ class NowPlayingService:
         self._update_current_gradient()
         _LOGGER.info("Artwork cleared by %s", source_id)
         self._fire_event(NowPlayingArtworkChangedEvent(source_id, {}))
+        self._show_what_plays_elsewhere()
 
     def drop_the_last_tracks_cover(self) -> None:
         """The current track gets no cover. While that wasn't known, the one of
@@ -560,7 +594,9 @@ class NowPlayingService:
             self._state = NowPlayingState(selected_gradient_variant=prev_variant)
             self._art_resolver.forget_track()
             self._fire_event(NowPlayingClearedEvent(source_id))
+            self._show_what_plays_elsewhere()
         else:
+            self._elsewhere.pop(source_id, None)
             _LOGGER.debug(
                 "Clear requested for inactive source: %s (active: %s)",
                 source_id,
@@ -575,6 +611,8 @@ class NowPlayingService:
         assert_loop_thread(self._ledfx.loop)
         # Else a search that still runs would bring its cover after all.
         self._art_resolver.forget_track()
+        for source_id in [s for s in self._elsewhere if _source(s).is_switched]:
+            del self._elsewhere[source_id]
         active = self._state.active_source_id
         if active is not None and _source(active).is_switched:
             self.clear(active)

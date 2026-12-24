@@ -15,6 +15,7 @@ from ledfx.nowplaying.providers.soloist import (
     SoloistProvider,
 )
 from ledfx.nowplaying.service import NowPlayingService
+from tests.test_utilities.covers import show_cover
 from tests.test_utilities.fake_ledfx import fake_ledfx
 from tests.test_utilities.fake_soloist import CHOSEN, SONG, entity, playback_state
 from tests.test_utilities.fake_soloist import position as at
@@ -99,3 +100,22 @@ async def test_a_podcast_does_not_get_the_cover_that_a_song_waits_for(
         await is_over.wait()
     assert not may_answer.is_set()
     assert not has_cover(core)
+
+
+async def test_a_song_gets_its_cover_back_after_a_server_has_played(
+    core: MagicMock,
+) -> None:
+    def cover_of() -> str | None:
+        artwork = core.now_playing.get_current().artwork
+        return None if artwork is None else artwork.source_id
+
+    song = TrackMetadata(source_id="spotify", title="My Song", artist="Artist")
+    core.now_playing.set_metadata("spotify", song)
+    await until(lambda: cover_of() == "spotify")
+
+    other = TrackMetadata(source_id="sendspin", title="From the server")
+    core.now_playing.set_metadata("sendspin", other)
+    assert show_cover(core.now_playing, "sendspin", png_bytes(8, 8), "image/png")
+    core.now_playing.set_metadata("sendspin", TrackMetadata(source_id="sendspin"))
+    core.now_playing.clear_artwork("sendspin")
+    await until(lambda: cover_of() == "spotify")

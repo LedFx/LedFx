@@ -17,7 +17,7 @@ Open **Audio** and press **Show it on your lights**.
   MusicBrainz to find the cover: see [Privacy](../privacy.md). Switching it off again
   deletes the cover that LedFx kept.
 
-While you listen to a Sendspin server, only that server counts.
+While a Sendspin server has a track, also a paused one, only that server counts.
 
 ## What your lights can do
 

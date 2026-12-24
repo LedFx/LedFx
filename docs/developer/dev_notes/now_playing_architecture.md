@@ -137,10 +137,13 @@ Multiple providers may send metadata simultaneously. The service uses a static p
 | Source | Priority |
 |---|---|
 | `sendspin` | 10 |
+| `spotify` | 5 |
 | `mpris` | 2 |
 | `smtc` | 1 |
 
 A new source pre-empts the current active source only if its priority is **strictly greater**. When a higher-priority source takes over, any in-flight album-art resolver work is cancelled.
+
+A source that names no track, such as a Sendspin server that is connected and silent, never pre-empts another, and gives way to any that names one. The service remembers what the other sources play: when the active one ends or falls silent, the one of them with the highest priority shows at once.
 
 ---
 
@@ -348,4 +351,4 @@ The service is provider-agnostic. Any new provider needs only to:
 3. Call `ledfx.now_playing.clear(source_id)` on disconnect
 4. Add an entry in `_SOURCES` in `service.py`: its priority, whether it brings covers, and whether `now_playing_enabled` switches it
 
-Candidate future providers: Music Assistant, Spotify, Linux MPRIS, browser integrations.
+Candidate future providers: Music Assistant, browser integrations.
