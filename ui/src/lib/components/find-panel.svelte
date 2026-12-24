@@ -1,10 +1,11 @@
 <!-- A search on a button, and what answers it. -->
-<script lang="ts" generics="Found">
+<script lang="ts" generics="Found extends { name: string }">
 	import RadarIcon from '@lucide/svelte/icons/radar';
 	import { onMount, type Snippet } from 'svelte';
 	import { Button } from '$lib/components/ui/button';
 	import { m } from '$lib/paraglide/messages.js';
 	import { Submission } from '$lib/state/submission.svelte';
+	import { byName } from '$lib/text';
 	import ErrorText from './error-text.svelte';
 
 	interface Props {
@@ -19,13 +20,11 @@
 		/** What else to look at when nothing answered, one line each. */
 		hints?: string[];
 		/** What may keep it from finding anything. */
-		note?: string | null;
+		note?: string | Snippet | null;
 		/** One runs that nobody here started. */
 		isSearching?: boolean;
-		/** The search is a second way: what is found matters more than its button. */
+		/** The page's main action is another one, so the button has an outline. */
 		isAside?: boolean;
-		/** What the button says then. */
-		again?: string;
 		/** Not only on the button: it asks something of the user's own, not the network. */
 		searchesAtOnce?: boolean;
 		keyOf: (found: Found) => string;
@@ -46,7 +45,6 @@
 		note,
 		isSearching = false,
 		isAside = false,
-		again = m.find_panel_search_now(),
 		searchesAtOnce = false,
 		keyOf,
 		search,
@@ -79,20 +77,22 @@
 				<RadarIcon class={[searches && 'motion-safe:animate-pulse']} />
 				{searches
 					? m.find_panel_searching()
-					: isAside
-						? again
-						: found
-							? m.find_panel_search_again()
-							: m.action_search()}
+					: found
+						? m.find_panel_search_again()
+						: m.action_search()}
 			</Button>
 		</div>
 	</form>
 	<ErrorText message={request.problem} class="mt-3" />
 	<div role="status">
 		{#each failures as failure (failure)}
-			<p class="mt-3 text-sm text-destructive">{failure}</p>
+			<ErrorText message={failure} class="mt-3" />
 		{/each}
-		{#if note}<p class="mt-3 text-sm">{note}</p>{/if}
+		{#if note}
+			<p class="mt-3 text-sm">
+				{#if typeof note === 'string'}{note}{:else}{@render note()}{/if}
+			</p>
+		{/if}
 		{#if found?.length === 0 && !searches && !request.problem && failures.length === 0}
 			<p class="mt-3 text-sm">{nothing}</p>
 			{#each hints as hint (hint)}
@@ -102,7 +102,7 @@
 	</div>
 	{#if found && found.length > 0}
 		<ul class="mt-4 divide-y border-t" aria-label={m.find_panel_found()}>
-			{#each found as each (keyOf(each))}{@render row(each)}{/each}
+			{#each found.toSorted(byName) as each (keyOf(each))}{@render row(each)}{/each}
 		</ul>
 	{/if}
 	{@render footer?.()}

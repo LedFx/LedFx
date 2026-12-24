@@ -29,6 +29,8 @@ test('make a light of two devices, trim it, show its parts, rename it, remove it
 	const pixels = page.getByRole('form', { name: 'Pixels' });
 	const save = pixels.getByRole('button', { name: 'Save' });
 	await expect(save).toBeDisabled();
+	await pixels.getByRole('button', { name: 'Move Part 1 down' }).click();
+	await expect(pixels.getByRole('button', { name: 'Move Part 2 up' })).toBeVisible();
 	await pixels.getByRole('button', { name: 'Move Part 2 up' }).click();
 	await expect(pixels.getByRole('button', { name: 'Move Part 1 down' })).toBeVisible();
 	const first = pixels.getByRole('spinbutton', { name: 'Part 1: first pixel' });

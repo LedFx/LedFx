@@ -5,6 +5,7 @@
 	import LoaderIcon from '@lucide/svelte/icons/loader-circle';
 	import type { Integration } from '$lib/api/types';
 	import { m } from '$lib/paraglide/messages.js';
+	import TroubleBox from './trouble-box.svelte';
 	import TroubleText from './trouble-text.svelte';
 
 	let { integration, checks = [] }: { integration: Integration; checks?: string[] } = $props();
@@ -26,11 +27,7 @@
 			: m.integration_connection_starting()}
 	</p>
 {:else if hasFailed}
-	<section
-		role="status"
-		aria-labelledby="no-connection"
-		class="mb-6 grid max-w-3xl gap-2 rounded-xl border border-destructive/40 bg-card p-4 text-sm md:px-5"
-	>
+	<TroubleBox aria-labelledby="no-connection" class="mb-6 grid max-w-3xl gap-2">
 		<h2 id="no-connection" class="font-medium">
 			{#if address}
 				{m.integration_connection_none({ address })}
@@ -49,5 +46,5 @@
 		<p class="text-muted-foreground">
 			{isWaiting ? m.integration_connection_trying() : m.integration_connection_stopped()}
 		</p>
-	</section>
+	</TroubleBox>
 {/if}

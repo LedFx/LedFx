@@ -2,6 +2,7 @@
 	import type { Settings } from '$lib/api/types';
 	import AddHub from '$lib/components/add-hub.svelte';
 	import FoundList from '$lib/components/found-list.svelte';
+	import NoMatch from '$lib/components/no-match.svelte';
 	import PageHeader from '$lib/components/page-header.svelte';
 	import SearchField from '$lib/components/search-field.svelte';
 	import SettingsForm from '$lib/components/settings-form.svelte';
@@ -9,7 +10,7 @@
 	import { m } from '$lib/paraglide/messages.js';
 	import { goTo, href } from '$lib/router.svelte';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
-	import { byName, isFound } from '$lib/text';
+	import { isFound } from '$lib/text';
 	import NotFoundPage from './not-found-page.svelte';
 
 	/** The type in the address. Without one, the page asks for it. */
@@ -21,9 +22,12 @@
 	const hubType = $derived(type?.hubType ? ledfx.hubType(type.hubType) : undefined);
 
 	let search = $state('');
-	const found = $derived(
-		ledfx.deviceTypes.filter(({ id, name }) => isFound(search, name, id)).toSorted(byName)
-	);
+	let field = $state<SearchField>();
+	function showAll() {
+		search = '';
+		field?.focus();
+	}
+	const found = $derived(ledfx.deviceTypes.filter(({ id, name }) => isFound(search, name, id)));
 
 	async function add(config: Settings) {
 		const { id, light } = await ledfx.api.addDevice(type!.id, config);
@@ -38,12 +42,12 @@
 	/>
 	<div class="grid max-w-xl grid-cols-1 gap-8">
 		<FoundList />
-		<TypeList
-			types={found}
-			to={(id) => href({ name: 'add-device', type: id })}
-			none={m.add_device_no_type({ search })}
-		>
+		<TypeList types={found} to={(id) => href({ name: 'add-device', type: id })}>
+			{#snippet none()}
+				<NoMatch text={m.add_device_no_type({ search })} {showAll} />
+			{/snippet}
 			<SearchField
+				bind:this={field}
 				bind:value={search}
 				label={m.add_device_search_label()}
 				placeholder={m.add_device_search({ count: ledfx.deviceTypes.length })}

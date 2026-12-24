@@ -17,6 +17,7 @@
 	import { isFound } from '$lib/text';
 	import ConfirmDialog from '../confirm-dialog.svelte';
 	import ErrorText from '../error-text.svelte';
+	import NoMatch from '../no-match.svelte';
 	import PictureTile from '../picture-tile.svelte';
 	import SearchField from '../search-field.svelte';
 	import UseList from '../use-list.svelte';
@@ -56,6 +57,13 @@
 
 	const chosen = $derived(pictures.find((each) => each.path === path));
 	let search = $state('');
+	let field = $state<SearchField>();
+	function showAll() {
+		search = '';
+		field?.focus();
+		// With only a few pictures the search goes with what was typed.
+		void keepFocus(goOn);
+	}
 	const found = $derived(pictures.filter(({ name }) => isFound(search, name)));
 	const groups = $derived(
 		[
@@ -168,6 +176,7 @@
 		<ErrorText message={submission.problem} />
 		{#if pictures.length > MANY || search}
 			<SearchField
+				bind:this={field}
 				bind:value={search}
 				label={m.picture_dialog_search()}
 				placeholder={m.picture_dialog_search_all({ count: pictures.length })}
@@ -198,7 +207,7 @@
 				</section>
 			{:else}
 				{#if search}
-					<p class="text-sm text-muted-foreground">{m.picture_dialog_none({ search })}</p>
+					<NoMatch text={m.picture_dialog_none({ search })} {showAll} />
 				{/if}
 			{/each}
 		</div>

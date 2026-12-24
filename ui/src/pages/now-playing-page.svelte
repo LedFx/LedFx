@@ -37,12 +37,13 @@
 			<section class="flex items-center gap-4 panel p-4 md:p-5" aria-label={PLAYERS}>
 				<div class="min-w-0 flex-1 text-sm">
 					<h2 class="text-base font-medium">{PLAYERS}</h2>
-					<p class="text-muted-foreground">
+					<p id="players-about" class="text-muted-foreground">
 						{m.now_playing_players_about()}
 					</p>
 				</div>
 				<QuickSwitch
 					name={PLAYERS}
+					describedby="players-about"
 					isOn={ledfx.nowPlaying.asksPlayers}
 					turn={ledfx.api.setPlayersAsked}
 				/>

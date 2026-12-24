@@ -46,7 +46,7 @@
 				<span id="{uid}-name" class="truncate">{name}</span>
 				{#if kind && kind !== name}<Badge variant="outline">{kind}</Badge>{/if}
 			</p>
-			<p class="truncate text-muted-foreground">{facts}</p>
+			<p class="break-words text-muted-foreground">{facts}</p>
 		</div>
 		{#if to}
 			<a

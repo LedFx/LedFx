@@ -26,6 +26,7 @@
 	import { LedPointer } from '$lib/state/led-pointer.svelte';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
 	import { tellSwitchedOff } from '$lib/switched-off';
+	import { byName } from '$lib/text';
 	import { Submission } from '$lib/state/submission.svelte';
 	import NotFoundPage from './not-found-page.svelte';
 
@@ -152,6 +153,7 @@
 	const available = $derived(
 		ledfx.devices
 			.filter(({ pixels }) => pixels > 0)
+			.toSorted(byName)
 			.map((device) => {
 				const first = firstFree(layout.blocks, device);
 				return { device, first, left: device.pixels - first };

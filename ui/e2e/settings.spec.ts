@@ -116,7 +116,7 @@ test('export everything, start over, and get it back from the file', async ({ pa
 	await page.getByRole('button', { name: 'Start over…' }).click();
 	await confirm('Start over');
 	await expect.poll(lights, { timeout: 20_000 }).toBe(0);
-	await page.getByRole('link', { name: 'Lights' }).click();
+	await page.getByRole('link', { name: 'Lights', exact: true }).click();
 	await expect(page.getByRole('region', { name: 'First steps' })).toBeVisible({ timeout: 20_000 });
 
 	await page.getByRole('link', { name: 'Settings' }).click();

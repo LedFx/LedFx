@@ -14,6 +14,6 @@ test('a LedFx that can’t read its config says so, and an import brings everyth
 	await page.getByLabel('Config file').setInputFiles(FIXTURE_CONFIG);
 	await page.getByRole('dialog').getByRole('button', { name: 'Import' }).click();
 	await expect(notice).toBeHidden({ timeout: 20_000 });
-	await page.getByRole('link', { name: 'Lights' }).click();
+	await page.getByRole('link', { name: 'Lights', exact: true }).click();
 	await expect(page.getByRole('link', { name: 'Shelf strip', exact: true })).toBeVisible();
 });

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import DownloadIcon from '@lucide/svelte/icons/download';
 	import type { LogLine } from '$lib/api/types';
+	import NoMatch from '$lib/components/no-match.svelte';
 	import PageHeader from '$lib/components/page-header.svelte';
 	import SearchField from '$lib/components/search-field.svelte';
 	import Switcher from '$lib/components/switcher.svelte';
@@ -22,6 +23,12 @@
 	let lines = $state.raw<LogLine[]>([]);
 	let search = $state('');
 	let level = $state<(typeof LEVELS)[number]['key']>('all');
+	let field = $state<SearchField>();
+	function showAll() {
+		search = '';
+		level = 'all';
+		field?.focus();
+	}
 	const shown = $derived(
 		lines.filter(
 			(line) =>
@@ -69,9 +76,10 @@
 
 <div class="mb-4 flex flex-wrap gap-3">
 	<SearchField
+		bind:this={field}
 		bind:value={search}
 		label={m.log_search()}
-		placeholder={m.action_search()}
+		placeholder={m.log_search_all({ count: lines.length })}
 		class="min-w-48 flex-1 sm:max-w-sm"
 	/>
 	<Switcher bind:value={level} label={m.log_show()} options={LEVELS} />
@@ -105,7 +113,11 @@
 		</li>
 	{:else}
 		<li class="m-auto font-sans text-sm text-muted-foreground">
-			{lines.length === 0 ? m.log_nothing() : m.log_no_match()}
+			{#if lines.length === 0}
+				{m.log_nothing()}
+			{:else}
+				<NoMatch text={search ? m.log_no_match({ search }) : m.log_no_problems()} {showAll} />
+			{/if}
 		</li>
 	{/each}
 </ol>

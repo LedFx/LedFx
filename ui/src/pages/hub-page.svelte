@@ -8,6 +8,7 @@
 	import RemovalList from '$lib/components/removal-list.svelte';
 	import RemoveButton from '$lib/components/remove-button.svelte';
 	import SettingsForm from '$lib/components/settings-form.svelte';
+	import TroubleBox from '$lib/components/trouble-box.svelte';
 	import TroubleText from '$lib/components/trouble-text.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import { m } from '$lib/paraglide/messages.js';
@@ -24,7 +25,6 @@
 
 	let pairing = $state<PairDialog>();
 	const pairAgain = () => attempt(m.hub_pair_failed(), () => pairing!.pair(id));
-	const TROUBLE = 'rounded-xl border border-destructive/40 bg-card p-4 text-sm md:px-5';
 	const save = (changes: Settings) => ledfx.api.updateHub(id, changes);
 </script>
 
@@ -50,9 +50,9 @@
 	</PageHeader>
 	<div class="grid max-w-xl grid-cols-1 gap-6">
 		{#if !hub.address}
-			<p role="status" class={TROUBLE}>{m.hub_no_address()}</p>
+			<TroubleBox>{m.hub_no_address()}</TroubleBox>
 		{:else if hub.trouble}
-			<div role="status" class={['flex flex-wrap items-center justify-between gap-4', TROUBLE]}>
+			<TroubleBox class="flex flex-wrap items-center justify-between gap-4">
 				<p class="min-w-48 flex-1">
 					<TroubleText trouble={hub.trouble} />
 					{#if !hub.needsPairing}
@@ -62,15 +62,18 @@
 				{#if hub.needsPairing}
 					<Button size="lg" onclick={pairAgain}>{m.hub_pair_again()}</Button>
 				{/if}
-			</div>
+			</TroubleBox>
 		{/if}
 		{#if hub.online}<BehindHub {hub} />{/if}
-		<SettingsForm
-			label={m.shared_connection()}
-			fields={ledfx.fieldsOf(type).filter(({ key }) => type?.changeable.includes(key))}
-			config={hub.config}
-			{save}
-		/>
+		<section aria-labelledby="connection">
+			<h2 id="connection" class="mb-3 font-medium">{m.shared_connection()}</h2>
+			<SettingsForm
+				label={m.shared_connection()}
+				fields={ledfx.fieldsOf(type).filter(({ key }) => type?.changeable.includes(key))}
+				config={hub.config}
+				{save}
+			/>
+		</section>
 	</div>
 	<PairDialog bind:this={pairing} />
 {:else}

@@ -1,5 +1,6 @@
 <!-- What LedFx found by itself and doesn't have yet. Nothing is added until somebody says so. -->
 <script lang="ts">
+	import { ParaglideMessage } from '@inlang/paraglide-js-svelte';
 	import { onDestroy } from 'svelte';
 	import { SvelteMap } from 'svelte/reactivity';
 	import { toast } from 'svelte-sonner';
@@ -10,7 +11,7 @@
 	import { Button } from '$lib/components/ui/button';
 	import { focusTitle } from '$lib/focus';
 	import { m } from '$lib/paraglide/messages.js';
-	import { goTo } from '$lib/router.svelte';
+	import { goTo, href } from '$lib/router.svelte';
 	import { attempt } from '$lib/state/attempt';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
 	import { byName, inWords } from '$lib/text';
@@ -42,7 +43,7 @@
 		return [...now, ...rest].filter(isOffered).toSorted(byName);
 	});
 	const ignored = $derived(
-		ledfx.onNetwork.offers.filter((offer) => offer.isIgnored && isOffered(offer))
+		ledfx.onNetwork.offers.filter((offer) => offer.isIgnored && isOffered(offer)).toSorted(byName)
 	);
 	let showsIgnored = $state(false);
 
@@ -133,6 +134,14 @@
 	const nameOf = ({ id, name }: Offer) => (id && ledfx.device(id)?.name) || name;
 </script>
 
+{#snippet offNote()}
+	<ParaglideMessage message={m.found_list_off}>
+		{#snippet link({ children })}
+			<a href={href({ name: 'settings' })} class="text-link">{@render children?.()}</a>
+		{/snippet}
+	</ParaglideMessage>
+{/snippet}
+
 {#if !onlyOffers || offers.length > 0}
 	<div class={['min-w-0', className]}>
 		<FindPanel
@@ -140,7 +149,7 @@
 			{about}
 			nothing={m.found_list_nothing()}
 			{hints}
-			note={looking === 'off' ? m.found_list_off() : looking === 'offline' ? undefined : reason}
+			note={looking === 'off' ? offNote : looking === 'offline' ? undefined : reason}
 			found={hasLooked ? offers : undefined}
 			{failures}
 			isSearching={isSearching || looking === 'starting'}

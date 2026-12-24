@@ -54,6 +54,7 @@
 					{name}
 					facts={address}
 					to={key ? href({ name: 'sound-server', id: key }) : undefined}
+					action={m.add_sound_server_add()}
 					add={() => add('sendspin', { name, server_url: address })}
 				/>
 			{/snippet}

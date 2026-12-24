@@ -3,6 +3,7 @@
 	import { m } from '$lib/paraglide/messages.js';
 	import MusicIcon from '@lucide/svelte/icons/music';
 	import type { SongAction } from '$lib/api/types';
+	import { keepFocusIn } from '$lib/focus';
 	import { attempt } from '$lib/state/attempt';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
 	import PlayTime from './play-time.svelte';
@@ -21,11 +22,22 @@
 	};
 	const press = (action: SongAction) =>
 		attempt(m.track_failed(), () => ledfx.api.controlSong(action));
+	let section = $state<HTMLElement>();
+	// What the player can do changes: there may be no next song, or it plays elsewhere now.
+	$effect.pre(() => {
+		void [track, actions];
+		keepFocusIn(section);
+	});
 	/** The address of a cover that didn't come. */
 	let missing = $state<string>();
 </script>
 
-<div class="flex min-w-0 items-center gap-4" role="group" aria-label={m.page_now_playing()}>
+<div
+	bind:this={section}
+	class="flex min-w-0 items-center gap-4"
+	role="group"
+	aria-label={m.page_now_playing()}
+>
 	{#if track && cover && cover !== missing}
 		<img
 			src={cover}

@@ -14,6 +14,7 @@
 	import { keepFocus } from '$lib/focus';
 	import { m } from '$lib/paraglide/messages.js';
 	import { href } from '$lib/router.svelte';
+	import { byName } from '$lib/text';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
 	import { preferences } from '$lib/state/preferences.svelte';
 
@@ -60,7 +61,7 @@
 	{/if}
 	<AllLights />
 	<ul class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-		{#each ledfx.virtuals as light (light.id)}
+		{#each ledfx.virtuals.toSorted(byName) as light (light.id)}
 			<li><LightCard {light} /></li>
 		{/each}
 	</ul>

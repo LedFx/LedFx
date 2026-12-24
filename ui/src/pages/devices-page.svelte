@@ -1,19 +1,23 @@
 <script lang="ts">
 	import PlusIcon from '@lucide/svelte/icons/plus';
-	import type { Device } from '$lib/api/types';
+	import type { Device, HubId } from '$lib/api/types';
 	import DeviceStatus from '$lib/components/device-status.svelte';
 	import EmptyState from '$lib/components/empty-state.svelte';
 	import FoundList from '$lib/components/found-list.svelte';
 	import HubStatus from '$lib/components/hub-status.svelte';
 	import LightChip from '$lib/components/light-chip.svelte';
 	import PageHeader from '$lib/components/page-header.svelte';
+	import PairDialog from '$lib/components/pair-dialog.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import { m } from '$lib/paraglide/messages.js';
 	import { href } from '$lib/router.svelte';
+	import { attempt } from '$lib/state/attempt';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
 	import { byName } from '$lib/text';
 
 	const ledfx = useLedFx();
+	let pairing = $state<PairDialog>();
+	const pairAgain = (id: HubId) => attempt(m.hub_pair_failed(), () => pairing!.pair(id));
 	const devices = $derived(ledfx.devices.toSorted(byName));
 	const hubs = $derived(ledfx.hubs.toSorted(byName));
 	/** LedFx reaches them by itself. */
@@ -63,7 +67,7 @@
 	{const behind = $derived(devices.filter((device) => device.hub === hub.id))}
 	<section aria-labelledby="hub-{hub.id}" class="mb-6 overflow-hidden panel">
 		<div class="flex flex-wrap items-center gap-x-6 gap-y-2 p-4">
-			<div class="min-w-0 flex-1">
+			<div class="min-w-40 flex-1">
 				<h2 id="hub-{hub.id}" class="truncate font-medium">
 					<a href={href({ name: 'hub', id: hub.id })} class="text-link">{hub.name}</a>
 				</h2>
@@ -72,11 +76,13 @@
 				</p>
 			</div>
 			<HubStatus {hub} />
-			<Button variant="outline" href={href({ name: 'hub', id: hub.id })}>
-				{#if !hub.address}{m.hub_enter_address()}
-				{:else if hub.needsPairing}{m.hub_pair_again()}
-				{:else}{m.devices_page_choose()}{/if}
-			</Button>
+			{#if hub.address && hub.needsPairing}
+				<Button variant="outline" onclick={() => pairAgain(hub.id)}>{m.hub_pair_again()}</Button>
+			{:else}
+				<Button variant="outline" href={href({ name: 'hub', id: hub.id })}>
+					{hub.address ? m.devices_page_choose() : m.hub_enter_address()}
+				</Button>
+			{/if}
 		</div>
 		{#if behind.length > 0}
 			<ul class="divide-y border-t sm:pl-4">
@@ -92,3 +98,4 @@
 {:else if hubs.length === 0}
 	<EmptyState title={m.devices_page_empty()}>{m.devices_page_empty_about()}</EmptyState>
 {/if}
+<PairDialog bind:this={pairing} />

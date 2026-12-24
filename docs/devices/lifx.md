@@ -41,7 +41,7 @@ LedFx automatically detects your LIFX device type when you add it, including num
 ### Let LedFx find it
 
 LedFx looks for LIFX lights by itself. Open **Devices** and press **Add a device**: they
-are under **Found on your network**, where you press **Add**. **Search now** looks again.
+are under **Found on your network**, where you press **Add**. **Search** looks at once, and then says **Search again**.
 
 Are your lights in another network, such as a VLAN? Then change **LIFX broadcast address**
 under **Settings**, **Advanced**, to the broadcast address of that network. **LIFX search

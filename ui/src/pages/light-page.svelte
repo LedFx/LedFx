@@ -13,13 +13,14 @@
 	import OnScreenNote from '$lib/components/on-screen-note.svelte';
 	import PageHeader from '$lib/components/page-header.svelte';
 	import RemoveLight from '$lib/components/remove-light.svelte';
+	import StatusText from '$lib/components/status-text.svelte';
 	import Switcher from '$lib/components/switcher.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import { onScreenOnly } from '$lib/on-screen';
 	import { m } from '$lib/paraglide/messages.js';
 	import { href } from '$lib/router.svelte';
 	import { attempt } from '$lib/state/attempt';
-	import { listed } from '$lib/text';
+	import { inWords, listed } from '$lib/text';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
 	import { tellSwitchedOff, tookOver, whyOff } from '$lib/switched-off';
 	import NotFoundPage from './not-found-page.svelte';
@@ -31,15 +32,14 @@
 	const other = $derived(light && tookOver(light, ledfx.virtuals));
 	const summary = $derived.by(() => {
 		if (!light) return '';
-		const devices = ledfx
-			.devicesOf(light)
-			.map((device) => (device.online ? device.name : m.light_page_offline({ name: device.name })));
+		const devices = ledfx.devicesOf(light).map(({ name }) => name);
 		if (light.segments.some((part) => ledfx.isMissing(part))) devices.push(m.light_page_missing());
 		const count = light.led_count;
 		const names = listed(devices);
 		return names ? m.light_page_pixels_on({ count, devices: names }) : m.shared_pixels({ count });
 	});
 
+	const offline = $derived(light ? ledfx.devicesOf(light).filter(({ online }) => !online) : []);
 	const onScreen = $derived(light && onScreenOnly(ledfx, light));
 
 	let starting = $state<string>();
@@ -83,6 +83,17 @@
 		title={light.name}
 		{summary}
 	>
+		{#if offline.length > 0}
+			<StatusText
+				tone="bad"
+				text={offline.length < 3
+					? m.light_page_offline({
+							count: offline.length,
+							names: inWords(offline.map(({ name }) => name))
+						})
+					: m.shared_devices_offline({ count: offline.length })}
+			/>
+		{/if}
 		<Button
 			variant="ghost"
 			size="lg"

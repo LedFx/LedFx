@@ -40,7 +40,6 @@
 	search={look}
 	searchesAtOnce
 	isAside
-	again={m.behind_hub_look_again()}
 >
 	{#snippet row(each)}
 		{#if each.device}

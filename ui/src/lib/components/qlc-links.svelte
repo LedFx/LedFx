@@ -16,7 +16,7 @@
 	const ledfx = useLedFx();
 
 	let widgets = $state.raw<QlcWidget[]>([]);
-	let links = $state.raw<QlcLink[]>([]);
+	let links = $state.raw<QlcLink[]>();
 	let events = $state.raw<QlcEvent[]>([]);
 	let problem = $state<string>();
 	const read = latest(async () => {
@@ -73,6 +73,7 @@
 	<ErrorText message={problem} class="p-4" />
 	<LinkList
 		{links}
+		failed={problem !== undefined}
 		about={(link) => ({
 			label: labelOf(all, link.when),
 			summary: summaryOf(link),
@@ -90,7 +91,7 @@
 	link={edited}
 	choices={all.filter(
 		({ when }) =>
-			(edited && isSame(edited.when, when)) || !links.some((link) => isSame(link.when, when))
+			(edited && isSame(edited.when, when)) || !links?.some((link) => isSame(link.when, when))
 	)}
 	{widgets}
 	save={(draft) =>

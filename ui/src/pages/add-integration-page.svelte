@@ -1,33 +1,34 @@
 <script lang="ts">
-	import ChevronRightIcon from '@lucide/svelte/icons/chevron-right';
 	import PlugIcon from '@lucide/svelte/icons/plug';
 	import type { Settings } from '$lib/api/types';
 	import BrokerSearch from '$lib/components/broker-search.svelte';
 	import IntegrationGuide from '$lib/components/integration-guide.svelte';
 	import PageHeader from '$lib/components/page-header.svelte';
 	import SettingsForm from '$lib/components/settings-form.svelte';
+	import TypeList from '$lib/components/type-list.svelte';
 	import { formFields, GUIDES } from '$lib/integration-guides';
 	import { m } from '$lib/paraglide/messages.js';
 	import { goTo, href } from '$lib/router.svelte';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
-	import { byName } from '$lib/text';
 	import NotFoundPage from './not-found-page.svelte';
 
 	/** The type in the address. Without one, the page asks for it. */
 	let { type: chosen }: { type?: string } = $props();
 	const ledfx = useLedFx();
+	const has = (type: string) => ledfx.integrations.filter((each) => each.type === type).length;
 	const types = $derived(
 		ledfx.integrationTypes
 			.filter(({ canAdd }) => canAdd)
-			.map((type) => ({ ...type, Icon: GUIDES[type.id]?.icon ?? PlugIcon }))
-			.toSorted(byName)
+			.map((type) => ({
+				...type,
+				Icon: GUIDES[type.id]?.icon ?? PlugIcon,
+				note: has(type.id) > 0 ? m.add_integration_page_have({ count: has(type.id) }) : undefined
+			}))
 	);
 	const type = $derived(types.find(({ id }) => id === chosen));
 	const guide = $derived(type && GUIDES[type.id]);
 
 	let form = $state<SettingsForm>();
-
-	const has = (type: string) => ledfx.integrations.filter((each) => each.type === type).length;
 
 	async function add(config: Settings) {
 		const id = await ledfx.api.addIntegration(type!.id, { ...guide?.start?.(ledfx), ...config });
@@ -41,28 +42,9 @@
 		title={m.page_add_integration()}
 		summary={m.add_integration_page_summary()}
 	/>
-	<ul class="grid max-w-5xl grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-		{#each types as { id, name, summary, Icon } (id)}
-			<li>
-				<a
-					href={href({ name: 'add-integration', type: id })}
-					class="flex h-full items-start gap-4 panel p-5 hover:bg-accent focus-visible:bg-accent"
-				>
-					<span class="grid size-10 shrink-0 place-content-center rounded-lg bg-secondary">
-						<Icon class="size-5" aria-hidden="true" />
-					</span>
-					<span class="min-w-0 flex-1 text-sm">
-						<span class="block text-base font-medium">{name}</span>
-						<span class="block text-muted-foreground">{summary}</span>
-						{#if has(id)}<span class="mt-2 block text-online">
-								{m.add_integration_page_have({ count: has(id) })}
-							</span>{/if}
-					</span>
-					<ChevronRightIcon class="mt-1 size-4 text-muted-foreground" aria-hidden="true" />
-				</a>
-			</li>
-		{/each}
-	</ul>
+	<div class="max-w-xl">
+		<TypeList {types} to={(id) => href({ name: 'add-integration', type: id })} />
+	</div>
 {:else if type}
 	<PageHeader
 		back={{ to: href({ name: 'add-integration' }), label: m.page_add_integration() }}

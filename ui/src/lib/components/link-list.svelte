@@ -1,9 +1,11 @@
 <!-- What does what: each can be turned on or off, changed and removed. -->
 <script lang="ts" generics="Link extends { id: string }">
+	import type { Snippet } from 'svelte';
 	import PencilIcon from '@lucide/svelte/icons/pencil';
 	import PlusIcon from '@lucide/svelte/icons/plus';
 	import XIcon from '@lucide/svelte/icons/x';
 	import { Button } from '$lib/components/ui/button';
+	import { Skeleton } from '$lib/components/ui/skeleton';
 	import { keepFocus } from '$lib/focus';
 	import { m } from '$lib/paraglide/messages.js';
 	import { attempt } from '$lib/state/attempt';
@@ -11,7 +13,10 @@
 	import QuickSwitch from './quick-switch.svelte';
 
 	interface Props {
-		links: Link[];
+		/** Not there until LedFx has told them. */
+		links: Link[] | undefined;
+		/** LedFx couldn't say what there is, which is then said above. */
+		failed?: boolean;
 		/** Where they are turned on and off, one that is neither can only be removed. */
 		about: (link: Link) => { label: string; summary: string; isOn?: boolean };
 		/** When there are none. */
@@ -19,7 +24,7 @@
 		/** What the button says that makes a new one. */
 		add?: string;
 		/** Why none can be added now. */
-		cantAdd?: string;
+		cantAdd?: string | Snippet;
 		/** Why none can be added or changed now. */
 		blocked?: string;
 		/** Without it they are always on. */
@@ -30,6 +35,7 @@
 	}
 	let {
 		links,
+		failed = false,
 		about,
 		empty,
 		add = m.action_add(),
@@ -42,14 +48,27 @@
 </script>
 
 <ul class="divide-y">
-	{#each links as link (link.id)}
-		{@render row(link, about(link))}
-	{:else}
-		<li class="p-4 text-sm text-muted-foreground md:px-5">{empty}</li>
-	{/each}
+	{#if links}
+		{#each links as link (link.id)}
+			{@render row(link, about(link))}
+		{:else}
+			{#if !failed}
+				<li class="p-4 text-sm text-muted-foreground md:px-5">{empty}</li>
+			{/if}
+		{/each}
+	{:else if !failed}
+		<li class="p-4 md:px-5">
+			<Skeleton class="h-10" />
+			<span class="sr-only">{m.shared_loading()}</span>
+		</li>
+	{/if}
 </ul>
 <div class="flex flex-wrap items-center justify-end gap-x-4 gap-y-2 border-t p-4 md:px-5">
-	{#if cantAdd}<p class="flex-1 text-sm text-muted-foreground">{cantAdd}</p>{/if}
+	{#if cantAdd}
+		<p class="flex-1 text-sm text-muted-foreground">
+			{#if typeof cantAdd === 'string'}{cantAdd}{:else}{@render cantAdd()}{/if}
+		</p>
+	{/if}
 	<Button variant="outline" disabled={cantAdd !== undefined} onclick={() => edit()}>
 		<PlusIcon />{add}
 	</Button>

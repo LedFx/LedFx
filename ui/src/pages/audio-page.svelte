@@ -5,6 +5,7 @@
 	import PageHeader from '$lib/components/page-header.svelte';
 	import ReactMore from '$lib/components/react-more.svelte';
 	import Spectrum from '$lib/components/spectrum.svelte';
+	import StatusText from '$lib/components/status-text.svelte';
 	import Track from '$lib/components/track.svelte';
 	import WarmSilence from '$lib/components/warm-silence.svelte';
 	import { Button } from '$lib/components/ui/button';
@@ -61,9 +62,11 @@
 								onchange={() => choose(input)}
 							/>
 							<span class="min-w-0 flex-1 font-medium break-words">{input.name}</span>
-							<span class="text-muted-foreground">
-								{input.available ? input.system : m.audio_not_there()}
-							</span>
+							{#if input.available}
+								<span class="text-muted-foreground">{input.system}</span>
+							{:else}
+								<StatusText tone="bad" text={m.shared_not_there()} />
+							{/if}
 						</label>
 						{#if server}
 							<a

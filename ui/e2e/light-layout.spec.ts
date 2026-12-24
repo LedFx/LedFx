@@ -147,7 +147,7 @@ test('two in one place can’t be saved, and undo puts it right', async ({ page,
 	await makePicture(page, 'Two strips', ['Shelf strip', 'Desk']);
 	const form = page.getByRole('form', { name: 'Where the LEDs are' });
 	const save = form.getByRole('button', { name: 'Save' });
-	await form.getByRole('button', { name: /^Desk: / }).press('ArrowUp');
+	await form.getByRole('button', { name: /^Desk: / }).press('ArrowDown');
 	await expect(form.getByText(/^These are in the same place: /)).toBeVisible();
 	await expect(save).toBeDisabled();
 	await page.getByRole('button', { name: 'Undo' }).click();
@@ -157,10 +157,10 @@ test('two in one place can’t be saved, and undo puts it right', async ({ page,
 	await expect(save).toBeDisabled();
 	const { segments, id } = await lightNamed(request, 'Two strips');
 	expect(lengths(segments)).toEqual([
-		['LEDs', 120],
 		['gap', 1],
 		['LEDs', 48],
-		['gap', 71]
+		['gap', 71],
+		['LEDs', 120]
 	]);
 	await request.delete(`/api/v2/virtuals/${id}`);
 });

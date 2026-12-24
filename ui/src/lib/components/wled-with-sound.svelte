@@ -13,6 +13,7 @@
 	import { useLedFx } from '$lib/state/ledfx.svelte';
 	import { Submission } from '$lib/state/submission.svelte';
 	import { listed } from '$lib/text';
+	import { toneOf } from '$lib/wled-sound';
 	import ErrorText from './error-text.svelte';
 	import StatusText from './status-text.svelte';
 	import WledEffects from './wled-effects.svelte';
@@ -30,11 +31,6 @@
 	const ledfx = useLedFx();
 	const uid = $props.id();
 
-	const TONES: Partial<Record<WledWithSound['state'], 'good' | 'neutral'>> = {
-		ready: 'good',
-		lit_by_ledfx: 'neutral',
-		not_checked: 'neutral'
-	};
 	const CHANGES = {
 		enabled: () => m.wled_with_sound_change_enabled(),
 		mode: () => m.wled_with_sound_change_mode(),
@@ -45,7 +41,7 @@
 	const wantsRestart = $derived(sound?.state === 'not_hearing' && changes.length === 0);
 	const hasToDo = $derived(isChosen && (changes.length > 0 || wantsRestart));
 	const isRestarting = $derived(sound?.state === 'restarting');
-	const tone = $derived((sound && TONES[sound.state]) ?? 'bad');
+	const tone = $derived(sound ? toneOf(sound) : 'bad');
 
 	let choosing = $state(false);
 

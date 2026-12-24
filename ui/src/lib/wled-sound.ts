@@ -1,4 +1,5 @@
 // Sound for WLED: which devices can get it. LedFx's schema says their types.
+import type { WledWithSound } from './api/v2/integrations';
 import type { Device, Settings } from './api/types';
 import type { LedFx } from './state/ledfx.svelte';
 
@@ -34,3 +35,13 @@ export function startOf(ledfx: LedFx): Settings {
 	if (devices.length === 0 || devices.length > most) return {};
 	return { send_to: 'chosen', device_ids: devices.map(({ id }) => id) };
 }
+
+const TONES: Partial<Record<WledWithSound['state'], 'good' | 'neutral'>> = {
+	ready: 'good',
+	lit_by_ledfx: 'neutral',
+	restarting: 'neutral',
+	not_checked: 'neutral'
+};
+
+/** Of how the sound is with a WLED, for its dot. */
+export const toneOf = ({ state }: WledWithSound) => TONES[state] ?? 'bad';

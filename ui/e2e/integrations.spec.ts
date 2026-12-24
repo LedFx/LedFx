@@ -250,6 +250,42 @@ test('a search for a broker that finds none doesn’t say there is none', async 
 	await expect(page.getByText('many brokers don’t announce themselves')).toBeVisible();
 });
 
+test('a list of links doesn’t say that there are none before LedFx has', async ({
+	page,
+	request
+}) => {
+	const made = await request.post('/api/v2/integrations', {
+		data: { type: 'spotify', config: { name: 'Spotify' }, active: false }
+	});
+	const { id } = await made.json();
+	let answer = () => {};
+	const held = new Promise<void>((done) => (answer = done));
+	await page.route(`**/api/v2/integrations/${id}/triggers`, async (route) => {
+		await held;
+		await route.fulfill({ status: 500, json: { detail: 'It is broken.' } });
+	});
+	await page.goto(`/#/integrations/${id}`);
+	const moments = page.getByRole('region', { name: 'Scenes in songs' });
+	await expect(moments.getByText('Loading')).toBeAttached();
+	await expect(moments).not.toContainText('None yet');
+	answer();
+	await expect(moments.getByRole('alert')).toBeVisible();
+	await expect(moments.getByText('Loading')).toHaveCount(0);
+	await expect(moments).not.toContainText('None yet');
+	await request.delete(`/api/v2/integrations/${id}`);
+});
+
+test('what there is already is said where a type is chosen', async ({ page, request }) => {
+	const made = await request.post('/api/v2/integrations', {
+		data: { type: 'spotify', config: { name: 'Spotify' }, active: false }
+	});
+	const { id } = await made.json();
+	await page.goto('/#/add-integration');
+	await expect(page.getByRole('heading', { name: 'Choose a type' })).toBeVisible();
+	await expect(page.getByRole('link', { name: /^Spotify/ })).toContainText('You have 1');
+	await request.delete(`/api/v2/integrations/${id}`);
+});
+
 test('one that LedFx can’t load can only be removed', async ({ page }) => {
 	// As after an update that no longer has its type.
 	let stored = [{ id: 'itg_old', name: 'Old one', type: 'gone', available: false }];
@@ -301,7 +337,8 @@ test('Spotify: scenes start at moments of songs', async ({ page, request }) => {
 		duration_ms: 225_000,
 		is_playing: true
 	};
-	await play(page, () => ({ track }));
+	let now: Parameters<typeof play>[1] = () => ({ track, actions: ['pause'] });
+	await play(page, () => now());
 	await page.reload();
 	await expect(moments).toContainText('1:07 / 3:45');
 	await here.click();
@@ -333,6 +370,19 @@ test('Spotify: scenes start at moments of songs', async ({ page, request }) => {
 	await page.getByRole('button', { name: 'Remove', exact: true }).click();
 	await expect(dialog).toContainText('every moment that you chose in your songs');
 	await dialog.getByRole('button', { name: 'Cancel' }).click();
+	await expect(dialog).toBeHidden();
+
+	// The song goes, and the button that had the focus with it.
+	const pause = moments.getByRole('button', { name: 'Pause the song' });
+	await pause.focus();
+	now = () => ({ track: null });
+	// LedFx tells of any change, and the page reads it again.
+	const showCover = (enabled: boolean) =>
+		request.patch('/api/v2/now-playing', { data: { config: { album_art: { enabled } } } });
+	await showCover(true);
+	await expect(pause).toBeHidden();
+	await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+	await showCover(false);
 
 	await request.delete(`/api/v2/integrations/${id}`);
 	for (const scene of [calm, party]) await removeScene(request, scene);

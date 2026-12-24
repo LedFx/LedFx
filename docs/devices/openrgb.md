@@ -20,7 +20,7 @@ parts of a computer. LedFx reaches them through OpenRGB's server.
 - **The server is offline.** Is it started, and is the address right? On another computer,
   its firewall has to let port 6742 through. LedFx tries again every minute.
 - **Nothing is behind it.** OpenRGB has found no devices. Look for them in OpenRGB first,
-  then press **Look again**.
+  then press **Search again**.
 - **The wrong thing lights up.** **Device number in OpenRGB** says which of its devices
   this is. The first is 0. LedFx stays with a device when OpenRGB numbers it anew: see
   [Finding devices](finding_devices.md).

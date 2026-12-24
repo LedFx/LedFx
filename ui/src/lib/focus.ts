@@ -11,3 +11,16 @@ export async function keepFocus(goOn: () => unknown = focusTitle): Promise<void>
 	await new Promise(requestAnimationFrame);
 	if (document.activeElement === document.body) goOn();
 }
+
+/**
+ * For an `$effect.pre`, when a player changes: the button that has the focus may go with it. Then
+ * the one that plays gets it, or the title when that went too.
+ */
+export function keepFocusIn(player: HTMLElement | undefined): void {
+	if (!player?.contains(document.activeElement)) return;
+	void keepFocus(() => {
+		const play = player.isConnected && player.querySelector<HTMLElement>('[data-plays]');
+		if (play) play.focus();
+		else void focusTitle();
+	});
+}

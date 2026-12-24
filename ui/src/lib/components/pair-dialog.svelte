@@ -18,12 +18,22 @@
 	let submission = $state.raw(new Submission());
 	let whatToDo = $state<string>();
 	let pairing = new AbortController();
+	/** Until LedFx has begun, and this is open. */
+	let beginning: Promise<void> | undefined;
 
 	/**
 	 * With a hub that LedFx has, or something new. Resolves when LedFx has begun, and this is open.
-	 * Throws when it can't, such as with half an address.
+	 * Throws when it can't, such as with half an address. A press before that begins no second one,
+	 * which nothing here could cancel.
 	 */
 	export function pair(target: HubId | NewPairing): Promise<void> {
+		if (beginning) return beginning;
+		const mine = begin(target).finally(() => {
+			if (beginning === mine) beginning = undefined;
+		});
+		return (beginning = mine);
+	}
+	function begin(target: HubId | NewPairing): Promise<void> {
 		last = target;
 		const { signal } = (pairing = new AbortController());
 		whatToDo = undefined;
@@ -60,6 +70,7 @@
 	const cancel = () => {
 		open = false;
 		pairing.abort();
+		beginning = undefined;
 	};
 	// A later press of the button would let LedFx in.
 	onDestroy(() => pairing.abort());

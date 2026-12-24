@@ -6,6 +6,7 @@
 	import { tookOver } from '$lib/switched-off';
 	import LightPreview from './light-preview.svelte';
 	import LightSwitch from './light-switch.svelte';
+	import StatusText from './status-text.svelte';
 
 	let { light }: { light: Virtual } = $props();
 	const ledfx = useLedFx();
@@ -18,7 +19,7 @@
 </script>
 
 <article
-	class="relative overflow-hidden panel transition-colors focus-within:border-ring hover:border-input"
+	class="relative overflow-hidden panel transition-colors focus-within:border-ring hover:border-ring"
 >
 	<LightPreview {light} />
 	<div class="flex items-center gap-3 border-t p-4">
@@ -34,9 +35,7 @@
 			</h2>
 			<p class="truncate text-sm text-muted-foreground">
 				{#if offline.length > 0}
-					<span class="text-destructive">
-						{m.light_card_offline({ count: offline.length })}
-					</span>
+					<StatusText tone="bad" text={m.shared_devices_offline({ count: offline.length })} />
 				{:else if other}
 					{m.light_card_taken_over({ name: other.name })}
 				{:else}

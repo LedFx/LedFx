@@ -24,7 +24,7 @@ is needed.
    press **Add** at the one you want. LedFx makes a light for it.
 
 Nothing is listed? Then the bridge has no Entertainment area yet. Make one in the Hue
-app and press **Look again**.
+app and press **Search again**.
 
 ## Pixels
 
@@ -56,9 +56,8 @@ again. After you add, remove or move lights in the Hue app, restart LedFx.
 ## Pairing again
 
 If the bridge forgets LedFx, for example after you removed LedFx in the Hue app, or after
-the bridge was reset, **Devices** says **Needs pairing**. Press **Pair again** there and
-once more on the page of the bridge, and then the button on the bridge. Your lights stay
-as they are.
+the bridge was reset, **Devices** says **Needs pairing**. Press **Pair again** there, and
+then the button on the bridge. Your lights stay as they are.
 
 The same goes for a new bridge that has the address of the old one. A new bridge at another
 address is one more bridge for LedFx: add it with **Add a device**, as above, and then

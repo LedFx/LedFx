@@ -60,10 +60,11 @@
 	<div class="flex items-center justify-between gap-6 p-4 md:px-5">
 		<div>
 			<h2 id="{uid}-title" class="font-medium">{title}</h2>
-			<p class="text-sm text-muted-foreground">{about}</p>
+			<p id="{uid}-about" class="text-sm text-muted-foreground">{about}</p>
 		</div>
 		<QuickSwitch
 			name={title}
+			describedby="{uid}-about"
 			isOn={ledfx.nowPlaying!.uses[use].enabled}
 			turn={(on) =>
 				ledfx.api.updateNowPlaying(use, { enabled: on } as Partial<NowPlayingUses[Use]>)}

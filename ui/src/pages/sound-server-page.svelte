@@ -3,6 +3,7 @@
 	import PageHeader from '$lib/components/page-header.svelte';
 	import RemoveButton from '$lib/components/remove-button.svelte';
 	import SettingsForm from '$lib/components/settings-form.svelte';
+	import StatusText from '$lib/components/status-text.svelte';
 	import { m } from '$lib/paraglide/messages.js';
 	import { href } from '$lib/router.svelte';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
@@ -22,6 +23,10 @@
 		title={server.name}
 		summary={kind?.name}
 	>
+		<!-- An input that is there says nothing about its server: LedFx connects when it listens. -->
+		{#if !ledfx.audio.inputs.find(({ id }) => id === server.input)?.available}
+			<StatusText tone="bad" text={m.shared_not_there()} />
+		{/if}
 		<RemoveButton
 			name={server.name}
 			description={m.sound_server_remove_about()}
@@ -29,7 +34,8 @@
 			next={{ name: 'audio' }}
 		/>
 	</PageHeader>
-	<div class="max-w-xl">
+	<section class="max-w-xl" aria-labelledby="settings">
+		<h2 id="settings" class="mb-3 font-medium">{m.shared_server_settings()}</h2>
 		<SettingsForm
 			label={m.shared_server_settings()}
 			fields={ledfx.fieldsOf(kind).filter(({ key }) => kind?.changeable.includes(key))}
@@ -37,7 +43,7 @@
 			secrets={server.secrets}
 			{save}
 		/>
-	</div>
+	</section>
 {:else}
 	<NotFoundPage />
 {/if}

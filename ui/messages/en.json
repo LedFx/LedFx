@@ -51,10 +51,11 @@
 	"action_save": "Save",
 	"action_saving": "Saving…",
 	"action_search": "Search",
+	"action_show_all": "Show all",
 	"action_try_again": "Try again",
 	"action_undo": "Undo",
 	"add_device_add": "Add device",
-	"add_device_no_type": "No type is called “{search}”.",
+	"add_device_no_type": "No type matches “{search}”.",
 	"add_device_opens_light": "LedFx makes a light for it, which opens next.",
 	"add_device_search": [
 		{
@@ -88,7 +89,6 @@
 	"app_shell_connection_lost": "Connection to LedFx lost. Reconnecting…",
 	"app_shell_dark_theme": "Dark theme",
 	"app_shell_light_theme": "Light theme",
-	"app_shell_loading": "Loading",
 	"app_shell_main_navigation": "Main",
 	"app_shell_no_answer": "LedFx doesn’t answer",
 	"app_shell_no_answer_about": "Is it running? This page connects by itself as soon as it is.",
@@ -133,7 +133,6 @@
 	"audio_input_gone": "“{name}” isn’t there now. Choose another input, or bring it back.",
 	"audio_input_refused": "LedFx can’t listen to {name}",
 	"audio_no_inputs": "The computer that runs LedFx has no sound input. Connect one, start a program that provides one, or add a sound server.",
-	"audio_not_there": "Not there now",
 	"audio_server_settings": "Settings",
 	"audio_server_settings_of": "Settings of {name}",
 	"audio_show_on_lights": "Show it on your lights",
@@ -160,7 +159,6 @@
 			}
 		}
 	],
-	"behind_hub_look_again": "Look again",
 	"behind_hub_taken": "Another app uses it now",
 	"behind_hub_title": "What is behind it",
 	"broker_search_about": "Looks on your network for an MQTT broker or Home Assistant. Choosing one fills in its address and port below.",
@@ -170,7 +168,6 @@
 	"broker_search_nothing": "Nothing was found. That doesn’t mean there is none, as many brokers don’t announce themselves. You can type its address below.",
 	"broker_search_title": "Find the broker",
 	"broker_search_use": "Use",
-	"broker_search_use_name": "Use {name}",
 	"choose_light_choose": "Choose a light",
 	"choose_light_label": "Light",
 	"classic_link_about": "Spotify, MIDI controllers and gamepads are only on the page before this one. It stays until shortly before LedFx 3.0.0: {#link}Classic page{/link}",
@@ -445,7 +442,6 @@
 			}
 		}
 	],
-	"effect_picker_show_all": "Show all",
 	"effect_settings_copy_to": "Copy to…",
 	"effect_settings_not_made": "The change wasn’t made: {light} runs {effect} now",
 	"effect_settings_not_made_none": "The change wasn’t made: {light} runs no effect now",
@@ -494,7 +490,6 @@
 	"find_devices_plugged_in": "Plugged into LedFx’s computer",
 	"find_panel_found": "Found",
 	"find_panel_search_again": "Search again",
-	"find_panel_search_now": "Search now",
 	"find_panel_searching": "Searching…",
 	"find_wiring_across": "Across",
 	"find_wiring_at_bottom": "At the bottom",
@@ -590,7 +585,7 @@
 	"found_list_moved_done": "“{name}” is used at its new address",
 	"found_list_not_heard": "Not there now",
 	"found_list_nothing": "Nothing new was found. What you look for has to be on, and on the same network. You can also choose a type and enter its address.",
-	"found_list_off": "“Look for devices” is switched off in the settings.",
+	"found_list_off": "“Look for devices” is switched off in the {#link}settings{/link}.",
 	"found_list_offer_again": "Offer again",
 	"found_list_offer_failed": "Couldn’t offer it again",
 	"found_list_set_up": "Set up",
@@ -820,16 +815,6 @@
 	"leave_dialog_title": "Leave without saving?",
 	"led_pointer_failed": "The LEDs can’t be shown",
 	"light_card_no_effect": "No effect",
-	"light_card_offline": [
-		{
-			"declarations": ["input count", "local many = count: plural"],
-			"selectors": ["many"],
-			"match": {
-				"many=one": "Device offline",
-				"many=other": "{count} devices offline"
-			}
-		}
-	],
 	"light_card_taken_over": "Off, as “{name}” is on",
 	"light_card_trying": "Trying something out",
 	"light_chip_off": "off",
@@ -891,7 +876,16 @@
 	"light_layout_undo": "Undo",
 	"light_page_missing": "a missing device",
 	"light_page_no_effect": "Choose an effect to see its settings.",
-	"light_page_offline": "{name} (offline)",
+	"light_page_offline": [
+		{
+			"declarations": ["input count", "input names", "local many = count: plural"],
+			"selectors": ["many"],
+			"match": {
+				"many=one": "{names} is offline",
+				"many=other": "{names} are offline"
+			}
+		}
+	],
 	"light_page_own_effect": "Make your own",
 	"light_page_pixels_on": [
 		{
@@ -1001,11 +995,22 @@
 			}
 		}
 	],
-	"log_no_match": "Nothing matches.",
+	"log_no_match": "No line matches “{search}”.",
+	"log_no_problems": "No problems so far.",
 	"log_nothing": "Nothing yet.",
 	"log_problems": "Problems only",
 	"log_save": "Save as a file",
 	"log_search": "Search the log",
+	"log_search_all": [
+		{
+			"declarations": ["input count", "local many = count: plural"],
+			"selectors": ["many"],
+			"match": {
+				"many=one": "Search {count} line",
+				"many=other": "Search {count} lines"
+			}
+		}
+	],
 	"log_show": "Show",
 	"log_summary": "What LedFx does, as it happens. It starts with the last few lines.",
 	"look_editor_colour": "Colour",
@@ -1384,7 +1389,7 @@
 	"secret_control_remove": "Remove the stored “{label}”",
 	"secret_control_remove_title": "Remove the stored one",
 	"secret_control_stored": "Stored",
-	"send_to_lights_about": "Switch this off to let another program have them. A WLED then goes back to its own effect, and others keep their last picture. With “Dark when a light stops” on, all of them stay dark. To have it dark now, use “Lights off” on the Lights page.",
+	"send_to_lights_about": "Switch this off to let another program have them. A WLED then goes back to its own effect, and others keep their last picture. With “Dark when a light stops” on, all of them stay dark. To have it dark now, use “Lights off” on the {#link}Lights page{/link}.",
 	"send_to_lights_title": "Send to the lights",
 	"settings_about": "About",
 	"settings_backup": "Backup",
@@ -1402,6 +1407,16 @@
 	"shared_choose_type": "Choose a type",
 	"shared_connection": "Connection",
 	"shared_device_settings": "Device settings",
+	"shared_devices_offline": [
+		{
+			"declarations": ["input count", "local many = count: plural"],
+			"selectors": ["many"],
+			"match": {
+				"many=one": "Device offline",
+				"many=other": "{count} devices offline"
+			}
+		}
+	],
 	"shared_effects": "Effects",
 	"shared_effects_own": "The effect’s own",
 	"shared_first_led": "First LED",
@@ -1412,6 +1427,7 @@
 	"shared_light_settings": "Light settings",
 	"shared_lights": "Lights",
 	"shared_lights_on": "Lights on {name}",
+	"shared_loading": "Loading",
 	"shared_more_for": "More for {name}",
 	"shared_name": "Name",
 	"shared_name_taken": "This name is taken.",
@@ -1423,6 +1439,7 @@
 	"shared_no_lights": "No lights",
 	"shared_no_name": "No name",
 	"shared_not_started": "{name} didn’t start",
+	"shared_not_there": "Not there now",
 	"shared_not_usable": "Not usable",
 	"shared_numbered_name": "{name} {number}",
 	"shared_off": "Off",
@@ -1454,7 +1471,7 @@
 	"song_moments_choose": "Choose a scene",
 	"song_moments_deaf": "LedFx hears no sound, so the lights don’t move to the music. On the {#link}Audio page{/link}, choose what this computer plays.",
 	"song_moments_empty": "None yet. Play a song, and press the button at the moment when a scene should start.",
-	"song_moments_no_scenes": "First save a scene, on the Scenes page.",
+	"song_moments_no_scenes": "First save a scene, on the {#link}Scenes page{/link}.",
 	"song_moments_no_song": "This needs a Spotify song that plays now.",
 	"song_moments_no_time": "It starts nothing: its time can’t be read.",
 	"song_moments_scene": "Scene",

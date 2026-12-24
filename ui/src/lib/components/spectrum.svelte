@@ -4,6 +4,7 @@
 	import { useLedFx } from '$lib/state/ledfx.svelte';
 	import SongPart from './song-part.svelte';
 	import SoundLevel from './sound-level.svelte';
+	import StatusText from './status-text.svelte';
 
 	const ledfx = useLedFx();
 
@@ -32,13 +33,7 @@
 	{/each}
 </div>
 <SoundLevel />
-<p role="status" class="mt-2 flex min-h-5 items-center gap-2 text-sm">
-	{#if said}
-		<span
-			aria-hidden="true"
-			class={['size-2 shrink-0 rounded-full', heard === 'running' ? 'bg-online' : 'bg-input']}
-		></span>
-		{said}
-	{/if}
-</p>
+<div role="status" class="mt-2 min-h-5">
+	{#if said}<StatusText tone={heard === 'running' ? 'good' : 'neutral'} text={said} />{/if}
+</div>
 {#if isListening}<SongPart />{/if}
