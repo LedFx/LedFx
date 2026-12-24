@@ -22,11 +22,7 @@ import pytest
 from ledfx.snapcast import protocol
 from ledfx.snapcast.protocol import MessageType
 from ledfx.snapcast.stream import SnapcastAudioStream, _LedFx
-
-try:
-    import pyflac
-except (ImportError, OSError):
-    pyflac = None
+from tests.test_utilities.flac_streams import BLOCK, flac_stream
 
 RATE = 48000
 SERVER_CLOCK_OFFSET = 100.0
@@ -88,26 +84,6 @@ def pcm_stream(samples: np.ndarray) -> list[tuple[float, bytes]]:
             samples[i : i + per_chunk] for i in range(0, len(samples), per_chunk)
         )
     ]
-
-
-def flac_stream(samples: np.ndarray) -> tuple[bytes, list[tuple[float, bytes]]]:
-    """Encode audio with pyflac; return (codec header, wire chunks)."""
-    header = bytearray()
-    chunks: list[tuple[float, bytes]] = []
-
-    def on_write(data: bytes, num_bytes: int, num_samples: int, frame: int) -> None:
-        if num_samples == 0:
-            header.extend(data)
-        else:
-            chunks.append((num_samples / RATE, data))
-
-    assert pyflac is not None
-    encoder = pyflac.StreamEncoder(
-        sample_rate=RATE, write_callback=on_write, blocksize=960
-    )
-    encoder.process(samples)
-    encoder.finish()
-    return bytes(header), chunks
 
 
 class FakeSnapserver:
@@ -458,9 +434,9 @@ class TestSnapcastStream:
             )
         assert_in_sync(server, stream, recorder, clock)
 
-    @pytest.mark.skipif(pyflac is None, reason="pyFLAC not installed")
     def test_flac_audio_delivered_in_sync(self):
-        header, chunks = flac_stream(rising_level())
+        header, frames = flac_stream(rising_level())
+        chunks = [(BLOCK / RATE, frame) for frame in frames]
         clock = ClockWatch()
         with FakeSnapserver("flac", header, chunks) as server, clock.watch():
             stream, recorder = run_stream(
@@ -598,18 +574,17 @@ class TestSnapcastStream:
         ("codec", "header", "bits"),
         [
             ("pcm", wav_header(bits=8), "8-bit"),
-            # STREAMINFO of a 48 kHz stereo stream with 24-bit samples
+            # STREAMINFO of a 48 kHz stereo stream with 32-bit samples
             (
                 "flac",
                 b"fLaC\x80\x00\x00\x22"
                 + b"\x00" * 10
-                + ((RATE << 44) | (1 << 41) | (23 << 36)).to_bytes(8, "big")
+                + ((RATE << 44) | (1 << 41) | (31 << 36)).to_bytes(8, "big")
                 + b"\x00" * 16,
-                "24-bit",
+                "32-bit",
             ),
         ],
     )
-    @pytest.mark.skipif(pyflac is None, reason="pyFLAC not installed")
     def test_unsupported_sample_size_reports_error_once(
         self, codec: str, header: bytes, bits: str
     ) -> None:
@@ -681,11 +656,10 @@ class TestSnapcastStream:
         assert not stream._thread.is_alive()
 
 
-@pytest.mark.skipif(pyflac is None, reason="pyFLAC not installed")
 class TestFlacTiming:
     """Each chunk plays at its own time, whatever came before it."""
 
-    FRAME = 960 / RATE
+    FRAME = BLOCK / RATE
 
     def feed(
         self, timestamps: list[float], chunks: list[bytes], header: bytes
@@ -697,12 +671,10 @@ class TestFlacTiming:
         stream._on_codec_header("flac", header)
         for timestamp, chunk in zip(timestamps, chunks, strict=True):
             stream._on_wire_chunk(timestamp, chunk)
-        assert stream._finish_flac_decoder() is None
         return [t for t, _ in stream._pending]
 
     def test_short_stalls_do_not_add_up(self) -> None:
-        header, encoded = flac_stream(tone(1))
-        chunks = [data for _, data in encoded]
+        header, chunks = flac_stream(tone(1))
         # The source stalls 0.3 s after every tenth chunk.
         timestamps = [10 + i * self.FRAME + i // 10 * 0.3 for i in range(len(chunks))]
         times = self.feed(timestamps, chunks, header)
@@ -712,18 +684,16 @@ class TestFlacTiming:
 
     def test_chunks_that_the_server_left_out(self) -> None:
         """It drops old ones for a client that was slow to read."""
-        header, encoded = flac_stream(tone(1))
-        numbered = [(10 + i * self.FRAME, data) for i, (_, data) in enumerate(encoded)]
+        header, chunks = flac_stream(tone(1))
+        numbered = [(10 + i * self.FRAME, data) for i, data in enumerate(chunks)]
         kept = numbered[:10] + numbered[30:]
         times = self.feed([t for t, _ in kept], [data for _, data in kept], header)
         assert min(abs(t - numbered[30][0]) for t in times) < 0.001
         assert times[-1] == pytest.approx(kept[-1][0], abs=self.FRAME)
 
     def test_chunks_of_one_and_of_two_frames(self) -> None:
-        """As a chunk_ms that is no multiple of the frame makes them. One
-        decoder does them all."""
-        header, encoded = flac_stream(tone(0.4))
-        frames = [data for _, data in encoded]
+        """As a chunk_ms that is no multiple of the frame makes them."""
+        header, frames = flac_stream(tone(0.4))
         chunks: list[bytes] = []
         timestamps: list[float] = []
         at = 0
@@ -732,26 +702,10 @@ class TestFlacTiming:
             chunks.append(b"".join(frames[at : at + size]))
             timestamps.append(10 + at * self.FRAME)
             at += size
-        assert pyflac is not None
-        with patch.object(
-            pyflac, "StreamDecoder", wraps=pyflac.StreamDecoder
-        ) as decoders:
-            times = self.feed(timestamps, chunks, header)
-        assert decoders.call_count == 1
+        times = self.feed(timestamps, chunks, header)
         blocks = [10 + i / 60 for i in range(len(times))]
         assert times == pytest.approx(blocks, abs=0.001)
         assert len(times) == 24
-
-    def test_sample_numbers_of_a_long_stream(self) -> None:
-        """They take more bytes the longer the stream runs."""
-        for number in (0, 127, 128, 2047, 2048, 65535, 65536, 2**21, 2**26, 2**31 - 1):
-            for following in (number + 1, number + 5):  # the 2nd is only sound
-                chunk = flac_frame_start(number) + flac_frame_start(following)
-                frames = 2 if following == number + 1 else 1
-                assert protocol.flac_sample_range(chunk, 1152) == (
-                    number * 1152,
-                    (number + frames) * 1152,
-                )
 
     @pytest.mark.parametrize("data", [b"", b"\x00" * 300, b"\xff\xf8"])
     def test_bad_data_is_a_protocol_error(self, data: bytes) -> None:
@@ -759,33 +713,18 @@ class TestFlacTiming:
         with pytest.raises(protocol.ProtocolError):
             self.feed([10.0], [data], header)
 
-    def test_a_decoder_that_gave_up_is_a_protocol_error(self) -> None:
-        """Its thread ends at the first error, and it says so to nobody.
-        LedFx finds out after MAX_UNDECODED_CHUNKS without a block. On a busy
-        machine each of the 3 good blocks can come that late, so the stream is
-        longer than 4 times as many chunks."""
-        header, encoded = flac_stream(tone(3))
-        chunks = [data for _, data in encoded]
-        assert len(chunks) > 4 * SnapcastAudioStream.MAX_UNDECODED_CHUNKS + 3
+    def test_a_damaged_chunk_is_a_protocol_error(self) -> None:
+        header, chunks = flac_stream(tone())
         chunks[3] = chunks[3][:12] + b"\x55" * (len(chunks[3]) - 12)
         timestamps = [10 + i * self.FRAME for i in range(len(chunks))]
         with pytest.raises(protocol.ProtocolError, match="unreadable flac data"):
             self.feed(timestamps, chunks, header)
 
-
-def flac_frame_start(number: int) -> bytes:
-    """The start of a frame header with this number, and some bytes of sound."""
-    if number < 0x80:
-        coded = bytes([number])
-    else:
-        others = []
-        lead_bits = 6
-        while number >= 1 << lead_bits - len(others):
-            others.insert(0, 0x80 | number & 0x3F)
-            number >>= 6
-        ones = len(others) + 1
-        coded = bytes([(0xFF << 8 - ones) & 0xFF | number, *others])
-    return b"\xff\xf8\x3a\x98" + coded + b"\x00" * 20
+    def test_24_bit_samples(self) -> None:
+        samples = tone(1).astype(np.int32) << 16
+        header, chunks = flac_stream(samples, bits=24)
+        timestamps = [10 + i * self.FRAME for i in range(len(chunks))]
+        assert len(self.feed(timestamps, chunks, header)) == 60
 
 
 def tell_offset(stream: SnapcastAudioStream, offset: float) -> None:
@@ -823,24 +762,15 @@ async def test_nothing_of_a_connection_outlives_it() -> None:
     stream._offsets.append(5.0)
     stream._pending.append((0.0, np.zeros(800, dtype=np.float32)))
     playback = asyncio.create_task(asyncio.sleep(60))
-    decoder = MagicMock()
-    with FakeSnapserver("pcm", wav_header(), [], drop_connection=True) as server:
-        send = stream._send
-
-        def send_then_decode(*args: object) -> None:
-            stream._flac_decoder = decoder
-            send(MessageType.HELLO, protocol.encode_json({}))
-
-        with (
-            patch.object(stream, "_send", send_then_decode),
-            pytest.raises(ConnectionResetError),
-        ):
-            await stream._connect_and_receive("127.0.0.1", server.port, playback)
+    with (
+        FakeSnapserver("pcm", wav_header(), [], drop_connection=True) as server,
+        pytest.raises(ConnectionResetError),
+    ):
+        await stream._connect_and_receive("127.0.0.1", server.port, playback)
     playback.cancel()
     assert stream._offset is None
     assert not stream._offsets
     assert not stream._pending
-    decoder.finish.assert_called_once_with()
 
 
 async def test_the_wait_grows_until_a_connection_lasts() -> None:
@@ -979,14 +909,6 @@ class TestTiming:
         for second in range(100):
             stream._schedule(np.zeros(RATE, dtype=np.float32), float(second))
         assert len(stream._pending) <= 61 * 60
-
-    def test_mute_ends_the_flac_decoder(self) -> None:
-        """What it still decodes would be heard after the unmute."""
-        stream = self.make_stream()
-        decoder = MagicMock()
-        stream._flac_decoder = decoder
-        stream._on_server_settings({"muted": True})
-        decoder.finish.assert_called_once_with()
 
     @pytest.mark.parametrize(
         "settings",

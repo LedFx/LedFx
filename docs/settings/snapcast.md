@@ -18,7 +18,7 @@ The codec is chosen by the snapserver per stream (the `codec` setting in `snapse
 
 | Codec | Supported |
 |-------|-----------|
-| `flac` (snapserver default) | Yes, with 16 or 32-bit samples (requires pyFLAC, installed with LedFx on Python 3.12+) |
+| `flac` (snapserver default) | Yes, with 16 or 24-bit samples. For 32-bit samples use `pcm`. |
 | `pcm` | Yes, with 16, 24 or 32-bit samples |
 | `ogg`, `opus` | No — LedFx reports an audio source error. Change the stream codec to `flac` or `pcm`. |
 

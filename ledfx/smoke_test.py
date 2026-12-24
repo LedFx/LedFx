@@ -22,10 +22,10 @@ MEDIA_PLAYERS_TIMEOUT_S = 20.0
 
 def _optional_modules() -> Iterator[str]:
     yield "psutil"
+    yield "soundfile"
     if not SENDSPIN_ONLY:
         yield "sounddevice"
     if sys.version_info >= (3, 12):
-        yield "pyflac"
         yield "ledfx.sendspin.stream"
     if sys.platform == "linux":
         yield "dbus_fast.aio"

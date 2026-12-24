@@ -1,14 +1,13 @@
 """FLAC audio plays at the time its chunk was sent for (#3111).
 
-pyFLAC decodes in a thread of its own. As a stream starts, chunks arrive faster
-than it decodes them, and LedFx gave the audio the time of a later chunk: the
-lights were late for the first seconds.
+As a stream starts, chunks arrive faster than they play. LedFx once gave their
+audio the time of a later chunk: the lights were late for the first seconds.
 """
 
 from __future__ import annotations
 
 import asyncio
-import time
+import logging
 from collections.abc import Callable
 from typing import TYPE_CHECKING, cast
 from unittest.mock import MagicMock
@@ -16,6 +15,7 @@ from unittest.mock import MagicMock
 import numpy as np
 import pytest
 
+from tests.test_utilities.flac_streams import BLOCK, RATE, flac_stream
 from tests.test_utilities.sendspin_messages import clear_of
 
 if TYPE_CHECKING:
@@ -25,37 +25,20 @@ if TYPE_CHECKING:
     from ledfx.sendspin.stream import SendspinAudioStream
 
 pytest.importorskip("aiosendspin", exc_type=ImportError)
-pyflac = pytest.importorskip("pyflac", exc_type=ImportError)
 
-RATE = 48000
-BLOCK = 1200  # 25 ms, as aiosendspin's encoder makes them
-BLOCKS = 80
+BLOCKS = 75  # with 24 ms in each
+PIECE = 800  # the samples in each piece of audio that waits to be played
 STEP = 4  # samples in a row with the same value, to have enough values
 FIRST_US = 1_000_000_000  # when the first sample plays
 
 
-def encode() -> tuple[bytes, list[bytes]]:
-    """Two seconds of audio whose values tell their place. Gives the header of
-    the FLAC stream, and its blocks."""
-    header: list[bytes] = []
-    blocks: list[bytes] = []
-
-    def written(data: bytes, _size: int, samples: int, _frame: int) -> None:
-        (blocks if samples else header).append(bytes(data))
-
-    encoder = pyflac.StreamEncoder(
-        sample_rate=RATE, blocksize=BLOCK, write_callback=written
-    )
-    values = (np.arange(BLOCK * BLOCKS) // STEP).astype(np.int16)
-    encoder.process(np.column_stack([values, values]))
-    encoder.finish()
-    assert len(blocks) == BLOCKS
-    return b"".join(header), blocks
-
-
 @pytest.fixture(scope="module")
 def flac() -> tuple[bytes, list[bytes]]:
-    return encode()
+    """Audio whose values tell their place."""
+    values = (np.arange(BLOCK * BLOCKS) // STEP).astype(np.int16)
+    header, blocks = flac_stream(np.column_stack([values, values]))
+    assert len(blocks) == BLOCKS
+    return header, blocks
 
 
 class ClientAtRest:
@@ -91,10 +74,6 @@ class Player:
         play_us = FIRST_US + first_block * BLOCK * 1_000_000 // RATE
         self.stream._audio_chunk_handler(play_us, chunk, self.format, 0)
 
-    def blocks_decoded(self) -> int:
-        kept = sum(len(samples) for _, _, samples in self.stream._chunk_buffer)
-        return (kept + len(self.stream._leftover)) // BLOCK
-
     def late_ms(self) -> list[float]:
         """How much later than it should each queued piece of audio plays."""
         late: list[float] = []
@@ -110,23 +89,15 @@ def player(flac: tuple[bytes, list[bytes]]) -> Player:
     return Player(header)
 
 
-def wait_until(condition: Callable[[], bool]) -> None:
-    deadline = time.monotonic() + 10
-    while not condition():
-        assert time.monotonic() < deadline
-        time.sleep(0.001)
-
-
 def test_chunks_that_arrive_at_once_play_at_their_own_times(
     player: Player, flac: tuple[bytes, list[bytes]]
 ) -> None:
     _, blocks = flac
     for number, block in enumerate(blocks):
         player.send(block, number)
-    wait_until(lambda: player.blocks_decoded() == BLOCKS)
 
     late = player.late_ms()
-    assert len(late) == BLOCKS * BLOCK // 800
+    assert len(late) == BLOCKS * BLOCK // PIECE
     assert late == pytest.approx([0] * len(late), abs=0.1)
 
 
@@ -137,7 +108,6 @@ def test_all_blocks_of_a_chunk_follow_each_other(
     _, blocks = flac
     for number in range(0, 60, 3):
         player.send(b"".join(blocks[number : number + 3]), number)
-        wait_until(lambda expected=number + 3: player.blocks_decoded() == expected)
 
     late = player.late_ms()
     assert late == pytest.approx([0] * len(late), abs=0.1)
@@ -166,7 +136,50 @@ def test_audio_after_an_interruption_plays_at_its_own_time(
 
     for number in range(half, BLOCKS):
         player.send(blocks[number], number)
-    wait_until(lambda: player.blocks_decoded() == BLOCKS - half)
 
     late = player.late_ms()
     assert late == pytest.approx([0] * len(late), abs=0.1)
+
+
+RUBBISH = b"\x01" * 500
+
+
+def test_the_music_goes_on_after_a_damaged_chunk(
+    player: Player, flac: tuple[bytes, list[bytes]]
+) -> None:
+    _, blocks = flac
+    for number in range(9):  # leaves a part of a piece over
+        player.send(blocks[number], number)
+    player.send(RUBBISH, 9)
+    for number in range(10, BLOCKS):
+        player.send(blocks[number], number)
+
+    late = player.late_ms()
+    assert late == pytest.approx([0] * len(late), abs=0.1)
+    # Without the damaged block, and the parts of a piece before and after it
+    assert len(late) == 9 * BLOCK // PIECE + (BLOCKS - 10) * BLOCK // PIECE
+
+
+def test_an_empty_chunk_changes_nothing(
+    player: Player, flac: tuple[bytes, list[bytes]]
+) -> None:
+    _, blocks = flac
+    for number, block in enumerate(blocks):
+        player.send(block, number)
+        player.send(b"", number + 1)
+
+    late = player.late_ms()
+    assert len(late) == BLOCKS * BLOCK // PIECE
+    assert late == pytest.approx([0] * len(late), abs=0.1)
+
+
+def test_damaged_audio_is_told_once_a_stream(
+    player: Player, caplog: pytest.LogCaptureFixture
+) -> None:
+    with caplog.at_level(logging.WARNING, logger="ledfx.sendspin.stream"):
+        for number in range(20):
+            player.send(RUBBISH, number)
+        assert caplog.text.count("damaged audio") == 1
+        start_anew(player.stream)
+        player.send(RUBBISH, 20)
+    assert caplog.text.count("damaged audio") == 2

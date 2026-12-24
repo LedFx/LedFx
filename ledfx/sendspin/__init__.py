@@ -27,7 +27,7 @@ if sys.version_info >= (3, 12):
         __all__ = ["SendspinAudioStream"]
         SENDSPIN_AVAILABLE = True
     except (ImportError, OSError) as _exc:
-        # aiosendspin not available, or native library (e.g. libFLAC.dll) failed to load
+        # aiosendspin not available, or a native library failed to load
         SENDSPIN_AVAILABLE = False
         _LOGGER.warning(
             "Sendspin import failed: %s",

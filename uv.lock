@@ -1486,7 +1486,6 @@ dependencies = [
     { name = "pybase64" },
     { name = "pydantic" },
     { name = "pyfastnoiselite-ledfx" },
-    { name = "pyflac", marker = "python_full_version >= '3.12'" },
     { name = "pyserial" },
     { name = "pystray" },
     { name = "python-dotenv" },
@@ -1496,6 +1495,7 @@ dependencies = [
     { name = "samplerate-ledfx" },
     { name = "sentry-sdk" },
     { name = "sounddevice" },
+    { name = "soundfile" },
     { name = "typing-extensions" },
     { name = "winrt-windows-foundation", marker = "sys_platform == 'win32'" },
     { name = "winrt-windows-media-control", marker = "sys_platform == 'win32'" },
@@ -1577,7 +1577,6 @@ requires-dist = [
     { name = "pybase64", specifier = "~=1.5.0" },
     { name = "pydantic", specifier = ">=2.14.2,<3" },
     { name = "pyfastnoiselite-ledfx", specifier = ">=0.0.10" },
-    { name = "pyflac", marker = "python_full_version >= '3.12'", specifier = ">=2.2.0" },
     { name = "pyserial", specifier = ">=3.5" },
     { name = "pystray", specifier = ">=0.19.5" },
     { name = "python-dotenv", specifier = ">=1.0.0,<2.0.0" },
@@ -1587,6 +1586,7 @@ requires-dist = [
     { name = "samplerate-ledfx", specifier = ">=0.5.1" },
     { name = "sentry-sdk", specifier = ">=2.0.0,<3.0.0" },
     { name = "sounddevice", specifier = ">=0.4.6" },
+    { name = "soundfile", specifier = ">=0.13.1" },
     { name = "spidev", marker = "sys_platform == 'linux' and extra == 'spi'", specifier = ">=3.5" },
     { name = "typing-extensions", specifier = ">=4.4" },
     { name = "winrt-windows-foundation", marker = "sys_platform == 'win32'", specifier = ">=3.2.1" },
@@ -2873,17 +2873,6 @@ wheels = [
 ]
 
 [[package]]
-name = "pyflac"
-version = "3.0.0"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "cffi" },
-    { name = "numpy", version = "2.5.5", source = { registry = "https://pypi.org/simple" } },
-    { name = "soundfile" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/2a/83/4f3e184618b1847d3b9905adc134ce016d32712151cc2c478d36f09727ef/pyFLAC-3.0.0.tar.gz", hash = "sha256:825d920e696f61493249afa2f7fd2fb42d7e7d2884a7b3e8b6ad1d76b5998119", size = 1843739, upload-time = "2024-04-16T15:07:42.119Z" }
-
-[[package]]
 name = "pygments"
 version = "2.21.0"
 source = { registry = "https://pypi.org/simple" }
@@ -3705,7 +3694,8 @@ version = "0.14.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "cffi" },
-    { name = "numpy", version = "2.5.5", source = { registry = "https://pypi.org/simple" } },
+    { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
+    { name = "numpy", version = "2.5.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
     { name = "typing-extensions" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/d2/db/949331952a6fb1c5b12e9de80fd08747966c2039d1a61db4764fbd3981c2/soundfile-0.14.0.tar.gz", hash = "sha256:ba1c1a2d618bca5c406647c83b89f07cc8810fa506a50622a6993ba130c1de11", size = 47842, upload-time = "2026-06-06T08:58:47.869Z" }
