@@ -2,9 +2,14 @@
 
 import os
 import ssl
+import stat
 
 # OpenSSL's codes (X509_V_ERR_*) for a certificate out of its time.
 _OUT_OF_ITS_TIME = {9: "is not valid yet", 10: "has expired"}
+
+# How OpenSSL says that the key is of another certificate: the second when the two
+# are of different kinds, such as RSA and EC.
+_OF_ANOTHER_CERTIFICATE = ("KEY_VALUES_MISMATCH", "NO_CERTIFICATE_ASSIGNED")
 
 
 class UnusableCertificate(Exception):
@@ -21,30 +26,44 @@ def tls_context(chain_path: str, key_path: str) -> ssl.SSLContext:
             f"{key} has a password. Save the key without one, as LedFx can't ask for it"
         )
 
-    for path in (chain_path, key_path):
-        try:
-            with open(path, "rb"):
-                pass
-        except OSError as error:
-            raise UnusableCertificate(
-                f"LedFx can't read {path}: {error.strerror}"
-            ) from error
+    _check_readable(chain_path, key_path)
     context = ssl.create_default_context(ssl.Purpose.CLIENT_AUTH)
     try:
         context.load_cert_chain(chain_path, key_path, password=no_password)
     except ssl.SSLError as error:
-        if error.reason == "KEY_VALUES_MISMATCH":
-            raise UnusableCertificate(
-                f"{key} is not the key of the first certificate in {chain}"
-            ) from error
-        raise UnusableCertificate(
-            f"{chain} or {key} is no PEM file that LedFx can use: {error}"
-        ) from error
+        if error.reason in _OF_ANOTHER_CERTIFICATE:
+            why = f"{key} is not the key of the first certificate in {chain}"
+        elif error.reason is None:
+            why = f"{chain} or {key} is no PEM file that LedFx can use: {error}"
+        else:
+            why = f"OpenSSL refuses {chain} or {key}: {error}"
+        raise UnusableCertificate(why) from error
     return context
 
 
-def out_of_its_time(server: ssl.SSLContext, chain_path: str) -> str | None:
-    """What is wrong with the dates of the certificate that server has from this
+def _check_readable(*paths: str) -> None:
+    missing: list[str] = []
+    for path in paths:
+        try:
+            if not stat.S_ISREG(os.stat(path).st_mode):
+                raise FileNotFoundError
+            with open(path, "rb"):
+                pass
+        except FileNotFoundError:
+            missing.append(os.path.basename(path))
+        except OSError as error:
+            raise UnusableCertificate(
+                f"LedFx can't read {path}: {error.strerror}"
+            ) from error
+    if missing:
+        raise UnusableCertificate(
+            f"LedFx finds no {' and no '.join(missing)} in {os.path.dirname(paths[0])}, "
+            "or only a link that leads nowhere"
+        )
+
+
+def trouble_for_browsers(server: ssl.SSLContext, chain_path: str) -> str | None:
+    """What browsers will have against the certificate that server has from this
     file, or None.
 
     Python doesn't tell the dates of one's own certificate, so a client that trusts
@@ -63,7 +82,11 @@ def out_of_its_time(server: ssl.SSLContext, chain_path: str) -> str | None:
             except ssl.SSLWantReadError:
                 pass  # it is the other side's turn
     except ssl.SSLCertVerificationError as error:
-        return _OUT_OF_ITS_TIME.get(error.verify_code)
-    except ssl.SSLError:
-        pass  # a browser says what else is wrong
+        if dates := _OUT_OF_ITS_TIME.get(error.verify_code):
+            return f"{dates}, so browsers warn of LedFx's https page"
+        return f"may not work in browsers: {error.verify_message}"
+    except ssl.SSLError as error:
+        return (
+            f"may not work in browsers, as LedFx itself can't connect with it: {error}"
+        )
     return None

@@ -10,7 +10,7 @@ from aiohttp import web, web_app
 from ledfx.api import RestApi
 from ledfx.api.origin_policy import origin_middleware
 from ledfx.api.v2 import mount_v2
-from ledfx.https import UnusableCertificate, out_of_its_time, tls_context
+from ledfx.https import UnusableCertificate, tls_context, trouble_for_browsers
 from ledfx.web_pages import add_web_pages
 
 try:
@@ -63,6 +63,8 @@ class HttpServer:
         # Set by start(); None until then, so a stop before it has nothing
         # to clean up (#2260).
         self.runner: web.AppRunner | None = None
+        # A stop can come while start() still waits.
+        self._stopped = False
 
     def register_routes(self):
         self.api.register_routes(self.app)
@@ -82,36 +84,39 @@ class HttpServer:
         except OSError as error:
             await self.handle_start_error(error)
             return
-        if ssl_certs:
+        if ssl_certs and not self._stopped:
             await self._start_https(runner, *ssl_certs)
 
     async def _start_https(self, runner: web.AppRunner, chain: str, key: str) -> None:
         """Listen for HTTPS too. LedFx goes on without it if that fails: it is
-        reached over http, and the lights don't need either."""
+        reached over http, and the lights don't need either.
+
+        Reads the files on the loop: a wait for a thread would let a stop come in
+        the middle of the start."""
         try:
-            ssl_context = await asyncio.to_thread(tls_context, chain, key)
-            await self.start_tcpsite(runner, ssl_context)
+            ssl_context = tls_context(chain, key)
         except UnusableCertificate as error:
             _LOGGER.error("HTTPS is off: %s.", error)
             return
-        except OSError as error:
+        try:
+            await self.start_tcpsite(runner, ssl_context)
+        except (OSError, OverflowError) as error:  # OverflowError: no such port
             _LOGGER.error(
-                "HTTPS is off: port %d can't be used: %s. Another one can be chosen "
+                "HTTPS is off: port %d can't be used (%s). Another one can be chosen "
                 "with --port_secure.",
                 self.port_s,
                 error,
             )
             return
         try:
-            trouble = await asyncio.to_thread(out_of_its_time, ssl_context, chain)
+            trouble = trouble_for_browsers(ssl_context, chain)
         except Exception:
             # Only a courtesy: HTTPS works without it.
-            _LOGGER.debug("Could not check the dates of %s", chain, exc_info=True)
+            _LOGGER.debug("Could not check the certificate %s", chain, exc_info=True)
             return
         if trouble:
             _LOGGER.warning(
-                "The certificate in %s %s, so browsers warn of LedFx's https page. "
-                "LedFx reads a new one when it starts.",
+                "The certificate in %s %s. LedFx reads a new one when it starts.",
                 chain,
                 trouble,
             )
@@ -160,6 +165,7 @@ class HttpServer:
         self._ledfx.stop(1)
 
     async def stop(self):
+        self._stopped = True
         if self.runner is None:
             # Never started: aiohttp refuses to shut down an app that was
             # never set up, and there is nothing to clean up (#2260).

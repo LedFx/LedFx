@@ -2,6 +2,7 @@
 it says about a certificate that it can't use."""
 
 import asyncio
+import os
 import signal
 import ssl
 import sys
@@ -15,9 +16,10 @@ from unittest.mock import MagicMock
 import aiohttp
 import pytest
 import requests
+from aiohttp import web
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
-from cryptography.hazmat.primitives.asymmetric import ec
+from cryptography.hazmat.primitives.asymmetric import ec, rsa
 
 from ledfx.configuration.models import LedFxConfig
 from ledfx.configuration.paths import get_ssl_certs
@@ -28,6 +30,7 @@ from tests.test_utilities.ports import port_of_its_own
 from tests.test_utilities.running_ledfx import Certificate, RunningLedFx, start_ledfx
 
 HOST = "127.0.0.1"
+P_256 = ec.SECP256R1()
 GOOD = Certificate(certificates.FOR_LOCALHOST, certificates.SERVER_KEY)
 OF_ANOTHER_KEY = Certificate(certificates.FOR_LOCALHOST, certificates.SELF_SIGNED_KEY)
 NOT_PEM = Certificate("not a certificate", "not a key")
@@ -42,9 +45,16 @@ def trusting() -> ssl.SSLContext:
     return ssl.create_default_context(cadata=certificates.AUTHORITY)
 
 
-def valid_from(start: timedelta, password: bytes | None = None) -> Certificate:
+def ec_key(curve: ec.EllipticCurve = P_256) -> ec.EllipticCurvePrivateKey:
+    return ec.generate_private_key(curve)
+
+
+def self_signed(
+    key: ec.EllipticCurvePrivateKey | rsa.RSAPrivateKey,
+    start: timedelta = timedelta(),
+    password: bytes | None = None,
+) -> Certificate:
     """A certificate for a day, from start on, counted from now."""
-    key = ec.generate_private_key(ec.SECP256R1())
     name = x509.Name([x509.NameAttribute(x509.NameOID.COMMON_NAME, HOST)])
     begins = datetime.now(UTC) + start
     chain = (
@@ -284,9 +294,27 @@ def not_readable(chain: Path, key: Path) -> None:
     pytest.skip("this user may read every file")
 
 
+def link_into_a_closed_folder(chain: Path, key: Path) -> None:
+    """As Let's Encrypt's folder "live" is."""
+    closed = key.parent.parent / "live"
+    closed.mkdir()
+    key.rename(closed / key.name)
+    key.symlink_to(closed / key.name)
+    closed.chmod(0)
+    if os.access(closed, os.X_OK):
+        pytest.skip("this user may enter every folder")
+
+
+def a_folder_instead(chain: Path, key: Path) -> None:
+    key.unlink()
+    key.mkdir()
+
+
 def as_it_is(chain: Path, key: Path) -> None:
     pass
 
+
+OF_ANOTHER_KIND = Certificate(certificates.FOR_LOCALHOST, self_signed(ec_key()).key)
 
 posix_files = pytest.mark.skipif(
     sys.platform == "win32", reason="Windows has other permissions and links"
@@ -297,9 +325,16 @@ posix_files = pytest.mark.skipif(
     ("certificate", "change", "reason"),
     [
         pytest.param(OF_ANOTHER_KEY, as_it_is, "not the key of", id="another key"),
+        pytest.param(OF_ANOTHER_KIND, as_it_is, "not the key of", id="RSA and EC"),
         pytest.param(NOT_PEM, as_it_is, "no PEM file", id="not PEM"),
         pytest.param(
-            valid_from(timedelta(), password=b"secret"),
+            self_signed(rsa.generate_private_key(65537, 1024)),
+            as_it_is,
+            "OpenSSL refuses",
+            id="weak key",
+        ),
+        pytest.param(
+            self_signed(ec_key(), password=b"secret"),
             as_it_is,
             "privkey.pem has a password",
             id="password",
@@ -313,7 +348,21 @@ posix_files = pytest.mark.skipif(
             marks=posix_files,
         ),
         pytest.param(
-            GOOD, not_readable, "privkey.pem", id="not readable", marks=posix_files
+            GOOD,
+            not_readable,
+            "Permission denied",
+            id="not readable",
+            marks=posix_files,
+        ),
+        pytest.param(
+            GOOD,
+            link_into_a_closed_folder,
+            "Permission denied",
+            id="link into a closed folder",
+            marks=posix_files,
+        ),
+        pytest.param(
+            GOOD, a_folder_instead, "no privkey.pem", id="a folder for a file"
         ),
     ],
 )
@@ -335,6 +384,55 @@ async def test_ledfx_starts_on_http_and_says_what_is_wrong_with_the_certificate(
     (said,) = [record for record in caplog.records if record.levelname == "ERROR"]
     assert said.getMessage().startswith("HTTPS is off: ")
     assert reason in said.getMessage()
+
+
+@pytest.mark.parametrize("port_s", [-5, 99_999])
+async def test_an_https_port_that_does_not_exist_is_named_and_http_goes_on(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture, port_s: int
+) -> None:
+    GOOD.store(tmp_path)
+
+    async with serving(tmp_path, port_s) as (server, ledfx):
+        assert await answers(f"http://{HOST}:{server.port}")
+
+    ledfx.stop.assert_not_called()
+    assert f"HTTPS is off: port {port_s} " in caplog.text
+
+
+@posix_files
+async def test_a_folder_that_ledfx_may_enter_but_not_list_is_enough(
+    tmp_path: Path,
+) -> None:
+    chain, _key = GOOD.store(tmp_path)
+    port_s = port_of_its_own()
+    chain.parent.chmod(0o100)
+    try:
+        async with serving(tmp_path, port_s):
+            assert await answers(f"https://{HOST}:{port_s}")
+    finally:
+        chain.parent.chmod(0o700)
+
+
+async def test_a_stop_during_the_start_ends_it_before_https(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    GOOD.store(tmp_path)
+    port_s = port_of_its_own()
+    server = HttpServer(core(), HOST, port_of_its_own(), port_s)
+    start_listener = server.start_tcpsite
+
+    async def stopped_meanwhile(
+        runner: web.AppRunner, ssl_context: ssl.SSLContext | None = None
+    ) -> None:
+        await start_listener(runner, ssl_context)
+        await server.stop()
+
+    monkeypatch.setattr(server, "start_tcpsite", stopped_meanwhile)
+
+    await server.start(get_ssl_certs(str(tmp_path)))
+
+    assert not await answers(f"http://{HOST}:{server.port}")
+    assert not await answers(f"https://{HOST}:{port_s}")
 
 
 async def test_a_taken_https_port_is_named_and_http_goes_on(
@@ -362,7 +460,7 @@ async def test_a_certificate_out_of_its_time_is_used_and_named(
     tmp_path: Path, caplog: pytest.LogCaptureFixture, start: timedelta, trouble: str
 ) -> None:
     # A browser lets people go on after a warning.
-    valid_from(start).store(tmp_path)
+    self_signed(ec_key(), start).store(tmp_path)
     port_s = port_of_its_own()
 
     async with serving(tmp_path, port_s):
@@ -371,14 +469,25 @@ async def test_a_certificate_out_of_its_time_is_used_and_named(
     assert trouble in caplog.text
 
 
-async def test_a_look_at_the_dates_that_fails_stops_nothing(
+async def test_a_certificate_that_no_browser_can_use_is_named(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    self_signed(ec_key(ec.SECP256K1())).store(tmp_path)
+
+    async with serving(tmp_path, port_of_its_own()):
+        pass
+
+    assert "may not work in browsers" in caplog.text
+
+
+async def test_a_look_at_the_certificate_that_fails_stops_nothing(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
     # As when the file is replaced just then.
     GOOD.store(tmp_path)
     port_s = port_of_its_own()
     look = MagicMock(side_effect=ssl.SSLError("no certificate or crl found"))
-    monkeypatch.setattr("ledfx.http_manager.out_of_its_time", look)
+    monkeypatch.setattr("ledfx.http_manager.trouble_for_browsers", look)
     caplog.set_level("DEBUG", logger="ledfx.http_manager")
 
     async with serving(tmp_path, port_s) as (_server, ledfx):

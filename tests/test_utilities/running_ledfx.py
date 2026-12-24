@@ -59,6 +59,8 @@ class RunningLedFx:
         folder.mkdir()
         self.port = port
         self.port_s = port_of_its_own()
+        if self.port_s == port:
+            self.port_s = port_of_its_own()
         config_folder = folder / "config"
         if certificate is not None:
             certificate.store(config_folder)
