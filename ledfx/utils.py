@@ -51,6 +51,7 @@ from ledfx.utilities.security_utils import (
     DOWNLOAD_TIMEOUT,
     MAX_IMAGE_SIZE_BYTES,
     DownloadTooLarge,
+    Server,
     TooManyScans,
     build_browser_request,
     error_for_log,
@@ -1440,11 +1441,15 @@ class DownloadedPicture(NamedTuple):
 
 
 def download_picture(
-    url: str, *, timeout: float, allow_private: bool = False
+    url: str,
+    *,
+    timeout: float,
+    allow_private: bool = False,
+    own_server: Server | None = None,
 ) -> DownloadedPicture:
     """The whole picture at an http(s) URL, downloaded and checked. It is not
-    cached. allow_private also takes an address on the user's own network. Raises as
-    image_from_url() does."""
+    cached. allow_private also takes an address on the user's own network, and
+    own_server that server's (see Server). Raises as image_from_url() does."""
     shown = url_for_log(url)
     if not is_allowed_image_extension(url):
         _LOGGER.warning("URL has invalid image extension: %s", shown)
@@ -1458,7 +1463,7 @@ def download_picture(
 
     # SSRF protection. The reason can tell what a name resolves to, so it goes
     # to the log alone.
-    is_safe, reason = validate_url_safety(url, allow_private=allow_private)
+    is_safe, reason = validate_url_safety(url, allow_private, own_server)
     if not is_safe:
         _LOGGER.warning("URL blocked for security: %s - %s", shown, reason)
         raise Invalid(
@@ -1479,7 +1484,10 @@ def download_picture(
     )
     try:
         with safe_urlopen_within(
-            timeout, build_browser_request(url), allow_private=allow_private
+            timeout,
+            build_browser_request(url),
+            allow_private=allow_private,
+            own_server=own_server,
         ) as response:
             content_length = response.headers.get("Content-Length")
             if content_length and int(content_length) > MAX_IMAGE_SIZE_BYTES:

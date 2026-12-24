@@ -532,6 +532,12 @@ def _ip_and_embedded_ipv4(
     return candidates
 
 
+# The host, in lower case, and the port of a server whose address the user entered in
+# LedFx's settings. It may be anywhere, also on LedFx's computer. Only it, though: what
+# it redirects to is checked as any other address.
+Server = tuple[str, int]
+
+
 def _is_in_networks(
     ip_str: str,
     networks: list[ipaddress.IPv4Network | ipaddress.IPv6Network],
@@ -558,7 +564,9 @@ def is_blocked_ip(ip_str: str) -> bool:
         return True
 
 
-def validate_url_safety(url: str, allow_private: bool = False) -> tuple[bool, str]:
+def validate_url_safety(
+    url: str, allow_private: bool = False, own_server: Server | None = None
+) -> tuple[bool, str]:
     """
     Validate URL for SSRF protection by checking scheme, hostname, and resolved IP.
 
@@ -567,6 +575,7 @@ def validate_url_safety(url: str, allow_private: bool = False) -> tuple[bool, st
         allow_private: If True, allow private/LAN IP addresses (e.g. for
             fetching artwork from local media servers like Music Assistant).
             Loopback, link-local, and other dangerous ranges remain blocked.
+        own_server: See Server.
 
     Returns:
         tuple: (is_safe, error_message)
@@ -586,11 +595,15 @@ def validate_url_safety(url: str, allow_private: bool = False) -> tuple[bool, st
         if hostname.lower() in BLOCKED_HOSTNAMES:
             return False, f"Hostname '{hostname}' is blocked"
 
+        port = parsed.port or (443 if parsed.scheme == "https" else 80)
+        if (hostname, port) == own_server:
+            return True, ""
+
         # Resolve hostname to IP addresses
         try:
             addr_info = look_up_blocking(
                 hostname,
-                parsed.port or (443 if parsed.scheme == "https" else 80),
+                port,
                 socket.AF_UNSPEC,
                 socket.SOCK_STREAM,
             )
@@ -694,6 +707,7 @@ def _create_validated_connection(
     source_address: tuple[str, int] | None = None,
     *,
     allow_private: bool = False,
+    own_server: Server | None = None,
     limits: _DownloadLimits | None = None,
 ) -> socket.socket:
     """socket.create_connection that connects only to addresses it validated.
@@ -709,8 +723,9 @@ def _create_validated_connection(
         ALWAYS_BLOCKED_IP_NETWORKS if allow_private else BLOCKED_IP_NETWORKS
     )
     addr_info = look_up_blocking(host, port, type=socket.SOCK_STREAM)
+    is_own_server = (host.lower(), port) == own_server
     for *_, sockaddr in addr_info:
-        if _is_in_networks(str(sockaddr[0]), blocked_networks):
+        if not is_own_server and _is_in_networks(str(sockaddr[0]), blocked_networks):
             raise OSError(f"'{host}' resolves to blocked IP address: {sockaddr[0]}")
 
     error: OSError | None = None
@@ -746,11 +761,15 @@ class _ValidatedHTTPConnection(http.client.HTTPConnection):
         blocksize: int = 8192,
         *,
         allow_private: bool = False,
+        own_server: Server | None = None,
         limits: _DownloadLimits | None = None,
     ) -> None:
         super().__init__(host, port, timeout, source_address, blocksize)
         self._create_connection = partial(
-            _create_validated_connection, allow_private=allow_private, limits=limits
+            _create_validated_connection,
+            allow_private=allow_private,
+            own_server=own_server,
+            limits=limits,
         )
 
 
@@ -776,6 +795,7 @@ class _ValidatedHTTPSConnection(http.client.HTTPSConnection):
         blocksize: int = 8192,
         *,
         allow_private: bool = False,
+        own_server: Server | None = None,
         limits: _DownloadLimits | None = None,
     ) -> None:
         super().__init__(
@@ -787,7 +807,10 @@ class _ValidatedHTTPSConnection(http.client.HTTPSConnection):
             blocksize=blocksize,
         )
         self._create_connection = partial(
-            _create_validated_connection, allow_private=allow_private, limits=limits
+            _create_validated_connection,
+            allow_private=allow_private,
+            own_server=own_server,
+            limits=limits,
         )
         self._limits = limits
 
@@ -799,9 +822,15 @@ class _ValidatedHTTPSConnection(http.client.HTTPSConnection):
 
 
 class _ValidatedHTTPHandler(urllib.request.HTTPHandler):
-    def __init__(self, allow_private: bool, limits: _DownloadLimits | None) -> None:
+    def __init__(
+        self,
+        allow_private: bool,
+        own_server: Server | None,
+        limits: _DownloadLimits | None,
+    ) -> None:
         super().__init__()
         self._allow_private = allow_private
+        self._own_server = own_server
         self._limits = limits
 
     def http_open(self, req: urllib.request.Request) -> http.client.HTTPResponse:
@@ -809,6 +838,7 @@ class _ValidatedHTTPHandler(urllib.request.HTTPHandler):
             partial(
                 _ValidatedHTTPConnection,
                 allow_private=self._allow_private,
+                own_server=self._own_server,
                 limits=self._limits,
             ),
             req,
@@ -820,9 +850,15 @@ class _ValidatedHTTPHandler(urllib.request.HTTPHandler):
 class _ValidatedHTTPSHandler(urllib.request.AbstractHTTPHandler):
     https_request = urllib.request.AbstractHTTPHandler.do_request_
 
-    def __init__(self, allow_private: bool, limits: _DownloadLimits | None) -> None:
+    def __init__(
+        self,
+        allow_private: bool,
+        own_server: Server | None,
+        limits: _DownloadLimits | None,
+    ) -> None:
         super().__init__()
         self._allow_private = allow_private
+        self._own_server = own_server
         self._limits = limits
 
     def https_open(self, req: urllib.request.Request) -> http.client.HTTPResponse:
@@ -830,6 +866,7 @@ class _ValidatedHTTPSHandler(urllib.request.AbstractHTTPHandler):
             partial(
                 _ValidatedHTTPSConnection,
                 allow_private=self._allow_private,
+                own_server=self._own_server,
                 limits=self._limits,
             ),
             req,
@@ -866,6 +903,7 @@ def safe_urlopen(
     timeout: float,
     allow_private: bool = False,
     limits: _DownloadLimits | None = None,
+    own_server: Server | None = None,
 ) -> http.client.HTTPResponse:
     """urlopen that re-validates every connection, including redirects.
 
@@ -878,8 +916,8 @@ def safe_urlopen(
     for handler in (
         urllib.request.ProxyHandler({}),
         urllib.request.UnknownHandler(),
-        _ValidatedHTTPHandler(allow_private, limits),
-        _ValidatedHTTPSHandler(allow_private, limits),
+        _ValidatedHTTPHandler(allow_private, own_server, limits),
+        _ValidatedHTTPSHandler(allow_private, own_server, limits),
         urllib.request.HTTPDefaultErrorHandler(),
         _ClosingRedirectHandler(),
         urllib.request.HTTPErrorProcessor(),
@@ -894,6 +932,7 @@ def safe_urlopen_within(
     request: urllib.request.Request | str,
     allow_private: bool = False,
     max_bytes: int = MAX_IMAGE_SIZE_BYTES,
+    own_server: Server | None = None,
 ) -> Generator[http.client.HTTPResponse, None, None]:
     """safe_urlopen for a response that must be read within seconds in all,
     however slowly the server sends. TimeoutError when it is not.
@@ -908,7 +947,9 @@ def safe_urlopen_within(
     # the same, even if the clock, which is coarse on Windows, shows time left.
     limits = _DownloadLimits(seconds, max_bytes)
     try:
-        with safe_urlopen(request, seconds, allow_private, limits) as response:
+        with safe_urlopen(
+            request, seconds, allow_private, limits, own_server
+        ) as response:
             yield response
     except Exception as exc:
         cause = exc.reason if isinstance(exc, urllib.error.URLError) else exc
