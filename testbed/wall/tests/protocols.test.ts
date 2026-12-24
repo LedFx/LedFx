@@ -8,7 +8,7 @@ import { ddp } from '../protocols/ddp.ts';
 import { govee } from '../protocols/govee.ts';
 import { hueStream } from '../protocols/hue.ts';
 import { nanoleaf } from '../protocols/nanoleaf.ts';
-import { opc } from '../protocols/opc.ts';
+import { opc, opcStream } from '../protocols/opc.ts';
 import { osc } from '../protocols/osc.ts';
 import { sacn } from '../protocols/sacn.ts';
 import { twinkly } from '../protocols/twinkly.ts';
@@ -188,6 +188,14 @@ test('Open Pixel Control: only "set the colours" is a picture', () => {
 	const packet = Buffer.from([0, 0, ...u16(6), ...RED, ...GREEN]);
 	assert.deepEqual(after(each(opc), packet).colours, ['#ff0000', '#00ff00']);
 	assert.equal(after(each(opc), Buffer.from([0, 255, ...u16(2), 0, 1])).name, undefined);
+});
+
+test('Open Pixel Control over TCP: messages that come in pieces, or two at once', () => {
+	const red = Buffer.from([0, 0, ...u16(6), ...RED, ...RED]);
+	const green = Buffer.from([0, 0, ...u16(6), ...GREEN, ...GREEN]);
+	const pieces = [red.subarray(0, 3), red.subarray(3, 8), Buffer.concat([red.subarray(8), green])];
+	const { frames, malformed, colours } = after(opcStream, ...pieces);
+	assert.deepEqual([frames, malformed, colours], [2, 0, ['#00ff00', '#00ff00']]);
 });
 
 /** The second version: panels by number, each with a white and a time to change. */

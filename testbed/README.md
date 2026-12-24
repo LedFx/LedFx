@@ -64,7 +64,6 @@ The music is made when it starts, so it isn't anybody's recording.
 - **LIFX** bulbs, tiles and candles: one address is one device, and here it is a strip. Change the last lines of `lifx/Dockerfile` for another.
 - **Nanoleaf's first panels** (Light Panels), which LedFx addresses in another way.
 - **A search that finds WLED's own firmware.** The emulated network card lets no multicast in, so the firmware never hears the question. The wall answers it.
-- **Open Pixel Control over TCP**, which its usual servers want. LedFx only sends UDP.
 - **A lamp's own limits.** The stand-ins show any number of pixels.
 - **How it looks on real LEDs**, and how long they take. Only a camera can tell. Nor is there Wi-Fi that drops packets.
 - **WLED's firmware at full speed.** The emulated chip takes 60 frames a second, and it answers web requests, but both at once lock it up. The test sends 20. That is the emulation or this unmerged branch ([WLED-MM#303](https://github.com/MoonModules/WLED-MM/pull/303)): it says nothing about a real WLED.
