@@ -6,6 +6,7 @@
 
    /guide/first_steps
    /guide/add_a_light
+   /guide/where_is_your_music
    /guide/effects
    /settings/scenes
    /settings/playlists
