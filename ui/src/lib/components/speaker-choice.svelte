@@ -4,14 +4,14 @@
 	import { Skeleton } from '$lib/components/ui/skeleton';
 	import { m } from '$lib/paraglide/messages.js';
 	import { keepFocusIn } from '$lib/focus';
-	import { attempt } from '$lib/state/attempt';
+	import { Choice } from '$lib/state/choice.svelte';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
 	import { Reading } from '$lib/state/reading.svelte';
 	import { byName } from '$lib/text';
 	import ErrorText from './error-text.svelte';
 	import RadioRow from './radio-row.svelte';
 	import StatusText from './status-text.svelte';
-	import Track from './track.svelte';
+	import WhatPlays from './what-plays.svelte';
 
 	let { of: integration }: { of: Integration } = $props();
 	const ledfx = useLedFx();
@@ -37,19 +37,14 @@
 	/** It can lose its connection meanwhile, which the page says already. */
 	const problem = $derived(isConnected ? reading.problem : undefined);
 	$effect(() => {
-		// LedFx doesn't tell when they change. Another song is a good time to look.
+		// Another song is a good time to look.
 		void [integration.id, ledfx.nowPlaying?.track?.title, ledfx.nowPlaying?.track?.isPaused];
-		if (isConnected) void reading.read();
+		if (isConnected) return reading.follow();
 	});
 
-	let choosing = $state<string>();
-	async function choose(speaker: string) {
-		choosing = speaker;
-		await attempt(m.speaker_choice_failed(), () =>
-			ledfx.api.updateIntegration(integration.id, { speaker })
-		);
-		choosing = undefined;
-	}
+	const choice = new Choice<string>(m.speaker_choice_failed, (speaker) =>
+		ledfx.api.updateIntegration(integration.id, { speaker })
+	);
 </script>
 
 {#snippet row(id: string, label: string, speaker?: Speaker)}
@@ -57,10 +52,9 @@
 		<RadioRow
 			name="{uid}-speaker"
 			{label}
-			checked={id === (choosing ?? chosen)}
-			disabled={choosing !== undefined}
-			busy={id === choosing}
-			choose={() => choose(id)}
+			checked={id === (choice.wanted ?? chosen)}
+			busy={id === choice.wanted}
+			choose={() => choice.choose(id)}
 		>
 			{#if id !== ANY && !speaker?.isThere}
 				<!-- One that is off is no fault, unless it is the one that counts. -->
@@ -74,10 +68,14 @@
 
 <div class="panel">
 	{#if isTheirs}
-		<div bind:this={playing} class="border-b p-4 md:px-5"><Track /></div>
+		<div bind:this={playing} class="border-b p-4 md:px-5"><WhatPlays /></div>
 	{/if}
 	<p class="p-4 text-sm text-muted-foreground md:px-5">
-		{speakers || isConnected ? m.speaker_choice_about() : m.speaker_choice_later()}
+		{#if speakers?.length === 0}
+			{m.speaker_choice_none()}
+		{:else}
+			{speakers || isConnected ? m.speaker_choice_about() : m.speaker_choice_later()}
+		{/if}
 	</p>
 	<ErrorText message={problem} class="px-4 pb-4 md:px-5" />
 	{#if speakers}

@@ -14,7 +14,7 @@
 	import ErrorText from './error-text.svelte';
 	import LinkList from './link-list.svelte';
 	import OptionControl from './schema-form/option-control.svelte';
-	import Track from './track.svelte';
+	import WhatPlays from './what-plays.svelte';
 
 	let { of: integration }: { of: Integration } = $props();
 	const ledfx = useLedFx();
@@ -82,7 +82,7 @@
 <div class="panel">
 	{#if track}
 		<div bind:this={playing} class="grid grid-cols-1 gap-3 border-b p-4 md:px-5">
-			<Track />
+			<WhatPlays />
 			{#if ledfx.audio.state === 'silent' && !track.isPaused}
 				<p class="text-sm text-muted-foreground">
 					<ParaglideMessage message={m.song_moments_deaf}>

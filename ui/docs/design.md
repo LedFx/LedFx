@@ -110,7 +110,7 @@ The same action is the same control, at the same place, with the same word, icon
 | Add | *New* for what a person makes, *Add* for what is there already. Filled in the header of the page that lists it, else with an outline. A form that adds is headed “Add WLED”, say, and its button says *Add* | |
 | Search the network | *Search*, then *Search again*, with an outline where the page’s main action is another one. What it finds are rows with *Add*, or with what else comes next | `find-panel.svelte`, `found-row.svelte` |
 | Choose a type | A row each, which can have an icon, a sentence and a note such as *You have 2* | `type-list.svelte` |
-| Choose one of a list, which counts at once | A row each with a round mark, its name, and how it is | `radio-row.svelte` |
+| Choose one of a list, which counts at once | A row each with a round mark, its name, and how it is. It counts at once, and the last one pressed stays | `radio-row.svelte`, `choice.svelte.ts` |
 | Choose a few by their looks | Pictures side by side | `choice.svelte` |
 | Fill in an address from the network | A search above the form. *Use* fills it in, and saves nothing | `address-search.svelte` |
 | Say what an integration gives and needs | A guide beside the form, and its own part on its page | `integration-guides.ts` |

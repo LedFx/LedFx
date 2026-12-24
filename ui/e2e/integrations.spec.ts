@@ -308,17 +308,49 @@ test('Music Assistant: found, let in with a token, and a speaker chosen', async 
 	await expect(choice.getByRole('radio', { name: 'Whichever plays' })).toBeChecked();
 	await choice.getByRole('radio', { name: /Kitchen/ }).check();
 	await expect.poll(stored).toBe('p2');
-	await expect(choice.getByRole('radio', { name: /Kitchen/ })).toBeEnabled();
+	await expect(choice.getByRole('link', { name: 'Show it on your lights' })).toBeVisible();
+
+	// By keyboard, the focus stays and the last one counts.
+	await choice.getByRole('radio', { name: 'Whichever plays' }).focus();
+	await choice.getByRole('radio', { name: /Kitchen/ }).focus();
+	await page.keyboard.press('ArrowUp');
+	await page.keyboard.press('ArrowUp');
+	await expect.poll(stored).toBe('');
+	await expect(choice.getByRole('radio', { name: 'Whichever plays' })).toBeFocused();
+	await page.keyboard.press('ArrowUp');
+	await expect.poll(stored).toBe('p2');
+
+	// LedFx doesn't tell when a speaker starts, stops or goes.
+	speakers = [
+		{ id: 'p2', name: 'Kitchen', online: true, is_playing: false },
+		{ id: 'p1', name: 'Bedroom', online: true, is_playing: true }
+	];
+	await expect(rows.nth(1)).toHaveText(/Bedroom\s*Playing/, { timeout: 10_000 });
+	await expect(rows.nth(2)).toHaveText(/^\s*Kitchen\s*$/);
+
+	// The chosen one is in sight, however many there are.
+	const others = Array.from({ length: 60 }, (_, at) => ({
+		id: `o${at}`,
+		name: `Attic ${at}`,
+		online: true,
+		is_playing: false
+	}));
+	speakers.push(...others);
+	await page.reload();
+	await choice.getByRole('list').evaluate((list) => list.scrollIntoView({ block: 'end' }));
+	await expect(choice.getByRole('radio', { name: /Kitchen/ })).toBeInViewport();
+	speakers = speakers.slice(0, 2);
 
 	// One that is gone stays chosen, without its id.
 	speakers = speakers.slice(1);
-	await page.reload();
 	const gone = choice.getByRole('radio', { name: /The speaker you chose before/ });
-	await expect(gone).toBeChecked();
+	await expect(gone).toBeChecked({ timeout: 10_000 });
 	await expect(choice).not.toContainText('p2');
 	await choice.getByRole('radio', { name: 'Whichever plays' }).check();
 	await expect.poll(stored).toBe('');
 	await expect(gone).toBeHidden();
+	speakers = [];
+	await expect(choice).toContainText('has no speakers yet', { timeout: 10_000 });
 
 	await request.delete(`/api/v2/integrations/${id}`);
 });

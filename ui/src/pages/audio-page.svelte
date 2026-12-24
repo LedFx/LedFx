@@ -9,26 +9,23 @@
 	import ReactMore from '$lib/components/react-more.svelte';
 	import Spectrum from '$lib/components/spectrum.svelte';
 	import StatusText from '$lib/components/status-text.svelte';
-	import Track from '$lib/components/track.svelte';
 	import TroubleBox from '$lib/components/trouble-box.svelte';
 	import WarmSilence from '$lib/components/warm-silence.svelte';
+	import WhatPlays from '$lib/components/what-plays.svelte';
 	import { Button } from '$lib/components/ui/button';
 	import { m } from '$lib/paraglide/messages.js';
 	import { href } from '$lib/router.svelte';
-	import { attempt } from '$lib/state/attempt';
+	import { Choice } from '$lib/state/choice.svelte';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
 
 	const ledfx = useLedFx();
 	const audio = $derived(ledfx.audio);
-	let choosing = $state<string>();
+	const choice = new Choice<AudioInput>(
+		({ name }) => m.audio_input_refused({ name }),
+		(input) => ledfx.api.chooseInput(input)
+	);
 
 	const serverOf = ({ id }: AudioInput) => ledfx.soundServers.find(({ input }) => input === id);
-
-	async function choose(input: AudioInput) {
-		choosing = input.id;
-		await attempt(m.audio_input_refused({ name: input.name }), () => ledfx.api.chooseInput(input));
-		choosing = undefined;
-	}
 </script>
 
 <PageHeader title={m.page_audio()} summary={m.audio_summary()}>
@@ -53,10 +50,10 @@
 						<RadioRow
 							name="input"
 							label={input.name}
-							checked={input.id === (choosing ?? audio.chosen?.id)}
-							disabled={choosing !== undefined || !input.available}
-							busy={input.id === choosing}
-							choose={() => choose(input)}
+							checked={input.id === (choice.wanted ?? audio.chosen)?.id}
+							disabled={!input.available}
+							busy={input.id === choice.wanted?.id}
+							choose={() => choice.choose(input)}
 						>
 							{#if input.available}
 								<span class="text-muted-foreground">{input.system}</span>
@@ -99,12 +96,7 @@
 	</PageSection>
 
 	<PageSection title={m.page_now_playing()}>
-		<div class="grid gap-4 panel p-4 md:p-5">
-			<Track />
-			<a href={href({ name: 'now-playing' })} class="justify-self-start text-sm text-link">
-				{m.audio_show_on_lights()}
-			</a>
-		</div>
+		<div class="panel p-4 md:p-5"><WhatPlays /></div>
 	</PageSection>
 
 	<PageSection title={m.audio_bands()}>
