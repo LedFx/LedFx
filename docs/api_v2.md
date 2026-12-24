@@ -1235,8 +1235,9 @@ Then come the red, green and blue of each pixel, a byte each, row by row from th
 left. The effect fits a picture to its lights, so a larger one than they need is only
 more work.
 
-A picture has at most 65536 pixels, such as 256 rows of 256 or 128 rows of 512, and
-LedFx takes 60 a second. What is over that is left out, with an `error` as for sound.
+A picture has at most 65536 pixels, such as 256 rows of 256 or 128 rows of 512. LedFx
+takes 60 a second, and 15 at once after a pause. What is over that is left out, with an
+`error` as for sound.
 
 The effect shows one stream at a time: the first that sends a picture, until that has
 sent none for 3 seconds and another one does. When a stream ends, its last picture stays.
