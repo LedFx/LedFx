@@ -72,6 +72,20 @@ test('a step during a save goes on once LedFx has it', async () => {
 	forget();
 });
 
+test('whoever says Stay stays, also when LedFx answers afterwards', async () => {
+	goTo({ name: 'devices' });
+	await shows('devices');
+	const { take, forget } = beginSave();
+	goTo({ name: 'audio' });
+	await at('#/audio');
+	await at('#/devices');
+	router.stay();
+	take();
+	await new Promise((done) => setTimeout(done, 50));
+	expect([router.current.name, location.hash]).toEqual(['devices', '#/devices']);
+	forget();
+});
+
 test('it asks when LedFx refused the save', async () => {
 	goTo({ name: 'devices' });
 	await shows('devices');

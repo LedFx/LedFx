@@ -317,7 +317,9 @@ test('Music Assistant: found, let in with a token, and a speaker chosen', async 
 	await page.keyboard.press('ArrowUp');
 	await expect.poll(stored).toBe('');
 	await expect(choice.getByRole('radio', { name: 'Whichever plays' })).toBeFocused();
-	await page.keyboard.press('ArrowUp');
+	// Not once more up: in Safari the first one leads to no other.
+	await page.keyboard.press('ArrowDown');
+	await page.keyboard.press('ArrowDown');
 	await expect.poll(stored).toBe('p2');
 
 	// LedFx doesn't tell when a speaker starts, stops or goes.
