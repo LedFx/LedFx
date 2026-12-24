@@ -4,7 +4,7 @@
 COVERAGE names every operation (method and path) the v1 API serves, and the v2
 operations that replace it, built or planned. Whether v2 covers it is read from
 the v2 routers, so adding a route to v2 is what takes an operation off the
-missing list. The plan is https://github.com/LedFx/LedFx/issues/2370.
+missing list, which the docs show while there is something on it.
 
 After a change, write the tables again:
     uv run python -m tests.api_v2.v1_coverage
@@ -385,10 +385,10 @@ def tables() -> str:
             planned.append((operation, _replacement(entry)))
         else:
             replaced.append((operation, _replacement(entry)))
+    still_v1_only = ["### Still v1 only", _table(("v1", "Planned in v2"), planned)]
     return "\n\n".join(
         [
-            "### Still v1 only",
-            _table(("v1", "Planned in v2"), planned),
+            *(still_v1_only if planned else []),
             "### Covered by v2",
             _table(("v1", "v2"), replaced),
             "### Not carried over",

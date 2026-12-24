@@ -1236,11 +1236,12 @@ left. The effect fits a picture to its lights, so a larger one than they need is
 more work.
 
 A picture has at most 65536 pixels, such as 256 rows of 256 or 128 rows of 512, and
-LedFx takes 60 a second. What is over that is left out, with an `error` as for sound. Sound and pictures together, a
-connection can send 4 streams.
+LedFx takes 60 a second. What is over that is left out, with an `error` as for sound.
 
 The effect shows one stream at a time: the first that sends a picture, until that has
 sent none for 3 seconds and another one does. When a stream ends, its last picture stays.
+An effect that starts shows nothing until the next picture comes, so send a still picture
+again from time to time.
 
 **A lighting desk** (`subscribe_dmx`): what a DMX input hears, so that a
 client can show which channels move. The first `dmx` comes at once. After
@@ -1294,19 +1295,13 @@ The messages and their fields are in an AsyncAPI 3.1 document, at
 
 ## What v2 covers
 
-v1 has more than v2 so far. These tables list everything v1 serves and where it
-is in v2. Paths in the v2 column start with `/api/v2`. The plan for what is
-missing is [issue #2370](https://github.com/LedFx/LedFx/issues/2370).
+v2 covers all of v1 but what it leaves out on purpose. These tables list everything
+v1 serves and where it is in v2. Paths in the v2 column start with `/api/v2`.
 
 Covered means that v2 can do each thing the v1 call does, sometimes with more
 than one call. The options of a call can differ.
 
 <!-- v1 coverage: start. Written by python -m tests.api_v2.v1_coverage -->
-
-### Still v1 only
-
-| v1 | Planned in v2 |
-|---|---|
 
 ### Covered by v2
 
