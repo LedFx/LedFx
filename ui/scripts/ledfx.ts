@@ -66,6 +66,8 @@ interface Options {
 	page?: string;
 	/** A folder with more languages for what LedFx says. */
 	languages?: string;
+	/** A folder with fullchain.pem and privkey.pem, with which LedFx is at secureUrl too. */
+	certificate?: string;
 }
 const PAGE = resolve(import.meta.dirname, '../../ledfx/web');
 
@@ -73,13 +75,16 @@ export async function startLedfx({
 	config = FIXTURE_CONFIG,
 	port,
 	page = PAGE,
-	languages
+	languages,
+	certificate
 }: Options = {}) {
 	const dir = ledfxDir();
 	assertOnlyDummies(config);
 	port ??= await freePort();
+	const securePort = await freePort();
 	const work = mkdtempSync(join(tmpdir(), 'ledfx-ui-'));
 	cpSync(config, join(work, 'config.json'));
+	if (certificate) cpSync(certificate, join(work, 'ssl'), { recursive: true });
 	const logFile = join(work, 'stdout.log');
 	const log = openSync(logFile, 'w');
 	const child = spawn(
@@ -93,6 +98,8 @@ export async function startLedfx({
 			'127.0.0.1',
 			'-p',
 			String(port),
+			'--port_secure',
+			String(securePort),
 			'-c',
 			work
 		],
@@ -133,7 +140,14 @@ export async function startLedfx({
 		if (up) break;
 		await new Promise((done) => setTimeout(done, 200));
 	}
-	return { url, port, configDir: work, stop, kill: () => child.kill('SIGKILL') };
+	return {
+		url,
+		secureUrl: `https://127.0.0.1:${securePort}`,
+		port,
+		configDir: work,
+		stop,
+		kill: () => child.kill('SIGKILL')
+	};
 }
 
 /**
