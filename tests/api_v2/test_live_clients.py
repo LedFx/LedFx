@@ -76,7 +76,8 @@ async def test_a_client_that_joins_is_listed_until_it_goes(server: LiveServer) -
     assert (listed.name, listed.client_type) == ("Kitchen tablet", "display")
     assert (listed.ip, listed.device_id) == ("127.0.0.1", None)
     assert listed.connected_at is not None
-    assert before - 1 <= listed.connected_at.timestamp() <= time.time()
+    # A datetime is rounded to the microsecond, maybe upwards.
+    assert before - 1 <= listed.connected_at.timestamp() <= time.time() + 1
     transport = server.served.transport
     assert transport is not None
     transport.abort()  # it vanishes, with no close
