@@ -42,6 +42,15 @@ repos:
         types: [python]
         pass_filenames: false
         require_serial: true
+  # A link that starts with / works in the built docs, but not on GitHub, where it
+  # starts at the top of the repository.
+  - repo: local
+    hooks:
+      - id: docs-relative-links
+        name: links between the docs are relative
+        language: pygrep
+        entry: '\]\(/|^\[[^\]]+\]: +/'
+        files: ^docs/.*\.md$
   # Renovate bumps ledfx/api/v2/docs/SCALAR_VERSION; this rebuilds the vendored
   # bundle to match, and autofix commits the result to the PR. A no-op (and
   # offline) when the bundle is already in step.
