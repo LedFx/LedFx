@@ -50,6 +50,8 @@ export const test = base.extend<{ onlyV2: boolean }, { config: string; ledfx: Ru
 		page.on('request', look);
 		page.on('websocket', look);
 		await use(page);
+		// An answer that a test makes up may still be under way: it is of no use any more.
+		if (!page.isClosed()) await page.unrouteAll({ behavior: 'ignoreErrors' });
 		if (onlyV2) expect(others, 'asked of another API than v2').toEqual([]);
 	}
 });
