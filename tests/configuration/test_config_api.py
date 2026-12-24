@@ -103,6 +103,21 @@ async def test_put_invalid_value_returns_structured_errors_and_changes_nothing()
     assert ledfx.config.scan_on_startup is False  # nothing applied
 
 
+@pytest.mark.parametrize("setting", ["port", "port_s"])
+@pytest.mark.parametrize("port", [-1, 65_536, 84_430])
+async def test_put_refuses_a_port_that_does_not_exist(setting: str, port: int) -> None:
+    endpoint, ledfx = _endpoint()
+    before = ledfx.config.model_copy(deep=True)
+
+    response = await endpoint.put(_request("PUT", {setting: port}))
+
+    body = json.loads(response.text or "")
+    assert body["status"] == "failed"
+    assert f"{setting} {port} is out of range" in body["payload"]["reason"]
+    assert ledfx.config == before
+    ledfx.loop.call_soon_threadsafe.assert_not_called()
+
+
 async def test_put_restarts_only_when_a_restart_field_changed() -> None:
     endpoint, ledfx = _endpoint({"port": 8888})
     await endpoint.put(_request("PUT", {"port": 8888, "global_brightness": 0.5}))
