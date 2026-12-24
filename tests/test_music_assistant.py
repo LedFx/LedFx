@@ -443,6 +443,13 @@ async def test_the_token_goes_nowhere_but_into_the_login(
     assert TOKEN not in str(integration.trouble)
 
 
+async def test_a_pasted_token_may_have_spaces_around_it(core: MagicMock) -> None:
+    async with FakeMusicAssistant() as server:
+        integration = await switched_on(core, server.port, token=f" {TOKEN}\n")
+        await until(lambda: integration.status == Status.CONNECTED)
+        assert server.logins == [TOKEN]
+
+
 async def test_a_wrong_token_is_tried_once(core: MagicMock) -> None:
     async with FakeMusicAssistant(player("Kitchen", "playing", media())) as server:
         integration = await switched_on(core, server.port, token="wrong")

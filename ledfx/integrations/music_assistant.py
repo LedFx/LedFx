@@ -10,7 +10,7 @@ from functools import partial
 from typing import TYPE_CHECKING, Annotated
 
 import aiohttp
-from pydantic import BaseModel, Field, JsonValue, ValidationError
+from pydantic import BaseModel, Field, JsonValue, StringConstraints, ValidationError
 from typing_extensions import override
 from yarl import URL
 
@@ -153,6 +153,7 @@ class MusicAssistant(Integration):
         )
         token: Annotated[
             str,
+            StringConstraints(strip_whitespace=True),
             Secret(),
             InForms(
                 title="Access token",
