@@ -408,7 +408,7 @@ Now playing:
 | Method and path | What it does |
 |---|---|
 | `GET /now-playing` | The track that plays and where in it (`position_ms`, `duration_ms`, `is_playing`), its cover with the gradients made from it, and the settings (`local_players` and `config`). `track` and `artwork` are `null` when nothing plays |
-| `POST /now-playing/play`, `…/pause`, `…/next`, `…/previous` | Have the player do this. `actions` lists those that it can do now; another one is a 409. Only Spotify, through Soloist, has any |
+| `POST /now-playing/play`, `…/pause`, `…/next`, `…/previous` | Have the player do this. `actions` lists those that it can do now; another one is a 409. Spotify, through Soloist, and Music Assistant have some |
 | `PATCH /now-playing` | Change only the settings you send, for example `{"config": {"gradient": {"enabled": true}}}` |
 
 - `track.position_ms` is where the track is at the time of the answer, so the clock of

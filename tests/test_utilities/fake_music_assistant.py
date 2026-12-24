@@ -37,6 +37,23 @@ INFO: dict[str, JsonValue] = {
 RED_COVER = f"{BASE_URL}/imageproxy/bd81264fa8c869ed?size=512&fmt=jpg"
 BLUE_COVER = f"{BASE_URL}/imageproxy/db17f738f528b5f9?size=512&fmt=jpg"
 
+# The one that plays what people choose in Music Assistant.
+_QUEUE: dict[str, JsonValue] = {
+    "id": "pl672ef8ff9962",
+    "name": "Music Assistant Queue",
+    "passive": False,
+    "is_input": False,
+    "owner_player_id": None,
+    "can_play_pause": True,
+    "can_seek": True,
+    "can_next_previous": True,
+    "can_shuffle": False,
+    "can_repeat": False,
+    "shuffle_enabled": None,
+    "repeat_mode": None,
+    "account_id": None,
+}
+
 _PLAYER: dict[str, JsonValue] = {
     "player_id": "pl672ef8ff9962",
     "provider": "sendspin",
@@ -76,23 +93,6 @@ _PLAYER: dict[str, JsonValue] = {
     "sound_mode_list": [],
     "options": [],
     "active_source": "pl672ef8ff9962",
-    "source_list": [
-        {
-            "id": "pl672ef8ff9962",
-            "name": "Music Assistant Queue",
-            "passive": False,
-            "is_input": False,
-            "owner_player_id": None,
-            "can_play_pause": True,
-            "can_seek": True,
-            "can_next_previous": True,
-            "can_shuffle": False,
-            "can_repeat": False,
-            "shuffle_enabled": None,
-            "repeat_mode": None,
-            "account_id": None,
-        },
-    ],
     "active_group": None,
     "current_media": {
         "uri": "library://track/3",
@@ -206,6 +206,7 @@ def player(
         "playback_state": playback_state,
         "state": playback_state,
         "active_source": name.lower(),
+        "source_list": [{**_QUEUE, "id": name.lower()}],
         "elapsed_time": 0.5,
         "elapsed_time_last_updated": time.time(),
         "current_media": current_media,
