@@ -475,8 +475,11 @@ def own_port() -> Iterator[int]:
     yield from _serve(ThreadingHTTPServer(("127.0.0.1", 0), _Handler))
 
 
-def test_a_server_that_the_user_entered_may_be_anywhere(own_port: int) -> None:
-    url, server = f"http://127.0.0.1:{own_port}/a.png", ("127.0.0.1", own_port)
+@pytest.mark.parametrize("host", ["127.0.0.1", "localhost"])
+def test_a_server_that_the_user_entered_may_be_anywhere(
+    own_port: int, host: str
+) -> None:
+    url, server = f"http://{host}:{own_port}/a.png", (host, own_port)
     assert validate_url_safety(url, own_server=server) == (True, "")
     with safe_urlopen(url, timeout=5, own_server=server) as response:
         assert response.read() == b"ok"
