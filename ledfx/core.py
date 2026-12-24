@@ -296,12 +296,15 @@ class LedFxCore:
                     exc,
                 )
 
-        if not enabled and getattr(self, "now_playing", None) is not None:
+        if getattr(self, "now_playing", None) is not None:
             try:
-                self.now_playing.purge()
+                if enabled:
+                    self.now_playing.look_for_the_cover()
+                else:
+                    self.now_playing.purge()
             except Exception as exc:  # noqa: BLE001
                 _LOGGER.warning(
-                    "now_playing reconcile (%s): purge failed: %s",
+                    "now_playing reconcile (%s): covers failed: %s",
                     trigger,
                     exc,
                 )
