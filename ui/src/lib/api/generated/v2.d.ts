@@ -4514,6 +4514,11 @@ export interface components {
          *     A v1 client can leave out its name, so it can be null.
          */
         ConnectedClient: {
+            /**
+             * Client type
+             * @enum {string}
+             */
+            client_type: "controller" | "visualiser" | "mobile" | "display" | "api" | "not-set" | "unknown";
             /** Connected at */
             connected_at: string | null;
             /** Device */
@@ -4524,11 +4529,6 @@ export interface components {
             ip: string | null;
             /** Name */
             name: string | null;
-            /**
-             * Type
-             * @enum {string}
-             */
-            type: "controller" | "visualiser" | "mobile" | "display" | "api" | "not-set" | "unknown";
         };
         /**
          * CopyEffect

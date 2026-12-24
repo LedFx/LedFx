@@ -1151,10 +1151,15 @@ LedFx   {"type": "ok", "id": 2, "fps": null}
 ```
 
 No two clients have one name. If another client has it, the answer is an `error` with
-the status 409. With `null`, LedFx makes a name from the client's id. Sent again with
-the same id, the message changes the name or the type. The clients that said who they
-are over v1's websocket are in the same list, and v1's `GET /api/clients` has those of
-v2 too.
+the status 409. With `null`, LedFx makes a name from the client's id. A client whose
+network failed can find that its own name is still in use, until LedFx has noticed that
+the old connection is gone: it tries again for up to about half a minute, or joins with
+`null`.
+
+Sent again with the same id, the message changes the name or the type. Any other message
+with that id ends the membership, as it replaces whatever has the id. The clients that
+said who they are over v1's websocket are in the same list, and v1's `GET /api/clients`
+has those of v2 too.
 
 **A lighting desk** (`subscribe_dmx`): what a DMX input hears, so that a
 client can show which channels move. The first `dmx` comes at once. After

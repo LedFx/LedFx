@@ -69,7 +69,7 @@ async def test_a_client_that_joins_is_listed_until_it_goes(server: LiveServer) -
 
     [listed] = ConnectedClient.all()
     assert listed.id == server.connections[0].client_id
-    assert (listed.name, listed.type) == ("Kitchen tablet", "display")
+    assert (listed.name, listed.client_type) == ("Kitchen tablet", "display")
     assert (listed.ip, listed.device_id) == ("127.0.0.1", None)
     assert listed.connected_at is not None
     assert before - 1 <= listed.connected_at.timestamp() <= time.time()
@@ -126,7 +126,7 @@ async def test_a_client_changes_its_name_with_the_same_id(server: LiveServer) ->
     await join(other, "Taken")
     await join(client, "Tablet")
     assert (await join(client, "Tablet", client_type="mobile"))["type"] == "ok"
-    assert [c.type for c in ConnectedClient.all()] == ["display", "mobile"]
+    assert [c.client_type for c in ConnectedClient.all()] == ["display", "mobile"]
     assert (await join(client, "Phone"))["type"] == "ok"
     assert names() == ["Taken", "Phone"]
 

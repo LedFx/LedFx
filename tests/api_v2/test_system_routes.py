@@ -509,8 +509,22 @@ async def test_clients_lists_who_is_connected(
 
     assert resp.status == 200
     assert await resp.json() == [
-        {"id": "c1", **known, "connected_at": "1970-01-01T00:16:40.500000Z"},
-        {"id": "c2", **new},
+        {
+            "id": "c1",
+            "name": "Phone",
+            "client_type": "controller",
+            "device_id": "d1",
+            "ip": "10.0.0.7",
+            "connected_at": "1970-01-01T00:16:40.500000Z",
+        },
+        {
+            "id": "c2",
+            "name": None,
+            "client_type": "unknown",
+            "device_id": None,
+            "ip": None,
+            "connected_at": None,
+        },
     ]
 
 

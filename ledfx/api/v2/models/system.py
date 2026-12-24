@@ -282,7 +282,7 @@ class ConnectedClient(BaseModel):
 
     id: str
     name: str | None
-    type: ClientType
+    client_type: ClientType
     device_id: str | None
     ip: str | None
     connected_at: AwareDatetime | None
@@ -293,7 +293,7 @@ class ConnectedClient(BaseModel):
             cls(
                 id=client_id,
                 name=_as_text(client["name"]),
-                type=client["type"],
+                client_type=client["type"],
                 device_id=_as_text(client["device_id"]),
                 ip=client["ip"],
                 connected_at=None
