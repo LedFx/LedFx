@@ -37910,7 +37910,7 @@
             "type": "string"
           },
           "name": {
-            "description": "What you call the server",
+            "description": "What you want to call it.",
             "maxLength": 128,
             "minLength": 1,
             "title": "Name",
@@ -37947,7 +37947,7 @@
             "type": "string"
           },
           "name": {
-            "description": "What you call the server",
+            "description": "What you want to call it.",
             "maxLength": 128,
             "minLength": 1,
             "title": "Name",
@@ -37984,7 +37984,7 @@
             "type": "string"
           },
           "name": {
-            "description": "What you call the server",
+            "description": "What you want to call it.",
             "maxLength": 128,
             "minLength": 1,
             "title": "Name",
@@ -38802,7 +38802,7 @@
             "type": "string"
           },
           "name": {
-            "description": "What you call the server",
+            "description": "What you want to call it.",
             "maxLength": 128,
             "minLength": 1,
             "title": "Name",
@@ -38845,7 +38845,7 @@
             "type": "string"
           },
           "name": {
-            "description": "What you call the server",
+            "description": "What you want to call it.",
             "maxLength": 128,
             "minLength": 1,
             "title": "Name",
@@ -38890,7 +38890,7 @@
             "type": "string"
           },
           "name": {
-            "description": "What you call the server",
+            "description": "What you want to call it.",
             "maxLength": 128,
             "minLength": 1,
             "title": "Name",

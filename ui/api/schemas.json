@@ -16166,7 +16166,7 @@
       "properties": {
         "name": {
           "title": "Name",
-          "description": "What you call the server",
+          "description": "What you want to call it.",
           "type": "string",
           "minLength": 1,
           "maxLength": 128
@@ -16222,7 +16222,7 @@
       "properties": {
         "name": {
           "title": "Name",
-          "description": "What you call the server",
+          "description": "What you want to call it.",
           "type": "string",
           "minLength": 1,
           "maxLength": 128

@@ -21852,7 +21852,7 @@ export interface components {
             client_name?: string;
             /**
              * Name
-             * @description What you call the server
+             * @description What you want to call it.
              */
             name: string;
             /**
@@ -21874,7 +21874,7 @@ export interface components {
             client_name: string;
             /**
              * Name
-             * @description What you call the server
+             * @description What you want to call it.
              */
             name: string;
             /**
@@ -21896,7 +21896,7 @@ export interface components {
             client_name?: string;
             /**
              * Name
-             * @description What you call the server
+             * @description What you want to call it.
              */
             name?: string;
             /**
@@ -22133,7 +22133,7 @@ export interface components {
             host: string;
             /**
              * Name
-             * @description What you call the server
+             * @description What you want to call it.
              */
             name: string;
             /**
@@ -22160,7 +22160,7 @@ export interface components {
             host: string;
             /**
              * Name
-             * @description What you call the server
+             * @description What you want to call it.
              */
             name: string;
             /**
@@ -22187,7 +22187,7 @@ export interface components {
             host?: string;
             /**
              * Name
-             * @description What you call the server
+             * @description What you want to call it.
              */
             name?: string;
             /**

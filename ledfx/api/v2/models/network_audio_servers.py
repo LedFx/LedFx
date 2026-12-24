@@ -25,7 +25,7 @@ def input_id_of(kind: NetworkSourceKind, server_id: str) -> str:
 ServerIdParam = Annotated[str, Field(min_length=1, max_length=128)]
 ServerName = Annotated[
     Name,
-    Field(title="Name", description="What you call the server"),
+    Field(title="Name", description="What you want to call it."),
 ]
 ClientName = Annotated[
     str,

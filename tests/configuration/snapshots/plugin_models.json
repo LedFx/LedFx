@@ -17233,6 +17233,7 @@
     "x-ledfx-required": true,
     "x-ledfx-v2": {
      "description": "The host name or IP address of Music Assistant. 127.0.0.1 is the computer LedFx runs on.",
+     "minLength": 1,
      "title": "Address"
     }
    },

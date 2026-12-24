@@ -245,8 +245,9 @@ _E131_CONDITION = {
 
 
 def _with_the_address_required(type_id: str, schema: dict[str, object]) -> object:
-    """A device's schema, with what only v2 says about its address: it is not
-    empty, always or on a condition. A device behind a hub has none."""
+    """The schema of a device or of Music Assistant, with what only v2 says about its
+    address: it is not empty, always or on a condition. A device behind a hub has
+    none."""
     settings = as_dict(schema["properties"])
     if type_id in HUB_SETTINGS:  # its hub has it
         of_hub = HUB_SETTINGS[type_id]
@@ -306,8 +307,9 @@ async def test_every_schema_says_what_v1_says(v2_client: Client) -> None:
     expected["integration", "mqtt"] = {**mqtt, "required": ["topic"]}
     for item, (key, schema) in zip(listed, expected.items(), strict=True):
         sent = as_dict(item["schema"])
-        if key[0] == "device":
+        if key[0] == "device" or key == ("integration", "music_assistant"):
             schema = _with_the_address_required(key[1], as_dict(schema))
+        if key[0] == "device":
             schema = _with_what_is_not_told_required(key[1], as_dict(schema))
         if key == ("config", "core"):
             sent, schema = _without_silence_scene(sent), _without_silence_scene(schema)
