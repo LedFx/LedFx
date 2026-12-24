@@ -327,8 +327,8 @@ class NowPlayingService:
         _LOGGER.info("Now Playing source: %s -> %s", previous, source_id)
         if previous is not None and self._state.metadata is not None:
             self._keep_for_later(previous, self._state.metadata)
-            # Cancel any in-flight resolver work started for the old source.
-            self._art_resolver.cancel_pending()
+            # Its cover is looked up again when it comes back.
+            self._art_resolver.forget_track()
         self._elsewhere.pop(source_id, None)
         self._state.active_source_id = source_id
 
