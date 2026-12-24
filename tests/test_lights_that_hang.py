@@ -77,16 +77,12 @@ def hang(monkeypatch: pytest.MonkeyPatch) -> Iterator[Hang]:
     monkeypatch.setattr(SingleColorEffect, "render", render)
     monkeypatch.setattr("ledfx.virtuals.FRAME_STOP_SECONDS", HANGS_AFTER_S)
     monkeypatch.setattr("ledfx.effects.temporal.STEP_STOP_SECONDS", HANGS_AFTER_S)
-    # So that a test of code that waits for the frame fails, and does not hang.
-    release = threading.Timer(5, hang.let_go.set)
-    release.start()
     # After thousands of other tests, one collection takes 0.3 s and more. In the
     # middle of a frame it looks like one that hangs.
     gc.collect()
     gc.disable()
     yield hang
     gc.enable()
-    release.cancel()
     hang.let_go.set()
 
 
@@ -104,7 +100,12 @@ async def core(hang: Hang) -> MagicMock:
 
 @pytest.fixture(autouse=True)
 async def stopped(core: MagicMock, hang: Hang) -> AsyncIterator[None]:
+    # So that a test of code that waits for the frame fails, and does not hang. Only
+    # once the core is there: the first one loads every effect, which can take 6 s.
+    release = threading.Timer(5, hang.let_go.set)
+    release.start()
     yield
+    release.cancel()
     hang.let_go.set()
     stop_virtuals(core)
     assert await asyncio.to_thread(core.drawing.stop, 5)
