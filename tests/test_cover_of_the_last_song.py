@@ -72,3 +72,30 @@ async def test_a_podcast_does_not_keep_the_cover_of_a_song(core: MagicMock) -> N
 
     soloist.hear(song)
     await until(lambda: has_cover(core))
+
+
+async def test_a_podcast_does_not_get_the_cover_that_a_song_waits_for(
+    core: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Its search is over when the podcast starts, however late it finds one."""
+    may_answer = asyncio.Event()
+    is_over = asyncio.Event()
+
+    async def slow_search(self: MusicBrainzArtProvider, track: TrackMetadata) -> bytes:
+        try:
+            await may_answer.wait()
+        finally:
+            is_over.set()
+        return png_bytes(4, 4)
+
+    monkeypatch.setattr(MusicBrainzArtProvider, "resolve", slow_search)
+    soloist = SoloistProvider(core)
+    podcast = entity("spotify:episode:1", "Episode 1")
+    soloist.hear(PlaybackState.model_validate(playback_state(SONG, at(0))))
+    await asyncio.sleep(0)  # the search starts
+    soloist.hear(PlaybackState.model_validate(playback_state(podcast, at(0))))
+
+    async with asyncio.timeout(5):
+        await is_over.wait()
+    assert not may_answer.is_set()
+    assert not has_cover(core)
