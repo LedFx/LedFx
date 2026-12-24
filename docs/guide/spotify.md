@@ -34,7 +34,7 @@ Soloist stops working 90 days after Spotify made it. Then download it again.
    choose the scene.
 
 The moments are listed under **Scenes in songs**. You can choose another scene for each, or
-remove it. Moments from the classic page are there too.
+remove it. Moments from the page of LedFx 2 are there too.
 
 - **You pressed too late?** Remove it, go back in the song and press again.
 - **You jump over a moment?** Its scene doesn't start. When you go back, it starts again.

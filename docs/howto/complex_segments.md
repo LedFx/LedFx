@@ -25,8 +25,8 @@ Measured with one frame of 4,096 pixels on one device (Python 3.14):
 ## The Complex Segments setting
 
 Before LedFx 3.0 you chose the second way yourself, with **Complex Segments** in the
-settings of a virtual, on the [classic page](../guide/classic_page.md). The setting is still there and is kept, but it no longer changes
-how frames are sent.
+settings of a virtual. LedFx still keeps the setting, but it no longer changes how
+frames are sent.
 
 While you calibrate a virtual, each segment now always shows its moving pattern. With
 the setting on, it used to be one plain color.

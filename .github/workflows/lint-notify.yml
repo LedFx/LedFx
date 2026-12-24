@@ -37,7 +37,7 @@ jobs:
     name: Comment when lint fails unfixably
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    # Same paths-skip contract as ci.yml's plan job: docs/frontend-only
+    # Same paths-skip contract as ci.yml's plan job: docs-only
     # changes never run the lint gate, so there is nothing to report.
     if: >-
       github.event.workflow_run.event == 'pull_request' &&

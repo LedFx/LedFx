@@ -86,12 +86,20 @@ export async function startQlc(widgets: Widget[]) {
  * A proxy that shows a server in a folder of its own, as Home Assistant does with its apps.
  * @param target the server's address
  * @param folder such as "/ingress/abc"
+ * @param instead what it answers itself, by the path
  */
-export async function startProxy(target: string, folder: string) {
+export async function startProxy(
+	target: string,
+	folder: string,
+	instead: (path: string) => { headers: Record<string, string>; body: string } | undefined = () =>
+		undefined
+) {
 	const forward = ({ method, url, headers }: IncomingMessage) =>
 		url?.startsWith(`${folder}/`) &&
 		request(target + url.slice(folder.length), { method, headers }).on('error', () => {});
 	const server = createHttpServer((incoming, response) => {
+		const own = instead(incoming.url ?? '');
+		if (own) return void response.writeHead(200, own.headers).end(own.body);
 		const outgoing = forward(incoming);
 		if (!outgoing) return void response.writeHead(404).end();
 		outgoing.on('response', (answer) => {

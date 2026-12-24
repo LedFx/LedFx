@@ -191,19 +191,19 @@ jobs:
             fi
             # here-string, not a pipe: grep -q exiting early + pipefail would read as "no match"
             # docs/**/*.py is type-checked by the Pyrefly lint hook, so it counts as code.
-            grep -qvE '^(frontend|docs|ledfx_frontend)/' <<< "$files" \
+            grep -qv '^docs/' <<< "$files" \
               || grep -qE '^docs/.*\.py$' <<< "$files" || code=false
             # A change to this workflow runs all of it.
             if ! grep -qx '.github/workflows/ci.yml' <<< "$files"; then
               # Repo metadata (other workflows, bot and editor config, top-level
               # prose) is checked by lint (actionlint, zizmor); nothing to test.
-              meta='^(frontend/|docs/|ledfx_frontend/|ui/|\.github/|\.vscode/|renovate\.json$|release-please-config\.json$|\.release-please-manifest\.json$|\.readthedocs\.yml$|\.gitignore$|\.git-blame-ignore-revs$|[^/]+\.(md|rst|txt)$)'
+              meta='^(docs/|ui/|\.github/|\.vscode/|renovate\.json$|release-please-config\.json$|\.release-please-manifest\.json$|\.readthedocs\.yml$|\.gitignore$|\.git-blame-ignore-revs$|[^/]+\.(md|rst|txt)$)'
               grep -qvE "$meta" <<< "$files" || tests=false
               # pyproject.toml and uv.lock: also what every Python has to install.
               deps='^(pyproject\.toml|uv\.lock)$'
               # Every change to the core could break the UI, but that would be
               # nearly every PR: here only what the UI is made from. The merge queue always.
-              grep -qE '^((ui|openapi|ledfx/api|ledfx_assets)/|(ledfx/web_pages\.py|AUTHORS\.rst)$)' <<< "$files" || ui=false
+              grep -qE '^((ui|openapi|ledfx/api|ledfx_assets)/|(ledfx/web_page\.py|AUTHORS\.rst)$)' <<< "$files" || ui=false
               packaging="$deps"'|^(hiddenimports\.py|[^/]+\.spec|\.dockerignore|ledfx/__main__\.py)$|^(installer|ledfx_docker)/'
               if [ -n "$all_files" ] && [[ "$BASE_REF" != release/* ]]; then
                 grep -qE "$packaging" <<< "$all_files" || build=false

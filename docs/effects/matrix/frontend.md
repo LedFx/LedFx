@@ -1,8 +1,7 @@
 # Frontend
 
 ```{note}
-The BG Visualiser is only in the [classic page](../../guide/classic_page.md), at `/classic/`
-until the release candidate of LedFx 3.0.0. The steps and pictures here are of that page.
+LedFx's own web page has no visualiser since LedFx 3.0.0, and sends this effect nothing: the light stays dark. The effect is for another client that sends its picture, such as [LedFx-Frontend-v2](https://github.com/YeonV/LedFx-Frontend-v2), the page of LedFx 2. What follows describes that one.
 ```
 
 ## Overview

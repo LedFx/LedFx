@@ -230,9 +230,8 @@ and each bump adds about 1.25 MB of compressed git history (the bundle is
 
 ## Web Page
 
-LedFx serves two web pages until the release candidate of 3.0.0: the one from `ui/` at `/`, and the one before it, from
-`ledfx_frontend/`, at `/classic/`. A release has both. The first is not in the repository as it is
-served, so build it in a checkout, with Node.js 24.2 or newer, and start LedFx again:
+LedFx serves its web page at `/`. Its source is in `ui/`, not the page as it is served, so build it in a
+checkout, with Node.js 24.2 or newer, and start LedFx again:
 
 ``` console
 $ cd ui
@@ -240,185 +239,16 @@ $ npm ci
 $ npm run build
 ```
 
-This writes `ledfx/web/`. Without it, LedFx says at `/` how to build it, and `/classic/` works. Build it
-before `docker build` or `uv build` too: they take what is there. `pip install git+https://…` comes
-without it. `LEDFX_WEB_PAGE` names another folder with a built page. More is in `ui/README.md`.
+This writes `ledfx/web/`. Without it, LedFx says at `/` how to build it. Build it before `docker build`
+or `uv build` too: they take what is there. `pip install git+https://…` comes without it.
+`LEDFX_WEB_PAGE` names another folder with a built page. More is in `ui/README.md`.
 
 `LEDFX_TRANSLATIONS` names a folder with more languages, for tests: LedFx reads its `*.json` files
 beside [its own](translations.md) when a client first asks for a language. One that LedFx has too
 comes from that folder, but English is always LedFx's.
 
-## Frontend Development
-
-This is about the classic page.
-
-
-The LedFx frontend is now maintained in a separate repository: [LedFx-Frontend-v2](https://github.com/YeonV/LedFx-Frontend-v2).
-
-Building the LedFx frontend is different from how the core backend is
-built. The frontend is based on React.js and thus uses yarn as the core
-package management.
-
-:::: note
-::: title
-Note
-:::
-
-The following instructions assume you have already followed the steps
-above to <a href="developer.html#backend-development">install the LedFx dev environment</a> and have the backend running. If you have not done so,
-please do so before continuing.
-::::
-
-:::: note
-::: title
-Note
-:::
-
-LedFx will need to be running in development mode for everything to
-work. To enable development mode, open the `config.json` file in the
-`.ledfx` folder and set `dev_mode: true`
-::::
-
-### Frontend Development Options
-
-You have two options for frontend development:
-
-**Option 1: Separate Clone (Recommended for frontend-only development)**
-
-Clone the frontend repository independently and run it against your local backend:
-
-``` console
-$ git clone https://github.com/YeonV/LedFx-Frontend-v2.git
-$ cd LedFx-Frontend-v2
-$ yarn install
-$ yarn start
-```
-
-The frontend dev server will proxy API requests to your local LedFx backend at runtime.
-
-**Option 2: Submodule (For integrated development)**
-
-If you need to work on both frontend and backend together, initialize the git submodule:
-
-``` console
-$ git submodule update --init --recursive
-```
-
-Or if you already have the repository cloned, pull the submodule:
-
-``` console
-$ git pull --recurse-submodules
-```
-
-### Windows
-
-**1.** Install Node.js and yarn:
-
-First, you need to install Node.js. You can download it from [Node.js
-official website](https://nodejs.org/en/download/). After installing
-Node.js, you can install yarn via npm (which is installed with Node.js).
-
-``` console
-$ npm install -g yarn
-```
-
-**2.** Navigate to the frontend directory and install the dependencies:
-
-``` console
-$ cd frontend
-$ yarn install
-```
-
-**3.** Start LedFx in developer mode and start the yarn watcher:
-
-``` console
-$ uv run ledfx
-$ yarn start
-```
-
-At this point, any changes you make to the frontend will be recompiled,
-and after a browser refresh, LedFx will pick up the new files. After
-development and testing, you will need to run a full build to generate
-the appropriate distribution files prior to submitting any changes.
-
-**4.** When you are finished with your changes, build the frontend:
-
-``` console
-$ yarn build
-```
-
-### Linux
-
-**1.** Install Node.js:
-
-Node.js is a prerequisite for yarn. You can install it using your
-distribution\'s package manager. For Ubuntu, you can use the following
-commands:
-
-``` console
-$ sudo apt-get update
-$ sudo apt-get install nodejs
-```
-
-**2.** Install yarn:
-
-``` console
-$ npm install -g yarn
-```
-
-**3.** Navigate to the frontend directory and install the dependencies:
-
-``` console
-$ cd frontend
-$ yarn install
-```
-
-The easiest way to test and validate your changes is to run a watcher
-that will automatically rebuild as you save and then just leave LedFx
-running in a separate command window.
-
-**4.** Start LedFx in development mode and start the watcher:
-
-``` console
-$ uv run ledfx
-$ yarn start
-```
-
-At that point any change you make to the frontend will be recompiled and
-after a browser refresh LedFx will pick up the new files. After
-development and testing you will need to run a full build to generate
-the appropriate distribution files prior to submitting any changes.
-
-**5.** When you are finished with your changes, build the frontend:
-
-``` console
-$ yarn build
-```
-
-### macOS {#macos-frontend}
-
-**1.** Install nodejs and yarn requirements using
-[homebrew](https://docs.brew.sh/Installation):
-
-``` console
-$ brew install nodejs
-$ brew install yarn
-$ cd ~/frontend
-$ yarn install
-```
-
-**2.** Start LedFx in developer mode and start the yarn watcher:
-
-``` console
-$ uv run ledfx
-$ yarn start
-```
-
-**3.** When you are finished with your changes, build the frontend:
-
-``` console
-$ yarn build
-```
+The page of LedFx 2 is [LedFx-Frontend-v2](https://github.com/YeonV/LedFx-Frontend-v2), a project of its
+own. LedFx 3.0.0 no longer brings it along. API v1, which it and other clients use, stays.
 
 ------------------------------------------------------------------------
 

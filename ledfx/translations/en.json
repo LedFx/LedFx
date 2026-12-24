@@ -914,7 +914,7 @@
 	"schemas_effect_fire_summary": "Flames that burn by themselves and flare up with the bass.",
 	"schemas_effect_flame2d_intensity_help": "How much the sound makes the flames sway and grow. At 0 they burn evenly.",
 	"schemas_effect_flame2d_summary": "Flames in three colors that rise from the bottom and sway more with bass, mids and highs.",
-	"schemas_effect_frontend_summary": "Shows what the visualizer in the browser draws, and follows the music only as that does.",
+	"schemas_effect_frontend_summary": "Shows what a visualizer in another client draws to the music; LedFx's own page has none.",
 	"schemas_effect_game_of_life_frequency_range_help": "The part of the sound that speeds the game up.",
 	"schemas_effect_game_of_life_impulse_decay_help": "How fast the game slows down again after a beat. At 0.01 it always runs at full speed.",
 	"schemas_effect_game_of_life_summary": "Cells that live and die by simple rules, faster with the bass, with new ones on the beat.",

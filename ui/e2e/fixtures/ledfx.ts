@@ -13,7 +13,7 @@ export { expect } from '@playwright/test';
 type Running = Awaited<ReturnType<typeof startLedfx>>;
 
 /** Every test talks to a real LedFx that serves the built UI. The tests of a worker share one. */
-export const test = base.extend<{ onlyV2: boolean }, { config: string; ledfx: Running }>({
+export const test = base.extend<object, { config: string; ledfx: Running }>({
 	config: [FIXTURE_CONFIG, { option: true, scope: 'worker' }],
 	ledfx: [
 		async ({ config }, use) => {
@@ -38,10 +38,8 @@ export const test = base.extend<{ onlyV2: boolean }, { config: string; ledfx: Ru
 		);
 		await use(context);
 	},
-	/** Off for the classic page, which uses API v1. */
-	onlyV2: [true, { option: true }],
 	/** The page uses API v2 only, whatever a test does with it. */
-	page: async ({ page, onlyV2 }, use) => {
+	page: async ({ page }, use) => {
 		const others: string[] = [];
 		const look = (each: { url(): string }) => {
 			const { pathname } = new URL(each.url());
@@ -52,7 +50,7 @@ export const test = base.extend<{ onlyV2: boolean }, { config: string; ledfx: Ru
 		await use(page);
 		// An answer that a test makes up may still be under way: it is of no use any more.
 		if (!page.isClosed()) await page.unrouteAll({ behavior: 'ignoreErrors' });
-		if (onlyV2) expect(others, 'asked of another API than v2').toEqual([]);
+		expect(others, 'asked of another API than v2').toEqual([]);
 	}
 });
 
