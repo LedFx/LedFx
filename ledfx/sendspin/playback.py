@@ -164,8 +164,8 @@ class PlaybackState:
         self._has_connected = False
         self._is_gone = False
         self._is_paused = False
-        self._is_muted = False
-        self._volume = 100
+        self.is_muted = False
+        self.volume = 100
         # When audio last came or was announced. None while none is expected.
         self._last_audio: float | None = None
 
@@ -218,11 +218,11 @@ class PlaybackState:
         return self._is_paused
 
     def mute_told(self, mute: bool) -> None:
-        self._is_muted = mute
+        self.is_muted = mute
         self._report("sendspin_muted" if mute else "sendspin_unmuted")
 
     def volume_told(self, volume: int) -> None:
-        self._volume = volume
+        self.volume = volume
         self._report("sendspin_volume_changed")
 
     def _report(self, reason: str) -> None:
@@ -231,8 +231,8 @@ class PlaybackState:
         if (
             self._is_gone
             or self._is_paused
-            or self._is_muted
-            or self._volume == 0
+            or self.is_muted
+            or self.volume == 0
             or self._last_audio is None
         ):
             self._observer.report_source_silence(reason)

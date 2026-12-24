@@ -7,6 +7,7 @@ silence observer attached to it (#2200).
 
 from __future__ import annotations
 
+import logging
 from types import SimpleNamespace
 from typing import TYPE_CHECKING
 
@@ -166,6 +167,24 @@ def test_a_command_without_a_volume_changes_nothing(
     server.tell("server_command", ServerCommandPayload())
 
     assert log.reports == [CONNECTED]
+
+
+def test_a_volume_that_a_server_sets_as_it_goes_is_no_error(
+    server: FakeServer,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """LedFx can't report it any more."""
+
+    async def refuse(**_state: object) -> None:
+        raise RuntimeError("Client is not connected")
+
+    monkeypatch.setattr(server, "send_player_state", refuse)
+    caplog.set_level(logging.DEBUG, logger="ledfx")
+    set_volume(server, 30)
+    wait_until(lambda: "volume not reported" in caplog.text)
+
+    assert all(record.levelno < logging.ERROR for record in caplog.records)
 
 
 def test_a_server_that_goes_is_silent_until_it_plays_again(

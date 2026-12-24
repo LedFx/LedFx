@@ -32,7 +32,7 @@ from numpy.typing import NDArray
 
 from ledfx import flac
 from ledfx.events import AudioSourceErrorEvent, Events
-from ledfx.loop_thread import call_on_loop, log_failure_of
+from ledfx.loop_thread import call_on_loop, log_failure_of, start_on_loop
 from ledfx.messages import Message, Told
 from ledfx.name_lookup import LedFxLoop
 from ledfx.nowplaying.providers.sendspin import (
@@ -339,12 +339,23 @@ class SendspinAudioStream:
 
     def _server_command_handler(self, command_payload: ServerCommandPayload) -> None:
         command = command_payload.player
-        if command is None:
+        if command is None or self._client is None:
             return
         if command.command == PlayerCommand.MUTE:
             self._state.mute_told(bool(command.mute))
         elif command.command == PlayerCommand.VOLUME and command.volume is not None:
             self._state.volume_told(command.volume)
+        start_on_loop(asyncio.get_running_loop(), self._report_volume(self._client))
+
+    async def _report_volume(self, client: SendspinClient) -> None:
+        """The server shows the volume that LedFx reports, not the one it set."""
+        try:
+            await client.send_player_state(
+                available=True, volume=self._state.volume, muted=self._state.is_muted
+            )
+        except (ConnectionError, RuntimeError) as error:
+            # The server is gone. The next connection starts with this volume.
+            _LOGGER.debug("Sendspin volume not reported: %s", error)
 
     def _disconnect_handler(self) -> None:
         if self._active and self._version.too_old:
@@ -665,7 +676,14 @@ class SendspinAudioStream:
         )
 
         sample_rate = self._configured_sample_rate()
-        client = new_client(client_name, sample_rate, identity, pairing_store)
+        client = new_client(
+            client_name,
+            sample_rate,
+            identity,
+            pairing_store,
+            volume=self._state.volume,
+            is_muted=self._state.is_muted,
+        )
         client.add_audio_chunk_listener(self._audio_chunk_handler)
         client.add_stream_start_listener(self._stream_start_handler)
         client.add_stream_end_listener(self._stream_end_handler)

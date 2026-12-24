@@ -116,6 +116,8 @@ class FakeServer:
         since_us = self.clock_us - metadata.timestamp
         return progress.track_progress + since_us * progress.playback_speed // 1_000_000
 
+    async def send_player_state(self, **_state: object) -> None: ...
+
     async def connect(self, _url: str) -> None:
         self.attempts += 1
         self.answer()
