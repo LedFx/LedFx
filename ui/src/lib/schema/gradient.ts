@@ -32,7 +32,10 @@ export function parseGradient(css: string): Stop[] | undefined {
 }
 
 export function formatGradient(stops: Stop[]): string {
-	const parts = sorted(stops).map(({ color, at }) => `rgb(${channels(color).join(', ')}) ${at}%`);
+	// Rounded: a very small number would be written as 1e-7, which isn't read back.
+	const parts = sorted(stops).map(
+		({ color, at }) => `rgb(${channels(color).join(', ')}) ${+at.toFixed(2)}%`
+	);
 	return `linear-gradient(90deg, ${parts.join(', ')})`;
 }
 
