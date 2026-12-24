@@ -151,6 +151,8 @@ A source whose track is paused never pre-empts another. When the active one has 
 
 A source that names no track, such as a Sendspin server that is connected and silent, never pre-empts another, and gives way to any that names one. The service remembers what the other sources play: when the active one ends or falls silent, the one of them with the highest rank shows at once.
 
+A source that doesn't show goes on as before: it tells of its track, publishes its cover and takes it off. The service keeps the last of each, and shows both together when the source's turn comes. `state_of(source_id)` is what a source has, whether it shows or waits.
+
 ---
 
 ## Public API (`NowPlayingService`)
@@ -159,12 +161,13 @@ A source that names no track, such as a Sendspin server that is connected and si
 # Called by providers
 service.set_metadata(source_id, metadata)        -> bool  # True if track changed
 service.prepare_artwork(source_id, data, ...)    -> PreparedArtwork | None  # Any thread
-service.publish_artwork(prepared)                -> bool  # True if artwork changed
+service.publish_artwork(prepared)                -> bool  # True if the artwork on show changed
 service.clear_artwork(source_id)                 -> None  # Clear artwork, keep track state
 service.clear(source_id)                         -> None  # Clear all state for source
 
 # Called by REST endpoint / core
 service.get_current()                            -> NowPlayingState
+service.state_of(source_id)                      -> NowPlayingState  # Its own, also while it waits
 service.update_config(new_config)                -> dict  # raises vol.Invalid
 service.apply_gradient_to_virtuals()             -> int   # count updated
 
@@ -225,7 +228,7 @@ _apply_album_art_to_virtuals()  (if album_art.enabled and virtual_ids set)
 NowPlayingArtworkChangedEvent fired
 ```
 
-A single file is kept (`now_playing.{ext}`). Each track overwrites the previous artwork in-place. Preparing blocks on the disk and changes nothing yet, so the album art resolver and the Sendspin provider do it in a thread; publishing runs on the event loop.
+A single file is on show (`now_playing.{ext}`). Each track overwrites the previous artwork in-place. While a source waits, its cover is a private file beside it: a rename takes it away and brings it back. The switch "Players on LedFx's computer" deletes also the waiting covers that it rules. Preparing blocks on the disk and changes nothing yet, so the album art resolver and the Sendspin provider do it in a thread; publishing runs on the event loop.
 
 ---
 
@@ -365,6 +368,8 @@ A new source needs no change in `service.py` or `core.py`.
    - Without `brings_covers`, the album-art resolver looks for them, while the switch "Players on LedFx's computer" is on: that tells MusicBrainz what plays.
    - With the bytes in hand, prepare the cover with `prepare_off_the_loop()`, and show it with `now_playing.publish_artwork()`.
    - With an address, `CoverDownloads` in `ledfx/nowplaying/cover_downloads.py` gets the bytes. It makes one download at a time, and leaves an address that failed alone for a while.
+
+   A source brings its cover also while another one shows: it waits until its track does.
 4. Something has to start and stop it:
    - a source that people set up is part of an integration, as `ledfx/integrations/spotify.py`. `stay_connected()` in `ledfx/connecting.py` connects again each time the connection ends.
    - one that asks the system of LedFx's computer has `is_switched`, and is one of the `local_players()`. The core starts and stops those with the switch "Players on LedFx's computer".

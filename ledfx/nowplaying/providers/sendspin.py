@@ -214,7 +214,7 @@ class SendspinNowPlayingProvider:
         now_playing = getattr(self._ledfx, "now_playing", None)
         if now_playing is None or epoch != self._epoch:
             return
-        track = now_playing.get_current().metadata
+        track = now_playing.state_of(SOURCE_ID).metadata
         if track is not None and track.source_id == SOURCE_ID:
             now_playing.set_metadata(SOURCE_ID, replace(track, position=position))
 
@@ -230,7 +230,7 @@ class SendspinNowPlayingProvider:
         now_playing = getattr(self._ledfx, "now_playing", None)
         if now_playing is None:
             return
-        previous = now_playing.get_current().metadata
+        previous = now_playing.state_of(SOURCE_ID).metadata
         if not previous or previous.source_id != SOURCE_ID:
             previous = TrackMetadata(source_id=SOURCE_ID)
         if previous.track_identity() != track.track_identity():
@@ -250,7 +250,7 @@ class SendspinNowPlayingProvider:
     def _schedule_fallback(self, now_playing: "NowPlayingService") -> None:
         if self._stream_art is not _StreamArt.NONE:
             return
-        current = now_playing.get_current().artwork
+        current = now_playing.state_of(SOURCE_ID).artwork
         if self._artwork_url == self._last_artwork_url and (
             self._artwork_url is None
             or (current and current.url == self._artwork_url)
@@ -273,7 +273,7 @@ class SendspinNowPlayingProvider:
 
     def _shows_the_urls_cover(self, service: "NowPlayingService") -> bool:
         """Did the cover on show come from the URL of the track that plays?"""
-        artwork = service.get_current().artwork
+        artwork = service.state_of(SOURCE_ID).artwork
         return (
             artwork is not None
             and artwork.url is not None
@@ -284,7 +284,7 @@ class SendspinNowPlayingProvider:
         """Did the cover on show come from the URL of another track? Nothing says which
         track a streamed one is for, as it can come before its track. So it is never
         taken for old: some servers stream covers, and tell URLs LedFx can't reach."""
-        state = service.get_current()
+        state = service.state_of(SOURCE_ID)
         return (
             state.artwork is not None
             and state.artwork.url is not None
@@ -377,7 +377,7 @@ class SendspinNowPlayingProvider:
 
     def _classify_frame(self, service: "NowPlayingService") -> _StreamArt:
         """A replacement or a frame before any track can announce a new album."""
-        current = service.get_current().artwork
+        current = service.state_of(SOURCE_ID).artwork
         # After an explicit channel clear, Music Assistant can send the
         # next cover while the coverless track's metadata is still active.
         if (
@@ -454,9 +454,9 @@ class SendspinNowPlayingProvider:
                         cover.discard()
                     continue
                 if cover:
-                    previous = service.get_current().artwork
+                    previous = service.state_of(SOURCE_ID).artwork
                     service.publish_artwork(cover, activate=url is None)
-                    state = service.get_current()
+                    state = service.state_of(SOURCE_ID)
                     if state.artwork == cover.reference:
                         self._hint = _EarlyHint.NONE
                         if url is None:

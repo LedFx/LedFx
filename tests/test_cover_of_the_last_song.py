@@ -119,3 +119,35 @@ async def test_a_song_gets_its_cover_back_after_a_server_has_played(
     core.now_playing.set_metadata("sendspin", TrackMetadata(source_id="sendspin"))
     core.now_playing.clear_artwork("sendspin")
     await until(lambda: cover_of() == "spotify")
+
+
+async def test_back_to_the_last_song_ends_the_search_for_the_next_ones_cover(
+    core: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    asked: list[str | None] = []
+
+    async def search(self: MusicBrainzArtProvider, track: TrackMetadata) -> bytes:
+        asked.append(track.title)
+        await asyncio.sleep(0.02)
+        return png_bytes(4 if track.title == "My Song" else 8, 4)
+
+    def width() -> int | None:
+        artwork = core.now_playing.get_current().artwork
+        return None if artwork is None else artwork.width
+
+    def play(title: str) -> None:
+        track = TrackMetadata("mpris", title=title, artist="Artist")
+        core.now_playing.set_metadata("mpris", track)
+
+    monkeypatch.setattr(MusicBrainzArtProvider, "resolve", search)
+    play("My Song")
+    await until(lambda: width() == 4)
+    play("Next")
+    await until(lambda: asked == ["My Song", "Next"])
+    play("My Song")
+    await asyncio.sleep(0.2)
+    assert width() == 4
+    assert asked == ["My Song", "Next"]
+
+    play("Next")
+    await until(lambda: width() == 8)

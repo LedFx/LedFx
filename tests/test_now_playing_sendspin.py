@@ -112,9 +112,12 @@ class _UrlDownloads:
 
 
 async def covers_are_done(provider: SendspinNowPlayingProvider) -> None:
+    """A streamed cover cancels the download."""
     for task in (provider._fallback, provider._worker):
         if task is not None:
-            await task
+            await asyncio.wait([task])
+            if not task.cancelled():
+                task.result()
 
 
 @pytest.fixture
@@ -1008,6 +1011,117 @@ async def test_a_second_url_that_is_no_use_leaves_the_tracks_cover_on(
     assert service.get_current().artwork is cover
 
 
+def _plays_elsewhere(service: NowPlayingService) -> None:
+    """Sendspin's song has been paused for long, and Spotify plays, with its cover."""
+    service._make_room()
+    song = TrackMetadata(source_id="spotify", title="Elsewhere", playing=True)
+    service.set_metadata("spotify", song)
+    cover = service.prepare_artwork("spotify", encoded("JPEG"), "image/jpeg")
+    assert cover is not None
+    assert service.publish_artwork(cover)
+
+
+def _tells_paused(provider: SendspinNowPlayingProvider, title: str, url: str) -> None:
+    track = TrackMetadata(SOURCE_ID, title=title, artwork_url=url, playing=False)
+    provider._apply_metadata(track, provider._epoch)
+
+
+def _shows(service: NowPlayingService) -> tuple[str | None, str | None]:
+    """The source of the song, and that of the cover."""
+    state = service.get_current()
+    artwork = state.artwork
+    return state.active_source_id, None if artwork is None else artwork.source_id
+
+
+@pytest.mark.parametrize("server_tells", [True, False])
+@pytest.mark.parametrize(
+    ("url", "answer", "frame"),
+    [
+        pytest.param(_A, (encoded("PNG"), "image/png"), None, id="url"),
+        pytest.param(_A, (None, None), encoded("PNG"), id="streamed"),
+        pytest.param(None, (None, None), encoded("PNG"), id="streamed without a url"),
+    ],
+)
+async def test_a_song_that_shows_again_has_its_own_cover(
+    provider: SendspinNowPlayingProvider,
+    ledfx: _DummyLedFx,
+    url_downloads: _UrlDownloads,
+    url: str | None,
+    answer: tuple[bytes, str] | tuple[None, None],
+    frame: bytes | None,
+    server_tells: bool,
+) -> None:
+    """The server streams it only once."""
+    service = ledfx.now_playing
+    url_downloads.allow()
+    with patch.object(service, "_download_image", return_value=answer):
+        _tells(provider, "On LedFx", url)
+        if frame is not None:
+            provider.on_artwork(0, frame)
+        await covers_are_done(provider)
+        _plays_elsewhere(service)
+        assert _shows(service) == ("spotify", "spotify")
+
+        if server_tells:
+            _tells(provider, "On LedFx", url)
+        else:
+            service.clear("spotify")
+        await covers_are_done(provider)
+    assert _shows(service) == (SOURCE_ID, SOURCE_ID)
+
+
+@pytest.mark.parametrize("url", [None, _A])
+async def test_a_song_without_a_cover_does_not_keep_another_sources(
+    provider: SendspinNowPlayingProvider,
+    ledfx: _DummyLedFx,
+    url_downloads: _UrlDownloads,
+    url: str | None,
+) -> None:
+    service = ledfx.now_playing
+    url_downloads.allow()
+    with patch.object(service, "_download_image", return_value=(None, None)):
+        _tells(provider, "On LedFx", url)
+        await covers_are_done(provider)
+        _plays_elsewhere(service)
+        _tells(provider, "On LedFx", url)
+        await covers_are_done(provider)
+    assert _shows(service) == (SOURCE_ID, None)
+
+
+@pytest.mark.parametrize("streamed", [True, False])
+async def test_the_next_song_loads_while_another_source_shows(
+    provider: SendspinNowPlayingProvider,
+    ledfx: _DummyLedFx,
+    url_downloads: _UrlDownloads,
+    streamed: bool,
+) -> None:
+    """Its cover comes before it plays, and shows with it."""
+    service = ledfx.now_playing
+    url_downloads.allow()
+    answer = (None, None) if streamed else (encoded("PNG", 9), "image/png")
+    with patch.object(service, "_download_image", return_value=answer):
+        _tells(provider, "First", _A)
+        if streamed:
+            provider.on_artwork(0, encoded("PNG"))
+        await covers_are_done(provider)
+        _tells_paused(provider, "First", _A)
+        _plays_elsewhere(service)
+
+        if streamed:
+            provider.on_artwork(0, encoded("PNG", 9))
+            await covers_are_done(provider)
+        _tells_paused(provider, "Next", _B)
+        await covers_are_done(provider)
+        assert _shows(service) == ("spotify", "spotify")
+
+        _tells(provider, "Next", _B)
+        await covers_are_done(provider)
+    assert _shows(service) == (SOURCE_ID, SOURCE_ID)
+    artwork = service.get_current().artwork
+    assert artwork is not None
+    assert artwork.width == 9
+
+
 @pytest.mark.parametrize("third", [b"", b"broken"])
 @pytest.mark.parametrize("cover_first", [False, True])
 async def test_covers_stay_right_after_a_track_without_one(
@@ -1700,3 +1814,44 @@ class TestSendspinProviderNoLedfx:
         # Should not raise
         provider.on_metadata(payload)
         provider.clear()
+
+
+async def test_a_waiting_song_goes_on_and_keeps_its_cover(
+    provider: SendspinNowPlayingProvider,
+    ledfx: _DummyLedFx,
+    url_downloads: _UrlDownloads,
+) -> None:
+    service = ledfx.now_playing
+    url_downloads.allow()
+    answer = (encoded("PNG"), "image/png")
+    with patch.object(service, "_download_image", return_value=answer) as download:
+        _tells(provider, "First", _A)
+        await covers_are_done(provider)
+        _tells_paused(provider, "First", _A)
+        _plays_elsewhere(service)
+
+        _tells_paused(provider, "First", _A)
+        provider.on_position(7000)
+        await covers_are_done(provider)
+        download.assert_called_once()  # it has the cover
+        waiting = service.state_of(SOURCE_ID)
+        assert waiting.metadata is not None and waiting.metadata.position == 7
+
+        provider.on_artwork(0, encoded("PNG", 9))  # comes before its song
+        await covers_are_done(provider)
+        _tells_paused(provider, "Next", _B)
+        await covers_are_done(provider)
+        download.assert_called_once()
+
+
+async def test_a_waiting_song_that_is_told_again_keeps_its_streamed_cover(
+    provider: SendspinNowPlayingProvider, ledfx: _DummyLedFx
+) -> None:
+    service = ledfx.now_playing
+    _tells_paused(provider, "First", _A)
+    provider.on_artwork(0, encoded("PNG"))
+    await covers_are_done(provider)
+    _plays_elsewhere(service)
+    _tells_paused(provider, "First", _A)
+    assert provider._stream_art is sendspin._StreamArt.CURRENT
+    assert service.state_of(SOURCE_ID).artwork is not None
