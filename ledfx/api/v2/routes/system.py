@@ -140,7 +140,7 @@ async def write_log(body: LogLine, ledfx: LedFxDep, address: ClientAddress) -> N
 
 @router.get("/clients")
 async def list_clients() -> list[ConnectedClient]:
-    """List the clients with an open websocket."""
+    """List the clients that said who they are over the websocket, of v2 or of v1."""
     return ConnectedClient.all()
 
 

@@ -142,6 +142,38 @@ export interface components {
             kind: string;
         };
         /**
+         * JoinClients
+         * @description Say who you are, and join the clients that know of each other.
+         *
+         *     GET /clients lists the client until it closes this id or its connection ends.
+         *     The clients of the API v1's websocket are among them. A name that another
+         *     client has is refused. To change the name or the type, send this again with the
+         *     same id.
+         */
+        JoinClients: {
+            /**
+             * Client type
+             * @description What kind of client it is
+             * @enum {string}
+             */
+            client_type: "controller" | "visualiser" | "mobile" | "display" | "api" | "not-set" | "unknown";
+            /**
+             * ID
+             * @description Chosen by the client. It names what this message opens until a close or the end of the connection; used again, it replaces that.
+             */
+            id: number;
+            /**
+             * Name
+             * @description What people call this client. Null for a name that LedFx makes from the client's id
+             */
+            name: string | null;
+            /**
+             * Type
+             * @constant
+             */
+            type: "join_clients";
+        };
+        /**
          * Log
          * @description New lines of LedFx's log, oldest first.
          */

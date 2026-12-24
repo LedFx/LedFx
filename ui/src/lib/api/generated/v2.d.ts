@@ -173,7 +173,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List the clients with an open websocket. */
+        /** List the clients that said who they are over the websocket, of v2 or of v1. */
         get: operations["list_clients"];
         put?: never;
         post?: never;
@@ -4510,9 +4510,15 @@ export interface components {
         };
         /**
          * ConnectedClient
-         * @description A client with an open websocket. It names itself, so its name can be null.
+         * @description A client that said who it is over a websocket, of v2 (join_clients) or of v1.
+         *     A v1 client can leave out its name, so it can be null.
          */
         ConnectedClient: {
+            /**
+             * Client type
+             * @enum {string}
+             */
+            client_type: "controller" | "visualiser" | "mobile" | "display" | "api" | "not-set" | "unknown";
             /** Connected at */
             connected_at: string | null;
             /** Device */
@@ -4523,11 +4529,6 @@ export interface components {
             ip: string | null;
             /** Name */
             name: string | null;
-            /**
-             * Type
-             * @enum {string}
-             */
-            type: "controller" | "visualiser" | "mobile" | "display" | "api" | "not-set" | "unknown";
         };
         /**
          * CopyEffect

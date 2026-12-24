@@ -47,6 +47,8 @@
 	"certificate_not_trusted_by_computer": "The MQTT broker at {address} presented a certificate that is not trusted by this computer.",
 	"certificate_not_yet_valid": "The MQTT broker at {address} presented a certificate that is not valid yet.",
 	"certificate_signed_by_itself": "The MQTT broker at {address} presented a certificate signed by itself.",
+	"client_joined_already": "This client has joined already, with the id {id}",
+	"client_name_in_use": "Another client is called '{name}'",
 	"color_channels_not_valid": "colour channels must be integers from 0 to 255, got {channels}",
 	"color_id_unknown": "No color has the id '{id}'",
 	"color_in_use": "The color \"{name}\" is used by {users}",

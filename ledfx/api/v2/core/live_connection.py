@@ -9,6 +9,7 @@ up nobody else.
 import asyncio
 import json
 import logging
+import time
 import uuid
 from collections import deque
 from collections.abc import Callable, Sequence
@@ -59,6 +60,7 @@ class Connection:
     ) -> None:
         self.request = request
         self.client_id = uuid.uuid4().hex
+        self.connected_at = time.time()
         self._ledfx = ledfx
         self._messages = messages
         self._socket = web.WebSocketResponse(

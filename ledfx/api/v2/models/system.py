@@ -275,13 +275,14 @@ def _as_text(said: object) -> str | None:
 
 
 class ConnectedClient(BaseModel):
-    """A client with an open websocket. It names itself, so its name can be null."""
+    """A client that said who it is over a websocket, of v2 (join_clients) or of v1.
+    A v1 client can leave out its name, so it can be null."""
 
     model_config = _CLOSED
 
     id: str
     name: str | None
-    type: ClientType
+    client_type: ClientType
     device_id: str | None
     ip: str | None
     connected_at: AwareDatetime | None
@@ -292,7 +293,7 @@ class ConnectedClient(BaseModel):
             cls(
                 id=client_id,
                 name=_as_text(client["name"]),
-                type=client["type"],
+                client_type=client["type"],
                 device_id=_as_text(client["device_id"]),
                 ip=client["ip"],
                 connected_at=None
