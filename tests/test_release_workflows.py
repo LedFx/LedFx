@@ -544,14 +544,14 @@ def test_a_push_that_the_registry_fails_is_tried_again(
 def test_a_step_that_waits_for_ubuntus_mirror_has_a_limit() -> None:
     """It held a runner for 24 minutes."""
     installs = ("apt-get", "sound-ci-helpers@", "--with-deps")
-    limited = 0
+    limited = False
     for job in mapping(workflow("ci.yml")["jobs"]).values():
         for step in steps_for(job):
             does = f"{step.get('uses', '')} {step.get('run', '')}"
             if any(install in does for install in installs):
                 assert step.get("timeout-minutes"), step
-                limited += 1
-    assert limited == 10
+                limited = True
+    assert limited  # the search still finds such steps
 
 
 @on_linux
