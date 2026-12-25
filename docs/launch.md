@@ -11,7 +11,7 @@ LedFx needs no options. With them, you can change how it starts.
 | `-c`, `--config` | Another folder for the settings |
 | `--offline` | Sends no crash reports, doesn't check for updates and doesn't look for devices, whatever the settings say. A search that you start yourself still works |
 | `--pause-all` | Sends nothing to the lights until you switch on **Send to the lights** in the settings. If **Dark when a light stops** is on, the lights are dark meanwhile |
-| `--clear-effects` | Starts with no effect running |
+| `--clear-effects` | Turns off the effects that ran before. A **Scene at the start**, if you chose one, still starts |
 | `--clear-config` | Starts with new, empty settings. The old ones stay in the same folder, in a file that begins with `config_backup_DELETE`. |
 | `--crash-reports yes`, or `no` | Whether LedFx sends [crash reports](privacy.md#crash-reports) to its developers. LedFx remembers the answer. In a shortcut, it counts again at each start |
 | `--tray`, `--no-tray` | With or without the icon beside the clock, or in the menu bar of a Mac. The downloads for Windows and Mac have it by themselves |
@@ -50,14 +50,16 @@ $ ledfx --port 9000
 
 **Windows, installed with uv, or with an option:** press the Windows key and R, type `shell:startup`, and
 press Enter. In the folder that opens, make a shortcut to
-`%USERPROFILE%\.local\bin\ledfx.exe`, or put a copy of LedFx's icon from the desktop there.
+`%USERPROFILE%\.local\bin\ledfx.exe`, or put a copy of LedFx's icon from the desktop there. **Start on login** has
+to be off in the setup then, or LedFx starts twice.
 
 **Mac, with the app:** open **System Settings > General > Login Items & Extensions**, press the button
 to add one under the login items, and choose LedFx.
 
 **Linux, installed with uv:**
 
-1.  Make the file `~/.config/systemd/user/ledfx.service` with this in it. `%h` is your home folder:
+1.  Run `mkdir -p ~/.config/systemd/user`. In that folder, make the file `ledfx.service` with this in it.
+    `%h` is your home folder:
 
     ``` ini
     [Unit]
