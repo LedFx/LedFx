@@ -1,75 +1,57 @@
 # Contributing to LedFx
 
-Thank you for your interest in contributing to LedFx. We welcome high-quality contributions that improve functionality, reliability, performance, documentation clarity, or long-term maintainability.
+Thank you for helping. LedFx is made by volunteers, and pull requests are welcome: for the code, the
+[web page](https://github.com/LedFx/LedFx/blob/main/ui/README.md) or [these pages](README.md).
 
-To keep the project healthy and sustainable, please read the following guidelines carefully before opening a pull request.
+[Development setup](developer/developer.md) gets LedFx running from its code. Everybody here follows the
+[Code of Conduct](https://github.com/LedFx/LedFx/blob/main/CODE_OF_CONDUCT.md). Found a problem and don't
+want to mend it yourself? [Report it](howto/report.md), or, if somebody could do harm with it,
+[privately](https://github.com/LedFx/LedFx/security/advisories/new).
 
-These guidelines should be seen as additional to those given in our [Code of Conduct](https://github.com/LedFx/LedFx/blob/main/CODE_OF_CONDUCT.md) and [How to Report an Issue](howto/report.md).
+## Before you start
 
+- Open an issue first, unless the change is small and plainly right. You can also ask in
+  [#dev_chat on Discord](https://discord.com/channels/469985374052286474/469985374601084958).
+- Put fixes that belong together in one pull request, rather than many tiny ones.
+- Leave out changes of whitespace or looks alone, unless they are part of something larger.
+- Never bring in hidden or bidirectional Unicode characters.
 
----
+## Open a pull request
 
-## Contribution Expectations
+1. [Fork LedFx](https://github.com/LedFx/LedFx/fork), and push a branch to your fork.
+2. Add tests for a fix, or for something that behaves differently. Then
+   [run the checks](developer/developer.md#check-your-change).
+3. Give the pull request a title that starts with its kind: `fix: ...`, `feat: ...` or `docs: ...`, for
+   example `fix(audio): hear a sound card that comes back`. It becomes the commit on main, and `feat` and
+   `fix` go into the release notes. A check refuses other titles. The rest are `perf`, `revert`,
+   `refactor`, `test`, `build`, `ci`, `chore` and `style`.
+4. Say in the text:
+   - how you found the problem,
+   - how somebody else can see it,
+   - why the change is needed or better.
 
-### Context and Discovery
+On a pull request from a fork, a bot may push a commit that puts the formatting right. When all is well,
+a maintainer puts it into [the merge queue](developer/developer.md#the-merge-queue).
 
-For bug fixes or behavioral changes, please include a brief explanation of:
+## Small changes, and AI
 
-- How you discovered the issue
-- How the issue can be reproduced
-- Why the change is necessary or beneficial
+Reviews take the maintainers' time, so **LedFx reserves the right to merge low-effort or trivial pull
+requests in batches**. Commits may then be squashed, put in another order or combined, and **your name may
+not be on the commit in the end**. This is meant for:
 
-This context helps maintainers review changes efficiently and avoids introducing unintended regressions.
+- changes of typos or formatting only
+- small edits of comments or docstrings
+- very small fixes on their own, without more context
+- changes that make no real difference to what LedFx does, how fast it is or how it is used
 
----
+The reason is that many projects, LedFx among them, get large numbers of trivial pull requests that are
+there to make a profile look good, or to win trust for doing harm later. A substantive contribution is
+always reviewed on its own merits, and credited.
 
-## Low-Effort and Trivial Pull Requests
+Are you a person who is just getting started with git? Say so in the pull request or on Discord: you are
+welcome here.
 
-To manage maintainer review overhead and keep development focused on meaningful improvements, **LedFx reserves the right to batch merge low-effort or trivial pull requests**.
+Code made with AI is fine too, as a tool that helps you do good work, and not as a way to send many
+changes that others have to sort out.
 
-Examples of changes that may be batched include (but are not limited to):
-
-- Typo-only or formatting-only changes
-- Minor comment or docstring edits
-- Very small, isolated fixes without broader context
-- Changes that do not materially affect behavior, performance, or usability
-
-When pull requests are batch merged, commits may be **squashed, reordered, or combined**, and **individual authorship attribution may not be preserved** in the final commit history.
-
-This policy exists to:
-
-- **Reduce maintainer overhead**, allowing limited time to be spent on substantive design, debugging, and architectural work.
-- **Discourage reputation-farming behavior**, where large numbers of trivial pull requests are submitted primarily to inflate public contribution metrics. This has become a real and growing issue across open-source projects, including LedFx, and imposes a measurable cost on maintainers. It's the bleeding edge of AI based frameworks. The main implication being to build a profile of contribution counts into open source projects to support career aspirations, or worst case building trust with communities until permissions are gained to cause direct impact to security or integrity of code bases.
-
-
-
-Substantive contributions will always be reviewed on their own merits and credited appropriately.
-
-If you are human and just getting started with git contributions then just make it clear in the PR and / or discussion in discord, we are not gatekeeping getting started, but will keep the slop out.
-
-We are not against AI generated code, but it must be wielded as a tool of empowerment, not a firehose of overheads.
-
----
-
-## Recommendations for Contributors
-
-To maximize the chance that your contribution is reviewed promptly and merged as-is:
-
-- Open an issue first for non-trivial or non-obvious changes.
-- Discuss it in [Discord #dev_chat](https://discord.com/channels/469985374052286474/469985374601084958)
-- Bundle related fixes together rather than submitting multiple tiny PRs. This is a case of good judgement, find a balance.
-- Include tests where behavior changes or bug fixes are involved.
-- Avoid submitting whitespace-only or cosmetic changes unless they are part of a larger improvement.
-- Ensure your changes do not introduce hidden or bidirectional Unicode characters.
-
----
-
-## Additional Context
-
-Maintainers across the open-source ecosystem have documented the increasing impact of low-effort and reputation-farming pull requests:
-
-These issues are not unique to LedFx, but addressing them explicitly helps keep the project welcoming, sustainable, and focused on real value.
-
----
-
-By submitting a pull request, you acknowledge and agree to these contribution guidelines. Thank you for helping make LedFx better.
+By opening a pull request you agree to these guidelines.
