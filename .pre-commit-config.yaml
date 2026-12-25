@@ -100,6 +100,15 @@ repos:
         language: system
         files: ^\.github/workflows/
         require_serial: true
+  # The install script runs with sudo on people's computers.
+  - repo: local
+    hooks:
+      - id: shellcheck
+        name: shellcheck
+        entry: uv run --frozen --only-group dev shellcheck
+        language: system
+        files: ^installer/install\.sh$
+        require_serial: true
   # Type-coverage ratchet: pyrefly_errors.json holds the baseline; new errors
   # fail CI (--error-stale-baseline). Routine pay-down: fix errors, then prune
   # the baseline with `uv run --isolated --locked --python 3.12 --group dev python

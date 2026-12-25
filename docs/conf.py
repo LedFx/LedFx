@@ -180,6 +180,10 @@ html_favicon = "../ledfx_assets/discord.ico"
 # so a file named "default.css" will overwrite the builtin "default.css".
 html_static_path = ["_static"]
 
+# The install script, at the top of the site: the docs of the newest release are
+# https://docs.ledfx.app/en/stable/, so /en/stable/install.sh is that release's script.
+html_extra_path = ["../installer/install.sh"]
+
 html_show_sourcelink = False
 
 # -- Options for HTMLHelp output ---------------------------------------------

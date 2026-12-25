@@ -76,6 +76,19 @@ failed jobs** on the run's page. Pull requests other than the release PR don't
 wait for a macOS machine that never comes, and their macOS jobs aren't re-run once
 `CI passed` is green. A macOS job that failed still stops them.
 
+## The install script
+
+`installer/install.sh` installs and updates LedFx on Raspberry Pi OS, Debian and Ubuntu, for people who
+type `curl -sSL https://install.ledfx.app/ | bash`. It runs with `sudo` on their computers, so a merge
+to main must not reach them. The docs carry a copy, and Read the Docs moves its version `stable` to the
+newest release: [docs.ledfx.app/en/stable/install.sh](https://docs.ledfx.app/en/stable/install.sh) is that
+release's script, and [latest](https://docs.ledfx.app/en/latest/install.sh) is main's.
+
+**So far `install.ledfx.app` leads to `installers/ledfx-pypi.sh` on the main branch of
+[ledfx-tools](https://github.com/LedFx/ledfx-tools), and that copy counts.** Make each change in both.
+Once a release has the script, the owner changes the redirect at Cloudflare to
+`https://docs.ledfx.app/en/stable/install.sh`, and the other copy goes.
+
 ## Credentials and approvals
 
 The workflows act as the GitHub App `ledfx-automation`. Each job asks for only the permissions

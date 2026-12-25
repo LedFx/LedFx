@@ -72,6 +72,7 @@ __pycache__/
 
 # Setups
 /installer/*
+!/installer/install.sh
 !/installer/ledfx.nsi
 !/installer/privacy.txt
 !/installer/windows_version.py
