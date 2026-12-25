@@ -55,10 +55,10 @@
 			<p class="truncate font-medium">{track.title}</p>
 			<p class="truncate text-sm text-muted-foreground">{track.about}</p>
 			<PlayTime progress={track.progress} isPaused={track.isPaused} />
-			{#if actions.length > 0 || track.spotify}
+			{#if actions.length > 0 || track.spotifyUrl}
 				<div class="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
 					<Transport can={actions} isPaused={track.isPaused} labels={LABELS} {press} />
-					{#if track.spotify}<SpotifyLink url={track.spotify.url} />{/if}
+					{#if track.spotifyUrl}<SpotifyLink url={track.spotifyUrl} />{/if}
 				</div>
 			{/if}
 		</div>

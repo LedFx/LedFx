@@ -21,8 +21,7 @@ class IntegrationEntries(BaseModel):
 
     integration_id: str
     entry_ids: list[str] = Field(
-        description="The ids of its song triggers (Spotify), listeners (QLC+) or "
-        "mappings (DMX input)"
+        description="The ids of its listeners (QLC+) or mappings (DMX input)"
     )
 
     @classmethod
@@ -99,8 +98,11 @@ class SceneRemoval(BaseModel):
     shortened_playlist_ids: list[str] = Field(
         description="The playlists that stay, without the scene"
     )
+    song_moment_ids: list[str] = Field(
+        description="The moments of songs at which it starts, which are deleted"
+    )
     integrations: list[IntegrationEntries] = Field(
-        description="The triggers and listeners that are deleted"
+        description="The listeners that are deleted"
     )
     startup_scene: bool = Field(
         description="Whether LedFx starts with this scene. It then starts with none"
@@ -118,6 +120,7 @@ class SceneRemoval(BaseModel):
         return cls(
             playlist_ids=removal.playlist_ids,
             shortened_playlist_ids=removal.shortened_playlist_ids,
+            song_moment_ids=removal.song_moment_ids,
             integrations=IntegrationEntries.each_of(removal.integration_entries),
             startup_scene=removal.is_startup_scene,
             startup_playlist=removal.takes_startup_playlist,

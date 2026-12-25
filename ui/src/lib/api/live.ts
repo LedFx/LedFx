@@ -79,7 +79,7 @@ export class Live {
 		});
 		this.#notices = new Notices(this.#socket, {
 			resources: [
-				...new Set<Resource>([...Object.values(TOPIC_OF).flat(), 'job', 'schema', 'asset', 'effect_draft'])
+				...new Set<Resource>([...Object.values(TOPIC_OF).flat(), 'job', 'schema', 'asset', 'effect_draft', 'song_moment'])
 			],
 			onReady: () => {
 				onStatus('ready');
@@ -118,6 +118,11 @@ export class Live {
 	/** One was added, replaced or removed. */
 	onPicturesChanged(listener: () => void): () => void {
 		return this.#notices.on(['asset'], listener);
+	}
+
+	/** A moment in a song, at which a scene starts. */
+	onSongMomentsChanged(listener: () => void): () => void {
+		return this.#notices.on(['song_moment'], listener);
 	}
 
 	/** The presets of a type of effect. */

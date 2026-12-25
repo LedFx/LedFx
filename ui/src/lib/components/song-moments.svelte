@@ -3,31 +3,35 @@
 	import { Reading } from '$lib/state/reading.svelte';
 	import { ParaglideMessage } from '@inlang/paraglide-js-svelte';
 	import type { Integration, NewSongMoment, SceneId, SongMoment } from '$lib/api/types';
+	import { nameOfSong } from '$lib/api/v2/song-moments';
 	import { Label } from '$lib/components/ui/label';
 	import { m } from '$lib/paraglide/messages.js';
 	import { asTime, positionAt } from '$lib/progress';
 	import { keepFocusIn } from '$lib/focus';
 	import { href } from '$lib/router.svelte';
+	import { connection } from '$lib/state/connection.svelte';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
 	import { byName } from '$lib/text';
 	import ConfirmDialog from './confirm-dialog.svelte';
 	import ErrorText from './error-text.svelte';
 	import LinkList from './link-list.svelte';
 	import OptionControl from './schema-form/option-control.svelte';
+	import PlayTime from './play-time.svelte';
 	import WhatPlays from './what-plays.svelte';
 
-	let { of: integration }: { of: Integration } = $props();
+	/** On the page of an integration, what plays shows above the list. */
+	let { of: integration }: { of?: Integration } = $props();
 	const ledfx = useLedFx();
 	const uid = $props.id();
 
 	let moments = $state.raw<SongMoment[]>();
 	const reading = new Reading(async () => {
-		moments = await ledfx.api.songMoments(integration.id);
+		moments = await ledfx.api.songMoments();
 	});
 	$effect(() => {
-		// A scene that is removed takes its moments with it.
-		void [integration, ledfx.scenes];
+		void connection.times; // what changed while LedFx was gone
 		void reading.read();
+		return ledfx.onSongMomentsChanged(reading.read);
 	});
 
 	const track = $derived(ledfx.nowPlaying?.track);
@@ -38,7 +42,8 @@
 	});
 	const cantAdd = $derived.by(() => {
 		if (ledfx.scenes.length === 0) return noScenes;
-		if (!placeOf(track)) return m.song_moments_no_song();
+		if (!track) return m.song_moments_no_song();
+		if (!placeOf(track)) return m.song_moments_no_place();
 	});
 
 	type Place = Omit<NewSongMoment, 'scene'>;
@@ -52,24 +57,28 @@
 		choosing = chosen !== undefined;
 	}
 	function placeOf(track: NonNullable<typeof ledfx.nowPlaying>['track']): Place | undefined {
-		if (!track?.spotify || !track.progress) return;
-		const { id: songId, name: song } = track.spotify;
-		return { songId, song, position: positionAt(track.progress, performance.now()) };
+		if (!track?.song || !track.progress) return;
+		return { song: track.song, position: positionAt(track.progress, performance.now()) };
 	}
 	const save = () =>
 		reading.change(
 			'id' in chosen!
-				? ledfx.api.setSceneOfMoment(integration.id, chosen.id, scene!)
-				: ledfx.api.addSongMoment(integration.id, { ...chosen!, scene: scene! })
+				? ledfx.api.setSceneOfMoment(chosen.id, scene!)
+				: ledfx.api.addSongMoment({ ...chosen!, scene: scene! })
 		);
 
 	const labelOf = ({ song, position }: SongMoment | Place) =>
-		position === undefined ? song : m.song_moments_at({ time: asTime(position), song });
-	function summaryOf({ scene, position }: SongMoment) {
-		if (position === undefined) return m.song_moments_no_time();
-		return m.song_moments_starts({ scene: ledfx.scene(scene)?.name ?? m.shared_removed_scene() });
-	}
+		m.song_moments_at({
+			time: asTime(position),
+			song: typeof song === 'string' ? song : nameOfSong(song)
+		});
+	const summaryOf = ({ scene }: SongMoment) =>
+		m.song_moments_starts({ scene: ledfx.scene(scene)?.name ?? m.shared_removed_scene() });
 </script>
+
+{#snippet time()}
+	{#if track}<PlayTime progress={track.progress} isPaused={track.isPaused} />{/if}
+{/snippet}
 
 {#snippet noScenes()}
 	<ParaglideMessage message={m.song_moments_no_scenes}>
@@ -80,7 +89,7 @@
 {/snippet}
 
 <div class="panel">
-	{#if track}
+	{#if integration && track}
 		<div bind:this={playing} class="grid grid-cols-1 gap-3 border-b p-4 md:px-5">
 			<WhatPlays />
 			{#if ledfx.audio.state === 'silent' && !track.isPaused}
@@ -102,8 +111,9 @@
 		empty={m.song_moments_empty()}
 		add={m.song_moments_add()}
 		{cantAdd}
+		beside={integration ? undefined : time}
 		{edit}
-		remove={(moment) => reading.change(ledfx.api.removeSongMoment(integration.id, moment.id))}
+		remove={(moment) => reading.change(ledfx.api.removeSongMoment(moment.id))}
 		removeAbout={m.song_moments_remove_about()}
 	/>
 </div>

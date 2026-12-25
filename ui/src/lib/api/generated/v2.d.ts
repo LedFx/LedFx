@@ -1451,7 +1451,7 @@ export interface paths {
         put?: never;
         post?: never;
         /**
-         * Delete an integration, and what it keeps: song triggers, event listeners.
+         * Delete an integration, and what it keeps, such as event listeners.
          * @description One that is on closes its connection first.
          */
         delete: operations["delete_integration"];
@@ -1723,52 +1723,6 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
-        trace?: never;
-    };
-    "/api/v2/integrations/{integration_id}/triggers": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List the song triggers of a Spotify integration.
-         * @description An integration of another type has none: a 404.
-         */
-        get: operations["list_triggers"];
-        put?: never;
-        /**
-         * Make a moment of a song activate a scene.
-         * @description A moment has one trigger at most: a second one is a 409. To activate
-         *     another scene then, PATCH the trigger.
-         */
-        post: operations["create_trigger"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v2/integrations/{integration_id}/triggers/{trigger_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /** Delete a song trigger. */
-        delete: operations["delete_trigger"];
-        options?: never;
-        head?: never;
-        /**
-         * Change the scene that a trigger activates, or the song's name.
-         * @description The song and the moment stay: for another moment, create another trigger.
-         */
-        patch: operations["update_trigger"];
         trace?: never;
     };
     "/api/v2/integrations/{integration_id}/widgets": {
@@ -2612,6 +2566,49 @@ export interface paths {
          *     port or client_name.
          */
         patch: operations["update_snapcast_server"];
+        trace?: never;
+    };
+    "/api/v2/song-moments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the moments of songs at which a scene starts. */
+        get: operations["list_song_moments"];
+        put?: never;
+        /**
+         * Start a scene at a moment of a song, whatever plays it.
+         * @description A moment has one scene: a second one is a 409. To start another scene then,
+         *     PATCH the moment.
+         */
+        post: operations["create_song_moment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/song-moments/{song_moment_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete a moment of a song: its scene no longer starts there. */
+        delete: operations["delete_song_moment"];
+        options?: never;
+        head?: never;
+        /**
+         * Start another scene at a moment of a song.
+         * @description The song and the position stay: for another moment, create a new one.
+         */
+        patch: operations["update_song_moment"];
         trace?: never;
     };
     "/api/v2/system": {
@@ -19373,7 +19370,7 @@ export interface components {
         IntegrationEntries: {
             /**
              * Entries
-             * @description The ids of its song triggers (Spotify), listeners (QLC+) or mappings (DMX input)
+             * @description The ids of its listeners (QLC+) or mappings (DMX input)
              */
             entry_ids: string[];
             /** Integration */
@@ -21686,7 +21683,7 @@ export interface components {
         SceneRemoval: {
             /**
              * Integrations
-             * @description The triggers and listeners that are deleted
+             * @description The listeners that are deleted
              */
             integrations: components["schemas"]["IntegrationEntries"][];
             /**
@@ -21704,6 +21701,11 @@ export interface components {
              * @description Whether this is the silence scene, which is then switched off
              */
             silence_scene: boolean;
+            /**
+             * Song moments
+             * @description The moments of songs at which it starts, which are deleted
+             */
+            song_moment_ids: string[];
             /**
              * Startup playlist
              * @description Whether LedFx starts with one of the deleted playlists. It then starts with none
@@ -22263,6 +22265,93 @@ export interface components {
             port?: number;
         };
         /**
+         * SongMoment
+         * @description A moment of a song at which a scene starts, once GET /now-playing shows that
+         *     the song gets there.
+         */
+        SongMoment: {
+            /**
+             * Artist
+             * @description Can be empty for a moment that v1 made
+             */
+            artist: string;
+            /**
+             * Duration (ms)
+             * @description How long the song is; null for a moment that v1 made
+             */
+            duration_ms: number | null;
+            /** ID */
+            id: string;
+            /**
+             * Position (ms)
+             * @description How far into the song
+             */
+            position_ms: number;
+            /** Scene */
+            scene_id: string;
+            /**
+             * Song
+             * @description Spotify's id of the song; null when the player told none
+             */
+            song_id: string | null;
+            /** Title */
+            title: string;
+        };
+        /**
+         * SongMomentCreate
+         * @description POST /song-moments: the song as GET /now-playing shows it in track.
+         */
+        SongMomentCreate: {
+            /** Artist */
+            artist: string;
+            /**
+             * Duration (ms)
+             * @description How long the song is, which tells it from a live version or an edit. A radio station has none, so it can't have moments
+             */
+            duration_ms: number;
+            /**
+             * Position (ms)
+             * @description How far into the song, in milliseconds
+             */
+            position_ms: number;
+            /**
+             * Scene
+             * @description The scene to start
+             */
+            scene_id: string;
+            /**
+             * Song
+             * @description Spotify's id of the song, where the player tells it
+             */
+            song_id?: string | null;
+            /** Title */
+            title: string;
+        };
+        /**
+         * SongMomentUpdate
+         * @description PATCH /song-moments/{song_moment_id}. The song and the position stay: another
+         *     moment is a new one.
+         */
+        SongMomentUpdate: {
+            /**
+             * Scene
+             * @description The scene to start instead
+             */
+            scene_id: string;
+        };
+        /**
+         * SongMomentUpdate
+         * @description PATCH /song-moments/{song_moment_id}. The song and the position stay: another
+         *     moment is a new one.
+         */
+        SongMomentUpdatePartial: {
+            /**
+             * Scene
+             * @description The scene to start instead
+             */
+            scene_id?: string;
+        };
+        /**
          * SoundSource
          * @description Something in the sound that a number can follow, and a formula can use.
          */
@@ -22488,7 +22577,7 @@ export interface components {
             position_ms: number | null;
             /**
              * Song
-             * @description Spotify's id of the song, as a song trigger of the Spotify integration has it; null when the source doesn't tell it
+             * @description Spotify's id of the song; null when the source doesn't tell it
              */
             song_id: string | null;
             /** Title */
@@ -22521,29 +22610,6 @@ export interface components {
             };
         };
         /**
-         * Trigger
-         * @description A moment of a song that activates a scene, once GET /now-playing shows that
-         *     the song gets there.
-         */
-        Trigger: {
-            /**
-             * ID
-             * @description Made from the song and the moment
-             */
-            id: string;
-            /**
-             * Position (ms)
-             * @description How far into the song. Null when v1 stored something that is no number.
-             */
-            position_ms: number | null;
-            /** Scene */
-            scene_id: string;
-            /** Song */
-            song_id: string;
-            /** Song name */
-            song_name: string;
-        };
-        /**
          * TriggerChannels
          * @description The channel of the desk's button.
          */
@@ -22558,32 +22624,6 @@ export interface components {
         TriggerChannelsBody: {
             /** Button */
             button?: number;
-        };
-        /**
-         * TriggerCreate
-         * @description POST /integrations/{integration_id}/triggers.
-         */
-        TriggerCreate: {
-            /**
-             * Position (ms)
-             * @description How far into the song, in milliseconds
-             */
-            position_ms: number;
-            /**
-             * Scene
-             * @description The scene to activate
-             */
-            scene_id: string;
-            /**
-             * Song
-             * @description Spotify's id of the song
-             */
-            song_id: string;
-            /**
-             * Song name
-             * @description "Title - Artist", with the first artist only. LedFx knows the song by it when the player has no Spotify id.
-             */
-            song_name: string;
         };
         /**
          * TriggerMapping
@@ -22639,28 +22679,6 @@ export interface components {
             type: "trigger";
             /** Universe */
             universe?: number;
-        };
-        /**
-         * TriggerUpdate
-         * @description PATCH /integrations/{integration_id}/triggers/{trigger_id}: any of these.
-         *     The song and the moment stay: another moment is another trigger.
-         */
-        TriggerUpdate: {
-            /** Scene */
-            scene_id: string;
-            /** Song name */
-            song_name: string;
-        };
-        /**
-         * TriggerUpdate
-         * @description PATCH /integrations/{integration_id}/triggers/{trigger_id}: any of these.
-         *     The song and the moment stay: another moment is another trigger.
-         */
-        TriggerUpdatePartial: {
-            /** Scene */
-            scene_id?: string;
-            /** Song name */
-            song_name?: string;
         };
         /**
          * Trouble
@@ -30806,336 +30824,6 @@ export interface operations {
             };
         };
     };
-    list_triggers: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                integration_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Trigger"][];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Unprocessable Entity */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Internal Server Error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    create_trigger: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                integration_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["TriggerCreate"];
-            };
-        };
-        responses: {
-            /** @description Created */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Trigger"];
-                };
-            };
-            /** @description Bad Request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Request Entity Too Large */
-            413: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Unsupported Media Type */
-            415: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Unprocessable Entity */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Internal Server Error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    delete_trigger: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                integration_id: string;
-                trigger_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description No Content */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Unsupported Media Type */
-            415: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Unprocessable Entity */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Internal Server Error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    update_trigger: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                integration_id: string;
-                trigger_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["TriggerUpdatePartial"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Trigger"];
-                };
-            };
-            /** @description Bad Request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Request Entity Too Large */
-            413: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Unsupported Media Type */
-            415: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Unprocessable Entity */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Internal Server Error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
     list_widgets: {
         parameters: {
             query?: never;
@@ -34855,6 +34543,303 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SnapcastServer"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Request Entity Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unsupported Media Type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_song_moments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SongMoment"][];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    create_song_moment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SongMomentCreate"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SongMoment"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Request Entity Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unsupported Media Type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    delete_song_moment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                song_moment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unsupported Media Type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    update_song_moment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                song_moment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SongMomentUpdatePartial"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SongMoment"];
                 };
             };
             /** @description Bad Request */

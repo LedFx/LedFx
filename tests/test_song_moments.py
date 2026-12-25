@@ -241,11 +241,12 @@ async def test_a_new_moment_counts_in_the_song_that_plays(player: Player) -> Non
     assert player.started == ["Chorus"]
 
 
-async def test_a_new_moment_that_the_song_is_long_past_does_not_start(
-    player: Player,
+@pytest.mark.parametrize("seconds", [3.5, 7.0])
+async def test_a_new_moment_that_the_song_is_past_does_not_start(
+    player: Player, seconds: float
 ) -> None:
     await player.tells(1.0)
-    await player.clock.go_on(7.0)
+    await player.clock.go_on(seconds)
     spotify_of(player).create_trigger("scn_ch0rus0000", SONG, "Our Song", 4000)
     await player.clock.go_on(1.0)
     assert player.started == []
@@ -294,27 +295,11 @@ async def test_a_scene_starts_with_the_integration_off(player: Player) -> None:
     assert player.started == ["Verse"]
 
 
-async def test_nothing_starts_without_a_spotify_integration(player: Player) -> None:
-    """Nobody can see or remove the moments then."""
-    player.ledfx.config.integrations.clear()
-    await player.tells(9.0)
+async def test_a_scene_starts_once_the_integration_is_removed(player: Player) -> None:
+    await player.ledfx.integrations.remove("int_mvs1c00000")
+    await player.tells(9.0, track_id=None)
     await player.clock.go_on(5.0)
-    assert player.started == []
-
-
-async def test_nothing_starts_once_the_last_spotify_integration_is_removed(
-    player: Player,
-) -> None:
-    """Nobody could see or remove its moments then."""
-    integrations = player.ledfx.integrations
-    second = integrations.add("spotify", {"name": "Second"})
-    await integrations.remove("int_mvs1c00000")
-    assert len(player.ledfx.config.song_moments) == 3
-    await integrations.remove(second.id)
-    assert player.ledfx.config.song_moments == []
-    await player.tells(9.0)
-    await player.clock.go_on(5.0)
-    assert player.started == []
+    assert player.started == ["Verse"]
 
 
 async def test_nothing_starts_in_safe_mode(player: Player) -> None:

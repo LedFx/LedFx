@@ -259,8 +259,7 @@ class Integration(BaseRegistry):
         return data
 
     def entries_for_scene(self, scene_id: str) -> list[str]:
-        """The ids of what forget_scene drops: a song trigger's, an event
-        listener's. None by default."""
+        """The ids of what forget_scene drops: an event listener's. None by default."""
         return []
 
     def entries_for_virtual(self, virtual_id: str) -> list[str]:
@@ -624,7 +623,7 @@ class IntegrationManager(RegistryLoader[Integration]):
 
     def store_data(self, integration_id: str) -> None:
         """Store a copy of what an integration keeps in its data (QLC+ event
-        listeners, Spotify song triggers) after it changed them.
+        listeners, what v1 has of Spotify) after it changed them.
 
         Raises NotFound when there is no such integration."""
         assert_loop_thread(self._ledfx.loop)

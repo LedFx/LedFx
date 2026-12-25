@@ -20,11 +20,14 @@ export type NowPlayingUses = {
 		virtual_ids: Lights<Config[Use]['virtual_ids']>;
 	};
 };
-export interface SpotifySong {
-	id: string;
-	/** Its title and artist, as a song moment keeps them. */
-	name: string;
-	url: string;
+/** What tells a song from others, also from another recording of it. */
+export interface Song {
+	title: string;
+	artist: string;
+	/** In milliseconds. */
+	duration: number;
+	/** Where the player knows which song of Spotify's it is. */
+	spotifyId?: string;
 }
 
 export type SongAction = Answer['actions'][number];
@@ -35,8 +38,10 @@ export interface NowPlaying {
 		title: string;
 		about: string;
 		isPaused: boolean;
-		/** Where the player knows which song of Spotify's it is. */
-		spotify?: SpotifySong;
+		/** Where its player tells enough of it. A radio station doesn't. */
+		song?: Song;
+		/** Its page at Spotify. */
+		spotifyUrl?: string;
 		/** Not every player says where in the track it is. */
 		progress?: Progress;
 	};
@@ -66,7 +71,8 @@ export function readNowPlaying({ source, track, artwork, config, actions, local_
 						title,
 						about: about.join(' · '),
 						isPaused: track.is_playing === false,
-						spotify: spotifyOf(track),
+						song: songOf(track),
+						spotifyUrl: (track.song_id !== null && track.url) || undefined,
 						progress: progressOf(track)
 					}
 				: undefined,
@@ -81,9 +87,10 @@ export function readNowPlaying({ source, track, artwork, config, actions, local_
 	};
 }
 
-function spotifyOf({ song_id, url, title, artist }: NonNullable<Answer['track']>) {
-	if (song_id === null || url === null) return undefined;
-	return { id: song_id, name: [title, artist].filter((text) => text).join(' - '), url };
+function songOf(track: NonNullable<Answer['track']>): Song | undefined {
+	const { title, artist, duration_ms: duration, song_id } = track;
+	if (!title || !artist || !duration) return undefined;
+	return { title, artist, duration, spotifyId: song_id ?? undefined };
 }
 
 function progressOf(track: NonNullable<Answer['track']>): Progress | undefined {

@@ -29321,7 +29321,7 @@
         "description": "What one integration keeps for a scene or a virtual.",
         "properties": {
           "entry_ids": {
-            "description": "The ids of its song triggers (Spotify), listeners (QLC+) or mappings (DMX input)",
+            "description": "The ids of its listeners (QLC+) or mappings (DMX input)",
             "items": {
               "type": "string"
             },
@@ -37432,7 +37432,7 @@
         "description": "What goes and what changes when a scene is deleted.",
         "properties": {
           "integrations": {
-            "description": "The triggers and listeners that are deleted",
+            "description": "The listeners that are deleted",
             "items": {
               "$ref": "#/components/schemas/IntegrationEntries"
             },
@@ -37460,6 +37460,14 @@
             "title": "Silence scene",
             "type": "boolean"
           },
+          "song_moment_ids": {
+            "description": "The moments of songs at which it starts, which are deleted",
+            "items": {
+              "type": "string"
+            },
+            "title": "Song moments",
+            "type": "array"
+          },
           "startup_playlist": {
             "description": "Whether LedFx starts with one of the deleted playlists. It then starts with none",
             "title": "Startup playlist",
@@ -37474,6 +37482,7 @@
         "required": [
           "playlist_ids",
           "shortened_playlist_ids",
+          "song_moment_ids",
           "integrations",
           "startup_scene",
           "startup_playlist",
@@ -38951,6 +38960,163 @@
         "title": "SnapcastServerUpdate",
         "type": "object"
       },
+      "SongMoment": {
+        "description": "A moment of a song at which a scene starts, once GET /now-playing shows that\nthe song gets there.",
+        "properties": {
+          "artist": {
+            "description": "Can be empty for a moment that v1 made",
+            "title": "Artist",
+            "type": "string"
+          },
+          "duration_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How long the song is; null for a moment that v1 made",
+            "title": "Duration (ms)"
+          },
+          "id": {
+            "title": "ID",
+            "type": "string"
+          },
+          "position_ms": {
+            "description": "How far into the song",
+            "title": "Position (ms)",
+            "type": "number"
+          },
+          "scene_id": {
+            "title": "Scene",
+            "type": "string"
+          },
+          "song_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Spotify's id of the song; null when the player told none",
+            "title": "Song"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "scene_id",
+          "title",
+          "artist",
+          "song_id",
+          "duration_ms",
+          "position_ms"
+        ],
+        "title": "SongMoment",
+        "type": "object"
+      },
+      "SongMomentCreate": {
+        "additionalProperties": false,
+        "description": "POST /song-moments: the song as GET /now-playing shows it in track.",
+        "properties": {
+          "artist": {
+            "maxLength": 1024,
+            "minLength": 1,
+            "title": "Artist",
+            "type": "string"
+          },
+          "duration_ms": {
+            "description": "How long the song is, which tells it from a live version or an edit. A radio station has none, so it can't have moments",
+            "exclusiveMinimum": 0,
+            "maximum": 86400000,
+            "title": "Duration (ms)",
+            "type": "integer"
+          },
+          "position_ms": {
+            "description": "How far into the song, in milliseconds",
+            "maximum": 86400000,
+            "minimum": 0,
+            "title": "Position (ms)",
+            "type": "integer"
+          },
+          "scene_id": {
+            "description": "The scene to start",
+            "pattern": "^scn_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+            "title": "Scene",
+            "type": "string",
+            "x-ledfx-enum-source": "scenes"
+          },
+          "song_id": {
+            "anyOf": [
+              {
+                "maxLength": 256,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Spotify's id of the song, where the player tells it",
+            "title": "Song"
+          },
+          "title": {
+            "maxLength": 1024,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "scene_id",
+          "title",
+          "artist",
+          "duration_ms",
+          "position_ms"
+        ],
+        "title": "SongMomentCreate",
+        "type": "object"
+      },
+      "SongMomentUpdate": {
+        "additionalProperties": false,
+        "description": "PATCH /song-moments/{song_moment_id}. The song and the position stay: another\nmoment is a new one.",
+        "properties": {
+          "scene_id": {
+            "description": "The scene to start instead",
+            "pattern": "^scn_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+            "title": "Scene",
+            "type": "string",
+            "x-ledfx-enum-source": "scenes"
+          }
+        },
+        "required": [
+          "scene_id"
+        ],
+        "title": "SongMomentUpdate",
+        "type": "object"
+      },
+      "SongMomentUpdatePartial": {
+        "additionalProperties": false,
+        "description": "PATCH /song-moments/{song_moment_id}. The song and the position stay: another\nmoment is a new one.",
+        "properties": {
+          "scene_id": {
+            "description": "The scene to start instead",
+            "pattern": "^scn_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+            "title": "Scene",
+            "type": "string",
+            "x-ledfx-enum-source": "scenes"
+          }
+        },
+        "title": "SongMomentUpdate",
+        "type": "object"
+      },
       "SoundSource": {
         "description": "Something in the sound that a number can follow, and a formula can use.",
         "properties": {
@@ -39379,7 +39545,7 @@
                 "type": "null"
               }
             ],
-            "description": "Spotify's id of the song, as a song trigger of the Spotify integration has it; null when the source doesn't tell it",
+            "description": "Spotify's id of the song; null when the source doesn't tell it",
             "title": "Song"
           },
           "title": {
@@ -39465,49 +39631,6 @@
         "title": "Translation",
         "type": "object"
       },
-      "Trigger": {
-        "description": "A moment of a song that activates a scene, once GET /now-playing shows that\nthe song gets there.",
-        "properties": {
-          "id": {
-            "description": "Made from the song and the moment",
-            "title": "ID",
-            "type": "string"
-          },
-          "position_ms": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "How far into the song. Null when v1 stored something that is no number.",
-            "title": "Position (ms)"
-          },
-          "scene_id": {
-            "title": "Scene",
-            "type": "string"
-          },
-          "song_id": {
-            "title": "Song",
-            "type": "string"
-          },
-          "song_name": {
-            "title": "Song name",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "scene_id",
-          "song_id",
-          "song_name",
-          "position_ms"
-        ],
-        "title": "Trigger",
-        "type": "object"
-      },
       "TriggerChannels": {
         "description": "The channel of the desk's button.",
         "properties": {
@@ -39534,47 +39657,6 @@
           }
         },
         "title": "TriggerChannelsBody",
-        "type": "object"
-      },
-      "TriggerCreate": {
-        "additionalProperties": false,
-        "description": "POST /integrations/{integration_id}/triggers.",
-        "properties": {
-          "position_ms": {
-            "description": "How far into the song, in milliseconds",
-            "maximum": 86400000,
-            "minimum": 0,
-            "title": "Position (ms)",
-            "type": "integer"
-          },
-          "scene_id": {
-            "description": "The scene to activate",
-            "pattern": "^scn_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
-            "title": "Scene",
-            "type": "string",
-            "x-ledfx-enum-source": "scenes"
-          },
-          "song_id": {
-            "description": "Spotify's id of the song",
-            "maxLength": 256,
-            "minLength": 1,
-            "title": "Song",
-            "type": "string"
-          },
-          "song_name": {
-            "description": "\"Title - Artist\", with the first artist only. LedFx knows the song by it when the player has no Spotify id.",
-            "maxLength": 1024,
-            "title": "Song name",
-            "type": "string"
-          }
-        },
-        "required": [
-          "scene_id",
-          "song_id",
-          "song_name",
-          "position_ms"
-        ],
-        "title": "TriggerCreate",
         "type": "object"
       },
       "TriggerMapping": {
@@ -39734,48 +39816,6 @@
           "type"
         ],
         "title": "TriggerMappingBody",
-        "type": "object"
-      },
-      "TriggerUpdate": {
-        "additionalProperties": false,
-        "description": "PATCH /integrations/{integration_id}/triggers/{trigger_id}: any of these.\nThe song and the moment stay: another moment is another trigger.",
-        "properties": {
-          "scene_id": {
-            "pattern": "^scn_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
-            "title": "Scene",
-            "type": "string",
-            "x-ledfx-enum-source": "scenes"
-          },
-          "song_name": {
-            "maxLength": 1024,
-            "title": "Song name",
-            "type": "string"
-          }
-        },
-        "required": [
-          "scene_id",
-          "song_name"
-        ],
-        "title": "TriggerUpdate",
-        "type": "object"
-      },
-      "TriggerUpdatePartial": {
-        "additionalProperties": false,
-        "description": "PATCH /integrations/{integration_id}/triggers/{trigger_id}: any of these.\nThe song and the moment stay: another moment is another trigger.",
-        "properties": {
-          "scene_id": {
-            "pattern": "^scn_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
-            "title": "Scene",
-            "type": "string",
-            "x-ledfx-enum-source": "scenes"
-          },
-          "song_name": {
-            "maxLength": 1024,
-            "title": "Song name",
-            "type": "string"
-          }
-        },
-        "title": "TriggerUpdate",
         "type": "object"
       },
       "Trouble": {
@@ -50009,7 +50049,7 @@
             "description": "Internal Server Error"
           }
         },
-        "summary": "Delete an integration, and what it keeps: song triggers, event listeners.",
+        "summary": "Delete an integration, and what it keeps, such as event listeners.",
         "tags": [
           "integrations"
         ]
@@ -52062,429 +52102,6 @@
           }
         },
         "summary": "List the speakers of a Music Assistant server, by name.",
-        "tags": [
-          "integrations"
-        ]
-      }
-    },
-    "/api/v2/integrations/{integration_id}/triggers": {
-      "get": {
-        "description": "An integration of another type has none: a 404.",
-        "operationId": "list_triggers",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "integration_id",
-            "required": true,
-            "schema": {
-              "pattern": "^int_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/Trigger"
-                  },
-                  "type": "array"
-                }
-              }
-            },
-            "description": "OK"
-          },
-          "403": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Forbidden"
-          },
-          "404": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Not Found"
-          },
-          "422": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Unprocessable Entity"
-          },
-          "500": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Internal Server Error"
-          }
-        },
-        "summary": "List the song triggers of a Spotify integration.",
-        "tags": [
-          "integrations"
-        ]
-      },
-      "post": {
-        "description": "A moment has one trigger at most: a second one is a 409. To activate\nanother scene then, PATCH the trigger.",
-        "operationId": "create_trigger",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "integration_id",
-            "required": true,
-            "schema": {
-              "pattern": "^int_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/TriggerCreate"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Trigger"
-                }
-              }
-            },
-            "description": "Created"
-          },
-          "400": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Bad Request"
-          },
-          "403": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Forbidden"
-          },
-          "404": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Not Found"
-          },
-          "409": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Conflict"
-          },
-          "413": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Request Entity Too Large"
-          },
-          "415": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Unsupported Media Type"
-          },
-          "422": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Unprocessable Entity"
-          },
-          "500": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Internal Server Error"
-          }
-        },
-        "summary": "Make a moment of a song activate a scene.",
-        "tags": [
-          "integrations"
-        ]
-      }
-    },
-    "/api/v2/integrations/{integration_id}/triggers/{trigger_id}": {
-      "delete": {
-        "operationId": "delete_trigger",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "integration_id",
-            "required": true,
-            "schema": {
-              "pattern": "^int_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "trigger_id",
-            "required": true,
-            "schema": {
-              "maxLength": 300,
-              "minLength": 1,
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "No Content"
-          },
-          "403": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Forbidden"
-          },
-          "404": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Not Found"
-          },
-          "409": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Conflict"
-          },
-          "415": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Unsupported Media Type"
-          },
-          "422": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Unprocessable Entity"
-          },
-          "500": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Internal Server Error"
-          }
-        },
-        "summary": "Delete a song trigger.",
-        "tags": [
-          "integrations"
-        ]
-      },
-      "patch": {
-        "description": "The song and the moment stay: for another moment, create another trigger.",
-        "operationId": "update_trigger",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "integration_id",
-            "required": true,
-            "schema": {
-              "pattern": "^int_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "trigger_id",
-            "required": true,
-            "schema": {
-              "maxLength": 300,
-              "minLength": 1,
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/TriggerUpdatePartial"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Trigger"
-                }
-              }
-            },
-            "description": "OK"
-          },
-          "400": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Bad Request"
-          },
-          "403": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Forbidden"
-          },
-          "404": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Not Found"
-          },
-          "409": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Conflict"
-          },
-          "413": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Request Entity Too Large"
-          },
-          "415": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Unsupported Media Type"
-          },
-          "422": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Unprocessable Entity"
-          },
-          "500": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            },
-            "description": "Internal Server Error"
-          }
-        },
-        "summary": "Change the scene that a trigger activates, or the song's name.",
         "tags": [
           "integrations"
         ]
@@ -57123,6 +56740,356 @@
         "summary": "Change a Snapcast server's name, its address, or the name it knows this LedFx by.",
         "tags": [
           "snapcast-servers"
+        ]
+      }
+    },
+    "/api/v2/song-moments": {
+      "get": {
+        "operationId": "list_song_moments",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SongMoment"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "List the moments of songs at which a scene starts.",
+        "tags": [
+          "song-moments"
+        ]
+      },
+      "post": {
+        "description": "A moment has one scene: a second one is a 409. To start another scene then,\nPATCH the moment.",
+        "operationId": "create_song_moment",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SongMomentCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SongMoment"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Start a scene at a moment of a song, whatever plays it.",
+        "tags": [
+          "song-moments"
+        ]
+      }
+    },
+    "/api/v2/song-moments/{song_moment_id}": {
+      "delete": {
+        "operationId": "delete_song_moment",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "song_moment_id",
+            "required": true,
+            "schema": {
+              "pattern": "^mom_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Delete a moment of a song: its scene no longer starts there.",
+        "tags": [
+          "song-moments"
+        ]
+      },
+      "patch": {
+        "description": "The song and the position stay: for another moment, create a new one.",
+        "operationId": "update_song_moment",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "song_moment_id",
+            "required": true,
+            "schema": {
+              "pattern": "^mom_[0123456789abcdefghjkmnpqrstvwxyz]{10}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SongMomentUpdatePartial"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SongMoment"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Start another scene at a moment of a song.",
+        "tags": [
+          "song-moments"
         ]
       }
     },
@@ -62193,6 +62160,9 @@
     },
     {
       "name": "snapcast-servers"
+    },
+    {
+      "name": "song-moments"
     },
     {
       "name": "system"

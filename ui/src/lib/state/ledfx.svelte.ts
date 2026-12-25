@@ -279,6 +279,11 @@ export class LedFx {
 		return this.#live.onPicturesChanged(listener);
 	}
 
+	/** Calls the listener when a moment in a song was added, changed or removed. */
+	onSongMomentsChanged(listener: () => void): () => void {
+		return this.#live.onSongMomentsChanged(listener);
+	}
+
 	/** Calls the listener with each spectrum, until the returned function is called. */
 	onSpectrum(listener: (bands: number[]) => void): () => void {
 		return this.#live.onSpectrum(listener);

@@ -80,9 +80,8 @@ test('no page is wider than a phone, whatever song plays', async ({ page, reques
 	});
 	const { id } = await made.json();
 	const scene_id = await addScene(request, 'Calm', SHELF, 'rainbow');
-	await request.post(`/api/v2/integrations/${id}/triggers`, {
-		data: { scene_id, song_id, song_name: title, position_ms: 65_000 }
-	});
+	const moment = { scene_id, title, artist: title, duration_ms: 225_000, position_ms: 65_000 };
+	expect(await request.post('/api/v2/song-moments', { data: moment })).toBeOK();
 	await play(page, () => ({ track: { title, artist: title, song_id, position_ms: 1000 } }));
 	for (const address of [`integrations/${id}`, 'audio', 'now-playing']) {
 		await page.goto(`/#/${address}`);

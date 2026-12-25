@@ -1,63 +1,62 @@
-// The moments in songs at which LedFx starts a scene. A Spotify integration keeps them.
+// The moments in songs at which LedFx starts a scene, whatever plays the song.
 import type { components } from '../generated/v2';
 import { answer, v2 } from '../http';
-import type { IntegrationId, SceneId } from '../types';
+import type { SceneId } from '../types';
+import type { Song } from './now-playing';
 
 export interface SongMoment {
 	id: string;
 	scene: SceneId;
 	/** Its title and artist. */
 	song: string;
-	/** In milliseconds. An old one can have none, and starts nothing. */
-	position?: number;
+	/** In milliseconds. */
+	position: number;
 }
 
 export interface NewSongMoment {
 	scene: SceneId;
-	songId: string;
-	song: string;
+	song: Song;
 	position: number;
 }
 
-const LIST = '/api/v2/integrations/{integration_id}/triggers';
-const ONE = '/api/v2/integrations/{integration_id}/triggers/{trigger_id}';
-const at = (integration_id: IntegrationId) => ({ params: { path: { integration_id } } });
-const atOne = (integration_id: IntegrationId, trigger_id: string) => ({
-	params: { path: { integration_id, trigger_id } }
-});
+const LIST = '/api/v2/song-moments';
+const ONE = '/api/v2/song-moments/{song_moment_id}';
+const at = (song_moment_id: string) => ({ params: { path: { song_moment_id } } });
+
+/** One made on the classic page can have no artist. */
+export const nameOfSong = ({ title, artist }: Pick<Song, 'title' | 'artist'>) =>
+	artist ? `${title} - ${artist}` : title;
 
 /** By song, and in a song from its start. */
-export async function getSongMoments(id: IntegrationId): Promise<SongMoment[]> {
-	return (await answer(v2.GET(LIST, at(id))))
+export async function getSongMoments(): Promise<SongMoment[]> {
+	return (await answer(v2.GET(LIST)))
 		.map(readMoment)
-		.toSorted((a, b) => a.song.localeCompare(b.song) || (a.position ?? 0) - (b.position ?? 0));
+		.toSorted((a, b) => a.song.localeCompare(b.song) || a.position - b.position);
 }
 
-const readMoment = (trigger: components['schemas']['Trigger']): SongMoment => ({
-	id: trigger.id,
-	scene: trigger.scene_id as SceneId,
-	song: trigger.song_name,
-	position: trigger.position_ms ?? undefined
+const readMoment = (moment: components['schemas']['SongMoment']): SongMoment => ({
+	id: moment.id,
+	scene: moment.scene_id as SceneId,
+	song: nameOfSong(moment),
+	position: moment.position_ms
 });
 
-export async function addSongMoment(id: IntegrationId, moment: NewSongMoment): Promise<void> {
+export async function addSongMoment({ scene, song, position }: NewSongMoment): Promise<void> {
 	const body = {
-		scene_id: moment.scene,
-		song_id: moment.songId,
-		song_name: moment.song,
-		position_ms: Math.round(moment.position)
+		scene_id: scene,
+		title: song.title,
+		artist: song.artist,
+		duration_ms: Math.round(song.duration),
+		song_id: song.spotifyId,
+		position_ms: Math.round(position)
 	};
-	await answer(v2.POST(LIST, { ...at(id), body }));
+	await answer(v2.POST(LIST, { body }));
 }
 
-export async function setSceneOfMoment(
-	id: IntegrationId,
-	moment: string,
-	scene_id: SceneId
-): Promise<void> {
-	await answer(v2.PATCH(ONE, { ...atOne(id, moment), body: { scene_id } }));
+export async function setSceneOfMoment(id: string, scene_id: SceneId): Promise<void> {
+	await answer(v2.PATCH(ONE, { ...at(id), body: { scene_id } }));
 }
 
-export async function removeSongMoment(id: IntegrationId, moment: string): Promise<void> {
-	await answer(v2.DELETE(ONE, atOne(id, moment)));
+export async function removeSongMoment(id: string): Promise<void> {
+	await answer(v2.DELETE(ONE, at(id)));
 }

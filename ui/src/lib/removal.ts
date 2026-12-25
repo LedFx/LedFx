@@ -48,10 +48,12 @@ export function removalSentences(
 }
 
 export function sceneRemovalSentences(removal: SceneRemoval, nameOf: NameOf): string[] {
-	const { count, from } = removal.triggers;
+	const { songMoments, triggers } = removal;
+	const { count, from } = triggers;
 	return [
 		...about(removal.playlists, nameOf, m.removal_playlists),
 		...about(removal.shorter, nameOf, m.removal_shorter_playlists),
+		...(songMoments > 0 ? [m.removal_song_moments({ count: songMoments })] : []),
 		...about(from, nameOf, ({ names }) => m.removal_triggers({ count, names })),
 		...(removal.isStartup ? [m.removal_startup()] : []),
 		...(removal.isStartupPlaylist ? [m.removal_startup_playlist()] : []),

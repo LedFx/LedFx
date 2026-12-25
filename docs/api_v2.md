@@ -68,8 +68,7 @@ mapping, an id of another form in a path is a 422.
 
 Other ids have forms of their own. A built-in preset, color or gradient has a
 word, such as `reset`, and a Sendspin or Snapcast server an id made from its
-first name. Those of now-playing triggers, event listeners and jobs look different
-again. Take an id as LedFx gives it, and don't build or check one yourself.
+first name. Those of event listeners and jobs look different again. Take an id as LedFx gives it, and don't build or check one yourself.
 
 Request bodies are JSON and are checked strictly: unknown keys, wrong types
 (`"0.5"` for a number) and out-of-range values are refused with a 422 problem whose `errors` name each
@@ -196,6 +195,8 @@ Scenes:
 | `POST /scenes/{scene_id}/snapshot` | Give a scene what its virtuals run now, or those of `virtual_ids`. With `name` it is renamed in the same step |
 | `POST /scenes/{scene_id}/activate` | Give the virtuals what the scene has for them; `not_set` names those that could not be set, and why, and `switched_off` the lights that made room |
 | `POST /scenes/{scene_id}/deactivate` | Clear the effects of the virtuals that the scene sets |
+| `GET`, `POST /song-moments` | List the moments of songs at which a scene starts, or make one of the song that plays (`{"scene_id": "scn_5h2k9w7qxc", "title": "…", "artist": "…", "duration_ms": 213000, "position_ms": 43764, "song_id": "…"}`, as `GET /now-playing` has them; `song_id` can be missing) |
+| `PATCH`, `DELETE /song-moments/{song_moment_id}` | Start another scene there (`{"scene_id": "…"}`), or delete the moment |
 
 Colors and gradients:
 
@@ -416,7 +417,8 @@ Now playing:
   pause, a resume, a seek or another length, the `now_playing` notice comes: read again.
   None comes as the track plays on, so there is no need to ask from time to time. A
   source that doesn't tell one of the three has `null` there.
-- `track.song_id` is Spotify's id of the song: send it when you create a song trigger.
+- `track.song_id` is Spotify's id of the song. To start a scene at this moment, send it
+  with `title`, `artist`, `duration_ms` and `position_ms` to `POST /song-moments`.
 - `artwork.src` is LedFx's own copy of the picture: its path in the user's
   assets (`now_playing/now_playing.png`), which an effect's `image_source` takes.
   It can stay the same for the next cover; `artwork.hash` changes. The address
@@ -480,8 +482,6 @@ Integrations:
 | `DELETE /integrations/{integration_id}` | Delete an integration |
 | `POST /integrations/{integration_id}/devices/{device_id}/set-up` | Sound for WLED: change what a chosen WLED needs before it can follow the sound, and restart it; answers 202 with a job. Only when a person asks for it |
 | `GET /integrations/{integration_id}/speakers` | Music Assistant: the speakers to choose from for the setting `speaker` |
-| `GET`, `POST /integrations/{integration_id}/triggers` | Spotify: list the song triggers, or let a moment of a song activate a scene (`{"scene_id": "scn_5h2k9w7qxc", "song_id": "…", "song_name": "…", "position_ms": 43764}`) |
-| `PATCH`, `DELETE …/triggers/{trigger_id}` | Spotify: change a trigger's `scene_id` or `song_name`, or delete it |
 | `GET`, `POST /integrations/{integration_id}/listeners` | QLC+: list the event listeners, or send values to QLC+ at each event (`{"event_type": "scene_activated", "filters": [{"name": "scene_id", "value": "scn_5h2k9w7qxc"}], "values": [{"widget_id": "3", "action": "press"}, {"widget_id": "4", "value": 128}]}`) |
 | `PATCH`, `DELETE …/listeners/{listener_id}` | QLC+: change only what you send of a listener (`event_type`, `filters`, `values`, `active`), or delete it |
 | `GET …/event-types`, `GET …/widgets` | QLC+: what a listener can listen to, and the widgets it can send to |
@@ -830,18 +830,6 @@ Behaviour worth knowing:
   `speaker` is the id of the one that counts, from `GET …/speakers`. Empty, it is the first
   one that plays, until that stops. That list is a 409 while the integration is not
   connected, so let the user add it first, and choose a speaker then.
-- LedFx starts the scene of a song trigger when the song that plays now
-  (`GET /now-playing`) gets to its `position_ms`, also while the Spotify integration
-  is switched off. The player must tell its position. It knows the song by Spotify's
-  id. Where the player has none, it goes by `song_name`: send `Title - Artist`, with
-  the first artist only. The player then has to tell how long the song is, too: a radio
-  station doesn't, and its position isn't the song's.
-- A pause holds the scene back. A jump past its moment doesn't start it. After a jump
-  back it starts again. A step of less than 2 seconds is no jump: players correct their
-  position by that much.
-- A moment of a song has one trigger; a second one is a 409. Its id is made from
-  the song and the moment, so neither can be changed: delete it, and create
-  another.
 - An event with its filter has one listener; a second one is a 409, also when a
   `PATCH` would make it. A listener keeps its id when its event changes. Send
   `filters` with another `event_type`: an event has only its own.
@@ -978,11 +966,23 @@ Behaviour worth knowing:
   switched off does not show its effect, so the scene is not active. The
   exception is a virtual that the scene itself leaves off, because it starts
   another one on the same pixels after it: that one must be off.
+- LedFx starts the scene of a song moment when the song that plays now
+  (`GET /now-playing`) gets to its `position_ms`, whatever plays it. The player must tell
+  its position. LedFx knows the song by Spotify's id, if both have one. Else the title, the
+  artist and the length have to fit: a remaster is the same song, and a live version, a remix
+  or an edit is another one. A radio station tells no length, so its songs start nothing.
+- A pause holds that scene back. A jump past its moment doesn't start it. After a jump
+  back it starts again. A step of less than 2 seconds is no jump: players correct their
+  position by that much.
+- A moment of a song has one scene; a second one is a 409. The song and the position of a
+  moment stay as they are: for another one, delete it and create a new one.
+- A moment that v1 made has `duration_ms` `null`, and can have an empty `artist`. v1 shows
+  only the moments that have Spotify's id.
 - `GET …/removal` answers what a `DELETE` would do, and changes nothing. For a
   virtual or a device: the devices and virtuals that go, the virtuals, scenes,
   sets of pads and parts of now playing that change, the DMX mappings that then do
-  nothing, and the integrations that no longer send to the device. For a scene: the playlists that go or lose it, the triggers and
-  listeners that go, and whether LedFx starts with it or shows it in silence. A
+  nothing, and the integrations that no longer send to the device. For a scene: the playlists that go or lose it, the moments of songs and
+  the listeners that go, and whether LedFx starts with it or shows it in silence. A
   playlist of every scene is not listed.
 - v2 does not show a scene's `scene_midiactivate`, `scene_puturl` and
   `scene_payload`, which only v1 clients use. Every change through v2 keeps them.
@@ -1410,10 +1410,10 @@ than one call. The options of a call can differ.
 | `PUT /api/integrations` | `PATCH /integrations/{integration_id}` |
 | `POST /api/integrations` | `POST /integrations`, `PATCH /integrations/{integration_id}` |
 | `DELETE /api/integrations` | `DELETE /integrations/{integration_id}` |
-| `GET /api/integrations/spotify/{integration_id}` | `GET /integrations/{integration_id}/triggers` |
-| `PUT /api/integrations/spotify/{integration_id}` | `PATCH /integrations/{integration_id}/triggers/{trigger_id}` |
-| `POST /api/integrations/spotify/{integration_id}` | `POST /integrations/{integration_id}/triggers` |
-| `DELETE /api/integrations/spotify/{integration_id}` | `DELETE /integrations/{integration_id}/triggers/{trigger_id}` |
+| `GET /api/integrations/spotify/{integration_id}` | `GET /song-moments` |
+| `PUT /api/integrations/spotify/{integration_id}` | `PATCH /song-moments/{song_moment_id}` |
+| `POST /api/integrations/spotify/{integration_id}` | `POST /song-moments` |
+| `DELETE /api/integrations/spotify/{integration_id}` | `DELETE /song-moments/{song_moment_id}` |
 | `GET /api/integrations/qlc/{integration_id}` | `GET /integrations/{integration_id}/listeners`, `GET /integrations/{integration_id}/widgets`, `GET /integrations/{integration_id}/event-types` |
 | `PUT /api/integrations/qlc/{integration_id}` | `PATCH /integrations/{integration_id}/listeners/{listener_id}` |
 | `POST /api/integrations/qlc/{integration_id}` | `POST /integrations/{integration_id}/listeners`, `PATCH /integrations/{integration_id}/listeners/{listener_id}` |

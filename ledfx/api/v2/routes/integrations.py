@@ -169,7 +169,7 @@ async def update_integration(
 async def delete_integration(
     integration_id: IntegrationIdParam, ledfx: LedFxDep
 ) -> None:
-    """Delete an integration, and what it keeps: song triggers, event listeners.
+    """Delete an integration, and what it keeps, such as event listeners.
 
     One that is on closes its connection first.
     """

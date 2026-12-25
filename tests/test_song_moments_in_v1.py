@@ -7,7 +7,8 @@ from unittest.mock import MagicMock
 import pytest
 
 from ledfx.api.config import ConfigEndpoint
-from ledfx.configuration.models import LedFxConfig
+from ledfx.configuration.fields import SceneId
+from ledfx.configuration.models import LedFxConfig, Scene
 from ledfx.integrations import IntegrationManager
 from ledfx.integrations.spotify import Spotify
 from ledfx.playlists import PlaylistManager
@@ -190,7 +191,20 @@ async def test_a_trigger_of_another_integration_stays(
         second.move_trigger(PARTY, "abc", "Song - Band", 1000)
         assert first.triggers[PARTY] == trigger
         assert second.triggers == {CALM: {}, PARTY: trigger}
-        assert [moment.id for moment in core.config.song_moments] == [OF_SPOTIFY["id"]]
+        assert [moment.id for moment in core.config.song_moments] == [SECOND_ID]
+
+
+async def test_a_moved_trigger_still_starts_before_the_other_integrations(
+    tmp_path: Path,
+) -> None:
+    """Of two scenes at one moment, the first in the list starts."""
+    other = "scn_0ther00000"
+    with_party: Raw = {**INTEGRATION, "data": {PARTY: {}}}
+    core = core_with(tmp_path, [OF_SPOTIFY, IN_CALM], [with_party, WITH_CALM])
+    core.config.scenes[SceneId(other)] = Scene(name="Other")
+    first = core.integrations.get_of_type("int_1000000000", Spotify)
+    first.move_trigger(other, "abc", "Song - Band", 1000)
+    assert [moment.scene_id for moment in core.config.song_moments] == [other, CALM]
 
 
 async def test_v1_exports_what_it_cannot_read(tmp_path: Path) -> None:

@@ -235,17 +235,13 @@ COVERAGE: Mapping[str, ReplacedBy | NotCarriedOver] = {
         "POST /integrations", "PATCH /integrations/{integration_id}"
     ),
     "DELETE /api/integrations": by("DELETE /integrations/{integration_id}"),
-    "GET /api/integrations/spotify/{integration_id}": by(
-        "GET /integrations/{integration_id}/triggers"
-    ),
+    "GET /api/integrations/spotify/{integration_id}": by("GET /song-moments"),
     "PUT /api/integrations/spotify/{integration_id}": by(
-        "PATCH /integrations/{integration_id}/triggers/{trigger_id}"
+        "PATCH /song-moments/{song_moment_id}"
     ),
-    "POST /api/integrations/spotify/{integration_id}": by(
-        "POST /integrations/{integration_id}/triggers"
-    ),
+    "POST /api/integrations/spotify/{integration_id}": by("POST /song-moments"),
     "DELETE /api/integrations/spotify/{integration_id}": by(
-        "DELETE /integrations/{integration_id}/triggers/{trigger_id}"
+        "DELETE /song-moments/{song_moment_id}"
     ),
     "GET /api/integrations/qlc/{integration_id}": by(
         "GET /integrations/{integration_id}/listeners",

@@ -1429,6 +1429,7 @@
           "sendspin_server",
           "snapcast_server",
           "pad_set",
+          "song_moment",
           "migration_report",
           "job",
           "found_device"
@@ -1732,7 +1733,7 @@
                 "items": {
                   "$ref": "#/components/schemas/Resource"
                 },
-                "maxItems": 25,
+                "maxItems": 26,
                 "minItems": 1,
                 "type": "array"
               },

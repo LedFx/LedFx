@@ -15,7 +15,7 @@ As with every request on the internet, the other side sees your IP address.
 
 **Spotify:** LedFx talks to Soloist, Spotify's own speaker program, on the same computer. It asks Spotify's own servers only for a picture whose address is there: one that you entered, or a cover that Music Assistant or a Sendspin server names. What Soloist sends is up to Spotify: see [its privacy policy](https://www.spotify.com/legal/privacy-policy/).
 
-**What stays on your computer:** the [moments in Spotify songs](guide/spotify.md) that you chose, with the name of each song. LedFx sends them to nobody.
+**What stays on your computer:** the [moments in songs](guide/spotify.md) that you chose, with the title and the artist of each song. LedFx sends them to nobody.
 
 Looking for devices, and sending to them, stays in your own network, unless you enter the address of a device somewhere else. LedFx looks for devices while it runs; the setting `find_devices` turns that off. The setting `scan_on_startup` is another: with it on, LedFx also adds the WLEDs that it finds after its start.
 
