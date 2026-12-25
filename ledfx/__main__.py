@@ -390,6 +390,9 @@ def entry_point(icon=None):
         icon.visible = True
 
     crash_reports = None if args.crash_reports is None else args.crash_reports == "yes"
+    clear_config: bool = args.clear_config
+    clear_effects: bool = args.clear_effects
+    pause_all: bool = args.pause_all
     exit_code = 4
     while exit_code == 4:
         _LOGGER.info("LedFx Core is initializing")
@@ -401,19 +404,23 @@ def entry_point(icon=None):
             port_s=args.port_s,
             icon=icon,
             ci_testing=args.ci_smoke_test,
-            clear_config=args.clear_config,
-            clear_effects=args.clear_effects,
+            clear_config=clear_config,
+            clear_effects=clear_effects,
             offline_mode=args.offline_mode,
             crash_reports=crash_reports,
         )
-        # A client can change the answer before it restarts LedFx.
+        # Not again when a client restarts LedFx: it can have changed the answer,
+        # imported a config or started effects before.
         crash_reports = None
+        clear_config = clear_effects = False
 
         if args.sentry_test:
             _LOGGER.warning("Steering LedFx into a brick wall.")
             raise ZeroDivisionError("division by zero")
 
-        exit_code = ledfx.start(open_ui=args.open_ui, pause_all=args.pause_all)
+        exit_code = ledfx.start(open_ui=args.open_ui, pause_all=pause_all)
+        # Until a client lets it send to the lights again.
+        pause_all = pause_all and ledfx.virtuals.paused
         # Left open, each restart would keep the loop's sockets. A thread that
         # outlives the stop (a hung driver's) posts with call_on_loop, which
         # drops the call.

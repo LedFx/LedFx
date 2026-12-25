@@ -139,6 +139,44 @@ def test_the_answer_about_crash_reports_counts_for_the_first_start_only(
     assert answers == [answer, None, None]
 
 
+@pytest.mark.parametrize("option", ["clear_config", "clear_effects"])
+def test_what_is_cleared_at_the_first_start_stays_after_a_restart(
+    cli_args: argparse.Namespace, monkeypatch: pytest.MonkeyPatch, option: str
+) -> None:
+    """A client can import a config, or start effects, before it restarts LedFx."""
+    setattr(cli_args, option, True)
+    core = Mock()
+    core.start.side_effect = [4, 4, 2]
+    factory = Mock(return_value=core)
+    monkeypatch.setattr(cli, "LedFxCore", factory)
+    cli.entry_point()
+    cleared = [made.kwargs[option] for made in factory.call_args_list]
+    assert cleared == [True, False, False]
+
+
+@pytest.mark.parametrize(
+    ("option", "paused_at_the_restart", "pauses_again"),
+    [(True, True, True), (True, False, False), (False, True, False)],
+)
+def test_pause_all_lasts_until_a_client_sends_to_the_lights_again(
+    cli_args: argparse.Namespace,
+    monkeypatch: pytest.MonkeyPatch,
+    option: bool,
+    paused_at_the_restart: bool,
+    pauses_again: bool,
+) -> None:
+    cli_args.pause_all = option
+    core = Mock()
+    core.virtuals.paused = paused_at_the_restart
+    core.start.side_effect = [4, 2]
+    monkeypatch.setattr(cli, "LedFxCore", Mock(return_value=core))
+    cli.entry_point()
+    assert core.start.call_args_list == [
+        call(open_ui=False, pause_all=option),
+        call(open_ui=False, pause_all=pauses_again),
+    ]
+
+
 def test_the_crash_test_crashes_once_the_answer_is_known(
     cli_args: argparse.Namespace, monkeypatch: pytest.MonkeyPatch
 ) -> None:
