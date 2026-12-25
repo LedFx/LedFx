@@ -1066,6 +1066,11 @@ class AudioInputSource:
             return
 
         if found_idx != -1:
+            active = self.active_input()
+            if active is not None and active.index != found_idx:
+                # A stand-in is open, and its index stays: with the chosen one's,
+                # choosing that again would look like no change.
+                return
             _LOGGER.info(
                 "Audio device '%s' moved from index %s to %s (enumeration changed)",
                 saved_name,

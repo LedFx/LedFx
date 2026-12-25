@@ -60,7 +60,8 @@ the computer plays, where the system offers that as an input, or else the system
 else the first in the list. The choice stays stored.
 
 LedFx goes back to the chosen input when the list of devices changes, when somebody chooses it again,
-and at the next start. It doesn't look for it by itself while the stand-in is open.
+and at the next start. It doesn't look for it by itself while the stand-in is open, and a change of
+another setting, such as the minimum volume, leaves the stand-in and its index as they are.
 
 A Sendspin or Snapcast server never gets a stand-in, not even one with a similar name. People would
 not notice that LedFx had switched to a microphone. LedFx sends `audio_source_error` instead, and
