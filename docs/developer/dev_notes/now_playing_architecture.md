@@ -134,7 +134,8 @@ players on the computer don't say what is one.
    and an album before an EP. A live version, remix or karaoke, a video, a compilation or
    soundtrack, and another artist's release count against it. The points are in `_ScoringRules`.
 4. LedFx asks the Cover Art Archive for the front cover of the best release, then of the next,
-   until one has a cover. It takes the small version: a full one can be larger than 10 MB.
+   until one has a cover. It takes the small version: a full one can be larger than 10 MB, the most
+   that `download_picture()` takes.
 
 The number of results, of releases tried and the time limits are constants at the top of
 `musicbrainz.py`. A request that fails counts as no result. LedFx remembers only the last track, so
