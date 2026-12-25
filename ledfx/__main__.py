@@ -255,7 +255,7 @@ def parse_args():
         "--pause-all",
         dest="pause_all",
         action="store_true",
-        help="Start Ledfx with all virtuals paused",
+        help="Start LedFx with all virtuals paused",
     )
 
     return parser.parse_args()
