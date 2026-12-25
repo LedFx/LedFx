@@ -3,6 +3,7 @@ ones show: Launchpad S and Launchpad Mini (Mk1 and Mk2)."""
 
 import os
 from collections.abc import Generator
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from pathlib import Path
 from unittest.mock import MagicMock, patch
@@ -231,18 +232,39 @@ def test_a_frame_that_midi_does_not_send_is_told(
     assert not opened.flush(np.zeros((81, 3)), False, False)
 
 
-def test_an_error_of_the_midi_input_is_only_logged(
-    caplog: pytest.LogCaptureFixture,
+@pytest.mark.parametrize("while_opening", [True, False])
+def test_an_error_on_the_thread_of_the_midi_input_is_only_logged(
+    caplog: pytest.LogCaptureFixture, while_opening: bool
 ) -> None:
-    """It comes on a thread of RtMidi's own, where an exception ends LedFx."""
+    """An exception there ends LedFx."""
+
+    def overrun(port: int = 0) -> None:
+        on_error = midi.set_error_callback.call_args.args[0]
+        error = (RtMidiErrorType.WARNING, "MIDI input buffer overrun", None)
+        with ThreadPoolExecutor(1) as thread:
+            thread.submit(on_error, *error).result()
+
     with patch.object(launchpad, "MidiIn", spec=MidiIn) as midi_in:
         midi = midi_in.return_value
         midi.get_port_name.return_value = "Launchpad S"
+        if while_opening:
+            midi.open_port.side_effect = overrun
         assert launchpad.open_midiinput(0) == (midi, "Launchpad S")
     midi.open_port.assert_called_once_with(0)
-    [(on_error,)] = [call.args for call in midi.set_error_callback.call_args_list]
-    on_error(RtMidiErrorType.WARNING, "MIDI input buffer overrun", None)
+    if not while_opening:
+        overrun()
     assert "MIDI input buffer overrun" in caplog.text
+
+
+def test_a_midi_input_that_does_not_open_is_told() -> None:
+    def fail(port: int) -> None:
+        on_error = midi.set_error_callback.call_args.args[0]
+        on_error(RtMidiErrorType.DRIVER_ERROR, "error creating port", None)
+
+    with patch.object(launchpad, "MidiIn", spec=MidiIn) as midi_in:
+        midi = midi_in.return_value
+        midi.open_port.side_effect = fail
+        assert not launchpad.RtmidiWrap().OpenInput(0)
 
 
 def test_the_midi_system_without_devices_is_not_asked() -> None:

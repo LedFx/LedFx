@@ -12,6 +12,7 @@
 
 import array
 import logging
+import threading
 import time
 import timeit
 from typing import ClassVar
@@ -51,10 +52,6 @@ def _alsa_has_midi() -> bool:
         return False
 
 
-def _log_input_error(kind: RtMidiErrorType, text: str, data: object) -> None:
-    _LOGGER.warning("MIDI input: %s", text)
-
-
 def open_midioutput(port: int) -> tuple[MidiOut, str]:
     midi = MidiOut()
     name = midi.get_port_name(port)
@@ -65,11 +62,19 @@ def open_midioutput(port: int) -> tuple[MidiOut, str]:
 def open_midiinput(port: int) -> tuple[MidiIn, str]:
     midi = MidiIn()
     name = midi.get_port_name(port)
-    midi.open_port(port)
-    # The port is open now, and RtMidi reports its errors on a thread of its own.
-    # supriya_midi raises them by default, which ends LedFx there:
+    opening_on: int | None = threading.get_ident()
+
+    # supriya_midi raises RtMidi's errors by default. The input has a thread of
+    # RtMidi's own, where that ends LedFx:
     # https://github.com/supriya-project/supriya-midi/issues/65
-    midi.set_error_callback(_log_input_error)
+    def on_error(kind: RtMidiErrorType, text: str, data: object) -> None:
+        if threading.get_ident() == opening_on:
+            raise RtMidiError(text, kind)
+        _LOGGER.warning("MIDI input: %s", text)
+
+    midi.set_error_callback(on_error)
+    midi.open_port(port)
+    opening_on = None
     return midi, name
 
 
