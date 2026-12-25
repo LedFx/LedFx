@@ -6,6 +6,7 @@ player there. The service chooses which one shows.
 
 import asyncio
 import logging
+import re
 import sys
 from typing import TYPE_CHECKING
 
@@ -36,6 +37,8 @@ _PROPS_IFACE = "org.freedesktop.DBus.Properties"
 _MPRIS_PREFIX = "org.mpris.MediaPlayer2."
 _MPRIS_PATH = "/org/mpris/MediaPlayer2"
 _MPRIS_PLAYER_IFACE = "org.mpris.MediaPlayer2.Player"
+# How Spotify's app names what is no song. No other player tells.
+_SPOTIFY_NO_SONG = re.compile(r"(?:spotify:|/com/spotify/)(?:ad|episode)[:/]")
 # It repeats what another player says.
 _PLAYERCTLD = "org.mpris.MediaPlayer2.playerctld"
 # One that hangs doesn't hold up the others for longer.
@@ -379,6 +382,7 @@ class MPRISNowPlayingProvider:
             artist=artist,
             album=album,
             track_id=track_id,
+            is_song=_SPOTIFY_NO_SONG.match(track_id or "") is None,
             position=position,
             duration=duration,
             playing=(status == "Playing") if status is not None else None,

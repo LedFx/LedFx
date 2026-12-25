@@ -121,8 +121,8 @@ unless the caller allows it: Sendspin does, and Music Assistant does for its own
 For a source without covers, `AlbumArtResolver` asks `MusicBrainzArtProvider`
 (`ledfx/nowplaying/album_art/musicbrainz.py`). That needs no account, but tells MusicBrainz artist,
 title and album. So LedFx only searches while the switch "Players on LedFx's computer" is on, also
-for Spotify. It doesn't search for a podcast or an advert on Spotify (`TrackMetadata.is_song`). The
-players on the computer don't say what is one.
+for Spotify. It doesn't search for a podcast or an advert (`TrackMetadata.is_song`). Soloist says what
+is one, and so does Spotify's app on Linux, in `mpris:trackid`. Windows and the other players don't.
 
 1. The names are cleaned (`ledfx/nowplaying/normalise.py`) of what YouTube adds to them, such as
    "- Topic" or "(Official Video)". What can belong to the name, as in "Roxy Music", only goes when
