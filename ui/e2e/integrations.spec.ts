@@ -531,7 +531,7 @@ test('Spotify: scenes start at moments of songs', async ({ page, request }) => {
 	await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
 	await showCover(false);
 
-	await request.delete(`/api/v2/integrations/${id}`);
+	expect(await request.delete(`/api/v2/integrations/${id}`)).toBeOK();
 	expect(await stored()).toHaveLength(1);
 	for (const scene of [calm, party]) await removeScene(request, scene);
 	expect(await stored()).toHaveLength(0); // a scene takes its moments with it

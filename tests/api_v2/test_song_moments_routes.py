@@ -158,6 +158,22 @@ async def test_another_scene(v2_client: Client) -> None:
     assert await listed(v2_client) == [{**OLD, "scene_id": CHILL}]
 
 
+@pytest.mark.parametrize(
+    ("method", "path", "body"),
+    [
+        ("POST", "", NEW),
+        ("PATCH", f"/{OLD_ID}", {"scene_id": CHILL}),
+        ("DELETE", f"/{OLD_ID}", None),
+    ],
+)
+async def test_a_change_is_saved(
+    v2_client: Client, method: str, path: str, body: object
+) -> None:
+    resp = await v2_client.request(method, f"{URL}{path}", json=body)
+    assert resp.ok, await resp.text()
+    core_of(v2_client).config_store.request_save.assert_called_once_with()
+
+
 @pytest.mark.parametrize("body", [{}, {"scene_id": PARTY}])
 async def test_the_scene_that_it_has_saves_nothing(
     v2_client: Client, body: dict[str, str]
