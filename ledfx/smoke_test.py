@@ -20,7 +20,7 @@ PLUGIN_PACKAGES = ("ledfx.api", "ledfx.devices", "ledfx.effects", "ledfx.integra
 # Seconds that Windows has to name its media players.
 MEDIA_PLAYERS_TIMEOUT_S = 20.0
 # What a Raspberry Pi may call itself: pyproject.toml has rpi-ws281x only for these.
-RASPBERRY_PI_MACHINES = ("aarch64", "armv7l", "armv6l")
+RASPBERRY_PI_MACHINES = ("aarch64", "armv8l", "armv7l", "armv6l")
 
 
 def _optional_modules() -> Iterator[str]:

@@ -36,7 +36,7 @@ dependencies = [
     "mss~=10.2.0",
     # Only a Raspberry Pi can use it, and it has no wheels: anywhere else, installing
     # LedFx would need a C compiler for nothing.
-    "rpi-ws281x>=4.3.0; sys_platform == \"linux\" and (platform_machine == \"aarch64\" or platform_machine == \"armv7l\" or platform_machine == \"armv6l\")",
+    "rpi-ws281x>=4.3.0; sys_platform == \"linux\" and (platform_machine == \"aarch64\" or platform_machine == \"armv8l\" or platform_machine == \"armv7l\" or platform_machine == \"armv6l\")",
     "python-dotenv>=1.0.0,<2.0.0",
     "pyfastnoiselite-ledfx>=0.0.10",
     "packaging>=21.0",
