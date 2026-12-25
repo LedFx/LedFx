@@ -1,5 +1,18 @@
-The dockerimage uses uv as the package manager to install dependencies and uses uv pip install to install LedFx itself.
-The dockerimage also has pulseaudio server running as the ledfx user with UID:GID=1000:1000
-The pulseaudio socket is exposed without authentication and located at /home/ledfx/.config/pulse/pulseaudio.socket
-Please bear with the rudimentary effort as this is not my area of expertise, but I wished for a LedFx docker image released from LedFx developers during their package release. Quite a few docker images are available on dockerhub and they have been the source of knowhow for this image.
-Many thanks to https://hub.docker.com/r/ssankur/ledfx for ledfx docker part and https://github.com/jessfraz for pulseaudio part and some ChatGPT assistance.
+How to run the image that LedFx publishes, ghcr.io/ledfx/ledfx, is in the docs:
+https://docs.ledfx.app/en/latest/installing.html#docker
+
+To build it yourself, build the web page first, as the image takes what is there. In LedFx's folder:
+
+  (cd ui && npm ci && npm run build)
+  docker build -f ledfx_docker/Dockerfile -t ledfx .
+
+The image has a PulseAudio server, which runs as the user ledfx (UID and GID 1000). Its socket is
+/home/ledfx/.config/pulse/pulseaudio.socket, and asks for no login: whatever can open it can play
+to LedFx. With the environment variable PULSECLIENTMODE set, the container starts no server and uses
+the one behind that socket.
+
+"--target sendspin" builds a smaller image without PulseAudio and PortAudio, for a LedFx that gets
+its music over the network.
+
+It grew from https://hub.docker.com/r/ssankur/ledfx, and the PulseAudio part from the work of
+https://github.com/jessfraz.

@@ -1,133 +1,84 @@
-# Development Setup
+# Development setup
 
-## Backend Development
+From nothing to a LedFx that runs your change. These steps were tried on a fresh Ubuntu 24.04 and
+26.04.
 
-:::: note
-::: title
-Note
-:::
+## Get LedFx running
 
-LedFx now uses [aubio-ledfx](https://pypi.org/project/aubio-ledfx/) which is hosted in pypi with full wheels, therefore it is no longer necessary to build from source. This removes many risks, and makes the LedFx development experience far simpler.
-::::
+1. Install [git](https://git-scm.com/) and [uv](https://docs.astral.sh/uv/getting-started/installation/).
+   uv gets the right Python by itself.
+2. On Ubuntu and Debian, install a compiler, PortAudio and jq. Two of LedFx's packages for Linux are
+   built on your computer, and some tests use jq.
 
-### Common Steps
+   ```console
+   $ sudo apt install build-essential libportaudio2 jq
+   ```
 
-1. Install [python](https://www.python.org/downloads/) version 3.11 through 3.14. 3.12 is the current preferred python release for general development.
-:::: note
-::: title
-Note
-:::
+3. Get the code, and install what it needs:
 
-Python versions outside this range (e.g., 3.15+) are explicitly unsupported and may cause non-deterministic failures.
-::::
-2. Install [git](https://git-scm.com/).
+   ```console
+   $ git clone https://github.com/LedFx/LedFx.git
+   $ cd LedFx
+   $ uv sync --python 3.12 --all-extras --dev
+   ```
 
-3. Install [uv](https://docs.astral.sh/uv/getting-started/installation/)
-    - We suggest using the standalone installer to make updates easier while uv is rapidly changing
+   LedFx runs on Python 3.11 to 3.14. Take 3.12: for 3.13 and 3.14, one package (python-rtmidi) has no
+   ready-made files, so it needs a C++ compiler on Windows and macOS too, and `pkg-config` and
+   `libasound2-dev` on Linux.
 
+4. Build the web page. You need Node.js 24.2 or newer:
 
-4. Clone the main branch from the LedFx Github repository:
+   ```console
+   $ cd ui
+   $ npm ci
+   $ npm run build
+   $ cd ..
+   ```
 
-    ```console
-    $ git clone https://github.com/LedFx/LedFx.git
-    ```
+   Without this step LedFx runs too, but `/` only says how to build the page. The
+   [classic page](#the-classic-page) at `/classic/` works.
 
-5. Using uv, create a virtual environment, install all dependencies, and launch ledfx:
+5. Start LedFx, and open <http://localhost:8888>:
 
-    ```console
-    $ cd LedFx
-    $ uv run ledfx
-    ```
+   ```console
+   $ uv run ledfx -c debug_config
+   ```
 
-    uv can be used to launch ledfx at any time against the established venv.
+   `-c` names the folder for its settings, and git ignores one with this name. Without `-c`, LedFx takes
+   the settings of the LedFx you use every day. If that one is running, add `-p 8887` for another port.
+   `uv run ledfx --help` lists the other options.
 
-### Sender dependency
+### On Windows
 
-LedFx uses the `ledfx-senders` Python package, maintained independently in
-[LedFx/ledfx-senders](https://github.com/LedFx/ledfx-senders). Install the project
-normally with uv to consume compatible prebuilt wheels. Rust development and
-sender package builds belong to that separate repository. LedFx's uv configuration
-requires a sender wheel; an unsupported platform fails installation instead of
-starting a Rust source build.
-
-### Performance measurements
-
-Reusable whole-application benchmarks and profiling tools live in
-[LedFx/ledfx-tools](https://github.com/LedFx/ledfx-tools). They select an explicit
-LedFx checkout and Python environment, run synthetic effects with loopback output,
-and validate DDP traffic and websocket pixels without physical hardware. Use that
-repository's documented before/after commands when measuring a change.
-
-Store measurement output outside this source tree and include a concise comparison
-in the pull request description. Sender implementation benchmarks and native build
-tooling belong in [LedFx/ledfx-senders](https://github.com/LedFx/ledfx-senders).
-
-### Windows Specific Steps
-
-:::: note
-::: title
-Note
-:::
-
-Do not install python from the Windows Store - it will not work with these instructions.
-::::
-
-:::: note
-::: title
-Note
-:::
-
-It is no longer necessary to install Build Tools for Visual Studio!
-::::
-
-1. Enable audio loopback which is default for a user install, but needs a manual step for dev builds, by calling once
-
-    ``` console
-    $ uv run ledfx-loopback-install
-    ```
-
-    This replaces the PortAudio of the sounddevice package by `loopback/libportaudio64bit.dll`. That is PortAudio from [commit c1214824](https://github.com/PortAudio/portaudio/commit/c1214824ab5b8e2229654aa737e7435782fd56d9), without changes to its code. The Windows builds in CI compile the same commit.
-
-### Linux Specific Steps {#linux-dev}
-
-:::: note
-::: title
-Note
-:::
-
-This assumes an apt based system such as ubuntu. If your system uses another package manager you should be able use it to get the required packages.
-::::
-
-Install system dependencies via `apt install`:
+Once after `uv sync`, in LedFx's folder:
 
 ```console
-$ sudo apt install libatlas3-base \
-      portaudio19-dev \
-      pulseaudio \
-      cmake
+$ uv run ledfx-loopback-install
 ```
 
-### macOS Specific Steps {#macos-dev}
+LedFx can then hear what the computer plays. The command replaces the PortAudio of the sounddevice
+package by `loopback/libportaudio64bit.dll`: PortAudio from
+[commit c1214824](https://github.com/PortAudio/portaudio/commit/c1214824ab5b8e2229654aa737e7435782fd56d9),
+without changes to its code. CI compiles the same commit for the Windows app. The Windows app and setup
+have it already.
 
-No additional steps required.
+## Check your change
 
-------------------------------------------------------------------------
-
-### Local pytest
-
-There are a collection of system level tests run as a test clamp around the rest api's.
-
-These are run as part of the CI actions when raising a PR and must run clean green before a PR is merged.
-
-To run these local and / or develop more tests, launch the suite of tests with uv which will ensure dependencies are installed
-
-``` console
-$ uv run pytest -vv
+```console
+$ uv run pytest -n auto --dist loadfile
+$ uv run prek run --all-files
 ```
 
-The tests stay on your machine and off its audio devices: LedFx hears fake inputs, and a test that tries to reach another machine or a real audio device fails.
+The first runs the tests, the second the checks of CI's lint job, among them ruff and the types.
+`uv run pytest tests/test_ids.py` runs one file. `uv run prek install` makes git run the checks
+before each commit.
 
-### The merge queue
+The tests stay on your machine and off its audio devices: LedFx hears fake inputs, and a test that
+tries to reach another machine or a real audio device fails.
+
+Then [open a pull request](../contributing.md#open-a-pull-request).
+
+## The merge queue
 
 A pull request with green checks isn't merged at once. **Merge when ready** (or
 `gh pr merge`) puts it into the merge queue. GitHub then puts it on top of main
@@ -146,17 +97,53 @@ it back if the failure had nothing to do with it.
 
 What runs where is in [the release docs](release_automation.md#before-merging-the-release-pr).
 
-### The v2 OpenAPI spec
+## The web page
+
+LedFx serves two web pages: the one from `ui/` at `/`, and the one before it, from `ledfx_frontend/`, at
+`/classic/`. `npm run build` in `ui/` writes the first to `ledfx/web/`, which is not in the repository.
+Build it before `docker build` or `uv build` too: they take what is there.
+`pip install git+https://…` comes without it.
+
+To work on the page, run `npm run dev` in `ui/`. It starts a LedFx of its own with dummy lights, and
+shows each change at once. More is in [the web UI's README](https://github.com/LedFx/LedFx/blob/main/ui/README.md).
+
+Two environment variables are for tests:
+
+- `LEDFX_WEB_PAGE` names another folder with a built page.
+- `LEDFX_TRANSLATIONS` names a folder with more languages. LedFx reads its `*.json` files beside
+  [its own](translations.md) when a client first asks for a language. One that LedFx has too comes from
+  that folder, but English is always LedFx's.
+
+### The classic page
+
+It comes from another repository, [LedFx-Frontend-v2](https://github.com/YeonV/LedFx-Frontend-v2), and
+`ledfx_frontend/` has it built. Change it there, with Node.js 20 or newer and
+[yarn](https://classic.yarnpkg.com/):
+
+```console
+$ git clone https://github.com/YeonV/LedFx-Frontend-v2.git
+$ cd LedFx-Frontend-v2
+$ yarn install
+$ yarn start
+```
+
+This shows the page at <http://localhost:3000>. It works with the LedFx whose address it is given, such
+as `http://localhost:8888`.
+
+The submodule `frontend/` only records the commit that `ledfx_frontend/` was built from: LedFx doesn't
+read it. Maintainers renew both with the
+[Frontend update](https://github.com/LedFx/LedFx/actions/workflows/frontend-update.yml) workflow.
+
+## The v2 OpenAPI spec
 
 Before you add or rename a route, read [how API v2 is designed](api_design.md).
 
 `openapi/ledfx-v2.json` is the committed contract of `/api/v2`, built from the
 route table. Regenerate it whenever you change a v2 route or model, on Linux
-with Python 3.12 and every extra installed. That is the environment the CI
-`openapi` job checks it in (WSL works):
+(WSL works) with Python 3.12 and every extra, as [above](#get-ledfx-running). The CI
+`openapi` job checks it there:
 
 ``` console
-$ uv sync --all-extras --dev
 $ uv run ledfx --dump-openapi openapi/ledfx-v2.json
 ```
 
@@ -168,8 +155,7 @@ $ LEDFX_CANONICAL_SPEC=1 uv run pytest tests/api_v2/test_committed_spec.py
 ```
 
 The web page in `ui/` has its types and a copy of the schemas from there. Renew
-them in the same pull request, or its `Web UI` job fails. You need Node, see
-`ui/README.md`:
+them in the same pull request, or its `Web UI` job fails:
 
 ``` console
 $ cd ui
@@ -225,266 +211,32 @@ edit `SCALAR_VERSION` and run `uv run python tools/update_scalar.py --sync`,
 or pass a version: `uv run python tools/update_scalar.py 1.73.0`. The tool
 verifies the download against the npm registry's `dist.integrity`. Renovate
 does not automerge Scalar bumps, because the bundle runs on the LedFx origin,
-and each bump adds about 1.25 MB of compressed git history (the bundle is
-4.4 MB), so bump when you need something, not weekly.
+and each bump adds about 1.4 MB of compressed git history (the bundle is
+4.8 MB), so bump when you need something, not weekly.
 
-## Web Page
+## Other repositories
 
-LedFx serves two web pages: the one from `ui/` at `/`, and the one before it, from
-`ledfx_frontend/`, at `/classic/`. A release has both. The first is not in the repository as it is
-served, so build it in a checkout, with Node.js 24.2 or newer, and start LedFx again:
+- [ledfx-senders](https://github.com/LedFx/ledfx-senders) sends the packets to the lights. It is written
+  in Rust, and LedFx installs it ready-made: on a platform without such a file the installation fails,
+  rather than start a Rust build.
+- [ledfx-tools](https://github.com/LedFx/ledfx-tools) measures how fast LedFx is, without lights. Use it
+  before and after a change that is about speed, and put a short comparison in the pull request, not the
+  output.
 
-``` console
-$ cd ui
-$ npm ci
-$ npm run build
-```
+## Useful tools
 
-This writes `ledfx/web/`. Without it, LedFx says at `/` how to build it, and `/classic/` works. Build it
-before `docker build` or `uv build` too: they take what is there. `pip install git+https://…` comes
-without it. `LEDFX_WEB_PAGE` names another folder with a built page. More is in `ui/README.md`.
+### Visual Studio Code
 
-`LEDFX_TRANSLATIONS` names a folder with more languages, for tests: LedFx reads its `*.json` files
-beside [its own](translations.md) when a client first asks for a language. One that LedFx has too
-comes from that folder, but English is always LedFx's.
-
-## Frontend Development
-
-This is about the classic page.
-
-
-The LedFx frontend is now maintained in a separate repository: [LedFx-Frontend-v2](https://github.com/YeonV/LedFx-Frontend-v2).
-
-Building the LedFx frontend is different from how the core backend is
-built. The frontend is based on React.js and thus uses yarn as the core
-package management.
-
-:::: note
-::: title
-Note
-:::
-
-The following instructions assume you have already followed the steps
-above to <a href="developer.html#backend-development">install the LedFx dev environment</a> and have the backend running. If you have not done so,
-please do so before continuing.
-::::
-
-:::: note
-::: title
-Note
-:::
-
-LedFx will need to be running in development mode for everything to
-work. To enable development mode, open the `config.json` file in the
-`.ledfx` folder and set `dev_mode: true`
-::::
-
-### Frontend Development Options
-
-You have two options for frontend development:
-
-**Option 1: Separate Clone (Recommended for frontend-only development)**
-
-Clone the frontend repository independently and run it against your local backend:
-
-``` console
-$ git clone https://github.com/YeonV/LedFx-Frontend-v2.git
-$ cd LedFx-Frontend-v2
-$ yarn install
-$ yarn start
-```
-
-The frontend dev server will proxy API requests to your local LedFx backend at runtime.
-
-**Option 2: Submodule (For integrated development)**
-
-If you need to work on both frontend and backend together, initialize the git submodule:
-
-``` console
-$ git submodule update --init --recursive
-```
-
-Or if you already have the repository cloned, pull the submodule:
-
-``` console
-$ git pull --recurse-submodules
-```
-
-### Windows
-
-**1.** Install Node.js and yarn:
-
-First, you need to install Node.js. You can download it from [Node.js
-official website](https://nodejs.org/en/download/). After installing
-Node.js, you can install yarn via npm (which is installed with Node.js).
-
-``` console
-$ npm install -g yarn
-```
-
-**2.** Navigate to the frontend directory and install the dependencies:
-
-``` console
-$ cd frontend
-$ yarn install
-```
-
-**3.** Start LedFx in developer mode and start the yarn watcher:
-
-``` console
-$ uv run ledfx
-$ yarn start
-```
-
-At this point, any changes you make to the frontend will be recompiled,
-and after a browser refresh, LedFx will pick up the new files. After
-development and testing, you will need to run a full build to generate
-the appropriate distribution files prior to submitting any changes.
-
-**4.** When you are finished with your changes, build the frontend:
-
-``` console
-$ yarn build
-```
-
-### Linux
-
-**1.** Install Node.js:
-
-Node.js is a prerequisite for yarn. You can install it using your
-distribution\'s package manager. For Ubuntu, you can use the following
-commands:
-
-``` console
-$ sudo apt-get update
-$ sudo apt-get install nodejs
-```
-
-**2.** Install yarn:
-
-``` console
-$ npm install -g yarn
-```
-
-**3.** Navigate to the frontend directory and install the dependencies:
-
-``` console
-$ cd frontend
-$ yarn install
-```
-
-The easiest way to test and validate your changes is to run a watcher
-that will automatically rebuild as you save and then just leave LedFx
-running in a separate command window.
-
-**4.** Start LedFx in development mode and start the watcher:
-
-``` console
-$ uv run ledfx
-$ yarn start
-```
-
-At that point any change you make to the frontend will be recompiled and
-after a browser refresh LedFx will pick up the new files. After
-development and testing you will need to run a full build to generate
-the appropriate distribution files prior to submitting any changes.
-
-**5.** When you are finished with your changes, build the frontend:
-
-``` console
-$ yarn build
-```
-
-### macOS {#macos-frontend}
-
-**1.** Install nodejs and yarn requirements using
-[homebrew](https://docs.brew.sh/Installation):
-
-``` console
-$ brew install nodejs
-$ brew install yarn
-$ cd ~/frontend
-$ yarn install
-```
-
-**2.** Start LedFx in developer mode and start the yarn watcher:
-
-``` console
-$ uv run ledfx
-$ yarn start
-```
-
-**3.** When you are finished with your changes, build the frontend:
-
-``` console
-$ yarn build
-```
-
-------------------------------------------------------------------------
-
-## Document Development
-
-See the [Documents Development](../README.md) for more information.
-
-## How it works
-
-Well enough for discussional purposes. This diagram specifically
-illustrates audio reactive effects, temporal are similar but have their
-own thread loop independant of audio framing.
-
-![Do you want to buy a bridge?](../_static/developer/main_loop.png)
-
-## Useful Tools
-
-### VSCode extensions
-
-For backend development, vscode is the IDE of choice.
-
-There are many extensions that are of use to developers, including but
-not limited to
-
--   Github Copilot
--   Github Pull Requests
--   autoDocsting
--   GitLens
--   Prettier
--   Pylance
--   Python
--   Python Debugger
--   Tasks
--   Teleplot
-
-### Tasks
-
-A simple extension to run tasks from the vscode taskbar at the bottom of
-the window.
-
-[Tasks by
-actboy168](https://marketplace.visualstudio.com/items?itemName=actboy168.tasks)
-
-Currently only the Build and Open Docs task is exposed. This task will
-install dependancies, build the docs and open in your browser, all with
-a single click!
-
-![Build and Open Docs, do it!](../_static/developer/taskbar.png)
+The repository has settings for it in `.vscode/`: LedFx to run and debug in several ways, also with a
+throwaway config (**LedFx (Temp Config)**), the tests, and the task
+[Build and Open Docs](../README.md#build-them).
 
 ### Teleplot
 
-Teleplot is a great tool for visualizing data in real time, that can be
-the graphing equivalent of print()
+[Teleplot](https://github.com/nesnes/teleplot) draws numbers from a running program as graphs. Install its
+extension for Visual Studio Code, then send it a value from anywhere in LedFx:
 
-It is used during development to quickly graph, and then thrown away, do
-not submit teleplot code to the main branch.
-
-General documentation along with rich examples is at [Teleplot
-Github](https://github.com/nesnes/teleplot)
-
-A helper Class has been added to the LedFx codebase to make it easier to
-use, and is available at ledfx/utils.py
-
-simply import the class and use it as follows
-
-``` python
+```python
 from ledfx.utils import Teleplot
 
 Teleplot.send(f"my_var_name:{my_var_value}")
@@ -492,35 +244,17 @@ Teleplot.send(f"my_var_name:{my_var_value}")
 
 ![A simple graph from audio volume](../_static/developer/teleplot.png)
 
-#### Teleplot built-ins
+Take such lines out again before you open a pull request.
 
-There are two Teleplot use cases built into LedFx
+An effect with **Show the frame rate** on, under **Advanced**, sends some graphs by itself, a value each
+second:
 
-1) Any effect with Advanced / Diag enabled, which generates the Logging and front end diagnostic dialog for frame render performance will also generate a Teleplot graph with a naming convention of <virtual_id>_avg_ms. So it is easy to track render performance through time, with a method that is default off for all users.
+| Graph | What it shows |
+|---|---|
+| `<virtual_id>_avg_ms` | How long the effect took to draw a frame, on average |
+| `flush_<virtual_id>` | How long a frame took to go to the devices, on average |
+| `<virtual_id>_MB` | How much memory LedFx holds (its RSS). Only from the effect **Pixels** |
 
-![noscene_avg_ms](../_static/developer/noscene_avg_ms.png)
-
-2) The Pixels effect additionally has a unique Teleplot enabled under the same switch to generate a graph of real-time physical RAM usage in total by LedFx in MB.
-
-This is done via a call to process.memory_info().rss
-
-RSS (Resident Set Size) - the portion of the process's memory that is held in physical RAM.
-
-It includes:
-
-Code/text segment - the compiled program code
-Heap - dynamically allocated memory (numpy arrays, effect objects, etc.)
-Stack - function call stacks and local variables
-Shared libraries - loaded into memory (numpy, PIL, etc.)
-
-It can be used to monitor for memory leaks at runtime under aggressive testing.
-
-Here is such a graph running the **2d Hammer** playlist from the test config, hammer_test.json
-
-It is expected that memory use spike on asset load, then will grow but stabilise under such conditions.
-
-It is easy to see even slow leaks by running for large time periods under pressure test, and has been used to resolve all apparent under playlist 1d and 2d exhaustive testing.
-
-The Teleplot naming convention will be <virtual_id>_MB
-
-![Everytime I learn something new I forget something else](../_static/developer/memlog_MB.png)
+Memory grows while pictures load, and should then stay level. If it still climbs after hours, something
+leaks. `tests/configs/hammer_test.json` has playlists for such a test, which change the effects all the
+time.
