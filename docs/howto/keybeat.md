@@ -1,166 +1,61 @@
-# How to: Create a Keybeat gif
+# A GIF that follows the beat
 
-```{note}
-The pictures here are of the [classic page](../guide/classic_page.md), at `/classic/`.
-It also has the frame picker. On the new page, choose the effect
-**Keybeat2d**, press its **Picture** to choose or add one, and type the numbers of the
-frames into **Frames on the beat**, with spaces between them.
-```
+The effect **Keybeat2d** plays a GIF or another moving picture on a matrix, in time with your music. You
+say which of its frames have to come on a beat, and LedFx fits the speed in between.
 
-This short guide should outline the basics of using keybeat to
-synchronize your favorite gif or webp animations with the music beat
+It needs a light with rows and columns. If you have none, try it with
+[a matrix on the screen](dummy_matrix.md#a-matrix-or-more-of-them).
 
-## First we need a matrix device
+## Try a ready-made one
 
-If you don\'t already have one, make one that isn\'t there: see
-[Try LedFx without lights](dummy_matrix.md).
+Open your light, choose **Keybeat2d** under **Matrix**, and press one of its **Presets**. Each has a picture
+and its frames on the beat.
 
-64 x 64 is the maximum size that can currently be correctly displayed in
-the browser UI due to the limit of 4096 pixels communicated to the front
-end. However, any size can be used with physical devices, development
-and test is generally done on a 128 x 128 panel at 16K pixels
+## Use your own picture
 
-## Setting up Keybeat
+1. Choose **Keybeat2d**, and press **Default** under **Presets**. That clears what belongs to another
+   picture.
+2. Press the button beside **Picture**, then **Add your own…**, and choose the file.
+   [Pictures](../settings/asset_workflow.md) says which kinds LedFx takes. Until you choose one, you see a
+   skull.
+3. Switch on **Fill the matrix** to make it as large as the matrix. **Keep the proportions** then keeps
+   it from being squeezed.
+4. If the picture jumps when it starts again, switch on **Bounce**: it plays to its end, and then
+   backwards to the start.
 
-On opening our new device, select the keybeat effect and then hit the
-matrix display button as per (1)
+## Put its frames on the beat
 
-![Select keybeat and turn on the matrix display](../_static/howto/keybeat/keybeat1.png)
+Without more, each beat shows the next frame. For a real movement, tell LedFx the frames that have to come
+on a beat, such as those where a foot touches the floor.
 
-You should get this animation which is basically a warning that the
-currently referenced GIF listed in \"image location\" which at this
-point is empty is not valid
+1. Find their numbers. The first frame is 0. A program that shows the single frames of a picture tells
+   you, and so does the [classic page](#pick-the-frames-on-the-classic-page).
+2. Type them into **Frames on the beat**, with spaces between them, such as `0 7 14`.
+3. Play music and look. Between two of these frames LedFx always takes one beat, so frames that are far
+   apart go by faster.
 
-![This shows we have an invalid image location](../_static/howto/keybeat/keybeat2.png)
+If it doesn't look right yet:
 
-To test a valid GIF path lets try a preset, in this case Caddyshack as
-per (1)
+- **It is too fast:** switch on **Half speed**. Then one of your frames comes on every second beat.
+- **It stutters where it turns:** with **Bounce**, switch on **Fewer beats at the turn**.
+- **Some frames are broken or empty:** type their numbers into **Frames to leave out**. The numbers of the
+  others stay as they are.
+- **It stands still:** the picture stops while there is no sound. **Test beat**, under **Advanced**, plays a
+  steady beat in place of the one in the music, but it needs sound too.
 
-<video width="640" height="360" controls>
-   <source src="../_static/howto/keybeat/keybeat3.mp4" type="video/mp4">
-   Your browser does not support the video tag.
-</video>
-<br><br>
-We should see the GIF animation playing to the music beat, and a valid
-file path in the \"image location\" in this case on a windows host taken
-from the LedFx install files, noting your location will be different.
-<br><br>
-C:\Users\your_user_name\LedFx\ledfx_assets\gifs\caddy.gif
-<br><br>
+## Keep it
 
-## Choosing your own GIF
+Press **Save as preset**. Every light with this effect can use it then.
 
-But it could be any path on the system, with the relevant OS path syntax
-OR a valid URL to the internets
+## Pick the frames on the classic page
 
-It should be noted that the PIL image loader is capable of handling many formats, including, but not limited to, gif, webp, bmp, png, jpg etc. It does not need to be a multi frame animation, static images will also work.
+The [classic page](../guide/classic_page.md), at `/classic/`, shows the frames one by one. It has other
+names for the same settings.
 
-So now lets do that and choose a random webp ( more effiient than a GIF
-) from the great wild west of content. Noting this particular URL may
-not be valid in due course, but the method will be valid
-<br><br>
-<https://media4.giphy.com/media/v1.Y2lkPTc5MGI3NjExam56cng1bjcyZWRpMzlsb2M1MG5yb3VvaTZxZTI5aDV4Nm81cXFpcCZlcD12MV9pbnRlcm5hbF9naWZfYnlfaWQmY3Q9Zw/c76IJLufpNwSULPk77/giphy.webp>
+1. Open the light there. In the field **Beat Frames**, press the button with the pipette.
+2. Go through the frames with the slider. The number is below the picture.
+3. Press the picture to choose a frame, or once more to leave it out. The chosen ones are marked on the
+   slider.
+4. Press **Save**.
 
-<picture>
-   <source srcset="../_static/howto/keybeat/keybeat4.webp" type="image/webp">
-   <img src="../_static/howto/keybeat/keybeat4.webp" alt="Example animation">
-</picture>
-<br><br>
-Paste the URL into (1)
-
-Ensure that (2) is true to force stretch the image to the display ( or
-if you are adventurous, you can leave that false and play with center
-and stretch sliders
-
-Switch on **Bounce** (3), which will auto play the animation in
-forward and reverse, so you don\'t need to worry if the animation loops
-nicely. For most animations this is very useful.
-
-![Setting the image location and options](../_static/howto/keybeat/keybeat5.png)
-
-**Half speed** puts a frame on the beat on every second beat, so the
-animation plays at half the speed
-
-**Fewer beats at the turn** will ignore the start and end key frames on playback
-which sometimes helps to stop a bouncing playback from looking glitchy.
-Just try it when everything else is done or ignore it.
-
-**Frames to leave out** is to allow removal of bad animation frames from playback
-and interploation calculations, some very nice GIFs tend to have some
-bad frames in the beginning or end, so you can remove them if you have
-to. Generally ensure this field is empty
-
-## Setting up the beat key frames
-
-**Frames on the beat** is the heart of the engine for matching the animation to the
-music beat. Right now we have inherited values from CaddyShack or which
-ever preset you may of started with so make sure you clear off (1). Just
-replace it all with a space, if your edits don\'t stick. ( hey it\'s a
-bug, we know )
-
-![Setting the beat frames](../_static/howto/keybeat/keybeat6.png)
-
-Now we need to set up the real beat frames where we want the animation
-to land on each beat of the music. You could just type them in here
-seperaated by spaces, using external software to examine the GIF, but
-that sounds like no fun, so lets press the button at (1) and use the
-magic developed by Blade
-
-![Fire up the frame selector](../_static/howto/keybeat/keybeat7.png)
-
-![Starts at frame 0](../_static/howto/keybeat/keybeat8.png)
-
-We currently have no beat frames, and the blue slider is on frame 0
-
-I want a beat on the start of this animation so click the main picture
-to mark this frame as a beat frame
-
-The frame turns blue so you know the current frame is a beat key, and we
-see the frame number added in the string at the top and marked on the
-slider timeline
-
-![Frame 0 marked as a beat frame](../_static/howto/keybeat/keybeat9.png)
-
-Using the slider, next select the next frame to key to the beat, using
-skill and judgement. In this case when the bear has first opened the
-heart string, which is frame 7, so we slid the slider until we liked the
-animation frame, and click the main image ( you can deselect a frame the
-same way ). The border turns blue, and 7 is added to the string and to
-the slider timeline
-
-![Frame 7 marked as a beat frame](../_static/howto/keybeat/keybeat10.png)
-
-Add more frames until you are satisfied, you can always come back and
-edit until you are happy. In this case I only want 1 more frame at 14.
-The keybeat interpolator will deal with ensuring the intermediate frames
-are played back for maximum smoothness.
-
-![Frame 14 marked as a beat frame](../_static/howto/keybeat/keybeat11.png)
-
-When you are done return to the main effect page with OK
-
-You should see your keybeat frames as selected in the beat field at (1)
-
-## Save your work as a user preset
-
-DONT FORGET to save your hard work by adding it as a new preset each
-time at (2) you can do this each time with a slightly different name,
-and delete the old one\...
-
-![Saving your hard work](../_static/howto/keybeat/keybeat12.png)
-
-## \...Profit
-
-Play music, make that bear earn those dollars, make it rain\....
-
-Remember you can play local gifs and webp just as easily as remote URLs
-with the local OS path format, for example
-
-C:\Users\your_user_name\Downloads\duck.gif
-
-Also remember that there are a lot of glitchy GIFs out there, before
-blaming LedFx convince yourself using 3rd party software the animation
-is otherwise good. If you are sure the file is good and LedFx is at
-fault then raise a #help_and_support
-
-It would not be the first time its LedFx, but please sanity first\...
+![The frame picker of the classic page](../_static/howto/keybeat/frame-picker.jpg)
