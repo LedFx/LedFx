@@ -1,108 +1,39 @@
 # Global Configuration API
 
+New programs should use [API v2](../api_v2.md). API v1 keeps working, but it gets
+nothing new.
+
+`PUT /api/effects` changes many virtuals at once. `action` says how: `apply_global` changes
+some settings of the effects that run, and `apply_global_effect` starts an effect.
+[`/api/effects`](api.md#apieffects) has the third one, `clear_all_effects`.
+
 ## apply_global
 
-This API lets a client set global configuration values across every **active** effect that natively supports the specified configuration keys.
-Effects **without** a specified configuration field or where the field is in the effect's `HIDDEN_KEYS` list are **ignored**.
-
-This operation is exposed as a bulk action on the existing **effects collection** endpoint.
-
-### Behavior
-
-- **Targets:** Only **active** effects that include the requested configuration keys in their schema.
-- **Key Filtering:** Each configuration key is checked independently - effects are only updated for keys they support.
-- **Hidden Keys:** Configuration keys in an effect's `HIDDEN_KEYS` list are skipped for that specific effect.
-- **Non-target effects:** If an active effect does not expose any of the requested configuration keys, it is completely skipped.
-- **Validation:** Each configuration value is validated using the same logic as per-effect configuration updates.
-- **Toggle Support:** Boolean fields support `"toggle"` to flip the current state of each individual effect.
-- **Persistence:** Each updated effect is merged via `effect.update_config({keys})` and saved through `virtual.update_effect_config(effect)`.
-- **Color handling:** Individual effect colors except background_color which must be explicitly configured, will be extracted from the gradient and mapped accordingly. Rough mapping into gradient of Low = 0.0, Mid = 0.5, High = 1.0.
-- **Idempotent:** Reapplying the same configuration results in no effective change (except for toggle operations which always flip state).
-- **Virtual filter:** You may provide a `virtuals` field (list of virtual ids). When present the operation is restricted to only those virtuals; if omitted the operation works across all active effects.
-
----
-
-### Endpoint
-
-**PUT** `/api/effects` with `action: "apply_global"`
-
-### Request body:
-
-| Field                    | Type              | Required | Description |
-|--------------------------|-------------------|----------|-------------|
-| `action`                 | string            | yes      | Must be `"apply_global"`. |
-| `gradient`               | string            | no       | A gradient key (e.g., `"Viridis"`, `"MyCustomGradient"`) **or** a full gradient definition (e.g., `"linear-gradient(90deg, rgb(255,0,0) 0%, rgb(0,0,255) 100%)"`). |
-| `background_color`       | string            | no       | A color value (e.g., `"red"`, `"#ff0000"`, `"rgb(255,0,0)"`). |
-| `background_brightness`  | number            | no       | Background brightness value between 0.0 and 1.0. |
-| `brightness`             | number            | no       | Main brightness value between 0.0 and 1.0. |
-| `flip`                   | boolean or string | no       | `true`, `false`, or `"toggle"` to flip the current state. |
-| `mirror`                 | boolean or string | no       | `true`, `false`, or `"toggle"` to flip the current state. |
-| `virtuals`               | array of strings  | no       | Optional list of virtual ids to restrict the operation to. When present only virtuals with matching `virtual.id` values will be updated. |
-
-**Notes:**
-
-- At least one configuration field must be provided.
-- `gradient` supports built-in gradients, user-defined gradients, and full gradient definitions. A light that is given a gradient by its name follows it: a later change of that gradient changes the light. A full definition is stored as it is.
-- A gradient name is looked up in the user's own gradients first, then in the built-in ones.
-- `background_color` is validated using `validate_color`.
-- Boolean fields (`flip`, `mirror`) support `"toggle"` to flip the current state of each effect.
-- Fields in an effect's `HIDDEN_KEYS` list are ignored for that specific effect.
-
-### Examples
-
-#### Apply a predefined gradient to all active gradient and color capable effects:
-
 ```bash
 curl -X PUT http://localhost:8888/api/effects \
-  -H "Content-Type: application/json" \
-  -d '{
-    "action": "apply_global",
-    "gradient": "Viridis"
-  }'
-```
-
-#### Apply a gradient only to a specific list of virtuals:
-
-```bash
-curl -X PUT http://localhost:8888/api/effects \
-  -H "Content-Type: application/json" \
   -d '{
     "action": "apply_global",
     "gradient": "Viridis",
-    "virtuals": ["virtual-1-id", "virtual-2-id"]
-  }'
-```
-
-#### Apply multiple configuration values:
-
-```bash
-curl -X PUT http://localhost:8888/api/effects \
-  -H "Content-Type: application/json" \
-  -d '{
-    "action": "apply_global",
-    "gradient": "linear-gradient(90deg, rgb(255,0,0) 0%, rgb(0,0,255) 100%)",
     "background_color": "black",
     "background_brightness": 0.3,
-    "brightness": 0.7,
-    "flip": true
-  }'
-```
-
-#### Toggle boolean values:
-
-```bash
-curl -X PUT http://localhost:8888/api/effects \
-  -H "Content-Type: application/json" \
-  -d '{
-    "action": "apply_global",
-    "mirror": "toggle",
     "flip": "toggle"
   }'
 ```
 
-### Responses
+At least one setting is needed:
 
-#### Success (snackbar-friendly):
+| Field | Type | Description |
+|---|---|---|
+| `gradient` | string | The name of a gradient, such as `"Viridis"`, or a whole one: `"linear-gradient(90deg, rgb(255,0,0) 0%, rgb(0,0,255) 100%)"` |
+| `background_color` | string | A color, such as `"red"`, `"#ff0000"` or `"rgb(255,0,0)"` |
+| `background_brightness` | number | 0 to 1. A number outside that is taken as 0 or 1 |
+| `brightness` | number | The same |
+| `flip` | boolean or `"toggle"` | `"toggle"` turns the setting of each effect around |
+| `mirror` | boolean or `"toggle"` | The same |
+| `virtuals` | array of strings | The ids of the virtuals to change. Without it: all. An id that LedFx doesn't know is ignored |
+
+Each effect gets those of the settings that it has. One that has none of them, or hides
+them (`hidden_keys` in [`/api/schemas`](api.md#apischemas)), is skipped. The change is saved.
 
 ```json
 {
@@ -114,108 +45,50 @@ curl -X PUT http://localhost:8888/api/effects \
 }
 ```
 
-#### Failure (invalid or unknown value):
+A value that isn't valid fails, and nothing changes. The `reason` is then for example
+`Invalid value for "gradient": Invalid gradient: linear-gradient(90deg, badcolor 0%)`.
 
-```json
-{
-  "status": "failed",
-  "payload": {
-    "type": "error",
-    "reason": "Invalid value for \"gradient\": linear-gradient(90deg, badcolor 0%)"
-  }
-}
-```
+### Gradients
 
-*Note: Returns HTTP 200 status code by default for frontend snackbar compatibility.*
+A name is looked up in the user's own gradients first, then in the built-in ones. Upper and
+lower case matter.
 
----
+A light that is given a gradient by its name follows it: a later change of that
+gradient changes the light. A whole gradient is stored as it is.
+
+A gradient also sets the colors of an effect, such as those for low, middle and high tones.
+They are taken from the start, the middle and the end of the gradient. The background color
+stays, unless you send one.
 
 ## apply_global_effect
 
-A bulk action that lets a client apply a single effect (type + config) to a specific list of virtuals.
+```bash
+curl -X PUT http://localhost:8888/api/effects \
+  -d '{
+    "action": "apply_global_effect",
+    "type": "energy",
+    "config": { "blur": 2 }
+  }'
+```
 
-### Behavior:
-
-- The call attempts to set the requested effect on each listed virtual id in order. Non-existent ids are skipped.
-- If `config` is omitted or empty the effect is created using default configuration (this is treated as a reset).
-- `RANDOMIZE` is intentionally not supported for this bulk action.
-- `fallback` uses the same `process_fallback` semantics as the per-virtual endpoint. If a fallback is provided and a virtual is currently streaming, that virtual is blocked and skipped (the operation continues for other virtuals).
-- Any failure to create or set an effect on a particular virtual is recorded as a failure and does not abort the overall operation.
-
-### Endpoint:
-
-**PUT** `/api/effects` with `action: "apply_global_effect"`
-
-### Request body:
-
-| Field      | Type             | Required | Description |
-|------------|------------------|----------|-------------|
-| `action`   | string           | yes      | Must be `"apply_global_effect"`. |
-| `virtuals` | array[string]    | no       | Optional list of virtual ids to target. When omitted the operation targets all known virtuals. If provided, must be a non-empty list. |
-| `type`     | string           | yes      | Effect type to apply (same strings used by per-virtual endpoints). |
-| `config`   | object           | no       | Effect configuration. If omitted or empty, the effect will be created with its defaults (reset behavior). `"RANDOMIZE"` is not supported for this action. |
-| `fallback` | bool|number|null   | no       | Same semantics as the per-virtual endpoints; controls fallback timeout behavior. When a fallback value is provided and a virtual is currently streaming, that virtual will be blocked (skipped) rather than cause the whole operation to fail. |
-
-### Response:
-
-#### Success
-On success the endpoint returns a summary with counts to help the client understand what happened across the batch. Example:
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `type` | string | yes | The type of the effect |
+| `config` | object | no | Its settings. The others get their defaults. `"RANDOMIZE"` doesn't work here |
+| `virtuals` | array of strings | no | The ids of the virtuals. Without it: all. An empty list fails |
+| `fallback` | boolean or number | no | Makes the effect a [temporary one](api.md#fallback-effects) |
 
 ```json
 {
   "status": "success",
   "payload": {
     "type": "success",
-    "reason": "Applied effect 'sparkle' to 10 virtuals (skipped 2, blocked 1, failed 1)"
+    "reason": "Applied effect 'energy' to 4 virtuals (skipped 0, blocked 0, failed 0)"
   }
 }
 ```
 
-- `applied` – number of virtuals successfully updated
-- `skipped` – number of virtual ids that did not exist in the system
-- `blocked` – number of virtuals skipped because they were actively streaming and a `fallback` was provided
-- `failed` – number of virtuals where creating or setting the effect raised an error
-
-#### Failure (bad input)
-```json
-{
-  "status": "failed",
-  "payload": {
-    "type": "error",
-    "reason": "At least one of the following attributes must be provided: gradient, background_color, background_brightness, brightness, flip, mirror"
-  }
-}
-```
-
-### Examples
-
-#### Apply an effect to all virtuals (omit `virtuals`)
-
-```bash
-curl -X PUT http://localhost:8888/api/effects \
-  -H "Content-Type: application/json" \
-  -d '{
-    "action": "apply_global_effect",
-    "type": "sparkle",
-    "config": { "density": 0.5 }
-  }'
-```
-
-#### Apply an effect with fallback — blocked virtuals are skipped
-
-If some virtuals are actively streaming and you provide a `fallback` value, those virtuals will be skipped and counted as `blocked` in the response.
-
-```bash
-curl -X PUT http://localhost:8888/api/effects \
-  -H "Content-Type: application/json" \
-  -d '{
-    "action": "apply_global_effect",
-    "virtuals": ["v1","v2","v3"],
-    "type": "sparkle",
-    "config": { "density": 0.5 },
-    "fallback": true
-  }'
-```
-
-*Note: Returns HTTP 200 status code by default for frontend snackbar compatibility.*
-
+- *skipped*: ids that LedFx doesn't know.
+- *blocked*: with a `fallback`, virtuals that another one streams to.
+- *failed*: virtuals that didn't take the effect. If a setting in `config` isn't valid, that
+  is all of them, and the `status` is `success` all the same.

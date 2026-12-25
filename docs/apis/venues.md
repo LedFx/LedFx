@@ -1,5 +1,8 @@
 # Venues API
 
+New programs should use [API v2](../api_v2.md). API v1 keeps working, but it gets
+nothing new.
+
 A **venue** is a named group of virtuals with a grid of color pads. Activating a
 pad recolors everything the venue's virtuals show, while their effects keep
 running, until the override is cleared. A virtual belongs to one venue at most.
@@ -18,8 +21,8 @@ running, until the override is cleared. A virtual belongs to one venue at most.
     "rows": 1,
     "cols": 2,
     "pads": [
-      { "color": "#ff0000", "gradient": null },
-      { "color": null, "gradient": "linear-gradient(90deg, #00ff00 0%, #ff00ff 100%)" }
+      { "color": "#ff0000" },
+      { "gradient": "linear-gradient(90deg, #00ff00 0%, #ff00ff 100%)" }
     ]
   }
 }
@@ -49,12 +52,11 @@ running, until the override is cleared. A virtual belongs to one venue at most.
 | `DELETE /api/venues/{venue_id}/override` | | Clears the override |
 | `PUT /api/venues/{venue_id}/pause` | `{"paused": true}` | Mutes the DMX Input for the venue's virtuals, and clears the override. `false` ends it |
 
-`POST /api/venues` and `PUT` return the venue under `data.venue`.
+`POST /api/venues`, and `PUT` for a venue and for its pause, return the venue under
+`data.venue`. The answers to the other changes have only a message.
 
-A failed request answers `"status": "failed"` with the reason in
-`payload.reason`, most of them with HTTP status 200, as elsewhere in v1. Values
-that don't validate, such as a grid that is too big or a pad color that can't be
-read, are a 400. In safe mode venues can't be changed, but overrides still work.
+Failures are as [elsewhere in v1](api.md#requests-and-answers). A grid that is too big or a
+pad color that can't be read is a 400. In safe mode venues can't be changed, but overrides still work.
 
 ### Changing the pads
 
@@ -79,3 +81,6 @@ An override stays on when the virtual's effect changes. A virtual added to the
 venue while a pad is on gets the color the others have at once. A pad that is
 changed while it is on shows its new color when a pad is activated again. An
 override is not saved, so a restart clears it.
+
+A virtual that has no effect shows the color or gradient of the pad itself. One that is
+switched off stays dark.
