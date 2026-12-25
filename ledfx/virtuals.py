@@ -3752,6 +3752,32 @@ class VirtualManager:
             )
         }
 
+    def blender_helpers(self) -> set[str]:
+        """The ids of the virtuals without LEDs that the Blender of another one mixes:
+        its mask, foreground and background. The stored effects count: they stay
+        while a virtual is off and while a temporary effect or a silence scene runs."""
+        assert_loop_thread(self._ledfx.loop)
+        return {
+            other.id
+            for entry in self._ledfx.config.virtuals
+            if entry.effect is not None and entry.effect.type == "blender"
+            for other in self.values()
+            if other.id != entry.id
+            and other.id
+            in map(entry.effect.config.get, ("mask", "foreground", "background"))
+            and not self._has_leds(other)
+        }
+
+    def _has_leds(self, virtual: Virtual) -> bool:
+        """Whether it is on more than dummy devices. One that isn't loaded may have
+        LEDs."""
+        devices = [
+            self._ledfx.devices.get(device_id)
+            for device_id, _start, _end, _invert in virtual.segments
+            if not is_gap(device_id)
+        ]
+        return any(device is None or device.type != "dummy" for device in devices)
+
     def _effects_in_use(
         self, virtual: Virtual
     ) -> Iterator[tuple[str, Mapping[str, object]]]:
