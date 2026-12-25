@@ -1,4 +1,7 @@
-<!-- LedFx's logo. The drawing for small sizes has bigger letters. The size comes from the class. -->
+<!--
+	LedFx's logo. The drawing for small sizes has bigger letters. The size comes from the class.
+	Both, and the icons in public/static/icons, are copies: https://github.com/LedFx/branding has the originals.
+-->
 <script lang="ts">
 	import icon from '$lib/brand/icon.svg';
 	import small from '$lib/brand/icon-small.svg';
