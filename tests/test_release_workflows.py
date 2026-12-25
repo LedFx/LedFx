@@ -153,6 +153,11 @@ def test_notifications_run_separately_on_publication_or_default_branch_retry() -
         for step in steps_for(job)
         if "announce_release.py" in text(step.get("run", ""))
     )
+    # Which files a release has is up to the version that is released.
+    assert any(
+        "contents/pyproject.toml?ref=refs/tags/$TAG" in text(step.get("run", ""))
+        for step in steps_for(job)
+    )
     assert "GH_TOKEN" not in mapping(send.get("env", {}))
     assert "RELEASE_STATE_TOKEN" in mapping(send["env"])
     assert all(

@@ -37,7 +37,8 @@ jobs:
           ref: ${{ github.event.repository.default_branch }}
           persist-credentials: false
           sparse-checkout: .github/ci_scripts
-      - name: Fetch the published release
+      # pyproject.toml of the tag, as an older version can have other files
+      - name: Fetch the published release and the list of its files
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.event.release.tag_name || inputs.tag }}
@@ -47,6 +48,8 @@ jobs:
             exit 1
           fi
           gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" > "$RUNNER_TEMP/release.json"
+          gh api -H "Accept: application/vnd.github.raw+json" \
+            "repos/$GITHUB_REPOSITORY/contents/pyproject.toml?ref=refs/tags/$TAG" > "$RUNNER_TEMP/pyproject.toml"
       - name: Mint the checkpoint token
         id: state-token
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
@@ -63,4 +66,4 @@ jobs:
           DISCORD_RELEASETHREAD_WEBHOOK: ${{ secrets.DISCORD_RELEASETHREAD_WEBHOOK }}
           SHAUNS_OPENROUTER_KEY: ${{ secrets.SHAUNS_OPENROUTER_KEY }}
           OPENROUTER_MODEL: ${{ vars.OPENROUTER_MODEL || 'openrouter/auto' }}
-        run: python3 .github/ci_scripts/announce_release.py "$RUNNER_TEMP/release.json"
+        run: python3 .github/ci_scripts/announce_release.py "$RUNNER_TEMP/release.json" "$RUNNER_TEMP/pyproject.toml"

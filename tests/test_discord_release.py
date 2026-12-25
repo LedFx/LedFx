@@ -17,7 +17,8 @@ from urllib.response import addinfourl
 
 import pytest
 
-SCRIPTS = Path(__file__).parents[1] / ".github" / "ci_scripts"
+ROOT = Path(__file__).parents[1]
+SCRIPTS = ROOT / ".github" / "ci_scripts"
 sys.path.insert(0, str(SCRIPTS))
 _spec = importlib.util.spec_from_file_location(
     "announce_release", SCRIPTS / "announce_release.py"
@@ -40,6 +41,7 @@ RELEASE = {
             "win-x64-setup.zip",
             "osx-arm64.tar.gz",
             "osx-intel.tar.gz",
+            "SHA256SUMS.txt",
         )
     ],
 }
@@ -51,6 +53,11 @@ ENV = {
     "DISCORD_ANNOUNCEMENTS_WEBHOOK": WEBHOOK,
     "DISCORD_RELEASETHREAD_WEBHOOK": WEBHOOK,
     "OPENROUTER_MODEL": "test/model",
+}
+
+
+ENV_WITHOUT_KEY = {
+    key: value for key, value in ENV.items() if key != "SHAUNS_OPENROUTER_KEY"
 }
 
 
@@ -156,10 +163,13 @@ def run_main(
     services: Services | None = None,
     env: dict[str, str] = ENV,
     dry_run: bool = False,
+    pyproject: Path = ROOT / "pyproject.toml",
 ) -> int:
     path = tmp_path / "release.json"
     path.write_text(json.dumps(release), encoding="utf-8")
-    argv = ["announce_release.py", str(path)] + (["--dry-run"] if dry_run else [])
+    argv = ["announce_release.py", str(path), str(pyproject)]
+    if dry_run:
+        argv.append("--dry-run")
     with patch.dict(os.environ, env, clear=True), patch.object(sys, "argv", argv):
         if services is None:
             return announce_release.main()
@@ -226,18 +236,7 @@ def test_summary_failure_uses_factual_fallback_after_full_thread(
 
 def test_optional_key_skips_llm_and_still_delivers(tmp_path: Path) -> None:
     services = Services()
-    assert (
-        run_main(
-            tmp_path,
-            services=services,
-            env={
-                key: value
-                for key, value in ENV.items()
-                if key != "SHAUNS_OPENROUTER_KEY"
-            },
-        )
-        == 0
-    )
+    assert run_main(tmp_path, services=services, env=ENV_WITHOUT_KEY) == 0
     assert not any(kind == "llm" for kind, _ in services.events)
 
 
@@ -252,6 +251,8 @@ def test_optional_key_skips_llm_and_still_delivers(tmp_path: Path) -> None:
         {"tag_name": "../../bad"},
         {"assets": []},
         {"assets": RELEASE["assets"] * 2},
+        {"assets": RELEASE["assets"][:-1]},
+        {"assets": [*RELEASE["assets"], {"name": "LedFx-2.2.0-extra.zip"}]},
     ],
     ids=[
         "draft",
@@ -262,6 +263,8 @@ def test_optional_key_skips_llm_and_still_delivers(tmp_path: Path) -> None:
         "tag",
         "assets",
         "duplicates",
+        "one-missing",
+        "one-too-many",
     ],
 )
 def test_invalid_release_never_calls_services(
@@ -270,6 +273,23 @@ def test_invalid_release_never_calls_services(
     services = Services()
     assert run_main(tmp_path, {**RELEASE, **change}, services=services) == 1
     assert services.events == []
+
+
+def test_an_older_version_has_the_files_that_its_own_pyproject_names(
+    tmp_path: Path,
+) -> None:
+    pyproject = tmp_path / "pyproject.toml"
+    pyproject.write_text(
+        '[tool.release-ci]\nassets = ["LedFx-{tag_version}-win-x64.zip"]\n'
+    )
+    release = {**RELEASE, "assets": RELEASE["assets"][:1]}
+    assert run_main(tmp_path, release, dry_run=True, env=ENV_WITHOUT_KEY) == 1
+    assert (
+        run_main(
+            tmp_path, release, dry_run=True, env=ENV_WITHOUT_KEY, pyproject=pyproject
+        )
+        == 0
+    )
 
 
 @pytest.mark.parametrize("tag", ["v2.2.0", "v2.2.0rc1", "v2.2.0-beta.2"])
