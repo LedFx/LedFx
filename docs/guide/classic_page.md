@@ -5,7 +5,8 @@ classic page, is still there.
 
 - **You have LedFx 3**: the classic page is at `/classic/`, such as
   <http://localhost:8888/classic/>. **Settings** has a link to it, at the end. Both pages
-  show the same lights, so you can go back and forth.
+  show the same lights, so you can go back and forth. In Home Assistant, open LedFx's own
+  address with its port: inside Home Assistant the classic page stays blank.
 - **You have a release of LedFx 2**: you have only the classic page. Its guide is the
   [guide of LedFx 2.2.1](https://docs.ledfx.app/en/v2.2.1/).
 
