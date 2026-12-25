@@ -175,11 +175,23 @@ async def test_a_seek_does_not_start_a_second_search_beside_the_first(
 ) -> None:
     search = is_refused(core, monkeypatch)
     await tell(core, "mpris", 10)
-    search.side_effect = asyncio.Event().wait
+    has_begun = asyncio.Event()
+
+    async def slow_search(_track: TrackMetadata) -> None:
+        has_begun.set()
+        await asyncio.Event().wait()
+
+    search.side_effect = slow_search
+    resolver = core.now_playing._art_resolver
+    running: asyncio.Task[None] | None = None
     for position in (50, 90, 130):
         track = TrackMetadata("mpris", title="Song", position=position, playing=True)
         core.now_playing.set_metadata("mpris", track)
-        await asyncio.sleep(0.01)
+        async with asyncio.timeout(5):
+            await has_begun.wait()
+        running = running or resolver._resolve_task
+        assert running is not None and not running.done()
+        assert resolver._resolve_task is running
     assert search.await_count == 2
 
 
