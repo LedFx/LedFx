@@ -27,7 +27,7 @@ where they are.
 |---|---|
 | Address | The IP address of the light |
 | Layout | **Automatic**: a matrix if the light's LEDs form a grid, as those of a curtain do, otherwise a strip. **Strip**: always a strip, in the order of the cable |
-| White LEDs | How the white LEDs of an RGB+W light are used. **Accurate** takes what red, green and blue have in common and shows it with white. **Brighter** adds white to it. **Zero** leaves white off. Other lights have no white LEDs |
+| White LEDs | For an RGB+W light. **White in place of mixed white** takes what red, green and blue have in common and shows it with white. **White on top of the colors** adds white to it. **White stays off** uses only the colors. Other lights have no white LEDs |
 
 LedFx goes by where the LEDs are, not by what the light is called. Most trees and
 strings form no grid, and are a strip for now, also if you mapped them with your phone.
@@ -46,9 +46,8 @@ order of the cable.
   or its computer lost power, the light may stay at full brightness: set it in the
   Twinkly app.
 - **Speed.** LedFx sends no more frames a second than the light says it can show.
-  Lights with many LEDs may show only 12 to 25.
 - **Groups.** Each light of a group is a device of its own in LedFx. Add them all, and
-  put them together in a virtual.
+  [make one light of them](../howto/virtuals.md).
 - **A light that was mapped anew** in the app is read again the next time that LedFx
   starts to use it.
 

@@ -1,156 +1,55 @@
-# Govee Device
+# Govee
 
-LedFx has now added support for Govee LAN enabled devices that are Razer
-/ Dreamview compatible.
+LedFx sends colors to Govee lights over your network. That works with lights that have **LAN Control** and
+that take colors from games, which Govee calls Razer Chroma. Govee lists them under
+[Supports Razer Chroma Connect](https://desktop.govee.com/razer/devices).
 
-LedFx has only limited access to examples, so if you find a device that
-should be supported by is not, please raise in discord [Help and
-Support](https://discord.gg/h3Atx4mkCh)
+## Which ones work
 
-At the time of writing compatible Govee products were listed at this
-link under the [Supports Razer/Dreamview
-tab](https://desktop.govee.com/razer/devices)
+People told us that these work, with **Stretch over the light** off:
 
-It is not known exhaustively, which of these are truly functional
-against the current LedFx integration.
+- H6061 Glide Hexa Light Panels
+- H6167 TV Backlight, for 40 to 50 inch
+- H61BA RGBIC LED Strip Light, 16.4 ft
+- H61D5 Neon Rope Light 2, 16.4 ft
+- H615C RGB LED Strip Light, 50 ft
 
-**Be aware:** An active session from LedFx towards a Govee device may
-prevent the Govee Desktop app from opening correctly, it may appear
-within Task manager but no substantiate its UI window. Stop LedFx, close
-Govee Desktop from within Task Manager, and relaunch Govee Desktop.
+**Don't buy a Govee curtain or net for LedFx.** LedFx can't show a picture on them:
 
-## Known working examples
+- **H70B1 Curtain Lights** take one color for each hanging string, 20 in all.
+- **H6811 Net Lights** lit only a part of their LEDs.
 
-### Standard Lights
+Does yours work, or not? Tell us on [Discord](https://discord.gg/xyyHEquZKQ).
 
-Known working with **Stretch over the light** set to off
+## Turn on LAN Control
 
--   H6061 Glide Hexa Light Panels
--   H6167 Govee TV Backlight For 40-50 inch TVs
--   H61BA Govee RGBICW LED Strip Light 16.4 ft
--   H61D5 Neon Rope Light 2 16.4 FT
--   H615C RGB LED Strip Light 50 FT
--   TBD: add more here on discovery...
+1. Open the light in the Govee app, and press the gear at the top right.
 
-### Matrix Govee - AVOID
+   ![A light in the Govee app, with the gear at the top right](../_static/devices/govee/settings.jpg)
 
-There is currently no good story around Govee matrix lights such as
-curtains.
+2. Check that the light is in your Wi-Fi, and switch **LAN Control** on.
 
-The majority of Govee effects appear to be driven local to the
-controller, not via the LAN interface.
+   ![Wi-Fi settings and the switch LAN Control](../_static/devices/govee/LAN_switch.jpg)
 
-Even Govee Desktop app and Razer Chroma where supported is very limited.
+   Is there no such switch? Govee [says](https://app-h5.govee.com/user-manual/wlan-guide): unplug the light, plug
+   it in again, wait about 30 minutes and look again.
+3. Look up how many segments the light has, under **Layout and Calibration**. Here it is 10.
 
-Currently investigated matrix lights include:
+   ![Panels with the numbers 1 to 10](../_static/devices/govee/segments.jpg)
 
-| Device | Description      | LEDs | Govee Seg | Chroma Seg | Notes                              |
-|--------|------------------|------|----------------|-----------------|------------------------------------|
-| H70B1  | Curtain Lights   | 520  | 6         | 4          | Max 20 as per vertical drops       |
-| H6811  | Net Lights       | 480  | NA        | NA         | Only first 224 pixels @82 seg      |
-| TBD    | Add more here... | TBD  | TBD       | TBD        | TBD                                |
+## Add it to LedFx
 
-#### H70B1 Curtain Lights 520
+Open **Devices** and press **Add a device**. LedFx [finds Govee lights](finding_devices.md) once LAN Control is on.
+Type the number of segments beside yours, and press **Add**. If it isn't listed, choose **Govee** and type
+its **Address**, which your router shows, and the **Number of segments**.
 
-DO NOT PURCHASE FOR LedFx - No Matrix support
+While LedFx uses the light, it sets its brightness to 100%. When LedFx stops, the light goes back to its own scene.
 
-Reasonable 1d effects, one segment per vertical drop for a total of 20
+## When it doesn't work
 
-Ceases to work about 20
-
-#### H6811 Net Lights 480
-
-STRONGLY NOT RECOMMENDED FOR USE WITH LedFx - Considered incompatible
-
-No apparent effect from the strech bit, all colors sent are stretched
-across the first 224 pixels using a correct header. No apparent way to
-use the last 256 pixels.
-
-82 is the max pixel value to use before pixel stretching to 224 breaks
-down.
-
-Not supported by Govee app or Razer Chroma for any LAN relevant effects.
-
-Power supply 5V 5A Raintight
-
-Pin out from controller, button face up, noting there is no specific marking on the individual wires
-
-![Device page](../_static/devices/govee/H6811.png)
-
-| Wire   | Description      |
-|--------|------------------|
-| Left   | Data             |
-| Middle | GND              |
-| Right  | 5 Volt           |
-
-## Govee Device Configuration
-
-By default compatible Govee devices are not enabled for LAN control.
-
-This must be enabled in the Govee app for both Wifi access and LAN api
-control.
-
-Find the specific device instance in the Govee app and hit the setting
-Icon in the top right corner.
-
-![Device page](../_static/devices/govee/settings.jpg)
-
-Ensure that the wifi settings are correctly configured for you wifi
-network name and password. The device must be ON and connected to the
-app by bluetooth to achieve this the first time.
-
-Then throw the LAN Control swith to on.
-
-![Wifi Settings and LAN switch](../_static/devices/govee/LAN_switch.jpg)
-
-While in this page, if you haven't already, take note of the device MAC
-address and ensure it is reserved in your router DHCP settings to a
-fixed IP address.
-
-![Note the MAC from here](../_static/devices/govee/MAC.jpg)
-
-You also need the device segment count from the Light Panel Layout page,
-which is under Layout and Calibration. In this example the segment count
-which you will use in the pixel count field in LedFx is 10.
-
-![Adding a device](../_static/devices/govee/segments.jpg)
-
-## LedFx Device Configuration
-
-LedFx [finds Govee lights](finding_devices.md) by itself once LAN Control is on. It
-can't tell how many segments a light has, nor whether it takes LedFx's effects: enter
-the segments as below. If your light isn't found, add it by its IP address.
-
-Devices should be on a fixed IP addess through DHCP reservation against
-the Govee device MAC address via your router configuration.
-
-Open **Devices**, press **Add a device** and choose **Govee**.
-
-Type a **Name**.
-
-Type the **Number of segments** as seen in the Govee app, at most 255. A light saved with more by an older LedFx loads with
-255.
-
-Input the IP address of the device under **Address**.
-
-Currently the default refresh rate is set to 40 on govee devices. This
-is from very limited testing, users are encouraged to test and provide
-feedback on the optimal refresh rate for their devices.
-
-Press **Add**. Its light opens next.
-
-## Connection refresh
-
-If **Send without an answer** is off, as it is by default, and the Govee device does not
-respond to a device status enquirey at LedFx startup, it will be marked
-offline.
-
-If the device is powered on, or otherwise made available after startup,
-pressing the refresh button on the device will attempt to reconnect to
-the Govee device.
-
-![Refesh connection](../_static/devices/govee/refresh.png)
-
-If you have firewall issues blocking Port 4002 the status check can be
-disabled by switching on **Send without an answer**, under **Advanced**. LedFx will assume that the
-devices is available.
+- **The light is offline.** LedFx asks it for its status before it sends colors. The answer comes to UDP port 4002 of
+  LedFx's computer, so a firewall has to let that through, and no other program there may use the port. If you
+  can't change that, switch **Send without an answer** on, under **Advanced**. LedFx then can't tell whether the
+  light is there.
+- **The colors cover only a part of the light.** Check the number of segments. Then try **Stretch over the
+  light**, under **Advanced**.
