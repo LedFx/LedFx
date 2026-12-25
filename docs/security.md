@@ -6,169 +6,120 @@ Whoever can open LedFx can change everything in it. Keep it on your home network
 something in front that asks for a login. [LedFx over HTTPS](howto/https.md) says how to
 encrypt the connection and how to run LedFx behind a web server.
 
-## TL;DR
+Found a hole? [Report it privately](https://github.com/LedFx/LedFx/security/advisories/new).
 
-Use [Assets Workflow](settings/asset_workflow.md) for graphical assets management.
+(user-impact-what-users-may-notice)=
+## When LedFx refuses something
 
-LedFx previously allowed some endpoints to load media using either a URL or a local file path. While convenient, accepting arbitrary paths and URLs can lead to well-known security issues such as path traversal (reading files outside the intended directory) and SSRF (forcing the server to fetch unintended network resources).
-
-We’ve tightened these APIs so LedFx can only access files from approved LedFx-managed directories, only process expected file types, and only fetch from sanitized, validated URLs (typically http/https), following OWASP guidance. The goal is to keep common “LAN app” deployments safe even when LedFx is proxied, integrated into other systems, or accidentally exposed.
-
-### What it means to a user
-
-If you previously had image assets on your local drive they will no longer be accessible.
-
-- This could be for:
-  - Matrix effects:
-    - keybeat
-    - gif player
-    - image
-  - Button images
-    - Scenes
-    - Playlists
-
-They will have to be updated manually using the new asset manager workflow, that explicitly places assets in an assets folder under the .ledfx directory.
-
-Please see the documentation at: [Assets Workflow](settings/asset_workflow.md)
-
-It's a drag-and-drop experience and offers many advantages for the future, security being the critical need, but we also get ease of use, caching and thumbnail performance.
-
-Unfortunately it's not possible for LedFx to automatically copy over your historical assets, such an implementation would only persist the security risk, and we must draw a line under that.
-
-## Security details
-
-### Why we had to add this security?...
-
-LedFx exposes a local web UI and a set of REST/WebSocket APIs. A few of those APIs historically accepted either a URL or a local file path as input (for example, the image/GIF helper endpoints).
-The new API docs explicitly describe the modified "URL or local file path" behavior in
-
-- [Assets API](apis/assets.md)
-- [Cache API](apis/cache.md)
-
-That design is convenient, but it creates two common web-app risk patterns:
-
-### Path traversal / arbitrary file read
-If an endpoint accepts a user-provided file path, a malicious (or simply curious) client can try absolute paths or ../ tricks to reach files outside the intended folder (configs, keys, system files, source code, etc.). This is the classic Path Traversal issue.
-[OWASP Foundation Path Traversal](https://owasp.org/www-community/attacks/Path_Traversal?utm_source=chatgpt.com)
-
-### SSRF / dangerous URL schemes
-If an endpoint fetches remote content from a user-provided URL, that can be abused to make LedFx fetch things it should never fetch (internal network services, router admin pages, cloud metadata endpoints, etc.). This is Server-Side Request Forgery (SSRF). OWASP specifically calls out sanitizing/validating client-supplied URLs and enforcing allow-lists.
-[OWASP Foundation SSRF](https://owasp.org/Top10/2021/A10_2021-Server-Side_Request_Forgery_%28SSRF%29/?utm_source=chatgpt.com)
-
-Even though LedFx is usually run on a trusted LAN, users may:
-
-- Run LedFx headless,
-- Put LedFx behind reverse proxies,
-- Integrate LedFx with Home Assistant,
-- Accidentally expose ports.
-
-So we’re now treating the API boundary as untrusted by default.
-
-
-### What Changed
-
-#### 1) File Access is Now Constrained ("No Arbitrary Paths")
-
-When an API needs to read a local file (images, gifs, assets, etc.), LedFx now restricts access to approved directories (for example: LedFx-managed asset/cache/config locations) and blocks:
-
-- Absolute paths outside the allowed roots
-- Any `../` traversal attempts (including encoded variants)
-- Other "escape the sandbox" path tricks
-
-#### 2) File Types are Allow-Listed ("No Arbitrary File Types")
-
-Endpoints that return or process files now only allow a small set of expected extensions/MIME types (e.g., image formats for image endpoints). Unknown/unexpected types are rejected rather than “best-effort” handled.
-
-**Extension Validation:**
-- **Local files**: Must have a valid image extension (`.png`, `.jpg`, `.gif`, `.webp`, etc.)
-- **Remote URLs (http/https)**: May omit file extensions (e.g., CDN URLs like `https://cdn.example.com/image/abc123`)
-  - Content is validated after download via Content-Type header and PIL format detection
-  - URLs with explicit invalid extensions (`.txt`, `.pdf`, etc.) are still rejected
-  - This allows API endpoints and CDN URLs that serve images without file extensions in the path
-
-#### 3) URLs are Sanitized and Validated ("Safe URLs Only")
-
-For endpoints that accept a URL:
-
-- Only expected schemes are allowed (typically http/https)
-- Malformed/ambiguous URLs are rejected
-- URL handling follows the "validate + allow-list" approach recommended by OWASP to reduce SSRF risk
-
-#### 4) Consistent, Predictable Failures
-
-Instead of “trying to open whatever you gave me,” the API fails fast with a clear error when input is outside policy (wrong folder, wrong type, disallowed URL, etc.).
-
-#### 5) Browser Requests Are Checked by Origin
-
-Browsers add an `Origin` header naming the site a request comes from. LedFx uses it to decide which web pages may drive the API. It applies to `POST`, `PUT`, `PATCH` and `DELETE` requests, to every WebSocket connection (`/api/websocket`, `/api/log`), and to the `GET` routes that change state or reach out to other hosts: `/api/find_devices`, `/api/find_lifx`, `/api/virtuals/{virtual_id}/fallback`, `/api/sendspin/discover`, `/api/find_openrgb` and `/api/ping/{device_id}`. These are accepted when:
-
-| Origin | Accepted |
+| What it says | What to do |
 |---|---|
-| No `Origin` header (scripts, `curl`, Home Assistant integrations, Node-RED) | yes |
-| The LedFx server itself (same host and port, `http` or `https`) | yes |
-| A local host, any port: `localhost`, a loopback, private (`10.x`, `172.16-31.x`, `192.168.x`), CGNAT (`100.64.x`) or link-local IP address, an IPv6 loopback, unique-local (`fd..`) or link-local (`fe80::`) address, a name without dots (`raspberrypi`), or a name ending in `.local`, `.localhost`, `.home.arpa`, `.internal`, `.lan`, `.home`, `.localdomain` or `.fritz.box` | yes |
-| The hosted LedFx frontends `https://ledfx.stream` and `https://yeonv.github.io` | yes |
-| `file://` (the LedFx desktop client) | yes |
-| Listed in `allowed_origins` | yes |
-| `null` | only when `allow_null_origin` is `true` |
-| Anything else | no: `403` with `Origin not allowed: <origin>` |
+| `Host not allowed` | You opened LedFx by a name that it doesn't know, such as `ledfx.example.com`. Add the name to `allowed_hosts`: see [Names that LedFx answers to](#names-that-ledfx-answers-to) |
+| `Origin not allowed` | A page from another website wants to use LedFx. If you want that, add its address to `allowed_origins`: see [Which web pages may use LedFx](#which-web-pages-may-use-ledfx) |
+| It doesn't take the path of a picture | LedFx reads no pictures from other folders. [Add the picture](settings/asset_workflow.md) to LedFx |
 
-Browsers send no `Origin` when an image, link or form on another site requests one of those `GET` routes; such requests (`Sec-Fetch-Site: cross-site` or `same-site` without `Sec-Fetch-Mode: cors`) are refused too. Other `GET` requests are always served. The API sends CORS headers (`Access-Control-Allow-Origin`) only to accepted origins, so other web pages cannot read the responses. CORS responses never allow credentials; LedFx does not use cookies or HTTP authentication.
+LedFx's page doesn't have these two settings, as a mistake there locks you out or lets others in.
+Set them in one of these ways:
 
-**Allowing another origin.** Add the exact origin, scheme and host plus the port when it is not the default, to `allowed_origins` in the core config, for example:
+- **In the file.** Stop LedFx, open `config.json` in
+  [LedFx's folder](troubleshoot/trouble.md), add the lines, and start LedFx again:
 
-```json
-{
-    "allowed_origins": ["https://ledfx.example.com", "http://dashboard.example.net:8080"]
-}
-```
+  ```json
+  "allowed_hosts": ["ledfx.example.com"],
+  "allowed_origins": ["https://dashboard.example.net:8080"],
+  ```
 
-or send it with `PUT /api/config`. Changes apply to the next request; no restart is needed. You need this for:
+- **With a command,** on LedFx's computer. It counts at once. The list that you send takes the place of
+  the old one, so write all your names:
 
-- a reverse proxy that rewrites the `Host` header (the page origin then no longer matches the host LedFx sees), or a public DNS name that points at LedFx from another host,
-- LAN names under other domains (for example `ledfx.example.net`) when one LedFx UI controls another LedFx,
-- a third-party web dashboard.
+  ```bash
+  curl -X PATCH http://localhost:8888/api/v2/config \
+    -H "Content-Type: application/json" \
+    -d '{"allowed_hosts": ["ledfx.example.com"]}'
+  ```
 
-`"*"` accepts every origin and restores the behaviour of earlier releases. Home Assistant ingress needs no `allowed_origins` entry: Home Assistant forwards the browser's `Host` header, so the UI counts as the same origin (see `allowed_hosts` below for remote access).
+## Which files LedFx reads
 
-`allow_null_origin` accepts pages whose origin is `null`: files opened directly in a browser and sandboxed frames. Sandboxed frames can be embedded by any website, so leave it off unless a client needs it.
+If a program could name any file, it could also read those that are none of its business. So
+for a picture:
 
-#### 6) Clients Must Use a Known Host Name
+- LedFx reads it only from its own folder, and from the pictures that come with it. A path that leads
+  out of these is refused, also one with `../` in it.
+- It has to be a picture: GIF, PNG, JPEG, WebP, BMP, TIFF or ICO. LedFx looks at the ending and
+  at what is in the file.
 
-A web page served from a name that the page's owner controls can make that name resolve to LedFx's address, and its requests then look like they come from LedFx itself. Over plain HTTP such a page's reads carry no browser headers, so LedFx cannot tell them from a script. To prevent this, every request must address LedFx by a name it knows. The `Host` header may be:
+## Which addresses LedFx gets pictures from
 
-- any IP address (IPv4 or IPv6),
-- `localhost`, a name without dots (`raspberrypi`), or a name ending in `.local`, `.localhost`, `.home.arpa`, `.internal`, `.lan`, `.home`, `.localdomain` or `.fritz.box`,
-- this machine's host name (as reported by the operating system, short and fully qualified). The fully qualified name is looked up while LedFx starts, and refused until the answer is there,
-- the host LedFx listens on: `host` in its config, or the one given with `--host`,
-- a name listed in `allowed_hosts`.
+- Only `http` and `https`.
+- An address without an ending, such as `https://cdn.example.com/image/abc123`, is allowed. One
+  with the ending of something else, such as `.pdf`, isn't. LedFx looks at what arrives too.
 
-Other names get `403` with `Host not allowed: <name>. Add it to allowed_hosts in the LedFx config.` This applies to scripts, `curl`, Home Assistant integrations and Node-RED as well: if one reaches LedFx through a DNS name that is not local, add that name.
+(which-web-pages-may-use-ledfx)=
+## Which web pages may use LedFx
 
-Add the host names you use to reach LedFx, without scheme or port:
+A page of another website, open in your browser, could try to use LedFx in your network. Browsers
+say which page a request comes from, its `Origin`, and LedFx goes by that. It accepts:
 
-```json
-{
-    "allowed_hosts": ["ledfx.example.com"]
-}
-```
+| The page is from | Accepted |
+|---|---|
+| LedFx itself (same host and port, `http` or `https`) | yes |
+| Your network, any port: `localhost`, a loopback, private (`10.x`, `172.16-31.x`, `192.168.x`), CGNAT (`100.64.x`) or link-local IP address, an IPv6 loopback, unique-local (`fd..`) or link-local (`fe80::`) address, a name without dots (`raspberrypi`), or a name that ends in `.local`, `.localhost`, `.home.arpa`, `.internal`, `.lan`, `.home`, `.localdomain` or `.fritz.box` | yes |
+| `https://ledfx.stream` and `https://yeonv.github.io`, which have pages for LedFx | yes |
+| `file://`, LedFx's desktop client | yes |
+| An address in `allowed_origins` | yes |
+| A file that you opened in the browser, or a frame without an address (`null`) | only when `allow_null_origin` is `true` |
+| Anywhere else | no: `403` with `Origin not allowed` |
 
-or send them with `PUT /api/config`; changes apply to the next request. `"*"` turns the check off. Typical cases:
+What isn't a web page, such as a script, `curl`, Home Assistant or Node-RED, sends no `Origin`, and
+is accepted.
 
-- a reverse proxy or DNS name such as `ledfx.example.com`, whether opened in a browser or set in an integration,
-- an app (add-on) for Home Assistant that passes the browser's name on to LedFx, when you open Home Assistant through a remote address: Nabu Casa (`xxxx.ui.nabu.casa`) or your own domain. `homeassistant.local` and Home Assistant's IP address need nothing. Open LedFx once through one of these (or edit `config.json` in the app's folder) to add the remote name. [LedFx's own app](https://github.com/LedFx/home-assistant-app), which comes with LedFx 3.0.0, needs none of this: it lets in only Home Assistant, where people have logged in, and calls LedFx by a local name.
+**You need to add an address** to `allowed_origins` for:
 
-A name in `allowed_hosts` also counts as LedFx's own origin, so a page opened through it needs no `allowed_origins` entry.
+- a web server in front of LedFx that changes the `Host`, or a public name that leads to LedFx from
+  another host
+- a name of your network with another ending, such as `ledfx.example.net`, if one LedFx's page
+  controls another LedFx
+- a dashboard on another website
 
-### User Impact (What Users May Notice)
+Write it as the browser shows it: `https://ledfx.example.com`, with the port if there is one. `*`
+lets every website change your LedFx. Leave `allow_null_origin` at `false` unless you need it: every
+website can make such a frame.
 
-- If you previously called image/GIF helper APIs with an absolute local path (like `/home/user/...` or `C:\...`) and that path is not inside LedFx's allowed directories, it will now be rejected. This is intentional, because the older behavior could be used for arbitrary file access.
-- If you previously used "creative" URLs (non-http schemes, odd encodings, etc.), those may now be rejected as unsafe.
-- A browser page served from an origin that is not listed above can no longer change settings or open the WebSocket. Add its origin to `allowed_origins`.
-- Reaching LedFx through a DNS name that is not local (for example `ledfx.example.com`), from a browser or from an integration, returns `Host not allowed`. Add the name to `allowed_hosts`. IP addresses and local names keep working.
-- The recommended pattern is: put user-provided media into LedFx's managed asset location and use the assets workflow and reference it through the API in the supported way, rather than pointing LedFx at arbitrary places on disk.
+(names-that-ledfx-answers-to)=
+## Names that LedFx answers to
 
-## What was I supposed to do now?
+Somebody can give their website a name that leads to your LedFx, and your browser then takes the
+two for one. So LedFx answers only when it is called by a name that it knows:
 
-see [Assets Workflow](settings/asset_workflow.md)
+- any IP address
+- `localhost`, a name without dots (`raspberrypi`), or one with an ending from the table above
+- the name of its computer. The full one, with the domain, counts once LedFx has looked it up after its
+  start
+- the host that it listens on: **Listen on** in the settings, or `--host`
+- a name in `allowed_hosts`
 
+This goes for scripts and Home Assistant too. If one of them calls LedFx by a name that isn't in
+this list, add the name.
+
+**You need to add a name** to `allowed_hosts`, without `https://` and port, for:
+
+- a web server in front of LedFx, or a name such as `ledfx.example.com`
+- an app for Home Assistant that isn't [LedFx's own](https://github.com/LedFx/home-assistant-app), when
+  you open Home Assistant from outside, through Nabu Casa (`xxxx.ui.nabu.casa`) or your own domain.
+  `homeassistant.local` and an IP address need nothing. LedFx's own app, which comes with
+  LedFx 3.0.0, needs nothing either: it lets in only Home Assistant, where people have logged in
+
+Such a name counts as LedFx's own, so a page that you open through it needs no entry in
+`allowed_origins`. `*` turns this check off.
+
+## For programmers
+
+- The check of the `Origin` is on every `POST`, `PUT`, `PATCH` and `DELETE`, every websocket, and
+  the `GET` routes of API v1 that change something or reach out to other hosts:
+  `/api/find_devices`, `/api/find_lifx`, `/api/virtuals/{virtual_id}/fallback`,
+  `/api/sendspin/discover`, `/api/find_openrgb` and `/api/ping/{device_id}`. Browsers send no
+  `Origin` when a picture, link or form on another site asks for one of these; LedFx refuses that too, by
+  `Sec-Fetch-Site` and `Sec-Fetch-Mode`.
+- Every other `GET` is answered. Only accepted origins get CORS headers, so other pages can't read the
+  answer. CORS never allows credentials: LedFx has no cookies and no HTTP login.
+- The check of the `Host` is on every request.
+- Pictures over the API: [Assets](apis/assets.md) and [Cache](apis/cache.md).
