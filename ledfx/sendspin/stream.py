@@ -29,6 +29,7 @@ from aiosendspin.noise import (
     Identity,
 )
 from numpy.typing import NDArray
+from yarl import URL
 
 from ledfx import flac
 from ledfx.events import AudioSourceErrorEvent, Events
@@ -704,13 +705,15 @@ class SendspinAudioStream:
         self._client = client
         tasks: list[asyncio.Task[None]] = []
         try:
-            await connection.open(server_url)
+            # The log hides a key in the path of an address up to a space, and aiosendspin
+            # logs what it gets. This is the same address without a space in it.
+            await connection.open(str(URL(server_url)))
             self._connected_at = asyncio.get_running_loop().time()
             self._state.connected()
             server_info = client.server_info
             _LOGGER.info(
                 "Connected to Sendspin server %s as '%s'",
-                server_info.name if server_info else server_url,
+                server_info.name if server_info else url_for_log(server_url),
                 client_name,
             )
             tasks = [

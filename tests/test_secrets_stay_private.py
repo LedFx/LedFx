@@ -408,12 +408,12 @@ async def test_no_library_logs_what_could_be_secret_in_a_url(
         if type(handler) is logging.StreamHandler:
             handler.setStream(console)
     library = logging.getLogger("some.library")
-    library.info("Connecting to %s", f"ws://me:{MARK}@host/first")
-    library.info(f"Connecting to ws://host/second?token={MARK}")
+    library.info("Connecting to %s", f"ws://me:{MARK}@first/sendspin")
+    library.info(f"Connecting to ws://second/{MARK}")
     log_queue = LogQueue(asyncio.get_running_loop())
     log_queue.install()
     try:
-        raise RuntimeError(f"url='ws://host/third?token={MARK}'")
+        raise RuntimeError(f"url='ws://third/{MARK}?token={MARK}'")
     except RuntimeError as error:
         library.exception("Lost //me:%s@host/fourth: %s", MARK, error)
     log_queue.remove()
@@ -424,8 +424,8 @@ async def test_no_library_logs_what_could_be_secret_in_a_url(
         streamed = records.get_nowait()
     failed, noticed = reports
     for text in (log, console.getvalue()):
-        assert "ws://host/first" in text
-        assert "ws://host/second" in text
+        assert "ws://first/sendspin" in text
+        assert "ws://second/<...>" in text
         assert MARK not in text
     for text in (failed, noticed):
         assert "//host" not in text
@@ -433,7 +433,7 @@ async def test_no_library_logs_what_could_be_secret_in_a_url(
     assert "RuntimeError" in failed
     for text in (log, str(streamed.msg)):
         assert "RuntimeError" in text
-        assert "ws://host/third" in text
+        assert "url='ws://third/<...>'" in text
         assert "//host/fourth" in text
         assert MARK not in text
 
@@ -441,10 +441,15 @@ async def test_no_library_logs_what_could_be_secret_in_a_url(
 @pytest.mark.parametrize(
     ("url", "shown"),
     [
-        ("ws://{}/s?token={}", "ws://{}/s"),
-        ("ws://me:{1}@{0}/s", "ws://{}/s"),
+        ("ws://{}/sendspin?token={}", "ws://{}/sendspin"),
+        ("ws://me:{1}@{0}/sendspin", "ws://{}/sendspin"),
+        ("ws://{}/{}/sendspin", "ws://{}/<...>"),
+        ("ws://{}//{}", "ws://{}/<...>"),
+        ("ws://{}/ma//{}", "ws://{}/<...>"),
+        ("ws://{}/ma {}/sendspin", "ws://{}/<...>"),
+        ("ws://{}/sendspin;token={}", "ws://{}/sendspin"),
         # It can no longer be set, but an older LedFx may have stored it.
-        ("ws://{}/{}@host/s", "ws://<...>host/s"),
+        ("ws://{}/{}@host/sendspin", "ws://<...>host/sendspin"),
     ],
 )
 async def test_a_sendspin_server_that_refuses_the_login_leaves_none_in_the_log(
