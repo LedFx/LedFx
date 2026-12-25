@@ -68,6 +68,12 @@ What do you want to do?
 
       DMX, SoundSwitch and other programs.
 
+   .. grid-item-card:: :octicon:`search;1.1em` My light isn't found
+      :link: /devices/finding_devices
+      :link-type: doc
+
+      Why LedFx may not see it, and how to add it yourself.
+
    .. grid-item-card:: :octicon:`pulse;1.1em` Lights that lag
       :link: /troubleshoot/network
       :link-type: doc
@@ -80,13 +86,8 @@ What do you want to do?
 
       Common problems, and how to ask for help.
 
-   .. grid-item-card:: :octicon:`code;1.1em` Write a program
-      :link: /api_v2
-      :link-type: doc
-
-      The API, for programs of your own.
-
-Do you want to work on LedFx itself? See :doc:`how to contribute </contributing>`.
+Do you write a program of your own? See :doc:`the API </api_v2>`. Do you want to work on LedFx
+itself? See :doc:`how to contribute </contributing>`.
 
 These pages are about LedFx 3. If yours looks different, see :doc:`/guide/classic_page`.
 
@@ -95,22 +96,25 @@ You can also ask on `Discord <https://discord.gg/xyyHEquZKQ>`_. LedFx's code is 
 
 .. toctree::
    :hidden:
+   :caption: Start here
+
+   /installing
+   /launch
+   /guide/first_steps
+   /howto/dummy_matrix
+
+.. toctree::
+   :hidden:
    :caption: Using LedFx
 
-   /guide/first_steps
    /guide/add_a_light
-   /guide/where_is_your_music
    /guide/effects
    /settings/scenes
    /settings/playlists
    /guide/play_live
    /guide/color_pads
    /guide/lights_off
-   /howto/virtuals
-   /howto/mapping
-   /settings/asset_workflow
    /settings/general
-   /howto/dummy_matrix
    /howto/example_config
    /guide/classic_page
 
@@ -118,13 +122,23 @@ You can also ask on `Discord <https://discord.gg/xyyHEquZKQ>`_. LedFx's code is 
    :hidden:
    :caption: Music and sound
 
+   /guide/where_is_your_music
    /settings/directing_audio
    /settings/now_playing
    /guide/spotify
-   Music Assistant (Sendspin) </settings/sendspin>
-   Snapcast </settings/snapcast>
+   /settings/sendspin
+   /settings/snapcast
    /howto/dummy_vumeter
    /configuring
+
+.. toctree::
+   :hidden:
+   :caption: Matrix and pictures
+
+   /howto/virtuals
+   /howto/mapping
+   /settings/asset_workflow
+   /howto/keybeat
 
 .. toctree::
    :hidden:
@@ -132,18 +146,7 @@ You can also ask on `Discord <https://discord.gg/xyyHEquZKQ>`_. LedFx's code is 
 
    /guide/home_assistant
    /howto/soundswitch_dmx
-   WLED's own sound effects </howto/wled_sound_effects>
-
-.. toctree::
-   :hidden:
-   :caption: Installing
-
-   /installing
-   /launch
-   /howto/https
-   /privacy
-   /security
-   /code-signing-policy
+   /howto/wled_sound_effects
 
 .. toctree::
    :hidden:
@@ -151,16 +154,24 @@ You can also ask on `Discord <https://discord.gg/xyyHEquZKQ>`_. LedFx's code is 
 
    /devices/index_devices
    /effects/index_effects
-   A GIF that follows the beat </howto/keybeat>
 
 .. toctree::
    :hidden:
-   :caption: When something doesn't work
+   :caption: Trouble and help
 
-   Lights that lag, and the network </troubleshoot/network>
-   Other problems </troubleshoot/trouble>
+   /troubleshoot/trouble
+   /troubleshoot/network
    /howto/tips
-   Report a problem </howto/report>
+   /howto/report
+
+.. toctree::
+   :hidden:
+   :caption: Security and privacy
+
+   /howto/https
+   /privacy
+   /security
+   /code-signing-policy
 
 .. toctree::
    :hidden:
