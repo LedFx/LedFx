@@ -3,13 +3,15 @@ import type { Page } from '@playwright/test';
 import { BUTTON, FLASH, SLIDER, startQlc } from '../scripts/services.ts';
 import { chooseInput, playBeat } from '../scripts/sound.ts';
 import { DESK, expect, PANEL, ROOM, SHELF, test, choose } from './fixtures/ledfx';
+import { NO_VERSION } from './fixtures/pictures';
 
 test.skip(!process.env.SCREENSHOTS, 'only with SCREENSHOTS=1');
 
 /** What the page shows now. */
 const snap = async (page: Page, name: string, wait = 500) => {
 	await page.waitForTimeout(wait);
-	await page.screenshot({ path: `docs/screenshots/${name}.jpg`, type: 'jpeg', quality: 80 });
+	const path = `docs/screenshots/${name}.jpg`;
+	await page.screenshot({ path, type: 'jpeg', quality: 80, ...NO_VERSION });
 };
 const shoot = async (page: Page, name: string, address: string) => {
 	await page.goto(address);
