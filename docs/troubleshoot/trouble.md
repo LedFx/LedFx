@@ -39,9 +39,9 @@ subnet will only be available from that device. Putting it on 0.0.0.0 or
 your host\'s LAN IP opens up the port, 8888 in our case, to other
 devices on your LAN from your host\'s IP.
 
-## Ledfx Configuration File Corruption Recovery
+## LedFx Configuration File Corruption Recovery
 
-If you are concerned that your ledfx config.json is corrupted.
+If you are concerned that your LedFx config.json is corrupted.
 
 Everything was working and you changed an effect setting or similar, and
 now things no longer work, even if you restart / reboot / reinstall, it
@@ -55,7 +55,7 @@ There are two methods which can be used to attempt recovery
 
 ### Clear all active effects
 
-Launch ledfx and clear all active effects from config.json
+Launch LedFx and clear all active effects from config.json
 
 > ``` console
 > ledfx --clear-effects

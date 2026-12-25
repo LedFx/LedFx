@@ -1,7 +1,7 @@
 # How to: Report an issue
 
 This page is intended to give guidance on reporting an issue to the
-ledfx community.
+LedFx community.
 
 If you are having an issue, then you probably want to just get answers,
 and all this reading and stuff feels like overhead.
@@ -13,7 +13,7 @@ The community needs clues on how to help.
 
 What is obvious to you, is likely unknown to others, your setup and
 usage likely close to unique, so to give the code droids, kept in the
-darkest dungeons of techno-castle ledfx, a chance, please work through
+darkest dungeons of techno-castle LedFx, a chance, please work through
 this guide, and try to provide as much information as you can upfront.
 
 If a code droid is successful, sometimes we might even recharge their
@@ -28,7 +28,7 @@ A screenshot or even a video of your interaction, if you can reproduce
 the issue does wonders for the logic circuits of our code droids, well,
 reduces the chance of burnout, and we are all out of spare cards.
 
-![A ledfx issue droid. No really, this is a webcam, just wait and see it move\...](../_static/howto/report/ledfxdroid.png)
+![A LedFx issue droid. No really, this is a webcam, just wait and see it move\...](../_static/howto/report/ledfxdroid.png)
 
 ## Discord or Github?
 
@@ -43,7 +43,7 @@ users to follow your breadcrumbs to solution. It keeps the conversation
 focused and will lead to a faster solution. Things just get lost in
 #general over time.
 
-If you are using Github then please raise an issue in [Ledfx
+If you are using Github then please raise an issue in [LedFx
 issues](https://github.com/LedFx/LedFx/issues)
 
 ## Issue template
@@ -95,7 +95,7 @@ Additional context:
 
 ## How to launch with the -vv option
 
-Launching ledfx with the -vv option will give you more verbose output in
+Launching LedFx with the -vv option will give you more verbose output in
 the logs, which can be useful for debugging.
 
 If you are launching from the command line, you can add the -vv option
@@ -119,7 +119,7 @@ get straight to the user interface.
 ## How to find the config.json and ledfx.log
 
 Now you have your logging verbose, and have relauched and reproduced
-your issue in ledfx, we need to find the assets and place copies of them
+your issue in LedFx, we need to find the assets and place copies of them
 in your issue report.
 
 They live in the .ledfx directory, which is often a hidden directory in

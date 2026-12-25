@@ -43,7 +43,7 @@ per (1)
 <br><br>
 We should see the GIF animation playing to the music beat, and a valid
 file path in the \"image location\" in this case on a windows host taken
-from the ledfx install files, noting your location will be different.
+from the LedFx install files, noting your location will be different.
 <br><br>
 C:\Users\your_user_name\LedFx\ledfx_assets\gifs\caddy.gif
 <br><br>
@@ -159,8 +159,8 @@ with the local OS path format, for example
 C:\Users\your_user_name\Downloads\duck.gif
 
 Also remember that there are a lot of glitchy GIFs out there, before
-blaming LEDFX convince yourself using 3rd party software the animation
-is otherwise good. If you are sure the file is good and LEDFX is at
+blaming LedFx convince yourself using 3rd party software the animation
+is otherwise good. If you are sure the file is good and LedFx is at
 fault then raise a #help_and_support
 
-It would not be the first time its ledfx, but please sanity first\...
+It would not be the first time its LedFx, but please sanity first\...

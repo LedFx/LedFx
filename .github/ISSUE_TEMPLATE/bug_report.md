@@ -8,7 +8,7 @@ assignees: ''
 ---
 **Check the latest guidance**
 
-Ledfx Docs [How to: Report an issue](https://docs.ledfx.app/en/latest/howto/report.html)
+LedFx Docs [How to: Report an issue](https://docs.ledfx.app/en/latest/howto/report.html)
 
 **Describe the bug**
 
@@ -46,4 +46,4 @@ Usually starts with "Traceback (most recent call last):"
 
 Add any other context about the problem here.
 
-Please add a config.yaml and a ledfx.log as described in the documentation
+Please add a config.json and a ledfx.log as described in the documentation
