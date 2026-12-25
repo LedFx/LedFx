@@ -39,8 +39,8 @@ _BAND_CENTRES_HZ = np.sqrt(_BAND_EDGES_HZ[:-1] * _BAND_EDGES_HZ[1:])
 
 # WLED's effects take volumes and bands up to 255, and draw nothing for a strongest
 # frequency below 80 Hz. They divide its strength by up to 16 to get a brightness.
-# Not 255: from that volume Gravimeter makes 256, which is 0 in a byte, black. 254 is
-# also the most that WLED sends for a band.
+# Not 255: from that volume Gravimeter makes 256, which before WLED 16.1 is 0 in a byte,
+# black. 254 is also the most that WLED sends for a band.
 _LOUDEST = 254.0
 _STRONGEST = 16 * _LOUDEST
 _LOWEST_PEAK_HZ = 80

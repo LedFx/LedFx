@@ -34,7 +34,7 @@ def in_a_hurry(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(wled_audio_reactive, "_SECONDS_TO_RESTART", 2.0)
 
 
-@pytest.fixture(params=["0.14.4", "0.15.4", "16.0.1"])
+@pytest.fixture(params=["0.14.4", "0.15.4", "16.0.1", "16.1.0"])
 async def wled(
     request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
 ) -> AsyncIterator[StandInWled]:
@@ -211,7 +211,8 @@ async def test_audioreactive_can_be_gone_after_the_restart(
 
 
 @pytest.mark.parametrize(
-    "version", ["0.13.3", "0.15.0-b7", "14.7.1", "16.0.\u0661", "16.1.0", "17.0.0"]
+    "version",
+    ["0.13.3", "0.15.0-b7", "14.7.1", "16.0.\u0661", "16.1.0-rc1", "16.2.0", "17.0.0"],
 )
 async def test_nothing_is_written_to_a_version_that_ledfx_does_not_know(
     monkeypatch: pytest.MonkeyPatch, version: str

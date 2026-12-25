@@ -419,7 +419,7 @@ class WLED:
     async def get_effect_data(self) -> object:
         """What each of them needs and follows, in the same order. Raises as get_info
         does."""
-        # WLED 16 (respondModeData) sends as many texts at a time as there is room for,
+        # WLED 16.0 (respondModeData) sends as many texts at a time as there is room for,
         # and ends its answer early when there is room for none. A real one did so with
         # one answer in eight, and with one in four while it was busy.
         for _ in range(4):

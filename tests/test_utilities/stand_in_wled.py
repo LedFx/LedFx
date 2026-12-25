@@ -1,5 +1,5 @@
 """A WLED on loopback: its JSON API and the settings page of its usermods, as cfg.cpp,
-set.cpp, xml.cpp and AudioReactive of WLED 0.14.4, 0.15.4 and 16.0.1 answer.
+set.cpp, xml.cpp and AudioReactive of WLED 0.14.4, 0.15.4, 16.0.1 and 16.1.0 answer.
 
 As in WLED, the page sets the usermods and the pins of I2C and SPI from what is sent,
 also where that is wrong or missing. What was saved is stored a moment later. It takes
@@ -39,11 +39,19 @@ Hardware = TypedDict("Hardware", {"led": Led, "if": Buses})
 Sync = TypedDict("Sync", {"port": int, "mode": int})
 
 
-class AudioReactive(TypedDict):
-    enabled: bool
-    digitalmic: dict[str, int | list[int]]
-    config: dict[str, int]
-    sync: Sync
+AudioReactive = TypedDict(
+    "AudioReactive",
+    {
+        "enabled": bool,
+        "add-palettes": bool,
+        "analogmic": dict[str, int],
+        "digitalmic": dict[str, int | list[int]],
+        "config": dict[str, int],
+        "frequency": dict[str, int],
+        "dynamics": dict[str, bool | int],
+        "sync": Sync,
+    },
+)
 
 
 class Usermods(TypedDict):
@@ -78,8 +86,12 @@ def _new_settings() -> WledSettings:
         "um": {
             "AudioReactive": {
                 "enabled": False,
+                "add-palettes": True,
+                "analogmic": {"pin": -1},
                 "digitalmic": {"type": 1, "pin": [32, 15, 14, -1]},
                 "config": {"squelch": 10, "gain": 60, "AGC": 1},
+                "frequency": {"scale": 3},
+                "dynamics": {"limiter": False, "rise": 80, "fall": 1400},
                 "sync": {"port": 11988, "mode": 0},
             },
             "Temperature": {
@@ -276,6 +288,9 @@ class StandInWled:
 
     async def _save_page(self, request: web.Request) -> web.Response:
         sent = [(name, str(value)) for name, value in (await request.post()).items()]
+        if request.headers.keys() & {"Origin", "Referer"}:
+            # WLED 16.1 looks where a browser comes from. LedFx is none.
+            return web.Response(text="Cross-site request blocked.", status=403)
         if self.has_pin or self.is_in_another_network:
             return web.Response(text="Access Denied", status=401)
         if self.is_busy:
