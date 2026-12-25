@@ -1,49 +1,41 @@
 ---
 name: Bug report
-about: Create a report to help us improve
+about: Something in LedFx doesn't work
 title: ''
 labels: ''
 assignees: ''
 
 ---
-**Check the latest guidance**
+<!-- Not sure that it is LedFx? Ask on Discord first: https://discord.gg/xyyHEquZKQ
+How to get the log and your settings: https://docs.ledfx.app/en/latest/howto/report.html -->
 
-LedFx Docs [How to: Report an issue](https://docs.ledfx.app/en/latest/howto/report.html)
+**What did you do?**
 
-**Describe the bug**
+1.
+2.
 
-A clear and concise description of what the bug is.
+**What happened, and what did you expect?**
 
-**To Reproduce**
+<!-- A screenshot or a short video helps. -->
 
-Steps to reproduce the behavior:
-1. Go to '...'
-2. Click on '....'
-3. Scroll down to '....'
-4. See error
+**Your LedFx**
 
-**Expected behavior**
+<!-- In LedFx 3: Settings > About, and "Copy" beside "Your LedFx". -->
 
-A clear and concise description of what you expected to happen.
+- Version:
+- Computer and system, such as Windows 11 or Raspberry Pi 5:
+- How you installed LedFx, such as the Windows setup, the Mac app, uv or Docker:
 
-**Screenshots**
+**Your lights**
 
-If applicable, add screenshots to help explain your problem.
+<!-- The make, how many LEDs, and the version of WLED if they have it. -->
 
-**Traceback**
+**Log and settings**
 
-If applicable, add the traceback log that LedFx outputs when it encounters an error.
+<!-- Drop the log here, and your settings if they matter.
 
-Usually starts with "Traceback (most recent call last):"
+Everybody can read this. Don't add config.json: your passwords and keys are in it. Use
+Settings > Backup > Export… with "With passwords and keys" off.
 
-**LedFx Host Information (please complete the following information):**
-
- - OS: [e.g. iOS]
- - Installation Method: [e.g. Anaconda, Python, Windows EXE, pip]
- - LedFx Version:  [e.g. 2.0.104 - use ledfx --version to find out]
-
-**Additional context**
-
-Add any other context about the problem here.
-
-Please add a config.json and a ledfx.log as described in the documentation
+Is your LedFx older than 3.0.0? Its log can have keys and passwords in it, such as those of a Hue
+bridge or a Nanoleaf. Look through it and take them out before you post it. -->

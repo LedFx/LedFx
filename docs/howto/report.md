@@ -1,160 +1,71 @@
-# How to: Report an issue
+# Report a problem
 
-This page is intended to give guidance on reporting an issue to the
-LedFx community.
+Ask on [Discord](https://discord.gg/xyyHEquZKQ), in the channel **#help_and_support**, if you
+aren't sure what is wrong. Make a post of your own there, so that others with the same problem
+find it.
 
-If you are having an issue, then you probably want to just get answers,
-and all this reading and stuff feels like overhead.
+If you found a mistake in LedFx, open an
+[issue on GitHub](https://github.com/LedFx/LedFx/issues). It asks you for what is below.
 
-Just spamming cryptic woe into the discord #general channel, will
-quickly tire out our front office drones.
+If you found a way to break into LedFx, don't post it: [tell the developers in
+private](https://github.com/LedFx/LedFx/security/advisories/new).
 
-The community needs clues on how to help.
+## What others need to know
 
-What is obvious to you, is likely unknown to others, your setup and
-usage likely close to unique, so to give the code droids, kept in the
-darkest dungeons of techno-castle LedFx, a chance, please work through
-this guide, and try to provide as much information as you can upfront.
+- **What you did**, step by step, so that somebody else can do the same.
+- **What happened**, and what you expected. A screenshot or a short video helps.
+- **Your version and computer.** Open **Settings**, then **About**, and press **Copy** beside **Your
+  LedFx**. Add how you installed LedFx, such as the Windows setup, the Mac app or Docker.
+- **Your lights**: the make, how many LEDs, and the version of WLED if they have it.
+- **The log**, and often **your settings**. How to get them is below.
 
-If a code droid is successful, sometimes we might even recharge their
-batteries a little above critical and turn the lights on in their cell
-for a short time. Please, think of the code droids\...
+## The log
 
-A well structured issue report is far more likely to get a quick and
-accurate response than a vague chain of tech babble. Invest in solving
-your problems so that the community can invest in helping you.
+It says what LedFx did, and what went wrong.
 
-A screenshot or even a video of your interaction, if you can reproduce
-the issue does wonders for the logic circuits of our code droids, well,
-reduces the chance of burnout, and we are all out of spare cards.
+1. Do again what doesn't work.
+2. Open **Settings**, then **Log**, and press **Save as a file**.
 
-![A LedFx issue droid. No really, this is a webcam, just wait and see it move\...](../_static/howto/report/ledfxdroid.png)
+That is the last 100 lines, and what comes while the page is open. The whole log is the file
+`ledfx.log` in [LedFx's folder](../troubleshoot/trouble.md#where-ledfx-keeps-its-files). Send that if
+LedFx doesn't start, or if the problem was some time ago.
 
-## Discord or Github?
+LedFx 3 leaves passwords and keys out of its log. Names of your lights, IP addresses and folders are
+in it, so look through it before you post it.
 
-Whatever works for you. Github is closer to the coal face, but discord
-is more immediate. If you are not sure, try discord first. Some people
-don\'t want to be in discord, and thats fine, then use github.
+:::{warning}
+Before version 3.0.0, LedFx can write keys and passwords into its log, such as the key of a Hue bridge or a
+Nanoleaf. Look through the log for them before you post it: search for `auth_token`, `username`,
+`clientkey` and `password`, and take out what comes after.
+:::
 
-If you are using [Discord](https://discord.gg/4hQdAw5H5T), PLEASE use
-the [#help_and_support](https://discord.gg/enRRD8XJ) channel. Create a
-post in there, the threading model is far more discoverable for future
-users to follow your breadcrumbs to solution. It keeps the conversation
-focused and will lead to a faster solution. Things just get lost in
-#general over time.
+If somebody asks you for a more detailed log, start LedFx with the option `-vv`, and do again what
+doesn't work: see [Command line options](../launch.md). Then send `ledfx.log`.
 
-If you are using Github then please raise an issue in [LedFx
-issues](https://github.com/LedFx/LedFx/issues)
+## Your settings
 
-## Issue template
+Send an export, not the file `config.json`.
 
-When you open an issue via github, you will automatically get a template
-to fill in. Please fill in as much as you can.
+1. Open **Settings**. Under **Backup**, press **Export…**.
+2. Leave **With passwords and keys** off.
 
-If you are using discord, [Please read this before
-posting](https://discord.com/channels/469985374052286474/1142309460946198648)
-then please try to follow the same structure, just hit the copy button
-here\...
+:::{warning}
+Don't post `config.json`, or a file that starts with `config_backup_`. Passwords and keys are
+in there as plain text: those of your MQTT broker, Music Assistant, Hue bridge and Nanoleaf, for
+example. An export from the classic page, or from LedFx 2, has them too.
+:::
 
-``` text
-Describe the bug A clear and concise description of what the bug is.
+An export without passwords still has the names and IP addresses of your lights and servers, your
+user name at an MQTT broker, the web addresses of your pictures, and the songs that start a scene.
+It is a text file: change what you don't want to show.
 
-Steps to reproduce the behavior:
+### If LedFx doesn't start, or can't export
 
-- Go to '...'
-- Click on '....'
-- Scroll down to '....'
-- See error
+Say so, and send the log first. If somebody needs `config.json` as well, make a copy of it and open the
+copy in a text editor. Look for these names, and delete what is between the quotation marks after them:
 
-Expected behavior:
+- `password`, `token` and `auth_token`
+- `username` and `clientkey`
+- `server_url` and `ip_address`, if there is a password in the address
 
-  A clear and concise description of what you expected to happen.
-
-Screenshots:
-
-  If applicable, add screenshots to help explain your problem.
-
-Traceback:
-
-  If applicable, add the traceback log that LedFx outputs when it encounters an error.
-
-  Usually starts with "Traceback (most recent call last):"
-
-LedFx Host Information (please complete the following information):
-
-- OS: [e.g. iOS]
-- Installation Method: [e.g. Anaconda, Python, Windows EXE, pip]
-- LedFx Version: [e.g. 2.0.104 - use ledfx --version to find out]
-
-Additional context:
-
-  Add any other context about the problem here.
-
-  Please add a config.json and a ledfx.log as described in the documentation
-```
-
-## How to launch with the -vv option
-
-Launching LedFx with the -vv option will give you more verbose output in
-the logs, which can be useful for debugging.
-
-If you are launching from the command line, you can add the -vv option
-to the command.
-
-Open a terminal and run the following command:
-
-``` bash
-.\ledfx -vv --open-ui
-```
-
-If you are launching from the desktop shortcut, you can add the -vv
-option to the command in the shortcut.
-
-Right click it and select properties, then add -vv to the end of the
-target field. In this example we also have \--open-ui which is useful to
-get straight to the user interface.
-
-![Desktop shortcut](../_static/howto/report/shortcut.png)
-
-## How to find the config.json and ledfx.log
-
-Now you have your logging verbose, and have relauched and reproduced
-your issue in LedFx, we need to find the assets and place copies of them
-in your issue report.
-
-They live in the .ledfx directory, which is often a hidden directory in
-your user home directory.
-
-The exact location is OS dependant.
-
-Examples being, but not limited to, the following locations
-
-Windows:
-
-> ``` console
-> C:\Users\username\AppData\Roaming\.ledfx
-> %appdata%\.ledfx
-> ```
-
-Linux:
-
-> ``` console
-> /home/username/.ledfx
-> ~/.ledfx
-> ```
-
-MacOS:
-
-> ``` console
-> /Users/username/.ledfx
-> ~/.ledfx
-> ```
-
-The config.json and ledfx.log files are the most important files to
-include in your issue report.
-
-If you have read this far, the humble code droids thank you, and look
-forward to their brief respite from the darkness, should they be able to
-solve your problems\...
-
-![10% and 10 minutes, and they should be thankful for that\...](../_static/howto/report/thankyou.png)
+If you posted one before, change the passwords in it, and make new keys.
