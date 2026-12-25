@@ -670,12 +670,18 @@ export interface components {
          *
          *     To miss nothing, wait for the ok and then read the resources over REST;
          *     after a reconnect, do the same again. A notice has no values: read the
-         *     resource again. A scene has a notice too when it becomes active or no longer
-         *     is, a preset (by its effect type) when a light begins or ceases to show it,
-         *     and a device when its virtual_ids or active_virtual_ids change. These come up to a
-         *     quarter of a second later. What a scene or a virtual shows of a preset
-         *     follows that preset, and has no notice of its own. A virtual that LedFx switched
-         *     off for another one says so itself, in off_because.
+         *     resource again.
+         *
+         *     Some notices follow from other changes, up to a quarter of a second later: a
+         *     scene has one too when it becomes active or no longer is, a preset (by its
+         *     effect type) when a light begins or ceases to show it, a device when its
+         *     virtual_ids or active_virtual_ids change or its hub's trouble does, a hub when
+         *     what LedFx knows of it changes, a set of pads when its pad_not_shown_on changes,
+         *     and an integration when a lit_by_ledfx in its devices does.
+         *
+         *     What a scene or a virtual shows of a preset follows that preset, and has no
+         *     notice of its own. Nor has the time left of a playlist's scene. A virtual that
+         *     LedFx switched off for another one says so itself, in off_because.
          */
         SubscribeChanges: {
             /**

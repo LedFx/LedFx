@@ -184,7 +184,7 @@ def parse_args():
         "--offline",
         dest="offline_mode",
         action="store_true",
-        help="Send no crash reports and don't check for updates, whatever the settings say",
+        help="Send no crash reports, and don't check for updates or look for devices, whatever the settings say",
     )
     parser.add_argument(
         "--crash-reports",
