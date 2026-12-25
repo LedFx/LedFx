@@ -2,7 +2,7 @@
 <script lang="ts">
 	import type { Virtual } from '$lib/api/types';
 	import { m } from '$lib/paraglide/messages.js';
-	import { goTo } from '$lib/router.svelte';
+	import { goTo, router } from '$lib/router.svelte';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
 	import NameDialog from './name-dialog.svelte';
 
@@ -14,7 +14,9 @@
 	);
 
 	async function save(name: string) {
-		goTo({ name: 'light', id: await ledfx.api.duplicateLight(light.id, name) });
+		const from = router.current;
+		const id = await ledfx.api.duplicateLight(light.id, name);
+		goTo({ name: 'light', id }, { from });
 	}
 </script>
 

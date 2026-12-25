@@ -377,9 +377,12 @@ def with_matrix(
     return core, integration, client
 
 
-async def changed_lights(client: MagicMock) -> dict[str, bool]:
-    """The virtuals whose light went (False) or came (True), after the wait."""
-    await asyncio.sleep(0.01)
+async def changed_lights(integration: MQTT_HASS, client: MagicMock) -> dict[str, bool]:
+    """The virtuals whose light went (False) or came (True), once no change of
+    the helpers is waiting any more."""
+    await asyncio.sleep(0)  # the events, which may start or end that wait
+    while integration._waiting_change is not None:
+        await asyncio.sleep(0)
     changed = {
         call.args[0].split("/")[2]: call.args[1] != ""
         for call in client.publish.call_args_list
@@ -400,63 +403,63 @@ async def test_the_helpers_of_a_blender_have_no_light() -> None:
     core, integration, client = with_matrix()
     second = core.virtuals.add(VirtualConfig(name="Second")).id
     third = core.virtuals.add(VirtualConfig(name="Third")).id
-    assert await changed_lights(client) == {second: True, third: True}
+    assert await changed_lights(integration, client) == {second: True, third: True}
 
     sources = cfg({"mask": FIRST, "foreground": second, "background": third})
     core.virtuals.set_effect(MATRIX, "blender", sources)
-    assert await changed_lights(client) == {
+    assert await changed_lights(integration, client) == {
         FIRST: False,
         second: False,
         third: False,
     }
     core.virtuals.patch_effect(MATRIX, cfg({"mask": second}))
-    assert await changed_lights(client) == {FIRST: True}
+    assert await changed_lights(integration, client) == {FIRST: True}
     await answer_online(integration, client)
-    assert await changed_lights(client) == {
+    assert await changed_lights(integration, client) == {
         FIRST: True,
         MATRIX: True,
         second: False,
         third: False,
     }
     core.virtuals.set_active(MATRIX, False)
-    assert await changed_lights(client) == {}
+    assert await changed_lights(integration, client) == {}
     core.virtuals.clear_effect(MATRIX)
-    assert await changed_lights(client) == {second: True, third: True}
+    assert await changed_lights(integration, client) == {second: True, third: True}
     stop_virtuals(core)
 
 
 @pytest.mark.usefixtures("no_wait_for_helpers")
 async def test_a_helper_gets_a_light_when_the_light_with_the_blender_goes() -> None:
-    core, _integration, client = with_matrix(BLENDER)
+    core, integration, client = with_matrix(BLENDER)
     core.virtuals.remove(MATRIX)
-    assert await changed_lights(client) == {MATRIX: False, FIRST: True}
+    assert await changed_lights(integration, client) == {MATRIX: False, FIRST: True}
     stop_virtuals(core)
 
 
 @pytest.mark.usefixtures("no_wait_for_helpers")
 async def test_a_light_with_leds_stays_while_a_blender_uses_it() -> None:
-    core, _integration, client = with_matrix(BLENDER)
+    core, integration, client = with_matrix(BLENDER)
     core.virtuals.set_segments(FIRST, [Segment("matrix", 0, 9, False)])
-    assert await changed_lights(client) == {FIRST: True}
+    assert await changed_lights(integration, client) == {FIRST: True}
     core.virtuals.patch_effect(MATRIX, cfg({"background": FIRST}))
-    assert await changed_lights(client) == {}
+    assert await changed_lights(integration, client) == {}
     stop_virtuals(core)
 
 
 @pytest.mark.usefixtures("no_wait_for_helpers")
 async def test_a_temporary_effect_gives_helpers_no_light() -> None:
-    core, _integration, client = with_matrix(BLENDER)
+    core, integration, client = with_matrix(BLENDER)
     core.virtuals.set_effect(MATRIX, "rainbow", cfg({}), fallback=60)
-    assert await changed_lights(client) == {}
+    assert await changed_lights(integration, client) == {}
     stop_virtuals(core)
 
 
 @pytest.mark.usefixtures("no_wait_for_helpers")
 async def test_a_light_that_mixes_itself_stays() -> None:
-    core, _integration, client = with_matrix()
+    core, integration, client = with_matrix()
     core.devices.get("matrix").type = "dummy"
     core.virtuals.set_effect(MATRIX, "blender", cfg({"background": MATRIX}))
-    assert await changed_lights(client) == {}
+    assert await changed_lights(integration, client) == {}
     stop_virtuals(core)
 
 
@@ -468,7 +471,7 @@ async def test_another_effect_for_a_moment_changes_no_light() -> None:
     core.virtuals.set_effect(MATRIX, "blender", cfg({"mask": FIRST}))
     await asyncio.sleep(0)
     assert integration._waiting_change is None
-    assert await changed_lights(client) == {}
+    assert await changed_lights(integration, client) == {}
     stop_virtuals(core)
 
 
@@ -477,7 +480,7 @@ async def test_a_helper_with_a_light_from_before_loses_it_when_ledfx_starts() ->
     core, integration, client = with_matrix(BLENDER)
     again = MQTT_HASS(core, integration._config, False, None)
     again._handle_connect(client)
-    assert await changed_lights(client) == {FIRST: False, MATRIX: True}
+    assert await changed_lights(again, client) == {FIRST: False, MATRIX: True}
     stop_virtuals(core)
 
 

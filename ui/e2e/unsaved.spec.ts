@@ -101,6 +101,42 @@ test('a link during a save waits for it, and asks only when LedFx refuses', asyn
 	await request.patch(`/api/v2/devices/${id}`, { data: { config: { name: 'Shelf strip' } } });
 });
 
+test('a device that is added at last leaves somebody on the page they went to', async ({
+	page,
+	request
+}) => {
+	let answer = () => {};
+	await page.route('**/api/v2/devices', async (route) => {
+		if (route.request().method() !== 'POST') return route.continue();
+		const response = await route.fetch();
+		await new Promise<void>((resolve) => (answer = resolve));
+		await route.fulfill({ response });
+	});
+	await page.goto('/#/add-device/dummy');
+	await page.getByRole('textbox', { name: 'Name' }).fill('Slow strip');
+	await page.getByRole('button', { name: 'Add', exact: true }).click();
+	await page
+		.getByRole('navigation', { name: 'Main' })
+		.getByRole('link', { name: 'Scenes' })
+		.click();
+	await question(page).getByRole('button', { name: 'Leave' }).click({ timeout: 10_000 });
+	const scenes = page.getByRole('heading', { name: 'Scenes', level: 1 });
+	await expect(scenes).toBeVisible();
+
+	const answered = page.waitForResponse((each) => each.request().method() === 'POST');
+	answer();
+	await (await answered).finished();
+	await page.waitForTimeout(500); // for the page that must not open
+	await expect(scenes).toBeVisible();
+	await page.goto('/#/devices');
+	await expect(page.getByRole('link', { name: 'Slow strip' }).first()).toBeVisible();
+
+	const added = (await read(request, '/api/v2/devices')).find(
+		({ config }: { config: { name: string } }) => config.name === 'Slow strip'
+	);
+	await request.delete(`/api/v2/devices/${added.id}`);
+});
+
 test('Back closes a dialog, and leaves the page only without one', async ({ page }) => {
 	const title = (name: string) => page.getByRole('heading', { name, level: 1 });
 	await page.goto('/#/devices');

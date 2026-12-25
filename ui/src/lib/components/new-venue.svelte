@@ -2,7 +2,7 @@
 <script lang="ts">
 	import { m } from '$lib/paraglide/messages.js';
 	import type { Virtual } from '$lib/api/types';
-	import { goTo } from '$lib/router.svelte';
+	import { goTo, router } from '$lib/router.svelte';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
 	import NameAndPick from './name-and-pick.svelte';
 
@@ -10,11 +10,12 @@
 	const ledfx = useLedFx();
 
 	async function save(name: string, lights: Virtual[]) {
+		const from = router.current;
 		const id = await ledfx.api.addVenue(
 			name,
 			lights.map(({ id }) => id)
 		);
-		goTo({ name: 'venue', id });
+		goTo({ name: 'venue', id }, { from });
 	}
 </script>
 

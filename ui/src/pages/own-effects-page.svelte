@@ -11,7 +11,7 @@
 	import ChooseLight from '$lib/components/choose-light.svelte';
 	import SavedEffect from '$lib/components/saved-effect.svelte';
 	import { m } from '$lib/paraglide/messages.js';
-	import { goTo, href } from '$lib/router.svelte';
+	import { goTo, href, router } from '$lib/router.svelte';
 	import { attempt } from '$lib/state/attempt';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
 	import { tellSwitchedOff } from '$lib/switched-off';
@@ -36,8 +36,9 @@
 			action: m.own_effects_run_action(),
 			cancel: m.own_effects_not_now(),
 			choose: async (id) => {
+				const from = router.current;
 				tellSwitchedOff(ledfx, await ledfx.api.startEffect(id, effect));
-				goTo({ name: 'light', id });
+				goTo({ name: 'light', id }, { from });
 			}
 		};
 		asking = true;

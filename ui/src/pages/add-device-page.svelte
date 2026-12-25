@@ -8,7 +8,7 @@
 	import SettingsForm from '$lib/components/settings-form.svelte';
 	import TypeList from '$lib/components/type-list.svelte';
 	import { m } from '$lib/paraglide/messages.js';
-	import { goTo, href } from '$lib/router.svelte';
+	import { goTo, href, router } from '$lib/router.svelte';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
 	import { isFound } from '$lib/text';
 	import NotFoundPage from './not-found-page.svelte';
@@ -30,8 +30,9 @@
 	const found = $derived(ledfx.deviceTypes.filter(({ id, name }) => isFound(search, name, id)));
 
 	async function add(config: Settings) {
+		const from = router.current;
 		const { id, light } = await ledfx.api.addDevice(type!.id, config);
-		goTo(light ? { name: 'light', id: light } : { name: 'device', id }, { replace: true });
+		goTo(light ? { name: 'light', id: light } : { name: 'device', id }, { replace: true, from });
 	}
 </script>
 

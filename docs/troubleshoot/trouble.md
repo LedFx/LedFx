@@ -1,5 +1,10 @@
 # Misc Troubleshooting
 
+## Windows blocks or removes LedFx
+
+Is `LedFx.exe` gone, or does Windows Defender call it malware? Leave your protection on, and see
+[When Windows blocks or removes LedFx](../installing.md#when-windows-blocks-or-removes-ledfx).
+
 ## Firmware Issues
 
 ### WLED
@@ -138,7 +143,7 @@ default (or the entry is dropped), and the original is appended to
 `config.quarantine.jsonl` in the .ledfx directory, one JSON record per
 line:
 
-> ``` json
+> ``` text
 > {"time": "...", "path": "devices.1", "value": {...}, "errors": ["..."]}
 > ```
 

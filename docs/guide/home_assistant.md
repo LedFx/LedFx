@@ -13,6 +13,13 @@ LedFx and Home Assistant talk through MQTT.
 2. Still in Home Assistant, make a user for LedFx alone, so that you never have to type
    your own password in LedFx. The names `homeassistant` and `addons` are taken.
 
+Home Assistant needs nothing else for this. There are custom integrations and apps for LedFx
+that others made, but you don't need one.
+
+LedFx can run on any computer in your home that reaches the broker: see
+[Installation](../installing.md). It can also run [in a container](../installing.md#docker) beside
+Home Assistant, on the same computer.
+
 ## Connect it
 
 1. In LedFx, open **Settings** and press **Add an integration**, then **Home
@@ -45,6 +52,36 @@ Home Assistant has a device called **LedFx** now, with:
 Helpers aren't there: lights without LEDs, on a *Dummy* device, that the effect **Blender**
 of another light uses as its mask, foreground or background. Once no Blender uses one, it
 appears within half a minute.
+
+## Start a scene from Home Assistant
+
+First make the [scene](../settings/scenes.md) in LedFx. Then, for an automation:
+
+1. In Home Assistant, open **Settings > Automations & scenes** and choose **Create
+   automation > Create new automation**.
+2. Under **When**, add what starts it, such as the sunset.
+3. Under **Then do**, press **Add action**, choose LedFx's **Scene Selector**, and then
+   **Select option**.
+4. As the **Option**, choose your scene, and press **Save**.
+
+For a button on a dashboard, add a card of the kind **Manual** with this, and put the name of
+your scene in both places:
+
+```yaml
+type: button
+name: "Evening"
+icon: mdi:palette
+tap_action:
+  action: perform-action
+  perform_action: select.select_option
+  target:
+    entity_id: select.ledfx_scene_selector
+  data:
+    option: "Evening"
+```
+
+If nothing happens, look up the entity ID of your **Scene Selector** in Home Assistant: it can be
+another one. When you rename a scene in LedFx, change its name here too.
 
 ## It doesn't connect
 
