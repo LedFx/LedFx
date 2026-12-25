@@ -17,7 +17,7 @@ test('says what LedFx is, who made it, and what to put in a report', async ({ pa
 	await expect(page.getByText('it asks nobody')).toBeVisible();
 
 	await page.getByRole('button', { name: 'Copy' }).click();
-	await expect(page.getByText('Copied')).toBeVisible();
+	await expect(page.getByText('Copied', { exact: true })).toBeVisible();
 	expect(await pasted(page)).toContain(`Version: ${version}, not a release`);
 
 	const licenses = page.getByRole('link', { name: 'the work of others' });
@@ -33,7 +33,7 @@ test('copies on an address without https too', async ({ page }) => {
 	// As browsers have it on http://192.0.2.1:8888.
 	await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', { value: undefined }));
 	await page.getByRole('button', { name: 'Copy' }).click();
-	await expect(page.getByText('Copied')).toBeVisible();
+	await expect(page.getByText('Copied', { exact: true })).toBeVisible();
 });
 
 test('links to a newer LedFx only where a page is', async ({ page }) => {
