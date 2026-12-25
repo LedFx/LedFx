@@ -3,6 +3,7 @@ demo speakers have neither.
 """
 
 import asyncio
+import contextlib
 import sys
 
 import aiohttp
@@ -19,6 +20,7 @@ from aiosendspin.noise.trust_store import (
 FORMAT = SupportedAudioFormat(
     codec=AudioCodec.PCM, channels=2, sample_rate=48000, bit_depth=16
 )
+GONE = (aiohttp.ClientError, OSError, RuntimeError)
 # The same after a restart, so that it stays the same speaker.
 IDENTITY = Identity.from_private_bytes(b"a speaker for LedFx's test bed..")
 
@@ -43,6 +45,11 @@ async def main(name: str, server_url: str) -> None:
     commands: asyncio.Queue[ServerCommandPayload] = asyncio.Queue()
     speaker.add_server_command_listener(commands.put_nowait)
 
+    async def tell() -> None:
+        # Without a connection it waits: the next one starts with this.
+        with contextlib.suppress(*GONE):
+            await speaker.send_player_state(available=True, volume=volume, muted=muted)
+
     async def obey() -> None:
         nonlocal volume, muted
         while True:
@@ -53,10 +60,7 @@ async def main(name: str, server_url: str) -> None:
                 volume = player.volume
             if player.mute is not None:
                 muted = player.mute
-            if speaker.connected:
-                await speaker.send_player_state(
-                    available=True, volume=volume, muted=muted
-                )
+            await tell()
 
     obeying = asyncio.create_task(obey())
     gone = asyncio.Event()
@@ -65,10 +69,11 @@ async def main(name: str, server_url: str) -> None:
         gone.clear()
         try:
             await speaker.connect(server_url)
-        except (aiohttp.ClientError, OSError, RuntimeError, TimeoutError) as error:
+        except GONE as error:
             print(f"Not connected: {error}", flush=True)
         else:
             print("Connected", flush=True)
+            await tell()
             await gone.wait()
         await asyncio.sleep(1)
     await obeying  # raises why it ended
