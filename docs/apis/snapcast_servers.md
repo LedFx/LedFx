@@ -1,49 +1,47 @@
 # Snapcast Servers API
 
-## Overview
+New programs should use [API v2](../api_v2.md). API v1 keeps working, but it gets
+nothing new.
 
-LedFx provides REST API endpoints for managing Snapcast server connections. [Snapcast](https://github.com/badaix/snapcast) is a synchronous multi-room audio player; LedFx connects to a snapserver as a regular client to receive audio for visualization. See [Snapcast Audio Streaming](../settings/snapcast.md) for the user-facing guide.
+LedFx can take its audio from a [Snapcast](https://github.com/snapcast/snapcast) server, as one of
+its clients. This page is about the list of servers that LedFx knows.
+[Snapcast Audio Streaming](../settings/snapcast.md) is the page for users.
 
-**Base URL:** `http://<host>:<port>/api/snapcast/servers`
+| Method | Path | Purpose |
+|--------|------|---------|
+| GET | `/api/snapcast/servers` | [List the servers](#get-apisnapcastservers) |
+| POST | `/api/snapcast/servers` | [Add a server](#post-apisnapcastservers) |
+| PUT | `/api/snapcast/servers/{id}` | [Change a server](#put-apisnapcastserversid) |
+| DELETE | `/api/snapcast/servers/{id}` | [Remove a server](#delete-apisnapcastserversid) |
 
-**Availability:** The Snapcast client is always available, and `GET /api/info` reports `"snapcast": true` in `features`. `"snapcast_flac"` there says whether LedFx can play `flac` streams, which need the libsndfile library. LedFx installs it on most systems. Without it, adding a server answers with a warning.
+Most failures have HTTP 200, so look at `status`: see
+[Requests and answers](api.md#requests-and-answers). Changes count at once and are saved.
 
-Each configured server appears in the audio device list (`GET /api/audio/devices`) as `SNAPCAST: <id>`. Adding, updating or removing a server fires the `audio_device_list_changed` event when the list changes.
+Each server is in the list of audio inputs (`GET /api/audio/devices`) as `SNAPCAST: <id>`.
+LedFx connects to it only when it is the chosen input (`PUT /api/audio/devices`). When a server
+is added or removed, LedFx sends the websocket event
+[`audio_device_list_changed`](websocket.md#sound).
 
----
+`snapcast_flac` in the `features` of `GET /api/info` says whether LedFx can play `flac`
+streams. They need the library libsndfile.
 
-## Data Model
+## The server object
 
-### Server Object
+| Field | Type | Default | Description |
+|-------|------|---------|-------------|
+| `host` | string | required | The server's hostname or IP address, not a URL and without the port. An IPv6 address can be in brackets. |
+| `port` | integer | `1704` | The server's stream port, from 1 to 65535. |
+| `client_name` | string | `"LedFx"` | What the server calls this LedFx. |
 
-```json
-{
-  "host": "192.168.1.20",
-  "port": 1704,
-  "client_name": "LedFx"
-}
-```
+## GET `/api/snapcast/servers`
 
-| Field | Type | Required | Default | Description |
-|-------|------|----------|---------|-------------|
-| `id` | string | Yes (create only; URL param for update/delete) | — | Unique server identifier. Converted to a URL-safe slug and used as the key in `config.json`. |
-| `host` | string | Yes | — | Hostname or IP address of the snapserver. Not a URL, and without the port. Brackets around an IPv6 address are taken off. |
-| `port` | integer | No | `1704` | Snapserver stream port (1–65535). |
-| `client_name` | string | No | `"LedFx"` | Name LedFx shows up as in the snapserver's client list. |
-
----
-
-## Endpoints
-
-### List All Servers
-
-**`GET /api/snapcast/servers`**
+Returns the servers by id. The answer has no `status`.
 
 ```json
 {
   "servers": {
     "living-room": {
-      "host": "192.168.1.20",
+      "host": "192.0.2.20",
       "port": 1704,
       "client_name": "LedFx"
     }
@@ -51,20 +49,18 @@ Each configured server appears in the audio device list (`GET /api/audio/devices
 }
 ```
 
-### Add Server
+## POST `/api/snapcast/servers`
 
-**`POST /api/snapcast/servers`**
+Adds a server. The body has the fields above and an `id`. LedFx makes the `id` lowercase, with
+hyphens between its words: "Living Room" becomes `living-room`. One that a server has already
+is refused.
 
-```json
-{
-  "id": "living-room",
-  "host": "192.168.1.20",
-  "port": 1704,
-  "client_name": "Living Room LEDs"
-}
+```bash
+curl -X POST http://localhost:8888/api/snapcast/servers \
+  -H "Content-Type: application/json" \
+  -d '{"id": "living-room", "host": "192.0.2.20", "client_name": "Living Room LEDs"}'
 ```
 
-**Success Response:**
 ```json
 {
   "status": "success",
@@ -75,48 +71,42 @@ Each configured server appears in the audio device list (`GET /api/audio/devices
 }
 ```
 
-**Error Responses** (`"status": "failed"`, reason in `payload.reason`):
+When LedFx can't play `flac`, the server is added too, but `payload.type` is `warning`.
 
-- `Required key not provided: 'id'` / `'host'`
-- `Server '<id>' already exists. Use PUT to update.`
-- An invalid `host`, `port` or `client_name`, with the reason
+## PUT `/api/snapcast/servers/{id}`
 
-### Update Server
+Changes the fields in the body, and leaves the others as they are. If LedFx listens to this
+server, it connects again with the new settings.
 
-**`PUT /api/snapcast/servers/{id}`**
-
-Send only the fields to change:
-
-```json
-{
-  "port": 1705
-}
+```bash
+curl -X PUT http://localhost:8888/api/snapcast/servers/living-room \
+  -H "Content-Type: application/json" \
+  -d '{"port": 1705}'
 ```
 
-If the server is the active audio source and the settings changed, the stream reconnects with the new settings.
+## DELETE `/api/snapcast/servers/{id}`
 
-### Delete Server
+Removes a server. If LedFx listens to it, the stream stops. LedFx then changes to no other
+input by itself.
 
-**`DELETE /api/snapcast/servers/{id}`**
+```bash
+curl -X DELETE http://localhost:8888/api/snapcast/servers/living-room
+```
 
-If the server is the active audio source, the stream is stopped. The audio device setting is left unchanged, and LedFx reports an `audio_source_error` event instead of falling back to a different audio device.
+## Staying connected
 
----
-
-## Global Setting
-
-| Key | Type | Default | Description |
-|-----|------|---------|-------------|
-| `snapcast_always_on` | boolean | `true` | Keep the Snapcast connection open while a Snapcast source is selected, even when no audio-reactive effect is running. Set through `PUT /api/config`. |
+The setting `snapcast_always_on` (`PUT /api/config`) is `true` by default: LedFx stays connected
+to the chosen server while no effect needs sound. With `false` it connects when one does.
 
 ## Audio Source Errors
 
-Snapcast problems are reported through the `audio_source_error` websocket event:
+LedFx sends the websocket event [`audio_source_error`](websocket.md#sound) when it can't use the chosen server. It
+has `error_type`, a `message` for people, and `device_name`, such as `SNAPCAST: living-room`.
 
 | `error_type` | Meaning |
 |--------------|---------|
-| `snapcast_device_not_found` | The selected Snapcast server is no longer configured |
-| `snapcast_device_unavailable` | The selected Snapcast server could not be opened |
-| `snapcast_codec_unsupported` | The snapserver stream uses a codec LedFx cannot decode (ogg, opus), or a sample size it cannot read (8-bit, or 32-bit in flac) |
-| `snapcast_codec_unavailable` | The stream uses FLAC but LedFx cannot find the libsndfile library |
-| `snapcast_codec_invalid` | The snapserver sent a stream header LedFx could not read |
+| `snapcast_device_not_found` | The chosen server is not in the list any more. |
+| `snapcast_device_unavailable` | LedFx could not open its stream. |
+| `snapcast_codec_unsupported` | LedFx can't play the stream's codec or its sample size: see [Supported codecs](../settings/snapcast.md#supported-codecs). |
+| `snapcast_codec_unavailable` | The stream is `flac`, and LedFx can't find libsndfile. |
+| `snapcast_codec_invalid` | LedFx could not read the start of the stream. |
