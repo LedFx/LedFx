@@ -60,7 +60,8 @@ jobs:
   # before any ran, and no macOS job failed on code.
   #
   # A PR that changes one of the scripts that check the Windows app builds and
-  # checks that app, as nothing else tries them.
+  # checks that app, as nothing else tries them. One that changes the check of
+  # the install script counts as a change to what the packages are made from.
   #
   # Runners are few for the other jobs too. A PR runs its Linux tests on the
   # oldest and newest Python and its Windows tests on the newest, and builds
@@ -206,7 +207,7 @@ jobs:
               # Every change to the core could break the UI, but that would be
               # nearly every PR: here only what the UI is made from. The merge queue always.
               grep -qE '^((ui|openapi|ledfx/api|ledfx_assets)/|(ledfx/web_pages\.py|AUTHORS\.rst)$)' <<< "$files" || ui=false
-              packaging="$deps"'|^(hiddenimports\.py|[^/]+\.spec|\.dockerignore|ledfx/__main__\.py)$|^(installer|ledfx_docker)/'
+              packaging="$deps"'|^(hiddenimports\.py|[^/]+\.spec|\.dockerignore|ledfx/__main__\.py)$|^(installer|ledfx_docker)/|^\.github/scripts/check_install\.sh$'
               if [ -n "$all_files" ] && [[ "$BASE_REF" != release/* ]]; then
                 grep -qE "$packaging" <<< "$all_files" || build=false
                 if ! grep -qE "$deps" <<< "$all_files"; then
@@ -961,6 +962,33 @@ jobs:
           uv pip install ledfx-*."$KIND"
           .venv/bin/ledfx -vv --ci-smoke-test --offline
 
+  # The script for Raspberry Pi OS, Debian and Ubuntu: a new installation of the
+  # newest LedFx on PyPI, then the update to this run's wheel, with the service.
+  smoke-install-script:
+    name: Smoke test install script (${{ matrix.image }})
+    needs: [plan, lint, package]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ["debian:12", "debian:13"] # what Raspberry Pi OS is made from
+    env:
+      IMAGE: ${{ matrix.image }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .github/scripts
+            installer
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: python-dist
+          path: dist/
+      - name: Install LedFx, then update it
+        run: .github/scripts/check_install.sh "$IMAGE" dist
+
   # Without a secret, and with a read-only token: this runs contributors' code,
   # on PRs and in the merge queue. docker-publish has what publishes.
   docker:
@@ -1164,6 +1192,7 @@ jobs:
       - smoke-macos
       - package
       - smoke-package
+      - smoke-install-script
       - docker
       - docker-publish
     runs-on: ubuntu-latest
@@ -1203,6 +1232,7 @@ jobs:
               "smoke-macos": (on("build") and on("macos")),
               package: on("build"),
               "smoke-package": on("build"),
+              "smoke-install-script": on("build"),
               docker: (on("docker") and env.EVENT != "push"),
               "docker-publish": (on("docker") and env.EVENT == "push" and env.REPO == "LedFx/LedFx")
             } as $planned

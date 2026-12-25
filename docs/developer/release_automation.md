@@ -50,7 +50,7 @@ out as well:
 | --- | --- |
 | [Merge queue](developer.md#the-merge-queue) | Lint, OpenAPI spec, the web UI's tests, tests on Ubuntu (Python 3.11 and 3.14) and Windows (3.14), and a Docker build that publishes nothing |
 | Merge to main | Docker, which publishes `edge`. The queue's other jobs run too if the queue hasn't tested that very commit |
-| Once a night, if main has changed | Lint, all macOS jobs, tests on Ubuntu (3.12 and 3.13) and Windows (3.11), the web UI's browser tests in Firefox and WebKit (Safari's engine), the Windows build and the Python package |
+| Once a night, if main has changed | Lint, all macOS jobs, tests on Ubuntu (3.12 and 3.13) and Windows (3.11), the web UI's browser tests in Firefox and WebKit (Safari's engine), the Windows build, the Python package and the install script |
 | Tag, manual run, release PR marked ready | Everything |
 
 If the nightly run fails, an issue named "The nightly CI run on main fails" is
@@ -75,6 +75,22 @@ result. It also fails when a job got no machine and GitHub cancelled it.
 failed jobs** on the run's page. Pull requests other than the release PR don't
 wait for a macOS machine that never comes, and their macOS jobs aren't re-run once
 `CI passed` is green. A macOS job that failed still stops them.
+
+## The install script
+
+`installer/install.sh` installs and updates LedFx on Raspberry Pi OS, Debian and Ubuntu, for people who
+type `curl -sSL https://install.ledfx.app/ | bash`. It runs with `sudo` on their computers, so a merge
+to main must not reach them. The docs carry a copy, and Read the Docs moves its version `stable` to the
+newest release: [docs.ledfx.app/en/stable/install.sh](https://docs.ledfx.app/en/stable/install.sh) is that
+release's script, and [latest](https://docs.ledfx.app/en/latest/install.sh) is main's.
+
+**So far `install.ledfx.app` leads to an older copy, `installers/ledfx-pypi.sh` on the main branch of
+[ledfx-tools](https://github.com/LedFx/ledfx-tools).** That one stays as it is: make changes here. Once a
+release has the script, the owner changes the redirect at Cloudflare to
+`https://docs.ledfx.app/en/stable/install.sh`, and the other copy goes.
+
+CI installs the newest LedFx from PyPI with it in Debian, and updates that to the wheel it has just
+built: `.github/scripts/check_install.sh`.
 
 ## Credentials and approvals
 
