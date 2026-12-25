@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from typing import Annotated, cast
 
 import pytest
@@ -14,13 +15,16 @@ from ledfx.configuration.fields import (
     Color,
     EnumSource,
     Fps,
+    InForms,
     IPv4,
+    JsonExtra,
     OneOf,
     RequiredWhen,
     coerce,
     fps_validator,
 )
 from ledfx.configuration.models import LedFxModel, validate_dict
+from ledfx.effect_builder.parameters import Choice, Choices
 from ledfx.utils import AVAILABLE_FPS
 
 
@@ -256,3 +260,21 @@ def test_a_stored_out_of_range_list_color_is_dropped_with_a_record() -> None:
     assert dropped == ["user_colors.wide"]
     with pytest.raises(ValidationError, match="channels must be integers"):
         Sample.model_validate({"color": [1, 2, 300]})
+
+
+@pytest.mark.parametrize(
+    "make",
+    [
+        lambda: JsonExtra({"x-ledfx-v2": {"minLength": 1}}),
+        lambda: InForms(labels={"a": "One"}, choice_help={"a": "The first one"}),
+        lambda: OneOf(["a", "b"]),
+        lambda: Choices({"a": Choice("One", "The first one")}),
+    ],
+    ids=["JsonExtra", "InForms", "OneOf", "Choices"],
+)
+def test_a_type_with_metadata_can_be_optional_on_every_python(
+    make: Callable[[], object],
+) -> None:
+    """Python before 3.11.9 and 3.12.3 hashes both sides of ``X | None``, and so the
+    metadata of X. Debian 12 has 3.11.2."""
+    assert hash(make()) == hash(make())
