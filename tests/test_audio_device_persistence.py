@@ -887,6 +887,16 @@ class TestGetDeviceIndexByName:
         # No exact match expected; case-sensitive matching means no match
         assert result == -1
 
+    @patch.object(
+        AudioInputSource, "input_devices", return_value={0: "WEB AUDIO: phone2"}
+    )
+    def test_browser_names_are_not_matched_by_a_part(
+        self, mock_devices: MagicMock
+    ) -> None:
+        """A browser that left is not the one whose name contains its name."""
+        ais = make_ais()
+        assert ais.get_device_index_by_name("WEB AUDIO: phone") == -1
+
     @patch.object(AudioInputSource, "input_devices", return_value=DEVICES_SIMILAR_NAMES)
     def test_partial_match_avoids_false_positive(self, mock_devices):
         """#30: Short name 'Microphone' is substring of all — returns longest match."""
