@@ -21,7 +21,7 @@ LedFx's page doesn't have these two settings, as a mistake there locks you out o
 Set them in one of these ways:
 
 - **In the file.** Stop LedFx, open `config.json` in
-  [LedFx's folder](troubleshoot/trouble.md), and look for these two names. They are there already, and
+  [LedFx's folder](troubleshoot/trouble.md#where-ledfx-keeps-its-files), and look for these two names. They are there already, and
   usually have an empty list. Write yours between the brackets, leave the rest of the line as it is, and
   start LedFx again:
 
