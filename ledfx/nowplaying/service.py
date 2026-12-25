@@ -1041,7 +1041,7 @@ class NowPlayingService:
             return 0
 
         # Build display string — normalise away YouTube/video noise first
-        artist = normalise_artist(metadata.artist)
+        artist = normalise_artist(metadata.artist, metadata.title)
         title = normalise_title(metadata.title, artist)
         album = normalise_album(metadata.album) or ""
 

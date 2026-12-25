@@ -10,6 +10,7 @@ Used by:
 """
 
 import re
+import unicodedata
 
 # ---- Compiled patterns --------------------------------------------------
 
@@ -17,14 +18,14 @@ import re
 _TOPIC_RE = re.compile(r"\s*-\s*topic\s*$", re.IGNORECASE)
 
 # YouTube artist channel: "MimiWebbVEVO", "ValleyVEVO"
-_VEVO_RE = re.compile(r"vevo\s*$", re.IGNORECASE)
+_VEVO_RE = re.compile(r"\s*vevo\s*$", re.IGNORECASE)
 
-# Other common official/channel suffixes seen in YouTube SMTC metadata.
-# e.g. "Zara Larsson Music" -> "Zara Larsson"
-_ARTIST_CHANNEL_SUFFIX_RE = re.compile(
-    r"\s*(?:official|music|records|recordings|entertainment|channel|tv)\s*$",
-    re.IGNORECASE,
-)
+# Other common channel suffixes seen in YouTube SMTC metadata.
+_CHANNEL_WORDS = r"(?:music|records|recordings|entertainment|channel|tv)"
+# e.g. "Coldplay Official", "Coldplay Official Channel"
+_OFFICIAL_RE = re.compile(rf"\s*official(?:\s+{_CHANNEL_WORDS})*\s*$", re.IGNORECASE)
+# e.g. "Zara Larsson Music". But "Roxy Music" is the artist's own name.
+_ARTIST_CHANNEL_SUFFIX_RE = re.compile(rf"\s+{_CHANNEL_WORDS}\s*$", re.IGNORECASE)
 
 # Common YouTube video-title suffixes wrapped in parentheses or brackets.
 # Matches any bracketed suffix that contains "official" or "video" anywhere,
@@ -97,6 +98,8 @@ _TITLE_UNBRACKETED_NOISE_RE = re.compile(
     re.IGNORECASE,
 )
 
+_DASH_RE = re.compile(r"\s+[-\u2013\u2014]\s+")
+
 # Collaboration connector words in normalised (lower-case, stripped) text.
 # Used to detect "Artist x Feature", "Artist feat. Feature" etc. as an
 # artist-prefix segment of a title.
@@ -132,16 +135,19 @@ def _clean_spaces(value: str) -> str:
 def _normalise_compare(value: str | None) -> str:
     """Normalise a string for case-insensitive / punctuation-agnostic comparison.
 
-    Returns a lower-case, ASCII-word-only string suitable for equality
-    and fuzzy-similarity checks.
+    Returns the words, in any script, for equality and fuzzy-similarity checks.
     """
     if not value:
         return ""
-    value = value.lower()
-    value = re.sub(r"['`\u00b4]", "'", value)
-    value = re.sub(r"&", " and ", value)
-    value = re.sub(r"[^a-z0-9]+", " ", value)
-    return _clean_spaces(value)
+    value = value.replace("\u00b4", "'").replace("&", " and ")
+    value = unicodedata.normalize("NFKC", value).casefold()
+    # Marks (M) are the vowels in Hindi and Thai, for example.
+    words = "".join(
+        character if unicodedata.category(character)[0] in "LMN" else " "
+        for character in value
+    )
+    # An album can be called "÷".
+    return _clean_spaces(words) or _clean_spaces(value)
 
 
 def _split_camel_case(value: str) -> str:
@@ -170,18 +176,34 @@ def _strip_title_suffixes(title: str) -> str:
     return title
 
 
+def _title_names(title: str | None, artist: str) -> bool:
+    """Whether the title begins with this artist, alone or with others, as in
+    "Zara Larsson x MNEK - Never Forget You"."""
+    before_dash, *after_dash = _DASH_RE.split(title or "", maxsplit=1)
+    if not after_dash:
+        return False
+    named, artist = _normalise_compare(before_dash), _normalise_compare(artist)
+    others = named.removeprefix(artist)
+    return named == artist or (
+        named.startswith(artist + " ")
+        and _COLLAB_CONNECTOR_RE.search(others) is not None
+    )
+
+
 # ---- Public API ---------------------------------------------------------
 
 
-def normalise_artist(artist: str | None) -> str:
-    """Normalise a YouTube-style artist/channel name.
+def normalise_artist(artist: str | None, title: str | None = None) -> str:
+    """Normalise a YouTube-style artist/channel name. Where the name alone
+    leaves a doubt, the track's title can tell: it often begins with the artist.
 
     Examples::
 
         ValleyVEVO               -> Valley
         MimiWebbVEVO             -> Mimi Webb
         Porter Robinson - Topic  -> Porter Robinson
-        Zara Larsson Music       -> Zara Larsson
+        Zara Larsson Music       -> Zara Larsson, in "Zara Larsson - Lush Life"
+        Roxy Music               -> Roxy Music
     """
     if not artist:
         return ""
@@ -191,24 +213,20 @@ def normalise_artist(artist: str | None) -> str:
     # Strip " - Topic" (YouTube auto-generated topic channels)
     artist = _TOPIC_RE.sub("", artist).strip()
 
-    # Strip VEVO suffix; if the remainder has no spaces it was a concatenated
-    # channel name like "MimiWebb" — split on camelCase boundaries.
-    if _VEVO_RE.search(artist):
-        artist = _VEVO_RE.sub("", artist).strip()
-        if " " not in artist:
-            artist = _split_camel_case(artist)
+    for suffix in (_VEVO_RE, _OFFICIAL_RE):
+        name = suffix.sub("", artist)
+        # A name without spaces can come from a channel such as "MimiWebbVEVO".
+        is_joined = " " not in artist and name != artist
+        if is_joined and not _title_names(title, name):
+            name = _split_camel_case(name)
+        artist = name
 
-    # Strip repeated generic channel suffixes ("Music", "Official", etc.)
-    prev = None
-    while prev != artist:
-        prev = artist
-        artist = _ARTIST_CHANNEL_SUFFIX_RE.sub("", artist).strip()
-
-    # Last-resort split for any remaining concatenated name without spaces.
-    if " " not in artist:
-        artist = _split_camel_case(artist)
-
-    return _clean_spaces(artist)
+    name = artist
+    while (shorter := _ARTIST_CHANNEL_SUFFIX_RE.sub("", name)) != name:
+        name = shorter
+        if _title_names(title, name):
+            return name
+    return artist
 
 
 def normalise_title(title: str | None, artist: str = "") -> str:
@@ -225,7 +243,7 @@ def normalise_title(title: str | None, artist: str = "") -> str:
         return ""
 
     title = _clean_spaces(title)
-    artist = normalise_artist(artist)
+    artist = normalise_artist(artist, title)
 
     title = _strip_title_suffixes(title)
 
@@ -238,24 +256,14 @@ def normalise_title(title: str | None, artist: str = "") -> str:
             flags=re.IGNORECASE,
         ).strip()
 
-    # Fallback: split on first " - " and check if the left segment matches
-    # the artist after normalisation (handles camelCase/VEVO channel names,
-    # or collaboration credits like "Artist x Feature - Title").
-    parts = re.split(r"\s+[-\u2013\u2014]\s+", title, maxsplit=1)
-    if len(parts) == 2:
-        left = normalise_artist(parts[0])
-        if artist and _normalise_compare(left) == _normalise_compare(artist):
-            title = parts[1].strip()
-        elif artist:
-            # Handle "Campbell x Alcemist - Title" where artist is "Campbell":
-            # left part starts with the artist and contains a collab connector.
-            left_cmp = _normalise_compare(parts[0])
-            artist_cmp = _normalise_compare(artist)
-            suffix = left_cmp[len(artist_cmp) :]
-            if left_cmp.startswith(artist_cmp + " ") and _COLLAB_CONNECTOR_RE.search(
-                suffix
-            ):
-                title = parts[1].strip()
+    # Fallback: the part before the first " - " can write the artist in another
+    # way, as a channel does, or name others too ("Campbell x Alcemist - Title").
+    before_dash, *after_dash = _DASH_RE.split(title, maxsplit=1)
+    if artist and after_dash:
+        left = normalise_artist(before_dash)
+        is_artist = _normalise_compare(left) == _normalise_compare(artist)
+        if is_artist or _title_names(title, artist):
+            title = after_dash[0].strip()
 
     # Strip any residual YouTube channel-suffix token at the front, e.g.
     # "Topic - Missionary Man" left after "Eurythmics - " was removed.

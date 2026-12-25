@@ -393,7 +393,7 @@ class MusicBrainzArtProvider(AlbumArtProvider):
     """Resolve album art via MusicBrainz recording search + Cover Art Archive."""
 
     async def resolve(self, metadata: TrackMetadata) -> bytes | None:
-        artist = normalise_artist(metadata.artist)
+        artist = normalise_artist(metadata.artist, metadata.title)
         title = normalise_title(metadata.title, artist)
         album = normalise_album(metadata.album)
 

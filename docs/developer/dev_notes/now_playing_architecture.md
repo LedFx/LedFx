@@ -125,7 +125,8 @@ for Spotify. It doesn't search for a podcast or an advert on Spotify (`TrackMeta
 players on the computer don't say what is one.
 
 1. The names are cleaned (`ledfx/nowplaying/normalise.py`) of what YouTube adds to them, such as
-   "- Topic" or "(Official Video)".
+   "- Topic" or "(Official Video)". What can belong to the name, as in "Roxy Music", only goes when
+   the title begins with the artist without it: "Zara Larsson - Lush Life" on "Zara Larsson Music".
 2. LedFx searches MusicBrainz for recordings, from strict to loose: with the album, without it,
    with the title as loose words, and with artist and title as plain text. All of these run, one
    after the other, as the first match is often a compilation.

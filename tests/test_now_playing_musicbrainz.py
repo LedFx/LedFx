@@ -276,3 +276,26 @@ async def test_a_look_up_that_hangs_does_not_hold_the_next_release(
             if thread.name == "CoverDownload":  # it needs the fake web to the end
                 await asyncio.to_thread(thread.join, 5)
     assert found == cover
+
+
+async def test_the_artist_in_another_script_decides(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Two songs have the same title: 花, a flower."""
+    provider = MusicBrainzArtProvider()
+    recordings = [
+        {
+            "id": artist,
+            "score": score,
+            "title": "花",
+            "artist-credit": [{"name": artist}],
+            "releases": [_release("花", artist) | {"id": f"花 by {artist}"}],
+        }
+        for artist, score in (("喜納昌吉", 100), ("藤井風", 98))
+    ]
+    search = AsyncMock(return_value=recordings)
+    monkeypatch.setattr(provider, "_search_recordings", search)
+
+    first, _ = await provider._search_release_candidates("藤井風", "花", None)
+
+    assert first.mbid == "花 by 藤井風"
