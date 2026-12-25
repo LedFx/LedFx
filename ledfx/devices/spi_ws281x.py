@@ -252,7 +252,7 @@ class SPI_WS281X(Device[SpiStripOutput]):
                 "the spidev package is not installed",
                 told=Message(
                     "spi_package_missing",
-                    "The spidev package is not installed. Install ledfx[spi] with pip.",
+                    "The spidev package is not installed. Run: uv tool install --python 3.12 'ledfx[spi]'",
                 ),
             )
         with self.device_lock:

@@ -1,44 +1,37 @@
 # Installation and Setup
 
 LedFx runs on a computer with Windows, macOS or Linux, on a Raspberry Pi, or in Docker. Your
-lights and that computer have to be on the same network. For the lights themselves, see
-[Add a light](guide/add_a_light.md).
+lights and that computer have to be on the same network.
 
-Where you install LedFx with `pip`, you need Python 3.11, 3.12, 3.13 or 3.14. It doesn't work with an
-older or a newer one.
+| You have | Go to |
+|---|---|
+| Windows | [The setup](#windows-installation) |
+| A Mac | [The app](#macos-installation) |
+| Linux | [A package or two, then one command](#linux-installation) |
+| A Raspberry Pi | [The same, with two packages more](#raspberry-pi-installation) |
+| A server or a NAS with Docker | [The Docker image](#docker) |
+
+When LedFx runs, take the [first steps](guide/first_steps.md).
 
 Do you want to try what isn't released yet? Take the [Docker image](#docker) `edge`, or
 [run LedFx from its code](developer/developer.md).
 
-## Which processor
-
-An Intel or AMD computer needs a processor of the level x86-64-v2, which has SSE4.2, POPCNT
-and a few more. Intel's have it since about 2009, AMD's since about 2011. Computers with ARM, such as a Raspberry Pi or
-a Mac with Apple silicon, aren't affected.
-
-A virtual machine can hide it. In Proxmox, set the machine's processor type to `host` or
-`x86-64-v2` instead of `kvm64`, then shut the machine down and start it again. A
-restart from inside isn't enough.
-
-Without it LedFx doesn't start, and the terminal, or the container's log, says `NumPy was
-built with baseline optimizations: (X86_V2) but your machine doesn't support: (X86_V2)`.
-
 ## Windows Installation
 
-To get started on Windows the easiest option is to [download the latest
-release](https://download.ledfx.app). Who builds it, and how it will be signed, is in our
-[Code signing policy](code-signing-policy.md).
+1.  [Download the latest release](https://download.ledfx.app): the file that ends in
+    `win-x64-setup.zip`.
+2.  Unzip it, and open the setup that is in it. Windows may warn you about it: see
+    [below](#when-windows-blocks-or-removes-ledfx).
+3.  Go through the setup. Tick **Start on login** if LedFx should always start with Windows, and at the
+    end leave the box ticked that runs LedFx.
+4.  LedFx has no window. It is an icon beside the clock, perhaps behind the small arrow there.
+    Right-click it and choose **Open**: LedFx's page opens in your browser.
 
-Each release has two downloads for Windows, with its version in their names:
+Later, start LedFx from the Start menu or with its icon on the desktop. To update it, do the same
+with the new release. Your settings stay, and so does **Start on login**.
 
--   `LedFx-…-win-x64-setup.zip` has a setup, which installs LedFx and an uninstaller.
--   `LedFx-…-win-x64.zip` is portable: unzip it, and open the folder that has LedFx.exe.
-
-Launch LedFx with the `--open-ui` option to launch the back end and automatically open the front end in the browser. Open a terminal in the folder that has LedFx.exe first: for the setup that is `C:\Program Files\LedFx`, unless you chose another.
-
-``` console
-$ .\LedFx.exe --open-ui
-```
+Would you rather not install anything? The file that ends in `win-x64.zip` only has to be unzipped.
+Then open `LedFx.exe` in its folder.
 
 ### When Windows blocks or removes LedFx
 
@@ -67,45 +60,12 @@ protection on, and do this:
    From then on Defender doesn't stop this file, also if it was bad after all. So do this only with
    a file from our releases page.
 
-From 3.0.0 on you can also install LedFx with Python, which needs no `LedFx.exe`. Take
-[Python 3.12](https://www.python.org/downloads/windows/): with a newer one, Windows needs a C++
-compiler for one of LedFx's parts. Then, in a terminal:
-
-``` console
-$ py -3.12 -m venv ledfx-venv
-$ .\ledfx-venv\Scripts\python -m pip install ledfx
-$ .\ledfx-venv\Scripts\python -m ledfx --open-ui
-```
-
-## Linux Installation
-
-To install on Linux first ensure you have Python 3.11 through 3.14 installed, and the
-library PortAudio. On Debian and Ubuntu that is `sudo apt install libportaudio2`.
-
-1.  Install LedFx and all the dependencies using pip:
-
-    ``` console
-    $ python -m pip install ledfx
-    ```
-
-    If it says `externally-managed-environment`, make a [python
-    venv](https://docs.python.org/3/tutorial/venv.html) first, and install LedFx in that:
-
-    ``` console
-    $ python3 -m venv ~/ledfx-venv
-    $ source ~/ledfx-venv/bin/activate
-    $ python -m pip install ledfx
-    ```
-
-2.  Run LedFx!
-
-    ``` console
-    $ ledfx
-    ```
+You can also [install LedFx with uv](#install-with-uv). That doesn't use the download that Defender
+flags, but LedFx then doesn't hear what the computer plays.
 
 ## macOS Installation
 
-The easiest way is the app, for macOS 14 or newer:
+This is for macOS 14 or newer.
 
 1.  [Download the latest release](https://download.ledfx.app): the file that ends in
     `osx-arm64.tar.gz` for a Mac with Apple silicon, or in `osx-intel.tar.gz` for one with an
@@ -115,292 +75,199 @@ The easiest way is the app, for macOS 14 or newer:
     Settings > Privacy & Security**, and press **Open Anyway** beside its name.
 4.  Open <http://localhost:8888> in your browser.
 
-The rest of this section, and the next one, are for those who want to install LedFx with Python
-instead.
+You can also [install LedFx with uv](#install-with-uv) on a Mac with Apple silicon. On one with an
+Intel processor, take the app: with uv, parts of LedFx would have to be compiled.
 
-To install on macOS first ensure you have Python 3.11 through 3.14 installed.
+## Linux Installation
 
-1.  Install LedFx and all the dependencies using
-    [homebrew](https://docs.brew.sh/Installation) and pip:
+1.  Install PortAudio, which brings LedFx the sound:
 
-    ``` console
-    $ brew install portaudio
-    $ python3 -m pip install ledfx
-    ```
+    | System | Command |
+    |---|---|
+    | Debian, Ubuntu | `sudo apt install curl libportaudio2` |
+    | Fedora | `sudo dnf install portaudio` |
+    | Arch | `sudo pacman -S portaudio` |
 
-2.  Alternatively, install LedFx in a [python
-    venv](https://docs.python.org/3/tutorial/venv.html):
-
-    ``` console
-    $ python3 -m venv ~/ledfx-venv
-    $ source ~/ledfx-venv/bin/activate
-    $ python -m pip install -U pip setuptools wheel
-    $ python -m pip install ledfx
-    ```
-
-3.  Launch LedFx with the `--open-ui` option to launch the back end and automatically open the front end in the browser:
-
-    ``` console
-    $ ledfx --open-ui
-    ```
-
-## macOS Installation (Apple Silicon)
-
-To install on macOS (Apple Silicon) first ensure you have Python 3.11 through
-3.14 installed.
-
-1.  Install LedFx and all the dependencies using
-    [homebrew](https://docs.brew.sh/Installation) in a [python
-    venv](https://docs.python.org/3/tutorial/venv.html):
-
-    ``` console
-    $ brew install python@3.12
-    $ brew install portaudio --HEAD
-    $ brew install virtualenv
-    $ virtualenv -p python3.12 ~/ledfx-venv
-    $ source ~/ledfx-venv/bin/activate
-    $ export CFLAGS="-Wno-incompatible-function-pointer-types"
-    $ pip install numpy>=2.0.0 --no-cache-dir
-    $ pip install "aubio-ledfx>=1.0.0" --no-cache-dir
-    $ pip install --force-reinstall ledfx
-    $ ledfx --open-ui
-    ```
-
-2.  If you get a numpy/aubio-ledfx error please do the following:
-
-    ``` console
-    $ pip uninstall numpy aubio-ledfx
-    $ pip install numpy>=2.0.0 --no-cache-dir
-    $ pip install "aubio-ledfx>=1.0.0" --no-cache-dir
-    ```
-
-3.  Launch LedFx with the `--open-ui` option to launch the back end and automatically open the front end in the browser:
-
-    ``` console
-    $ source ~/ledfx-venv/bin/activate
-    $ ledfx --open-ui
-    ```
+2.  [Install LedFx with uv](#install-with-uv).
 
 ## Raspberry Pi Installation
 
+This is for the 64-bit Raspberry Pi OS. The 32-bit one doesn't work this way. We tried it on an emulated
+Debian for ARM, not yet on a real Pi.
+
+1.  Install PortAudio, which brings LedFx the sound, and a compiler for the library that drives an LED
+    strip on the Pi's own pins:
+
+    ``` console
+    $ sudo apt install curl libportaudio2 gcc libc6-dev
+    ```
+
+2.  [Install LedFx with uv](#install-with-uv).
+
+- **The music comes through a cable?** A Pi has no input for sound. Plug in a USB sound card, and
+  choose it on the **Audio** page. For other ways, see [Where is your music?](guide/where_is_your_music.md)
+- **An LED strip is wired to the Pi itself?** See [Raspberry Pi SPI](devices/spi_ws281x.md).
+
+## Install with uv
+
+[uv](https://docs.astral.sh/uv/) installs programs that are written in Python. It gets the right
+Python for LedFx too, and doesn't change one that you have.
+
+On Windows, take the [setup](#windows-installation) if LedFx should hear what the computer plays.
+Installed with uv, it hears only microphones and other inputs. A
+[sound server](guide/where_is_your_music.md#music-assistant-or-snapcast-plays-it) works with either.
+
+1.  Install uv, then open a new terminal:
+
+    | System | Command |
+    |---|---|
+    | Linux | `curl -LsSf https://astral.sh/uv/install.sh \| sh` |
+    | Windows | `winget install --id=astral-sh.uv -e` |
+    | Mac, with [Homebrew](https://brew.sh/) | `brew install uv` |
+
+    uv's own page has [other ways](https://docs.astral.sh/uv/getting-started/installation/).
+
+2.  Install LedFx:
+
+    ``` console
+    $ uv tool install --python 3.12 ledfx
+    ```
+
+    With Python 3.13 or 3.14, a part of LedFx would have to be compiled.
+
+3.  Start LedFx. Its page opens in your browser:
+
+    ``` console
+    $ ledfx --open-ui
+    ```
+
+    If the terminal doesn't find `ledfx`, run `uv tool update-shell`, and open a new terminal.
+
+| You want to | Command |
+|---|---|
+| Update LedFx | `uv tool upgrade ledfx` |
+| Remove LedFx. Your settings stay | `uv tool uninstall ledfx` |
+| Try LedFx without installing it | `uvx --python 3.12 ledfx --open-ui` |
+
+To have it start with the computer, see
+[Start LedFx with the computer](launch.md#start-ledfx-with-the-computer).
+
+This is for LedFx 3.0.0 and newer. LedFx 2.2.1 needs a C compiler as well, also on Windows and a Mac:
+on Debian and Ubuntu that is the package `build-essential`, on Fedora and Arch `gcc`.
+
+If you manage Python yourself, `pip install ledfx` works too, best with Python 3.12.
+
+### Change from pip to uv
+
+Your settings stay: they are in [a folder of their own](troubleshoot/trouble.md#where-ledfx-keeps-its-files).
+
+1.  Quit LedFx. If it starts with the computer, turn that off.
+2.  Remove the old LedFx. If it is in a virtual environment, delete the folder of that. Otherwise run
+    `python -m pip uninstall ledfx`.
+3.  [Install LedFx with uv](#install-with-uv).
+
 :::{warning}
-This way of installing is still in development. Use it at your discretion.
+Did you install LedFx with the script from `install.ledfx.app`? It put LedFx into `~/.ledfx`, together
+with your settings. Don't delete that folder, and don't run the script again: its **Uninstall** and
+**Repair** delete it, and its **Update** leaves out parts that LedFx 3.0.0 needs. In place of step 2,
+run `sudo systemctl disable --now ledfx`, so that the old LedFx doesn't start any more.
 :::
-
-:::{note}
-To use LedFx on a Pi you need a USB audio card, or a loopback device in software, such as
-[aloop](https://www.alsa-project.org/wiki/Matrix:Module-aloop).
-:::
-
-Verify you have Python 3.11 through 3.14 by running `python3 --version`
-
-**1.** Modify /usr/share/alsa/alsa.conf:
-
-We need to change the default audio card from the built-in hardware on
-the pi to the USB audio card in use.
-
-``` console
-$ sudo nano /usr/share/alsa/alsa.conf
-```
-
-Look for the following lines and change them accordingly:
-
-FROM:
-
-``` shell
-defaults.ctl.card 0
-defaults.pcm.card 0
-```
-
-TO:
-
-``` shell
-defaults.ctl.card 1
-defaults.pcm.card 1
-```
-
-**2.** Install LedFx and all the dependencies using our [LedFx Bash
-Install Script](https://install.ledfx.app):
-
-``` console
-$ curl -sSL https://install.ledfx.app/ | bash
-```
-
-To drive an LED strip wired to the Pi itself, see
-[Raspberry Pi SPI Device](devices/spi_ws281x.md).
 
 ## Docker
 
-LedFx can be run in a Docker container with some limitations – graphical entity-based features such as **Clone** will not work.
+These steps are for Docker on Linux. The image is for Intel, AMD and 64-bit ARM processors.
 
-Prebuilt multi-architecture images are published to:
-- **GitHub Container Registry (GHCR)**: [ghcr.io/ledfx/ledfx](https://ghcr.io/ledfx/ledfx)
-- **Docker Hub**: [hub.docker.com/r/ledfxorg/ledfx](https://hub.docker.com/r/ledfxorg/ledfx)
+1.  Make a file `docker-compose.yml` in a new folder:
 
-Example pull commands:
+    ``` yaml
+    services:
+      ledfx:
+        image: ghcr.io/ledfx/ledfx:latest
+        container_name: ledfx
+        restart: unless-stopped
+        network_mode: host  # so that LedFx finds your lights
+        volumes:
+          - ledfx-config:/home/ledfx/ledfx-config
+    volumes:
+      ledfx-config:
+    ```
 
-```bash
-# From GHCR
-docker pull ghcr.io/ledfx/ledfx:latest
+2.  In that folder, run `docker compose up -d`.
+3.  In your browser, open `http://ADDRESS:8888`, with the IP address of that computer in place of
+    `ADDRESS`.
 
-# From Docker Hub
-docker pull ledfxorg/ledfx:latest
-```
+To update LedFx, run `docker compose pull`, then `docker compose up -d`.
 
-Tags:
-- `latest` – most recent stable release
-- `edge` – development build from the `main` branch
+The tag `latest` is the newest release, and `edge` is what will be in the next one. The same image is on
+[Docker Hub](https://hub.docker.com/r/ledfxorg/ledfx) as `ledfxorg/ledfx`.
+
+**Where does the sound come from?** Easiest is [Music Assistant or
+Snapcast](guide/where_is_your_music.md#music-assistant-or-snapcast-plays-it): it comes through the
+network, and the container needs nothing more. For other ways, see [PulseAudio](#pulseaudio).
 
 ### The folder with your settings
 
-LedFx keeps its settings in `/home/ledfx/ledfx-config`. Put a volume there, as in the
-samples below, so that they outlive the container.
+LedFx keeps its settings in `/home/ledfx/ledfx-config`. The volume above lets them outlive the
+container.
 
-In the container LedFx runs as the user 1000:1000, and that user has to be able to
-write to the folder. A new volume is right by itself. A folder of your computer is not
-when root made it, and Docker makes one as root when it isn't there yet. So make it
-first:
+Do you want them in a folder of your computer? LedFx runs as the user 1000:1000 in the container,
+and has to be able to write there. Docker would make the folder as root, so make it yourself first:
 
-```bash
-mkdir -p ~/ledfx/config
-sudo chown 1000:1000 ~/ledfx/config
+``` console
+$ mkdir -p ~/ledfx/config
+$ sudo chown 1000:1000 ~/ledfx/config
 ```
 
-If the log says that LedFx can't write to `/home/ledfx/ledfx-config`, the folder or
-volume belongs to another user, for example because another image used it before. Give
-it to LedFx, and start the container again. If your container isn't called `ledfx`,
-write its name instead:
+Then write `~/ledfx/config` in place of the first `ledfx-config` under `volumes`.
 
-```bash
-docker run --rm --volumes-from ledfx busybox chown -R 1000:1000 /home/ledfx/ledfx-config
-docker start ledfx
+If the log says that LedFx can't write to `/home/ledfx/ledfx-config`, the folder or volume belongs to
+another user. This gives it, and all that is in it, to LedFx:
+
+``` console
+$ docker run --rm --volumes-from ledfx busybox chown -R 1000:1000 /home/ledfx/ledfx-config
+$ docker start ledfx
 ```
 
-### Pulseaudio
+If your container isn't called `ledfx`, write its name instead.
 
-There are two modes of running LedFx container with different behaviours of pulseaudio.
+### PulseAudio
 
-In pulseaudio server mode, pulseaudio is run as ledfx user and exposes pulseaudio socket at $HOME/.config/pulse/pulseaudio.socket.
+The container has a sound server of its own, PulseAudio. LedFx hears what other programs play on it.
 
-This socket can be shared to other applications which support pulseaudio, such as [shairport-sync](https://github.com/mikebrady/shairport-sync), or such players.
+**From an iPhone, iPad or Mac, with AirPlay.** Our
+[example](https://github.com/LedFx/LedFx/blob/main/ledfx_docker/docker-compose-example.yml) starts
+[shairport-sync](https://github.com/mikebrady/shairport-sync) beside LedFx. In the folder of the file,
+first make the one that the two share:
 
-The following guideline has been tailored to linux docker-compose or portainer stack.
+``` console
+$ mkdir pulse
+$ sudo chown 1000:1000 pulse
+```
 
-### LedFx container in pulseaudio server mode
+LedFx empties that folder when it starts, so keep nothing else there. This makes no sound: for that,
+you need one more AirPlay speaker.
 
-1. Create a folder "pulse" as your primary user with UID:GID=1000:1000
+**From the computer that Docker runs on**, if it has PulseAudio, and your user there has the number 1000
+(`id -u` tells you). Give `ledfx` these lines in `docker-compose.yml`:
 
-    ``` console
-    $ mkdir -p ~/ledfx/pulse
-    $ sudo chown 1000:1000 ~/ledfx/pulse
-    ```
-
-2. Docker-compose sample below should get LedFx running with pulseaudio socket in the folder ~/ledfx/pulse.
-
-    ``` yaml
+``` yaml
+    environment:
+      - PULSECLIENTMODE=1
     volumes:
-      ledfx-config:
-    services:
-      ledfx:
-        image: ghcr.io/ledfx/ledfx:latest
-        container_name: ledfx
-        restart: on-failure:3
-        network_mode: host
-        command: ["--offline", "--clear-effects"] #optional command line arguments passed to LedFx
-        volumes:
-        - ledfx-config:/home/ledfx/ledfx-config:rw # Path to LedFx configuration files
-        - $HOME/ledfx/pulse:/home/ledfx/.config/pulse:rw # Necessary when running in pulseaudio server mode. /path/to/ledfx/pulse should be with read write access for UID:GID=1000:1000
-    ```
+      - ledfx-config:/home/ledfx/ledfx-config
+      - /run/user/1000/pulse/native:/home/ledfx/.config/pulse/pulseaudio.socket
+```
 
-3. The below code can be appended to enable shairport-sync to play audio into LedFx container.
+LedFx then listens to that computer's default input, and you can
+[direct the sound to it](settings/directing_audio.md#linux). Its PulseAudio usually starts when you log
+in: start the container after that.
 
-    ``` yaml
-      shairportforledfx:
-        image: mikebrady/shairport-sync:latest
-        container_name: shairportforledfx
-        restart: on-failure:3
-        command: -o pa #Use this only if you do not provide a custom shairport-sync.conf file with pulseaudio backend.
-        depends_on:
-        ledfx:
-          condition: service_healthy #so that the pulseaudio socket is available before being mounted here
-        environment:
-        - PULSE_SERVER="unix:/tmp/pulseaudio.socket" # Path for PulseAudio socket
-        - PULSE_COOKIE="/tmp/cookie" # Path for PulseAudio cookie
-        volumes:
-        #- /path/to/shairportforledfx/shairport-sync.conf:/etc/shairport-sync.conf # Customised Shairport Sync configuration file. Ensure pulseaudio backend is selected. Suggested to set the ignore_volume_control to "yes" in general settings in shairport-sync.conf
-        - /path/to/ledfx/pulse:/tmp # PulseAudio socket when using that backend
-        logging:
-        options:
-          max-size: "200k"
-          max-file: "10"
-        network_mode: host
-    ```
+## Which processor
 
-4. The following can be appended to run another shairport-sync to play audio to audio hardware.
+Does LedFx not start, and say `NumPy was built with baseline optimizations: (X86_V2) but your machine
+doesn't support: (X86_V2)`? Then the processor lacks something that LedFx needs: on Intel and AMD, the
+level x86-64-v2, with SSE4.2 and POPCNT. ARM processors aren't affected.
 
-    ``` yaml
-      shairportaudio:
-        image: mikebrady/shairport-sync:latest
-        container_name: shairportaudio
-        restart: unless-stopped
-        devices:
-        - "/dev/snd"
-        volumes:
-        - $HOME/shairportaudio/shairport-sync.conf:/etc/shairport-sync.conf # Customised Shairport Sync configuration file.
-        logging:
-        options:
-          max-size: "200k"
-          max-file: "10"
-        networks:
-        spsnet:
-          ipv4_address: 192.168.1.234
-
-    networks:
-      spsnet:
-        name: spsnet
-        driver: macvlan
-        driver_opts:
-        # this is the hardware network interface of the docker host (ifconfig)
-        parent: eth0
-        ipam:
-        config:
-          # this is the subnet on which the docker host resides
-          # set in a range outside of the primary DHCP server
-          - subnet: 192.168.1.0/24
-            gateway: 192.168.1.2 # this is the IP address of the docker host
-            #use ip range 232 to 239 when using /29 as CIDR
-    ```
-
-5. A complete [docker-compose.yml](https://github.com/LedFx/LedFx/blob/main/ledfx_docker/docker-compose-example.yml) is available for a quick start.
-
-### LedFx container in pulseaudio client mode
-
-In LedFx pulseaudio client mode, LedFx container latches on to host's pulseaudio socket for audio input. Ensure the default recording input device is selected using pavucontrol or similar [pulseaudio command](https://wiki.archlinux.org/title/PulseAudio/Examples#Set_default_input_source) before starting the container. An assumption is that the default user is set to autologin in a headless setup, without which pulseaudio will not be running. This can cause issues when restarting the system, since docker containers usually start without a user login. Restart/recreate the container in that situation after logging in.
-
-1. Docker-compose sample below should get LedFx running in pulseaudio client mode.
-
-    ``` yaml
-    volumes:
-      ledfx-config:
-    services:
-      ledfx:
-        image: ghcr.io/ledfx/ledfx:latest
-        container_name: ledfx
-        restart: on-failure:3
-        network_mode: host
-        command: ["--offline", "--clear-effects"] #optional command line arguments passed to LedFx
-        environment:
-          - PULSECLIENTMODE=1 # Set to anything to use the PulseAudio client mode Ensure correct default source is set in host pulseaudio Eg using pactl set-default-source
-        volumes:
-        - ledfx-config:/home/ledfx/ledfx-config:rw # Path to LedFx configuration files
-        - /run/user/1000/pulse/native:/home/ledfx/.config/pulse/pulseaudio.socket # Necessary when running in pulseaudio client mode, to access host's PulseAudio socket
-        - $HOME/.config/pulse/cookie:/home/ledfx/.config/pulse/cookie:ro # Necessary when running in pulseaudio client mode, to access host's PulseAudio cookie
-    ```
-
-## Device Firmware
-
-LedFx sends to a controller with a firmware such as one of these. Then
-[add it as a light](guide/add_a_light.md).
-
-- [WLED](https://github.com/wled/WLED), for ESP32 and ESP8266: the one most people use
-- [ESPixelStick](https://github.com/forkineye/ESPixelStick), for ESP8266 and ESP32
+Often it is a virtual machine that hides it. In Proxmox, set the machine's processor type to `host` or
+`x86-64-v2` instead of `kvm64`, then shut the machine down and start it again. A restart from inside
+isn't enough.

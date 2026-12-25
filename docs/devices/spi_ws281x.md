@@ -39,11 +39,12 @@ Use bus 0 on every model before the Raspberry Pi 5. Bus 1 pauses after every
    $ sudo usermod -aG spi $USER
    ```
 
-3. Install LedFx with the `spi` extra. It is compiled during installation,
-   which needs `python3-dev`:
+3. Install the [packages for a Raspberry Pi and uv](../installing.md#raspberry-pi-installation). Then
+   install LedFx with the `spi` extra. This also adds it to a LedFx that you
+   installed with uv before:
 
    ``` console
-   $ pip install 'ledfx[spi]'
+   $ uv tool install --python 3.12 'ledfx[spi]'
    ```
 
 4. On a Raspberry Pi 3 or Zero 2, add `core_freq=250` to
