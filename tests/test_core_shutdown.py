@@ -169,6 +169,9 @@ def test_a_stopped_core_is_not_kept_alive_by_its_shutdown_task() -> None:
 
     core.stop(4)
     loop.run_forever()
+    # As the end of a real core does with its own: a thread lets go of its work, and
+    # so of the core, a moment after that is done.
+    loop.run_until_complete(loop.shutdown_default_executor())
     loop.close()
 
     assert [task for task in _tasks_in_flight if task.get_loop() is loop] == []
