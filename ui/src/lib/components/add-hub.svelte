@@ -3,7 +3,7 @@
 	import PageSection from './page-section.svelte';
 	import type { HubType, Settings } from '$lib/api/types';
 	import { m } from '$lib/paraglide/messages.js';
-	import { goTo, href } from '$lib/router.svelte';
+	import { goTo, href, router } from '$lib/router.svelte';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
 	import { byName } from '$lib/text';
 	import FoundList from './found-list.svelte';
@@ -17,7 +17,9 @@
 	let pairing = $state<PairDialog>();
 
 	async function add(config: Settings) {
-		goTo({ name: 'hub', id: await ledfx.api.addHub(type.id, config) }, { replace: true });
+		const from = router.current;
+		const id = await ledfx.api.addHub(type.id, config);
+		goTo({ name: 'hub', id }, { replace: true, from });
 	}
 </script>
 

@@ -1,5 +1,5 @@
 import { expect, test, vi } from 'vitest';
-import { goTo, router } from './router.svelte';
+import { goTo, parseRoute, router } from './router.svelte';
 import { watchDialog } from './state/open-dialogs';
 import { watchUnsaved } from './state/unsaved';
 
@@ -204,6 +204,28 @@ test('a link asks, and a page that the app leaves by itself does not', async () 
 	expect(history.length).toBe(entries);
 	expect(router.leaving).toBeUndefined();
 	forget();
+});
+
+test('what takes a while opens its page only for who is still there', async () => {
+	goTo({ name: 'devices' });
+	await shows('devices');
+	const from = router.current;
+	goTo({ name: 'audio' });
+	await shows('audio');
+	goTo({ name: 'log' }, { replace: true, from });
+	goTo({ name: 'log' }, { from });
+	expect([router.current.name, location.hash]).toEqual(['audio', '#/audio']);
+
+	history.back(); // to the same page, but no longer for that
+	await shows('devices');
+	goTo({ name: 'log' }, { replace: true, from });
+	expect(router.current.name).toBe('devices');
+
+	goTo({ name: 'log' }, { replace: true, from: router.current });
+	expect(router.current.name).toBe('log');
+
+	// An address of the classic page is no exception.
+	expect(parseRoute('#/home')).not.toBe(parseRoute('#/home'));
 });
 
 test('Back closes the dialog on top, and only then leaves the page', async () => {

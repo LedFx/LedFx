@@ -19,7 +19,7 @@
 	import { keepFocus } from '$lib/focus';
 	import { rowsOf } from '$lib/layout/layout';
 	import { m } from '$lib/paraglide/messages.js';
-	import { goTo, href } from '$lib/router.svelte';
+	import { goTo, href, router } from '$lib/router.svelte';
 	import { attempt } from '$lib/state/attempt';
 	import { connection } from '$lib/state/connection.svelte';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
@@ -204,6 +204,7 @@
 	const save = (name?: string) => (saving = saveAndLeave(name));
 	async function saveAndLeave(name?: string) {
 		let shows: VirtualId | null;
+		const from = router.current;
 		const focused = document.activeElement as HTMLElement | null;
 		isSaving = true;
 		try {
@@ -216,7 +217,7 @@
 		toast.success(m.effect_editor_saved({ name: name ?? base.effect.name }), {
 			description: shows ? m.effect_editor_runs({ light: lightName }) : undefined
 		});
-		goTo(shows ? { name: 'light', id: shows } : { name: 'own-effects' }, { replace: true });
+		goTo(shows ? { name: 'light', id: shows } : { name: 'own-effects' }, { replace: true, from });
 	}
 	const askToSave = () =>
 		attempt(m.effect_editor_not_saved(), async () => {

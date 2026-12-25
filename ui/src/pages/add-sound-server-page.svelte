@@ -8,7 +8,7 @@
 	import SettingsForm from '$lib/components/settings-form.svelte';
 	import TypeList from '$lib/components/type-list.svelte';
 	import { m } from '$lib/paraglide/messages.js';
-	import { goTo, href } from '$lib/router.svelte';
+	import { goTo, href, router } from '$lib/router.svelte';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
 	import NotFoundPage from './not-found-page.svelte';
 
@@ -22,12 +22,13 @@
 
 	/** Whoever adds one wants to hear it. */
 	async function add(type: SoundServerType, config: Settings) {
+		const from = router.current;
 		const added = await ledfx.api.addSoundServer(type, config);
 		const input = ledfx.audio.inputs.find(({ id }) => id === added);
 		if (input) {
 			await ledfx.api.chooseInput(input);
 		}
-		goTo({ name: 'audio' }, { replace: true });
+		goTo({ name: 'audio' }, { replace: true, from });
 	}
 </script>
 

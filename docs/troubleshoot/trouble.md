@@ -1,5 +1,10 @@
 # Misc Troubleshooting
 
+## Windows blocks or removes LedFx
+
+Is `LedFx.exe` gone, or does Windows Defender call it malware? Leave your protection on, and see
+[When Windows blocks or removes LedFx](../installing.md#when-windows-blocks-or-removes-ledfx).
+
 ## Firmware Issues
 
 ### WLED

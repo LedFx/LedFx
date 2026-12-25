@@ -302,6 +302,7 @@ Sendspin has `brings_covers` — the album-art resolver is never invoked for it.
 Key behaviour:
 - Subscribes to WinRT `CurrentSessionChanged` and `MediaPropertiesChanged` events
 - Forwards title, artist, album as `TrackMetadata` to the service
+- Parts the artist from the album for the Apple Music app, which sends "Artist — Album" as the artist; where a name leaves a doubt, the text stays as it is
 - Attaches only to a session that reports an artist or a duration, so a game launcher does not take over
 - Reads the player's cover and the playback timing in a worker thread; without a cover, the album-art resolver (MusicBrainz) looks for one
 - Silently no-ops on non-Windows platforms

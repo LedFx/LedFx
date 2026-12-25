@@ -11,7 +11,7 @@
 	import { Button } from '$lib/components/ui/button';
 	import { focusTitle } from '$lib/focus';
 	import { m } from '$lib/paraglide/messages.js';
-	import { goTo, href } from '$lib/router.svelte';
+	import { goTo, href, router } from '$lib/router.svelte';
 	import { attempt } from '$lib/state/attempt';
 	import { useLedFx } from '$lib/state/ledfx.svelte';
 	import { byName, inWords } from '$lib/text';
@@ -114,7 +114,9 @@
 	let pairing = $state<PairDialog>();
 	/** Its page lists what is behind it. */
 	async function choose({ type, config }: Offer) {
-		goTo({ name: 'hub', id: await ledfx.api.addHub(type as HubTypeId, config) });
+		const from = router.current;
+		const id = await ledfx.api.addHub(type as HubTypeId, config);
+		goTo({ name: 'hub', id }, { from });
 	}
 
 	async function move({ key, id, address, name }: Offer) {

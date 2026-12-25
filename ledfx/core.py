@@ -386,11 +386,11 @@ class LedFxCore:
             pystray.Menu.SEPARATOR,
             pystray.MenuItem("Open", self.open_ui, default=True),
             pystray.MenuItem("Check for Update", self.check_for_updates_from_tray),
-            pystray.MenuItem("Quit Ledfx", self.quit_from_tray),
+            pystray.MenuItem("Quit LedFx", self.quit_from_tray),
         )
 
     def quit_from_tray(self) -> None:
-        """Shut down because the user chose "Quit Ledfx" in the tray menu.
+        """Shut down because the user chose "Quit LedFx" in the tray menu.
 
         A menu action that takes an argument is called with the pystray
         icon, so the menu cannot call stop directly: the icon would become
