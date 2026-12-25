@@ -24,6 +24,7 @@ from cryptography.hazmat.primitives.asymmetric import ec, rsa
 from ledfx.configuration.models import LedFxConfig
 from ledfx.configuration.paths import get_ssl_certs
 from ledfx.http_manager import HttpServer
+from ledfx.https import ServedCertificate
 from tests.api_v2.live_client import greeted
 from tests.test_utilities import mqtt_certificates as certificates
 from tests.test_utilities.ports import port_of_its_own
@@ -31,6 +32,7 @@ from tests.test_utilities.running_ledfx import Certificate, RunningLedFx, start_
 
 HOST = "127.0.0.1"
 P_256 = ec.SECP256R1()
+PEM = serialization.Encoding.PEM
 GOOD = Certificate(certificates.FOR_LOCALHOST, certificates.SERVER_KEY)
 OF_ANOTHER_KEY = Certificate(certificates.FOR_LOCALHOST, certificates.SELF_SIGNED_KEY)
 NOT_PEM = Certificate("not a certificate", "not a key")
@@ -72,10 +74,9 @@ def self_signed(
         if password is None
         else serialization.BestAvailableEncryption(password)
     )
-    pem = serialization.Encoding.PEM
     return Certificate(
-        chain.public_bytes(pem).decode(),
-        key.private_bytes(pem, serialization.PrivateFormat.PKCS8, encryption).decode(),
+        chain.public_bytes(PEM).decode(),
+        key.private_bytes(PEM, serialization.PrivateFormat.PKCS8, encryption).decode(),
     )
 
 
@@ -245,7 +246,12 @@ async def test_https_is_there_after_a_restart_and_does_not_hold_up_a_stop(
 
 
 def core() -> MagicMock:
-    return MagicMock(icon=None, config=LedFxConfig(), loop=asyncio.get_running_loop())
+    return MagicMock(
+        icon=None,
+        stopping=False,
+        config=LedFxConfig(),
+        loop=asyncio.get_running_loop(),
+    )
 
 
 @asynccontextmanager
@@ -487,8 +493,8 @@ async def test_a_look_at_the_certificate_that_fails_stops_nothing(
     GOOD.store(tmp_path)
     port_s = port_of_its_own()
     look = MagicMock(side_effect=ssl.SSLError("no certificate or crl found"))
-    monkeypatch.setattr("ledfx.http_manager.trouble_for_browsers", look)
-    caplog.set_level("DEBUG", logger="ledfx.http_manager")
+    monkeypatch.setattr("ledfx.https.trouble_for_browsers", look)
+    caplog.set_level("DEBUG", logger="ledfx.https")
 
     async with serving(tmp_path, port_s) as (_server, ledfx):
         assert await answers(f"https://{HOST}:{port_s}")
@@ -519,3 +525,203 @@ def test_no_certificate_is_nothing_to_tell(
 
     assert get_ssl_certs(str(tmp_path)) is None
     assert not caplog.records
+
+
+FIRST = self_signed(ec_key())
+RENEWED = self_signed(ec_key())
+RENEWED_RSA = self_signed(rsa.generate_private_key(65537, 2048))
+
+
+@pytest.fixture
+def looks_often(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("ledfx.https.SECONDS_BETWEEN_LOOKS", 0.05)
+
+
+async def served_at(port_s: int, name: str = HOST) -> str:
+    """The certificate that a new connection gets."""
+    context = ssl.create_default_context()
+    context.check_hostname = False
+    context.verify_mode = ssl.CERT_NONE
+    _reader, writer = await asyncio.open_connection(
+        HOST, port_s, ssl=context, server_hostname=name
+    )
+    try:
+        secured: ssl.SSLObject = writer.get_extra_info("ssl_object")
+        der = secured.getpeercert(binary_form=True)
+        assert der is not None
+        return x509.load_der_x509_certificate(der).public_bytes(PEM).decode()
+    finally:
+        writer.close()
+
+
+async def until_served(port_s: int, certificate: Certificate) -> None:
+    async with asyncio.timeout(20):
+        while await served_at(port_s) != certificate.chain:
+            await asyncio.sleep(0.05)
+
+
+@pytest.mark.usefixtures("looks_often")
+@pytest.mark.parametrize("renewed", [RENEWED, RENEWED_RSA], ids=["EC", "RSA"])
+async def test_new_connections_get_a_renewed_certificate_and_open_ones_go_on(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture, renewed: Certificate
+) -> None:
+    caplog.set_level("INFO", logger="ledfx.https")
+    chain, key = FIRST.store(tmp_path)
+    port_s = port_of_its_own()
+    context = ssl.create_default_context(cadata=FIRST.chain)
+    context.check_hostname = False
+
+    async with (
+        serving(tmp_path, port_s),
+        aiohttp.ClientSession() as session,
+        session.ws_connect(
+            f"wss://{HOST}:{port_s}/api/v2/websocket", ssl=context
+        ) as socket,
+    ):
+        client = await greeted(socket)
+        assert await served_at(port_s) == FIRST.chain
+
+        chain.write_text(renewed.chain, encoding="ascii")
+        key.write_text(renewed.key, encoding="ascii")
+        await until_served(port_s, renewed)
+
+        # A client that connects to a name says so in its first message.
+        assert await served_at(port_s, "localhost") == renewed.chain
+        # LedFx still answers on the websocket from before.
+        assert (await client.ask("nonsense", 7))["id"] == 7
+
+    said = [r.getMessage() for r in caplog.records if r.name == "ledfx.https"]
+    assert said == ["New HTTPS connections get the new certificate"]
+
+
+async def test_a_stop_ends_the_looks_at_the_certificate(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("ledfx.https.SECONDS_BETWEEN_LOOKS", 0)
+    look = MagicMock()
+    monkeypatch.setattr(ServedCertificate, "look_again", look)
+    FIRST.store(tmp_path)
+
+    async with serving(tmp_path, port_of_its_own()):
+        async with asyncio.timeout(20):
+            while not look.called:
+                await asyncio.sleep(0.01)
+
+    await asyncio.sleep(0.05)
+    look.reset_mock()
+    await asyncio.sleep(0.05)
+    look.assert_not_called()
+
+
+@asynccontextmanager
+async def listening_with(certificate: ServedCertificate) -> AsyncIterator[int]:
+    """The port of a server that presents this certificate."""
+    server = await asyncio.start_server(
+        lambda _reader, writer: writer.close(),
+        HOST,
+        0,
+        ssl=certificate.listener_context,
+    )
+    async with server:
+        port: int = server.sockets[0].getsockname()[1]
+        yield port
+
+
+async def test_a_look_between_the_copies_of_the_two_files_is_no_trouble(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    chain, key = FIRST.store(tmp_path)
+    certificate = ServedCertificate(str(chain), str(key))
+    async with listening_with(certificate) as port:
+        chain.write_text(RENEWED.chain, encoding="ascii")
+        certificate.look_again()
+        assert await served_at(port) == FIRST.chain
+
+        key.write_text(RENEWED.key, encoding="ascii")
+        certificate.look_again()
+        assert await served_at(port) == RENEWED.chain
+
+    assert not caplog.records
+
+
+async def test_new_files_with_the_times_and_sizes_of_the_old_are_seen(
+    tmp_path: Path,
+) -> None:
+    chain, key = FIRST.store(tmp_path)
+    # Text after the certificate is no part of it.
+    size = max(len(FIRST.chain), len(RENEWED.chain))
+    chain.write_text(FIRST.chain.ljust(size, "\n"), encoding="ascii")
+    before = chain.stat()
+    certificate = ServedCertificate(str(chain), str(key))
+    async with listening_with(certificate) as port:
+        chain.write_text(RENEWED.chain.ljust(size, "\n"), encoding="ascii")
+        key.write_text(RENEWED.key, encoding="ascii")
+        for file in (chain, key):
+            os.utime(file, ns=(before.st_atime_ns, before.st_mtime_ns))
+        assert chain.stat().st_size == before.st_size
+
+        certificate.look_again()
+
+        assert await served_at(port) == RENEWED.chain
+
+
+def half_copied(chain: Path, key: Path) -> None:
+    chain.write_text(RENEWED.chain[:300], encoding="ascii")
+
+
+def only_one_copied(chain: Path, key: Path) -> None:
+    chain.write_text(RENEWED.chain, encoding="ascii")
+
+
+def both_gone(chain: Path, key: Path) -> None:
+    chain.unlink()
+    key.unlink()
+
+
+@pytest.mark.parametrize(
+    ("change", "reason"),
+    [
+        (half_copied, "fullchain.pem"),
+        (only_one_copied, "privkey.pem is not the key of"),
+        (without_key, "no privkey.pem"),
+        (both_gone, "no fullchain.pem and no privkey.pem"),
+    ],
+)
+async def test_files_that_ledfx_cannot_use_change_nothing_and_are_named_once(
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+    change: Callable[[Path, Path], None],
+    reason: str,
+) -> None:
+    chain, key = FIRST.store(tmp_path)
+    certificate = ServedCertificate(str(chain), str(key))
+    async with listening_with(certificate) as port:
+        change(chain, key)
+        for _ in range(4):
+            certificate.look_again()
+            assert await served_at(port) == FIRST.chain
+
+        (said,) = [record.getMessage() for record in caplog.records]
+        assert "goes on with the one it has" in said
+        assert reason in said
+
+        chain.write_text(RENEWED.chain, encoding="ascii")
+        key.write_text(RENEWED.key, encoding="ascii")
+        certificate.look_again()
+        assert await served_at(port) == RENEWED.chain
+
+
+def test_a_new_certificate_out_of_its_time_is_named(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    chain, key = FIRST.store(tmp_path)
+    certificate = ServedCertificate(str(chain), str(key))
+    expired = self_signed(ec_key(), timedelta(days=-2))
+    chain.write_text(expired.chain, encoding="ascii")
+    key.write_text(expired.key, encoding="ascii")
+
+    for _ in range(3):
+        certificate.look_again()
+
+    (said,) = [record.getMessage() for record in caplog.records]
+    assert "has expired" in said
