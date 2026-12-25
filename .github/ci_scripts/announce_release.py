@@ -1,7 +1,9 @@
 """Deliver a published REST GitHub release to Discord with durable recovery.
 
-Usage: python3 .github/ci_scripts/announce_release.py RELEASE_JSON [--dry-run]
-RELEASE_JSON is `gh api repos/REPO/releases/tags/TAG`. Production requires
+Usage: python3 .github/ci_scripts/announce_release.py RELEASE_JSON PYPROJECT [--dry-run]
+RELEASE_JSON is `gh api repos/REPO/releases/tags/TAG`. PYPROJECT is the
+pyproject.toml of that tag: its [tool.release-ci] names the files that the
+release has to have, as it does for the publisher. Production requires
 GITHUB_REPOSITORY, RELEASE_STATE_TOKEN and both Discord webhook secrets.
 SHAUNS_OPENROUTER_KEY is optional; OPENROUTER_MODEL defaults to openrouter/auto.
 Dry runs preview the full notes and announcement without state or Discord writes.
@@ -16,6 +18,7 @@ import os
 import re
 import sys
 import time
+import tomllib
 from http.client import HTTPException
 from pathlib import Path
 from typing import Literal, TypedDict, cast
@@ -254,7 +257,16 @@ def valid_id(value: object) -> bool:
     return isinstance(value, str) and bool(SNOWFLAKE.fullmatch(value))
 
 
-def validate_release(release: object, repository: str) -> Source:
+def published_files(pyproject: Path, version: str) -> set[str]:
+    """The names of the files that the publisher uploads to a release."""
+    config = tomllib.loads(pyproject.read_text(encoding="utf-8"))
+    return {
+        name.format(tag_version=version)
+        for name in config["tool"]["release-ci"]["assets"]
+    }
+
+
+def validate_release(release: object, repository: str, pyproject: Path) -> Source:
     if not valid_repository(repository) or not isinstance(release, dict):
         raise ValueError("Invalid repository or release")
     tag, body, url = (release.get(key) for key in ("tag_name", "body", "html_url"))
@@ -270,26 +282,18 @@ def validate_release(release: object, repository: str) -> Source:
         or url != f"https://github.com/{repository}/releases/tag/{tag}"
     ):
         raise ValueError("Invalid published release metadata")
-    expected = {
-        f"LedFx-{tag[1:]}-{suffix}"
-        for suffix in (
-            "win-x64.zip",
-            "win-x64-setup.zip",
-            "osx-arm64.tar.gz",
-            "osx-intel.tar.gz",
-        )
-    }
+    expected = published_files(pyproject, tag[1:])
     assets = release.get("assets")
     if (
         not isinstance(assets, list)
-        or len(assets) != 4
+        or len(assets) != len(expected)
         or any(
             not isinstance(asset, dict) or not isinstance(asset.get("name"), str)
             for asset in assets
         )
         or {asset["name"] for asset in assets} != expected
     ):
-        raise ValueError("Release needs the four expected versioned archives")
+        raise ValueError("Release needs exactly the files that pyproject.toml names")
     return {
         "repository": repository,
         "release_id": release["id"],
@@ -494,11 +498,14 @@ def deliver(source: Source, webhook: str, thread_webhook: str, token: str) -> No
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("release_json", type=Path)
+    parser.add_argument("pyproject", type=Path)
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
     try:
         release = json.loads(args.release_json.read_text(encoding="utf-8"))
-        source = validate_release(release, os.environ.get("GITHUB_REPOSITORY", ""))
+        source = validate_release(
+            release, os.environ.get("GITHUB_REPOSITORY", ""), args.pyproject
+        )
         if args.dry_run:
             print(
                 f"Release thread: LedFx {source['tag']}\n\n{source['body']}\n\nRelease and downloads: {source['url']}"
