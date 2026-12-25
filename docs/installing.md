@@ -1,31 +1,14 @@
 # Installation and Setup
 
-LedFx is a network controller that aims to enable synchronization of
-multiple lights across a network. To be able to add your LED strips to
-LedFx your device needs to be capable of receiving data via one of the
-supported protocols. See below for a list of tested ESP8266 firmware
-that can be used with LedFx.
+LedFx runs on a computer with Windows, macOS or Linux, on a Raspberry Pi, or in Docker. Your
+lights and that computer have to be on the same network. For the lights themselves, see
+[Add a light](guide/add_a_light.md).
 
-Here is everything you need to get started with LedFx:
+Where you install LedFx with `pip`, you need Python 3.11, 3.12, 3.13 or 3.14. It doesn't work with an
+older or a newer one.
 
-> 1.  A Computer (or Raspberry Pi) with Python 3.11 to 3.14
-> 2.  An E1.31 capable device with addressable LEDs connected
-
-:::: warning
-::: title
-Python Version Support
-:::
-
-LedFx supports Python versions 3.11 through 3.14 only (matching `pyproject.toml`).
-Using Python outside this range (e.g., 3.15+) is explicitly unsupported and may cause non-deterministic failures.
-::::
-
-Here is a list of tested ESP8266 firmware that works with LedFx:
-
-> -   [WLED](https://github.com/Aircoookie/WLED) is preferred and has
->     lots of great firmware effects (ESP32/ESP8266)
-> -   [ESPixelStick](https://github.com/forkineye/ESPixelStick) is a
->     great E1.31 based firmware
+Do you want to try what isn't released yet? Take the [Docker image](#docker) `edge`, or
+[run LedFx from its code](developer/developer.md).
 
 ## Which processor
 
@@ -96,11 +79,21 @@ $ .\ledfx-venv\Scripts\python -m ledfx --open-ui
 
 ## Linux Installation
 
-To install on Linux first ensure you have Python 3.11 through 3.14 installed.
+To install on Linux first ensure you have Python 3.11 through 3.14 installed, and the
+library PortAudio. On Debian and Ubuntu that is `sudo apt install libportaudio2`.
 
 1.  Install LedFx and all the dependencies using pip:
 
     ``` console
+    $ python -m pip install ledfx
+    ```
+
+    If it says `externally-managed-environment`, make a [python
+    venv](https://docs.python.org/3/tutorial/venv.html) first, and install LedFx in that:
+
+    ``` console
+    $ python3 -m venv ~/ledfx-venv
+    $ source ~/ledfx-venv/bin/activate
     $ python -m pip install ledfx
     ```
 
@@ -111,6 +104,19 @@ To install on Linux first ensure you have Python 3.11 through 3.14 installed.
     ```
 
 ## macOS Installation
+
+The easiest way is the app, for macOS 14 or newer:
+
+1.  [Download the latest release](https://download.ledfx.app): the file that ends in
+    `osx-arm64.tar.gz` for a Mac with Apple silicon, or in `osx-intel.tar.gz` for one with an
+    Intel processor.
+2.  Open the file to unpack it, and move the app into your **Applications** folder.
+3.  Open the app. Apple hasn't checked it, so macOS may refuse at first. Then open **System
+    Settings > Privacy & Security**, and press **Open Anyway** beside its name.
+4.  Open <http://localhost:8888> in your browser.
+
+The rest of this section, and the next one, are for those who want to install LedFx with Python
+instead.
 
 To install on macOS first ensure you have Python 3.11 through 3.14 installed.
 

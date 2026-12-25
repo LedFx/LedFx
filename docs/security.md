@@ -27,7 +27,7 @@ If you previously had image assets on your local drive they will no longer be ac
     - Scenes
     - Playlists
 
-They will have to be updated manually using the new asset manager workflow, that explicitly places assets in an assets folder under .Ledfx directory.
+They will have to be updated manually using the new asset manager workflow, that explicitly places assets in an assets folder under the .ledfx directory.
 
 Please see the documentation at: [Assets Workflow](settings/asset_workflow.md)
 
@@ -58,7 +58,7 @@ If an endpoint fetches remote content from a user-provided URL, that can be abus
 Even though LedFx is usually run on a trusted LAN, users may:
 
 - Run LedFx headless,
-- Put Ledfx behind reverse proxies,
+- Put LedFx behind reverse proxies,
 - Integrate LedFx with Home Assistant,
 - Accidentally expose ports.
 

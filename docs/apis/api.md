@@ -3,6 +3,25 @@
 The REST APIs are undergoing active development, so some of the below
 APIs may change in time. APIs marked as (upcoming) are yet to be added.
 
+These parts have a page of their own:
+
+```{toctree}
+:maxdepth: 1
+
+global
+websocket
+websocket_client
+scenes
+playlists
+venues
+assets
+cache
+now_playing
+sendspin_servers
+snapcast_servers
+log
+```
+
 ## /api/info
 
 Information about LedFx

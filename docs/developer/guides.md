@@ -1,14 +1,36 @@
 # Developer Guides
 
-This section contains a limited set of detailed guides for developers working with LedFx features and APIs.
+Detailed guides for those who work on LedFx, or use its API.
 
 ```{toctree}
 :maxdepth: 1
 
-gradient_extraction
-melbanks
+api_design
 websocket_client_examples
 threading_model
+melbanks
+gradient_extraction
+../howto/complex_segments
+```
+
+## Texts
+
+```{toctree}
+:maxdepth: 1
+
+messages
+setting_texts
+translations
+```
+
+## Releases
+
+```{toctree}
+:maxdepth: 1
+
+releasing_a_patch
+release_automation
+crash_reports
 ```
 
 ## Developer Notes
@@ -27,11 +49,3 @@ dev_notes/audio-device-persistence-strategy
 dev_notes/audio-fallback-investigation
 dev_notes/client_sync_migration_guide
 ```
-
-## Related Documentation
-
-For API reference documentation, see:
-- [WebSocket API Reference](../apis/websocket.md)
-- [WebSocket Client Management API](../apis/websocket_client.md)
-- [Assets API](../apis/assets.md)
-- [Cache API](../apis/cache.md)

@@ -1,70 +1,27 @@
 # Document Development
 
-The documentation is written in markdown. Once you are finished
-making changes, you must build the documentation. To build the LedFx
-documentation follow the steps outlined below:
+The docs are in the folder `docs`, mostly in Markdown. [Read the Docs](https://docs.ledfx.app/)
+builds them again after each change on `main`.
 
-We have now migrated document dependency management and build to uv
-based.
+## Build them
 
-Building should be the same for all platforms.
-
-LedFx documentation builds should be run with Python 3.11 through 3.14 (the supported project range from `pyproject.toml`). Python versions outside this range are explicitly unsupported and may cause non-deterministic failures.
-
-:::: note
-::: title
-Note
-:::
-
-This is most simply built via VScode tasks as per [Docs in VScode](#docs-in-vscode) but instructions are provided below if you work in some other environment.
-
-::::
-
-The docs dependencies are defined in the `pyproject.toml` file, and managed by the uv framework.
-
-See [uv installation guide](https://docs.astral.sh/uv/getting-started/installation/)
-
-Run the following command in the LedFx source directory where pyproject.toml resides.
-
-To install the docs dependencies on top of the dev dependencies:
+You need [uv](https://docs.astral.sh/uv/getting-started/installation/), and Python 3.11 to 3.14. In
+the folder with `pyproject.toml`:
 
 ``` console
-uv sync --group docs
+$ uv run --group docs sphinx-build -a docs docs/build
 ```
 
-If you only want the docs dependencies then instead use:
+Then open `docs/build/index.html`. The build should end without a warning.
 
-``` console
-uv sync --only-group docs
-```
+In VS Code, the task **Build and Open Docs** does the same: press Ctrl+Shift+P, choose **Tasks: Run
+Task**, then the task.
 
-To build the documentation, run the following commands
+## Good to know
 
-``` console
-$ cd docs
-$ uv run sphinx-build -a -b html . build
-```
-
-The built docs can be checked in the docs/build directory by opening the index.html file.
-
-## Docs in VScode
-
-Tasks have been added to the .vscode file to make building docs smoother and removing any excuse not to improve them ( hint hint ).
-
-Although there are separate tasks defined in .vscode/tasks.json for
-dependency install, build and open in browser, they are configured such
-that it should be just a case of launching the task **Build and Open
-Docs**
-
-This should ensure dependencies are in place, build the docs and open
-the index.html in your default browser.
-
-Error detection in the build process to prevent the browser open is not
-yet implemented. This is a future enhancement.
-
-Find vscode tasks through ctrl+shift+p and type \"Tasks: Run Task\" and
-select the task **Build and Open Docs**
-
-Or better, install the Tasks extension by actboy168 into vscode and run
-the task from the bottom control bar. All tasks except \"Build and Open
-Docs\" are hidden to reduce clutter.
+- A new page needs a place in `index.rst`, in `devices/index_devices.rst` or in
+  `effects/index_effects.rst`.
+- LedFx, its release notes and other sites link to these pages. Don't rename or move one.
+- Write links between pages as relative ones, such as `../guide/effects.md`: they work on GitHub too.
+- `npm run screenshots` in `ui/` renews the pictures in `docs/_static/guide`. It needs ffmpeg for
+  the moving one, `lights.webp`, which the README shows as well.

@@ -257,12 +257,5 @@ ifconfig | grep mtu
 
 ## Need more help?
 
-Reach out to the LedFx team through Discord. Preferably copy and paste
-with your answers below
-
-> -   New build/recent upgrades?
-> -   python version?
-> -   LedFx version you are using?
-> -   restarted your PC and issue continues?
-> -   any changes/deleted your LedFx config file?
-> -   Problem:
+Ask on Discord, or open an issue: [Report a problem](../howto/report.md) says what others need to know to
+help you.

@@ -4,7 +4,7 @@ Thank you for your interest in contributing to LedFx. We welcome high-quality co
 
 To keep the project healthy and sustainable, please read the following guidelines carefully before opening a pull request.
 
-These guidelines should be seen as additional to those given in our [Code of Conduct](https://github.com/LedFx/LedFx/blob/main/CODE_OF_CONDUCT.md) and [How to Report an Issue](https://ledfx.readthedocs.io/en/latest/howto/report.html).
+These guidelines should be seen as additional to those given in our [Code of Conduct](https://github.com/LedFx/LedFx/blob/main/CODE_OF_CONDUCT.md) and [How to Report an Issue](howto/report.md).
 
 
 ---

@@ -1,9 +1,9 @@
 # Govee Device
 
-Ledfx has now added support for Govee LAN enabled devices that are Razer
+LedFx has now added support for Govee LAN enabled devices that are Razer
 / Dreamview compatible.
 
-Ledfx has only limited access to examples, so if you find a device that
+LedFx has only limited access to examples, so if you find a device that
 should be supported by is not, please raise in discord [Help and
 Support](https://discord.gg/h3Atx4mkCh)
 
@@ -12,7 +12,7 @@ link under the [Supports Razer/Dreamview
 tab](https://desktop.govee.com/razer/devices)
 
 It is not known exhaustively, which of these are truly functional
-against ledfx current integration.
+against the current LedFx integration.
 
 **Be aware:** An active session from LedFx towards a Govee device may
 prevent the Govee Desktop app from opening correctly, it may appear
@@ -52,7 +52,7 @@ Currently investigated matrix lights include:
 
 #### H70B1 Curtain Lights 520
 
-DO NOT PURCHASE FOR LEDFX - No Matrix support
+DO NOT PURCHASE FOR LedFx - No Matrix support
 
 Reasonable 1d effects, one segment per vertical drop for a total of 20
 
@@ -60,7 +60,7 @@ Ceases to work about 20
 
 #### H6811 Net Lights 480
 
-STRONGLY NOT RECOMMENDED FOR USE WITH LEDFX - Considered incompatible
+STRONGLY NOT RECOMMENDED FOR USE WITH LedFx - Considered incompatible
 
 No apparent effect from the strech bit, all colors sent are stretched
 across the first 224 pixels using a correct header. No apparent way to
@@ -111,11 +111,11 @@ fixed IP address.
 
 You also need the device segment count from the Light Panel Layout page,
 which is under Layout and Calibration. In this example the segment count
-which you will use in the pixel count field in ledfx is 10.
+which you will use in the pixel count field in LedFx is 10.
 
 ![Adding a device](../_static/devices/govee/segments.jpg)
 
-## Ledfx Device Configuration
+## LedFx Device Configuration
 
 LedFx [finds Govee lights](finding_devices.md) by itself once LAN Control is on. It
 can't tell how many segments a light has, nor whether it takes LedFx's effects: enter
@@ -142,7 +142,7 @@ Press **Add**. Its light opens next.
 ## Connection refresh
 
 If **Send without an answer** is off, as it is by default, and the Govee device does not
-respond to a device status enquirey at ledfx startup, it will be marked
+respond to a device status enquirey at LedFx startup, it will be marked
 offline.
 
 If the device is powered on, or otherwise made available after startup,
@@ -152,5 +152,5 @@ the Govee device.
 ![Refesh connection](../_static/devices/govee/refresh.png)
 
 If you have firewall issues blocking Port 4002 the status check can be
-disabled by switching on **Send without an answer**, under **Advanced**. Ledfx will assume that the
+disabled by switching on **Send without an answer**, under **Advanced**. LedFx will assume that the
 devices is available.

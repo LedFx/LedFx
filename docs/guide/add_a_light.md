@@ -42,6 +42,29 @@ LEDs**: with too low a number, the last ones stay dark.
 | Stage lights, or another LED controller | **Art-Net**, **E1.31 (sACN)** or **DDP**, whichever it takes |
 | No lights yet | **Dummy**: you see the effects on the screen only |
 
+## Make your own strip
+
+No LEDs yet? You can put a strip together yourself, with a small controller that runs
+[WLED](https://kno.wled.ge/):
+
+![LedFx on a computer sends over Wi-Fi to a WLED controller, which has an LED strip](../_static/topology.png)
+
+| You need | For example |
+|---|---|
+| An LED strip whose LEDs can each have their own color | WS2812B, 5 volts, 60 LEDs a meter, 5 meters |
+| A controller | A board with an ESP32 or an ESP8266 |
+| A power supply for both | 5 volts, 10 amps |
+| Something to connect the wires | Soldering iron and solder |
+
+1. Connect the strip and the controller: see
+   [WLED's guide](https://kno.wled.ge/basics/getting-started/).
+2. [Install WLED](https://kno.wled.ge/basics/install-binary/) on the controller, and connect it to
+   your Wi-Fi.
+3. Open WLED's own page on the computer that LedFx runs on. If you can switch the strip on there,
+   LedFx can use it too.
+
+For most people this is the hard part. On [Discord](https://discord.gg/xyyHEquZKQ) others help you with it.
+
 ## It doesn't light up
 
 - **Devices** says whether LedFx reaches the device. If it is offline, it says why.
