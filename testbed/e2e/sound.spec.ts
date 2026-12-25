@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { MusicAssistant } from '../setup/music-assistant.ts';
 import { PORTS } from '../testbed.ts';
-import { expect, inside, type LedFx, test } from './fixtures.ts';
+import { expect, inside, type LedFx, logged, test } from './fixtures.ts';
 import { pulseOf } from './frames.ts';
 
 /** LedFx only listens while an effect wants sound. */
@@ -32,7 +32,7 @@ test('LedFx hears what this computer plays', async ({ page, ledfx, wall }) => {
 		const beat = pulseOf(await wall.record('ddp', 4), 300, 800);
 		expect(Math.abs(beat - 500)).toBeLessThanOrEqual(20);
 	} finally {
-		inside('ledfx', ['sh', '-c', 'pkill paplay || true']);
+		inside('ledfx', ['sh', '-c', 'pkill paplay || [ $? = 1 ]']);
 	}
 	await expect(status).toContainText('silence');
 });
@@ -47,6 +47,31 @@ test('LedFx finds a Sendspin server, by the name it gives itself, and hears it',
 	await page.getByRole('button', { name: 'Add Test bed' }).click({ timeout: 15_000 });
 	const status = await listenTo(page, 'Test bed');
 	await expect(status).toContainText('hears sound', { timeout: 15_000 });
+});
+
+test('the server that plays is chosen and plays on when the one before it is removed', async ({
+	page,
+	ledfx
+}) => {
+	await wantSound(ledfx);
+	const first = await ledfx.addSendspin('First', 'ws://music-assistant:8927/sendspin');
+	await ledfx.addSendspin('Second', 'ws://sendspin:8927/sendspin');
+	const connects = 'Connecting to Sendspin server';
+	const before = new Date();
+	const status = await listenTo(page, 'Second');
+	await expect(status).toContainText('hears sound', { timeout: 15_000 });
+	expect(logged('ledfx', before)).toContain(connects);
+
+	const start = new Date();
+	await ledfx.call('DELETE', `/api/v2/sendspin-servers/${first.id}`);
+	await expect(page.getByRole('radio', { name: 'First' })).toBeHidden();
+	await expect(page.getByRole('radio', { name: 'Second' })).toBeChecked();
+	// What the classic page and Home Assistant go by: a number, which is another one now.
+	const { active_device_index, devices } = await ledfx.call('GET', '/api/audio/devices');
+	expect(devices[active_device_index]).toMatch(/second$/i);
+	await page.waitForTimeout(3000);
+	await expect(status).toContainText('hears sound');
+	expect(logged('ledfx', start)).not.toContain(connects);
 });
 
 test('LedFx hears what a Snapserver plays', async ({ page, ledfx }) => {

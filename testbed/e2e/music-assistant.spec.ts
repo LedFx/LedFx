@@ -1,6 +1,6 @@
 import { MusicAssistant } from '../setup/music-assistant.ts';
 import { PORTS } from '../testbed.ts';
-import { COLOR, expect, test } from './fixtures.ts';
+import { COLOR, expect, type LedFx, test } from './fixtures.ts';
 
 /** Speakers of Music Assistant's own, for trying things out. LedFx is none of them. */
 const [KITCHEN, BEDROOM] = ['Demo Open Speaker', 'Demo Guest Speaker'];
@@ -10,6 +10,16 @@ test.afterEach(async () => {
 	const { player_id: queue_id } = await music.player(KITCHEN);
 	await music.do('player_queues/stop', { queue_id });
 });
+
+async function connect(ledfx: LedFx) {
+	const token = await music.makeToken('LedFx');
+	const config = { name: 'Rooms', ip_address: 'music-assistant', token };
+	await ledfx.call('POST', '/api/v2/integrations', {
+		type: 'music_assistant',
+		config,
+		active: true
+	});
+}
 
 test('LedFx knows the song on another speaker of Music Assistant, and pauses it', async ({
 	page,
@@ -51,6 +61,31 @@ test('LedFx knows the song on another speaker of Music Assistant, and pauses it'
 	await expect.poll(state).toBe('playing');
 });
 
+test('the lights take the colors of the cover that shows when that is switched on', async ({
+	page,
+	ledfx,
+	wall
+}) => {
+	const GREEN = '#00ff00';
+	const shelf = await ledfx.addShelf();
+	const gradient = `linear-gradient(90deg, ${GREEN} 0%, ${GREEN} 100%)`;
+	await ledfx.setEffect(shelf, 'gradient', { ...COLOR, gradient });
+	await connect(ledfx);
+	await page.goto('/#/now-playing');
+	await music.playOn(KITCHEN);
+	const plays = page.getByRole('group', { name: 'What plays' });
+	await expect(plays.locator('img')).toBeVisible({ timeout: 15_000 });
+	await wall.becomes('ddp', 50, GREEN);
+	const colors = page.getByRole('region', { name: 'Colors from the cover' }).getByRole('switch');
+	try {
+		await colors.click();
+		await expect.poll(async () => (await wall.pixels('ddp')).includes(GREEN)).toBe(false);
+	} finally {
+		const config = { gradient: { enabled: false } };
+		await ledfx.call('PATCH', '/api/v2/now-playing', { config });
+	}
+});
+
 test('a scene starts at the moment that was chosen in a song, the next time it plays', async ({
 	page,
 	ledfx,
@@ -60,13 +95,7 @@ test('a scene starts at the moment that was chosen in a song, the next time it p
 	const shelf = await ledfx.addShelf();
 	await ledfx.setEffect(shelf, 'single_color', { ...COLOR, color: RED });
 	await ledfx.addScene('Drop', shelf, BLUE);
-	const token = await music.makeToken('LedFx');
-	const config = { name: 'Rooms', ip_address: 'music-assistant', token };
-	await ledfx.call('POST', '/api/v2/integrations', {
-		type: 'music_assistant',
-		config,
-		active: true
-	});
+	await connect(ledfx);
 
 	await page.goto('/#/now-playing');
 	await music.playOn(KITCHEN);
