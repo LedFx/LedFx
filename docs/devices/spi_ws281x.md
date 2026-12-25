@@ -47,6 +47,13 @@ Use bus 0 on every model before the Raspberry Pi 5. Bus 1 pauses after every
    $ uv tool install --python 3.12 'ledfx[spi]'
    ```
 
+   Did you install LedFx with [our script](../installing.md#with-the-32-bit-raspberry-pi-os), as for the
+   32-bit Raspberry Pi OS? Then run this instead. The script's **Update** keeps it:
+
+   ``` console
+   $ ~/.ledfx/bin/python -m pip install 'ledfx[spi]'
+   ```
+
 4. On a Raspberry Pi 3 or Zero 2, add `core_freq=250` to
    `/boot/firmware/config.txt`. On a Raspberry Pi 4, add `core_freq=500` and
    `core_freq_min=500`. Then restart the Pi. Without these settings the SPI
