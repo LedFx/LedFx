@@ -111,7 +111,7 @@ export function parseRoute(hash: string): Route {
 		}
 		const classic = section.toLowerCase();
 		if (Object.hasOwn(CLASSIC_SECTIONS, classic) && (values.length === 0 || classic === 'device')) {
-			return CLASSIC_SECTIONS[classic]!;
+			return { ...CLASSIC_SECTIONS[classic]! }; // each visit has its own
 		}
 	} catch {
 		// Not percent-encoded text: no link of ours.

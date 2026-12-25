@@ -1,5 +1,5 @@
 import { expect, test, vi } from 'vitest';
-import { goTo, router } from './router.svelte';
+import { goTo, parseRoute, router } from './router.svelte';
 import { watchDialog } from './state/open-dialogs';
 import { watchUnsaved } from './state/unsaved';
 
@@ -223,6 +223,9 @@ test('what takes a while opens its page only for who is still there', async () =
 
 	goTo({ name: 'log' }, { replace: true, from: router.current });
 	expect(router.current.name).toBe('log');
+
+	// An address of the classic page is no exception.
+	expect(parseRoute('#/home')).not.toBe(parseRoute('#/home'));
 });
 
 test('Back closes the dialog on top, and only then leaves the page', async () => {
