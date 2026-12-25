@@ -5,12 +5,12 @@ import asyncio
 import logging
 from typing import TYPE_CHECKING
 
-from ledfx.configuration.migrations.song_moments import song_name_of
 from ledfx.configuration.models import SongMoment
 from ledfx.errors import SafeMode, ensure_writable
 from ledfx.events import Event, Resource, ResourceChangedEvent
 from ledfx.loop_thread import assert_loop_thread
 from ledfx.nowplaying.models import TrackMetadata
+from ledfx.nowplaying.same_song import Song, is_same_song
 
 if TYPE_CHECKING:
     from ledfx.core import LedFxCore
@@ -24,24 +24,6 @@ _SONG_BEGINS_MS = 2000
 # The position goes back by up to a second as a player buffers or pauses. Only a
 # bigger step is somebody's jump.
 _JUMP_MS = 2000
-
-
-def is_of(moment: SongMoment, track: TrackMetadata) -> bool:
-    """Whether a moment is one of this track: by Spotify's id, or where the player has
-    none by title and artist. A moment can have the first artist only, where a player
-    may tell them all."""
-    if track.song_id is not None:
-        return moment.song_id == track.song_id
-    if not track.title or not track.artist:
-        return False
-    name = song_name_of(moment.title, moment.artist).casefold()
-    title = f"{track.title} - ".casefold()
-    first_artist = name.removeprefix(title)
-    return (
-        name.startswith(title)
-        and first_artist != ""
-        and track.artist.casefold().startswith(first_artist)
-    )
 
 
 def _position_ms(track: TrackMetadata | None) -> float | None:
@@ -133,11 +115,12 @@ class SongMoments:
         # A moment that a change overtook still starts, but no old one that was
         # stored just now.
         after = max(self._passed_ms, position - _JUMP_MS)
+        song = Song.of(track)
         to_come = [
             moment
             for moment in self.all()
             if moment.position_ms > after
-            and is_of(moment, track)
+            and is_same_song(moment, song)
             and self._ledfx.scenes.get(moment.scene_id) is not None
         ]
         if not to_come:
