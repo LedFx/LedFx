@@ -442,6 +442,16 @@ def test_a_check_of_the_windows_app_is_tried_on_the_windows_app(
 
 
 @on_linux
+def test_a_check_of_the_install_script_is_tried(tmp_path: Path) -> None:
+    script = ".github/scripts/check_install.sh"
+    job = path(workflow("ci.yml"), "jobs", "smoke-install-script")
+    assert script in json.dumps(job)
+    assert mapping(job)["needs"] == ["plan", "lint", "package"]
+    assert "build" in kinds_for(tmp_path, script)
+    assert "build" in kinds_for(tmp_path, "installer/install.sh")
+
+
+@on_linux
 def test_only_the_windows_build_follows_its_own_answer() -> None:
     jobs = mapping(workflow("ci.yml")["jobs"])
     follow = {

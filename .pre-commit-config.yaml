@@ -107,7 +107,7 @@ repos:
         name: shellcheck
         entry: uv run --frozen --only-group dev shellcheck
         language: system
-        files: ^installer/install\.sh$
+        files: ^(installer/install|\.github/scripts/check_install)\.sh$
         require_serial: true
   # Type-coverage ratchet: pyrefly_errors.json holds the baseline; new errors
   # fail CI (--error-stale-baseline). Routine pay-down: fix errors, then prune

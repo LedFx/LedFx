@@ -50,7 +50,7 @@ out as well:
 | --- | --- |
 | [Merge queue](developer.md#the-merge-queue) | Lint, OpenAPI spec, the web UI's tests, tests on Ubuntu (Python 3.11 and 3.14) and Windows (3.14), and a Docker build that publishes nothing |
 | Merge to main | Docker, which publishes `edge`. The queue's other jobs run too if the queue hasn't tested that very commit |
-| Once a night, if main has changed | Lint, all macOS jobs, tests on Ubuntu (3.12 and 3.13) and Windows (3.11), the web UI's browser tests in Firefox and WebKit (Safari's engine), the Windows build and the Python package |
+| Once a night, if main has changed | Lint, all macOS jobs, tests on Ubuntu (3.12 and 3.13) and Windows (3.11), the web UI's browser tests in Firefox and WebKit (Safari's engine), the Windows build, the Python package and the install script |
 | Tag, manual run, release PR marked ready | Everything |
 
 If the nightly run fails, an issue named "The nightly CI run on main fails" is
@@ -88,6 +88,9 @@ release's script, and [latest](https://docs.ledfx.app/en/latest/install.sh) is m
 [ledfx-tools](https://github.com/LedFx/ledfx-tools), and that copy counts.** Make each change in both.
 Once a release has the script, the owner changes the redirect at Cloudflare to
 `https://docs.ledfx.app/en/stable/install.sh`, and the other copy goes.
+
+CI installs the newest LedFx from PyPI with it in Debian, and updates that to the wheel it has just
+built: `.github/scripts/check_install.sh`.
 
 ## Credentials and approvals
 
