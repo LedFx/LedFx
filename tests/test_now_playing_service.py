@@ -1013,6 +1013,7 @@ class TestNowPlayingServiceEvents:
 
 
 GRADIENT = "linear-gradient(90deg, rgb(255, 0, 0) 0%, rgb(0, 0, 255) 100%)"
+OTHER_GRADIENT = "linear-gradient(90deg, rgb(0, 255, 0) 0%, rgb(0, 0, 255) 100%)"
 BIRD = VirtualId("dj bird")
 MATRIX = VirtualId("matrix")
 EMPTY = VirtualId("empty")  # no segments: refuses every effect
@@ -1302,6 +1303,59 @@ class TestGradientAutoApplication:
         _png_with_gradient(service_v)
 
         assert eff.config.as_dict()["gradient"] != before
+
+    def test_switched_on_it_colors_the_lights_at_once(
+        self, service_v: NowPlayingService, ledfx_with_virtuals: MagicMock
+    ) -> None:
+        bird = _start(ledfx_with_virtuals, BIRD, "gradient")
+        matrix = _start(ledfx_with_virtuals, MATRIX, "gradient")
+        before = matrix.config.as_dict()["gradient"]
+        _png_with_gradient(service_v)
+
+        service_v.update_config({"gradient": {"enabled": True, "virtual_ids": [BIRD]}})
+        assert bird.config.as_dict()["gradient"] == GRADIENT
+        assert matrix.config.as_dict()["gradient"] == before
+
+        service_v.update_config({"gradient": {"virtual_ids": [BIRD, MATRIX]}})
+        assert matrix.config.as_dict()["gradient"] == GRADIENT
+
+    @pytest.mark.parametrize("colors", [GRADIENT, OTHER_GRADIENT])
+    def test_switched_on_with_another_variant_it_colors_the_lights_once(
+        self,
+        service_v: NowPlayingService,
+        ledfx_with_virtuals: MagicMock,
+        colors: str,
+    ) -> None:
+        """Two variants of a cover can have the same colors."""
+        effect = _start(ledfx_with_virtuals, BIRD, "gradient")
+        _png_with_gradient(service_v)
+        artwork = service_v.get_current().artwork
+        assert artwork is not None and artwork.gradients is not None
+        artwork.gradients["led_max"] = {"gradient": colors}
+        ledfx_with_virtuals.events.fired.clear()
+
+        service_v.update_config({"gradient": {"enabled": True, "variant": "led_max"}})
+
+        assert effect.config.as_dict()["gradient"] == colors
+        updates = [
+            event
+            for event in ledfx_with_virtuals.events.fired
+            if isinstance(event, EffectUpdatedEvent)
+        ]
+        assert len(updates) == 1
+
+    def test_another_setting_leaves_the_lights_alone(
+        self, service_v: NowPlayingService, ledfx_with_virtuals: MagicMock
+    ) -> None:
+        effect = _start(ledfx_with_virtuals, BIRD, "gradient")
+        service_v.update_config({"gradient": {"enabled": True}})
+        _png_with_gradient(service_v)
+        effect.update_config({"gradient": "#123456"})
+        picked = effect.config.as_dict()["gradient"]
+
+        service_v.update_config({"track_text": {"duration": 5}})
+
+        assert effect.config.as_dict()["gradient"] == picked
 
     def test_gradient_not_applied_when_disabled(self, service_v, ledfx_with_virtuals):
         eff = _start(ledfx_with_virtuals, BIRD, "gradient")

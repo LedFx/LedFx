@@ -151,6 +151,8 @@ Another place to search is an `AlbumArtProvider` (`album_art/base.py`), listed w
 | `track_text` | `VirtualManager.set_effect()` with `texter2d`: artist, album and title, cleaned as for the search | none |
 | `album_art` | the same, with `imagespin` | none |
 
+- Switching the gradient on, or adding virtuals to it, colors them at once if a cover shows. Track text
+  and cover wait for the next one.
 - Track text and cover start with `store=False`: a restart brings back the virtual's own effect. They
   need an open audio stream.
 - As an empty list means all virtuals for the gradient, deleting its only virtual switches it off

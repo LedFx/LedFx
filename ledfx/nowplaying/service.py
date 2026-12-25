@@ -918,6 +918,7 @@ class NowPlayingService:
 
         validated = NowPlayingConfig.model_validate(merged).model_dump()
         changed = validated != self._config
+        gradient_changed = validated["gradient"] != self._config["gradient"]
         self._config = validated
 
         # Apply gradient settings
@@ -929,8 +930,14 @@ class NowPlayingService:
         self._state.selected_gradient_variant = grad_cfg["variant"]
 
         # Re-resolve gradient if variant changed
+        colors_before = self._state.current_gradient
         if grad_cfg["variant"] != old_variant:
             self._update_current_gradient()
+        # Other colors are on the lights by now. The same ones aren't yet on those
+        # that were switched on or added.
+        same_colors = self._state.current_gradient == colors_before
+        if self._gradient_enabled and gradient_changed and same_colors:
+            self.apply_gradient_to_virtuals()
 
         # Persist to core config
         self._persist_config()
