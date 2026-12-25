@@ -112,7 +112,7 @@ test('MQTT: the name of a scene, to copy, starts it', async ({ page, request }) 
 	const messages = page.getByRole('region', { name: 'Start a scene' });
 	await expect(messages).toContainText('ledfx/SCENE');
 	await messages.getByRole('button', { name: 'Copy the name “Evening”' }).click();
-	await expect(page.getByText('Copied')).toBeVisible();
+	await expect(page.getByText('Copied', { exact: true })).toBeVisible();
 	expect(await pasted(page)).toBe('Evening');
 	await removeAndConfirm(page);
 	await expect(page.getByText('None yet.')).toBeVisible();

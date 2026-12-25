@@ -92,7 +92,7 @@ test.describe('on a phone', () => {
 		await expect(report).toBeFocused();
 		const text = await report.innerText();
 		await dialog.getByRole('button', { name: 'Copy the example report' }).click();
-		await expect(page.getByText('Copied')).toBeVisible();
+		await expect(page.getByText('Copied', { exact: true })).toBeVisible();
 		await page.keyboard.press('Escape');
 		await expect(open).toBeFocused();
 		expect((await pasted(page)).trim()).toBe(text.trim());
