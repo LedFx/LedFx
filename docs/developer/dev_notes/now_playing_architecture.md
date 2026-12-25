@@ -128,8 +128,10 @@ is one, and so does Spotify's app on Linux, in `mpris:trackid`. Windows and the 
    "- Topic" or "(Official Video)". What can belong to the name, as in "Roxy Music", only goes when
    the title begins with the artist without it: "Zara Larsson - Lush Life" on "Zara Larsson Music".
 2. LedFx searches MusicBrainz for recordings, from strict to loose: with the album, without it,
-   with the title as loose words, and with artist and title as plain text. All of these run, one
-   after the other, as the first match is often a compilation.
+   with the title as loose words, and with artist and title as plain text. The search ends at the
+   first good cover: that of the song itself, on a release of the artist's own that is no
+   compilation, live version or remix. Only without one do the looser searches run, and then the
+   best of the others counts.
 3. Every release of these recordings gets a score. It starts with MusicBrainz's own. The same or a
    similar title and artist count for it, also those of the release. A single comes before an album,
    and an album before an EP. A live version, remix or karaoke, a video, a compilation or
@@ -139,8 +141,15 @@ is one, and so does Spotify's app on Linux, in `mpris:trackid`. Windows and the 
    that `download_picture()` takes.
 
 The number of results, of releases tried and the time limits are constants at the top of
-`musicbrainz.py`. A request that fails counts as no result. LedFx remembers only the last track, so
-a song that comes back is searched for again.
+`musicbrainz.py`. LedFx remembers only the last track, so a song that comes back is searched for
+again.
+
+MusicBrainz allows one request a second, and LedFx keeps to it, whatever song or player asks. It
+also answers "currently busy" (503) to more than half of the requests at times, however slowly they
+come. LedFx then asks up to four times more, with longer and longer pauses, and gives up on this
+song. The provider raises `SearchFailed` for that, as for a missing connection, so that the
+resolver doesn't remember the song as one without a cover: it is searched for again when a player
+tells of it anew. The next track ends the search, also one that brings its own cover.
 
 Another place to search is an `AlbumArtProvider` (`album_art/base.py`), listed where
 `NowPlayingService` creates its resolver.

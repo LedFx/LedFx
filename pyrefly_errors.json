@@ -10736,16 +10736,6 @@
       "concise_description": "Cannot determine the type parameter `_VT` for generic class `dict[_KT, _VT]`"
     },
     {
-      "path": "tests/test_now_playing_musicbrainz.py",
-      "name": "implicit-any-empty-container",
-      "concise_description": "Cannot infer type of empty container; it will be treated as containing `Any`"
-    },
-    {
-      "path": "tests/test_now_playing_musicbrainz.py",
-      "name": "implicit-any-empty-container",
-      "concise_description": "Cannot infer type of empty container; it will be treated as containing `Any`"
-    },
-    {
       "path": "tests/test_now_playing_service.py",
       "name": "implicit-any-parameter",
       "concise_description": "`fire_event` is missing an annotation for parameter `event`"

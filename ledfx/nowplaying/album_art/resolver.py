@@ -13,7 +13,7 @@ import logging
 from typing import TYPE_CHECKING
 
 from ledfx.loop_thread import assert_loop_thread
-from ledfx.nowplaying.album_art.base import AlbumArtProvider
+from ledfx.nowplaying.album_art.base import AlbumArtProvider, SearchFailed
 from ledfx.nowplaying.models import TrackMetadata
 
 if TYPE_CHECKING:
@@ -128,6 +128,10 @@ class AlbumArtResolver:
             for provider in self._providers:
                 try:
                     data = await provider.resolve(metadata)
+                except SearchFailed as error:
+                    _LOGGER.warning("No cover for now: %s", error)
+                    self._last_key = None  # the same track may ask again
+                    continue
                 except Exception as exc:  # noqa: BLE001
                     _LOGGER.warning(
                         "AlbumArtResolver: provider %s raised: %s",

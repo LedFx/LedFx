@@ -6,7 +6,7 @@ import threading
 import urllib.error
 import urllib.request
 from email.message import Message
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock
 
 import pytest
 
@@ -15,6 +15,7 @@ from ledfx.nowplaying.album_art.musicbrainz import (
     _CAA_FRONT_URL,
     MusicBrainzArtProvider,
     _contains_bad_variant,
+    _rank_releases,
     _release_score,
 )
 from ledfx.nowplaying.models import TrackMetadata
@@ -142,64 +143,21 @@ def test_build_queries_escapes_embedded_quotes():
     ) in queries
 
 
-@pytest.mark.asyncio
-async def test_release_dedup_keeps_best_scoring_candidate(
-    monkeypatch: pytest.MonkeyPatch,
-):
-    provider = MusicBrainzArtProvider()
+def test_a_release_of_two_recordings_keeps_its_best_score() -> None:
+    def recording(recording_id: str, score: int, artist: str) -> dict:
+        return {
+            "id": recording_id,
+            "score": score,
+            "title": "Song",
+            "artist-credit": [{"name": "Artist"}],
+            "releases": [_release("Song", artist) | {"id": "rel1"}],
+        }
 
-    async def fake_search(_query):
-        return [
-            {
-                "id": "r1",
-                "score": 1,
-                "title": "Song",
-                "artist-credit": [{"name": "Artist"}],
-                "releases": [
-                    {
-                        "id": "rel1",
-                        "title": "Song",
-                        "artist-credit": [{"name": "Wrong"}],
-                        "release-group": {
-                            "primary-type": "single",
-                            "secondary-types": [],
-                        },
-                        "status": "Official",
-                    }
-                ],
-            },
-            {
-                "id": "r2",
-                "score": 100,
-                "title": "Song",
-                "artist-credit": [{"name": "Artist"}],
-                "releases": [
-                    {
-                        "id": "rel1",
-                        "title": "Song",
-                        "artist-credit": [{"name": "Artist"}],
-                        "release-group": {
-                            "primary-type": "single",
-                            "secondary-types": [],
-                        },
-                        "status": "Official",
-                    }
-                ],
-            },
-        ]
+    recordings = [recording("r1", 1, "Wrong"), recording("r2", 100, "Artist")]
+    (candidate,) = _rank_releases(recordings, "Artist", "Song", None)
 
-    monkeypatch.setattr(provider, "_build_queries", MagicMock(return_value=["q"]))
-    monkeypatch.setattr(provider, "_search_recordings", fake_search)
-
-    candidates = await provider._search_release_candidates(
-        artist="Artist",
-        title="Song",
-        album=None,
-    )
-
-    assert len(candidates) == 1
-    assert candidates[0].recording_id == "r2"
-    assert "release_artist_exact" in candidates[0].reason
+    assert candidate.recording_id == "r2"
+    assert "release_artist_exact" in candidate.reason
 
 
 def _finds(monkeypatch: pytest.MonkeyPatch, *releases: str) -> MusicBrainzArtProvider:
@@ -278,11 +236,8 @@ async def test_a_look_up_that_hangs_does_not_hold_the_next_release(
     assert found == cover
 
 
-async def test_the_artist_in_another_script_decides(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_the_artist_in_another_script_decides() -> None:
     """Two songs have the same title: 花, a flower."""
-    provider = MusicBrainzArtProvider()
     recordings = [
         {
             "id": artist,
@@ -293,9 +248,7 @@ async def test_the_artist_in_another_script_decides(
         }
         for artist, score in (("喜納昌吉", 100), ("藤井風", 98))
     ]
-    search = AsyncMock(return_value=recordings)
-    monkeypatch.setattr(provider, "_search_recordings", search)
 
-    first, _ = await provider._search_release_candidates("藤井風", "花", None)
+    first, _ = _rank_releases(recordings, "藤井風", "花", None)
 
     assert first.mbid == "花 by 藤井風"

@@ -64,6 +64,6 @@ under **Advanced** in its settings, can keep its own gradient or always take the
 ## When the cover is missing or wrong
 
 LedFx takes the cover that the player or the server gives. If a player on LedFx's computer
-gives none, LedFx searches with artist and title, which takes some seconds and can find
-another album of the same artist. If it finds none, the last song's cover goes, and the
-lights keep their colors.
+gives none, LedFx searches with artist and title. That takes some seconds, or half a minute
+and more when the search service is busy, and can find another album of the same artist.
+If it finds none, the last song's cover goes, and the lights keep their colors.
