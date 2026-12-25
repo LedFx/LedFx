@@ -1,5 +1,12 @@
 # Effects and colors
 
+:::{warning}
+Quick changes of a whole light can harm people with photosensitive epilepsy. **Strobe**,
+**BPM Strobe**, **Random Flash**, **Drop Pulse**, **Melt and Sparkle**, **Rain**,
+**Spotlight**, **Metro**, **Filter**, **Hierarchy** and **Magnitude** can make a whole light
+flash. The text of each says so on its page.
+:::
+
 ## Choose an effect
 
 On the **Lights** page, press the name of a light. Then press a picture: the effect
@@ -14,17 +21,6 @@ starts at once.
 The settings of the effect are beside the pictures, and count at once. The **i** beside
 a setting tells what it does, and **Advanced** has those that you rarely need.
 **Copy to…** gives other lights the same effect with the same settings.
-
-:::: note
-::: title
-Note
-:::
-
-Quick changes of a whole light can harm people with photosensitive epilepsy. **Strobe**,
-**BPM Strobe**, **Random Flash**, **Drop Pulse**, **Melt and Sparkle**, **Rain**,
-**Spotlight**, **Metro**, **Filter**, **Hierarchy** and **Magnitude** can make a whole light
-flash.
-::::
 
 ## Presets
 
@@ -51,8 +47,8 @@ you add, and **Save** asks for a name.
 **Run on a light**, beside the effect on the same page, does that later.
 
 **Dancing colors**, one of the ready-made ones, gives the whole light the next color of the
-rainbow on every beat, as in the Caramelldansen videos. **Beats for each color** makes it
-slower, or faster with parts of a beat, and **Fade** softer.
+rainbow on every beat. **Beats for each color** makes it slower, or faster with parts of a
+beat, and **Fade** softer.
 
 Your effects are in the list of every light, under **Your effects**. What you change on a
 light stays with that light. To use it elsewhere too, save it as a preset, or press **Keep
@@ -81,28 +77,10 @@ saving.
 
 ## WLED's own sound effects
 
-A WLED has effects of its own, and those with ♪ or ♫ beside their name follow sound. LedFx
-can tell them what it hears, so the WLED needs no microphone.
-
-1. Open **Devices** and press your WLED. Under **Sound for WLED**, press **Set this up**, and
-   then **Add**. If you have it already, press its name there, and switch it on.
-2. Check which WLEDs are chosen to get the sound. The first time, those that LedFx has are
-   chosen already. For one that comes to LedFx later, look here again.
-3. Each says how it is. If it still needs something, press **Set it up**: LedFx shows
-   beforehand what it changes in the WLED. If only a restart is missing, the button is
-   **Restart it**.
-4. Switch all lights that use this WLED off in LedFx, or it shows what LedFx draws. Then
-   press **Choose its effect**. The list has the effects that follow the sound, and with
-   **All** the others too. An effect comes with its own speed and settings, as in WLED: what
-   you had set there before is gone.
-
-**Set it up** and **Restart it** restart the WLED. That takes some seconds, or a few minutes
-until it is back in the Wi-Fi, and you can leave the page meanwhile. After that it shows what
-it shows whenever you switch it on: an effect or a color that isn't saved in it is gone.
-**Choose its effect** doesn't save one either. You can do that in WLED, as a preset.
-
-[Let WLED's own sound effects follow LedFx](../howto/wled_sound_effects.md) says which WLEDs can
-do it, and what helps if they don't follow.
+A WLED has effects of its own, and those with ♪ or ♫ beside their name follow sound. LedFx can tell
+them what it hears, so the WLED needs no microphone. To begin, open **Devices**, press your WLED, and
+press **Set this up** under **Sound for WLED**.
+[Let WLED's own sound effects follow LedFx](../howto/wled_sound_effects.md) has all the steps.
 
 ## Pictures
 

@@ -28,7 +28,7 @@ Home Assistant, on the same computer.
    For Home Assistant's own broker that is the address you open Home Assistant with,
    without `http://` and without `:8123`. For another broker it is the address of the
    computer that the broker runs on.
-3. Type the user name and the password of the user you made, or those that another broker
+3. Type the **Username** and the **Password** of the user you made, or those that another broker
    has for LedFx.
 4. If your broker takes encrypted connections, switch on **Connect over TLS** and set the
    **Port** under **Advanced**, usually 8883. Without it, the password goes through your

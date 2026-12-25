@@ -34,12 +34,3 @@ takes over once you give it an effect.
 - **Runs backwards** turns a part around, for a strip that is mounted the other way.
 - **Gap, no LEDs** skips some places, such as the space between two shelves. The effect
   then runs on behind it.
-
-## Gaps in the API
-
-A gap is a segment with the device id `gap`, and it needs no device.
-
-Older versions of the matrix editor sent `gap-` and the virtual's id instead, and made a
-dummy device with that name. The update to LedFx 3.0.0 turns those segments into gaps
-and removes the dummy devices. After it, a device may have any name, also one that starts
-with `gap-`.

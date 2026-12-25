@@ -10,8 +10,8 @@ your music.
 1. Download
    [scenes_playlists.json](https://github.com/LedFx/LedFx/blob/main/tests/configs/scenes_playlists.json):
    press **Download raw file** on that page.
-2. In LedFx, open **Settings**. Under **Import**, press **Choose a file…** and choose it.
-   LedFx restarts.
+2. In LedFx, open **Settings**. Under **Import**, press **Choose a file…**, choose it, and
+   press **Import**. LedFx restarts.
 3. Open **Audio** and choose your own **Input**. The example has that of another computer.
 4. Open **Scenes** and start **Mixer**. Then look at the **Lights** page.
 
