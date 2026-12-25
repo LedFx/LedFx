@@ -150,8 +150,9 @@ MusicBrainz allows one request a second, and LedFx keeps to it, whatever song or
 also answers "currently busy" (503) to more than half of the requests at times, however slowly they
 come. LedFx then asks up to four times more, with longer and longer pauses, and gives up on this
 song. The provider raises `SearchFailed` for that, as for a missing connection, so that the
-resolver doesn't remember the song as one without a cover: it is searched for again when a player
-tells of it anew. The next track ends the search, also one that brings its own cover.
+resolver doesn't remember the song as one without a cover: it is searched for again when the player
+is paused, plays on or jumps to another place, but not at each report of the position. The next
+track ends the search, also one that brings its own cover.
 
 Another place to search is an `AlbumArtProvider` (`album_art/base.py`), listed where
 `NowPlayingService` creates its resolver.

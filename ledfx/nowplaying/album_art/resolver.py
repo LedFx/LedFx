@@ -60,6 +60,8 @@ class AlbumArtResolver:
         self._service = service
         self._loop = loop
         self._last_key: tuple[str, ...] | None = None
+        # The last search found nothing as nobody answered: another one may help.
+        self.got_no_answer = False
         self._resolve_task: asyncio.Task[None] | None = None
 
     def on_track_changed(self, metadata: TrackMetadata) -> None:
@@ -77,6 +79,7 @@ class AlbumArtResolver:
             return
 
         self._last_key = key
+        self.got_no_answer = False
 
         # Cancel any in-flight lookup for the previous track.
         if self._resolve_task is not None and not self._resolve_task.done():
@@ -122,6 +125,7 @@ class AlbumArtResolver:
         its cover is gone."""
         self.cancel_pending()
         self._last_key = None
+        self.got_no_answer = False
 
     async def _resolve(self, metadata: TrackMetadata) -> None:
         try:
@@ -130,7 +134,8 @@ class AlbumArtResolver:
                     data = await provider.resolve(metadata)
                 except SearchFailed as error:
                     _LOGGER.warning("No cover for now: %s", error)
-                    self._last_key = None  # the same track may ask again
+                    self._last_key = None
+                    self.got_no_answer = True
                     continue
                 except Exception as exc:  # noqa: BLE001
                     _LOGGER.warning(
