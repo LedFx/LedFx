@@ -20,7 +20,12 @@ _SAME_CHARACTER = str.maketrans(
     {"’": "'", "‘": "'", "`": "'", "´": "'", "–": "-", "—": "-"}
     | dict.fromkeys('"“”„«»')
 )
-_BETWEEN_ARTISTS = re.compile(r"\s*[,;/&]\s*|\s+(?:feat|ft|featuring|x)\b\.?\s+")
+# Not the X of "Lil Nas X & Jack Harlow", which has another joiner after it.
+_BETWEEN_ARTISTS = re.compile(
+    r"\s*[,;/&]\s*"
+    r"|\s+(?:feat|ft|featuring)\b\.?\s+"
+    r"|\s+x\s+(?![,;/&]|(?:feat|ft|featuring|x)\b)"
+)
 
 # "Song - Live", "Song (Live)" and "Song [Live]" are three ways to write one title.
 _ENDS_WITH_VERSION = re.compile(

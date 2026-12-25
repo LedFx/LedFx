@@ -87,6 +87,26 @@ def track(
             ("Kyle", "Fred again.. & Delilah Montagu"),
         ),
         (("Titanium", "David Guetta feat. Sia"), ("Titanium", "David Guetta; Sia")),
+        (
+            ("INDUSTRY BABY", "Lil Nas X"),
+            ("INDUSTRY BABY", "Lil Nas X & Jack Harlow"),
+        ),
+        (
+            ("INDUSTRY BABY", "Lil Nas X, Jack Harlow"),
+            ("INDUSTRY BABY", "Lil Nas X feat. Jack Harlow"),
+        ),
+        (
+            ("Radioactive", "Imagine Dragons"),
+            ("Radioactive", "Imagine Dragons feat. X Ambassadors"),
+        ),
+        (
+            ("Radioactive", "Imagine Dragons, X Ambassadors"),
+            ("Radioactive", "Imagine Dragons feat. X Ambassadors"),
+        ),
+        (
+            ("Sucker for Pain", "Lil Wayne & X Ambassadors"),
+            ("Sucker for Pain", "X Ambassadors"),
+        ),
         # Quotes that belong to the title.
         (('"Heroes" - 2017 Remaster', "David Bowie"), ("“Heroes”", "David Bowie")),
         (
@@ -199,6 +219,10 @@ def test_the_same_recording_on_another_service(
         (
             ("Radio Ga Ga (Live 1986 Remastered 2011)", "Queen"),
             ("Radio Ga Ga (Live)", "Queen"),
+        ),
+        (
+            ("Radioactive", "Ambassadors"),
+            ("Radioactive", "Imagine Dragons feat. X Ambassadors"),
         ),
         # Whatever is in the last part counts.
         (("Heroes (we could be)", "Alesso"), ("Heroes", "Alesso")),
