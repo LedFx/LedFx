@@ -36,3 +36,12 @@ The **Lights** page starts with four steps, and ticks each one when it is done:
 A *device* is the hardware, such as a WLED. A *light* is what you give an effect to.
 LedFx makes a light for each device, and you can make more:
 [one light of several devices, or of a part of one](../howto/virtuals.md).
+
+## Where to go next
+
+| You want, or see | Go to |
+|---|---|
+| The lights lag or stutter | [What to check first](../troubleshoot/network.md#what-to-check-first) |
+| Your lights and scenes in Home Assistant | [Home Assistant](home_assistant.md) |
+| A lighting desk or QLC+ beside LedFx | [Lighting desk](../howto/soundswitch_dmx.md) |
+| Windows blocks or removes LedFx | [What to do then](../installing.md#when-windows-blocks-or-removes-ledfx) |
