@@ -23,8 +23,8 @@ class CacheRefreshEndpoint(RestEndpoint):
         """
         Refresh a cached image by re-downloading from the origin server.
 
-        Removes the specified URL from cache, then immediately re-downloads
-        and caches the fresh copy. For local assets, clears cache variants.
+        Re-downloads the specified URL and caches the fresh copy in place of the
+        old one, which stays if that fails. For local assets, clears cache variants.
 
         Request Body:
             url (required): URL to refresh (must be http:// or https://)
@@ -72,10 +72,7 @@ class CacheRefreshEndpoint(RestEndpoint):
 
         # Check if URL is a remote image (http/https)
         if url.startswith(("http://", "https://")):
-            # Delete from cache
-            deleted = await asyncio.to_thread(cache.delete, url)
-
-            # Immediately re-download and cache (force_refresh=True bypasses cache check)
+            # force_refresh=True bypasses the cache check
             _LOGGER.info("Actively refreshing cached URL: %s", url_for_log(url))
             image = await asyncio.to_thread(
                 open_image, url, force_refresh=True, config_dir=self._ledfx.config_dir
