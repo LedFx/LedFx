@@ -48,17 +48,10 @@ From nothing to a LedFx that runs your change. These steps were tried on a fresh
 
 ### On Windows
 
-Once after `uv sync`, in LedFx's folder:
-
-```console
-$ uv run ledfx-loopback-install
-```
-
-LedFx can then hear what the computer plays. The command replaces the PortAudio of the sounddevice
-package by `loopback/libportaudio64bit.dll`: PortAudio from
+LedFx hears what the computer plays with its own PortAudio, which it loads in place of the one of the
+sounddevice package. It is `loopback/portaudio-binaries/libportaudio64bit.dll`: PortAudio from
 [commit c1214824](https://github.com/PortAudio/portaudio/commit/c1214824ab5b8e2229654aa737e7435782fd56d9),
-without changes to its code. CI compiles the same commit for the Windows app. The Windows app and setup
-have it already.
+without changes to its code. CI compiles the same commit for the Windows app and setup.
 
 ## Check your change
 

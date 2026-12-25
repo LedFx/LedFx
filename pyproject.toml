@@ -120,7 +120,6 @@ spi = ["spidev>=3.5; sys_platform == \"linux\""]
 
 [project.scripts]
 ledfx = "ledfx.__main__:main"
-ledfx-loopback-install = "loopback.__main__:copy_lib"
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 norecursedirs = ["dist", "build", ".tox"]

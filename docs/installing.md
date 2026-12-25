@@ -61,7 +61,7 @@ protection on, and do this:
    a file from our releases page.
 
 You can also [install LedFx with uv](#install-with-uv). That doesn't use the download that Defender
-flags, but LedFx then doesn't hear what the computer plays.
+flags.
 
 ## macOS Installation
 
@@ -124,10 +124,6 @@ your settings. It also asks whether LedFx should start with the Pi. To update Le
 
 [uv](https://docs.astral.sh/uv/) installs programs that are written in Python. It gets the right
 Python for LedFx too, and doesn't change one that you have.
-
-On Windows, take the [setup](#windows-installation) if LedFx should hear what the computer plays.
-Installed with uv, it hears only microphones and other inputs. A
-[sound server](guide/where_is_your_music.md#music-assistant-or-snapcast-plays-it) works with either.
 
 1.  Install uv, then open a new terminal:
 

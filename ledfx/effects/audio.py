@@ -29,6 +29,8 @@ import samplerate
 from audio_hotplug import add_loopback
 from typing_extensions import Buffer
 
+from loopback import use_own_portaudio
+
 SENDSPIN_ONLY = os.getenv("LEDFX_SENDSPIN_ONLY") == "1"
 # The input that hears what a Mac plays, from macOS 14.2. People's settings have the
 # name, so it stays.
@@ -40,6 +42,7 @@ try:
     else:
         # Before sounddevice starts PortAudio, which looks for devices only then.
         add_loopback(SYSTEM_AUDIO)
+        use_own_portaudio()
         import sounddevice as sd
 except Exception as err:  # noqa: BLE001
     # sounddevice starts PortAudio when it is imported. Without a PortAudio
