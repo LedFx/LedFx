@@ -106,7 +106,7 @@ Debian for ARM, not yet on a real Pi.
 
 - **The music comes through a cable?** A Pi has no input for sound. Plug in a USB sound card, and
   choose it on the **Audio** page. For other ways, see [Where is your music?](guide/where_is_your_music.md)
-- **An LED strip is wired to the Pi itself?** See [Raspberry Pi SPI Device](devices/spi_ws281x.md).
+- **An LED strip is wired to the Pi itself?** See [Raspberry Pi SPI](devices/spi_ws281x.md).
 
 ## Install with uv
 
@@ -159,8 +159,7 @@ If you manage Python yourself, `pip install ledfx` works too, best with Python 3
 
 ### Change from pip to uv
 
-Your settings stay. They are in a folder of their own: `.ledfx` in your home folder, or
-`%APPDATA%\.ledfx` on Windows.
+Your settings stay: they are in [a folder of their own](troubleshoot/trouble.md#where-ledfx-keeps-its-files).
 
 1.  Quit LedFx. If it starts with the computer, turn that off.
 2.  Remove the old LedFx. If it is in a virtual environment, delete the folder of that. Otherwise run
