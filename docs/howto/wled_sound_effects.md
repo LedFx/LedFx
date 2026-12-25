@@ -1,4 +1,4 @@
-# How to: Let WLED's own sound effects follow LedFx
+# Let WLED's own sound effects follow LedFx
 
 WLED has sound effects of its own: those with ♪ or ♫ beside their name. They need a
 microphone, or another device that tells them what it hears. LedFx can be that device.
@@ -19,11 +19,13 @@ Wi-Fi and very long strips.
 
 ## Step 1: Switch it on in LedFx
 
-Go to **Settings**, add the integration **Sound for WLED**, and switch it on. Its settings:
+Open **Devices** and press your WLED. Under **Sound for WLED**, press **Set this up**, and then **Add**. LedFx
+then opens the page of **Sound for WLED**, which you also find under **Settings**. Its settings:
 
 - **Send to**: all WLEDs in the network, or the ones that you choose. Each chosen WLED gets
-  its own packets, which arrive better over Wi-Fi. You can only choose WLEDs that LedFx has as
-  devices: add one that it has found first. LedFx follows a WLED that gets another address.
+  its own packets, which arrive better over Wi-Fi. At first, those that LedFx has as
+  devices are chosen. If you add another WLED to LedFx later, choose it here too. LedFx follows a WLED that gets
+  another address.
 - **Port**, under **Advanced**: the same as in the WLEDs.
 
 While it is on, LedFx listens to the sound input, as it does for an effect. You need no light
@@ -32,7 +34,8 @@ and no effect in LedFx for it.
 ## Step 2: Set each WLED to receive
 
 If you choose the WLEDs, LedFx asks each of them whether it can follow the sound, and says what
-it still needs. Let LedFx **set it up**, and it changes only that:
+it still needs. If that is only a restart, press **Restart it**. Otherwise press **Set it up**, and LedFx changes
+only this:
 
 - **AudioReactive** is switched on,
 - its **sync mode** is set to **Receive**,
@@ -92,21 +95,9 @@ It does the same when you pause LedFx, or switch the integration off.
 
 - Look at **Info** in WLED. **Audio Source** says *UDP sound sync - receiving* while packets
   arrive, and *idle* when none do.
-- Does LedFx hear the sound? See [Directing Audio](../settings/directing_audio.md).
+- Does LedFx hear the sound? See [Sound and silence](../settings/directing_audio.md).
 - Is the port the same in LedFx and in the WLED, and was the WLED restarted since?
 - Some routers and Wi-Fi access points hold back what goes to all devices (multicast). Choose
   the WLEDs in LedFx then.
 - In Docker, LedFx reaches all WLEDs at once only with the network of the computer
   (`network_mode: host`). With chosen WLEDs it works without that.
-
-## For developers
-
-LedFx sends version 2 of WLED's audio sync packet, to the multicast group `239.0.0.1` or to
-each chosen WLED. The bands come from the melbank that reaches highest, in the 16 ranges that WLED
-uses. See `ledfx/wled_sound.py`.
-
-LedFx sets up a WLED with what the **Save** button of WLED's own usermods page sends
-(`POST /settings/um`), and with every setting on that page as it was. It writes nothing to
-`/json/cfg`: WLED sets much of what such a write leaves out anew, such as its gamma correction, its
-white and its remotes, and can lose its I2C pins. See `ledfx/wled_audio_reactive.py` before you add a
-version of WLED there, and `ledfx/wled_effects.py`, which chooses one of WLED's own effects.

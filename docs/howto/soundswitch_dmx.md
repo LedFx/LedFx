@@ -35,27 +35,18 @@ to that Art-Net stream and maps DMX channels to LedFx actions.
   dimmer at 0 is black. The effect is back when the desk stops sending. The light needs an
   effect that runs, or it shows nothing.
 
-In the API these are the mapping types `trigger`, `color` and `fixture`, and a set of
-pads is a *pad set* (a *venue* in API v1). A mapping of type `fixture` has one setting
-that the page doesn't show: with a `strobe_probability` below 1, a light leaves out some
-of the flashes when the dimmer strobes, so several of them don't flash in step.
-
 ### Step 1 &mdash; Send Art-Net to LedFx
 
 #### From SoundSwitch
 
-In SoundSwitch, add an **Art-Net** output **in addition to** your existing
-USB-DMX interface, and mirror the universe(s) you want LedFx to see:
+SoundSwitch can send Art-Net [from version 2.1 on](https://support.soundswitch.com/en/support/solutions/articles/69000847590-soundswitch-connecting-third-party-visualizers-using-art-net).
+Turn that on in its settings, beside your USB-DMX interface, and leave the interface on: your real lamps then go on
+as before.
 
-- **Destination IP:** `127.0.0.1` (loopback &mdash; LedFx runs on the same PC).
-  If LedFx runs on another machine, use that machine's IP instead.
-- **Universe:** match the universe(s) your fixtures / buttons use. Note
-  whether SoundSwitch numbers universes from 0 or 1 &mdash; LedFx mappings use
-  the raw Art-Net Port-Address (0-based) by default.
-- Keep your USB-DMX interface enabled so your real fixtures are unaffected.
-
-> SoundSwitch's "signal" is just DMX. By mirroring it over Art-Net you get a
-> clean, documented copy of exactly what your faders and buttons are sending.
+- **Where to send it:** `127.0.0.1` if LedFx runs on the same computer. Otherwise the IP address of LedFx's
+  computer.
+- **Universe:** the ones with your lamps and buttons. LedFx counts from 0. A program that counts from 1 has
+  one more.
 
 #### From QLC+
 
@@ -111,21 +102,13 @@ them. If nothing comes from the desk yet, you can type the numbers.
 - For one set of pads or one light, switch **Lighting desk** off on its page. For a set of
   pads that also ends the color of its pad; for a light, a pad that you pressed by hand
   stays.
-- If a channel is already high when LedFx starts, it will **not** auto-fire;
-  LedFx waits for a fresh low&rarr;high edge. A mapping that you save or switch
-  on while its channel is high does fire at once.
+- If a button is already down when LedFx starts, nothing happens until you let it go and
+  press it again. If you save or switch on something for a button that is down, it works at once.
 - LedFx keeps the pauses when it restarts. An older version of LedFx doesn't
   know them: after going back to one, everything follows DMX again.
 - Art-Net has no password: anyone on your network can send it. If two machines
   send the same universe, LedFx follows the first one until it has been silent
   for 4 seconds, and says so in the log.
-
-### Optional: wireless / USB DMX input
-
-The same mapping engine is transport-agnostic. A future option is to capture
-physical or wireless DMX with a USB DMX-input interface and feed it to the
-same mappings &mdash; useful if you would rather add LedFx as another
-"fixture" in SoundSwitch and steer it with a DMX wash channel.
 
 ## LedFx controls QLC+
 
