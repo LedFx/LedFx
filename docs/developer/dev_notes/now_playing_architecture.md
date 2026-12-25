@@ -26,7 +26,7 @@ Each is a module in `ledfx/nowplaying/providers/`.
 The core starts and stops the last two with the switch "Players on LedFx's computer"
 (`now_playing_enabled`, `local_players` in v2): see `LedFxCore.reconcile_now_playing_runtime`.
 Switching it off also clears their tracks, and deletes their covers and those that LedFx searched
-for (`NowPlayingService.purge`). It is a privacy switch, so nothing may stay on the disk.
+for (`NowPlayingService.purge`). It is a privacy switch, so nothing of theirs may stay on the disk.
 
 What the code of each can't say at one glance:
 
@@ -68,7 +68,7 @@ Several sources can play at once. The `rank` in `Source` decides which one shows
   `PAUSE_COUNTS_AFTER_S`, any that plays takes over. A shorter pause is a track that loads. When
   the paused one plays again, its rank counts again.
 - A source that names no track, such as a Sendspin server that is connected and silent, never
-  takes over, and gives way to any that names one.
+  takes over, unless its cover comes first, and gives way to any that names one.
 - When the active one ends, the one that plays and has the highest rank shows at once. With only
   paused ones left, nothing shows for `PAUSE_COUNTS_AFTER_S`, and then one of them: some players
   say between two songs that they are stopped.
@@ -85,9 +85,9 @@ Clients see only the part before the colon.
 `set_metadata()` compares `TrackMetadata.track_identity()` with the track that shows. For another
 track it sends, in this order, `now_playing_metadata_changed`, `now_playing_track_changed` and
 `song_detected`, and then has the cover looked up if the source brings none. When the cover is
-there, `now_playing_gradient_changed`, `now_playing_artwork_changed` and a second
-`song_detected` follow. [The events](../../apis/now_playing.md#events) are v1's. v2 has one
-notice, `now_playing`.
+there, `now_playing_artwork_changed` and a second `song_detected` follow, and before them
+`now_playing_gradient_changed` if the cover has other colors. [The
+events](../../apis/now_playing.md#events) are v1's. v2 has one notice, `now_playing`.
 
 Nothing asks a player where its track is as it goes on. `position_now()` counts from the moment
 the `TrackMetadata` was made, so make it as soon as the position is read. Clients count on by
@@ -112,16 +112,17 @@ in a private file beside it, and a rename puts it in its place:
 
 A prepared cover has to be published or discarded, or its file stays until the next start.
 
-A cover from an address goes through `download_picture()` (`ledfx/utils.py`), which checks the
-address, the size and the picture. An address in the user's network is refused unless the caller
-allows it: Sendspin does, and Music Assistant does for its own server alone.
+A cover from an address that a source names goes through `download_picture()` (`ledfx/utils.py`),
+which checks the address, the size and the picture. An address in the user's network is refused
+unless the caller allows it: Sendspin does, and Music Assistant does for its own server alone.
 
 ### The search for a cover
 
 For a source without covers, `AlbumArtResolver` asks `MusicBrainzArtProvider`
 (`ledfx/nowplaying/album_art/musicbrainz.py`). That needs no account, but tells MusicBrainz artist,
 title and album. So LedFx only searches while the switch "Players on LedFx's computer" is on, also
-for Spotify, and never for a podcast or an advert (`TrackMetadata.is_song`).
+for Spotify. It doesn't search for a podcast or an advert on Spotify (`TrackMetadata.is_song`). The
+players on the computer don't say what is one.
 
 1. The names are cleaned (`ledfx/nowplaying/normalise.py`) of what YouTube adds to them, such as
    "- Topic" or "(Official Video)".

@@ -117,7 +117,8 @@ Besides the correction, the keys of the variants are in:
 - the `variant` setting of what is playing (`ledfx/configuration/models.py`), and its
   labels (`ledfx/configuration/labels.py`);
 - the v2 models `PictureColors` (`ledfx/api/v2/models/images.py`) and
-  `GradientVariant` and the cover's gradients (`ledfx/api/v2/models/now_playing.py`).
+  `GradientVariant`, the cover's gradients and the labels of `variant`
+  (`ledfx/api/v2/models/now_playing.py`).
 
 Results that were kept before don't have the new key, and `PictureColors.of` fails on
 them. So LedFx has to work those out again. v1 is frozen, and its answers would show the

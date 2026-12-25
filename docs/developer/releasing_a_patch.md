@@ -76,7 +76,7 @@ gh pr create --base release/2.2 --head release/2.2.2 \
 Wait for its CI, which tests every Python and builds for every platform. No ruleset covers `release/*`: GitHub also merges there without `CI passed`, so look yourself. A push to the branch starts no CI. To test it without a pull request:
 
 ```bash
-gh workflow run ci.yml --ref release/2.2
+gh workflow run ci.yml --ref release/2.2.2
 ```
 
 ## Merge the release please PR
