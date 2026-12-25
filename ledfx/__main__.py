@@ -419,8 +419,9 @@ def entry_point(icon=None):
             raise ZeroDivisionError("division by zero")
 
         exit_code = ledfx.start(open_ui=args.open_ui, pause_all=pause_all)
-        # Until a client lets it send to the lights again.
-        pause_all = pause_all and ledfx.virtuals.paused
+        if exit_code == 4:
+            # Until a client lets it send to the lights again.
+            pause_all = pause_all and ledfx.virtuals.paused
         # Left open, each restart would keep the loop's sockets. A thread that
         # outlives the stop (a hung driver's) posts with call_on_loop, which
         # drops the call.

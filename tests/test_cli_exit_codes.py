@@ -177,6 +177,21 @@ def test_pause_all_lasts_until_a_client_sends_to_the_lights_again(
     ]
 
 
+@pytest.mark.parametrize(("code", "expected"), [(1, 1), (2, 0)])
+def test_pause_all_lets_a_start_end_before_there_are_virtuals(
+    cli_args: argparse.Namespace,
+    monkeypatch: pytest.MonkeyPatch,
+    code: int,
+    expected: int,
+) -> None:
+    cli_args.pause_all = True
+    core = Mock(spec=["start", "loop"])
+    core.start.return_value = code
+    monkeypatch.setattr(cli, "LedFxCore", Mock(return_value=core))
+    assert cli.entry_point() == expected
+    core.loop.close.assert_called_once()
+
+
 def test_the_crash_test_crashes_once_the_answer_is_known(
     cli_args: argparse.Namespace, monkeypatch: pytest.MonkeyPatch
 ) -> None:
