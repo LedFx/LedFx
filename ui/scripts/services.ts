@@ -215,6 +215,7 @@ export async function startNanoleaf(host: string) {
 		name: info.name,
 		holdButton: () => (isOpen = true),
 		stop() {
+			staysAway = false; // or it would wait for ever, after a test that failed
 			server.closeAllConnections();
 			server.close();
 		}
