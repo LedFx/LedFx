@@ -75,7 +75,8 @@ sound: an effect may have waited for an input.
 `_activate_inner()` opens a system input in up to three steps:
 
 1. It opens the input.
-2. If that fails, it restarts PortAudio, finds the same input in the new list, and tries once more.
+2. If that fails, it restarts PortAudio, [finds the input again](#finding-it-again), and tries once
+   more.
 3. If that fails too, it restarts PortAudio again, and opens the stand-in.
 
 The restart is there because PortAudio itself can be in a bad state. On a Windows computer with many

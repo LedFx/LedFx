@@ -15,7 +15,7 @@ They are in `config.silence_scene`. v1 reads them with `GET /api/config` and cha
 | v1 | v2 | |
 |---|---|---|
 | `enabled` | `enabled` | Off by default |
-| `timeout_seconds` | `timeout_s` | How long it has to be silent: 5 seconds by default, or any number from 0 on |
+| `timeout_seconds` | `timeout_s` | How long it has to be silent: 5 seconds by default, or any number from 0 on, in v2 up to 86400 |
 | `scene_id` | `action` | What happens then |
 
 ```json
@@ -70,8 +70,8 @@ effect that needs it.
 
 `let_go` changes no effect, so it needs no journal.
 
-Changing the action or switching `enabled` off brings everything back first. If it is still silent, a
-new timeout starts.
+Changing the action or switching `enabled` off brings everything back first. After a change of the
+action, a new timeout starts if it is still silent.
 
 ### When somebody does something meanwhile
 

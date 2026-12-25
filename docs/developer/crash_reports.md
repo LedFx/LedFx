@@ -7,7 +7,7 @@ LedFx sends crash reports to its developers' projects at [Sentry](https://sentry
 - an exception that nobody catches, also in a thread
 - a line that is logged as an error or worse, with or without an exception
 
-So log what is no fault of LedFx, such as a lamp without power, as a warning at most. Connections that the other side ended (`ConnectionResetError`, `ConnectionAbortedError`) send none.
+So log what is no fault of LedFx, such as a lamp without power, as a warning at most. The exceptions for a connection that the other side ended (`ConnectionResetError`, `ConnectionAbortedError`) send none. Nor does what aiosendspin logs about its connection, as those are faults of the server.
 
 ## What is in a report
 
