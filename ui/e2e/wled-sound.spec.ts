@@ -102,6 +102,7 @@ test('says what a WLED still needs, and sets it up when asked', async ({ page, r
 	expect(shelf.sync().mode).toBe(SYNC.OFF);
 
 	shelf.lock(false);
+	shelf.stayAway(true); // until this has seen what the page says meanwhile
 	await expect(setUp).toBeEnabled();
 	await setUp.focus();
 	await page.keyboard.press('Enter');
@@ -112,6 +113,7 @@ test('says what a WLED still needs, and sets it up when asked', async ({ page, r
 	// LedFx goes on with it, whoever looks.
 	await page.reload();
 	await expect(row).toContainText('Setting it up.');
+	shelf.stayAway(false);
 	await expect(row).not.toContainText('Setting it up.', { timeout: 40_000 });
 	await expect(row.getByRole('alert')).toBeHidden();
 	await expect(setUp).toBeHidden();

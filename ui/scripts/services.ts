@@ -284,6 +284,7 @@ export async function startWled(host: string, name: string) {
 	};
 	let startedAt = Date.now() - 3_600_000;
 	let isAway = false;
+	let staysAway = false;
 	let isLocked = false;
 	let gammaAfter: number | undefined;
 	let matrix: { w: number; h: number } | undefined;
@@ -343,11 +344,13 @@ export async function startWled(host: string, name: string) {
 	};
 	const restart = () => {
 		isAway = true;
-		setTimeout(() => {
+		const start = () => {
+			if (staysAway) return void setTimeout(start, 50);
 			isAway = false;
 			startedAt = Date.now();
 			settings.light.gc.col = gammaAfter ?? settings.light.gc.col;
-		}, 500);
+		};
+		setTimeout(start, 500);
 	};
 	const server = createHttpServer(async (incoming, response) => {
 		if (isAway) return void incoming.socket.destroy();
@@ -402,9 +405,12 @@ export async function startWled(host: string, name: string) {
 		loseAnswer: () => (losesAnswer = true),
 		/** With a PIN, as nobody has entered it. */
 		lock: (locked: boolean) => (isLocked = locked),
+		/** Once it restarts, for as long as this is true. */
+		stayAway: (stays: boolean) => (staysAway = stays),
 		/** It has this for the gamma of its colors when it starts again. */
 		startWithGamma: (gamma: number) => (gammaAfter = gamma),
 		stop() {
+			staysAway = false; // or it would wait for ever, after a test that failed
 			server.closeAllConnections();
 			server.close();
 		}
