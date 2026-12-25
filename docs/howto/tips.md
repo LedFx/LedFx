@@ -1,60 +1,47 @@
-# Tips and Tricks
+# How many LEDs can a controller take?
 
-A random collection of tips and tricks on various interesting or ill-advised things!
+(wled-and-pixel-counts)=
 
-Know something not captured here, that could help your fellow LedFx users lost in the wildeness of complexity? Then please raise a PR, building the docs is easy in vscode! See [Document Development](../README.md)
+The more LEDs there are on a controller, the fewer pictures it can show in a second. LedFx sends 62 a
+second unless you change that.
 
-Further reading
-- [Misc Troubleshooting](../troubleshoot/trouble.md)
-- [Network and Performance Troubleshooting](../troubleshoot/network.md)
+To see how many your light shows, look at [its frame rate](../troubleshoot/network.md#the-frame-rate-of-an-effect).
 
-![You think your lost!](../_static/howto/tips/desert.jpg)
+## On one data pin
 
-## Previews on the page
+Most LED strips, such as those with WS2812B or SK6812 LEDs, take their colors one after the other
+over one wire, always at the same speed: 800,000 bits a second. An RGB LED needs 24 bits, and an RGBW LED 32.
+So this is the most that a pin can show:
 
-The page asks for as many pixels as it can show, so there is nothing to set. On a small
-computer that has to work hard, lower **Most preview frames per second** under
-**Settings**, **Advanced**, or press **Pause previews** in the menu. Your lights
-keep their own frame rate.
+| LEDs on the pin | RGB | RGBW |
+|---|---|---|
+| 300 | 111 a second | 83 a second |
+| 500 | 67 | 50 |
+| 600 | 56 | 42 |
+| 1000 | 33 | 25 |
+| 1500 | 22 | 17 |
 
-## WLED and pixel counts
+It is a little less in practice. A faster controller doesn't help. Dividing the LEDs over more
+pins does. [QuinLED](https://quinled.info/2021/03/23/max-amount-of-addressable-leds/), who makes
+controllers, recommends 500 to 600 RGB LEDs on each.
 
-There are two main things to be aware of with FPS performance in WLED
+## On one controller
 
-Note that this is in a strong and stable network environment. If you are seeing poor FPS performance, question your networking choices first!
+The controller has its limits too. For WLED,
+[its makers recommend](https://kno.wled.ge/features/multi-strip/):
 
-### One-Wire LED Protocol
+| Controller | Pins | LEDs on each | LEDs in all |
+|---|---|---|---|
+| ESP32 | 4 | 512 | 2048 |
+| ESP8266 | 2 | 512 | 1024 |
 
-WLED in most cases uses a 800,000 Hz ( 800 KHz ) bit bash serial protocol on a single wire to set pixel colors.
+More are possible, at fewer pictures a second. They count for WLED's own effects. What LedFx sends
+also has to arrive over the [Wi-Fi](../troubleshoot/network.md#general-network-health).
 
-The implication is that the max FPS on a single pin is constrained by this limit where
+## If you have more
 
-FPS = 800 KHz / 24 or 32 bits per LED / Number of pixels
-
-24 or 32 bits per LED depends on common RGB or RGBW type strips, but can be even more with modern RGBWW implementations
-
-Lets cap the max FPS at 62 for the purposes of this discussion, this is the default configuration for LedFx
-
-The graph of max physical FPS vs LED count is therefore
-
-![Ye cannae change the laws of physics!](../_static/howto/tips/one_wire_crunch.png)
-
-### ESP32 CPU constraint
-
-OK, so just put 400 pixels on each pin! Well that works well, but only goes so far.
-
-Testing such a configuration on a Quinled digocta gives the following curve on a 24 bit strip taken in this case from a large format seed pixel curtain built in 400 pixel sections out to 1600 pixels.
-
-Each section was on its own pin. This graph has been validated by various other observations.
-
-As a rule of thumb for every 100 pixels added you lose a frame of FPS.
-
-![I'm giving her all she's got, Captain!](../_static/howto/tips/cpu_crunch.png)
-
-Note its important to start winding down the DDP rate ( the LedFx target FPS ) at high LED counts to avoid overwhelming the endpoint with more frames than it can render, and losing even more frames again! Hence the blue line, which capture it was important to start reducing LedFx target FPS at 1400 LEDs.
-
-For more info read
-
-[QuinLed Max Addressable LEDs](https://quinled.info/2021/03/23/max-amount-of-addressable-leds/)
-
-[WLED Multistrip Support](https://kno.wled.ge/features/multi-strip/)
+- Divide the LEDs over more pins, or over more controllers. LedFx can run
+  [one effect across all of them](virtuals.md).
+- Lower **Frames per second** in the settings of the device, under **Advanced**, to about what the light shows.
+  What it can't show is only work for LedFx, the network and the controller.
+- With an ESP8266, change to an ESP32.
